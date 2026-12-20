@@ -5,6 +5,7 @@ use Forest\Edge\Domain\Enums\LbPolicy;
 use Forest\Edge\Domain\Models\LoadBalancer;
 use Forest\Edge\Infrastructure\RouteCompiler;
 use Forest\Fleet\Application\PayloadCompatibility;
+use Forest\Fleet\Contracts\Exceptions\InvalidCommandPayload;
 use Forest\Servers\Contracts\ServerType;
 use Illuminate\Support\Str;
 
@@ -101,14 +102,23 @@ it('rejects malformed origin pull configuration', function (mixed $value, string
     'bad host key' => [['*.test' => '/etc/forest/trust/a.pem'], 'hostname key'],
 ]);
 
-it('strips client_ca_file for agents without the feature', function () {
+it('refuses client_ca_file for agents without the feature and leaves compatible payloads unchanged', function () {
     config(['edge.origin_pull_client_cas' => ['shop.example.test' => '/etc/forest/trust/origin-pull.pem']]);
     $site = edge_site($this->sites, $this->org, [$this->web->id]);
     edge_domain($this->org, $site->id, 'shop.example.test', ['is_primary' => true]);
     $payload = edge_compile($this->web->id);
 
-    $adapted = PayloadCompatibility::adapt('edge.caddy.apply', json_decode(json_encode($payload)), []);
+    expect(fn () => PayloadCompatibility::adapt('edge.caddy.apply', json_decode(json_encode($payload)), []))
+        ->toThrow(InvalidCommandPayload::class, '/sites/0/tls/client_ca_file');
 
-    expect(json_encode($adapted))->not->toContain('client_ca_file')
-        ->and(json_encode(PayloadCompatibility::adapt('edge.caddy.apply', json_decode(json_encode($payload)), [RouteCompiler::ORIGIN_PULL])))->toContain('client_ca_file');
+    $original = json_decode(json_encode($payload));
+    $supported = PayloadCompatibility::adapt('edge.caddy.apply', json_decode(json_encode($payload)), ['edge.access_log', RouteCompiler::ORIGIN_PULL]);
+    expect($supported)->toEqual($original)
+        ->and(json_encode($supported))->toContain('client_ca_file');
+
+    config(['edge.origin_pull_client_cas' => []]);
+    $plain = edge_site($this->sites, $this->org, [$this->web->id], ['slug' => 'plain']);
+    edge_domain($this->org, $plain->id, 'plain.example.test', ['is_primary' => true]);
+    $ordinary = json_decode(json_encode(edge_compile($this->web->id)));
+    expect(PayloadCompatibility::adapt('edge.caddy.apply', json_decode(json_encode($ordinary)), ['edge.access_log']))->toEqual($ordinary);
 });

@@ -7,6 +7,7 @@ use Forest\Edge\Domain\Models\Domain;
 use Forest\Edge\Domain\Models\LoadBalancer;
 use Forest\Edge\Infrastructure\RouteCompiler;
 use Forest\Fleet\Application\PayloadCompatibility;
+use Forest\Fleet\Contracts\Exceptions\InvalidCommandPayload;
 use Forest\Servers\Contracts\ServerType;
 use Forest\Sites\Contracts\ComposeSource;
 use Forest\Sites\Contracts\Data\ComposeConfig;
@@ -143,13 +144,26 @@ it('rejects malformed shared fallback configuration', function (mixed $value, st
     'numeric spec' => [['origin.example.test' => 1], 'list of wildcard hosts'],
 ]);
 
-it('strips shared fallback fields for agents without the feature', function () {
+it('refuses shared fallback fields for agents without the feature and leaves compatible payloads unchanged', function () {
     config(['edge.shared_origin_fallbacks' => ['origin.example.test' => ['*.tenant.example.test']]]);
     $site = edge_site($this->sites, $this->org, [$this->web->id]);
     edge_domain($this->org, $site->id, 'origin.example.test', ['is_primary' => true]);
     $payload = edge_compile($this->web->id);
 
-    $adapted = PayloadCompatibility::adapt('edge.caddy.apply', json_decode(json_encode($payload)), [RouteCompiler::ORIGIN_PULL]);
-    expect(json_encode($adapted))->not->toContain('shared_fallback')
-        ->and(json_encode(PayloadCompatibility::adapt('edge.caddy.apply', json_decode(json_encode($payload)), [RouteCompiler::ORIGIN_PULL, RouteCompiler::SHARED_FALLBACK])))->toContain('shared_fallback_hosts');
+    expect(fn () => PayloadCompatibility::adapt('edge.caddy.apply', json_decode(json_encode($payload)), [RouteCompiler::ORIGIN_PULL]))
+        ->toThrow(InvalidCommandPayload::class, '/sites/0/shared_fallback_hosts')
+        ->and(fn () => PayloadCompatibility::adapt('edge.caddy.apply', json_decode(json_encode($payload)), []))
+        ->toThrow(InvalidCommandPayload::class, '/sites/0/tls/client_ca_file');
+
+    $original = json_decode(json_encode($payload));
+    $supported = PayloadCompatibility::adapt('edge.caddy.apply', json_decode(json_encode($payload)), ['edge.access_log', RouteCompiler::ORIGIN_PULL, RouteCompiler::SHARED_FALLBACK]);
+    expect($supported)->toEqual($original)
+        ->and(json_encode($supported))->toContain('shared_fallback_hosts')
+        ->and(json_encode($supported))->toContain('client_ca_file');
+
+    config(['edge.origin_pull_client_cas' => [], 'edge.shared_origin_fallbacks' => []]);
+    $plain = edge_site($this->sites, $this->org, [$this->web->id], ['slug' => 'plain']);
+    edge_domain($this->org, $plain->id, 'plain.example.test', ['is_primary' => true]);
+    $ordinary = json_decode(json_encode(edge_compile($this->web->id)));
+    expect(PayloadCompatibility::adapt('edge.caddy.apply', json_decode(json_encode($ordinary)), ['edge.access_log']))->toEqual($ordinary);
 });
