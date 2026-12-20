@@ -287,12 +287,15 @@ func (rt *Runtime) PHPInstall(ctx context.Context, p PHPInstallPayload, st comma
 	res := PHPInstallResult{Binary: "/usr/bin/php" + p.Version}
 	apt := system.AptFor(rt.d.Runner, rt.d.FS, st)
 	pkgs := PHPPackages(p.Version, p.Extensions, fpm)
-	// Remember the CLI alternative: Sury's php8.6-cli priority (86) must never silently replace a server's existing PHP
-	// 8.5 default. The previous selection is restored after installing an additional version unless cli_default says otherwise.
+	// Remember the CLI alternative before any apt run: Sury's php8.6-cli priority (86) must never silently replace a
+	// server's existing PHP 8.5 default, including when update-alternatives is in auto mode. The previous selection is
+	// locked to manual before apt if needed, and restored after installing an additional version.
 	prevAlt := ""
+	prevStatus := ""
 	if !p.CLIDefault {
 		if r, err := rt.d.Runner.Run(ctx, runner.Cmd{Name: "update-alternatives", Args: []string{"--query", "php"}}); err == nil && r.ExitCode == 0 {
 			prevAlt = alternativeValue(string(r.Stdout))
+			prevStatus = alternativeStatus(string(r.Stdout))
 		}
 	}
 	miss, err := apt.Missing(ctx, pkgs)
@@ -330,7 +333,12 @@ func (rt *Runtime) PHPInstall(ctx context.Context, p PHPInstallPayload, st comma
 				return nil, fmt.Errorf("PHP %s FPM packages are not offered on %s; install it without FPM or use the FrankenPHP runtime", p.Version, release)
 			}
 		}
-		if err := apt.InstallRaw(ctx, miss, "--no-install-recommends"); err != nil {
+		if !p.CLIDefault && prevAlt != "" && prevStatus == "auto" {
+			if err := rt.run(ctx, st, "update-alternatives", "--set", "php", prevAlt); err != nil {
+				return nil, err
+			}
+		}
+		if err := apt.InstallRaw(ctx, miss, "--no-install-recommends", "--no-remove"); err != nil {
 			return nil, err
 		}
 		res.Changed = added || len(miss) > 0
@@ -391,6 +399,15 @@ func (rt *Runtime) PHPInstall(ctx context.Context, p PHPInstallPayload, st comma
 func alternativeValue(out string) string {
 	for _, line := range strings.Split(out, "\n") {
 		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "Value:"); ok {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+func alternativeStatus(out string) string {
+	for _, line := range strings.Split(out, "\n") {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "Status:"); ok {
 			return strings.TrimSpace(v)
 		}
 	}

@@ -23,23 +23,18 @@ const (
 	SuryKeyFingerprint = "15058500A0235D97F5D10063B188E2B695BD4743"
 )
 
-// suryPreferences pins Sury to opt-in PHP 8.6 packages only (and php-common, which php8.6-common requires) and
-// prevents every other Sury PHP package from being installed or replacing an existing PHP 8.5 or older installation.
-// Sury's required support libraries (e.g. libpcre2-8-0, libgd3) stay available at normal priority.
-func suryPreferences() string {
-	return `# Managed by Forest — Sury provides opt-in PHP 8.6 only; PHP 8.5 and older stay on their existing sources.
-Package: php8.6-*
-Pin: release o=deb.sury.org
+// suryPreferences pins Sury to opt-in PHP 8.6 packages and the exact support packages they require (php-common and
+// libpcre2-8-0), denying every other package from packages.sury.org. PHP 8.5 and older keep their existing sources.
+func suryPreferences(codename string) string {
+	return fmt.Sprintf(`# Managed by Forest — Sury provides opt-in PHP 8.6 only; PHP 8.5 and older stay on their existing sources.
+Package: php8.6-* php-common libpcre2-8-0
+Pin: release o=deb.sury.org,n=%s
 Pin-Priority: 700
 
-Package: php-common
-Pin: release o=deb.sury.org
-Pin-Priority: 700
-
-Package: php php-* php7.* php8.0-* php8.1-* php8.2-* php8.3-* php8.4-* php8.5-*
-Pin: release o=deb.sury.org
-Pin-Priority: -10
-`
+Package: *
+Pin: origin packages.sury.org
+Pin-Priority: -1
+`, codename)
 }
 
 // EnsureSuryRepo adds the authenticated Sury PHP repository with origin pinning for Ubuntu 26.04. Returns whether
@@ -50,7 +45,7 @@ func (rt *Runtime) ensureSuryRepo(ctx context.Context, codename string, st comma
 	}
 	source := fmt.Sprintf("# Managed by Forest — opt-in PHP 8.6 from Sury; PHP 8.5 and older stay on their existing sources.\ndeb [signed-by=%s] %s %s main\n",
 		SuryKeyring, strings.TrimRight(rt.d.SuryRepoURL, "/"), codename)
-	prefs := suryPreferences()
+	prefs := suryPreferences(codename)
 	changed := false
 
 	keyOK := rt.d.FS.Exists(SuryKeyring)

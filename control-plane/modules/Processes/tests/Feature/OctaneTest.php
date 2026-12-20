@@ -256,8 +256,10 @@ it('runs PHP 8.6 FrankenPHP sites in a dedicated versioned process and gives Oct
         ->and($programs['shop.octane']['command'][0])->toBe('/bin/bash')
         ->and($programs['shop.octane']['command'][1])->toBe('-c')
         ->and($programs['shop.octane']['command'][2])->toContain("test -x '/opt/forest/frankenphp/1.14.2/frankenphp'")
+        ->and($programs['shop.octane']['command'][2])->toContain('|| { echo "Forest: versioned FrankenPHP binary missing; refusing to start Octane" >&2; exit 1; }; exec ')
         ->and($programs['shop.octane']['command'][2])->toContain("'php8.6' 'artisan' 'octane:start' '--server=frankenphp'")
         ->and($programs['shop.octane']['command'][2])->toContain("'--port={$port}'", "'--admin-port=".($port + 10000)."'")
+        ->and($programs['shop.octane']['command'][2])->not->toContain('/usr/local/bin')
         ->and($programs['shop.octane']['env'])->toMatchArray([
             'PATH' => '/opt/forest/frankenphp/1.14.2:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin',
             'PHPRC' => '/etc/forest/frankenphp/8.6',

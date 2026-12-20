@@ -381,16 +381,19 @@ FrankenPHP executable reported in facts (`frankenphp.versioned`).
 
 On Ubuntu 26.04, PHP 8.6 CLI and extensions (including Redis and igbinary; FPM only when requested/offered) come from
 the authenticated Sury `resolute` repository. The agent downloads the key to `/etc/apt/keyrings/sury-php.gpg` only after
-verifying the pinned fingerprint, writes `/etc/apt/sources.list.d/forest-sury-php.list` (`signed-by`), and pins origin
-`deb.sury.org` in `/etc/apt/preferences.d/forest-sury-php` so `php8.6-*` and `php-common` have priority 700 while
-PHP 8.5 and older PHP packages from Sury are refused; Sury may contribute only the non-PHP support libraries those 8.6
-packages require. The previous `update-alternatives` PHP CLI target is restored
-after installing 8.6 unless `cli_default` explicitly selects it, so PHP 8.5 remains the CLI default.
+verifying the pinned fingerprint, writes `/etc/apt/sources.list.d/forest-sury-php.list` (`signed-by`), and pins
+`/etc/apt/preferences.d/forest-sury-php` so only `php8.6-*`, `php-common`, and `libpcre2-8-0` from `deb.sury.org`
+(origin `packages.sury.org`) are allowed at priority 700; every other Sury package is denied. PHP 8.6 installs run with
+`--no-remove`/`--no-install-recommends`; the previous `update-alternatives` PHP CLI target is captured before apt,
+locked to manual when it was in auto mode, and restored after installing 8.6 unless `cli_default` explicitly selects
+it, so PHP 8.5 remains the CLI default.
 
 Sites on the FrankenPHP runtime with PHP 8.6 never run inside the shared PHP 8.5 edge: a dedicated process runs the
-versioned executable (`php-server` on `127.0.0.1:<php port>`), and the edge reverse-proxies to it. Octane on such a
-site gets the versioned executable's directory first on its explicit `PATH` (never `/usr/local/bin`) and a preflight
-check so a missing binary fails closed instead of downloading an unverified build. The control-plane panel itself stays
+versioned executable (`php-server` on `127.0.0.1:<php port>`), and the edge reverse-proxies to it. Laravel Octane 2.28
+finds `frankenphp` through Symfony `ExecutableFinder` via `PATH` (it has no `--binary` flag). Such a site gets the
+versioned executable's directory first on `PATH` with `/usr/local/bin` omitted (so the shared PHP 8.5 edge cannot be
+selected) and its own `PHPRC`, plus a preflight that requires the versioned absolute path to exist and exits 1 instead
+of starting or downloading an unverified binary. The control-plane panel itself stays
 on PHP 8.4 (`dunglas/frankenphp:1.14.2-php8.4-trixie`) and is not coupled to the PHP 8.6 feature. To roll back 8.6,
 remove the Sury source/preferences files on the server and stop/delete 8.6 sites; PHP 8.5 and the shared edge binary
 stay intact.
@@ -399,9 +402,9 @@ PHP 8.6 is for applications that have qualified on it: Laravel 13 runs cleanly i
 still works for CLI migrations, scheduler, cache, and queue workloads but its session handlers emit PHP 8.6
 `create_sid()`/`validateId()` warnings that Laravel converts into exceptions (blocking sessions and Octane) and it
 emits `spl_object_hash()` deprecations. Do not move an existing Laravel 12 application to the opt-in runtime without
-upgrading or patching it first. An isolated Ubuntu 26.04/Sury smoke test verified side-by-side PHP 8.5.4 and 8.6.1,
-Redis/igbinary, PostgreSQL PDO and migrations, mbstring, GD, OPcache, Composer 2.11.4, scheduler, queues, and
-Laravel 13 Octane start/reload with the versioned FrankenPHP executable.
+upgrading or patching it first. An isolated Ubuntu 26.04/Sury container verified side-by-side PHP 8.5.4 and 8.6.1,
+Redis/igbinary, PostgreSQL PDO and migrations, mbstring, GD, OPcache, Composer 2.11.4, scheduler, and queues; a
+separate smoke run with the pinned FrankenPHP 1.14.2 binary (PHP 8.6.1) verified Laravel 13 Octane start/reload.
 
 ### Public health check credentials (optional)
 

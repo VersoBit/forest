@@ -161,6 +161,28 @@ it('selects the verified managed FrankenPHP checksum for the server architecture
     'unrecognized arch' => ['mips', null],
 ]);
 
+it('never falls back implicitly to PHP 8.6 as the default on a fresh OS', function () {
+    $plan = planFor(
+        ServerType::Web,
+        new Stack('frankenphp', ['8.4', '8.6'], '8.4', null),
+        ['os' => 'ubuntu 26.04', 'arch' => 'amd64'],
+    );
+
+    expect($plan['runtimes']['php'])->toMatchArray(['versions' => ['8.5', '8.6'], 'default' => '8.5'])
+        ->and(provisionSchemaErrors($plan))->toBe([]);
+});
+
+it('keeps an explicitly configured PHP 8.6 default', function () {
+    $plan = planFor(
+        ServerType::Web,
+        new Stack('frankenphp', ['8.6'], '8.6', null),
+        ['os' => 'ubuntu 26.04', 'arch' => 'amd64'],
+    );
+
+    expect($plan['runtimes']['php'])->toMatchArray(['versions' => ['8.6'], 'default' => '8.6'])
+        ->and(provisionSchemaErrors($plan))->toBe([]);
+});
+
 it('plans opt-in PHP 8.6 with versioned isolated FrankenPHP while keeping the PHP 8.5 edge binary', function (?string $arch, ?string $edgeSum, ?string $sum) {
     $plan = planFor(ServerType::App, new Stack('frankenphp', ['8.5', '8.6'], '8.5', null), ['arch' => $arch]);
 

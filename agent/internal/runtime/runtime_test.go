@@ -47,6 +47,9 @@ func TestPHPInstall(t *testing.T) {
 	})
 	f.OnFunc("apt-get install", func(c runnertest.Call) (runner.Result, error) {
 		for _, a := range c.Args {
+			if strings.HasPrefix(a, "-") || a == "install" {
+				continue
+			}
 			installed[a] = true
 		}
 		return runner.Result{}, nil
@@ -112,6 +115,9 @@ func phpFake(archive ...string) (*runnertest.Fake, map[string]bool) {
 	})
 	f.OnFunc("apt-get install", func(c runnertest.Call) (runner.Result, error) {
 		for _, a := range c.Args {
+			if strings.HasPrefix(a, "-") || a == "install" {
+				continue
+			}
 			installed[a] = true
 		}
 		return runner.Result{}, nil

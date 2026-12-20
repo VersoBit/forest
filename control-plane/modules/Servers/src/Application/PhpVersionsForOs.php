@@ -43,17 +43,21 @@ final class PhpVersionsForOs
         }
 
         $versions = $dropped->pluck('version')->map(fn ($v) => (string) $v)->sort()->values()->all();
+        $optIn = PhpRuntime::optInVersions();
+        $implicit = array_values(array_diff($installable, $optIn));
+        usort($implicit, 'version_compare');
+        $implicitFallback = $implicit !== [] ? (string) end($implicit) : null;
+        $defaultLost = $dropped->contains(fn (PhpVersion $php) => $php->is_default)
+            || ($server->stack->phpDefault !== null && in_array((string) $server->stack->phpDefault, $versions, true));
         $replacement = null;
 
-        DB::transaction(function () use ($server, $dropped, $installable, &$replacement) {
+        DB::transaction(function () use ($server, $dropped, $implicitFallback, $defaultLost, $optIn, &$replacement) {
             $server->phpVersions()->whereKey($dropped->modelKeys())->delete();
 
-            if ($server->desiredPhpVersions() === [] && $installable !== []) {
-                // Implicit replacements never pick an opt-in version (adding 8.6 must not change the 8.5 default).
-                $implicit = array_values(array_diff($installable, PhpRuntime::optInVersions()));
-                $choices = $implicit !== [] ? $implicit : $installable;
-                usort($choices, 'version_compare');
-                $replacement = (string) end($choices);
+            $desired = $server->desiredPhpVersions();
+
+            if ($desired === [] && $implicitFallback !== null) {
+                $replacement = $implicitFallback;
                 $server->phpVersions()->create([
                     'version' => $replacement,
                     'status' => PhpVersionStatus::Installing,
@@ -61,16 +65,37 @@ final class PhpVersionsForOs
                     'ini' => PhpVersion::DEFAULT_INI,
                     'fpm' => PhpVersion::defaultFpm($server->memory_bytes),
                 ]);
+                $desired = [$replacement];
             }
 
-            $desired = $server->desiredPhpVersions();
             $default = $server->phpVersions()->where('is_default', true)->whereIn('version', $desired)->value('version');
 
             if ($default === null && $desired !== []) {
-                usort($desired, 'version_compare');
-                $default = (string) end($desired);
-                $server->phpVersions()->update(['is_default' => false]);
-                $server->phpVersions()->where('version', $default)->update(['is_default' => true]);
+                // Implicit defaults never pick an opt-in version: keep the previous selection explicit only, otherwise
+                // prefer a non-opt-in version (adding 8.5 if the dropped default left only 8.6).
+                $default = $this->implicitDefault($desired, $optIn, (string) $server->stack->phpDefault);
+
+                if ($default === null && $defaultLost && $implicitFallback !== null) {
+                    $default = $implicitFallback;
+                    $replacement ??= $default;
+
+                    if (! in_array($default, $desired, true)) {
+                        $server->phpVersions()->create([
+                            'version' => $default,
+                            'status' => PhpVersionStatus::Installing,
+                            'is_default' => false,
+                            'ini' => PhpVersion::DEFAULT_INI,
+                            'fpm' => PhpVersion::defaultFpm($server->memory_bytes),
+                        ]);
+                        $desired[] = $default;
+                        usort($desired, 'version_compare');
+                    }
+                }
+
+                if ($default !== null) {
+                    $server->phpVersions()->update(['is_default' => false]);
+                    $server->phpVersions()->where('version', $default)->update(['is_default' => true]);
+                }
             }
 
             $server->forceFill(['stack' => $server->stack->withPhp((string) $server->stack->phpRuntime, $desired, $default !== null ? (string) $default : null)])->save();
@@ -83,6 +108,25 @@ final class PhpVersionsForOs
         $this->audit->record('server.php_versions_adjusted', 'server', $server->id, ['removed' => $versions, 'added' => $replacement, 'os' => $server->os], $server->organization_id);
 
         return $note;
+    }
+
+    /**
+     * Pick a default without ever choosing an opt-in version implicitly. An explicit opt-in stack default is kept.
+     *
+     * @param  list<string>  $desired
+     * @param  list<string>  $optIn
+     */
+    private function implicitDefault(array $desired, array $optIn, string $stackDefault): ?string
+    {
+        $nonOptIn = array_values(array_diff($desired, $optIn));
+
+        if ($nonOptIn !== []) {
+            usort($nonOptIn, 'version_compare');
+
+            return (string) end($nonOptIn);
+        }
+
+        return in_array($stackDefault, $optIn, true) && in_array($stackDefault, $desired, true) ? $stackDefault : null;
     }
 
     /**

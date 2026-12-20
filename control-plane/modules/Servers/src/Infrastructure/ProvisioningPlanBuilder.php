@@ -3,6 +3,7 @@
 namespace Forest\Servers\Infrastructure;
 
 use Forest\Servers\Contracts\FrankenPhpRuntime;
+use Forest\Servers\Contracts\PhpRuntime;
 use Forest\Servers\Contracts\ServerType;
 use Forest\Servers\Domain\Enums\PhpVersionStatus;
 use Forest\Servers\Domain\MachineCheck\ComponentDecision;
@@ -44,6 +45,10 @@ final class ProvisioningPlanBuilder
         $installed = $server->phpVersions()->where('status', PhpVersionStatus::Installed)->pluck('version')->map(fn ($v) => (string) $v)->all();
         $phpVersions = array_values(array_filter($phpVersions, fn (string $v) => in_array($v, $server->installablePhpVersions(), true) || in_array($v, $installed, true)));
         $defaultPhp = $server->phpVersions()->where('is_default', true)->value('version') ?? $stack->phpDefault;
+
+        if ($stack->phpRuntime !== null && $phpVersions !== []) {
+            [$phpVersions, $defaultPhp] = $this->phpDefaultFor($server, $stack, $phpVersions, $defaultPhp);
+        }
 
         [$packages, $services] = $this->packagesAndServices($check);
 
@@ -237,7 +242,7 @@ final class ProvisioningPlanBuilder
 
             $runtimes['php'] = [
                 'versions' => array_values($phpVersions),
-                'default' => in_array($defaultPhp, $phpVersions, true) ? $defaultPhp : end($phpVersions),
+                'default' => $defaultPhp,
                 'extensions' => array_values((array) ($this->config['php_extensions'] ?? [])),
                 'fpm' => $stack->phpRuntime === 'fpm',
             ];
@@ -267,6 +272,51 @@ final class ProvisioningPlanBuilder
         }
 
         return $runtimes;
+    }
+
+    /**
+     * Resolve the PHP default without ever falling back implicitly to an opt-in version (PHP 8.6). A fresh OS
+     * fallback uses a non-opt-in installable version (PHP 8.5) instead; explicit opt-in defaults remain allowed.
+     *
+     * @param  list<string>  $phpVersions
+     * @return array{0: list<string>, 1: ?string}
+     */
+    private function phpDefaultFor(Server $server, Stack $stack, array $phpVersions, ?string $defaultPhp): array
+    {
+        $explicit = $stack->phpDefault;
+
+        if ($defaultPhp !== null && in_array($defaultPhp, $phpVersions, true)
+            && (! PhpRuntime::isOptIn($defaultPhp) || ($explicit === $defaultPhp && PhpRuntime::isOptIn($explicit)))) {
+            return [$phpVersions, $defaultPhp];
+        }
+
+        $nonOptIn = array_values(array_filter($phpVersions, fn ($v) => ! PhpRuntime::isOptIn((string) $v)));
+
+        if ($nonOptIn !== []) {
+            usort($nonOptIn, 'version_compare');
+
+            return [$phpVersions, (string) end($nonOptIn)];
+        }
+
+        if ($explicit !== null && PhpRuntime::isOptIn($explicit) && in_array($explicit, $phpVersions, true)) {
+            return [$phpVersions, $explicit];
+        }
+
+        $fallbackPool = array_values(array_filter($server->installablePhpVersions(), fn ($v) => ! PhpRuntime::isOptIn((string) $v)));
+
+        if ($fallbackPool !== []) {
+            usort($fallbackPool, 'version_compare');
+            $fallback = (string) end($fallbackPool);
+
+            if (! in_array($fallback, $phpVersions, true)) {
+                $phpVersions[] = $fallback;
+                usort($phpVersions, 'version_compare');
+            }
+
+            return [$phpVersions, $fallback];
+        }
+
+        return [[], null];
     }
 
     /**

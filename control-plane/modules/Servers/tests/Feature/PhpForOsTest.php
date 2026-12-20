@@ -104,6 +104,45 @@ it('plans opt-in PHP 8.6 with its versioned isolated FrankenPHP executable while
         ->and(app(ProtocolSchemas::class)->validateCommand('provision.apply', ProtocolSchemas::toJson($plan['payload'])))->toBe([]);
 });
 
+it('never makes PHP 8.6 the implicit default when a dropped default leaves only opt-in PHP 8.6', function () {
+    $this->post('/servers', ['name' => 'web-85', 'type' => 'web', 'provider' => 'custom', 'stack' => ['php' => ['runtime' => 'frankenphp', 'versions' => ['8.4', '8.6'], 'default' => '8.4']]]);
+    $server = Server::query()->firstOrFail();
+
+    $agent = servers_enroll_agent($server, [
+        'os' => ['id' => 'ubuntu', 'version' => '26.04'],
+        'arch' => 'amd64',
+        'features' => ['runtime.php86'],
+        'runtimes' => ['php' => ['8.5']],
+        'php_available' => ['8.5', '8.6'],
+    ]);
+
+    [$plan] = servers_poll($agent['headers']);
+    expect($plan['payload']['runtimes']['php'])->toMatchArray(['versions' => ['8.5', '8.6'], 'default' => '8.5'])
+        ->and($server->refresh()->status_message)->toBe('Applying provisioning plan. PHP 8.4 is not available on Ubuntu 26.04; installing PHP 8.5 instead.')
+        ->and($server->stack->phpVersions)->toBe(['8.5', '8.6'])
+        ->and($server->stack->phpDefault)->toBe('8.5')
+        ->and($server->defaultPhp()?->version)->toBe('8.5')
+        ->and(app(ProtocolSchemas::class)->validateCommand('provision.apply', ProtocolSchemas::toJson($plan['payload'])))->toBe([]);
+});
+
+it('keeps an explicitly selected PHP 8.6 default', function () {
+    $this->post('/servers', ['name' => 'web-86-default', 'type' => 'web', 'provider' => 'custom', 'stack' => ['php' => ['runtime' => 'frankenphp', 'versions' => ['8.6'], 'default' => '8.6']]]);
+    $server = Server::query()->firstOrFail();
+
+    $agent = servers_enroll_agent($server, [
+        'os' => ['id' => 'ubuntu', 'version' => '26.04'],
+        'arch' => 'amd64',
+        'features' => ['runtime.php86'],
+        'runtimes' => ['php' => ['8.5']],
+        'php_available' => ['8.5', '8.6'],
+    ]);
+
+    [$plan] = servers_poll($agent['headers']);
+    expect($plan['payload']['runtimes']['php'])->toMatchArray(['versions' => ['8.6'], 'default' => '8.6'])
+        ->and($server->refresh()->stack->phpDefault)->toBe('8.6')
+        ->and($server->defaultPhp()?->version)->toBe('8.6');
+});
+
 it('drops opt-in PHP 8.6 when the agent is not capable and fails back to 8.5', function () {
     $this->post('/servers', ['name' => 'old-agent', 'type' => 'web', 'provider' => 'custom', 'stack' => ['php' => ['runtime' => 'frankenphp', 'versions' => ['8.6'], 'default' => '8.6']]]);
     $server = Server::query()->firstOrFail();

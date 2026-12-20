@@ -21,7 +21,7 @@ import (
 func suryHarness(t *testing.T, fingerprint string, fpmOffered bool) (*Runtime, *runnertest.Fake, string, map[string]bool, *string, *httptest.Server) {
 	t.Helper()
 	installed := map[string]bool{"gpg": true, "ca-certificates": true}
-	alt := "Value: /usr/bin/php8.5\n"
+	alt := "Status: auto\nValue: /usr/bin/php8.5\n"
 	f := &runnertest.Fake{}
 	f.OnFunc("dpkg-query", func(c runnertest.Call) (runner.Result, error) {
 		var b strings.Builder
@@ -34,12 +34,12 @@ func suryHarness(t *testing.T, fingerprint string, fpmOffered bool) (*Runtime, *
 	})
 	f.OnFunc("apt-get install", func(c runnertest.Call) (runner.Result, error) {
 		for _, a := range c.Args {
-			if strings.HasPrefix(a, "-") || a == "install" || a == "--no-install-recommends" {
+			if strings.HasPrefix(a, "-") || a == "install" {
 				continue
 			}
 			installed[a] = true
 			if a == "php8.6-cli" {
-				alt = "Value: /usr/bin/php8.6\n" // Sury's postinst priority 86 would silently select it
+				alt = "Status: manual\nValue: /usr/bin/php8.6\n" // Sury's postinst priority 86 would silently select it
 			}
 		}
 		return runner.Result{}, nil
@@ -60,7 +60,7 @@ func suryHarness(t *testing.T, fingerprint string, fpmOffered bool) (*Runtime, *
 		return runner.Result{Stdout: []byte(alt)}, nil
 	})
 	f.OnFunc("update-alternatives --set", func(c runnertest.Call) (runner.Result, error) {
-		alt = "Value: " + c.Args[len(c.Args)-1] + "\n"
+		alt = "Status: manual\nValue: " + c.Args[len(c.Args)-1] + "\n"
 		return runner.Result{}, nil
 	})
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -102,9 +102,23 @@ func TestPHPInstall86UsesAuthenticatedPinnedSuryAndProtects85(t *testing.T) {
 	if !f.Ran("apt-get update") || !f.Ran("gpg --show-keys --with-colons --with-fingerprint") {
 		t.Fatalf("missing update/key verification: %v", f.Lines())
 	}
-	// PHP 8.5's CLI alternative was restored explicitly after Sury's 8.6 postinst changed it.
-	if !f.Ran("update-alternatives --set php /usr/bin/php8.5") {
-		t.Fatalf("existing PHP 8.5 CLI default was not protected: %v", f.Lines())
+	// The existing PHP 8.5 CLI alternative is locked before apt (so auto mode cannot select 8.6) and restored after.
+	lines := f.Lines()
+	setAt, installAt := -1, -1
+	for i, line := range lines {
+		if line == "update-alternatives --set php /usr/bin/php8.5" && setAt == -1 {
+			setAt = i
+		}
+		if strings.HasPrefix(line, "apt-get install ") && installAt == -1 {
+			installAt = i
+		}
+	}
+	if setAt == -1 || installAt == -1 || setAt > installAt {
+		t.Fatalf("PHP 8.5 alternative was not locked before apt: %v", lines)
+	}
+	installLine := lines[installAt]
+	if !strings.Contains(installLine, "--no-remove") || !strings.Contains(installLine, "--no-install-recommends") {
+		t.Fatalf("apt install did not disable removals/recommends: %s", installLine)
 	}
 	key, _ := os.ReadFile(filepath.Join(root, "etc/apt/keyrings/sury-php.gpg"))
 	if !strings.Contains(string(key), "sury") {
@@ -115,7 +129,10 @@ func TestPHPInstall86UsesAuthenticatedPinnedSuryAndProtects85(t *testing.T) {
 		t.Fatalf("source: %q", source)
 	}
 	prefs, _ := os.ReadFile(filepath.Join(root, "etc/apt/preferences.d/forest-sury-php"))
-	for _, want := range []string{"Package: php8.6-*", "Pin: release o=deb.sury.org", "Pin-Priority: 700", "Package: php-common", "Package: php php-* php7.* php8.0-* php8.1-* php8.2-* php8.3-* php8.4-* php8.5-*", "Pin-Priority: -10"} {
+	for _, want := range []string{
+		"Package: php8.6-* php-common libpcre2-8-0", "Pin: release o=deb.sury.org,n=resolute", "Pin-Priority: 700",
+		"Package: *", "Pin: origin packages.sury.org", "Pin-Priority: -1",
+	} {
 		if !strings.Contains(string(prefs), want) {
 			t.Fatalf("preferences missing %q:\n%s", want, prefs)
 		}
