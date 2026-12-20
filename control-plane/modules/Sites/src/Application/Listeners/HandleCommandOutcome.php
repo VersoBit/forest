@@ -18,7 +18,7 @@ final class HandleCommandOutcome implements ShouldQueue
 {
     use SkipsSandboxCommands;
 
-    private const TYPES = ['system.user.create', 'runtime.fpm.pool', 'runtime.bun.install', 'runtime.deno.install', 'system.exec'];
+    private const TYPES = ['system.user.create', 'runtime.fpm.pool', 'runtime.node.install', 'runtime.bun.install', 'runtime.deno.install', 'system.exec'];
 
     public function __construct(private readonly TargetProvisioner $provisioner) {}
 

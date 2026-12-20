@@ -6,6 +6,7 @@ use Forest\Fleet\Contracts\AgentGateway;
 use Forest\Fleet\Contracts\CommandStatus;
 use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
 use Forest\Identity\Contracts\AuditLog;
+use Forest\Sites\Contracts\NodeRuntime;
 use Forest\Sites\Contracts\SecretVariables;
 use Forest\Sites\Domain\Models\Site;
 use Forest\Sites\Domain\Models\SiteCommand;
@@ -39,7 +40,7 @@ final class RunSiteCommand
             throw ValidationException::withMessages(['command' => 'Enter a command.']);
         }
 
-        $env = SiteVariables::for($site, $serverId);
+        $env = [...SiteVariables::for($site, $serverId), ...NodeRuntime::hostProcessEnv($site->runtime, $site->node_version)];
         $stored = $site->environmentVersions()->first()->variables ?? [];
         $mask = array_values(array_unique([...$this->secrets->names($stored), ...$this->secrets->names($env)]));
         sort($mask);

@@ -2,10 +2,12 @@
 
 namespace Forest\Sites\Application;
 
+use Forest\Fleet\Contracts\AgentDirectory;
 use Forest\Fleet\Contracts\AgentGateway;
 use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
 use Forest\Limits\Contracts\ResourceLimits;
 use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\NodeRuntime;
 use Forest\Sites\Contracts\SiteRuntime;
 use Forest\Sites\Contracts\TargetStatus;
 use Forest\Sites\Domain\Models\Site;
@@ -25,6 +27,7 @@ final class TargetProvisioner
     public function __construct(
         private readonly AgentGateway $agents,
         private readonly ServerDirectory $servers,
+        private readonly AgentDirectory $agentDirectory,
     ) {}
 
     public function start(SiteTarget $target): void
@@ -106,6 +109,29 @@ final class TargetProvisioner
         if ($site->runtime === SiteRuntime::PhpFpm && $site->php_version) {
             $payload = CommandPayloads::fpmPool($site, $site->php_version, $this->servers->phpSettings($target->server_id, $site->php_version), limits: ResourceLimits::fromArray($site->limits));
             $this->dispatch($target, SiteTarget::STEP_POOL, 'runtime.fpm.pool', $payload, 300);
+
+            return;
+        }
+
+        // Opt-in Node 26+: install the isolated, checksum-pinned toolchain side by side (default=false never changes
+        // /usr/local/bin). Existing 22/24 sites keep relying on the server's provisioned Node.
+        if (NodeRuntime::isHostRuntime($site->runtime, $site->node_version)) {
+            if (! ($this->agentDirectory->forServer($target->server_id)?->supports(NodeRuntime::FEATURE) ?? false)) {
+                $this->fail($target, "Node.js {$site->node_version} needs a newer Forest agent; update it first.");
+
+                return;
+            }
+
+            $server = $this->servers->find($target->server_id);
+            $payload = NodeRuntime::installPayload($site->node_version, $server?->arch);
+
+            if ($payload === null) {
+                $this->fail($target, "The Node.js {$site->node_version} toolchain is not configured.");
+
+                return;
+            }
+
+            $this->dispatch($target, SiteTarget::STEP_RUNTIME, 'runtime.node.install', $payload, 1800);
 
             return;
         }

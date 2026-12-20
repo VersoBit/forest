@@ -140,6 +140,7 @@ final class CreateSite
         if ($phpVersion === '') {
             $phpVersion = $this->rules->defaultPhpVersion($organizationId, $serverIds);
         }
+        $data['node_version'] = $runtime->isPhp() || $runtime->usesDocker() ? ($data['node_version'] ?? null) : ($data['node_version'] ?? (string) config('sites.default_node', '22'));
         $leaderId = (string) ($data['leader_server_id'] ?? $serverIds[0] ?? '');
 
         if ($serverIds !== [] && ! in_array($leaderId, $serverIds, true)) {
@@ -149,6 +150,7 @@ final class CreateSite
         $this->rules->runtimeAndFramework($framework, $runtime, $buildMode);
         if ($requireServers || $serverIds !== []) {
             $this->rules->targets($organizationId, $serverIds, $runtime, $phpVersion, $buildMode, leaderId: $leaderId);
+            $this->rules->nodeTargets($organizationId, $serverIds, $runtime, $data['node_version']);
         }
 
         $this->rules->connection($organizationId, $data['source_connection_id'] ?? null);
@@ -197,7 +199,7 @@ final class CreateSite
                 'build_mode' => $buildMode,
                 'framework' => $framework,
                 'php_version' => $phpVersion,
-                'node_version' => $runtime->isPhp() || $runtime->usesDocker() ? ($data['node_version'] ?? null) : ($data['node_version'] ?? (string) config('sites.default_node', '22')),
+                'node_version' => $data['node_version'],
                 'source_connection_id' => $data['source_connection_id'] ?? null,
                 'repository' => $data['repository'] ?? null,
                 'branch' => $data['branch'] ?? null,

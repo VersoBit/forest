@@ -191,8 +191,20 @@ final class FakeSourceControlGateway implements SourceControlGateway
         return "git@github.com:{$repository}.git";
     }
 
+    /** @var list<array{repo: string, key: string}> checkout credentials lookups */
+    public array $checkoutCredentialsCalls = [];
+
+    /** Optional callback invoked when checkoutCredentials runs (tests simulate a site change mid-hand-out). */
+    public $checkoutCredentialsHook = null;
+
     public function checkoutCredentials(string $connectionId, string $repository, ?string $deployKeyId = null): CheckoutCredentials
     {
+        $this->checkoutCredentialsCalls[] = ['repo' => $repository, 'key' => $deployKeyId ?? ''];
+
+        if ($this->checkoutCredentialsHook !== null) {
+            ($this->checkoutCredentialsHook)($connectionId, $repository, $deployKeyId);
+        }
+
         return new CheckoutCredentials($this->cloneUrl($connectionId, $repository), 'PRIVATE');
     }
 

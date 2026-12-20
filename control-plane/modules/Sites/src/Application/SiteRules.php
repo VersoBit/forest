@@ -8,6 +8,7 @@ use Forest\Servers\Contracts\ServerDirectory;
 use Forest\Servers\Contracts\ServerStatus;
 use Forest\Sites\Contracts\BuildMode;
 use Forest\Sites\Contracts\Framework;
+use Forest\Sites\Contracts\NodeRuntime;
 use Forest\Sites\Contracts\SiteRuntime;
 use Forest\Sites\Domain\Models\Site;
 use Forest\Sites\Domain\Models\SiteTarget;
@@ -99,6 +100,46 @@ final class SiteRules
         }
 
         return (string) (end($common) ?: end($supported));
+    }
+
+    /**
+     * Why the server's agent can't run the selected Node runtime (opt-in Node 26+), or null.
+     *
+     * @return ?array{message: string}
+     */
+    public function nodeProblem(ServerData $server, SiteRuntime $runtime, ?string $nodeVersion): ?array
+    {
+        if ($runtime !== SiteRuntime::Node || $nodeVersion === null || ! NodeRuntime::isIsolated($nodeVersion)) {
+            return null;
+        }
+
+        $agent = $this->agents->forServer($server->id);
+
+        if ($agent === null || ! $agent->supports(NodeRuntime::FEATURE)) {
+            return ['message' => "Node.js {$nodeVersion} on {$server->name} needs a newer Forest agent; update it first."];
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  list<string>  $serverIds
+     *
+     * @throws ValidationException
+     */
+    public function nodeTargets(string $organizationId, array $serverIds, SiteRuntime $runtime, ?string $nodeVersion, string $field = 'server_ids'): void
+    {
+        if ($runtime !== SiteRuntime::Node || $nodeVersion === null || ! NodeRuntime::isIsolated($nodeVersion)) {
+            return;
+        }
+
+        foreach (array_values(array_unique($serverIds)) as $serverId) {
+            $server = $this->servers->find($serverId);
+
+            if ($server !== null && $server->organizationId === $organizationId && ($problem = $this->nodeProblem($server, $runtime, $nodeVersion)) !== null) {
+                throw ValidationException::withMessages([$field => $problem['message']]);
+            }
+        }
     }
 
     public function runtimeSupported(ServerData $server, SiteRuntime $runtime, ?string $phpVersion, string $field = 'server_ids'): void

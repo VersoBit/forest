@@ -288,8 +288,13 @@ func TestDecodeJob(t *testing.T) {
 	if err != nil || j.Mode != ModeNative || j.Timeout() != DefaultTimeout {
 		t.Fatalf("j=%+v err=%v", j, err)
 	}
-	if _, err := DecodeJob(strings.NewReader(`{"id":"b1","repo":{"url":"u"},"bogus":1}`)); err == nil {
-		t.Fatal("unknown fields must be rejected")
+	partial, err := DecodeJob(strings.NewReader(`{"id":"b1","repo":{"url":"u"},"bogus":1}`))
+	if err == nil {
+		t.Fatal("unknown fields must report an error")
+	}
+	// Unknown fields report an error but decoding keeps earlier fields; cmd/forest-builder run proceeds when ID is set.
+	if partial.ID != "b1" || partial.Repo.URL != "u" {
+		t.Fatalf("partial job = %+v", partial)
 	}
 	if _, err := DecodeJob(strings.NewReader(`{"id":"../x","repo":{"url":"u"},"subdir":"../../etc"}`)); err == nil {
 		t.Fatal("bad id/subdir accepted")

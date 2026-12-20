@@ -1435,7 +1435,7 @@
           "pattern": "^[0-9]+\\.[0-9]+$"
         },
         "node": {
-          "description": "Node.js major version, e.g. \"22\". Quote it.",
+          "description": "Node.js major version, e.g. \"22\" (Node 26 is opt-in). Quote it.",
           "type": "string",
           "pattern": "^[0-9]+$"
         },

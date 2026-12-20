@@ -22,7 +22,7 @@ import (
 // outside them doesn't build.
 var (
 	supportedPHP     = []string{"7.4", "8.0", "8.1", "8.2", "8.3", "8.4", "8.5"}
-	supportedNode    = []string{"18", "20", "22", "24"}
+	supportedNode    = []string{"18", "20", "22", "24", "26"}
 	supportedDBMajor = map[string][]string{
 		"postgresql": {"17", "18", "16", "15"},
 		"mysql":      {"8.4", "8.0"},

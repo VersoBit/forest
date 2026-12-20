@@ -244,11 +244,39 @@ one broken E2E check. The rest is sim-side caching; see `sim/README.md` → *Cac
   `QueueCommand` now notifies through the connection's `afterCommit` (immediate outside a transaction, dropped on
   rollback). Covered in `Fleet/tests/Feature/CommandChannelTest.php`. The database driver (the default) polls
   every 500 ms and was not affected.
-- **Runtime download mirrors (product feature).** `FOREST_FRANKENPHP_MIRROR`, `FOREST_NODE_MIRROR`, `FOREST_BUN_MIRROR`,
-  `FOREST_DENO_MIRROR` (unset by default) replace the GitHub / nodejs.org release bases in `provision.apply`
-  (`runtimes.frankenphp|node.mirror`, new optional schema fields), `runtime.frankenphp.configure` (`mirror`, new)
-  and `runtime.bun|deno.install` (`mirror`, which existed but was never set). Documented in `docs/INSTALL.md`.
-  The sim points them at its caching proxy.
+- **Runtime download mirrors (product feature).** `FOREST_FRANKENPHP_MIRROR`, `FOREST_NODE_MIRROR`, `FOREST_NPM_MIRROR`,
+  `FOREST_COREPACK_MIRROR`, `FOREST_BUN_MIRROR`, `FOREST_DENO_MIRROR` (unset by default) replace the GitHub / nodejs.org /
+  registry release bases in `provision.apply` (`runtimes.frankenphp|node.mirror`,
+  `runtimes.node.toolchains[].npm_mirror|corepack_mirror`), `runtime.node.install` (`mirror|npm_mirror|corepack_mirror`),
+  `runtime.frankenphp.configure` (`mirror`) and `runtime.bun|deno.install` (`mirror`, which existed but was never set).
+  Documented in `docs/INSTALL.md`. The sim points them at its caching proxy.
+- **Opt-in Node 26 LTS / npm 12 (feature `runtime.node26`).** Node 26.15.1 ships npm 11.21.3 and no Corepack; selecting
+  Node 26 (site `node_version`, server stack, config as code `node: "26"`) installs an isolated per-version toolchain
+  under `/opt/forest/toolchains/node/26.15.1/bin` (npm 12.2.3 with npx, Corepack 0.37.0 for project-pinned pnpm/yarn,
+  libatomic1). Per-site Node 26 installs use `runtime.node.install` with `default: false`, leaving `/usr/local/bin`
+  links unchanged; choosing Node 26 as a server's initial stack default intentionally sets that server's
+  `/usr/local/bin` links to the isolated toolchain as its default Node. Existing 22/24 defaults stay unchanged. Only
+  Node-runtime site processes, workers, cron, site commands and deploy hooks get that PATH; non-Node runtimes
+  (PHP/static/Bun/Deno/Docker) with `node_version: "26"` treat it only as a build-assets hint (no target Node runtime
+  install and no host runtime env injection). Build jobs carrying Node 26 (site runtime or build-only hint) pass
+  `node_version` in the payload and `FOREST_NODE_VERSION=26` in the env map; polling builders advertise Node 26 job
+  support with `X-Forest-Builder-Features: runtime.node26`. Old pollers omit the header and skip Node 26 builds while
+  scanning bounded keyset pages of queued candidates (no credential fetch, log, attempt increment or failure; regular
+  backlog stays reachable and queue ordering/scope/pool/conditional claim are preserved), and the assignment rechecks
+  the site before and after payload preparation to requeue if a site switched to Node 26 meanwhile. Supporting pollers receive
+  Node 26 jobs in order; the builder rewrites steps to the isolated toolchain and fails clearly on native/on-server
+  builds if the toolchain is missing. Rollout order: upgrade/restart all polling builders before enabling Node 26; if
+  only old pollers run, Node 26 builds remain visibly `queued` (attempts 0, no error/log) in the Builds list/API until
+  an upgraded poller sends the header, and `forest-builder version` identifies stale binaries. Standalone
+  `forest-builder run --job` users must upgrade too: `DecodeJob` reports the unknown-field error but returns a partial
+  job, and `cmd/forest-builder/main.go` proceeds to `Build` when `ID` is present, so older standalone binaries can
+  build with Node 22 instead of reliably rejecting `node_version`; we cannot change older binaries, so the polling
+  endpoint gate is the safety boundary. Agents without the feature are refused for Node 26;
+  `PayloadCompatibility` strips the new optional fields for them. `provision.apply` carries per-version checksums and
+  complete toolchain pin sets only when Node 26 is configured; `runtime.node.install` likewise requires the complete
+  npm/Corepack pin set for Node 26. Generated Dockerfiles for Node 26 install the checksum-pinned npm and Corepack.
+  Covered by `runtime`/`provision`/`builder`/`cli` Go tests and Servers/Sites/Processes/Deployments/Builds/Fleet PHP
+  tests.
 - **Octane E2E check.** The demo app's `/octane` counted requests in a `static` inside the route closure, but the
   Laravel preset runs `artisan optimize`, and cached closure routes are unserialized per request, so the counter
   was always 1 even under Octane. It now counts in a class static (`App\Support\OctaneProbe`), and the stage

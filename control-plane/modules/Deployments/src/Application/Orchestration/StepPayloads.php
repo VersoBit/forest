@@ -20,6 +20,7 @@ use Forest\Sites\Contracts\ComposeServiceExtraction;
 use Forest\Sites\Contracts\ComposeSites;
 use Forest\Sites\Contracts\Data\SharedPath;
 use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\NodeRuntime;
 use Forest\Sites\Contracts\SecretVariables;
 use Forest\Sites\Contracts\SiteDirectory;
 use Forest\Sites\Contracts\SiteRuntime;
@@ -614,6 +615,7 @@ final class StepPayloads
         $variables = $this->resolved($site, $this->sites->deployVariables($site->id, $serverId, $context));
         $variables['FOREST_SITE_ID'] = (string) self::upper($site->id);
         $variables['FOREST_SERVER_ID'] = (string) self::upper($serverId);
+        $variables = [...$variables, ...NodeRuntime::hostProcessEnv($site->runtime, $site->nodeVersion)];
 
         return array_filter($variables, fn ($v, $k) => preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', (string) $k) === 1, ARRAY_FILTER_USE_BOTH);
     }

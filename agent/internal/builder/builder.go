@@ -35,6 +35,8 @@ type Builder struct {
 	Now           func() time.Time
 	Log           *slog.Logger
 	KeepWorkspace bool
+	// NodeToolchainRoot holds isolated Node toolchains (default /opt/forest/toolchains/node).
+	NodeToolchainRoot string
 }
 
 func (b *Builder) defaults() {
@@ -80,6 +82,8 @@ type job struct {
 	cacheSuffix string
 	// binDir holds corepack's pnpm/yarn shims when the builder has none (prepended to PATH).
 	binDir string
+	// nodeBin is the isolated Node toolchain's bin directory for opt-in Node 26 builds (empty: builder default).
+	nodeBin string
 	// Build steps (sandbox): uid (0 = the builder's own), HOME and the organization's package-manager caches.
 	uid         uint32
 	home, cache string
@@ -255,11 +259,14 @@ func (b *Builder) buildNative(ctx context.Context, j *job) (*ArtifactResult, *Ma
 		return nil, nil, err
 	}
 	applyOverrides(&plan, spec)
+	if err := b.selectNodeRuntime(j, &plan); err != nil {
+		return nil, nil, err
+	}
 	j.logf("Detected %s (runtime %s, via %s)", firstNonEmpty(plan.Framework, plan.Provider), plan.Runtime, plan.DetectedBy)
 	for _, n := range plan.Notes {
 		fmt.Fprintf(j.out, "note: %s\n", n)
 	}
-	if b.viaCorepack(&plan, filepath.Join(j.ws, "bin")) {
+	if b.viaCorepack(&plan, filepath.Join(j.ws, "bin"), j.nodeBin) {
 		j.binDir = filepath.Join(j.ws, "bin")
 		if err := os.MkdirAll(j.binDir, 0o755); err != nil {
 			return nil, nil, err
@@ -272,6 +279,7 @@ func (b *Builder) buildNative(ctx context.Context, j *job) (*ArtifactResult, *Ma
 		j.binDir = filepath.Join(j.ws, "bin")
 		fmt.Fprintf(j.out, "note: composer is not installed; using composer %s (checksum verified)\n", composerVersion)
 	}
+	rewriteNodeStepCommands(&plan, j.nodeBin)
 	j.st.Progress(0.2)
 	if err := b.sandbox(j); err != nil {
 		return nil, nil, err
@@ -394,8 +402,9 @@ func applyOverrides(p *Plan, s *NativeSpec) {
 // viaCorepack makes pnpm/yarn available through corepack (shipped with Node ≤ 24) when the builder has no
 // global install: a first step writes corepack's shim into binDir, which buildEnv puts first on PATH, so
 // nested `pnpm …` calls from package scripts resolve too and the project's packageManager pin decides the
-// version. Reports whether it did.
-func (b *Builder) viaCorepack(p *Plan, binDir string) bool {
+// version. Extra directories (an isolated Node toolchain's bin) are consulted first and are not rewritten.
+// Reports whether it did.
+func (b *Builder) viaCorepack(p *Plan, binDir string, extraDirs ...string) bool {
 	pm := p.PackageManager
 	if pm != "pnpm" && pm != "yarn" {
 		return false
@@ -410,7 +419,21 @@ func (b *Builder) viaCorepack(p *Plan, binDir string) bool {
 	if _, err := b.LookPath(pm); err == nil {
 		return false
 	}
-	if _, err := b.LookPath("corepack"); err != nil {
+	for _, dir := range extraDirs {
+		if dir != "" && executableFile(filepath.Join(dir, pm)) {
+			return false
+		}
+	}
+	hasCorepack := false
+	if _, err := b.LookPath("corepack"); err == nil {
+		hasCorepack = true
+	}
+	for _, dir := range extraDirs {
+		if dir != "" && executableFile(filepath.Join(dir, "corepack")) {
+			hasCorepack = true
+		}
+	}
+	if !hasCorepack {
 		return false
 	}
 	// Top-level steps get the shim's absolute path (exec resolves names with the builder's own PATH).
@@ -431,6 +454,14 @@ var passEnv = []string{"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "h
 func (b *Builder) buildEnv(j *job) []string {
 	c := j.cache
 	path := os.Getenv("PATH")
+	if j.nodeBin != "" {
+		// An explicit opt-in Node 26 toolchain always wins: a job-provided PATH is kept after the toolchain
+		// instead of replacing it, so subcommands in custom package scripts cannot drop Node 26.
+		if jobPath := j.Env["PATH"]; jobPath != "" {
+			path = jobPath + string(os.PathListSeparator) + path
+		}
+		path = j.nodeBin + string(os.PathListSeparator) + path
+	}
 	if j.binDir != "" {
 		path = j.binDir + string(os.PathListSeparator) + path
 	}
@@ -459,6 +490,9 @@ func (b *Builder) buildEnv(j *job) []string {
 		env = append(env, fmt.Sprintf("SOURCE_DATE_EPOCH=%d", j.checkout.Time.Unix()))
 	}
 	for _, k := range sortedKeys(j.Env) {
+		if k == "PATH" && j.nodeBin != "" {
+			continue // already prepended above, after the toolchain
+		}
 		env = append(env, k+"="+j.Env[k])
 	}
 	return env

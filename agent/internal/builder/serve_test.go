@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -75,6 +77,88 @@ func TestServePollsAndPostsEvents(t *testing.T) {
 	// Every poll of one process carries the same run id; a heartbeat is sent as soon as the build starts.
 	if len(runs) != 1 || runs[""] || heartbeats < 1 {
 		t.Fatalf("runs=%v heartbeats=%d", runs, heartbeats)
+	}
+}
+
+func TestServerNextAdvertisesNode26AndDecodesPolledJobs(t *testing.T) {
+	// The poller decodes node_version through its Job field with tolerant JSON unmarshalling, so harmless extras
+	// from a newer panel do not strand the job before it can emit started/finished events.
+	polls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != PathNextBuild {
+			http.NotFound(w, r)
+			return
+		}
+		if got := r.Header.Get(HeaderBuilderFeatures); !strings.Contains(got, BuilderFeatureNode26) {
+			http.Error(w, "missing Node 26 capability header: "+got, http.StatusBadRequest)
+			return
+		}
+		polls++
+		switch polls {
+		case 1:
+			json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{
+				"id": "b-node26", "mode": "native", "repo": map[string]any{"url": "https://x/y.git"},
+				"node_version": "26", "env": map[string]any{"FOREST_NODE_VERSION": "26"},
+				"future_hint": map[string]any{"ignored": true},
+			}})
+		case 2:
+			json.NewEncoder(w).Encode(map[string]any{"id": "b-invalid", "mode": "native"})
+		default:
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}))
+	defer srv.Close()
+
+	s := &Server{URL: srv.URL, Token: "t", HTTP: srv.Client()}
+	j, err := s.Next(context.Background())
+	if err != nil {
+		t.Fatalf("Node 26 job: %v", err)
+	}
+	if j.ID != "b-node26" || j.NodeVersion != "26" || j.Env["FOREST_NODE_VERSION"] != "26" {
+		t.Fatalf("decoded job = %+v", j)
+	}
+	invalid, err := s.Next(context.Background())
+	if err != nil || invalid.ID != "b-invalid" {
+		t.Fatalf("invalid job should still decode for event handling: job=%+v err=%v", invalid, err)
+	}
+	if _, err := s.Next(context.Background()); !errors.Is(err, ErrNoJob) {
+		t.Fatalf("204 = %v, want ErrNoJob", err)
+	}
+}
+
+func TestServePostsEventsForInvalidPolledJob(t *testing.T) {
+	var mu sync.Mutex
+	var events bytes.Buffer
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case PathNextBuild:
+			json.NewEncoder(w).Encode(map[string]any{"id": "b-invalid", "mode": "native", "future_hint": true})
+		case EventsPath("b-invalid"):
+			b, _ := io.ReadAll(r.Body)
+			mu.Lock()
+			events.Write(b)
+			mu.Unlock()
+		case HeartbeatPath("b-invalid"):
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	s := &Server{URL: srv.URL, Token: "bt_123", Name: "b1", Once: true, Idle: 10 * time.Millisecond,
+		Builder: newBuilder(t, &runnertest.Fake{}), HTTP: srv.Client(),
+		DiskSpace: func(string) (uint64, uint64, error) { return 50 << 30, 100 << 30, nil }}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if err := s.Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	evs := validateNDJSON(t, events.Bytes())
+	if len(evs) < 2 || evs[0].Kind != commands.KindStarted || evs[len(evs)-1].Kind != commands.KindFinished ||
+		evs[len(evs)-1].ExitCode == nil || *evs[len(evs)-1].ExitCode == 0 {
+		t.Fatalf("invalid job events = %+v", evs)
 	}
 }
 

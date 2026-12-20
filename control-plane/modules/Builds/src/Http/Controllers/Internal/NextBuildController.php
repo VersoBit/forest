@@ -6,6 +6,7 @@ use Forest\Builds\Application\Actions\AssignBuild;
 use Forest\Builds\Application\Actions\ReapOrphanedBuilds;
 use Forest\Builds\Domain\Models\Builder;
 use Forest\Kernel\Http\Controller;
+use Forest\Sites\Contracts\NodeRuntime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -16,12 +17,16 @@ use Illuminate\Http\Response;
  */
 final class NextBuildController extends Controller
 {
+    private const FEATURES_HEADER = 'X-Forest-Builder-Features';
+
     public function __invoke(Request $request, AssignBuild $assign, ReapOrphanedBuilds $reap): JsonResponse|Response
     {
         /** @var Builder $builder */
         $builder = $request->attributes->get('builder');
         $name = is_string($request->query('builder')) && $request->query('builder') !== '' ? mb_substr((string) $request->query('builder'), 0, 100) : null;
         $run = is_string($request->query('run')) && preg_match('/^[A-Za-z0-9_-]{8,64}$/', (string) $request->query('run')) === 1 ? (string) $request->query('run') : null;
+        $features = array_map('trim', explode(',', (string) $request->header(self::FEATURES_HEADER, '')));
+        $supportsNode26 = in_array(NodeRuntime::FEATURE, $features, true);
 
         if ($run !== null) {
             $reap($builder, $run, $name);
@@ -31,7 +36,7 @@ final class NextBuildController extends Controller
         $interval = max(100, (int) config('builds.long_poll_interval_ms', 1000)) * 1000;
 
         do {
-            if ($assigned = $assign($builder, $run, $name)) {
+            if ($assigned = $assign($builder, $run, $name, $supportsNode26)) {
                 return response()->json($assigned['job'], 200, [], JSON_UNESCAPED_SLASHES);
             }
 

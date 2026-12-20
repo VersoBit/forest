@@ -5,6 +5,7 @@ namespace Forest\Builds\Application;
 use Forest\Builds\Application\Artifacts\ArtifactStorage;
 use Forest\Builds\Domain\Models\Build;
 use Forest\Secrets\Contracts\Data\SecretAccessor;
+use Forest\Sites\Contracts\NodeRuntime;
 use Forest\Sites\Contracts\SecretVariables;
 use Forest\Sites\Contracts\SiteDirectory;
 use Forest\Sites\Contracts\SiteRuntime;
@@ -77,6 +78,16 @@ final class JobPayload
 
         $env = $this->configuration->environment($site, SecretAccessor::build($build->id, $build->deployment_id));
 
+        // The site's selected opt-in Node version (26+), including build-assets hints for non-Node runtimes:
+        // node_version reaches supporting polling builders (old pollers are excluded server-side). Standalone
+        // `run --job` binaries must be upgraded too: DecodeJob reports an unknown field but returns a partial job,
+        // and the CLI proceeds when ID is present. FOREST_NODE_VERSION reaches the build env and generated
+        // Dockerfile. Existing 22/24 builds keep the same payload and builder behaviour.
+        if (NodeRuntime::isIsolated($site->nodeVersion)) {
+            $job['node_version'] = (string) $site->nodeVersion;
+            $env['FOREST_NODE_VERSION'] = (string) $site->nodeVersion;
+        }
+
         if ($env !== []) {
             $job['env'] = (object) $env;
             // The builder masks these variables' values in the build log (env and build args carry the same ones).
@@ -96,7 +107,8 @@ final class JobPayload
 
         if ($build->mode === 'docker' && $site->runtime === SiteRuntime::Compose) {
             // Every `build:` service of the repository's compose file, pushed as <repo>/<slug>/<service>:<build id>.
-            // Several files / profiles need a builder that merges projects (older builders reject the fields).
+            // Several files / profiles need a builder that merges projects (older binaries may proceed with a partial
+            // job or drop unknown fields rather than rejecting them).
             $files = $site->compose->files ?? [];
             $profiles = $site->compose->profiles ?? [];
             $job['compose'] = array_filter([

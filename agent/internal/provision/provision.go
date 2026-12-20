@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	goruntime "runtime"
 	"strconv"
 	"strings"
 
@@ -116,6 +117,24 @@ type AptPlan struct {
 	Remove   []string `json:"remove"`
 }
 
+// NodeSHA is the verified Node tar.gz checksum per architecture.
+type NodeSHA struct {
+	AMD64 string `json:"amd64"`
+	ARM64 string `json:"arm64"`
+}
+
+// NodeToolchain pins the isolated npm/npx and Corepack releases for one Node version.
+type NodeToolchain struct {
+	NpmVersion        string `json:"npm_version"`
+	NpmSHA256         string `json:"npm_sha256"`
+	NpmIntegrity      string `json:"npm_integrity"`
+	NpmMirror         string `json:"npm_mirror"`
+	CorepackVersion   string `json:"corepack_version"`
+	CorepackSHA256    string `json:"corepack_sha256"`
+	CorepackIntegrity string `json:"corepack_integrity"`
+	CorepackMirror    string `json:"corepack_mirror"`
+}
+
 // Runtimes to install.
 type Runtimes struct {
 	PHP *struct {
@@ -130,9 +149,11 @@ type Runtimes struct {
 		Mirror  string `json:"mirror"` // optional release download base (see runtime.frankenphp.configure)
 	} `json:"frankenphp"`
 	Node *struct {
-		Versions []string `json:"versions"`
-		Default  string   `json:"default"`
-		Mirror   string   `json:"mirror"` // optional nodejs.org/dist mirror (see runtime.node.install)
+		Versions   []string                 `json:"versions"`
+		Default    string                   `json:"default"`
+		Mirror     string                   `json:"mirror"` // optional nodejs.org/dist mirror (see runtime.node.install)
+		SHA256     map[string]NodeSHA       `json:"sha256"`
+		Toolchains map[string]NodeToolchain `json:"toolchains"`
 	} `json:"node"`
 	Caddy *struct {
 		Enabled *bool  `json:"enabled"`
@@ -277,10 +298,33 @@ func (p *Provisioner) steps(plan Plan) []step {
 			})
 		}
 		if rt.Node != nil {
+			arch := p.d.Arch
+			if arch == "" {
+				arch = goruntime.GOARCH
+			}
 			for _, v := range rt.Node.Versions {
 				v := v
 				add("node:"+v, func(ctx context.Context, st commands.Stream) (bool, error) {
-					r, err := p.rt.NodeInstall(ctx, runtime.NodePayload{Version: v, Default: v == rt.Node.Default, Mirror: rt.Node.Mirror}, st)
+					payload := runtime.NodePayload{Version: v, Default: v == rt.Node.Default, Mirror: rt.Node.Mirror}
+					if shas, ok := rt.Node.SHA256[v]; ok {
+						switch arch {
+						case "amd64", "x86_64", "x64":
+							payload.SHA256 = shas.AMD64
+						case "arm64", "aarch64":
+							payload.SHA256 = shas.ARM64
+						}
+					}
+					if tc, ok := rt.Node.Toolchains[v]; ok {
+						payload.NpmVersion = tc.NpmVersion
+						payload.NpmSHA256 = tc.NpmSHA256
+						payload.NpmIntegrity = tc.NpmIntegrity
+						payload.NpmMirror = tc.NpmMirror
+						payload.CorepackVersion = tc.CorepackVersion
+						payload.CorepackSHA256 = tc.CorepackSHA256
+						payload.CorepackIntegrity = tc.CorepackIntegrity
+						payload.CorepackMirror = tc.CorepackMirror
+					}
+					r, err := p.rt.NodeInstall(ctx, payload, st)
 					return changedOf(r), err
 				})
 			}

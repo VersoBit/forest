@@ -9,6 +9,7 @@ use Forest\Servers\Domain\MachineCheck\Decision;
 use Forest\Servers\Domain\MachineCheck\MachineCheck;
 use Forest\Servers\Domain\Models\Server;
 use Forest\Servers\Domain\Stack\Stack;
+use Forest\Sites\Contracts\NodeRuntime;
 use Illuminate\Support\Str;
 
 /**
@@ -45,6 +46,11 @@ final class ProvisioningPlanBuilder
         $defaultPhp = $server->phpVersions()->where('is_default', true)->value('version') ?? $stack->phpDefault;
 
         [$packages, $services] = $this->packagesAndServices($check);
+
+        if ($stack->node !== null && NodeRuntime::isIsolated($stack->node) && ! in_array('libatomic1', $packages, true)) {
+            $packages[] = 'libatomic1';
+            sort($packages);
+        }
 
         $plan = [
             'hostname' => $this->hostname($server->name),
@@ -253,7 +259,19 @@ final class ProvisioningPlanBuilder
 
         if ($stack->node !== null) {
             $version = (string) $this->config['node_versions'][$stack->node];
-            $runtimes['node'] = array_filter(['versions' => [$version], 'default' => $version, 'mirror' => $this->mirror('node')]);
+            $node = array_filter(['versions' => [$version], 'default' => $version, 'mirror' => $this->mirror('node')]);
+
+            if (NodeRuntime::isIsolated($stack->node)) {
+                if (($sha = NodeRuntime::provisionSha256($stack->node)) !== []) {
+                    $node['sha256'] = [$version => $sha];
+                }
+
+                if (($toolchain = NodeRuntime::provisionToolchain($stack->node)) !== []) {
+                    $node['toolchains'] = [$version => $toolchain];
+                }
+            }
+
+            $runtimes['node'] = $node;
         }
 
         // FrankenPHP embeds Caddy; standalone Caddy fronts PHP-FPM sites and load balancers.

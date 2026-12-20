@@ -161,7 +161,8 @@ Adds PHP and/or Node.js to a server created without them, then re-provisions it 
 them. `php.runtime` is `fpm` or `frankenphp` on app, web and worker servers, and `cli` on builders (the PHP CLI that
 Composer builds need; a builder never serves HTTP). `php.version` defaults to the installation's default. Add-only:
 `422` for a runtime the server already has (more PHP versions: `POST …/php`), a runtime its type can't have, or a server
-not provisioned yet. → `202 {"data": {"stack": {"php": {"runtime", "versions", "default"}, "node"}, "status",
+not provisioned yet. Node majors include the opt-in `26` (isolated npm 12.2.3 + Corepack 0.37.0 toolchain; requires an
+agent with the `runtime.node26` feature, else `422`). → `202 {"data": {"stack": {"php": {"runtime", "versions", "default"}, "node"}, "status",
 "status_message", "command_id"}}`; audited as `server.stack_runtimes_added`. CLI: `forest servers stack <server> --php 8.4
 [--php-runtime fpm|frankenphp|cli] [--node 22]`.
 
@@ -217,6 +218,7 @@ undone from the server's Security tab for 7 days.
   "id": "01k…", "name": "Shop", "slug": "shop", "status": "ready",
   "framework": "laravel", "runtime": "frankenphp", "build_mode": "native",
   "php_version": "8.4", "node_version": null,
+  // Node sites take 18/20/22/24/26; Node 22 stays the default and 26 is opt-in per site (needs runtime.node26 agent).
   "repository": "acme/shop", "branch": "main", "push_to_deploy": true,
   "domain": "shop.example.com", "url": "https://shop.example.com",
   "web_directory": "public", "root_path": "/srv/forest/sites/shop", "app_port": null, "container_port": null, "test_domain": null,
@@ -983,7 +985,26 @@ private network), set `FOREST_BUILD_NETWORK=host` so the push takes the same rou
 builds that an earlier run with the same `builder` name had claimed (`Builder <name> restarted during the build.`),
 so a restarted builder (e.g. `forest-ctl update` recreating the container) does not leave them running until the
 build timeout. Long-poll (≤ 25 s). `204` when nothing is queued for the builder (organization + mode eligibility), else
-`200` with a job (`agent/internal/builder/job.go` `Job`):
+`200` with a job (`agent/internal/builder/job.go` `Job`).
+
+Polling builders advertise optional job support with the comma-separated `X-Forest-Builder-Features` header; the
+current feature is `runtime.node26` for builders that decode the `node_version` job field. Older pollers omit the
+header (panels ignore it) and continue to receive ordinary 22/24 and non-Node jobs. Builds whose site currently selects
+an opt-in Node major are skipped while an old poller scans bounded keyset pages of queued builds, so they do not block
+regular queued jobs, and they are skipped without fetching credentials, logging, incrementing attempts or being
+failed. A site switching to Node 26 after candidate selection rechecks the claim before and after payload preparation
+and returns the build to `queued` untouched. Supporting pollers receive `node_version` (with `FOREST_NODE_VERSION` in
+`env`/`docker.build_args`) in queue order; the server-side polling gate is what keeps old pollers away from those jobs.
+
+**Rollout order and observability.** Upgrade and restart every polling builder (control-plane host builder, builder
+servers, external builders) before switching sites to Node 26. Until a supporting poller advertises the header, Node 26
+builds stay visibly `queued` with `attempts: 0`, no assigned builder and no error or log lines — the Builds list/API is
+the observability signal, and `forest-builder version` identifies stale worker binaries. Once an upgraded poller starts
+sending the header, pending Node 26 builds are handed out normally. Standalone `forest-builder run --job` users must
+upgrade too: `DecodeJob` reports the unknown-field error but returns the partial job, and the CLI proceeds to `Build`
+when `id` is present, so older binaries can build with Node 22 instead of reliably rejecting `node_version`; newer
+binaries decode ordinary 22/24 jobs unchanged. Older binaries' behavior cannot be changed, which is why Node 26 jobs
+are gated at the poll endpoint rather than relying on old workers to reject them.
 ```json
 {"id": "01k…", "mode": "native", "timeout_s": 1800, "runtime": "php",
  "repo": {"url": "git@github.com:acme/shop.git", "ref": "main", "commit": "a1b2…",

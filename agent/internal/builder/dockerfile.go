@@ -7,18 +7,51 @@ import (
 
 const generatedDockerignore = ".git\nnode_modules\n.env\n.env.*\n!.env.example\nvendor\n.DS_Store\n"
 
+// Pinned toolchain for Node 26 images (Node 26 ships npm 11.21.3 and no Corepack). These match the
+// control plane's servers.node_toolchains.26 pins and runtime.node.install schema.
+const (
+	node26Major           = "26"
+	node26NpmVersion      = "12.2.3"
+	node26NpmSHA256       = "fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897"
+	node26CorepackVersion = "0.37.0"
+	node26CorepackSHA256  = "6d6d915f2ff791d251248003ba839842735be525adec278f7058755c51f5ef60"
+)
+
+func isNode26Version(v string) bool {
+	return v == node26Major || strings.HasPrefix(v, node26Major+".")
+}
+
 // GenerateDockerfile renders a Dockerfile for a detected plan (used when the repo has none and
 // Railpack is unavailable). Images listen on plan.Port.
 func GenerateDockerfile(p Plan) (string, error) {
 	var b strings.Builder
 	w := func(format string, a ...any) { fmt.Fprintf(&b, format+"\n", a...) }
 	shellJoin := func(c []string) string { return strings.Join(c, " ") }
-	nodeImage := "node:" + firstNonEmpty(p.NodeVersion, "22") + "-slim"
+	nodeMajor := firstNonEmpty(p.NodeVersion, "22")
+	nodeImage := "node:" + nodeMajor + "-slim"
 	assetsImage := nodeImage
+	assetsUsesNode := true
 	if p.PackageManager == "bun" {
 		assetsImage = "oven/bun:" + firstNonEmpty(p.BunVersion, "1")
+		assetsUsesNode = false
 	}
 	corepack := p.PackageManager == "pnpm" || p.PackageManager == "yarn"
+	node26Toolchain := func() {
+		if !isNode26Version(nodeMajor) {
+			return
+		}
+		w("# Node 26 ships npm 11.21.3 without Corepack: install the checksum-pinned npm %s (with npx) and Corepack %s.", node26NpmVersion, node26CorepackVersion)
+		w("ADD --checksum=sha256:%s https://registry.npmjs.org/npm/-/npm-%s.tgz /tmp/npm-%s.tgz", node26NpmSHA256, node26NpmVersion, node26NpmVersion)
+		w("ADD --checksum=sha256:%s https://registry.npmjs.org/corepack/-/corepack-%s.tgz /tmp/corepack-%s.tgz", node26CorepackSHA256, node26CorepackVersion, node26CorepackVersion)
+		w("RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \\")
+		w(" && mkdir -p /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \\")
+		w(" && tar -xzf /tmp/npm-%s.tgz -C /usr/local/lib/node_modules/npm --strip-components=1 \\", node26NpmVersion)
+		w(" && tar -xzf /tmp/corepack-%s.tgz -C /usr/local/lib/node_modules/corepack --strip-components=1 \\", node26CorepackVersion)
+		w(" && ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \\")
+		w(" && ln -sf ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \\")
+		w(" && ln -sf ../lib/node_modules/corepack/dist/corepack.js /usr/local/bin/corepack \\")
+		w(" && rm -f /tmp/npm-%s.tgz /tmp/corepack-%s.tgz", node26NpmVersion, node26CorepackVersion)
+	}
 	jsSteps := func() {
 		if corepack {
 			w("RUN corepack enable")
@@ -45,6 +78,9 @@ func GenerateDockerfile(p Plan) (string, error) {
 		hasAssets := p.PackageManager != ""
 		if hasAssets {
 			w("FROM %s AS assets", assetsImage)
+			if assetsUsesNode {
+				node26Toolchain()
+			}
 			w("WORKDIR /app")
 			w("COPY . .")
 			jsSteps()
@@ -70,6 +106,9 @@ func GenerateDockerfile(p Plan) (string, error) {
 			img = "oven/bun:" + firstNonEmpty(p.BunVersion, "1")
 		}
 		w("FROM %s", img)
+		if p.Runtime == "node" {
+			node26Toolchain()
+		}
 		w("WORKDIR /app")
 		w("COPY . .")
 		jsSteps()
@@ -96,6 +135,9 @@ func GenerateDockerfile(p Plan) (string, error) {
 		src := "/app"
 		if len(p.Steps) > 0 {
 			w("FROM %s AS build", assetsImage)
+			if assetsUsesNode {
+				node26Toolchain()
+			}
 			w("WORKDIR /app")
 			w("COPY . .")
 			jsSteps()

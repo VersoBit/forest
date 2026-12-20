@@ -350,6 +350,8 @@ an HTTPS mirror with the same path layout. Set these in `/opt/forest/custom.env`
 |---|---|---|
 | `FOREST_FRANKENPHP_MIRROR` | `https://github.com/php/frankenphp/releases/download` | `<mirror>/v<version>/frankenphp-linux-<arch>-gnu` |
 | `FOREST_NODE_MIRROR` | `https://nodejs.org/dist` | `<mirror>/v<version>/SHASUMS256.txt`, `node-v<version>-linux-<arch>.tar.gz` |
+| `FOREST_NPM_MIRROR` | `https://registry.npmjs.org` | `<mirror>/npm/-/npm-<version>.tgz` (Node 26 toolchain) |
+| `FOREST_COREPACK_MIRROR` | `https://registry.npmjs.org` | `<mirror>/corepack/-/corepack-<version>.tgz` (Node 26 toolchain) |
 | `FOREST_BUN_MIRROR` | `https://github.com/oven-sh/bun/releases/download` | `<mirror>/bun-v<version>/SHASUMS256.txt`, `bun-linux-<arch>.zip` |
 | `FOREST_DENO_MIRROR` | `https://github.com/denoland/deno/releases/download` | `<mirror>/v<version>/deno-<arch>-unknown-linux-gnu.zip{,.sha256sum}` |
 
@@ -486,6 +488,21 @@ in `.env` (then `forest-ctl up`):
 | `FOREST_GENERATED_DOMAIN_SUFFIX` | `sslip.io` | `nip.io`, the domain of a self-hosted [sslip.io server](https://github.com/cunnie/sslip.io), or `off` |
 | `FOREST_DNS_RESOLVER` | `doh` | how the DNS check resolves: `doh` (DNS-over-HTTPS, no local cache) or `system` (the host's resolver) |
 | `FOREST_DNS_DOH_URL` | `https://cloudflare-dns.com/dns-query` | any DNS-over-HTTPS JSON endpoint (e.g. `https://dns.google/resolve`) |
+
+### Opt-in Node 26 LTS and npm 12
+
+Node 26 is offered alongside the existing Node 18/20/22/24 choices; **Node 22 remains the default** on servers and
+sites. Node `v26.15.1` ships npm 11.21.3 and no Corepack, so selecting Node 26 installs an isolated, checksum-pinned
+toolchain per exact Node version under `/opt/forest/toolchains/node/26.15.1/bin`:
+
+- official Node `v26.15.1` tar.gz (verified against the amd64/arm64 SHA-256 pins) in `/opt/forest/node/26.15.1`;
+- npm `12.2.3` (with `npx`) and Corepack `0.37.0`, pinned by SHA-256 and registry SHA-512 integrity, for
+  project-pinned `pnpm`/`yarn` via each project's `packageManager` field;
+- `libatomic1` (both Node 26 Linux binaries link `libatomic.so.1`), installed when missing.
+
+Selecting Node 26 for a **site** installs the toolchain with `default: false`: `/usr/local/bin/{node,npm,npx,corepack}` links are left unchanged, and only that Node site's processes, workers, schedules, console commands and deploy hooks use the versioned toolchain `PATH` (the app process runs the versioned `npm` wrapper). Existing 22/24 sites keep the server's default Node unchanged. Choosing Node 26 as a **server's initial stack default** (creating the server with `node: "26"`, or switching its stack Node runtime to 26) intentionally sets that server's `/usr/local/bin` links to the isolated 26.15.1 toolchain as its default Node; it is a server-wide default, not a per-site switch, and never rewrites links on another server. Selecting Node 26 requires an agent reporting `runtime.node26`; a Node site installs the toolchain on each target server, while a Node 26 server stack sends it through `provision.apply`.
+
+On non-Node runtimes (PHP, static, Bun, Deno, Docker) `node_version: "26"` is only a build-assets hint: no Node 26 host runtime is installed on the target, and runtime processes, deploy hooks and console commands do not receive the `/opt/forest/toolchains/node/26.15.1/bin` environment. Native and on-server builds still need the Node 26 toolchain on the builder and fail explicitly if it is missing. The shared `forest-builder` image and builder servers carry the same isolated Node 26 toolchain. Generated Dockerfiles for Node 26 sites use `node:26-slim` and install the same checksum-pinned npm 12.2.3 and Corepack 0.37.0. Build jobs carrying the Node 26 selection (site runtime or build-only hint) include `node_version` and `FOREST_NODE_VERSION` in the build env. Polling builders advertise support with `X-Forest-Builder-Features: runtime.node26`; old pollers omit it and skip Node 26 jobs without failing them or interrupting the ordinary backlog (the polling endpoint gates those jobs, since older worker binaries cannot be changed or relied on to reject them). Roll out upgraded builders (host builder, builder servers and external builders) before enabling Node 26: until one polls, Node 26 builds stay visibly `queued` with `attempts: 0` and no error or log lines in the Builds list/API, then are handed out in order. Standalone `forest-builder run --job` users must upgrade too: `DecodeJob` returns a partial job with its unknown-field error and the CLI proceeds to `Build` when `id` is present, so older binaries can build with Node 22 instead of rejecting `node_version`.
 
 ## 4. Operate: `forest-ctl`
 

@@ -166,7 +166,7 @@ func (b *Builder) buildDocker(ctx context.Context, j *job) (*ImageResult, error)
 		}
 	case fileExists(filepath.Join(j.app, "Dockerfile")):
 		d.Dockerfile = filepath.Join(j.app, "Dockerfile")
-	case b.railpackEnabled(nil):
+	case b.railpackEnabled(nil) && !explicitOptInNode(j):
 		j.logf("No Dockerfile; preparing a Railpack build plan")
 		plan := filepath.Join(j.ws, "railpack", "railpack-plan.json")
 		if err := os.MkdirAll(filepath.Dir(plan), 0o755); err != nil {
@@ -182,6 +182,7 @@ func (b *Builder) buildDocker(ctx context.Context, j *job) (*ImageResult, error)
 		if err != nil {
 			return nil, err
 		}
+		applyRequestedOptInNode(j, &plan)
 		content, err := GenerateDockerfile(plan)
 		if err != nil {
 			return nil, err

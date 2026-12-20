@@ -13,6 +13,7 @@ use Forest\Processes\Domain\Models\Schedule;
 use Forest\Processes\Domain\Models\Worker;
 use Forest\Sites\Contracts\Data\LaravelSettings;
 use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\NodeRuntime;
 use Forest\Sites\Contracts\OctaneServer;
 use Forest\Sites\Contracts\SecretVariables;
 use Forest\Sites\Contracts\SiteDirectory;
@@ -153,8 +154,9 @@ final class StateCompiler
 
         // JavaScript runtimes serve the site themselves (Caddy proxies to app_port): supervise the
         // package's conventional start script in the current release.
+        $npm = NodeRuntime::hostBinary('npm', $site->runtime, $site->nodeVersion) ?? 'npm';
         $start = match ($site->runtime) {
-            SiteRuntime::Node => ['npm', 'run', 'start'],
+            SiteRuntime::Node => [$npm, 'run', 'start'],
             SiteRuntime::Bun => ['bun', 'run', 'start'],
             SiteRuntime::Deno => ['deno', 'task', 'start'],
             default => null,
@@ -166,7 +168,7 @@ final class StateCompiler
                 'NODE_ENV' => $release->environment['NODE_ENV'] ?? 'production',
                 'PORT' => (string) $site->appPort,
                 'HOST' => '127.0.0.1',
-                'PATH' => '/usr/local/bin:/usr/bin:/bin',
+                'PATH' => NodeRuntime::hostPath($site->runtime, $site->nodeVersion),
             ]), 'app', 'Web process'];
         }
 
@@ -439,6 +441,7 @@ final class StateCompiler
 
         return [
             ...array_map('strval', $variables),
+            ...NodeRuntime::hostProcessEnv($site->runtime, $site->nodeVersion),
             ...array_map('strval', $extra),
             'FOREST_SITE' => $site->slug,
             'FOREST_SITE_ID' => strtoupper($site->id),
