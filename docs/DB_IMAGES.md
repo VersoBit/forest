@@ -39,16 +39,21 @@ minor upgrade. Instances record the image **digest**; tags are only for discover
 ### Keeping base digests current
 
 A weekly GitHub Actions workflow (`.github/workflows/update-db-images.yml`, Mondays) and manual `workflow_dispatch`
-run `images/db/bump.sh` and open or update a pull request on the `automation/update-db-images` branch only when
-`images/db/versions.json` changes. It never pushes to `main`, tags, deploys, auto-merges or publishes images; the pull
-request goes through review and the normal CI. Repository prerequisites:
+on the default branch run `images/db/bump.sh` and open or update a pull request on the `automation/update-db-images`
+branch only when `images/db/versions.json` changes. The workflow always checks out the default branch, refuses to
+commit unexpected files, and leaves an existing automation branch unchanged when its versions file already matches.
+It never pushes to `main`, tags, deploys, auto-merges or publishes images; the pull request goes through review and
+the normal CI. Repository prerequisites:
 
 - Actions workflow permissions allow `contents: write` and `pull-requests: write`, and the repository setting
   **Allow GitHub Actions to create and approve pull requests** is enabled so the workflow's `GITHUB_TOKEN` can open
   the pull request;
 - the default branch stays protected: the workflow pushes only its own automation branch;
+- maintainers may need to approve workflow runs on a pull request created with `GITHUB_TOKEN`: GitHub can hold the
+  pull request's checks until a maintainer approves them, as described in
+  [Triggering a workflow](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow);
 - runners can query Docker Hub's anonymous registry API (`docker buildx imagetools inspect`); a rate-limited run can
-  simply be re-dispatched.
+  simply be re-dispatched from the default branch.
 
 `.github/dependabot.yml` additionally checks Actions, Go modules, Composer, Docker and the production npm/Bun
 manifests weekly. Bun lockfile updates use the `bun` ecosystem; the npm entries remain for security advisories.
