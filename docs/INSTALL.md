@@ -669,7 +669,11 @@ ingress/queries and alert reads, shut down the Tempo 2 ingester with `POST /shut
 terminates/drains, stop the services with a generous timeout, take cold backups/snapshots (Valkey is **not** in
 `forest-ctl backup`, so snapshot `valkey-data` separately; also snapshot `tempo-data`/`grafana-data` when installed), and
 protect/verify the files; verify a committed historical trace from the Tempo snapshot in an isolated copy before
-relying on it. `forest-ctl update`'s automatic rollback does not restore Valkey/Tempo/Grafana volumes and
+relying on it. Run the upgrade through the verified target release's `deploy/forest-ctl update --version "$TARGET_VERSION"
+--no-auto-rollback` procedure in [SERVICE_UPGRADES.md](SERVICE_UPGRADES.md); the old installed CLI cannot supply this
+flag and its default automatic rollback starts the previous stack against upgraded volumes on health failure. The flag
+quiesces a failed upgraded stack, preserves evidence and points to cold rollback; ordinary updates keep automatic
+rollback. `forest-ctl update`'s automatic rollback does not restore Valkey/Tempo/Grafana volumes and
 does not preserve post-backup writes; deterministic rollback restores the cold pre-upgrade data with the previous
 images/configuration, retains post-upgrade data for recovery, and never deletes unrelated volumes. In short:
 

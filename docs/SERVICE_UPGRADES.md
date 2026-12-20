@@ -32,6 +32,13 @@ files/version, `.env`, PostgreSQL dump and the volumes present in that backup, t
 the excluded service volumes (including Valkey/Tempo/Grafana) and any other state written during the failed attempt in
 place. Do not treat automatic rollback as a deterministic rollback of this service upgrade.
 
+For the four-service migration below, do not run the old installed `/usr/local/bin/forest-ctl update` alone: on a health
+failure it starts the previous stack against the already-upgraded Tempo/Grafana volumes. Section 4 instead invokes the
+**verified target release's** `deploy/forest-ctl` with `--no-auto-rollback`: on failed health after the new images start,
+that mode quiesces the upgraded stack without starting any older services, preserves the upgraded bundle, `.prev` tree,
+logs/backup/volumes and prints cold-rollback instructions, then returns nonzero. Ordinary updates keep the default
+automatic-rollback behavior; old installed CLIs do not recognize the new flag.
+
 A cold snapshot restore is likewise a point-in-time rollback: every write after the snapshot is lost from the restored
 data, including database rows, app storage, Valkey queues/cache/sessions, Tempo traces, Grafana users/annotations and
 registry pushes. Before overwriting any volume during a rollback, archive its current contents into a separate
@@ -472,11 +479,56 @@ and restores refuse any named volume with running container users. Keep `$UPGRAD
 checksum and secret files mode 600) and copy it off-host with your normal backup transport; keep the DR passphrase
 separate. Do not put snapshots inside a Docker volume.
 
-### 4. Upgrade and verify
+### 4. Upgrade with the verified target CLI and no automatic rollback
+
+The old installed `/usr/local/bin/forest-ctl` does not know `--no-auto-rollback`; its default update would roll back
+automatically onto the upgraded volumes on health failure. Use the **verified target release's** `deploy/forest-ctl`
+from a separate directory instead, with the operator-supplied target tag in `TARGET_VERSION` (from the verified release
+notes). This verified-release flow requires /opt/forest/.env not to set `FOREST_DEPLOY_SOURCE`; if it is set, clear it
+(or use a separately verified target checkout and its `deploy/forest-ctl`).
 
 ```bash
-# Upgrade to the latest release (the previous Forest images are kept; third-party images stay on the host).
-forest-ctl update
+set -euo pipefail
+: "${TARGET_VERSION:?set TARGET_VERSION to the exact verified target release tag from the release notes}"
+: "${PROJECT:?run steps 1-3 in this shell first}"
+umask 077
+TARGET_REPO="${TARGET_REPO:-VersoBit/forest}"
+TARGET_DIR="$(mktemp -d /var/tmp/forest-target.XXXXXX)"
+TARGET_BASE="https://github.com/${TARGET_REPO}/releases/download/${TARGET_VERSION}"
+curl -fsSL -o "$TARGET_DIR/forest-deploy.tar.gz" "$TARGET_BASE/forest-deploy.tar.gz"
+curl -fsSL -o "$TARGET_DIR/SHA256SUMS" "$TARGET_BASE/SHA256SUMS"
+curl -fsSL -o "$TARGET_DIR/SHA256SUMS.sig" "$TARGET_BASE/SHA256SUMS.sig"
+curl -fsSL -o "$TARGET_DIR/release-signing.pub" \
+  "https://raw.githubusercontent.com/${TARGET_REPO}/${TARGET_VERSION}/agent/internal/cli/release-signing.pub"
+openssl pkeyutl -verify -rawin -pubin -inkey "$TARGET_DIR/release-signing.pub" \
+  -in "$TARGET_DIR/SHA256SUMS" -sigfile "$TARGET_DIR/SHA256SUMS.sig" \
+  || { echo "SHA256SUMS signature verification failed" >&2; exit 1; }
+want="$(awk '$2 == "forest-deploy.tar.gz" { print $1 }' "$TARGET_DIR/SHA256SUMS")"
+case "$want" in ''|*[!0-9a-f]*) echo "SHA256SUMS has no valid forest-deploy.tar.gz checksum" >&2; exit 1 ;; esac
+[ "${#want}" -eq 64 ] || { echo "SHA256SUMS has an invalid forest-deploy.tar.gz checksum" >&2; exit 1; }
+got="$(sha256sum "$TARGET_DIR/forest-deploy.tar.gz")" || exit 1
+[ "${got%% *}" = "$want" ] || { echo "forest-deploy.tar.gz checksum mismatch" >&2; exit 1; }
+tar -xzf "$TARGET_DIR/forest-deploy.tar.gz" -C "$TARGET_DIR" deploy/forest-ctl
+grep -q -- '--no-auto-rollback' "$TARGET_DIR/deploy/forest-ctl" \
+  || { echo "target release's deploy/forest-ctl does not support --no-auto-rollback" >&2; exit 1; }
+if grep -qE '^[[:space:]]*(export[[:space:]]+)?FOREST_DEPLOY_SOURCE=.+' /opt/forest/.env; then
+  echo "FOREST_DEPLOY_SOURCE is set in /opt/forest/.env; clear it or use a verified $TARGET_VERSION checkout" >&2
+  exit 1
+fi
+
+# Invoke the verified target release script (not the old installed CLI) with the operator-supplied tag.
+FOREST_DIR=/opt/forest FOREST_PROJECT="$PROJECT" \
+  bash "$TARGET_DIR/deploy/forest-ctl" update --version "$TARGET_VERSION" --no-auto-rollback
+```
+
+If the update fails health after starting the new images, `--no-auto-rollback` stops/quiesces the upgraded stack without
+starting previous services, leaves the upgraded bundle/version/volumes and `.prev` trees in place, prints the update
+log/backup paths and returns nonzero. Do not start older services on the upgraded volumes; keep that evidence and
+continue to step 5 (cold rollback) with the preserved pre-upgrade cold backups/snapshots from step 3. `--skip-backup` is
+safe only because step 3 already produced the verified cold backup; the no-auto-rollback path handles it either way.
+
+```bash
+# Upgrade/verify commands for a successful update (previous Forest images are kept; third-party images stay on host).
 forest-ctl status
 forest-ctl doctor
 forest-ctl registry status
@@ -492,8 +544,10 @@ fi
 
 Rollback restores the previous deploy/observability files, `.env`, previous images and the cold pre-upgrade data.
 First retain the current post-upgrade state separately for recovery; never overwrite the pre-upgrade snapshots. If
-the shell exited or `forest-ctl update` failed, re-source `/var/backups/forest-upgrade-state` and the helpers as noted
-above before continuing.
+`--no-auto-rollback` returned nonzero after services started, it has already quiesced the upgraded stack and preserved
+the target bundle/version, `.prev`, logs and volumes; do not rerun the old CLI or start older services. If the shell
+exited or the update failed, re-source `/var/backups/forest-upgrade-state` and the helpers as noted above before
+continuing.
 
 ```bash
 set -euo pipefail
