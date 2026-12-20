@@ -29,11 +29,15 @@ open http://localhost:3000      # admin / GRAFANA_ADMIN_PASSWORD
 ```
 
 To bring the stack up, test it and tear it down (including volumes) in one run:
-`./smoke-test.sh --stack victoriametrics`, `--stack mimir` or `--stack all`. `--stack` uses a disposable compose
-project, network, named volumes and free loopback ports (override `FOREST_SMOKE_PROJECT` / `FOREST_*_PORT`), checks the
-provisioned datasources, the three datasource health endpoints, dashboards, alert rules and queries Tempo through the
-Grafana datasource, then removes only its own project. Against an already-running stack, set `GRAFANA_ADMIN_PASSWORD`
-(and `GRAFANA_URL` if not loopback:3000) to include the Grafana checks.
+`./smoke-test.sh --stack victoriametrics`, `--stack mimir` or `--stack all`. `--stack` validates the profile first,
+ignores inherited endpoints/tokens/passwords/Compose overrides and the operator `.env`, generates a unique disposable
+compose project/network (never colliding with existing configured names), binds every published port to `127.0.0.1`,
+uses fresh throwaway credentials, checks the provisioned datasources, the three datasource health endpoints,
+dashboards, alert rules and queries Tempo through the Grafana datasource, then tears down only its own project.
+It requires `docker compose`, `python3` (standard library), `curl` and `od`; allow a few minutes for `--stack all`
+because it waits `SMOKE_ALERT_EVAL_WAIT` seconds (default 65) per backend before checking alerting logs.
+Against an already-running stack, set `GRAFANA_ADMIN_PASSWORD` (and `GRAFANA_URL` if not loopback:3000) to include
+the Grafana checks.
 
 ## Switching metrics backend
 
@@ -60,15 +64,18 @@ directly: `http://victoriametrics:8428` or `http://mimir:9009/prometheus`.
 ## Upgrading
 
 This stack runs Tempo `3.1.2` and Grafana `13.4.0`. Full operator migration and rollback steps for these and the
-control-plane services are in [`../docs/SERVICE_UPGRADES.md`](../docs/SERVICE_UPGRADES.md). In short:
+control-plane services are in [`../docs/SERVICE_UPGRADES.md`](../docs/SERVICE_UPGRADES.md): drain telemetry/gateway,
+force-flush Tempo 2 with `/flush` and verify the flush metrics, stop the stack, take cold snapshots of `tempo-data` and
+`grafana-data` (protect and verify the files), then upgrade. Rollback is a **cold restore** with the previous images and
+configuration, not an in-place downgrade; upstream documents no Tempo 3.x in-place downgrade
+(https://grafana.com/docs/tempo/latest/set-up-for-tracing/setup-tempo/migrate-to-3/) and requires Grafana to be shut
+down before backing up SQLite (https://grafana.com/docs/grafana/latest/administration/back-up-grafana/). In short:
 
 * **Tempo 2.10.11 -> 3.1.2:** `tempo.yaml` removes the `ingester`, `compactor` and `metrics_generator.traces_storage`
   blocks; `FOREST_TRACES_RETENTION` now sets `backend_worker.compaction.block_retention`. Monolithic mode (`target: all`)
   runs the live-store, backend scheduler and backend worker in-process (no Kafka). Existing 2.x blocks in `tempo-data`
-  are read automatically; 3.1 writes vParquet5 with RF1. To roll back, stop Tempo and start `grafana/tempo:2.10.11` with
-  the previous `tempo.yaml` on the same volume; traces written by 3.1 need `query_frontend.rf1_after` in the old config
-  to be found by trace ID (otherwise RF1 blocks are filtered), so snapshot `tempo-data` first if history must be
-  guaranteed.
+  are read automatically; 3.1 writes vParquet5 with RF1. Restore the cold pre-upgrade `tempo-data` snapshot with the
+  previous `tempo.yaml` and `grafana/tempo:2.10.11`; do not rely on RF1 compatibility flags or an in-place downgrade.
 * **Grafana 13.2.8 -> 13.4.0:** the same provisioned datasources, dashboards and alert rules load cleanly;
   `grafana/provisioning/plugins/forest.yaml` is an explicit empty app list so the read-only provisioning mount does
   not report a missing directory. `GF_PLUGINS_PREINSTALL_DISABLED=true`,
@@ -76,14 +83,15 @@ control-plane services are in [`../docs/SERVICE_UPGRADES.md`](../docs/SERVICE_UP
   (`FOREST_GRAFANA_PREINSTALL_DISABLED=false` restores stock plugin app downloads); the simulation sets the same.
   The three datasource health endpoints return `OK`. Alert annotation templates guard missing `$values.A`/`$labels`
   so no-data evaluations produce valid summaries without `ngalert.state.manager` template errors, while real zero
-  values are preserved. A 13.2.8 restart on the same `grafana-data` volume worked in
-  tests, but snapshot the volume before upgrading if a guaranteed rollback is required. Unrelated upstream startup
-  warnings (one `x_xss_protection` deprecation and fresh-volume migrator skip warnings) are kept in logs unfiltered.
-* **Verify:** `./smoke-test.sh --stack all` exercises both metrics backends in disposable projects (unique networks,
-  volumes and loopback ports) and checks Tempo trace ingest/search, span-metrics, Loki, Grafana provisioning,
-  datasource health and a Grafana Tempo datasource query; in `--stack` mode it waits
-  `FOREST_SMOKE_ALERT_EVAL_WAIT` seconds (default 65) and fails on alerting template errors or provisioning/plugin
-  warnings in the unfiltered logs.
+  values are preserved. Restore the cold pre-upgrade `grafana-data` snapshot with `grafana/grafana:13.2.8` and the
+  previous config; do not downgrade SQLite in place. Unrelated upstream startup warnings (one `x_xss_protection`
+  deprecation and fresh-volume migrator skip warnings) are kept in logs unfiltered.
+* **Verify:** `./smoke-test.sh --stack all` exercises both metrics backends in disposable projects (generated unique
+  projects/networks, loopback-only ports, fresh credentials) and checks Tempo trace ingest/search, span-metrics, Loki,
+  Grafana provisioning, datasource health and a Grafana Tempo datasource query; in `--stack` mode it waits
+  `SMOKE_ALERT_EVAL_WAIT` seconds (default 65) and fails on alerting template errors or provisioning/plugin warnings in
+  the unfiltered logs. It needs `docker compose`, `python3`, `curl` and `od`. The registry/Valkey deployment smoke tests
+  have their own tool/timeout requirements in [`../docs/SERVICE_UPGRADES.md`](../docs/SERVICE_UPGRADES.md).
 
 ## Sizing
 

@@ -575,7 +575,9 @@ installs `forest-host.path` and the slices.
 **Old images.** Each release pulls new `forest-control-plane`, `forest-edge` and `forest-builder` images (about 1 GB
 together), so a host that updates often fills its disk. After a successful update forest-ctl records the version it
 came from as `FOREST_PREVIOUS_VERSION` in `.env` and removes every other tag of those three images: the current and
-the previous version stay, so a manual rollback (`forest-ctl update --version <previous>`) needs no download.
+the previous version stay, so a manual Forest release rollback over the previous images needs no download (record the
+installed tag with `forest-ctl version` before upgrading if you need to pass `forest-ctl update --version` later; cold
+rollback of stateful services is a separate restore procedure in `SERVICE_UPGRADES.md`).
 Third-party images (Postgres, Valkey, Grafana, …), images still used by a container and volumes are never touched.
 Run it on its own with `forest-ctl prune-images` (`--dry-run` lists what it would remove); set
 `FOREST_PRUNE_IMAGES=0` in `.env` to keep every image. With `FOREST_PULL=0` (images built locally, e.g.
@@ -658,30 +660,39 @@ may already have run), and starts the previous version again.
 
 ### Upgrading control-plane services: Registry 3.1.4, Tempo 3.1.2, Grafana 13.4.0, Valkey 9.2.2
 
-This release moves four third-party images; their volumes stay as they are and `forest-ctl update` pulls the new
-images, recreates the changed services and reloads mounted config files. Take a backup first
-(`sudo forest-ctl backup --include-registry`; snapshot `grafana-data`/`tempo-data` separately if a data rollback may be
-needed) and read the full procedures in [SERVICE_UPGRADES.md](SERVICE_UPGRADES.md). In short:
+This release moves four third-party images; their volumes are reused, but **there is no supported in-place downgrade**.
+Upstream Tempo documents no in-place downgrade from 3.x and Grafana recommends a [shutdown backup of its SQLite
+database](https://grafana.com/docs/grafana/latest/administration/back-up-grafana/); see the [Tempo migration
+guide](https://grafana.com/docs/tempo/latest/set-up-for-tracing/setup-tempo/migrate-to-3/). Read the full, tested
+procedures in [SERVICE_UPGRADES.md](SERVICE_UPGRADES.md): drain writes (including queued builds/telemetry), force-flush
+and verify Tempo 2 traces to backend storage, stop the services, take cold backups/snapshots (Valkey is **not** in
+`forest-ctl backup`, so snapshot `valkey-data` separately; also snapshot `tempo-data`/`grafana-data` when installed), and
+protect/verify the files. `forest-ctl update`'s automatic rollback does not restore Valkey/Tempo/Grafana volumes and
+does not preserve post-backup writes; deterministic rollback restores the cold pre-upgrade data with the previous
+images/configuration, retains post-upgrade data for recovery, and never deletes unrelated volumes. In short:
 
 - **Registry 3.1.4** keeps the `registry-data` v2 layout (digest- and tag-preserving both ways). The control-plane
   token issuer and registry must move together because Distribution 3 resolves the signing certificate by its RFC 7638
-  JWK thumbprint `kid`; `forest-ctl update --version <previous>` rolls both back on the same volume.
-  `forest-ctl registry gc` uses the Distribution 3 config path `/etc/distribution/config.yml`.
+  JWK thumbprint `kid`; roll back both together using the previous deploy files/images and the cold pre-upgrade
+  `registry-data` backup. `forest-ctl registry gc` uses the Distribution 3 config path `/etc/distribution/config.yml`.
 - **Tempo 3.1.2** runs everything in-process in monolithic mode (no Kafka): `tempo.yaml` drops `ingester`, `compactor`
   and `metrics_generator.traces_storage`, and `FOREST_TRACES_RETENTION` now sets
   `backend_worker.compaction.block_retention`. Tempo 3 reads existing blocks from `tempo-data` and writes vParquet5
-  (RF1); rolling back to 2.10.11 needs `query_frontend.rf1_after` in the old `tempo.yaml` to find those blocks, or a
-  `tempo-data` snapshot.
+  (RF1). Flush Tempo 2 before the cold snapshot; rollback restores that snapshot with the previous `tempo.yaml` and
+  `grafana/tempo:2.10.11` image (do not use an RF1 config tweak or an in-place downgrade).
 - **Grafana 13.4.0** loads the same provisioned datasources, dashboards and alert rules without provisioning
   warnings/errors; plugin app preinstall, auto-update and plugin-update checks are disabled by default
-  (`FOREST_GRAFANA_PREINSTALL_DISABLED=false` restores stock preinstall). Restoring the same `grafana-data` volume on
-  13.2.8 works in tests; keep a volume snapshot if a guaranteed rollback is required.
+  (`FOREST_GRAFANA_PREINSTALL_DISABLED=false` restores stock preinstall). Rollback restores the cold pre-upgrade
+  `grafana-data` snapshot with `grafana/grafana:13.2.8` and the previous config; an in-place same-volume downgrade is
+  not supported.
 - **Valkey 9.2.2-alpine** keeps AOF/RDB compatibility in both directions: `valkey-data` carries queues, cache,
-  sessions and locks across container replacement, and 9.1.5 still reads data written by 9.2.2.
+  sessions and locks across container replacement, and 9.1.5 still reads data written by 9.2.2. Rollback restores the
+  cold pre-upgrade `valkey-data` snapshot with `valkey/valkey:9.1.5-alpine` and the previous config.
 
-Verify with `sudo forest-ctl status`, `sudo forest-ctl registry status`, and (before or after, using disposable
-project/volumes/loopback ports) `observability/smoke-test.sh --stack all`, `deploy/tests/registry-smoke.sh` and
-`deploy/tests/valkey-smoke.sh`.
+Verify with `sudo forest-ctl status`, `sudo forest-ctl registry status`, and (using disposable project/volumes/loopback
+ports) `observability/smoke-test.sh --stack all` (waits `SMOKE_ALERT_EVAL_WAIT` seconds, default 65), plus
+`deploy/tests/registry-smoke.sh`, `deploy/tests/valkey-smoke.sh` and `deploy/tests/observability-smoke-stack.sh`; tool
+and timeout requirements are listed in [SERVICE_UPGRADES.md](SERVICE_UPGRADES.md).
 
 ### Upgrading to v0.10.0: databases in containers
 
