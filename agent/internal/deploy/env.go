@@ -89,6 +89,11 @@ func (d *Deployer) writeEnvFile(siteName, content string, owner *Owner) (bool, e
 			return false, err
 		}
 	}
+	if d.o.FS.IsReal() {
+		if err := grantEdgeReadFile(d.o.FS.P(hostFile)); err != nil {
+			return false, fmt.Errorf("edge read access to site env: %w", err)
+		}
+	}
 	return changed, nil
 }
 
