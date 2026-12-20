@@ -29,6 +29,10 @@ return [
     // (/etc/forest/trust/<name>.pem). Empty by default.
     'origin_pull_client_cas' => json_decode((string) env('FOREST_EDGE_ORIGIN_PULL_CLIENT_CAS', '{}'), true, 512, JSON_THROW_ON_ERROR),
 
+    // Shared ingress fallbacks: a JSON map of an origin-pull protected canonical hostname to the bounded wildcard hosts
+    // it answers for (["*.tenant.example"]) or {"any_host": true}. Empty by default.
+    'shared_origin_fallbacks' => json_decode((string) env('FOREST_EDGE_SHARED_ORIGIN_FALLBACKS', '{}'), true, 512, JSON_THROW_ON_ERROR),
+
     // Function sites: Caddy proxies them to the server's function gateway (forest-fn-gateway), which routes by the
     // X-Forest-Function header and starts instances on demand.
     'function_gateway' => '127.0.0.1:7070',

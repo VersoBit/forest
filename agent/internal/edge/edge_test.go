@@ -30,6 +30,9 @@ type fakeCaddy struct {
 	mu           sync.Mutex
 	cfg          any
 	loads        int
+	loadAttempts int
+	failLoadAt   int
+	patches      int
 	cacheControl string // of the last /load
 }
 
@@ -39,6 +42,11 @@ func (f *fakeCaddy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	switch {
 	case r.Method == "POST" && r.URL.Path == "/load":
+		f.loadAttempts++
+		if f.failLoadAt > 0 && f.loadAttempts == f.failLoadAt {
+			http.Error(w, "load failed", http.StatusInternalServerError)
+			return
+		}
 		var v any
 		if err := json.Unmarshal(body, &v); err != nil {
 			http.Error(w, err.Error(), 400)
@@ -50,6 +58,7 @@ func (f *fakeCaddy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == "GET" && r.URL.Path == "/config/":
 		_ = json.NewEncoder(w).Encode(f.cfg)
 	case r.Method == "PATCH" && strings.HasPrefix(r.URL.Path, "/id/"):
+		f.patches++
 		parts := strings.SplitN(strings.TrimPrefix(r.URL.Path, "/id/"), "/", 2)
 		node := findID(f.cfg, parts[0])
 		if node == nil {

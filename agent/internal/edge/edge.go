@@ -170,6 +170,8 @@ type Options struct {
 type Manager struct {
 	o  Options
 	mu sync.Mutex
+	// persistSwap overrides the bootstrap write for SetUpstreams in tests (rollback paths).
+	persistSwap func([]byte) (bool, error)
 }
 
 // New creates a Manager.
@@ -417,12 +419,129 @@ func (m *Manager) PersistRunning(ctx context.Context) error {
 	return err
 }
 
-// SetUpstreams patches upstreams live and persists the resulting config so a restart keeps them.
+// SetUpstreams swaps the upstreams of a site's reverse_proxy handler (and its shared origin fallback handler, when
+// present) in one atomic Caddy load, then persists the config. If persistence fails both the running config and the
+// previous bootstrap.json are restored.
 func (m *Manager) SetUpstreams(ctx context.Context, routeID string, dials []string) error {
-	if err := m.o.Client.SetUpstreams(ctx, routeID, dials); err != nil {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	cur, err := m.o.Client.Config(ctx)
+	if err != nil {
 		return err
 	}
-	return m.PersistRunning(ctx)
+	prior, err := canonicalBytes(cur)
+	if err != nil {
+		return err
+	}
+	cfg, err := decodeConfig(cur)
+	if err != nil {
+		return fmt.Errorf("decode running caddy config: %w", err)
+	}
+	primary := findConfigObject(cfg, UpstreamsID(routeID))
+	if primary == nil {
+		return fmt.Errorf("unknown edge route %q", routeID)
+	}
+	fallbackRoute := findConfigObject(cfg, FallbackRouteID(routeID))
+	fallback := findConfigObject(cfg, FallbackUpstreamsID(routeID))
+	if fallbackRoute != nil && fallback == nil {
+		return fmt.Errorf("edge route %q has a fallback route without an upstream swap marker", routeID)
+	}
+
+	ups := make([]any, 0, len(dials))
+	for _, d := range dials {
+		ups = append(ups, obj{"dial": d})
+	}
+	primary["upstreams"] = ups
+	if fallback != nil {
+		fallback["upstreams"] = ups
+	}
+	want, err := canonical(cfg)
+	if err != nil {
+		return err
+	}
+
+	priorBootstrap, bootErr := m.o.FS.ReadFile(m.bootstrapPath())
+	hadBootstrap := bootErr == nil
+	if bootErr != nil && !errors.Is(bootErr, fs.ErrNotExist) {
+		return fmt.Errorf("read bootstrap config: %w", bootErr)
+	}
+
+	if err := m.o.Client.Load(ctx, want); err != nil {
+		return err
+	}
+
+	write := m.persist
+	if m.persistSwap != nil {
+		write = m.persistSwap
+	}
+	if _, err := write(want); err != nil {
+		if rb := m.rollbackSwap(prior, priorBootstrap, hadBootstrap); rb != nil {
+			return fmt.Errorf("persist caddy config: %w; rollback failed: %v", err, rb)
+		}
+		return fmt.Errorf("persist caddy config: %w; rolled back running and bootstrap config", err)
+	}
+	return nil
+}
+
+func decodeConfig(cfg []byte) (any, error) {
+	dec := json.NewDecoder(bytes.NewReader(cfg))
+	dec.UseNumber()
+	var v any
+	if err := dec.Decode(&v); err != nil {
+		return nil, err
+	}
+	return v, nil
+}
+
+func findConfigObject(v any, id string) obj {
+	switch t := v.(type) {
+	case map[string]any:
+		if t["@id"] == id {
+			return t
+		}
+		for _, child := range t {
+			if found := findConfigObject(child, id); found != nil {
+				return found
+			}
+		}
+	case []any:
+		for _, child := range t {
+			if found := findConfigObject(child, id); found != nil {
+				return found
+			}
+		}
+	}
+	return nil
+}
+
+// rollbackSwap restores the running Caddy config and bootstrap.json with a bounded context independent of the
+// caller's, reporting every recovery error.
+func (m *Manager) rollbackSwap(running, bootstrap []byte, hadBootstrap bool) error {
+	rctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	var errs []string
+	if running != nil {
+		if err := m.o.Client.Load(rctx, running); err != nil {
+			errs = append(errs, "running config: "+err.Error())
+		}
+	}
+	if hadBootstrap {
+		if _, err := m.o.FS.WriteFile(m.bootstrapPath(), bootstrap, 0o640); err != nil {
+			errs = append(errs, "bootstrap.json: "+err.Error())
+		} else if g := m.edgeGroup(); g != "" {
+			if err := m.o.FS.Chown(m.bootstrapPath(), "root", g); err != nil {
+				errs = append(errs, "bootstrap.json ownership: "+err.Error())
+			}
+		}
+	} else if _, err := m.o.FS.Remove(m.bootstrapPath()); err != nil {
+		errs = append(errs, "bootstrap.json: "+err.Error())
+	}
+	if len(errs) > 0 {
+		return errors.New(strings.Join(errs, "; "))
+	}
+	return nil
 }
 
 func (m *Manager) persist(cfg []byte) (bool, error) {

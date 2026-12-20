@@ -91,6 +91,10 @@ final class PayloadCompatibility
         'edge.origin_pull_client_auth' => [
             'edge.caddy.apply' => ['sites.*.tls.client_ca_file'],
         ],
+        // Shared origin fallback routes; older agents reject the fields and cannot swap their fallback upstreams.
+        'edge.shared_origin_fallback' => [
+            'edge.caddy.apply' => ['sites.*.shared_fallback_hosts', 'sites.*.shared_fallback_any_host'],
+        ],
     ];
 
     /**

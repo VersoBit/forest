@@ -40,7 +40,7 @@ in the list items whose sibling flag is true). When an agent reports a new versi
 modules re-send state they would otherwise deduplicate.
 Current features: `edge.access_log`, `telemetry.log_kind`, `system.upgrade_agent.v2`, `fn.v1`, `fn.v2`, `fn.v3`,
 `compose.v2`, `docker.networks`, `docker.networks.create`, `compose.up.services`, `provision.v2`, `db.instances`,
-`terminal.v2`, `telemetry.workloads`, `telemetry.workloads.shared`, `db.observability`, `net.protection`, `edge.rate_limit`, `edge.caddy_dns`, `edge.origin_pull_client_auth`.
+`terminal.v2`, `telemetry.workloads`, `telemetry.workloads.shared`, `db.observability`, `net.protection`, `edge.rate_limit`, `edge.caddy_dns`, `edge.origin_pull_client_auth`, `edge.shared_origin_fallback`.
 Logs (docs/plans/OBSERVABILITY.md phase 2): `logs.container_files` (telemetry.configure `log_sources[]` `container`,
 `compose_service`, `multiline_pattern`, `origin`; container sources are removed whole for older agents,
 `PayloadCompatibility::DROP`), `runtime.fpm.slowlog` (runtime.fpm.pool `slowlog_timeout`).

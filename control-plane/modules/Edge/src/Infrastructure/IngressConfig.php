@@ -51,6 +51,68 @@ final class IngressConfig
     }
 
     /**
+     * Canonical origin-pull protected host => bounded wildcard hosts (or any_host).
+     *
+     * @return array<string, array{hosts: ?list<string>, any_host: bool}>
+     */
+    public static function sharedOriginFallbacks(): array
+    {
+        $raw = config('edge.shared_origin_fallbacks', []);
+
+        if (! is_array($raw)) {
+            throw new RuntimeException('edge.shared_origin_fallbacks must be a JSON object mapping origin hostnames to fallback targets.');
+        }
+
+        $out = [];
+
+        foreach ($raw as $host => $spec) {
+            if (! is_string($host) || preg_match(self::HOSTNAME, $host) !== 1) {
+                throw new RuntimeException('edge.shared_origin_fallbacks has an invalid canonical hostname key.');
+            }
+
+            if (! is_array($spec)) {
+                throw new RuntimeException("edge.shared_origin_fallbacks entry for {$host} must be a list of wildcard hosts or {\"any_host\": true}.");
+            }
+
+            if (array_is_list($spec)) {
+                if ($spec === []) {
+                    throw new RuntimeException("edge.shared_origin_fallbacks entry for {$host} must list at least one wildcard host.");
+                }
+
+                $hosts = [];
+                $seen = [];
+
+                foreach ($spec as $item) {
+                    if (! is_string($item) || preg_match(self::WILDCARD, $item) !== 1) {
+                        throw new RuntimeException("edge.shared_origin_fallbacks entry for {$host} has an invalid wildcard host.");
+                    }
+
+                    if (isset($seen[$item])) {
+                        throw new RuntimeException("edge.shared_origin_fallbacks entry for {$host} lists {$item} more than once.");
+                    }
+
+                    $seen[$item] = true;
+                    $hosts[] = $item;
+                }
+
+                $out[$host] = ['hosts' => $hosts, 'any_host' => false];
+
+                continue;
+            }
+
+            if (array_keys($spec) === ['any_host'] && ($spec['any_host'] ?? null) === true) {
+                $out[$host] = ['hosts' => null, 'any_host' => true];
+
+                continue;
+            }
+
+            throw new RuntimeException("edge.shared_origin_fallbacks entry for {$host} must list wildcard hosts or {\"any_host\": true}.");
+        }
+
+        return $out;
+    }
+
+    /**
      * Whether a hostname is covered by a configured origin-pull client CA (exact or one-label wildcard).
      */
     public static function originPullProtected(string $host): bool

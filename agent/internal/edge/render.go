@@ -90,6 +90,10 @@ type Site struct {
 	// RateLimits limit requests per client IP on paths of the site (feature edge.rate_limit; needs the rate_limit
 	// module, see ratelimit.go). Sites without rules render exactly as before.
 	RateLimits []RateLimit `json:"rate_limits,omitempty"`
+	// SharedFallbackHosts (bounded wildcards) or SharedFallbackAnyHost (feature edge.shared_origin_fallback): a terminal
+	// route answering other Hosts at this site's canonical SNI with the site's handlers (requires tls.client_ca_file).
+	SharedFallbackHosts   []string `json:"shared_fallback_hosts,omitempty"`
+	SharedFallbackAnyHost bool     `json:"shared_fallback_any_host,omitempty"`
 }
 
 // RateLimit allows Events requests per client IP to Path within WindowS seconds; more get 429 with Retry-After.
@@ -207,6 +211,10 @@ func (p Payload) Environment() []byte {
 func RouteID(site string) string     { return "forest-site-" + site }
 func UpstreamsID(site string) string { return "forest-upstreams-" + site }
 
+// FallbackRouteID / FallbackUpstreamsID are the @id values of a shared origin fallback route and its reverse proxy.
+func FallbackRouteID(site string) string     { return "forest-fallback-" + site }
+func FallbackUpstreamsID(site string) string { return "forest-fallback-upstreams-" + site }
+
 type obj = map[string]any
 
 func (s Site) tlsMode() string {
@@ -239,6 +247,8 @@ func Render(p Payload, certDir string) (obj, error) {
 	sort.SliceStable(sites, func(i, j int) bool { return sites[i].ID < sites[j].ID })
 	var clientAuth []clientAuthPolicy
 	var tlsHosts []string
+	var pendingFallbacks []pendingFallback
+	anyHostFallbacks := 0
 	for _, s := range sites {
 		if s.ID == "" || len(s.Domains) == 0 {
 			return nil, fmt.Errorf("site %q: id and domains are required", s.ID)
@@ -255,12 +265,49 @@ func Render(p Payload, certDir string) (obj, error) {
 		if exact && wildcard {
 			return nil, fmt.Errorf("site %s: exact and wildcard hosts require separate routes", s.ID)
 		}
+		hasFallback := s.SharedFallbackAnyHost || len(s.SharedFallbackHosts) > 0
+		if s.SharedFallbackAnyHost && len(s.SharedFallbackHosts) > 0 {
+			return nil, fmt.Errorf("site %s: shared_fallback_hosts and shared_fallback_any_host are mutually exclusive", s.ID)
+		}
 		if s.TLS != nil && s.TLS.ClientCAFile != "" {
 			if !clientCAPath.MatchString(s.TLS.ClientCAFile) {
 				return nil, fmt.Errorf("site %s: invalid tls.client_ca_file %q", s.ID, s.TLS.ClientCAFile)
 			}
 			if s.tlsMode() == "off" {
 				return nil, fmt.Errorf("site %s: tls.client_ca_file cannot be used with TLS off", s.ID)
+			}
+		}
+		if hasFallback {
+			if s.TLS == nil || s.TLS.ClientCAFile == "" {
+				return nil, fmt.Errorf("site %s: shared origin fallback requires tls.client_ca_file", s.ID)
+			}
+			if s.tlsMode() == "off" {
+				return nil, fmt.Errorf("site %s: shared origin fallback requires TLS", s.ID)
+			}
+			if len(s.Domains) != 1 || strings.HasPrefix(s.Domains[0], "*.") {
+				return nil, fmt.Errorf("site %s: shared origin fallback requires a single exact domain", s.ID)
+			}
+			if len(s.RedirectDomains) > 0 {
+				return nil, fmt.Errorf("site %s: shared origin fallback cannot have redirect_domains", s.ID)
+			}
+			if len(s.SharedFallbackHosts) > 0 {
+				seenHosts := map[string]bool{}
+				for _, host := range s.SharedFallbackHosts {
+					if !wildcardSubject.MatchString(host) {
+						return nil, fmt.Errorf("site %s: invalid shared_fallback_hosts entry %q", s.ID, host)
+					}
+					if seenHosts[host] {
+						return nil, fmt.Errorf("site %s: duplicate shared_fallback_hosts entry %q", s.ID, host)
+					}
+					seenHosts[host] = true
+				}
+				skipCerts = append(skipCerts, s.SharedFallbackHosts...)
+			}
+			if s.SharedFallbackAnyHost {
+				anyHostFallbacks++
+				if anyHostFallbacks > 1 {
+					return nil, fmt.Errorf("at most one site may use shared_fallback_any_host")
+				}
 			}
 		}
 		for _, d := range append(append([]string{}, s.Domains...), s.RedirectDomains...) {
@@ -282,6 +329,13 @@ func Render(p Payload, certDir string) (obj, error) {
 		routes, err := siteRoutes(s, p.RequestID)
 		if err != nil {
 			return nil, fmt.Errorf("site %s: %w", s.ID, err)
+		}
+		if hasFallback {
+			main := renderedRouteByID(routes, RouteID(s.ID))
+			if main == nil {
+				return nil, fmt.Errorf("site %s: shared origin fallback has no canonical site route", s.ID)
+			}
+			pendingFallbacks = append(pendingFallbacks, pendingFallback{site: s, route: cloneFallbackRoute(s, main)})
 		}
 		hosts := append(append([]string{}, s.Domains...), s.RedirectDomains...)
 		if s.AccessLog != "" {
@@ -343,6 +397,29 @@ func Render(p Payload, certDir string) (obj, error) {
 			return nil, fmt.Errorf("site %s: unknown tls mode %q", s.ID, s.tlsMode())
 		}
 	}
+	hasFallback := len(pendingFallbacks) > 0
+	if hasFallback {
+		knownHosts := make([]string, 0, len(seen))
+		for h := range seen {
+			knownHosts = append(knownHosts, h)
+		}
+		sort.Strings(knownHosts)
+		for _, route := range tlsRoutes {
+			addSNIHostExpression(route)
+		}
+		for _, fb := range pendingFallbacks {
+			matcher := obj{
+				"expression": fmt.Sprintf("{http.request.tls.server_name} == %q", fb.site.Domains[0]),
+				"not":        []any{obj{"host": toAny(knownHosts)}},
+			}
+			if len(fb.site.SharedFallbackHosts) > 0 {
+				matcher["host"] = toAny(fb.site.SharedFallbackHosts)
+			}
+			fb.route["match"] = []any{matcher}
+			fb.route["terminal"] = true
+			tlsRoutes = append(tlsRoutes, fb.route)
+		}
+	}
 	servers := obj{}
 	local := p.LocalEdge
 	if len(tlsRoutes) > 0 {
@@ -352,15 +429,18 @@ func Render(p Payload, certDir string) (obj, error) {
 			behindLocalEdge(srv, local, true)
 		}
 		trustProxies(srv, p.TrustedProxies)
-		if policies := buildTLSConnectionPolicies(clientAuth, tlsHosts); len(policies) > 0 {
+		policies := buildTLSConnectionPolicies(clientAuth, tlsHosts)
+		if len(policies) > 0 {
 			srv["tls_connection_policies"] = policies
-			srv["strict_sni_host"] = true
+		}
+		if len(policies) > 0 || hasFallback {
+			srv["strict_sni_host"] = !hasFallback
 		}
 		if len(skipCerts) > 0 {
 			srv["automatic_https"] = obj{"skip_certificates": toAny(skipCerts)}
 		}
 		if len(tlsLoggers) > 0 {
-			srv["logs"] = serverLogs(tlsLoggers)
+			srv["logs"] = serverLogs(tlsLoggers, !hasFallback)
 		}
 		servers["forest"] = srv
 	}
@@ -379,7 +459,7 @@ func Render(p Payload, certDir string) (obj, error) {
 		}
 		trustProxies(srv, p.TrustedProxies)
 		if len(plainLoggers) > 0 {
-			srv["logs"] = serverLogs(plainLoggers)
+			srv["logs"] = serverLogs(plainLoggers, true)
 		}
 		servers["forest_http"] = srv
 	}
@@ -656,9 +736,9 @@ func reverseProxy(s Site) obj {
 }
 
 // serverLogs maps each logged host to its site's access logger; other hosts (and Caddy's own redirects) are
-// not access-logged.
-func serverLogs(loggers obj) obj {
-	return obj{"logger_names": loggers, "skip_unmapped_hosts": true}
+// not access-logged unless a shared fallback route selects a logger through the route-scoped var.
+func serverLogs(loggers obj, skipUnmapped bool) obj {
+	return obj{"logger_names": loggers, "skip_unmapped_hosts": skipUnmapped}
 }
 
 // accessLogging writes every site's access log to its own JSON file (rotated by Caddy at 10 MB, 3 kept) and
@@ -748,6 +828,11 @@ type clientAuthPolicy struct {
 	wildcard bool
 }
 
+type pendingFallback struct {
+	site  Site
+	route obj
+}
+
 // buildTLSConnectionPolicies scopes client-certificate verification to the SNI hosts that configured it. Exact SNI
 // policies precede wildcard ones (an explicitly unprotected exact host gets a plain policy before a wildcard policy
 // that would otherwise cover it), and a trailing empty policy keeps unrelated TLS hosts on ordinary TLS.
@@ -827,4 +912,88 @@ func sortedUnique(in []string) []string {
 	out := uniqueStrings(in)
 	sort.Strings(out)
 	return out
+}
+
+func renderedRouteByID(routes []any, id string) obj {
+	for _, route := range routes {
+		m, ok := route.(obj)
+		if !ok {
+			continue
+		}
+		if m["@id"] == id {
+			return m
+		}
+	}
+	return nil
+}
+
+// cloneFallbackRoute copies the canonical site route into the shared origin fallback route, stripping duplicate
+// Caddy @id values and giving its reverse_proxy handler the unique fallback upstream id. With an access log, the
+// fallback route selects that logger through the route-scoped access_logger_names var (its Hosts are unmapped).
+func cloneFallbackRoute(s Site, main obj) obj {
+	route := deepClone(main).(obj)
+	rewriteCaddyIDs(route, UpstreamsID(s.ID), FallbackUpstreamsID(s.ID))
+	route["@id"] = FallbackRouteID(s.ID)
+	if s.AccessLog != "" {
+		if handle, ok := route["handle"].([]any); ok {
+			vars := obj{"handler": "vars", "access_logger_names": []any{AccessLogger(s.AccessLog)}}
+			route["handle"] = append([]any{vars}, handle...)
+		}
+	}
+	return route
+}
+
+func deepClone(v any) any {
+	switch t := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(t))
+		for k, val := range t {
+			out[k] = deepClone(val)
+		}
+		return out
+	case []any:
+		out := make([]any, len(t))
+		for i, val := range t {
+			out[i] = deepClone(val)
+		}
+		return out
+	default:
+		return v
+	}
+}
+
+func rewriteCaddyIDs(v any, originalUpstreamsID, fallbackUpstreamsID string) {
+	switch t := v.(type) {
+	case map[string]any:
+		if id, ok := t["@id"].(string); ok {
+			if id == originalUpstreamsID {
+				t["@id"] = fallbackUpstreamsID
+			} else {
+				delete(t, "@id")
+			}
+		}
+		for _, child := range t {
+			rewriteCaddyIDs(child, originalUpstreamsID, fallbackUpstreamsID)
+		}
+	case []any:
+		for _, child := range t {
+			rewriteCaddyIDs(child, originalUpstreamsID, fallbackUpstreamsID)
+		}
+	}
+}
+
+func addSNIHostExpression(route any) {
+	m, ok := route.(obj)
+	if !ok {
+		return
+	}
+	sets, ok := m["match"].([]any)
+	if !ok {
+		return
+	}
+	for _, set := range sets {
+		if matcher, ok := set.(map[string]any); ok {
+			matcher["expression"] = "{http.request.tls.server_name} == {http.request.host}"
+		}
+	}
 }

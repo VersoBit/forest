@@ -339,8 +339,72 @@
                 }
               }
             }
+          },
+          "shared_fallback_hosts": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "description": "Feature edge.shared_origin_fallback: bounded wildcard Hosts answered by a terminal fallback route at this canonical site's SNI, using its handlers (requires tls.client_ca_file). Mutually exclusive with shared_fallback_any_host",
+            "items": {
+              "type": "string",
+              "pattern": "^\\*\\.[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+            }
+          },
+          "shared_fallback_any_host": {
+            "const": true,
+            "description": "Feature edge.shared_origin_fallback: answer any Host at this canonical site's SNI with its handlers, excluding every known routed host (requires tls.client_ca_file; at most one site per edge, mutually exclusive with shared_fallback_hosts)"
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "shared_fallback_hosts"
+              ]
+            },
+            "then": {
+              "required": [
+                "tls"
+              ],
+              "not": {
+                "required": [
+                  "shared_fallback_any_host"
+                ]
+              },
+              "properties": {
+                "tls": {
+                  "required": [
+                    "client_ca_file"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "shared_fallback_any_host"
+              ]
+            },
+            "then": {
+              "required": [
+                "tls"
+              ],
+              "not": {
+                "required": [
+                  "shared_fallback_hosts"
+                ]
+              },
+              "properties": {
+                "tls": {
+                  "required": [
+                    "client_ca_file"
+                  ]
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "raw": {
