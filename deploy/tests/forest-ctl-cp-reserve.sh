@@ -127,7 +127,10 @@ DOCKER_CGROUP_DRIVER=systemd
 MEM_MB=8192
 docker() {
   case "$1 ${2:-}" in
-    "info --format") printf '%s\n' "$DOCKER_CGROUP_DRIVER" ;;
+    "info --format")
+      if [ "${DOCKER_PROBE_FAIL:-0}" = 1 ]; then return 1; fi
+      printf '%s\n' "$DOCKER_CGROUP_DRIVER"
+      ;;
     "network inspect") case "$*" in *Gateway*) printf '10.213.77.1 10.213.77.0/24\n' ;; *) printf '10.213.77.0/24\n' ;; esac ;;
     "network ls") printf '' ;;
     *) return 0 ;;
@@ -221,13 +224,35 @@ grep -qx 'MemoryMax=6144M' "$cap" && grep -qx 'MemoryHigh=5836M' "$cap" && grep 
 env_set FOREST_CP_RESERVE_MB 3072
 ensure_slices >/dev/null 2>&1 || fail "ensure_slices with changed reserve failed"
 grep -qx 'MemoryMax=5120M' "$cap" && grep -qx 'MemoryHigh=4864M' "$cap" || fail "cap at 3072: $(cat "$cap")"
+
+# An empty or failed Docker driver probe is no explicit driver: preserve files, local-server cap and env.
+cp_before="$(cat "$unit" "$reserve_dropin" "$cap" "$S/forestcp.slice.d/10-operator.conf" "$S/forest.slice.d/10-operator.conf")"
+env_before="$(cat "$ENV_FILE")"
+for probe in empty fail; do
+  : > "$systemctl_log"
+  if [ "$probe" = empty ]; then
+    saved_driver="$DOCKER_CGROUP_DRIVER"; DOCKER_CGROUP_DRIVER=""
+    out="$(ensure_slices 2>&1)" || { DOCKER_CGROUP_DRIVER="$saved_driver"; fail "ensure_slices failed on an empty driver probe"; }
+    DOCKER_CGROUP_DRIVER="$saved_driver"
+  else
+    DOCKER_PROBE_FAIL=1
+    out="$(ensure_slices 2>&1)" || { DOCKER_PROBE_FAIL=0; fail "ensure_slices failed on a failed driver probe"; }
+    DOCKER_PROBE_FAIL=0
+  fi
+  grep -q "could not determine Docker's cgroup driver" <<<"$out" || fail "$probe probe warning: $out"
+  [ "$(cat "$unit" "$reserve_dropin" "$cap" "$S/forestcp.slice.d/10-operator.conf" "$S/forest.slice.d/10-operator.conf")" = "$cp_before" ] || fail "$probe driver probe modified slice files"
+  [ "$(cat "$ENV_FILE")" = "$env_before" ] || fail "$probe driver probe modified .env"
+  [ ! -s "$systemctl_log" ] || fail "$probe driver probe touched systemctl: $(cat "$systemctl_log")"
+done
+pass "empty or failed Docker driver probes leave slice files, local-server limits, operator drop-ins and settings untouched"
+
 env_set FOREST_LOCAL_EDGE 0
 ensure_slices >/dev/null 2>&1 || fail "ensure_slices with local server disabled failed"
 [ ! -e "$cap" ] || fail "disabled local server left the forest.slice cap drop-in"
 grep -qx 'MemoryHigh=8888M' "$S/forest.slice.d/10-operator.conf" || fail "operator forest.slice drop-in was removed"
 pass "the local-server forest.slice cap tracks the reserve and disabling it keeps operator drop-ins"
 
-# Non-systemd Docker driver: Forest-owned units/drop-ins are removed, operator drop-ins stay, no redundant reload.
+# Explicit non-systemd cgroupfs driver: Forest-owned units/drop-ins are removed, operator drop-ins stay, no redundant reload.
 DOCKER_CGROUP_DRIVER=cgroupfs
 : > "$systemctl_log"
 cmd_ensure_host >/dev/null 2>&1 || fail "ensure-host with cgroupfs failed"
