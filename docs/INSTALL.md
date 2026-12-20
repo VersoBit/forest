@@ -90,16 +90,29 @@ FOREST_POSTGRES_WORK_MEM=16MB
 FOREST_POSTGRES_MAINTENANCE_WORK_MEM=256MB
 FOREST_VALKEY_MEMORY=512m
 FOREST_VALKEY_MAXMEMORY=384mb
-FOREST_CONTROL_PLANE_MEMORY=1g FOREST_AGENT_API_MEMORY=768m FOREST_HORIZON_MEMORY=1g
-FOREST_REVERB_MEMORY=256m FOREST_SCHEDULER_MEMORY=384m
-FOREST_RELAY_MEMORY=128m FOREST_RELAY_GOMEMLIMIT=96MiB
-FOREST_EDGE_MEMORY=192m FOREST_EDGE_GOMEMLIMIT=128MiB
-FOREST_BUILDER_MEMORY=2g FOREST_REGISTRY_MEMORY=512m FOREST_REGISTRY_GOMEMLIMIT=384MiB
-FOREST_GATEWAY_MEMORY=192m FOREST_GATEWAY_GOMEMLIMIT=128MiB
-FOREST_LOKI_MEMORY=1g FOREST_LOKI_GOMEMLIMIT=768MiB FOREST_LOKI_EMBEDDED_CACHE_MAX_SIZE_MB=128
-FOREST_TEMPO_MEMORY=768m FOREST_TEMPO_GOMEMLIMIT=600MiB
-FOREST_VICTORIAMETRICS_MEMORY=768m FOREST_VICTORIAMETRICS_GOMEMLIMIT=600MiB
-FOREST_GRAFANA_MEMORY=1g FOREST_GRAFANA_GOMEMLIMIT=800MiB
+FOREST_CONTROL_PLANE_MEMORY=1g
+FOREST_AGENT_API_MEMORY=768m
+FOREST_HORIZON_MEMORY=1g
+FOREST_REVERB_MEMORY=256m
+FOREST_SCHEDULER_MEMORY=384m
+FOREST_RELAY_MEMORY=128m
+FOREST_RELAY_GOMEMLIMIT=96MiB
+FOREST_EDGE_MEMORY=192m
+FOREST_EDGE_GOMEMLIMIT=128MiB
+FOREST_BUILDER_MEMORY=2g
+FOREST_REGISTRY_MEMORY=512m
+FOREST_REGISTRY_GOMEMLIMIT=384MiB
+FOREST_GATEWAY_MEMORY=192m
+FOREST_GATEWAY_GOMEMLIMIT=128MiB
+FOREST_LOKI_MEMORY=1g
+FOREST_LOKI_GOMEMLIMIT=768MiB
+FOREST_LOKI_EMBEDDED_CACHE_MAX_SIZE_MB=128
+FOREST_TEMPO_MEMORY=768m
+FOREST_TEMPO_GOMEMLIMIT=600MiB
+FOREST_VICTORIAMETRICS_MEMORY=768m
+FOREST_VICTORIAMETRICS_GOMEMLIMIT=600MiB
+FOREST_GRAFANA_MEMORY=1g
+FOREST_GRAFANA_GOMEMLIMIT=800MiB
 ```
 
 ## 2. DNS
@@ -343,11 +356,18 @@ an HTTPS mirror with the same path layout. Set these in `/opt/forest/custom.env`
 Unset (the default) means the upstream URLs. The mirror applies to servers provisioned (or runtimes
 installed) after the change.
 
+Managed servers use the bundled FrankenPHP default release (currently `1.13.6`) with verified GNU release SHA-256
+hashes per architecture (`amd64` and `arm64`), selected from the server's reported architecture. If you set
+`FOREST_FRANKENPHP_VERSION` to a custom version, also set `FOREST_FRANKENPHP_SHA256` to that release's SHA-256 for
+the server's architecture; the default release's hashes are never applied to other versions, and provisioning refuses
+a download without a verified checksum.
+
 ### Public health check credentials (optional)
 
 When deployments are health-checked through a public origin-pull edge that requires Cloudflare Access service-token
-headers, set the exact site hostname and a service token in `/opt/forest/.env` (mode 600; not `custom.env`, because
-Compose interpolates these variables from `.env`), then run `forest-ctl up`:
+headers, create a Cloudflare Access service token for the site's host and set the exact hostname and token values in
+`/opt/forest/.env` (mode 600; not `custom.env`, because Compose interpolates these variables from `.env`), then run
+`forest-ctl up`:
 
 ```sh
 FOREST_HEALTH_ACCESS_HOST=app.example.com
@@ -355,9 +375,12 @@ FOREST_HEALTH_ACCESS_CLIENT_ID=<service-token-client-id>
 FOREST_HEALTH_ACCESS_CLIENT_SECRET=<service-token-client-secret>
 ```
 
-Only `horizon` receives these three variables; the other control-plane services and the edge do not. Leaving
-`FOREST_HEALTH_ACCESS_HOST` empty disables the public-edge probe path. See [Deployments](API.md#deployments) for the
-deployment health check and [Cloudflare](CLOUDFLARE.md) for edge protection.
+Only `horizon` receives these three variables; the other control-plane services and the edge do not. Origin-pull
+client authentication (not these variables) determines whether the deploy health check probes through the public
+edge. The probe attaches the credentials only when `FOREST_HEALTH_ACCESS_HOST` exactly matches the probed host and
+both client id and secret are set; a blank host or an incomplete pair omits them. See
+[Deployments](API.md#deployments) for the deployment health check and [Cloudflare](CLOUDFLARE.md) for edge
+protection.
 
 ### Extra sites on the control-plane host (optional)
 
