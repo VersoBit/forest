@@ -82,6 +82,103 @@ func TestInitPostgres(t *testing.T) {
 	}
 }
 
+func TestInitPostgres18MountRoot(t *testing.T) {
+	fakeEntrypoint(t)
+	th := newTestHelper(t, Postgres)
+	th.env["FOREST_DB_MEMORY_BYTES"] = "1073741824"
+	th.env["FOREST_DB_SETTINGS"] = `{"tls": false}`
+	th.env["PGDATA"] = "/var/lib/postgresql/18/docker"
+	th.Exec = func(string, []string, []string) error { return nil }
+	th.LookupUser = func(string) (int, int, error) { return 999, 999, nil }
+	owners := map[string]int{}
+	th.Chown = func(p string, uid, _ int) error { owners[strings.TrimPrefix(p, th.Root)] = uid; return nil }
+
+	data := filepath.Join(th.Root, "var/lib/postgresql/18/docker")
+	if err := os.MkdirAll(data, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(data, "PG_VERSION"), []byte("18"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := th.Init(nil); err != nil {
+		t.Fatal(err)
+	}
+	// Only the mount root is handed to postgres: the entrypoint prepares PGDATA below it, and the existing tree
+	// (18/docker and its files) keeps its ownership.
+	if uid, ok := owners["/var/lib/postgresql"]; !ok || uid != 999 {
+		t.Errorf("mount root owners %v", owners)
+	}
+	for p := range owners {
+		if strings.HasPrefix(p, "/var/lib/postgresql/") {
+			t.Errorf("chowned below the mount root: %s", p)
+		}
+	}
+}
+
+func TestInitPostgres18RefusesMountRootSymlink(t *testing.T) {
+	fakeEntrypoint(t)
+	th := newTestHelper(t, Postgres)
+	th.env["FOREST_DB_MEMORY_BYTES"] = "1073741824"
+	th.env["FOREST_DB_SETTINGS"] = `{"tls": false}`
+	th.env["PGDATA"] = "/var/lib/postgresql/18/docker"
+	th.Exec = func(string, []string, []string) error { t.Fatal("exec'd"); return nil }
+	th.Chown = func(string, int, int) error { return nil }
+	th.LookupUser = func(string) (int, int, error) { return 999, 999, nil }
+	if err := os.MkdirAll(filepath.Join(th.Root, "var/lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("/nowhere", filepath.Join(th.Root, "var/lib/postgresql")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := th.Init(nil); err == nil || !strings.Contains(err.Error(), "symlink") {
+		t.Errorf("symlink mount root: %v", err)
+	}
+}
+
+func TestInitPostgres18RefusesMountRootFile(t *testing.T) {
+	fakeEntrypoint(t)
+	th := newTestHelper(t, Postgres)
+	th.env["FOREST_DB_MEMORY_BYTES"] = "1073741824"
+	th.env["FOREST_DB_SETTINGS"] = `{"tls": false}`
+	th.env["PGDATA"] = "/var/lib/postgresql/18/docker"
+	th.Exec = func(string, []string, []string) error { t.Fatal("exec'd"); return nil }
+	th.Chown = func(string, int, int) error { return nil }
+	th.LookupUser = func(string) (int, int, error) { return 999, 999, nil }
+	if err := os.MkdirAll(filepath.Join(th.Root, "var/lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(th.Root, "var/lib/postgresql"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := th.Init(nil); err == nil || !strings.Contains(err.Error(), "not a directory") {
+		t.Errorf("file mount root: %v", err)
+	}
+}
+
+func TestInitPostgresOtherMajorsLeaveTheMountRootAlone(t *testing.T) {
+	for _, dir := range []string{"/var/lib/postgresql/data", "/var/lib/postgresql/16/data"} {
+		th := newTestHelper(t, Postgres)
+		th.env["PGDATA"] = dir
+		chowned := false
+		th.Chown = func(string, int, int) error { chowned = true; return nil }
+		if err := th.chownPGMountRoot(); err != nil {
+			t.Fatal(dir, err)
+		}
+		if chowned {
+			t.Errorf("%s: nothing to chown", dir)
+		}
+	}
+	if got := pgMountRoot("/var/lib/postgresql/18/docker"); got != "/var/lib/postgresql" {
+		t.Errorf("pgMountRoot(18) = %q", got)
+	}
+	if got := pgMountRoot("/var/lib/postgresql/data"); got != "" {
+		t.Errorf("pgMountRoot(17) = %q", got)
+	}
+}
+
 func TestInitKV(t *testing.T) {
 	fakeEntrypoint(t)
 	th := newTestHelper(t, Redis)

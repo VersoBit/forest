@@ -298,6 +298,9 @@ func (h *Helper) Init(extra []string) error {
 	}
 
 	if h.Engine == Postgres {
+		if err := h.chownPGMountRoot(); err != nil {
+			return err
+		}
 		if err := h.pgDropFinishedRecovery(); err != nil {
 			return err
 		}
@@ -329,6 +332,49 @@ func (h *Helper) entrypointEnv(env []string) []string {
 		return env
 	}
 	return append(env, v+"="+h.Env("FOREST_DB_PASSWORD_FILE"))
+}
+
+// pgMountRoot is the directory a PostgreSQL 18 image mounts its data volume at: PGDATA there is
+// /var/lib/postgresql/<major>/docker, two levels below the mount root. 15–17 keep the volume on PGDATA itself, so they
+// have no such root.
+func pgMountRoot(dir string) string {
+	if filepath.Base(dir) != "docker" {
+		return ""
+	}
+	major := filepath.Dir(dir)
+	if _, err := strconv.Atoi(filepath.Base(major)); err != nil {
+		return ""
+	}
+	return filepath.Dir(major)
+}
+
+// chownPGMountRoot hands the PostgreSQL 18 volume's mount root to the engine's user without touching what it holds:
+// the official entrypoint prepares PGDATA below it, but a root-owned private root would keep postgres from reaching
+// its data after it drops privileges. The root is looked at as it is (Lstat): a symlink or a non-directory is refused,
+// so nothing outside the volume is changed, and only the root itself is chowned (never the existing PGDATA tree).
+func (h *Helper) chownPGMountRoot() error {
+	root := pgMountRoot(dataDir(Postgres, h.Env))
+	if root == "" {
+		return nil
+	}
+	p := h.path(root)
+	st, err := os.Lstat(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("postgres mount root: %w", err)
+	}
+	if st.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("postgres mount root %s is a symlink", root)
+	}
+	if !st.IsDir() {
+		return fmt.Errorf("postgres mount root %s is not a directory", root)
+	}
+	if err := h.chown(p); err != nil {
+		return fmt.Errorf("postgres mount root: %w", err)
+	}
+	return nil
 }
 
 // pgDropFinishedRecovery removes forest-recovery.conf once recovery is over (no recovery.signal left: postgres
