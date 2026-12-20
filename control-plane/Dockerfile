@@ -60,13 +60,15 @@ RUN read -r version sha256 < /tmp/templates.lock \
 FROM --platform=$BUILDPLATFORM ${CADDY_GO_IMAGE} AS edge-caddy
 ARG CADDY_VERSION=v2.11.9
 ARG XCADDY_VERSION=v0.4.7
+ARG CADDY_RATELIMIT_VERSION=v0.1.0
+ARG CADDY_DNS_CLOUDFLARE_VERSION=v0.2.4
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     go install "github.com/caddyserver/xcaddy/cmd/xcaddy@${XCADDY_VERSION}" \
  && mkdir -p /out && cd /tmp \
  && for arch in amd64 arm64; do \
       CGO_ENABLED=0 GOOS=linux GOARCH=$arch xcaddy build "${CADDY_VERSION}" \
-        --with "github.com/mholt/caddy-ratelimit@v0.1.0" \
-        --with "github.com/caddy-dns/cloudflare@v0.2.4" \
+        --with "github.com/mholt/caddy-ratelimit@${CADDY_RATELIMIT_VERSION}" \
+        --with "github.com/caddy-dns/cloudflare@${CADDY_DNS_CLOUDFLARE_VERSION}" \
         --output "/out/forest-caddy-linux-$arch" \
       && (cd /out && sha256sum "forest-caddy-linux-$arch" > "forest-caddy-linux-$arch.sha256") || exit 1; \
     done
