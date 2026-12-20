@@ -106,6 +106,47 @@ verify_snapshot() { # KEY SRC_DIR
   tar -tzf "$src/$key.tar.gz" >/dev/null || { echo "unreadable snapshot $src/$key.tar.gz" >&2; return 1; }
 }
 
+write_state() { # FILE KEY=VALUE...
+  local file="$1" tmp kv; shift
+  tmp="$(mktemp "${file}.XXXXXX")"
+  { for kv in "$@"; do printf '%s=%q\n' "${kv%%=*}" "${kv#*=}"; done; } > "$tmp"
+  chmod 600 "$tmp"; mv "$tmp" "$file"
+}
+
+save_standalone_state() { # mode-600 state for resuming after a stopped/failed standalone stack
+  write_state "${STATE_FILE:?}" \
+    "STATE_FILE=$STATE_FILE" "PROJECT=${PROJECT:?}" "STACK_DIR=${STACK_DIR:?}" \
+    "UPGRADE_DIR=${UPGRADE_DIR:-}" "PROFILE=${PROFILE:-}" "VERIFY_TRACE_ID=${VERIFY_TRACE_ID:-}" \
+    "POST_DIR=${POST_DIR:-}" "SERVICES=${SERVICES:-}"
+}
+
+verify_recorded_images() { # INVENTORY [CONFIG_JSON]: exact refs/IDs, no MISSING/duplicates, no pull
+  local inv="$1" json="${2:-}" inv_refs refs ref id cur
+  [ -s "$inv" ] || { echo "missing image inventory $inv" >&2; return 1; }
+  if ! awk '$1 !~ /^(project|profile)=/ { if (NF < 2 || $2 == "MISSING" || seen[$1]++) bad=1 } END { exit bad }' "$inv"; then
+    echo "image inventory $inv has missing/ambiguous/MISSING entries" >&2; return 1
+  fi
+  if ! inv_refs="$(awk '$1 !~ /^(project|profile)=/ && NF >= 2 {print $1}' "$inv" | sort -u)"; then
+    echo "could not read image inventory $inv" >&2; return 1
+  fi
+  [ -n "$inv_refs" ] || { echo "image inventory $inv has no images" >&2; return 1; }
+  if [ -n "$json" ]; then
+    if ! refs="$(printf '%s' "$json" | jq -r '.services[].image' | sort -u)"; then
+      echo "could not list compose images" >&2; return 1
+    fi
+    [ -n "$refs" ] && [ "$refs" = "$inv_refs" ] \
+      || { echo "compose image refs do not match recorded inventory $inv" >&2; return 1; }
+  fi
+  while IFS= read -r ref; do
+    [ -n "$ref" ] || continue
+    id="$(awk -v ref="$ref" '$1 == ref && $1 !~ /^(project|profile)=/ {print $2}' "$inv")"
+    if ! cur="$(docker image inspect --format '{{.Id}}' "$ref" 2>/dev/null)"; then
+      echo "missing local image $ref (recorded $id)" >&2; return 1
+    fi
+    [ "$cur" = "$id" ] || { echo "image $ref ID $cur does not match recorded $id" >&2; return 1; }
+  done <<<"$inv_refs"
+}
+
 snapshot_volume() { # KEY IMAGE DEST_DIR
   local key="$1" image="$2" dest="$3" vol out users
   umask 077
@@ -726,8 +767,57 @@ fi
   done <<<"$image_refs"
 } > "$UPGRADE_DIR/images-pre-upgrade.txt"
 chmod 600 "$UPGRADE_DIR/images-pre-upgrade.txt"
-# If the shell exits, re-paste the Shared volume helpers, re-run the base setup to rediscover
-# PROJECT/PROFILE, and set UPGRADE_DIR to the exact backup directory printed above.
+STATE_FILE="/var/backups/forest-obs-upgrade-state"
+save_standalone_state
+# If the shell exits, or after a stop/failed startup when no metrics container is running, do not
+# re-run the base setup above: use the Standalone resume block below.
+```
+
+### Standalone resume after shell exit, stop or failed startup
+
+The base setup above detects the active profile from running containers for a new install. Once the stack is stopped
+there is no running metrics container, so resume instead from the mode-600 state file and the protected
+`$UPGRADE_DIR/images-pre-upgrade.txt` inventory without querying running containers. Re-paste the Shared volume helpers,
+then run the block below and continue from the step where you stopped:
+
+```bash
+set -euo pipefail
+STATE_FILE=/var/backups/forest-obs-upgrade-state
+[ -f "$STATE_FILE" ] && [ "$(stat -c %a "$STATE_FILE")" = 600 ] && [ "$(stat -c %u "$STATE_FILE")" = "$(id -u)" ] \
+  || { echo "missing/unsafe standalone upgrade state $STATE_FILE" >&2; exit 1; }
+. "$STATE_FILE"
+[ -n "${PROJECT:-}" ] && [ -n "${STACK_DIR:-}" ] && [ -n "${PROFILE:-}" ] && [ -n "${UPGRADE_DIR:-}" ] \
+  && [ -f "$STACK_DIR/compose.yml" ] && [ -d "$UPGRADE_DIR" ] \
+  && [ "$(stat -c %a "$UPGRADE_DIR")" = 700 ] && [ "$(stat -c %u "$UPGRADE_DIR")" = "$(id -u)" ] \
+  || { echo "incomplete/ambiguous standalone upgrade state" >&2; exit 1; }
+INV="$UPGRADE_DIR/images-pre-upgrade.txt"
+[ -s "$INV" ] && [ "$(stat -c %a "$INV")" = 600 ] && [ "$(stat -c %u "$INV")" = "$(id -u)" ] \
+  || { echo "missing/unsafe inventory $INV" >&2; exit 1; }
+[ "$(awk -F= '$1=="project" {n++} END {print n+0}' "$INV")" = 1 ] \
+  && [ "$(awk -F= '$1=="project" {print $2}' "$INV")" = "$PROJECT" ] \
+  && [ "$(awk -F= '$1=="profile" {n++} END {print n+0}' "$INV")" = 1 ] \
+  && [ "$(awk -F= '$1=="profile" {print $2}' "$INV")" = "$PROFILE" ] \
+  || { echo "inventory project/profile missing/ambiguous/mismatched in $INV" >&2; exit 1; }
+case "$PROFILE" in victoriametrics|mimir) ;; *) echo "invalid saved profile: $PROFILE" >&2; exit 1 ;; esac
+COMPOSE_BASE=(docker compose --project-directory "$STACK_DIR" -f "$STACK_DIR/compose.yml")
+if [ -f "$STACK_DIR/.env" ]; then
+  COMPOSE_BASE+=(--env-file "$STACK_DIR/.env")
+elif [ -z "${GRAFANA_ADMIN_PASSWORD:-}" ] || [ -z "${FOREST_OTLP_TOKEN:-}" ]; then
+  echo "no $STACK_DIR/.env; export GRAFANA_ADMIN_PASSWORD and FOREST_OTLP_TOKEN before resuming" >&2; exit 1
+fi
+if ! RAW_JSON="$("${COMPOSE_BASE[@]}" config --format json)"; then
+  echo "compose config failed for saved stack $STACK_DIR" >&2; exit 1
+fi
+DERIVED_PROJECT="$(printf '%s' "$RAW_JSON" | jq -r '.name')" \
+  || { echo "cannot parse compose project" >&2; exit 1; }
+[ "$DERIVED_PROJECT" = "$PROJECT" ] \
+  || { echo "saved project $PROJECT does not match compose project $DERIVED_PROJECT in $STACK_DIR" >&2; exit 1; }
+COMPOSE_BASE+=(-p "$PROJECT")
+COMPOSE=("${COMPOSE_BASE[@]}" --profile "$PROFILE")
+if ! SERVICES="$("${COMPOSE[@]}" config --services)"; then echo "compose services failed" >&2; exit 1; fi
+backend_services="$(awk '$0=="victoriametrics" || $0=="mimir" {print}' <<<"$SERVICES")"
+[ "$backend_services" = "$PROFILE" ] \
+  || { echo "saved profile $PROFILE does not match active compose services: ${backend_services:-<none>}" >&2; exit 1; }
 ```
 
 ### 2. Drain telemetry, shut down Tempo 2 and take cold snapshots
@@ -759,6 +849,7 @@ if [ -z "${VERIFY_TRACE_ID:-}" ]; then
   VERIFY_TRACE_ID="$(printf '%s' "$trace_search" | jq -r '.traces[0].traceID // empty' 2>/dev/null || true)"
 fi
 [ -n "$VERIFY_TRACE_ID" ] || { echo "no committed trace in the chosen window; export VERIFY_TRACE_ID first" >&2; exit 1; }
+save_standalone_state
 
 # POST /shutdown flushes in-memory traces AND the WAL to long-term blocks, leaves the ring and
 # shuts down the ingester asynchronously. (/flush only flushes in-memory traces to the WAL.)
@@ -835,6 +926,17 @@ credentials separately if you also use Grafana's own backups.
 
 ### 3. Upgrade and verify
 
+Before touching the stack files or starting the new release, require the current pre-upgrade image references and local
+IDs to match the recorded inventory exactly; missing/MISSING/duplicate/mismatched entries stop the cold upgrade.
+
+```bash
+if ! PRE_JSON="$("${COMPOSE[@]}" config --format json)"; then
+  echo "pre-upgrade compose config failed" >&2; exit 1
+fi
+verify_recorded_images "$UPGRADE_DIR/images-pre-upgrade.txt" "$PRE_JSON" \
+  || { echo "pre-upgrade image inventory missing/mismatched; refusing upgrade" >&2; exit 1; }
+```
+
 Update the files under `$STACK_DIR` to the new release (compose file, `tempo/tempo.yaml`, Grafana provisioning and
 dashboards), then pull the new images and recreate:
 
@@ -863,8 +965,9 @@ GRAFANA_URL="http://$("${COMPOSE[@]}" port grafana 3000)" \
 
 Upstream does not support downgrading Grafana's SQLite database in place, and Tempo 3 has no in-place downgrade path.
 Restore the cold pre-upgrade `tempo-data` and `grafana-data` snapshots with the previous config/image instead. If the
-shell exited, re-paste the Shared volume helpers, re-run the base setup to rediscover PROJECT/PROFILE, and set
-`UPGRADE_DIR` to the exact recorded backup directory before continuing.
+shell exited, use the Standalone resume block above (it does not require a running container). Do not pull replacement
+images on rollback: the restored references must match the recorded pre-upgrade IDs locally, or rollback stops before
+any cold restore.
 
 ```bash
 set -euo pipefail
@@ -898,15 +1001,15 @@ fi
   done <<<"$post_refs"
 } > "$POST_DIR/images-post-upgrade.txt"
 chmod 600 "$POST_DIR/images-post-upgrade.txt"
+save_standalone_state
 
-# 2. Verify every archive/checksum and previous config copy before the first destructive step.
+# 2. Verify every archive/checksum, image ID and previous config copy before the first destructive step.
 [ -s "$UPGRADE_DIR/observability-pre-upgrade/compose.yml" ] \
   && [ -d "$UPGRADE_DIR/observability-pre-upgrade/grafana" ] \
   && [ -s "$UPGRADE_DIR/images-pre-upgrade.txt" ] \
   || { echo "missing pre-upgrade observability backup" >&2; exit 1; }
-if grep -q ' MISSING$' "$UPGRADE_DIR/images-pre-upgrade.txt"; then
-  echo "pre-upgrade image inventory has MISSING entries" >&2; exit 1
-fi
+verify_recorded_images "$UPGRADE_DIR/images-pre-upgrade.txt" \
+  || { echo "recorded pre-upgrade images missing/mismatched; refusing rollback" >&2; exit 1; }
 for dir in "$UPGRADE_DIR" "$POST_DIR"; do
   verify_snapshot tempo-data "$dir" || exit 1
   verify_snapshot grafana-data "$dir" || exit 1
@@ -915,18 +1018,11 @@ done
 # 3. Restore the previous config/env (without changing the shell's working directory).
 rsync -a --delete "$UPGRADE_DIR/observability-pre-upgrade/" "$STACK_DIR/"
 
-# 4. Ensure previous image tags/IDs exist (COMPOSE retains the active --profile).
-"${COMPOSE[@]}" pull tempo grafana
+# 4. Require the restored image references to match the recorded IDs before any cold restore.
+#    Do not pull here: an offline rollback must use the exact recorded local images.
 if ! RESTORE_JSON="$("${COMPOSE[@]}" config --format json)"; then echo "restored compose config failed" >&2; exit 1; fi
-if ! restore_refs="$(printf '%s' "$RESTORE_JSON" | jq -r '.services[].image' | sort -u)"; then
-  echo "restored image inventory failed" >&2; exit 1
-fi
-while IFS= read -r ref; do
-  [ -n "$ref" ] || continue
-  docker image inspect "$ref" >/dev/null 2>&1 || {
-    echo "missing previous image $ref; restore/pull it from the previous release first" >&2; exit 1
-  }
-done <<<"$restore_refs"
+verify_recorded_images "$UPGRADE_DIR/images-pre-upgrade.txt" "$RESTORE_JSON" \
+  || { echo "restored image refs/IDs do not match recorded pre-upgrade inventory; refusing cold restore" >&2; exit 1; }
 
 # 5. Restore the cold pre-upgrade volumes only (verified snapshots and named project volumes).
 restore_volume tempo-data "$UPGRADE_DIR" caddy:2.11.9-alpine
