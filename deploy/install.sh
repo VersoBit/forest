@@ -12,6 +12,7 @@
 #   --observability          also run Grafana/Loki/Tempo/VictoriaMetrics (grafana.NAME)      [FOREST_OBSERVABILITY=1]
 #   --tls acme|internal      internal = Caddy's local CA, for testing only (default: acme)    [FOREST_TLS]
 #   --allow-local-server     let the panel make this machine a server (it then acts as root here) [FOREST_ALLOW_LOCAL_SERVER=1]
+#   --cp-reserve-mb N        memory kept for the control plane on this machine, in MB (default 1536) [FOREST_CP_RESERVE_MB]
 #   --repo OWNER/NAME        GitHub repository of the release (default: VersoBit/forest)         [FOREST_REPO]
 #   --image-prefix PREFIX    image registry prefix (default: ghcr.io/versobit)                [FOREST_IMAGE_PREFIX]
 #   --build-from-source      build images locally from --ref instead of pulling them         [FOREST_BUILD_FROM_SOURCE=1]
@@ -37,6 +38,7 @@ ADMIN_EMAIL="${FOREST_ADMIN_EMAIL:-}"
 VERSION="${FOREST_VERSION:-}"
 OBSERVABILITY="${FOREST_OBSERVABILITY:-}"
 ALLOW_LOCAL_SERVER="${FOREST_ALLOW_LOCAL_SERVER:-}"
+CP_RESERVE="${FOREST_CP_RESERVE_MB:-}"
 TLS="${FOREST_TLS:-}"
 REPO="${FOREST_REPO:-}"
 IMAGE_PREFIX="${FOREST_IMAGE_PREFIX:-}"
@@ -141,7 +143,7 @@ verify_image_digests() {
   done < "$1"
 }
 
-usage() { sed -n '2,29p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//' || echo "see docs/INSTALL.md"; }
+usage() { sed -n '2,30p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//' || echo "see docs/INSTALL.md"; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -152,6 +154,8 @@ while [ $# -gt 0 ]; do
     --observability) OBSERVABILITY=1 ;;
     --no-observability) OBSERVABILITY=0 ;;
     --allow-local-server) ALLOW_LOCAL_SERVER=1 ;;
+    --cp-reserve-mb) CP_RESERVE="$2"; shift ;;
+    --cp-reserve-mb=*) CP_RESERVE="${1#--cp-reserve-mb=}" ;;
     --tls) TLS="$2"; shift ;;
     --repo) REPO="$2"; shift ;;
     --image-prefix) IMAGE_PREFIX="$2"; shift ;;
@@ -480,6 +484,7 @@ write_env() {
   # Servers -> Add server -> This machine: off unless asked for (forest-ctl local-server allow|deny changes it later).
   if [ "$ALLOW_LOCAL_SERVER" = 1 ]; then env_set FOREST_HOST_ALLOW_LOCAL_SERVER 1; else env_default FOREST_HOST_ALLOW_LOCAL_SERVER 0; fi
   env_default FOREST_BACKUP_KEEP "14"
+  if [ -n "$CP_RESERVE" ]; then env_set FOREST_CP_RESERVE_MB "$CP_RESERVE"; else env_default FOREST_CP_RESERVE_MB "1536"; fi
   if [ -n "$SOURCE_DIR" ]; then env_set FOREST_DEPLOY_SOURCE "$SOURCE_DIR"; fi
   if [ "$FROM_SOURCE" = 1 ]; then env_set FOREST_PULL 0; else env_default FOREST_PULL 1; fi
 

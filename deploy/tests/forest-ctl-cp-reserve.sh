@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2317,SC2329,SC2015,SC2016,SC2030,SC2031  # stubs (docker, systemctl, mem_total_mb …) are called by the sourced scripts
+# Scripted test for the control-plane reserve: install.sh persists FOREST_CP_RESERVE_MB (flag or environment) and the
+# override reaches forest-ctl ensure-host; ensure-host writes the Forest-owned forestcp.slice.d/50-reserve.conf
+# drop-in with default, changed, invalid and clamped values, reloads systemd only on changes, cleans only Forest-owned
+# files on a non-systemd cgroup driver, keeps operator drop-ins, and updates the local-server forest.slice cap.
+# systemd, Docker and memory/CPU probes are stubbed; no host units or services are touched.
+#   deploy/tests/forest-ctl-cp-reserve.sh
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+work="$(mktemp -d "${TMPDIR:-/tmp}/forest-ctl-cp-reserve.XXXXXX")"
+work="$(cd "$work" && pwd -P)"
+trap 'rm -rf -- "$work"' EXIT
+fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
+pass() { printf 'ok - %s\n' "$*"; }
+
+# --- install.sh persists the install-time override (environment and flag) ----------------------
+inst() { # inst DIR [install args...] : source install.sh in a subshell, run write_env, print the stored reserve
+  local dir="$1"
+  shift
+  (
+    export FOREST_INSTALL_SOURCED=1 FOREST_DIR="$dir" FOREST_DOMAIN=forest.example.com FOREST_TLS=internal
+    mkdir -p "$FOREST_DIR"
+    # shellcheck source=/dev/null
+    . "$here/../install.sh" "$@"
+    write_env >/dev/null 2>&1
+    env_get FOREST_CP_RESERVE_MB
+  )
+}
+[ "$(FOREST_CP_RESERVE_MB=2048 inst "$work/i-env" 2>/dev/null)" = 2048 ] || fail "FOREST_CP_RESERVE_MB env was not persisted"
+grep -q '^FOREST_CP_RESERVE_MB=2048$' "$work/i-env/.env" || fail "env override missing from .env"
+[ "$(inst "$work/i-flag" --cp-reserve-mb 3072 2>/dev/null)" = 3072 ] || fail "--cp-reserve-mb flag was not persisted"
+[ "$(inst "$work/i-flag-eq" --cp-reserve-mb=2560 2>/dev/null)" = 2560 ] || fail "--cp-reserve-mb=VALUE was not persisted"
+[ "$(inst "$work/i-default" 2>/dev/null)" = 1536 ] || fail "fresh install default reserve"
+# Re-running without the option keeps the value already stored.
+[ "$(inst "$work/i-env" 2>/dev/null)" = 2048 ] || fail "re-run without the option changed the reserve"
+pass "install.sh persists FOREST_CP_RESERVE_MB from the environment or --cp-reserve-mb (default 1536, re-runs keep it)"
+
+# The stored override reaches forest-ctl ensure-host (the same path install.sh runs after write_env).
+reached="$( (
+  export FOREST_DIR="$work/i-env" FOREST_CTL_SOURCED=1 FOREST_SYSTEMD_DIR="$work/s-inst"
+  mkdir -p "$FOREST_DIR/deploy"
+  printf 'services: {}\n' > "$FOREST_DIR/deploy/compose.yml"
+  # shellcheck source=/dev/null
+  . "$here/../forest-ctl"
+  ensure_registry_token_key() { return 0; }
+  docker() { [ "$1 $2" = "info --format" ] && printf 'systemd\n'; }
+  mem_total_mb() { printf '8192'; }
+  cpu_cores() { printf '4'; }
+  systemctl() { return 0; }
+  cmd_ensure_host >/dev/null 2>&1
+  grep -h '^MemoryMin=' "$FOREST_SYSTEMD_DIR/forestcp.slice.d/50-reserve.conf"
+) )"
+[ "$reached" = "MemoryMin=2048M" ] || fail "install override did not reach ensure-host: '$reached'"
+pass "the install-time reserve reaches forest-ctl ensure-host without a second clamp implementation"
+
+# --- ensure-host/ensure_slices: drop-in, customer drop-ins, default/invalid/clamped --------------
+export FOREST_DIR="$work/forest" FOREST_CTL_SOURCED=1 FOREST_SYSTEMD_DIR="$work/systemd"
+export FOREST_LOCAL_EDGE_ENV="$work/etc/local-edge.env"
+mkdir -p "$FOREST_DIR/deploy" "$FOREST_DIR/state"
+printf 'services: {}\n' > "$FOREST_DIR/deploy/compose.yml"
+printf 'FOREST_DOMAIN=panel.example.com\nFOREST_URL=https://panel.example.com\nFOREST_VERSION=v0.22.0\n' > "$FOREST_DIR/.env"
+
+# shellcheck source=/dev/null
+. "$here/../forest-ctl"
+S="$FOREST_SYSTEMD_DIR"
+DOCKER_CGROUP_DRIVER=systemd
+MEM_MB=8192
+docker() {
+  case "$1 ${2:-}" in
+    "info --format") printf '%s\n' "$DOCKER_CGROUP_DRIVER" ;;
+    "network inspect") case "$*" in *Gateway*) printf '10.213.77.1 10.213.77.0/24\n' ;; *) printf '10.213.77.0/24\n' ;; esac ;;
+    "network ls") printf '' ;;
+    *) return 0 ;;
+  esac
+}
+compose() { printf ''; }
+mem_total_mb() { printf '%s' "$MEM_MB"; }
+cpu_cores() { printf '4'; }
+systemctl_log="$work/systemctl.log"; : > "$systemctl_log"
+systemctl() { printf '%s\n' "$*" >> "$systemctl_log"; return 0; }
+
+# Operator drop-ins in both slice drop-in directories must survive.
+mkdir -p "$S/forestcp.slice.d" "$S/forest.slice.d"
+printf '[Slice]\nMemoryHigh=9999M\n' > "$S/forestcp.slice.d/10-operator.conf"
+printf '[Slice]\nMemoryHigh=8888M\n' > "$S/forest.slice.d/10-operator.conf"
+
+cmd_ensure_host >/dev/null 2>&1 || fail "ensure-host failed"
+unit="$S/forestcp.slice"
+reserve_dropin="$S/forestcp.slice.d/50-reserve.conf"
+grep -qx 'Description=Forest control plane (reserved share of this machine)' "$unit" && grep -qx 'Before=slices.target' "$unit" || fail "forestcp.slice unit: $(cat "$unit")"
+grep -qx 'MemoryMin=1536M' "$reserve_dropin" && grep -qx 'CPUWeight=1000' "$reserve_dropin" && grep -qx 'IOWeight=500' "$reserve_dropin" && grep -qx 'ManagedOOMPreference=avoid' "$reserve_dropin" \
+  || fail "reserve drop-in: $(cat "$reserve_dropin")"
+grep -qx 'MemoryHigh=9999M' "$S/forestcp.slice.d/10-operator.conf" || fail "operator forestcp drop-in was modified"
+grep -q '^MemoryMin=' "$unit" && fail "MemoryMin should live in the drop-in: $(cat "$unit")"
+[ "$(env_get FOREST_CP_RESERVE_MB)" = 1536 ] || fail "effective default reserve not persisted: $(env_get FOREST_CP_RESERVE_MB)"
+pass "ensure-host writes the base forestcp.slice unit and the Forest-owned 50-reserve.conf drop-in (default 1536M), keeping operator drop-ins"
+
+# Idempotent: a second run changes nothing and does not reload systemd.
+: > "$systemctl_log"
+cmd_ensure_host >/dev/null 2>&1 || fail "second ensure-host failed"
+grep -q 'daemon-reload' "$systemctl_log" && fail "unchanged ensure-host reloaded systemd: $(cat "$systemctl_log")"
+pass "re-running ensure-host with an unchanged reserve does not reload systemd"
+
+# Changed reserve updates the drop-in and reloads systemd.
+env_set FOREST_CP_RESERVE_MB 2048
+: > "$systemctl_log"
+cmd_ensure_host >/dev/null 2>&1 || fail "ensure-host with changed reserve failed"
+grep -qx 'MemoryMin=2048M' "$reserve_dropin" || fail "changed reserve drop-in: $(cat "$reserve_dropin")"
+grep -q 'daemon-reload' "$systemctl_log" || fail "changed reserve did not daemon-reload: $(cat "$systemctl_log")"
+pass "changing FOREST_CP_RESERVE_MB updates the drop-in and reloads systemd"
+
+# Invalid value warns, falls back to 1536 and persists the effective value for the panel.
+env_set FOREST_CP_RESERVE_MB abc
+out="$(cmd_ensure_host 2>&1)" || fail "ensure-host with invalid reserve failed"
+grep -q 'FOREST_CP_RESERVE_MB=abc is not a number; using 1536' <<<"$out" || fail "no warning: $out"
+grep -qx 'MemoryMin=1536M' "$reserve_dropin" || fail "invalid reserve drop-in: $(cat "$reserve_dropin")"
+[ "$(env_get FOREST_CP_RESERVE_MB)" = 1536 ] || fail "invalid reserve not normalised in .env: $(env_get FOREST_CP_RESERVE_MB)"
+pass "an invalid FOREST_CP_RESERVE_MB warns, falls back to 1536M and is stored canonically"
+
+# A reserve at or above total memory is clamped to half the machine, and matches the panel's value.
+env_set FOREST_CP_RESERVE_MB 9000
+cmd_ensure_host >/dev/null 2>&1 || fail "ensure-host with clamped reserve failed"
+grep -qx 'MemoryMin=4096M' "$reserve_dropin" || fail "clamped reserve drop-in: $(cat "$reserve_dropin")"
+[ "$(env_get FOREST_CP_RESERVE_MB)" = 4096 ] || fail "clamped reserve not stored: $(env_get FOREST_CP_RESERVE_MB)"
+env_set FOREST_CP_RESERVE_MB 8192
+cmd_ensure_host >/dev/null 2>&1 || fail "ensure-host with reserve == total failed"
+grep -qx 'MemoryMin=4096M' "$reserve_dropin" || fail "reserve == total drop-in: $(cat "$reserve_dropin")"
+pass "reserve >= total memory is clamped to half the machine and stored consistently"
+
+# Local-server cap follows the reserve; disabling it removes only Forest's cap drop-in.
+env_set FOREST_CP_RESERVE_MB 2048
+env_set FOREST_LOCAL_EDGE 1
+ensure_slices >/dev/null 2>&1 || fail "ensure_slices with local server failed"
+cap="$S/forest.slice.d/50-host-cap.conf"
+grep -qx 'MemoryMax=6144M' "$cap" && grep -qx 'MemoryHigh=5836M' "$cap" && grep -qx 'CPUQuota=300%' "$cap" || fail "cap at 2048: $(cat "$cap")"
+env_set FOREST_CP_RESERVE_MB 3072
+ensure_slices >/dev/null 2>&1 || fail "ensure_slices with changed reserve failed"
+grep -qx 'MemoryMax=5120M' "$cap" && grep -qx 'MemoryHigh=4864M' "$cap" || fail "cap at 3072: $(cat "$cap")"
+env_set FOREST_LOCAL_EDGE 0
+ensure_slices >/dev/null 2>&1 || fail "ensure_slices with local server disabled failed"
+[ ! -e "$cap" ] || fail "disabled local server left the forest.slice cap drop-in"
+grep -qx 'MemoryHigh=8888M' "$S/forest.slice.d/10-operator.conf" || fail "operator forest.slice drop-in was removed"
+pass "the local-server forest.slice cap tracks the reserve and disabling it keeps operator drop-ins"
+
+# Non-systemd Docker driver: Forest-owned units/drop-ins are removed, operator drop-ins stay, no redundant reload.
+DOCKER_CGROUP_DRIVER=cgroupfs
+: > "$systemctl_log"
+cmd_ensure_host >/dev/null 2>&1 || fail "ensure-host with cgroupfs failed"
+[ ! -e "$unit" ] && [ ! -e "$reserve_dropin" ] || fail "cgroupfs left Forest-owned forestcp files"
+grep -qx 'MemoryHigh=9999M' "$S/forestcp.slice.d/10-operator.conf" || fail "cgroupfs removed an operator forestcp drop-in"
+grep -qx 'MemoryHigh=8888M' "$S/forest.slice.d/10-operator.conf" || fail "cgroupfs removed an operator forest.slice drop-in"
+grep -q '^FOREST_CP_SLICE=$' "$ENV_FILE" && grep -q '^FOREST_BUILDER_SLICE=$' "$ENV_FILE" || fail "cgroupfs env: $(grep SLICE "$ENV_FILE")"
+grep -q 'daemon-reload' "$systemctl_log" || fail "cgroupfs cleanup did not reload systemd: $(cat "$systemctl_log")"
+: > "$systemctl_log"
+cmd_ensure_host >/dev/null 2>&1 || fail "second ensure-host with cgroupfs failed"
+grep -q 'daemon-reload' "$systemctl_log" && fail "idempotent cgroupfs run reloaded systemd"
+pass "a non-systemd Docker driver removes Forest-owned slice files, preserves operator drop-ins, and reloads only when cleanup changed something"

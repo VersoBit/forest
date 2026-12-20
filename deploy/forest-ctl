@@ -1940,6 +1940,16 @@ workload_tasks_max() { # 80 % of the kernel's task limit, min(pid_max, threads-m
 docker_systemd_driver() { [ "$(docker info --format '{{.CgroupDriver}}' 2>/dev/null || true)" = systemd ]; }
 cgroup_recursiveprot() { grep -E '^cgroup2 ' /proc/mounts 2>/dev/null | grep -q memory_recursiveprot; }
 local_edge_enabled() { [ "$(env_get FOREST_LOCAL_EDGE)" = 1 ]; }
+CP_RESERVE_DROPIN="forestcp.slice.d/50-reserve.conf"
+HOST_CAP_DROPIN="forest.slice.d/50-host-cap.conf"
+remove_forest_slices() { # remove Forest-owned slice files, keeping operator drop-ins
+  local dir="$1" f changed=0
+  for f in "$dir/forestcp.slice" "$dir/$CP_RESERVE_DROPIN" "$dir/$HOST_CAP_DROPIN"; do
+    if [ -f "$f" ]; then rm -f -- "$f"; changed=1; fi
+  done
+  rmdir "$dir/forestcp.slice.d" "$dir/forest.slice.d" 2>/dev/null || true
+  [ "$changed" = 1 ]
+}
 
 ensure_slices() {
   local dir reserve total cores cpus driver changed=0 work
@@ -1954,14 +1964,17 @@ ensure_slices() {
   driver="$(docker info --format '{{.CgroupDriver}}' 2>/dev/null || true)"
   if [ "$driver" != systemd ]; then
     warn "Docker's cgroup driver is ${driver:-unknown}, not systemd: no forestcp.slice / forest.slice (per-container limits still apply)"
+    if remove_forest_slices "$dir"; then changed=1; fi
     env_put FOREST_CP_SLICE ""; env_put FOREST_BUILDER_SLICE ""
+    if [ "$changed" = 1 ] && command -v systemctl >/dev/null 2>&1; then systemctl daemon-reload || warn "systemctl daemon-reload failed"; fi
     return 0
   fi
-  mkdir -p "$dir"
+  env_put FOREST_CP_RESERVE_MB "$reserve"
+  mkdir -p "$dir/forestcp.slice.d"
   write_unit "$dir/forestcp.slice" "[Unit]
 Description=Forest control plane (reserved share of this machine)
-Before=slices.target
-
+Before=slices.target" && changed=1
+  write_unit "$dir/$CP_RESERVE_DROPIN" "# forest-ctl ensure-host: control plane reserved share (FOREST_CP_RESERVE_MB)
 [Slice]
 MemoryMin=${reserve}M
 CPUWeight=1000
@@ -1970,7 +1983,7 @@ ManagedOOMPreference=avoid" && changed=1
   if local_edge_enabled; then
     work=$((total - reserve))
     mkdir -p "$dir/forest.slice.d"
-    write_unit "$dir/forest.slice.d/50-host-cap.conf" "# forest-ctl local-server: sites and builds on the control-plane machine leave it ${reserve} MB, one core and a fifth
+    write_unit "$dir/$HOST_CAP_DROPIN" "# forest-ctl local-server: sites and builds on the control-plane machine leave it ${reserve} MB, one core and a fifth
 # of the process ids (a fork bomb in a site can't starve the panel).
 [Slice]
 MemoryMax=${work}M
@@ -1982,7 +1995,8 @@ IOWeight=50
 TasksMax=$(workload_tasks_max)" && changed=1
     env_put FOREST_BUILDER_SLICE forest.slice
   else
-    if [ -f "$dir/forest.slice.d/50-host-cap.conf" ]; then rm -f "$dir/forest.slice.d/50-host-cap.conf"; changed=1; fi
+    if [ -f "$dir/$HOST_CAP_DROPIN" ]; then rm -f "$dir/$HOST_CAP_DROPIN"; changed=1; fi
+    rmdir "$dir/forest.slice.d" 2>/dev/null || true
     env_put FOREST_BUILDER_SLICE ""
   fi
   env_put FOREST_CP_SLICE forestcp.slice
