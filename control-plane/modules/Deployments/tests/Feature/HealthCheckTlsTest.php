@@ -319,6 +319,62 @@ it('checks a compose public service through the public edge when its primary dom
         ->and($message)->toContain('via public edge → 200');
 });
 
+it('keeps an exact host ordinary under a wildcard origin-pull configuration', function () {
+    $world = deploy_world();
+    config(['edge.origin_pull_client_cas' => ['*.wild.example.com' => '/etc/forest/trust/origin-pull.pem']]);
+    $world->edge->domains[$world->site->id] = ['api.wild.example.com'];
+    $GLOBALS['deploy_http_requests'] = [];
+
+    [$healthy, $message] = app(SiteHealthProbe::class)->probe($world->site->id, $world->servers[0]->id, ['path' => '/up']);
+
+    expect($healthy)->toBeTrue()
+        ->and($GLOBALS['deploy_http_requests'])->toHaveCount(1)
+        ->and($GLOBALS['deploy_http_requests'][0]['options']['curl'][CURLOPT_RESOLVE])->toBe(['api.wild.example.com:443:203.0.113.1'])
+        ->and($message)->not->toContain('via public edge');
+});
+
+it('checks a single-target origin-pull route through the public edge without a server probe IP', function () {
+    $world = deploy_world();
+    $world->servers[0]->forceFill(['ipv4' => null, 'private_ipv4' => null])->save();
+    config(['edge.origin_pull_client_cas' => ['shop.example.com' => '/etc/forest/trust/origin-pull.pem']]);
+    $world->edge->domains[$world->site->id] = ['shop.example.com'];
+    $GLOBALS['deploy_http_requests'] = [];
+
+    [$healthy, $message] = app(SiteHealthProbe::class)->probe($world->site->id, $world->servers[0]->id, ['path' => '/up']);
+
+    expect($healthy)->toBeTrue()
+        ->and($GLOBALS['deploy_http_requests'])->toHaveCount(1)
+        ->and($GLOBALS['deploy_http_requests'][0]['url'])->toMatch('#^https://shop\.example\.com/up\?forest_probe=[0-9a-f]{24}$#')
+        ->and($GLOBALS['deploy_http_requests'][0]['options'])->not->toHaveKey('curl')
+        ->and($GLOBALS['deploy_http_requests'][0]['options']['verify'])->toBeTrue()
+        ->and($message)->toContain('via public edge → 200');
+
+    // Non-AOP sites keep the NO_ADDRESS refusal when the server has no probe IP.
+    config(['edge.origin_pull_client_cas' => (object) []]);
+    $GLOBALS['deploy_http_requests'] = [];
+    [$healthy, $message] = app(SiteHealthProbe::class)->probe($world->site->id, $world->servers[0]->id, ['path' => '/up']);
+
+    expect($healthy)->toBeFalse()
+        ->and($message)->toBe(SiteHealthProbe::NO_ADDRESS)
+        ->and($GLOBALS['deploy_http_requests'])->toBe([]);
+});
+
+it('keeps multi-server refusal for origin-pull routes without a server probe IP', function () {
+    $world = deploy_world(servers: 2);
+    foreach ($world->servers as $server) {
+        $server->forceFill(['ipv4' => null, 'private_ipv4' => null])->save();
+    }
+    config(['edge.origin_pull_client_cas' => ['shop.example.com' => '/etc/forest/trust/origin-pull.pem']]);
+    $world->edge->domains[$world->site->id] = ['shop.example.com'];
+    $GLOBALS['deploy_http_requests'] = [];
+
+    [$healthy, $message] = app(SiteHealthProbe::class)->probe($world->site->id, $world->servers[0]->id, ['path' => '/up']);
+
+    expect($healthy)->toBeFalse()
+        ->and($message)->toBe(SiteHealthProbe::ORIGIN_PULL_MULTI_SERVER)
+        ->and($GLOBALS['deploy_http_requests'])->toBe([]);
+});
+
 it('validates the AOP health path and never exposes credentials in errors', function () {
     $world = origin_pull_world();
     config(['deployments.health_access' => ['host' => 'shop.example.com', 'client_id' => 'access-id-123', 'client_secret' => 'super-secret-token']]);

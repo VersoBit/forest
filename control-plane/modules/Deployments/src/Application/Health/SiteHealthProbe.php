@@ -6,6 +6,7 @@ use Forest\Edge\Contracts\Data\DomainData;
 use Forest\Edge\Contracts\EdgeRoutes;
 use Forest\Edge\Contracts\TlsMode;
 use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\Data\SiteData;
 use Forest\Sites\Contracts\SiteDirectory;
 use Forest\Sites\Contracts\SiteRuntime;
 use Illuminate\Http\Client\Factory as HttpFactory;
@@ -62,17 +63,16 @@ final class SiteHealthProbe
             $addresses[$server->privateIpv4] ??= "{$server->privateIpv4} (private)";
         }
 
-        if ($addresses === []) {
-            return [false, self::NO_ADDRESS];
-        }
-
         $site = $this->sites->find($siteId);
+        $noAddress = $addresses === [];
         $checks = [];
 
         // A Docker site without a domain has no edge route (a compose service split out into its own site that only its
         // stack reaches): the swap already checked the container on the server.
         if ($site?->runtime === SiteRuntime::Docker && $site->testDomain === null && $this->edge->domainsFor($site->id) === []) {
-            return [true, 'No domain to check through the edge; the container passed its health check on the server.'];
+            return $noAddress
+                ? [false, self::NO_ADDRESS]
+                : [true, 'No domain to check through the edge; the container passed its health check on the server.'];
         }
 
         if ($site?->compose !== null) {
@@ -80,7 +80,9 @@ final class SiteHealthProbe
             $publicServices = $site->compose->publicServices;
 
             if ($publicServices === []) {
-                return [true, 'No public services to check; every container passed `docker compose up --wait`.'];
+                return $noAddress
+                    ? [false, self::NO_ADDRESS]
+                    : [true, 'No public services to check; every container passed `docker compose up --wait`.'];
             }
 
             foreach ($publicServices as $i => $public) {
@@ -114,23 +116,64 @@ final class SiteHealthProbe
         $healthy = true;
         $messages = [];
 
+        if ($noAddress) {
+            $anyOriginPull = false;
+
+            foreach ($checks as [$candidates]) {
+                [$host, $tls] = $candidates[0] ?? [null, TlsMode::Off];
+
+                if ($host !== null && $tls !== TlsMode::Off && $this->edge->originPullProtected($host)) {
+                    $anyOriginPull = true;
+
+                    break;
+                }
+            }
+
+            if (! $anyOriginPull) {
+                return [false, self::NO_ADDRESS];
+            }
+        }
+
         foreach ($checks as [$candidates, $checkPath, $accepts, $expectation, $service]) {
             [$primaryHost, $primaryTls] = $candidates[0] ?? [null, TlsMode::Off];
+            $prefix = $service !== null && count($checks) > 1 ? "[{$service}] " : '';
 
-            if ($primaryHost !== null && $primaryTls !== TlsMode::Off && $this->edge->originPullProtected($primaryHost)
-                && count($site?->serverIds() ?? []) > 1) {
+            if ($primaryHost !== null && $primaryTls !== TlsMode::Off && $this->edge->originPullProtected($primaryHost)) {
+                if (count($site?->serverIds() ?? []) > 1) {
+                    $healthy = false;
+                    $messages[] = $prefix.self::ORIGIN_PULL_MULTI_SERVER;
+
+                    continue;
+                }
+
+                if ($noAddress && ! $this->existingSingleTarget($site, $serverId)) {
+                    $healthy = false;
+                    $messages[] = $prefix.self::NO_ADDRESS;
+
+                    continue;
+                }
+            } elseif ($noAddress) {
                 $healthy = false;
-                $messages[] = ($service !== null && count($checks) > 1 ? "[{$service}] " : '').self::ORIGIN_PULL_MULTI_SERVER;
+                $messages[] = $prefix.self::NO_ADDRESS;
 
                 continue;
             }
 
             [$ok, $message] = $this->checkAny($addresses, $candidates, $checkPath, $timeout, $accepts, $expectation);
             $healthy = $healthy && $ok;
-            $messages[] = ($service !== null && count($checks) > 1 ? "[{$service}] " : '').$message;
+            $messages[] = $prefix.$message;
         }
 
         return [$healthy, implode('; ', $messages)];
+    }
+
+    private function existingSingleTarget(?SiteData $site, string $serverId): bool
+    {
+        if ($site === null || count($site->serverIds()) !== 1) {
+            return false;
+        }
+
+        return $site->target($serverId) !== null;
     }
 
     /**
