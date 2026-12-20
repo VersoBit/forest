@@ -13,7 +13,7 @@ export function base64ToBytes(data: string): Uint8Array {
 }
 
 /** Terminal input (a JS string from xterm onData, or a binary string from onBinary) as bytes: UTF-8 / raw. */
-export function inputBytes(chunks: { text: string; binary: boolean }[]): Uint8Array {
+export function inputBytes(chunks: { text: string; binary: boolean }[]): Uint8Array<ArrayBuffer> {
     const encoder = new TextEncoder();
     const parts: number[] = [];
 

@@ -253,6 +253,8 @@ cd ../apm-node && bun install && bun run typecheck && bun test
 cd ../../observability && ./smoke-test.sh --stack all
 ```
 
+The panel typechecks with TypeScript 7's native compiler through the `@typescript/native` npm alias (`typescript@^7.1.2`, which supplies `tsc`); `typescript` itself is aliased to `@typescript/typescript6` (`^6.0.2`) for the JavaScript compiler API used by typescript-eslint and Prettier. The `assets` stage of `control-plane/Dockerfile` runs on Bun alone (no Node installation): `bun install --frozen-lockfile` and `bun run build` work without `node` on `PATH`.
+
 CI runs the same in `.github/workflows/` (control-plane, agent, packages with a Laravel 12/13 matrix).
 
 ---

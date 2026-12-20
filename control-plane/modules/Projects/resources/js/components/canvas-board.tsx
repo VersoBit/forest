@@ -390,21 +390,6 @@ const RoutedEdgeView = memo(function RoutedEdgeView({ id, data, sourceX, sourceY
 
 const edgeTypes = { routed: RoutedEdgeView };
 
-/** Follow the app theme (the `dark` class on <html>), so xyflow's own `light`/`dark` class never fights it. */
-function useDocumentTheme(): 'dark' | 'light' {
-    const read = () => (document.documentElement.classList.contains('dark') ? 'dark' : 'light');
-    const [theme, setTheme] = useState<'dark' | 'light'>(read);
-
-    useEffect(() => {
-        const observer = new MutationObserver(() => setTheme(read()));
-        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-
-        return () => observer.disconnect();
-    }, []);
-
-    return theme;
-}
-
 export interface CanvasBoardProps {
     services: CanvasService[];
     groups: CanvasGroup[];
@@ -595,7 +580,6 @@ export function CanvasBoard({
     const [frozen, setFrozen] = useState<Map<string, Box>>(new Map());
     const [dropTarget, setDropTarget] = useState<string | null>(null);
     const [leaving, setLeaving] = useState<Set<string>>(new Set());
-    const colorMode = useDocumentTheme();
     const initialViewport = useRef(readViewport(viewportKey));
 
     // Animate members out (collapse) / in (expand) when a group's collapsed state flips.
@@ -815,10 +799,9 @@ export function CanvasBoard({
     );
 
     return (
-        <BoardContext.Provider value={board}>
+        <BoardContext value={board}>
             <ReactFlow<BoardNode, RoutedEdge>
                 className="forest-canvas"
-                colorMode={colorMode}
                 nodes={nodes}
                 edges={flowEdges}
                 nodeTypes={nodeTypes}
@@ -880,6 +863,6 @@ export function CanvasBoard({
                     />
                 )}
             </ReactFlow>
-        </BoardContext.Provider>
+        </BoardContext>
     );
 }
