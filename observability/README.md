@@ -74,12 +74,16 @@ control-plane services are in [`../docs/SERVICE_UPGRADES.md`](../docs/SERVICE_UP
   not report a missing directory. `GF_PLUGINS_PREINSTALL_DISABLED=true`,
   `GF_PLUGINS_PREINSTALL_AUTO_UPDATE=false` and `GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES=false` are the defaults
   (`FOREST_GRAFANA_PREINSTALL_DISABLED=false` restores stock plugin app downloads); the simulation sets the same.
-  The three datasource health endpoints return `OK`. A 13.2.8 restart on the same `grafana-data` volume worked in
+  The three datasource health endpoints return `OK`. Alert annotation templates guard missing `$values.A`/`$labels`
+  so no-data evaluations produce valid summaries without `ngalert.state.manager` template errors, while real zero
+  values are preserved. A 13.2.8 restart on the same `grafana-data` volume worked in
   tests, but snapshot the volume before upgrading if a guaranteed rollback is required. Unrelated upstream startup
   warnings (one `x_xss_protection` deprecation and fresh-volume migrator skip warnings) are kept in logs unfiltered.
 * **Verify:** `./smoke-test.sh --stack all` exercises both metrics backends in disposable projects (unique networks,
-  volumes and loopback ports) and checks Tempo trace ingest/search, span-metrics, Loki, Grafana provisioning and a Grafana
-  Tempo datasource query.
+  volumes and loopback ports) and checks Tempo trace ingest/search, span-metrics, Loki, Grafana provisioning,
+  datasource health and a Grafana Tempo datasource query; in `--stack` mode it waits
+  `FOREST_SMOKE_ALERT_EVAL_WAIT` seconds (default 65) and fails on alerting template errors or provisioning/plugin
+  warnings in the unfiltered logs.
 
 ## Sizing
 

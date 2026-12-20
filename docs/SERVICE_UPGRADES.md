@@ -73,8 +73,9 @@ deploy/tests/valkey-smoke.sh                      # Valkey 9.1.5 -> 9.2.2 AOF/RD
 ```
 
 `smoke-test.sh --stack` creates its own compose project, network, named volumes and free loopback ports, and tears
-down only that project. The registry and Valkey smoke tests likewise use unique names/volumes and clean up on exit.
-Each script skips when Docker (and the extra tools it names) is unavailable.
+down only that project; it waits `FOREST_SMOKE_ALERT_EVAL_WAIT` seconds (default 65, `0` skips) before checking the
+unfiltered Grafana alerting logs for template errors. The registry and Valkey smoke tests likewise use unique
+names/volumes and clean up on exit. Each script skips when Docker (and the extra tools it names) is unavailable.
 
 ## Distribution Registry `2.8.3` -> `3.1.4`
 
@@ -160,8 +161,12 @@ standalone `observability/compose.yml` stack (and the simulation, which includes
 not download Drilldown/Advisor/Pyroscope apps or check for plugin updates on an internal network;
 `FOREST_GRAFANA_PREINSTALL_DISABLED=false` (and the matching `FOREST_GRAFANA_PREINSTALL_AUTO_UPDATE` /
 `FOREST_GRAFANA_PLUGIN_UPDATE_CHECK` settings) restores the stock behaviour. The provisioning/plugin loggers emit no
-warnings or errors; the smoke test checks all six dashboards, seven rules, three datasource health endpoints and a
-Grafana datasource-proxied Tempo trace query.
+warnings or errors; the smoke test checks all six dashboards, seven rules, three datasource health endpoints, a
+Grafana datasource-proxied Tempo trace query, and after a full 1m alert-evaluation interval that no
+`ngalert.state.manager` template expansion errors were logged. Alert summary templates guard missing `$values.A` and
+missing `$labels` with `{{ with ... }}...{{ else }}...{{ end }}`: no-data evaluations render readable summaries
+(`unknown (no data)`, `unknown site`, `Queue unknown queue ... has no data`) instead of `can't convert <nil>`, while
+real zero values still render as `0%` / `0s` / `0`.
 
 **Unrelated startup logs (recorded verbatim).** On a fresh `grafana-data` volume, Grafana 13.4.0 logs nine warnings at
 its stock `warn` level, none of them from provisioning or plugins: one `settings` deprecation notice for the stock

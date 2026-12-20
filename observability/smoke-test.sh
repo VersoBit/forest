@@ -15,8 +15,10 @@
 #
 # --stack uses its own disposable compose project, network and named volumes, and free loopback
 # ports (override with FOREST_SMOKE_PROJECT and FOREST_*_PORT); teardown removes only that project.
-# For an already-running stack, set FOREST_OTLP_TOKEN and export GRAFANA_ADMIN_PASSWORD to include
-# the Grafana checks (GRAFANA_URL / GRAFANA_ADMIN_USER override the loopback default/admin).
+# It waits FOREST_SMOKE_ALERT_EVAL_WAIT seconds (default 65) after provisioning before checking the
+# Grafana alerting evaluation logs for template errors (0 skips the wait). For an already-running
+# stack, set FOREST_OTLP_TOKEN and export GRAFANA_ADMIN_PASSWORD to include the Grafana checks
+# (GRAFANA_URL / GRAFANA_ADMIN_USER override the loopback default/admin).
 #
 # Host ports honour the same env vars as compose.yml:
 #   FOREST_OTLP_PORT (4318) FOREST_LOKI_PORT (3100) FOREST_TEMPO_PORT (3200) FOREST_METRICS_QUERY_PORT (9090)
@@ -122,7 +124,7 @@ wait_ready() {
 }
 
 grafana_checks() { # grafana_checks TRACE_ID TRACE_ID_SHORT TEMPO_QUERY
-  local trace_id="$1" trace_id_short="$2" q="$3" out sources dashboards alerts logs provision_errors
+  local trace_id="$1" trace_id_short="$2" q="$3" out sources dashboards alerts logs provision_errors alert_errors
   local expected_dashboards expected_rules
   expected_dashboards=$(python3 - <<'PY'
 import glob, json
@@ -205,6 +207,11 @@ assert not missing, f"missing alert rules: {sorted(missing)}"
   fi
 
   if [[ -n "$project" ]]; then
+    local alert_wait="${FOREST_SMOKE_ALERT_EVAL_WAIT:-65}"
+    if (( alert_wait > 0 )); then
+      info "waiting ${alert_wait}s for Grafana's 1m alerting evaluation interval"
+      sleep "$alert_wait"
+    fi
     logs=$(compose_stack logs --no-log-prefix grafana 2>&1 || true)
     provision_errors=$(grep -Ei 'level=(warn|error|fatal)' <<<"$logs" | grep -Ei 'provision|plugin|preinstall' || true)
     if [[ -z "$provision_errors" ]]; then
@@ -212,8 +219,14 @@ assert not missing, f"missing alert rules: {sorted(missing)}"
     else
       bad "Grafana provisioning/plugin warnings/errors: ${provision_errors//$'\n'/ | }"
     fi
+    alert_errors=$(grep -Ei 'failed to expand template|Error in expanding template|ngalert\.state\.manager.*level=error|can.t convert <nil>' <<<"$logs" || true)
+    if [[ -z "$alert_errors" ]]; then
+      ok "Grafana alert evaluation logs have no template errors"
+    else
+      bad "Grafana alert evaluation errors: ${alert_errors//$'\n'/ | }"
+    fi
   else
-    skip "Grafana provisioning log check (only with --stack; logs are not named for an external stack)"
+    skip "Grafana provisioning and alerting log checks (only with --stack; logs are not named for an external stack)"
   fi
 
   grafana_tempo_found() {
