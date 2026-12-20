@@ -89,10 +89,11 @@ from.
 
 When the override is the built-in registry (`FOREST_REGISTRY_URL`, the private registry builds push to), the control
 plane mints a short-lived, repository-scoped **pull** credential for the instance's image and sends it with
-`db.instance.create`, `db.instance.update` and `db.drill` (`registry_auth`). The credential names only that engine's
-repository (`forest-postgres`, `forest-mysql`, …) and only the `pull` action: it is never issued for another
-repository, another registry or an image that is not exactly the expected reference, and never grants push. The agent
-masks it in command output, and a settled drill forgets it.
+`db.instance.create`, `db.instance.update`, `db.drill` and `db.pitr.restore` (`registry_auth`). The credential names
+only that engine's repository (`forest-postgres`, `forest-mysql`, …) and only the `pull` action: it is never issued for
+another repository, another registry or an image that is not exactly the expected reference, and never grants push. The
+agent masks it in command output, and a settled command forgets it. Agents older than the `db.pitr.registry_auth`
+feature get a point-in-time restore without the field and pull the copy's image as they did before.
 
 Existing instances keep the image recorded when they were created; an override applies to new instances and major
 upgrades.

@@ -8,7 +8,8 @@
     "base.encryption.key",
     "segments.*.encryption.key",
     "instance.tls.private_key",
-    "inspection.password"
+    "inspection.password",
+    "registry_auth.password"
   ],
   "type": "object",
   "additionalProperties": false,
@@ -161,6 +162,26 @@
       "type": "string",
       "minLength": 1,
       "description": "secret: the source's superuser / root password (the restored data keeps the source's accounts)"
+    },
+    "registry_auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "username",
+        "password"
+      ],
+      "properties": {
+        "server": {
+          "type": "string"
+        },
+        "username": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string",
+          "description": "secret"
+        }
+      }
     },
     "identity": {
       "type": "string",

@@ -152,6 +152,8 @@ type PITRRestorePayload struct {
 	Instance InstanceSpec `json:"instance"`
 	// Password is the source's superuser / root password: the restored data keeps the source's accounts.
 	Password string `json:"password"`
+	// RegistryAuth pulls the copy's image from the built-in registry when its major is overridden (docs/DB_IMAGES.md).
+	RegistryAuth *docker.Auth `json:"registry_auth,omitempty"`
 	// Identity opens customer-held files (their encryption names only mode age and the key id).
 	Identity string        `json:"identity,omitempty"`
 	Base     PITRObject    `json:"base"`
@@ -169,6 +171,9 @@ func (p PITRRestorePayload) Secrets() []string {
 	out := []string{p.Password, p.Identity, p.Base.Encryption.Key, p.Inspection.Password}
 	if p.Instance.TLS != nil {
 		out = append(out, p.Instance.TLS.PrivateKey)
+	}
+	if p.RegistryAuth != nil {
+		out = append(out, p.RegistryAuth.Password)
 	}
 	for _, s := range p.Segments {
 		out = append(out, s.Encryption.Key)
@@ -318,7 +323,7 @@ func (db *DB) PITRRestore(ctx context.Context, p PITRRestorePayload, st commands
 	if err := db.restoreRoom(vol, p); err != nil {
 		return nil, err
 	}
-	if _, err := db.ensureImage(ctx, s, nil, st); err != nil {
+	if _, err := db.ensureImage(ctx, s, p.RegistryAuth, st); err != nil {
 		return nil, err
 	}
 	res := PITRRestoreResult{TableCounts: map[string]map[string]int64{}, Segments: len(p.Segments)}

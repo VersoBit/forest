@@ -1,5 +1,6 @@
 <?php
 
+use Forest\Builds\Application\Registry;
 use Forest\Databases\Application\Actions\PrunePitr;
 use Forest\Databases\Application\Actions\SettlePitr;
 use Forest\Databases\Application\Actions\TakePitrBase;
@@ -475,6 +476,36 @@ it('restores to a time into a new read-only instance, then swaps it in keeping t
         ->and($this->agents->last('db.instance.update')['payload']['instance']['id'])->toBe($copy->id)
         // Its history starts with a base of its own.
         ->and($this->agents->last('db.pitr.base')['payload']['instance'])->toBe($copy->id);
+});
+
+it('pulls the copy of an overridden image with the scoped registry credential, then forgets it', function () {
+    config([
+        'builds.registry.url' => 'registry.example.com',
+        'builds.registry.username' => 'operator',
+        'builds.registry.password' => 'operator-secret',
+        'databases.registry_overrides' => ['postgresql' => ['18' => 'registry.example.com']],
+    ]);
+    pitr_on($this);
+    $this->engine->forceFill(['version' => '18', 'image' => 'registry.example.com/forest-postgres:18'])->save();
+    pitr_base($this, '2026-10-09 08:00:00', '2026-10-09 08:00:30');
+    pitr_ship($this, '000000010000000000000003', '2026-10-09T08:01:00Z');
+    pitr_ship($this, '000000010000000000000004', '2026-10-09T09:00:00Z');
+
+    $this->postJson("/databases/instances/{$this->engine->id}/pitr/restore", ['target_time' => '2026-10-09T08:30:00Z'])->assertStatus(202);
+    $command = $this->agents->last('db.pitr.restore');
+    $auth = $command['payload']['registry_auth'];
+    $grant = app(Registry::class)->grant($auth['username'], $auth['password']);
+
+    expect($auth)->toMatchArray(['server' => 'registry.example.com', 'username' => 'forest-scoped'])
+        ->and($grant['repositories'])->toBe(['forest-postgres'])
+        ->and($grant['actions'])->toBe(['pull'])
+        ->and($grant['exact'])->toBeTrue()
+        ->and(Registry::allowed($grant, 'repository', 'forest-postgres/other', ['pull']))->toBe([])
+        ->and(databases_schema_errors($command))->toBe([]);
+
+    $this->agents->succeed($command['handle'], ['container_id' => 'c9', 'health' => 'healthy', 'recovered_to' => '2026-10-09T08:30:00Z', 'segments' => 2,
+        'downloaded_bytes' => 1200, 'table_counts' => ['shop' => []], 'duration_ms' => 1000]);
+    expect($this->agents->commands[$command['handle']->id]['payload']['registry_auth']['password'])->toBe('[forgotten]');
 });
 
 it('keeps a restored copy as a new database on the canvas, or discards it', function () {

@@ -27,6 +27,8 @@ type fakeDocker struct {
 	networks   map[string]map[string][]string
 	netLabels  map[string]map[string]string
 	pulls      []string
+	auths      map[string]*docker.Auth // ref → the auth ImagePull got
+	pullErr    error                   // when set, ImagePull fails after recording the pull
 	calls      []string
 	seq        int
 	health     string // health of started containers (default healthy)
@@ -36,7 +38,7 @@ type fakeDocker struct {
 
 func newFakeDocker() *fakeDocker {
 	return &fakeDocker{containers: map[string]*docker.Container{}, bodies: map[string]docker.CreateBody{}, images: map[string][]string{},
-		imageIDs: map[string]string{}, networks: map[string]map[string][]string{}, netLabels: map[string]map[string]string{}, health: "healthy"}
+		imageIDs: map[string]string{}, networks: map[string]map[string][]string{}, netLabels: map[string]map[string]string{}, auths: map[string]*docker.Auth{}, health: "healthy"}
 }
 
 func (f *fakeDocker) log(format string, a ...any) {
@@ -66,10 +68,14 @@ func (f *fakeDocker) byName(n string) *docker.Container {
 	return nil
 }
 
-func (f *fakeDocker) ImagePull(_ context.Context, ref string, _ *docker.Auth, _ io.Writer) error {
+func (f *fakeDocker) ImagePull(_ context.Context, ref string, auth *docker.Auth, _ io.Writer) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.pulls = append(f.pulls, ref)
+	f.auths[ref] = auth
+	if f.pullErr != nil {
+		return f.pullErr
+	}
 	repo := repository(ref)
 	digest := "sha256:" + strings.Repeat("d", 64)
 	if i := strings.Index(ref, "@"); i >= 0 {
