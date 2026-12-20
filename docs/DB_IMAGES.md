@@ -40,8 +40,9 @@ minor upgrade. Instances record the image **digest**; tags are only for discover
 
 A weekly GitHub Actions workflow (`.github/workflows/update-db-images.yml`, Mondays) and manual `workflow_dispatch`
 on the default branch run `images/db/bump.sh` and open or update a pull request on the `automation/update-db-images`
-branch only when `images/db/versions.json` changes. The workflow always checks out the default branch, refuses to
-commit unexpected files, and leaves an existing automation branch unchanged when its versions file already matches.
+branch only when `images/db/versions.json` changes. The workflow checks out the default branch and stops if
+the checkout or the proposed update branch contains changes outside the image manifest. It leaves the branch
+unchanged when the digests already match.
 It never pushes to `main`, tags, deploys, auto-merges or publishes images; the pull request goes through review and
 the normal CI. Repository prerequisites:
 

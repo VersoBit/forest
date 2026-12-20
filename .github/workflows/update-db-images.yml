@@ -39,7 +39,7 @@ jobs:
         id: changes
         run: |
           set -euo pipefail
-          unexpected="$(git status --porcelain | awk '{print $2}' | grep -vx 'images/db/versions.json' || true)"
+          unexpected="$(git status --porcelain -- . ':(exclude)images/db/versions.json')"
           if [ -n "$unexpected" ]; then
             echo "bump.sh changed unexpected files:" >&2
             printf '%s\n' "$unexpected" >&2
@@ -63,10 +63,15 @@ jobs:
           branch="automation/update-db-images"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          gh auth setup-git
           remote_sha="$(git ls-remote origin "refs/heads/$branch" | cut -f1)"
           unchanged=0
           if [ -n "$remote_sha" ]; then
             git fetch --no-tags origin "refs/heads/$branch:refs/remotes/origin/$branch"
+            if ! git diff --quiet "HEAD...refs/remotes/origin/$branch" -- . ':(exclude)images/db/versions.json'; then
+              echo "The automation branch contains unrelated changes. Review them before refreshing the pins." >&2
+              exit 1
+            fi
             if git show "refs/remotes/origin/$branch:images/db/versions.json" | cmp -s - images/db/versions.json; then
               unchanged=1
             fi
@@ -74,7 +79,6 @@ jobs:
           if [ "$unchanged" = 0 ]; then
             git add -- images/db/versions.json
             git commit --only -m "images: refresh pinned database base image digests" -- images/db/versions.json
-            gh auth setup-git
             if [ -n "$remote_sha" ]; then
               git push --force-with-lease="refs/heads/$branch:$remote_sha" origin "HEAD:refs/heads/$branch"
             else
