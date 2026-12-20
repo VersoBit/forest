@@ -86,8 +86,9 @@ func FrankenPHPVersionedIni(phpVersion string) string {
 	return FrankenPHPIniRoot + "/" + phpVersion
 }
 
-// frankenPHPChecksum resolves the checksum to verify. An explicit checksum from the control plane always wins;
-// a managed release falls back to the agent's actual architecture. Anything else refuses to download unverified.
+// frankenPHPChecksum resolves the checksum to verify for shared edge releases. An explicit checksum from the control
+// plane always wins; a managed release falls back to the agent's actual architecture. Anything else refuses to
+// download unverified. Versioned opt-in executables use pinnedFrankenPHPChecksum instead.
 func frankenPHPChecksum(version, arch, provided string) (string, error) {
 	provided = strings.TrimSpace(provided)
 	if provided != "" {
@@ -100,6 +101,23 @@ func frankenPHPChecksum(version, arch, provided string) (string, error) {
 		return "", &commands.PayloadError{Err: fmt.Errorf("no verified sha256 for FrankenPHP %s on %s", version, arch)}
 	}
 	return "", &commands.PayloadError{Err: fmt.Errorf("sha256 is required for FrankenPHP %s", version)}
+}
+
+// pinnedFrankenPHPChecksum requires the agent's pinned GNU release digest per architecture for versioned opt-in
+// executables. A provided checksum must match the pin; a mismatch is refused before any download.
+func pinnedFrankenPHPChecksum(version, arch, provided string) (string, error) {
+	sums, ok := managedFrankenPHPSHA256ByVersion[version]
+	if !ok {
+		return "", &commands.PayloadError{Err: fmt.Errorf("no pinned sha256 for FrankenPHP %s", version)}
+	}
+	pinned, ok := sums[arch]
+	if !ok {
+		return "", &commands.PayloadError{Err: fmt.Errorf("no verified sha256 for FrankenPHP %s on %s", version, arch)}
+	}
+	if given := strings.ToLower(strings.TrimSpace(provided)); given != "" && given != pinned {
+		return "", &commands.PayloadError{Err: fmt.Errorf("FrankenPHP %s provided sha256 %s does not match the pinned digest %s for %s", version, given, pinned, arch)}
+	}
+	return pinned, nil
 }
 
 func frankenArch(a string) (string, error) {
@@ -122,6 +140,11 @@ func (rt *Runtime) FrankenPHPConfigure(ctx context.Context, p FrankenPHPPayload,
 	}
 	if p.PHPVersion != "" {
 		return rt.frankenPHPConfigureVersioned(ctx, p, ver, st)
+	}
+	for phpVersion, managed := range managedFrankenPHPByPHP {
+		if ver == managed {
+			return nil, &commands.PayloadError{Err: fmt.Errorf("FrankenPHP %s embeds opt-in PHP %s and cannot be installed as the shared edge; set php_version=%q with as_edge=false for the versioned executable", ver, phpVersion, phpVersion)}
+		}
 	}
 	arch, err := frankenArch(rt.d.Arch)
 	if err != nil {
@@ -203,7 +226,7 @@ func (rt *Runtime) frankenPHPConfigureVersioned(ctx context.Context, p FrankenPH
 	if err != nil {
 		return nil, err
 	}
-	sum, err := frankenPHPChecksum(ver, rt.d.Arch, p.SHA256)
+	sum, err := pinnedFrankenPHPChecksum(ver, rt.d.Arch, p.SHA256)
 	if err != nil {
 		return nil, err
 	}

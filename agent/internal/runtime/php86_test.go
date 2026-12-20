@@ -17,9 +17,27 @@ import (
 	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
+func suryTestKey(t *testing.T) []byte {
+	t.Helper()
+	b, err := os.ReadFile("testdata/sury-php.gpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := suryKeyHash(b); got != SuryKeySHA256 {
+		t.Fatalf("test Sury key SHA-256 = %s, want %s", got, SuryKeySHA256)
+	}
+	return b
+}
+
+func suryKeyHash(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
 // suryHarness fakes apt + gpg for an Ubuntu 26.04 host and serves the Sury key + PHP 8.6 candidates.
 func suryHarness(t *testing.T, fingerprint string, fpmOffered bool) (*Runtime, *runnertest.Fake, string, map[string]bool, *string, *httptest.Server) {
 	t.Helper()
+	key := suryTestKey(t)
 	installed := map[string]bool{"gpg": true, "ca-certificates": true}
 	alt := "Status: auto\nValue: /usr/bin/php8.5\n"
 	f := &runnertest.Fake{}
@@ -65,7 +83,7 @@ func suryHarness(t *testing.T, fingerprint string, fpmOffered bool) (*Runtime, *
 	})
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/sury/apt.gpg" {
-			w.Write([]byte("-----BEGIN PGP PUBLIC KEY BLOCK-----\nsury\n-----END PGP PUBLIC KEY BLOCK-----\n"))
+			w.Write(key)
 			return
 		}
 		http.NotFound(w, r)
@@ -79,6 +97,7 @@ func suryHarness(t *testing.T, fingerprint string, fpmOffered bool) (*Runtime, *
 }
 
 func TestPHPInstallResolute85Then86UsesUbuntuArchiveAndPinnedSury(t *testing.T) {
+	key := suryTestKey(t)
 	installed := map[string]bool{}
 	alt := "Status: auto\nValue: /usr/bin/php8.5\n"
 	var ppaHits []string
@@ -124,7 +143,7 @@ func TestPHPInstallResolute85Then86UsesUbuntuArchiveAndPinnedSury(t *testing.T) 
 		return runner.Result{Stdout: []byte("php8.5-cli - command-line interpreter for the PHP scripting language\n")}, nil
 	})
 	f.OnFunc("gpg --show-keys", func(runnertest.Call) (runner.Result, error) {
-		return runner.Result{Stdout: []byte("fpr:::::::::" + SuryKeyFingerprint + ":\n")}, nil
+		return runner.Result{Stdout: []byte("pub:-:3072:1:B695BD4743:1552921080:::-:::scESCA:::::::\nfpr:::::::::" + SuryKeyFingerprint + ":\n")}, nil
 	})
 	f.OnFunc("update-alternatives --query", func(runnertest.Call) (runner.Result, error) {
 		return runner.Result{Stdout: []byte(alt)}, nil
@@ -144,7 +163,7 @@ func TestPHPInstallResolute85Then86UsesUbuntuArchiveAndPinnedSury(t *testing.T) 
 			http.NotFound(w, r)
 		case r.URL.Path == "/sury/apt.gpg":
 			suryHits = append(suryHits, r.URL.Path)
-			w.Write([]byte("-----BEGIN PGP PUBLIC KEY BLOCK-----\nsury\n-----END PGP PUBLIC KEY BLOCK-----\n"))
+			w.Write(key)
 		default:
 			http.NotFound(w, r)
 		}
@@ -211,9 +230,9 @@ func TestPHPInstallResolute85Then86UsesUbuntuArchiveAndPinnedSury(t *testing.T) 
 	if len(suryHits) == 0 || !f.Ran("gpg --show-keys") {
 		t.Fatalf("Sury key was not fetched/verified: %v", f.Lines())
 	}
-	key, _ := os.ReadFile(filepath.Join(root, "etc/apt/keyrings/sury-php.gpg"))
-	if !strings.Contains(string(key), "sury") {
-		t.Fatalf("keyring: %q", key)
+	installedKey, _ := os.ReadFile(filepath.Join(root, "etc/apt/keyrings/sury-php.gpg"))
+	if got := suryKeyHash(installedKey); got != SuryKeySHA256 {
+		t.Fatalf("keyring SHA-256 = %s, want %s", got, SuryKeySHA256)
 	}
 	source, _ := os.ReadFile(filepath.Join(root, "etc/apt/sources.list.d/forest-sury-php.list"))
 	if !strings.Contains(string(source), "signed-by=/etc/apt/keyrings/sury-php.gpg") || !strings.Contains(string(source), "/sury/php resolute main") {
@@ -322,9 +341,9 @@ func TestPHPInstall86UsesAuthenticatedPinnedSuryAndProtects85(t *testing.T) {
 	if !strings.Contains(installLine, "--no-remove") || !strings.Contains(installLine, "--no-install-recommends") {
 		t.Fatalf("apt install did not disable removals/recommends: %s", installLine)
 	}
-	key, _ := os.ReadFile(filepath.Join(root, "etc/apt/keyrings/sury-php.gpg"))
-	if !strings.Contains(string(key), "sury") {
-		t.Fatalf("keyring: %q", key)
+	installedKey, _ := os.ReadFile(filepath.Join(root, "etc/apt/keyrings/sury-php.gpg"))
+	if got := suryKeyHash(installedKey); got != SuryKeySHA256 {
+		t.Fatalf("keyring SHA-256 = %s, want %s", got, SuryKeySHA256)
 	}
 	source, _ := os.ReadFile(filepath.Join(root, "etc/apt/sources.list.d/forest-sury-php.list"))
 	if !strings.Contains(string(source), "signed-by=/etc/apt/keyrings/sury-php.gpg") || !strings.Contains(string(source), "/sury/php resolute main") {
@@ -365,6 +384,155 @@ func TestPHPInstall86RejectsWrongSuryKeyBeforeConfiguringApt(t *testing.T) {
 	}
 }
 
+func TestSuryKeyOutputRequiresExactlyOneMatchingPrimaryKey(t *testing.T) {
+	pub := "pub:-:3072:1:B695BD4743:1552921080:::-:::scESCA:::::::\n"
+	good := pub + "fpr:::::::::" + SuryKeyFingerprint + ":\nsub:-:3072:1:B695BD4743:1552921080::::::e::::::\nfpr:::::::::0000000000000000000000000000000000000000:\n"
+	if err := verifySuryKeyOutput(good); err != nil {
+		t.Fatalf("valid single-primary key rejected: %v", err)
+	}
+	for name, out := range map[string]string{
+		"wrong fingerprint": pub + "fpr:::::::::0000000000000000000000000000000000000000:\n",
+		"extra primary key": good + pub + "fpr:::::::::1111111111111111111111111111111111111111:\n",
+		"no primary key":    "fpr:::::::::" + SuryKeyFingerprint + ":\n",
+	} {
+		if err := verifySuryKeyOutput(out); err == nil || !strings.Contains(err.Error(), SuryKeyFingerprint) {
+			t.Errorf("%s: accepted or wrong error: %v", name, err)
+		}
+	}
+}
+
+func TestEnsureSuryRepoRejectsMismatchedAndExtraKeyrings(t *testing.T) {
+	key := suryTestKey(t)
+	extra := append(append([]byte{}, key...), key...)
+	rt, f, root, _, _, srv := suryHarness(t, SuryKeyFingerprint, true)
+	st := commands.NewTestStream("c", &commands.Collector{})
+	keyring := filepath.Join(root, "etc/apt/keyrings/sury-php.gpg")
+
+	// A download whose complete bytes (extra key included) do not match the pinned SHA-256 is refused before
+	// installing the keyring or exposing anything to apt.
+	badSrv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(extra) }))
+	t.Cleanup(badSrv.Close)
+	rt.d.HTTP = badSrv.Client()
+	rt.d.SuryKeyURL = badSrv.URL + "/sury/apt.gpg"
+	if changed, err := rt.ensureSuryRepo(context.Background(), "resolute", st); err == nil || changed || !strings.Contains(err.Error(), "pinned SHA-256") {
+		t.Fatalf("mismatched downloaded key: changed=%v err=%v", changed, err)
+	}
+	for _, rel := range []string{"etc/apt/keyrings/sury-php.gpg", "etc/apt/keyrings/sury-php.gpg.new", "etc/apt/sources.list.d/forest-sury-php.list", "etc/apt/preferences.d/forest-sury-php"} {
+		if _, err := os.Stat(filepath.Join(root, rel)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("%s written despite a mismatched download: %v", rel, err)
+		}
+	}
+	if f.Ran("apt-get") || f.Ran("gpg") {
+		t.Fatalf("apt/gpg mutated for a mismatched download: %v", f.Lines())
+	}
+
+	// A pre-existing mismatched keyring (or one containing an extra key) is never trusted or modified.
+	mk(t, root, "/etc/apt/keyrings")
+	if err := os.WriteFile(keyring, extra, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f.Reset()
+	if changed, err := rt.ensureSuryRepo(context.Background(), "resolute", st); err == nil || changed || !strings.Contains(err.Error(), "existing repository keyring") {
+		t.Fatalf("mismatched existing key: changed=%v err=%v", changed, err)
+	}
+	if got, _ := os.ReadFile(keyring); string(got) != string(extra) {
+		t.Fatal("mismatched existing keyring was modified")
+	}
+	if f.Ran("apt-get") || f.Ran("gpg") || f.Ran("systemctl") {
+		t.Fatalf("commands ran for a mismatched existing key: %v", f.Lines())
+	}
+	for _, rel := range []string{"etc/apt/sources.list.d/forest-sury-php.list", "etc/apt/preferences.d/forest-sury-php"} {
+		if _, err := os.Stat(filepath.Join(root, rel)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("%s written despite a mismatched existing key: %v", rel, err)
+		}
+	}
+
+	// With the exact pinned key on disk, replay validates it again (no download/gpg), and a later extra-key tamper
+	// fails closed without rewriting the key or repository files.
+	if err := os.WriteFile(keyring, key, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rt.d.HTTP = srv.Client()
+	rt.d.SuryKeyURL = srv.URL + "/sury/apt.gpg"
+	f.Reset()
+	if changed, err := rt.ensureSuryRepo(context.Background(), "resolute", st); err != nil || !changed {
+		t.Fatalf("valid existing key first run: changed=%v err=%v", changed, err)
+	}
+	if f.Ran("apt-get") || f.Ran("gpg") {
+		t.Fatalf("valid existing key triggered download/gpg: %v", f.Lines())
+	}
+	sourceBefore, _ := os.ReadFile(filepath.Join(root, "etc/apt/sources.list.d/forest-sury-php.list"))
+	prefsBefore, _ := os.ReadFile(filepath.Join(root, "etc/apt/preferences.d/forest-sury-php"))
+	f.Reset()
+	if changed, err := rt.ensureSuryRepo(context.Background(), "resolute", st); err != nil || changed {
+		t.Fatalf("valid existing key replay: changed=%v err=%v", changed, err)
+	}
+	if f.Ran("apt-get") || f.Ran("gpg") {
+		t.Fatalf("valid existing key replay triggered download/gpg: %v", f.Lines())
+	}
+	if err := os.WriteFile(keyring, extra, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f.Reset()
+	if changed, err := rt.ensureSuryRepo(context.Background(), "resolute", st); err == nil || changed || !strings.Contains(err.Error(), "existing repository keyring") {
+		t.Fatalf("tampered replay key: changed=%v err=%v", changed, err)
+	}
+	if got, _ := os.ReadFile(keyring); string(got) != string(extra) {
+		t.Fatal("tampered replay keyring was modified")
+	}
+	sourceAfter, _ := os.ReadFile(filepath.Join(root, "etc/apt/sources.list.d/forest-sury-php.list"))
+	prefsAfter, _ := os.ReadFile(filepath.Join(root, "etc/apt/preferences.d/forest-sury-php"))
+	if string(sourceAfter) != string(sourceBefore) || string(prefsAfter) != string(prefsBefore) {
+		t.Fatal("failed replay changed repository files")
+	}
+	if f.Ran("apt-get") || f.Ran("gpg") {
+		t.Fatalf("tampered replay triggered apt/gpg: %v", f.Lines())
+	}
+}
+
+func TestEnsureSuryRepoWritesPreferencesBeforeSource(t *testing.T) {
+	key := suryTestKey(t)
+
+	// Failure to write the source after writing preferences leaves the pins on disk and no source exposed.
+	rt, f, root, _, _, _ := suryHarness(t, SuryKeyFingerprint, true)
+	keyring := filepath.Join(root, "etc/apt/keyrings/sury-php.gpg")
+	mk(t, root, "/etc/apt/keyrings")
+	if err := os.WriteFile(keyring, key, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mk(t, root, "/etc/apt/sources.list.d/forest-sury-php.list") // directory blocks the atomic rename
+	if changed, err := rt.ensureSuryRepo(context.Background(), "resolute", commands.NewTestStream("c", &commands.Collector{})); err == nil || !changed {
+		t.Fatalf("source write failure: changed=%v err=%v", changed, err)
+	}
+	prefs, err := os.ReadFile(filepath.Join(root, "etc/apt/preferences.d/forest-sury-php"))
+	if err != nil || !strings.Contains(string(prefs), "Pin: origin packages.sury.org") || !strings.Contains(string(prefs), "Pin-Priority: -1") {
+		t.Fatalf("preferences were not written before the failed source: %v %q", err, prefs)
+	}
+	if fi, err := os.Stat(filepath.Join(root, "etc/apt/sources.list.d/forest-sury-php.list")); err != nil || !fi.IsDir() {
+		t.Fatalf("source path was unexpectedly replaced: %v %v", fi, err)
+	}
+	if f.Ran("apt-get") || f.Ran("gpg") {
+		t.Fatalf("unexpected apt/gpg for valid existing key: %v", f.Lines())
+	}
+
+	// Failure to write preferences must fail before the source is created.
+	rt2, f2, root2, _, _, _ := suryHarness(t, SuryKeyFingerprint, true)
+	mk(t, root2, "/etc/apt/keyrings")
+	if err := os.WriteFile(filepath.Join(root2, "etc/apt/keyrings/sury-php.gpg"), key, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mk(t, root2, "/etc/apt/preferences.d/forest-sury-php")
+	if changed, err := rt2.ensureSuryRepo(context.Background(), "resolute", commands.NewTestStream("c", &commands.Collector{})); err == nil || changed {
+		t.Fatalf("preferences write failure: changed=%v err=%v", changed, err)
+	}
+	if _, err := os.Stat(filepath.Join(root2, "etc/apt/sources.list.d/forest-sury-php.list")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("source exposed after preferences failure: %v", err)
+	}
+	if f2.Ran("apt-get") || f2.Ran("gpg") {
+		t.Fatalf("unexpected apt/gpg for valid existing key: %v", f2.Lines())
+	}
+}
+
 func TestPHPInstall86AddsFPMOnlyWhenOffered(t *testing.T) {
 	rt, f, _, installed, _, _ := suryHarness(t, SuryKeyFingerprint, false)
 	_, err := rt.PHPInstall(context.Background(), PHPInstallPayload{Version: "8.6", Extensions: []string{"intl"}}, commands.NewTestStream("c", &commands.Collector{}))
@@ -387,6 +555,7 @@ func TestPHPInstall86AddsFPMOnlyWhenOffered(t *testing.T) {
 func TestPHPInstall86InstallsVersionedFrankenPHPAndKeepsEdge(t *testing.T) {
 	bin := []byte("versioned-frankenphp-binary")
 	sum := sha256.Sum256(bin)
+	overrideManagedFrankenPHPSum(t, "1.14.2", "amd64", hex.EncodeToString(sum[:]))
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/gh/v1.14.2/frankenphp-linux-x86_64-gnu" {
 			w.Write(bin)

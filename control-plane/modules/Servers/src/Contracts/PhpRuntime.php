@@ -110,8 +110,29 @@ final class PhpRuntime
      */
     public static function versionedFrankenPhpAvailable(array $facts, string $version): bool
     {
+        $expected = FrankenPhpRuntime::versioned($version);
+        $expectedBinary = FrankenPhpRuntime::versionedBinary($version);
+
+        if ($expected === null || $expectedBinary === null || ! str_starts_with($expectedBinary, '/')) {
+            return false;
+        }
+
+        $expectedVersion = ltrim((string) $expected['version'], 'vV');
+
         foreach ((array) ($facts['frankenphp']['versioned'] ?? []) as $binary) {
-            if (is_array($binary) && self::minorMatches((string) ($binary['php_version'] ?? ''), $version)) {
+            if (! is_array($binary)) {
+                continue;
+            }
+
+            $path = $binary['binary'] ?? null;
+            $entryVersion = $binary['version'] ?? null;
+            $phpVersion = $binary['php_version'] ?? null;
+
+            if (! is_string($path) || ! is_string($entryVersion) || ! is_string($phpVersion)) {
+                continue;
+            }
+
+            if ($path === $expectedBinary && ltrim($entryVersion, 'vV') === $expectedVersion && self::minorMatches($phpVersion, $version)) {
                 return true;
             }
         }

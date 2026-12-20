@@ -385,9 +385,12 @@ On Ubuntu 26.04, a clean install of PHP 8.5 CLI and extensions comes from Ubuntu
 or add `ppa:ondrej/php` for either the 8.5 or the 8.6 step because the PPA's Resolute `Release`/`InRelease` metadata
 exists with empty package lists (HTTP 200 metadata is insufficient). Existing user-managed PPA source files are left
 untouched. PHP 8.6 CLI and extensions (including Redis and igbinary; FPM only when requested/offered) come from
-the authenticated Sury `resolute` repository. The agent downloads the key to `/etc/apt/keyrings/sury-php.gpg` only after
-verifying the pinned fingerprint, writes `/etc/apt/sources.list.d/forest-sury-php.list` (`signed-by`), and pins
-`/etc/apt/preferences.d/forest-sury-php` so only `php8.6-*`, `php-common`, and `libpcre2-8-0` from `deb.sury.org`
+the authenticated Sury `resolute` repository. The agent validates the complete keyring bytes against the pinned
+SHA-256 `b486fd5488185c4c46467960fa69c53d5085fec492cf76b9eaf3db33561c9d7c` (also on replay, rejecting mismatched or
+extra keys), downloads the key to `/etc/apt/keyrings/sury-php.gpg` only after verifying the pinned fingerprint, writes
+`/etc/apt/preferences.d/forest-sury-php` before exposing
+`/etc/apt/sources.list.d/forest-sury-php.list` (`signed-by`), and pins
+the preferences so only `php8.6-*`, `php-common`, and `libpcre2-8-0` from `deb.sury.org`
 (origin `packages.sury.org`) are allowed at priority 700; every other Sury package is denied. PHP 8.6 installs run with
 `--no-remove`/`--no-install-recommends`; the previous `update-alternatives` PHP CLI target is captured before apt,
 locked to manual when it was in auto mode, and restored after installing 8.6 unless `cli_default` explicitly selects
@@ -420,6 +423,9 @@ on PHP 8.6 ZTS) and pre-release Redis `6.4.0RC3` with `--enable-redis-igbinary` 
 The upstream FrankenPHP 1.14.2 GNU static binary's embedded PHP reports different extension versions (`Redis 6.3.0RC1`
 and `igbinary 3.2.18-dev`), so the Docker path does not rely on that build's extension set. Older PHP Dockerfiles keep
 their existing `install-php-extensions ... redis ... mbstring ...` line unchanged.
+
+Native Composer builds whose `composer.json` explicitly requires PHP 8.6 need a separately provisioned
+PHP 8.6-capable builder; the default panel builder remains PHP 8.4.
 
 ### Public health check credentials (optional)
 
