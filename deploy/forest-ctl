@@ -1138,7 +1138,9 @@ s3_backup_key() {
   case "$ref" in *.fdr | *[!A-Za-z0-9._-]*) ;; *.tar.gz | *.enc) die "s3://$ref: only authenticated backups (.fdr) are restored from the bucket" ;; esac
   local want
   for want in "$prefix$ref" "$prefix$ref.fdr"; do
-    if printf '%s\n' "$keys" | grep -qxF "$want"; then printf '%s\n' "$want"; return 0; fi
+    # Here-string, not a pipe: grep -q exits on the first match and a pipe producer would fail with SIGPIPE under
+    # pipefail on listings larger than the pipe buffer.
+    if grep -qxF "$want" <<< "$keys"; then printf '%s\n' "$want"; return 0; fi
   done
   die "no backup named $ref in s3://$(dr_get FOREST_BACKUP_S3_BUCKET)/$prefix (forest-ctl dr status lists the latest)"
 }
