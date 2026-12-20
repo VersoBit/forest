@@ -2,6 +2,7 @@
 
 use Forest\Databases\Application\Actions\ApplyInstance;
 use Forest\Databases\Application\AgentCommands;
+use Forest\Databases\Application\ImagePullCredentials;
 use Forest\Databases\Application\InstanceCertificates;
 use Forest\Databases\Application\Jobs\MaintainInstances;
 use Forest\Databases\Contracts\DatabaseConnections;
@@ -34,6 +35,14 @@ function instances_create(object $test, array $data = []): DatabaseInstance
     $test->post('/databases/instances', ['engine' => 'postgresql', 'server_id' => $test->server->id, 'name' => 'shop', ...$data])->assertSessionHasNoErrors();
 
     return DatabaseInstance::query()->latest()->orderByDesc('id')->firstOrFail();
+}
+
+/** The claims of a scoped registry credential (a base64url JSON body, then an HMAC). */
+function instances_registry_claims(array $auth): array
+{
+    [$body] = explode('.', $auth['password'], 2);
+
+    return (array) json_decode((string) base64_decode(strtr($body, '-_', '+/')), true);
 }
 
 it('creates a PostgreSQL container on a new sized volume with a sealed password, TLS and a loopback port', function () {
@@ -77,6 +86,67 @@ it('creates a PostgreSQL container on a new sized volume with a sealed password,
         ->and(DatabaseUser::query()->where('database_instance_id', $instance->id)->value('username'))->toBe('shop')
         ->and($this->agents->dispatched('db.create'))->toBe([])
         ->and($this->agents->dispatched('db.user.apply'))->toBe([]);
+});
+
+it('pulls an overridden PostgreSQL 18 image with a repository-scoped pull credential', function () {
+    config([
+        'builds.registry.url' => 'registry.example.com',
+        'builds.registry.username' => 'operator',
+        'builds.registry.password' => 'operator-secret',
+        'databases.registry_overrides' => ['postgresql' => ['18' => 'registry.example.com/']],
+    ]);
+
+    $instance = instances_create($this, ['version' => '18']);
+    $create = $this->agents->last('db.instance.create');
+    $auth = $create['payload']['registry_auth'];
+
+    expect($instance->image)->toBe('registry.example.com/forest-postgres:18')
+        ->and($auth)->toMatchArray(['server' => 'registry.example.com', 'username' => 'forest-scoped'])
+        ->and(instances_registry_claims($auth))->toMatchArray(['r' => ['forest-postgres'], 'a' => ['pull']])
+        ->and($auth['password'])->not->toBe('operator-secret')
+        ->and(databases_schema_errors($create))->toBe([]);
+
+    // The container is converged later (a restart, a settings change): the pull credential travels with it.
+    $this->agents->succeed($create['handle'], ['changed' => true, 'container_id' => 'abc', 'health' => 'healthy']);
+    $this->put("/databases/instances/{$instance->id}", ['memory_mb' => 1024])->assertSessionHasNoErrors();
+    expect($this->agents->last('db.instance.update')['payload']['registry_auth'])->toMatchArray(['username' => 'forest-scoped'])
+        ->and(databases_schema_errors($this->agents->last('db.instance.update')))->toBe([]);
+});
+
+it('does not send a registry credential for another registry or the public default', function () {
+    config([
+        'builds.registry.url' => 'registry.example.com',
+        'builds.registry.username' => 'operator',
+        'builds.registry.password' => 'operator-secret',
+        'databases.registry_overrides' => ['postgresql' => ['18' => 'mirror.example.com']],
+    ]);
+
+    $mirror = instances_create($this, ['version' => '18']);
+    expect($mirror->image)->toBe('mirror.example.com/forest-postgres:18')
+        ->and($this->agents->last('db.instance.create')['payload'])->not->toHaveKey('registry_auth');
+
+    config(['databases.registry_overrides' => []]);
+    $public = instances_create($this, ['name' => 'plain', 'version' => '18']);
+    expect($public->image)->toBe('ghcr.io/versobit/forest-postgres:18')
+        ->and($this->agents->last('db.instance.create')['payload'])->not->toHaveKey('registry_auth');
+});
+
+it('issues a pull credential only for the exact expected image of the built-in registry', function () {
+    config([
+        'builds.registry.url' => 'registry.example.com',
+        'builds.registry.username' => 'operator',
+        'builds.registry.password' => 'operator-secret',
+        'databases.registry_overrides' => ['postgresql' => ['18' => 'registry.example.com']],
+    ]);
+    $pull = app(ImagePullCredentials::class);
+    $instance = databases_instance($this->organization, 'postgresql', attributes: ['version' => '18', 'image' => 'registry.example.com/forest-postgres:18']);
+
+    expect($pull->forInstance($instance))->not->toBeNull();
+
+    foreach (['registry.example.com/forest-postgres-custom:18', 'registry.example.com/other:18', 'ghcr.io/versobit/forest-postgres:18', 'registry.example.com/forest-postgres:17'] as $image) {
+        $instance->forceFill(['image' => $image])->save();
+        expect($pull->forInstance($instance))->toBeNull();
+    }
 });
 
 it('creates the default database and user once the container runs, and records the image digest', function () {

@@ -2,6 +2,7 @@
 
 namespace Forest\Builds\Application;
 
+use Forest\Builds\Contracts\ImageRegistry;
 use Forest\Sites\Contracts\Data\SiteData;
 use Forest\Sites\Contracts\SiteDirectory;
 use RuntimeException;
@@ -14,12 +15,15 @@ use RuntimeException;
  * (auth()) may do anything; agents and builders get credentials() — short-lived, HMAC-signed, naming the
  * repositories and actions they allow — never the operator credential.
  */
-final class Registry
+final class Registry implements ImageRegistry
 {
     /** Lifetime (seconds) of the bearer tokens the token server issues; clients fetch a new one with their credential. */
     public const TOKEN_TTL = 300;
 
     private const SCOPED_USER = 'forest-scoped';
+
+    /** A registry repository name: lowercase segments, no leading or trailing separators. */
+    private const REPOSITORY = '/^[a-z0-9]+(?:[._-][a-z0-9]+)*(?:\/[a-z0-9]+(?:[._-][a-z0-9]+)*)*$/';
 
     public function __construct(private readonly SiteDirectory $sites) {}
 
@@ -106,6 +110,24 @@ final class Registry
         $slugs = array_values(array_intersect(array_unique($matches[1]), $owned));
 
         return $this->credentials(array_map($this->name(...), $slugs), ['pull'], (int) config('builds.registry.credential_ttl', 3600));
+    }
+
+    /**
+     * Pull-only credentials for exactly $repository when $image is an image of it in this registry: never push, and
+     * never another repository that merely shares a prefix (forest-postgres does not cover forest-postgres-custom).
+     *
+     * @return ?array{server: string, username: string, password: string}
+     */
+    public function pullCredential(string $repository, string $image): ?array
+    {
+        $prefix = $this->url().'/'.$repository;
+
+        if ($this->url() === '' || preg_match(self::REPOSITORY, $repository) !== 1
+            || (! str_starts_with($image, $prefix.':') && ! str_starts_with($image, $prefix.'@'))) {
+            return null;
+        }
+
+        return $this->credentials([$repository], ['pull'], (int) config('builds.registry.credential_ttl', 3600));
     }
 
     /**

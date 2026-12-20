@@ -26,3 +26,26 @@ it('sends no credentials until the install has them', function () {
 
     expect(app(Registry::class)->auth())->toBeNull();
 });
+
+it('issues a pull-only credential for exactly one repository and its image', function () {
+    config([
+        'builds.registry.url' => 'registry.example.com',
+        'builds.registry.username' => 'forest',
+        'builds.registry.password' => 'secret',
+    ]);
+    $registry = app(Registry::class);
+    $auth = $registry->pullCredential('forest-postgres', 'registry.example.com/forest-postgres:18');
+    [$body] = explode('.', $auth['password'], 2);
+    $claims = (array) json_decode((string) base64_decode(strtr($body, '-_', '+/')), true);
+
+    expect($auth['username'])->toBe('forest-scoped')
+        ->and($claims)->toMatchArray(['r' => ['forest-postgres'], 'a' => ['pull']])
+        ->and($registry->pullCredential('forest-postgres', 'registry.example.com/forest-postgres@sha256:'.str_repeat('a', 64)))->not->toBeNull()
+        // Only the exact repository and reference: a longer repository, another registry or another tag gets nothing.
+        ->and($registry->pullCredential('forest-postgres', 'registry.example.com/forest-postgres-custom:18'))->toBeNull()
+        ->and($registry->pullCredential('forest-postgres', 'registry.example.com/forest-postgres-backup:18'))->toBeNull()
+        ->and($registry->pullCredential('forest-postgres', 'ghcr.io/versobit/forest-postgres:18'))->toBeNull()
+        ->and($registry->pullCredential('forest-postgres', 'registry.example.com/forest-mysql:18'))->toBeNull()
+        ->and($registry->pullCredential('Forest/Postgres', 'registry.example.com/Forest/Postgres:18'))->toBeNull()
+        ->and($registry->pullCredential('', 'registry.example.com/:18'))->toBeNull();
+});

@@ -131,6 +131,27 @@ it('starts due drills once, restores the least recently verified backup on a thr
         ->where('backups.0.encryption_mode', 'cp'));
 });
 
+it('sends the scoped pull credential of an overridden image to the drill, then forgets it', function () {
+    config([
+        'builds.registry.url' => 'registry.example.com',
+        'builds.registry.username' => 'operator',
+        'builds.registry.password' => 'operator-secret',
+        'databases.registry_overrides' => ['postgresql' => ['18' => 'registry.example.com']],
+    ]);
+    $this->engine->forceFill(['version' => '18', 'image' => 'registry.example.com/forest-postgres:18'])->save();
+
+    $schedule = drills_schedule($this, ['drill' => 'weekly']);
+    drills_backup($this, $schedule);
+    $this->post("/databases/schedules/{$schedule->id}/drill")->assertSessionHasNoErrors();
+
+    $command = $this->agents->last('db.drill');
+    expect($command['payload']['registry_auth'])->toMatchArray(['server' => 'registry.example.com', 'username' => 'forest-scoped'])
+        ->and(databases_schema_errors($command))->toBe([]);
+
+    $this->agents->succeed($command['handle'], ['status' => 'passed', 'checks' => [], 'download_ms' => 1, 'restore_ms' => 1, 'duration_ms' => 2, 'tables' => 2]);
+    expect($this->agents->commands[$command['handle']->id]['payload']['registry_auth']['password'])->toBe('[forgotten]');
+});
+
 it('alerts when a drill fails and when drills pass again', function () {
     Event::fake([DrillFinished::class]);
     $schedule = drills_schedule($this, ['drill' => 'weekly']);

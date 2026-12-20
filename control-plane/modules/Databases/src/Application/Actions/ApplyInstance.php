@@ -3,6 +3,7 @@
 namespace Forest\Databases\Application\Actions;
 
 use Forest\Databases\Application\AgentCommands;
+use Forest\Databases\Application\ImagePullCredentials;
 use Forest\Databases\Application\InstanceCertificates;
 use Forest\Databases\Application\InstanceNetwork;
 use Forest\Databases\Domain\Models\DatabaseInstance;
@@ -21,6 +22,7 @@ final class ApplyInstance
         private readonly AgentCommands $commands,
         private readonly InstanceNetwork $network,
         private readonly InstanceCertificates $certificates,
+        private readonly ImagePullCredentials $pullCredentials,
     ) {}
 
     /**
@@ -36,7 +38,7 @@ final class ApplyInstance
     {
         $instance->forceFill(['firewall_sources' => $this->network->allowedSources($instance) ?: null])->save();
         $addresses = $applyNetwork && $instance->pending_published_addresses !== null ? array_values($instance->pending_published_addresses) : null;
-        $payload = CommandPayloads::instance($instance, $renewCertificate ? $this->certificates->issue($instance) : null, $addresses);
+        $payload = CommandPayloads::instance($instance, $renewCertificate ? $this->certificates->issue($instance) : null, $addresses, $this->pullCredentials->forInstance($instance));
 
         if ($applyQueryInsights && $instance->query_insights) {
             $payload['apply_query_insights'] = true;

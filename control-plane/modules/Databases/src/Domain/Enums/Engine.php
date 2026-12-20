@@ -67,10 +67,34 @@ enum Engine: string
         return $this->versions()[0] ?? throw new LogicException("No {$this->label()} version is configured.");
     }
 
+    /** The image repository of the engine in a registry (without the host): forest-postgres, forest-mysql, … */
+    public function repository(): string
+    {
+        return 'forest-'.$this->protocol();
+    }
+
+    /**
+     * The registry of a major: its override (FOREST_DB_IMAGE_REGISTRY_<ENGINE>_<MAJOR>) when set, else the default.
+     * Versions hold dots, so the map is indexed by the raw version; never a dotted config path.
+     */
+    public function registry(string $version): string
+    {
+        $override = ((array) config('databases.registry_overrides', []))[$this->value][$version] ?? null;
+        $registry = is_string($override) && $override !== '' ? $override : (string) config('databases.registry');
+
+        return rtrim($registry, '/');
+    }
+
+    /** The image tag of a major in a registry, e.g. ghcr.io/versobit/forest-postgres:17. */
+    public function imageIn(string $registry, string $version): string
+    {
+        return rtrim($registry, '/').'/'.$this->repository().':'.$version.config('databases.tag_suffix');
+    }
+
     /** The image tag of a major, e.g. ghcr.io/versobit/forest-postgres:17. */
     public function image(string $version): string
     {
-        return config('databases.registry').'/forest-'.$this->protocol().':'.$version.config('databases.tag_suffix');
+        return $this->imageIn($this->registry($version), $version);
     }
 
     /** A pinned digest of the major's image (FOREST_DB_IMAGE_DIGEST_<ENGINE>_<MAJOR>, dots as underscores), or null. */

@@ -53,8 +53,8 @@ final class HandleCommandOutcome implements ShouldHandleEventsAfterCommit, Shoul
 
     private const TYPES = ['db.create', 'db.drop', 'db.user.apply', 'db.backup', 'db.restore', 'db.drill', 'db.pitr.base', 'db.pitr.restore', 'db.pitr.promote', ...self::INSTANCE_TYPES];
 
-    /** Payload secrets dropped once a command settled: backup keys, a customer's age identity. */
-    private const KEY_PATHS = ['encryption.key', 'encryption.identity'];
+    /** Payload secrets dropped once a command settled: backup keys, a customer's age identity, a scoped registry pull credential. */
+    private const KEY_PATHS = ['encryption.key', 'encryption.identity', 'registry_auth.password'];
 
     /** db.pitr.restore: every object's key, the identity, the copy's password and its certificate's key. */
     private const PITR_RESTORE_PATHS = ['password', 'identity', 'base.encryption.key', 'segments.*.encryption.key', 'instance.tls.private_key', 'inspection.password'];

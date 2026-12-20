@@ -16,12 +16,22 @@ $manifest = (string) env('FOREST_DB_IMAGE_DIGESTS', __DIR__.'/db-image-digests.j
 $manifest = str_starts_with($manifest, '/') ? $manifest : base_path($manifest);
 $digests = is_file($manifest) ? (array) json_decode((string) file_get_contents($manifest), true) : [];
 
+// A per-major image registry (FOREST_DB_IMAGE_REGISTRY_<ENGINE>_<MAJOR>, dots as underscores) points a major at a
+// mirror of the Forest images, e.g. a private registry that needs credentials. Blank entries are ignored (the default
+// registry applies); trailing slashes are dropped. Majors with dots (8.4, 10.11) stay raw nested keys.
+$registries = [];
+
 foreach ($versions as $engine => $majors) {
     foreach ($majors as $major) {
         $digest = env('FOREST_DB_IMAGE_DIGEST_'.strtoupper($engine).'_'.str_replace('.', '_', $major));
+        $registry = env('FOREST_DB_IMAGE_REGISTRY_'.strtoupper($engine).'_'.str_replace('.', '_', $major));
 
         if (is_string($digest) && $digest !== '') {
             $digests[$engine][$major] = $digest;
+        }
+
+        if (is_string($registry) && trim($registry) !== '') {
+            $registries[$engine][$major] = rtrim(trim($registry), '/');
         }
     }
 }
@@ -31,6 +41,9 @@ return [
     // forest-<engine>:<major>, always run by the pinned digest above (the agent refuses anything else). The first version
     // of each engine is the default of a new instance; a new digest for a major is a minor upgrade.
     'registry' => rtrim((string) env('FOREST_DB_IMAGE_REGISTRY', 'ghcr.io/versobit'), '/'),
+    // Per-major overrides (docs/DB_IMAGES.md "A private registry"): the image is pulled from there instead, with a
+    // short-lived pull credential when it is the built-in registry (FOREST_REGISTRY_URL).
+    'registry_overrides' => $registries,
     'tag_suffix' => (string) env('FOREST_DB_IMAGE_TAG_SUFFIX', ''),
     'versions' => $versions,
     'digests' => $digests,

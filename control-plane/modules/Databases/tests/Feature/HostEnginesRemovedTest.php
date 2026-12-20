@@ -56,6 +56,34 @@ it('maps compose images and tags to engines and supported majors', function () {
         ->and(Engine::PostgreSql->image('17'))->toBe('ghcr.io/versobit/forest-postgres:17');
 });
 
+it('overrides the image registry per engine and major, with dotted majors and blank fallbacks', function () {
+    config([
+        'databases.registry' => 'ghcr.io/versobit',
+        'databases.registry_overrides' => [
+            'postgresql' => ['18' => 'registry.example.com/'],
+            'mysql' => ['8.4' => 'registry.example.com'],
+            'mariadb' => ['10.11' => 'registry.example.com'],
+            'redis' => ['8' => 'registry.example.com', '7.4' => null],
+            'valkey' => ['8.1' => ''],
+        ],
+    ]);
+
+    expect(Engine::PostgreSql->image('18'))->toBe('registry.example.com/forest-postgres:18')
+        ->and(Engine::PostgreSql->repository())->toBe('forest-postgres')
+        ->and(Engine::MySql->image('8.4'))->toBe('registry.example.com/forest-mysql:8.4')
+        ->and(Engine::MariaDb->image('10.11'))->toBe('registry.example.com/forest-mariadb:10.11')
+        ->and(Engine::Redis->image('8'))->toBe('registry.example.com/forest-redis:8')
+        // Blank (or absent) overrides fall back, and majors without one keep the default registry.
+        ->and(Engine::Redis->image('7.4'))->toBe('ghcr.io/versobit/forest-redis:7.4')
+        ->and(Engine::Valkey->image('8.1'))->toBe('ghcr.io/versobit/forest-valkey:8.1')
+        ->and(Engine::MySql->image('8.0'))->toBe('ghcr.io/versobit/forest-mysql:8.0')
+        ->and(Engine::PostgreSql->imageIn('registry.example.com', '17'))->toBe('registry.example.com/forest-postgres:17');
+
+    // The tag suffix still applies to overridden images.
+    config(['databases.tag_suffix' => '-v1.2.3']);
+    expect(Engine::PostgreSql->image('18'))->toBe('registry.example.com/forest-postgres:18-v1.2.3');
+});
+
 it('publishes the port on the private address other servers of the environment reach it on, and only then', function () {
     $dbServer = databases_server($this->organization, attributes: ['name' => 'db-1', 'private_ipv4' => null]);
     $web = databases_server($this->organization, attributes: ['name' => 'web-1', 'private_ipv4' => null]);
