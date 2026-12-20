@@ -44,7 +44,9 @@ Run both procedures as root on the host (`sudo -i`): the deployment CLI expects 
 section runs from the repository checkout at `$PWD` and writes protected backups under `/var/backups`.
 
 The snapshot/restore and Tempo verification commands require `docker` with Compose, `jq`, `tar`, `sha256sum`, `rsync`,
-`install`, `stat`, `find`, `curl` and `python3`. The smoke tests have additional requirements and defaults:
+`install`, `stat`, `find`, `curl` and `python3`. Run each procedure's blocks in the same root shell; the setup block
+enables `set -euo pipefail` (resumed shells re-enable it), and any failed command/status check must stop the procedure
+before proceeding. The smoke tests have additional requirements and defaults:
 
 - `observability/smoke-test.sh --stack ...` needs `docker compose`, `python3` (standard library), `curl` and `od`.
   `--stack` waits `SMOKE_ALERT_EVAL_WAIT` seconds (default 65) per backend before checking alerting logs; allow several
@@ -56,45 +58,72 @@ The snapshot/restore and Tempo verification commands require `docker` with Compo
 ## Shared volume helpers
 
 Define these in the same shell after setting `$PROJECT` and the destination directory. `volume_key` discovers the
-actual Docker volume from Compose labels; `snapshot_volume` verifies the source exists before mounting it and cannot
-silently create a missing volume; every archive is verified and checksummed.
+actual Docker volume from Compose labels and rejects missing or ambiguous matches; `snapshot_volume` verifies the source
+exists and has no running users before mounting it; `restore_volume` verifies archives/checksums and that the target
+volume has no running users before overwriting; every archive is checksummed.
 
 ```bash
 volume_key() { # KEY
-  local key="$1" name
-  name="$(docker volume ls --filter "label=com.docker.compose.project=$PROJECT" \
-    --filter "label=com.docker.compose.volume=$key" --format '{{.Name}}' | head -n1)"
-  [ -n "$name" ] || { echo "no Docker volume '$key' in Compose project $PROJECT" >&2; return 1; }
+  local key="$1" out line name
+  local -a names=()
+  if ! out="$(docker volume ls --filter "label=com.docker.compose.project=$PROJECT" \
+       --filter "label=com.docker.compose.volume=$key" --format '{{.Name}}')"; then
+    echo "docker volume ls failed for $key" >&2; return 1
+  fi
+  while IFS= read -r line; do [ -n "$line" ] && names+=("$line"); done <<<"$out"
+  [ "${#names[@]}" -eq 1 ] || {
+    echo "expected exactly one Docker volume '$key' in project $PROJECT, found ${#names[@]}: ${out:-<none>}" >&2
+    return 1
+  }
+  name="${names[0]}"
   docker volume inspect "$name" >/dev/null 2>&1 || { echo "Docker volume $name does not exist" >&2; return 1; }
   printf '%s' "$name"
 }
 
+volume_users() { # VOLUME -> running container names
+  local out
+  if ! out="$(docker ps --filter "volume=$1" --format '{{.Names}}')"; then
+    echo "could not check running users of volume $1" >&2; return 1
+  fi
+  printf '%s' "$out"
+}
+
+verify_snapshot() { # KEY SRC_DIR
+  local key="$1" src="$2" out
+  [ -s "$src/$key.tar.gz" ] || { echo "missing snapshot $src/$key.tar.gz" >&2; return 1; }
+  [ -f "$src/$key.tar.gz.sha256" ] || { echo "missing checksum $src/$key.tar.gz.sha256" >&2; return 1; }
+  if ! out="$(cd "$src" && sha256sum -c "$key.tar.gz.sha256" 2>&1)"; then
+    printf '%s\n' "$out" >&2
+    echo "checksum verification failed for $src/$key.tar.gz" >&2; return 1
+  fi
+  tar -tzf "$src/$key.tar.gz" >/dev/null || { echo "unreadable snapshot $src/$key.tar.gz" >&2; return 1; }
+}
+
 snapshot_volume() { # KEY IMAGE DEST_DIR
-  local key="$1" image="$2" dest="$3" vol out
+  local key="$1" image="$2" dest="$3" vol out users
   umask 077
   vol="$(volume_key "$key")" || return 1
+  if ! users="$(volume_users "$vol")"; then return 1; fi
+  [ -z "$users" ] || { echo "volume $vol is still used by running containers: $users" >&2; return 1; }
   install -d -m 700 "$dest"
   out="$dest/$key.tar.gz"
   if ! docker run --rm -v "$vol:/data:ro" "$image" tar -C /data -czf - . > "$out"; then
     rm -f "$out"; echo "snapshot failed for $key ($vol)" >&2; return 1
   fi
-  [ -s "$out" ] || { echo "empty snapshot $out" >&2; return 1; }
-  tar -tzf "$out" >/dev/null || { echo "unreadable snapshot $out" >&2; return 1; }
   chmod 600 "$out"
   (cd "$dest" && sha256sum "$key.tar.gz" > "$key.tar.gz.sha256")
   chmod 600 "$out.sha256"
+  verify_snapshot "$key" "$dest" >/dev/null || return 1
   printf '%s\n' "$out"
 }
 
 restore_volume() { # KEY SRC_DIR IMAGE
-  local key="$1" src="$2" image="$3" vol archive
-  archive="$src/$key.tar.gz"
-  [ -s "$archive" ] || { echo "missing snapshot $archive" >&2; return 1; }
-  [ -f "$archive.sha256" ] || { echo "missing checksum ${archive}.sha256" >&2; return 1; }
-  (cd "$src" && sha256sum -c "$key.tar.gz.sha256") || return 1
+  local key="$1" src="$2" image="$3" vol users
+  verify_snapshot "$key" "$src" || return 1
   vol="$(volume_key "$key")" || return 1
-  docker volume inspect "$vol" >/dev/null 2>&1 || { echo "target volume $vol does not exist" >&2; return 1; }
-  docker run --rm -i -v "$vol:/data" "$image" sh -c 'find /data -mindepth 1 -delete && tar -C /data -xzf -' < "$archive"
+  if ! users="$(volume_users "$vol")"; then return 1; fi
+  [ -z "$users" ] || { echo "refusing to overwrite volume $vol while used by running containers: $users" >&2; return 1; }
+  docker run --rm -i -v "$vol:/data" "$image" sh -c 'find /data -mindepth 1 -delete && tar -C /data -xzf -' < "$src/$key.tar.gz"
 }
 
 verify_tempo_restore() { # SNAP_DIR CONFIG UTIL_IMAGE PREVIOUS_IMAGE TRACE_ID
@@ -105,7 +134,7 @@ verify_tempo_restore() { # SNAP_DIR CONFIG UTIL_IMAGE PREVIOUS_IMAGE TRACE_ID
   cfg="$(mktemp "${TMPDIR:-/tmp}/forest-tempo-config.XXXXXX.yaml")"
   chmod 644 "$cfg"
   port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
-  if ! (cd "$snap_dir" && sha256sum -c tempo-data.tar.gz.sha256) || ! cp "$config" "$cfg"; then
+  if ! verify_snapshot tempo-data "$snap_dir" >/dev/null || ! cp "$config" "$cfg"; then
     rm -f "$cfg"; return 1
   fi
   if docker volume inspect "$vol" >/dev/null 2>&1 || docker container inspect "$container" >/dev/null 2>&1; then
@@ -150,58 +179,155 @@ verify_tempo_restore() { # SNAP_DIR CONFIG UTIL_IMAGE PREVIOUS_IMAGE TRACE_ID
 
 ```bash
 # Root shell on the control-plane host: sudo -i
+set -euo pipefail
 umask 077
-STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
 UPGRADE_DIR="/var/backups/forest-upgrade-$STAMP"
+STATE_FILE="/var/backups/forest-upgrade-state"
 install -d -m 700 "$UPGRADE_DIR"
 PREVIOUS_VERSION="$(forest-ctl version)"
-PROJECT="$(forest-ctl compose config --format json | jq -r '.name')"
-[ -n "$PROJECT" ] && [ "$PROJECT" != null ] || { echo "cannot discover the Compose project" >&2; exit 1; }
+if ! CONFIG_JSON="$(forest-ctl compose config --format json)"; then echo "compose config failed" >&2; exit 1; fi
+if ! SERVICES="$(forest-ctl compose config --services)"; then echo "compose services failed" >&2; exit 1; fi
+PROJECT="$(printf '%s' "$CONFIG_JSON" | jq -r '.name')" || { echo "cannot parse compose config" >&2; exit 1; }
+[ -n "$PROJECT" ] && [ "$PROJECT" != null ] || { echo "cannot discover Compose project" >&2; exit 1; }
 # Paste the Shared volume helpers above here.
+
+save_state() { # exact paths/state for a failed update or a new shell; contains no secrets
+  local tmp
+  tmp="$(mktemp "${STATE_FILE}.XXXXXX")"
+  {
+    printf 'STATE_FILE=%q\nPROJECT=%q\nUPGRADE_DIR=%q\nPREVIOUS_VERSION=%q\n' \
+      "${STATE_FILE:-}" "${PROJECT:-}" "${UPGRADE_DIR:-}" "${PREVIOUS_VERSION:-}"
+    printf 'BACKUP_FILE=%q\nVERIFY_TRACE_ID=%q\nPOST_DIR=%q\nPOST_BACKUP_FILE=%q\nSERVICES=%q\n' \
+      "${BACKUP_FILE:-}" "${VERIFY_TRACE_ID:-}" "${POST_DIR:-}" "${POST_BACKUP_FILE:-}" "${SERVICES:-}"
+  } > "$tmp"
+  chmod 600 "$tmp"
+  mv "$tmp" "$STATE_FILE"
+}
+save_state
+
+verify_backup_file() { # FILE with sibling FILE.sha256
+  local file="$1" dir base out
+  [ -s "$file" ] || { echo "missing/empty backup $file" >&2; return 1; }
+  [ -f "$file.sha256" ] || { echo "missing checksum $file.sha256" >&2; return 1; }
+  dir="$(dirname "$file")"; base="$(basename "$file")"
+  if ! out="$(cd "$dir" && sha256sum -c "$base.sha256" 2>&1)"; then
+    printf '%s\n' "$out" >&2
+    echo "backup checksum failed: $file" >&2; return 1
+  fi
+  case "$base" in *.tar.gz) tar -tzf "$file" >/dev/null || { echo "damaged backup archive $file" >&2; return 1; } ;; esac
+}
+
+preserve_forest_backup() { # LABEL DEST_DIR -> printed preserved copy path
+  local label="$1" dest="$2" list line src file name
+  local -a matches=()
+  if ! list="$(find /opt/forest/backups -maxdepth 1 -type f \
+       \( -name "forest-backup-*-${label}.fdr" -o -name "forest-backup-*-${label}.tar.gz" \) | sort)"; then
+    echo "could not search /opt/forest/backups for label $label" >&2; return 1
+  fi
+  while IFS= read -r line; do [ -n "$line" ] && matches+=("$line"); done <<<"$list"
+  [ "${#matches[@]}" -eq 1 ] || {
+    echo "expected exactly one Forest backup labeled $label, found ${#matches[@]}" >&2; return 1
+  }
+  src="${matches[0]}"
+  if ! [[ "$(basename "$src")" =~ ^forest-backup-[0-9]{8}T[0-9]{6}Z-${label}\.(fdr|tar\.gz)$ ]]; then
+    echo "Forest backup filename does not exactly match timestamp+label $label: $src" >&2; return 1
+  fi
+  [ -s "$src" ] || { echo "empty Forest backup $src" >&2; return 1; }
+  [ "$(stat -c %a "$src")" = 600 ] || { echo "unexpected permissions on $src" >&2; return 1; }
+  case "$src" in
+    *.fdr) name="forest-backup-$label.fdr" ;;
+    *.tar.gz) name="forest-backup-$label.tar.gz" ;;
+    *) echo "unexpected Forest backup extension: $src" >&2; return 1 ;;
+  esac
+  install -d -m 700 "$dest"
+  file="$dest/$name"
+  [ ! -e "$file" ] || { echo "refusing to overwrite preserved backup $file" >&2; return 1; }
+  cp -- "$src" "$file"
+  chmod 600 "$file"
+  (cd "$dest" && sha256sum "$name" > "$name.sha256")
+  chmod 600 "$file.sha256"
+  verify_backup_file "$file" || return 1
+  printf '%s' "$file"
+}
+
 rsync -a /opt/forest/deploy/ "$UPGRADE_DIR/deploy-pre-upgrade/"
 rsync -a /opt/forest/observability/ "$UPGRADE_DIR/observability-pre-upgrade/"
 install -m 600 /opt/forest/.env "$UPGRADE_DIR/env-pre-upgrade"
 if [ -f /opt/forest/custom.env ]; then install -m 600 /opt/forest/custom.env "$UPGRADE_DIR/custom.env-pre-upgrade"; fi
+if ! image_refs="$(printf '%s' "$CONFIG_JSON" | jq -r '.services[].image' | sort -u)"; then
+  echo "could not list service images" >&2; exit 1
+fi
 {
   echo "previous_version=$PREVIOUS_VERSION"
   echo "project=$PROJECT"
-  forest-ctl compose config --format json | jq -r '.services[].image' | sort -u | while read -r ref; do
+  while IFS= read -r ref; do
+    [ -n "$ref" ] || continue
     printf '%s ' "$ref"
     docker image inspect --format '{{.Id}} {{join .RepoDigests ","}}' "$ref" 2>/dev/null || echo MISSING
-  done
+  done <<<"$image_refs"
 } > "$UPGRADE_DIR/images-pre-upgrade.txt"
 chmod 600 "$UPGRADE_DIR/images-pre-upgrade.txt"
-# Keep this shell (or its variables/helpers) open: later steps reuse PROJECT, UPGRADE_DIR and
-# the shared volume helpers (and BACKUP_FILE / VERIFY_TRACE_ID in the deployment procedure).
+```
+
+If the shell exits or `forest-ctl update` fails, re-open a root shell, re-paste the Shared volume helpers and the
+deployment helpers above, then restore the exact recorded paths instead of guessing:
+
+```bash
+set -euo pipefail
+[ -f /var/backups/forest-upgrade-state ] || { echo "no forest-upgrade-state; inspect /var/backups/forest-upgrade-*" >&2; exit 1; }
+. /var/backups/forest-upgrade-state
+[ -n "${PROJECT:-}" ] && [ -d "${UPGRADE_DIR:-}" ] && [ -s "${BACKUP_FILE:-}" ] \
+  || { echo "upgrade state incomplete; inspect /var/backups/forest-upgrade-*" >&2; exit 1; }
+echo "resumed PROJECT=$PROJECT UPGRADE_DIR=$UPGRADE_DIR BACKUP_FILE=$BACKUP_FILE"
 ```
 
 ### 2. Pause/drain writes, shut down Tempo 2 and verify committed traces
 
+Quiesce **external** activity first: pause CI deploy hooks, scheduled builds and new deployments; tell operators not to
+start jobs/deployments or query Grafana/Tempo; and stop external OTLP senders where possible. Keep the edge, panel and
+registry available while in-flight builds finish, because builders still need panel tokens, registry pushes and
+reporting through the edge. Only after `forest:registry-idle` reports success should the edge and writers be stopped.
+
 ```bash
-# Stop public ingress (panel, deploy hooks, agents, builders and telemetry through the edge).
-forest-ctl compose stop edge
-# Wait for queued/running image builds; Ctrl-C aborts this wait.
-until forest-ctl artisan forest:registry-idle >/dev/null; do
-  echo "waiting for queued/running builds to finish..."
-  sleep 10
+# 1. External quiescence only (see above): leave edge/panel/registry up for in-flight builds.
+# Wait until no image build is queued or running. registry-idle exits 0 when idle, 1 when active;
+# an execution error (anything else, or an unexpected message) must abort instead of stopping edge.
+while :; do
+  rc=0
+  out="$(forest-ctl artisan forest:registry-idle 2>&1)" || rc=$?
+  printf '%s\n' "$out"
+  case "$rc" in
+    0) break ;;
+    1) if grep -q 'image build(s) queued or running' <<<"$out"; then
+         echo "waiting for queued/running builds to finish..."
+         sleep 10
+         continue
+       fi ;;
+  esac
+  echo "registry-idle status check failed (exit $rc); not stopping edge/builders" >&2
+  exit 1
 done
-# Stop new build/agent work, drain queue workers (Horizon's 90 s stop grace), then stop the
-# scheduler, Reverb and the panel.
+
+# 2. Builds are idle: stop ingress, builders/agents, drain Horizon, then scheduler/Reverb/panel.
+forest-ctl compose stop edge
 forest-ctl compose stop builder agent-api
 forest-ctl compose stop horizon
 forest-ctl compose stop scheduler reverb control-plane
 
-if forest-ctl compose config --services | grep -qx tempo; then
+if grep -qx tempo <<<"$SERVICES"; then
   # Quiesce every Tempo query client and alert reader: Grafana evaluates managed alerts.
   # Edge/panel/agents/builders/queues above are stopped already. The gateway stays up only as
   # a local exec HTTP helper: it has no published host port in the deployment profile.
-  if forest-ctl compose config --services | grep -qx grafana; then
+  if grep -qx grafana <<<"$SERVICES"; then
     forest-ctl compose stop --timeout 60 grafana
   fi
-  if forest-ctl compose ps --services --status running \
-       | grep -Eq '^(edge|builder|agent-api|control-plane|horizon|scheduler|reverb|grafana)$'; then
+  if ! running="$(forest-ctl compose ps --services --status running)"; then
+    echo "could not query running services; refusing Tempo shutdown" >&2; exit 1
+  fi
+  if grep -Eq '^(edge|builder|agent-api|control-plane|horizon|scheduler|reverb|grafana)$' <<<"$running"; then
     echo "a Tempo writer/query/alert client is still running; refusing shutdown" >&2
-    forest-ctl compose ps
+    printf '%s\n' "$running" >&2
     exit 1
   fi
 
@@ -217,6 +343,7 @@ if forest-ctl compose config --services | grep -qx tempo; then
     VERIFY_TRACE_ID="$(printf '%s' "$trace_search" | jq -r '.traces[0].traceID // empty' 2>/dev/null || true)"
   fi
   [ -n "$VERIFY_TRACE_ID" ] || { echo "no committed trace in the chosen window; export VERIFY_TRACE_ID first" >&2; exit 1; }
+  save_state
 
   # POST /shutdown flushes in-memory traces AND the WAL to long-term blocks, leaves the ring
   # and shuts down the ingester asynchronously. (/flush only flushes in-memory traces to WAL.)
@@ -246,6 +373,13 @@ if forest-ctl compose config --services | grep -qx tempo; then
   done
   echo "Tempo 2 ingester Terminated; blocks_flushed=${flushed:-?} flush_queue=${queue} live_traces=${live}"
   sleep "$TEMPO_DRAIN_SETTLE"
+  services="$(tempo_http /status/services || true)"
+  metrics="$(tempo_http /metrics || true)"
+  queue="$(awk '/^tempo_ingester_flush_queue_length / {print $2}' <<<"$metrics")"
+  live="$(awk '/^tempo_ingester_live_traces\{/ {print $2}' <<<"$metrics")"
+  grep -Eq '\| ingester[^|]*\|[[:space:]]*Terminated[[:space:]]*\|' <<<"$services" \
+    && [ "${queue:-1}" = 0 ] && [ "${live:-1}" = 0 ] \
+    || { echo "Tempo 2 ingester did not remain Terminated/drained after settle" >&2; exit 1; }
 fi
 ```
 
@@ -265,9 +399,12 @@ verify no service is running before snapshotting.
 # on stop after a recent by-ID query even after ingester/metrics-generator terminated; never
 # assume the default 10s is enough and never snapshot while a process is still running.
 forest-ctl compose stop --timeout 180
-if forest-ctl compose ps --services --status running | grep -q .; then
+if ! running="$(forest-ctl compose ps --services --status running)"; then
+  echo "could not query running services; refusing to archive" >&2; exit 1
+fi
+if [ -n "$running" ]; then
   echo "services still running after stop --timeout 180:" >&2
-  forest-ctl compose ps
+  printf '%s\n' "$running" >&2
   # Fallback only after the ingester was verified Terminated and drained:
   # forest-ctl compose kill; then recheck ps before archiving.
   exit 1
@@ -280,48 +417,60 @@ for key in forest-ca app-storage caddy-data edge-pki registry-data; do
 done
 
 # Cold Forest backup (starts only Postgres for the pg_dump): DB dump, app-storage, Fleet CA,
-# caddy-data, edge-pki, .env/custom.env and registry-data (--include-registry).
-forest-ctl backup --include-registry
-# Stop the helper Postgres again so the stack stays fully cold.
-forest-ctl compose stop postgres
+# caddy-data, edge-pki, .env/custom.env and registry-data (--include-registry). Use a unique
+# label, then immediately preserve an exact copy outside /opt/forest/backups (which rotates).
+PRE_LABEL="pre-upgrade-$STAMP"
+forest-ctl backup --include-registry --label "$PRE_LABEL"
+BACKUP_FILE="$(preserve_forest_backup "$PRE_LABEL" "$UPGRADE_DIR")" \
+  || { echo "could not preserve labeled pre-upgrade backup" >&2; exit 1; }
+save_state
 
-BACKUP_FILE="$(find /opt/forest/backups -maxdepth 1 -type f \
-  \( -name 'forest-backup-*.fdr' -o -name 'forest-backup-*.tar.gz' \) -printf '%T@ %p\n' \
-  | sort -nr | head -n1 | cut -d' ' -f2-)"
-[ -s "$BACKUP_FILE" ] || { echo "Forest backup file not found" >&2; exit 1; }
-[ "$(stat -c %a "$BACKUP_FILE")" = 600 ] || { echo "unexpected permissions on $BACKUP_FILE" >&2; exit 1; }
-case "$BACKUP_FILE" in
-  *.tar.gz) tar -tzf "$BACKUP_FILE" >/dev/null || { echo "damaged backup archive" >&2; exit 1; } ;;
-  *.fdr) echo "encrypted Forest backup: keep the DR passphrase separately and verify with forest-ctl dr status" ;;
-esac
+# Stop the helper Postgres again and confirm the whole stack is cold before volume snapshots.
+forest-ctl compose stop --timeout 60 postgres
+if ! running="$(forest-ctl compose ps --services --status running)"; then
+  echo "could not query running services; refusing to snapshot" >&2; exit 1
+fi
+if [ -n "$running" ]; then
+  echo "services still running before cold snapshots:" >&2
+  printf '%s\n' "$running" >&2
+  exit 1
+fi
 
-# Valkey is excluded from forest-ctl backup: take a cold snapshot separately.
+# Valkey is excluded from forest-ctl backup: take a cold snapshot separately (snapshot_volume
+# also refuses a volume with running container users).
 snapshot_volume valkey-data postgres:17.12 "$UPGRADE_DIR"
-if forest-ctl compose config --services | grep -qx tempo; then
+if grep -qx tempo <<<"$SERVICES"; then
   snapshot_volume tempo-data postgres:17.12 "$UPGRADE_DIR"
 fi
-if forest-ctl compose config --services | grep -qx grafana; then
+if grep -qx grafana <<<"$SERVICES"; then
   snapshot_volume grafana-data postgres:17.12 "$UPGRADE_DIR"
 fi
 
 chmod 600 "$UPGRADE_DIR"/*.tar.gz "$UPGRADE_DIR"/*.tar.gz.sha256
-(cd "$UPGRADE_DIR" && sha256sum -c ./*.sha256)
+verify_snapshot valkey-data "$UPGRADE_DIR"
+if grep -qx tempo <<<"$SERVICES"; then verify_snapshot tempo-data "$UPGRADE_DIR"; fi
+if grep -qx grafana <<<"$SERVICES"; then verify_snapshot grafana-data "$UPGRADE_DIR"; fi
+verify_backup_file "$BACKUP_FILE"
 stat -c '%a %U %n' "$UPGRADE_DIR" "$BACKUP_FILE"
 
 # Verify the pre-upgrade Tempo snapshot in an isolated disposable volume/container before relying
 # on it: checksum, extract, start grafana/tempo:2.10.11 on a loopback port with the backed-up
 # tempo.yaml, and confirm the committed historical trace is served. Removes only its own check
 # resources; never touches the project's tempo-data volume.
-if forest-ctl compose config --services | grep -qx tempo; then
+if grep -qx tempo <<<"$SERVICES"; then
   verify_tempo_restore "$UPGRADE_DIR" "$UPGRADE_DIR/observability-pre-upgrade/tempo/tempo.yaml" \
     postgres:17.12 grafana/tempo:2.10.11 "$VERIFY_TRACE_ID" \
     || { echo "Tempo snapshot verification failed; do not upgrade" >&2; exit 1; }
 fi
 ```
 
-Keep the `forest-backup-*` archive and `$UPGRADE_DIR` (directory mode 700; archive, checksum and secret files mode 600)
-on the host and copy them off-host with your normal backup transport; keep the DR passphrase separate. Do not put
-snapshots inside a Docker volume.
+`forest-ctl` rotates `/opt/forest/backups` during `backup` (including the automatic update and post-upgrade backups);
+even `FOREST_BACKUP_KEEP=1` can delete the cold archive during the next backup. The verified copies under
+`$UPGRADE_DIR`/`$POST_DIR` are the restore points; never select a backup from `/opt/forest/backups` by mtime. Postgres/Valkey: all application clients
+were stopped; `forest-ctl backup` starts only Postgres for `pg_dump`, then it is stopped and checked again. Cold snapshots
+and restores refuse any named volume with running container users. Keep `$UPGRADE_DIR` (directory mode 700; archive,
+checksum and secret files mode 600) and copy it off-host with your normal backup transport; keep the DR passphrase
+separate. Do not put snapshots inside a Docker volume.
 
 ### 4. Upgrade and verify
 
@@ -333,7 +482,7 @@ forest-ctl doctor
 forest-ctl registry status
 # With --observability, the updated stack should also show healthy Tempo/Grafana containers.
 forest-ctl compose ps
-if forest-ctl compose config --services | grep -qx tempo; then
+if grep -qx tempo <<<"$SERVICES"; then
   forest-ctl compose exec -T gateway wget -q -O /dev/null -T 10 http://tempo:3200/ready
   forest-ctl compose exec -T grafana wget -q -O /dev/null -T 10 http://127.0.0.1:3000/api/health
 fi
@@ -342,38 +491,78 @@ fi
 ### 5. Deterministic rollback
 
 Rollback restores the previous deploy/observability files, `.env`, previous images and the cold pre-upgrade data.
-First retain the current post-upgrade state separately for recovery; never overwrite the pre-upgrade snapshots.
+First retain the current post-upgrade state separately for recovery; never overwrite the pre-upgrade snapshots. If
+the shell exited or `forest-ctl update` failed, re-source `/var/backups/forest-upgrade-state` and the helpers as noted
+above before continuing.
 
 ```bash
+set -euo pipefail
+# 0. Exact paths/state (source state + re-paste helpers first if this is a fresh shell):
+#    . /var/backups/forest-upgrade-state
+[ -n "${PROJECT:-}" ] && [ -d "${UPGRADE_DIR:-}" ] && [ -s "${BACKUP_FILE:-}" ] \
+  || { echo "missing upgrade state; see resume note" >&2; exit 1; }
+
 # 1. Stop the stack and archive the post-upgrade state before touching it.
-forest-ctl compose stop
-POST_DIR="/var/backups/forest-post-upgrade-$(date -u +%Y%m%dT%H%M%SZ)"
+forest-ctl compose stop --timeout 180
+if ! running="$(forest-ctl compose ps --services --status running)"; then
+  echo "could not query running services; refusing rollback" >&2; exit 1
+fi
+if [ -n "$running" ]; then echo "services still running:" >&2; printf '%s\n' "$running" >&2; exit 1; fi
+
+POST_DIR="/var/backups/forest-post-upgrade-$(date -u +%Y%m%dT%H%M%SZ)-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
 install -d -m 700 "$POST_DIR"
-# Make sure PROJECT and the Shared volume helpers are still set in this root shell.
+save_state
 snapshot_volume valkey-data postgres:17.12 "$POST_DIR"
-if forest-ctl compose config --services | grep -qx tempo; then
-  snapshot_volume tempo-data postgres:17.12 "$POST_DIR"
-fi
-if forest-ctl compose config --services | grep -qx grafana; then
-  snapshot_volume grafana-data postgres:17.12 "$POST_DIR"
-fi
+if grep -qx tempo <<<"$SERVICES"; then snapshot_volume tempo-data postgres:17.12 "$POST_DIR"; fi
+if grep -qx grafana <<<"$SERVICES"; then snapshot_volume grafana-data postgres:17.12 "$POST_DIR"; fi
 rsync -a /opt/forest/deploy/ "$POST_DIR/deploy-post-upgrade/"
 rsync -a /opt/forest/observability/ "$POST_DIR/observability-post-upgrade/"
 install -m 600 /opt/forest/.env "$POST_DIR/env-post-upgrade"
-# Retain the post-upgrade database/app-storage/CA/registry too (only Postgres starts for the dump).
-forest-ctl backup --include-registry --label post-upgrade
-forest-ctl compose stop postgres
-POST_BACKUP_FILE="$(find /opt/forest/backups -maxdepth 1 -type f \
-  \( -name 'forest-backup-*-post-upgrade.fdr' -o -name 'forest-backup-*-post-upgrade.tar.gz' \) \
-  -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)"
-[ -s "$POST_BACKUP_FILE" ] || { echo "post-upgrade Forest backup not found" >&2; exit 1; }
-[ "$(stat -c %a "$POST_BACKUP_FILE")" = 600 ] || { echo "unexpected permissions on $POST_BACKUP_FILE" >&2; exit 1; }
-case "$POST_BACKUP_FILE" in
-  *.tar.gz) tar -tzf "$POST_BACKUP_FILE" >/dev/null || { echo "damaged post-upgrade backup archive" >&2; exit 1; } ;;
-esac
-chmod 600 "$POST_DIR"/*.tar.gz "$POST_DIR"/*.tar.gz.sha256
 
-# 2. Restore the previous configuration, environment, CLI and version (including the previous
+# Retain the post-upgrade database/app-storage/CA/registry too (only Postgres starts for the dump).
+if ! POST_JSON="$(forest-ctl compose config --format json)"; then echo "post-upgrade compose config failed" >&2; exit 1; fi
+if ! post_refs="$(printf '%s' "$POST_JSON" | jq -r '.services[].image' | sort -u)"; then
+  echo "post-upgrade image inventory failed" >&2; exit 1
+fi
+{
+  echo "project=$PROJECT"
+  while IFS= read -r ref; do
+    [ -n "$ref" ] || continue
+    printf '%s ' "$ref"
+    docker image inspect --format '{{.Id}} {{join .RepoDigests ","}}' "$ref" 2>/dev/null || echo MISSING
+  done <<<"$post_refs"
+} > "$POST_DIR/images-post-upgrade.txt"
+chmod 600 "$POST_DIR/images-post-upgrade.txt"
+
+# Use a fresh unique label and preserve the copy outside /opt/forest/backups before rotation.
+POST_LABEL="post-upgrade-$(date -u +%Y%m%dT%H%M%SZ)-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
+forest-ctl backup --include-registry --label "$POST_LABEL"
+POST_BACKUP_FILE="$(preserve_forest_backup "$POST_LABEL" "$POST_DIR")" \
+  || { echo "could not preserve labeled post-upgrade backup" >&2; exit 1; }
+save_state
+forest-ctl compose stop --timeout 60 postgres
+if ! running="$(forest-ctl compose ps --services --status running)"; then
+  echo "could not query running services; refusing rollback" >&2; exit 1
+fi
+if [ -n "$running" ]; then echo "services still running:" >&2; printf '%s\n' "$running" >&2; exit 1; fi
+
+# 2. Verify every archive/checksum and config copy before the first destructive step (config rsync).
+[ -s "$UPGRADE_DIR/deploy-pre-upgrade/compose.yml" ] && [ -s "$UPGRADE_DIR/deploy-pre-upgrade/forest-ctl" ] \
+  && [ -d "$UPGRADE_DIR/observability-pre-upgrade" ] && [ -s "$UPGRADE_DIR/env-pre-upgrade" ] \
+  && [ -s "$UPGRADE_DIR/images-pre-upgrade.txt" ] \
+  || { echo "missing pre-upgrade config backup" >&2; exit 1; }
+if grep -q ' MISSING$' "$UPGRADE_DIR/images-pre-upgrade.txt"; then
+  echo "pre-upgrade image inventory has MISSING entries" >&2; exit 1
+fi
+verify_backup_file "$BACKUP_FILE" || exit 1
+verify_backup_file "$POST_BACKUP_FILE" || exit 1
+for dir in "$UPGRADE_DIR" "$POST_DIR"; do
+  verify_snapshot valkey-data "$dir" || exit 1
+  if grep -qx tempo <<<"$SERVICES"; then verify_snapshot tempo-data "$dir" || exit 1; fi
+  if grep -qx grafana <<<"$SERVICES"; then verify_snapshot grafana-data "$dir" || exit 1; fi
+done
+
+# 3. Restore the previous configuration, environment, CLI and version (including the previous
 #    control-plane image tag that pairs with the previous registry token issuer).
 rsync -a --delete "$UPGRADE_DIR/deploy-pre-upgrade/" /opt/forest/deploy/
 rsync -a --delete "$UPGRADE_DIR/observability-pre-upgrade/" /opt/forest/observability/
@@ -383,25 +572,26 @@ if [ -f "$UPGRADE_DIR/custom.env-pre-upgrade" ]; then
 fi
 install -m 755 /opt/forest/deploy/forest-ctl /usr/local/bin/forest-ctl
 
-# 3. Require every previous image reference to exist before starting anything.
-for ref in $(forest-ctl compose config --format json | jq -r '.services[].image' | sort -u); do
+# 4. Require every previous image reference to exist before starting or overwriting volumes.
+if ! RESTORE_JSON="$(forest-ctl compose config --format json)"; then echo "restored compose config failed" >&2; exit 1; fi
+if ! restore_refs="$(printf '%s' "$RESTORE_JSON" | jq -r '.services[].image' | sort -u)"; then
+  echo "restored image inventory failed" >&2; exit 1
+fi
+while IFS= read -r ref; do
+  [ -n "$ref" ] || continue
   docker image inspect "$ref" >/dev/null 2>&1 || {
     echo "missing previous image $ref; restore/pull it from the previous release first" >&2; exit 1
   }
-done
+done <<<"$restore_refs"
 
-# 4. Restore the cold pre-upgrade service volumes (verified snapshots; named project volumes only).
+# 5. Restore the cold pre-upgrade service volumes (verified snapshots; named project volumes only).
 restore_volume valkey-data "$UPGRADE_DIR" postgres:17.12
-if forest-ctl compose config --services | grep -qx tempo; then
-  restore_volume tempo-data "$UPGRADE_DIR" postgres:17.12
-fi
-if forest-ctl compose config --services | grep -qx grafana; then
-  restore_volume grafana-data "$UPGRADE_DIR" postgres:17.12
-fi
+if grep -qx tempo <<<"$SERVICES"; then restore_volume tempo-data "$UPGRADE_DIR" postgres:17.12; fi
+if grep -qx grafana <<<"$SERVICES"; then restore_volume grafana-data "$UPGRADE_DIR" postgres:17.12; fi
 
-# 5. Restore DB/app-storage/CA/edge-PKI/registry-data from the cold Forest backup and start the
-#    previous release (--keep-env keeps the previous env restored above; registry and control-plane
-#    are paired again because the previous deploy files pin the previous images).
+# 6. Restore DB/app-storage/CA/edge-PKI/registry-data from the preserved cold Forest backup and
+#    start the previous release (--keep-env keeps the previous env restored above; registry and
+#    control-plane are paired again because the previous deploy files pin the previous images).
 forest-ctl restore "$BACKUP_FILE" --yes --keep-env
 forest-ctl status
 forest-ctl registry status
@@ -416,41 +606,74 @@ project.
 ## Standalone observability procedure
 
 These commands use the repository checkout at `$PWD`; the compose file is addressed explicitly rather than with a
-persistent `cd observability`, so subsequent root commands keep working.
+persistent `cd observability`, so subsequent root commands keep working. `.env` is optional: if it is present it is
+passed to Compose and backed up; if it is absent, export the required settings (at least
+`GRAFANA_ADMIN_PASSWORD`, and `FOREST_OTLP_TOKEN` for authenticated ingest) in the shell first, or create
+`observability/.env` from `.env.example` as in the README.
 
 ```bash
+set -euo pipefail
 REPO_DIR="$(pwd)"
 STACK_DIR="$REPO_DIR/observability"
-COMPOSE_BASE=(docker compose --project-directory "$STACK_DIR" -f "$STACK_DIR/compose.yml" --env-file "$STACK_DIR/.env")
-PROJECT="$("${COMPOSE_BASE[@]}" config --format json | jq -r '.name')"
+COMPOSE_BASE=(docker compose --project-directory "$STACK_DIR" -f "$STACK_DIR/compose.yml")
+if [ -f "$STACK_DIR/.env" ]; then
+  COMPOSE_BASE+=(--env-file "$STACK_DIR/.env")
+fi
+if ! CONFIG_JSON="$("${COMPOSE_BASE[@]}" config --format json)"; then
+  echo "compose config failed; provide observability/.env or export GRAFANA_ADMIN_PASSWORD etc." >&2
+  exit 1
+fi
+PROJECT="$(printf '%s' "$CONFIG_JSON" | jq -r '.name')" \
+  || { echo "cannot parse observability compose config" >&2; exit 1; }
 [ -n "$PROJECT" ] && [ "$PROJECT" != null ] || { echo "cannot discover the observability Compose project" >&2; exit 1; }
-# Detect the active metrics profile from the running stack (default: victoriametrics).
-PROFILE="$(docker ps -aq --filter "label=com.docker.compose.project=$PROJECT" \
-  --format '{{.Label "com.docker.compose.service"}}' | grep -Ex 'victoriametrics|mimir' | head -n1 || true)"
-PROFILE="${PROFILE:-victoriametrics}"
+
+# Require exactly one active metrics profile from running containers (no -q/-a, no fallback).
+if ! running_services="$(docker ps --filter "label=com.docker.compose.project=$PROJECT" \
+     --format '{{.Label "com.docker.compose.service"}}')"; then
+  echo "could not query running containers for project $PROJECT" >&2; exit 1
+fi
+profile_hits="$(awk '$0=="victoriametrics" || $0=="mimir" {print}' <<<"$running_services")"
+profile_count="$(awk 'NF {seen[$0]=1} END {n=0; for (k in seen) n++; print n}' <<<"$profile_hits")"
+if [ "$profile_count" != 1 ]; then
+  echo "expected exactly one running metrics profile in project $PROJECT, found $profile_count; matching services: ${profile_hits:-<none>}" >&2
+  exit 1
+fi
+IFS= read -r PROFILE <<<"$profile_hits"
 COMPOSE=("${COMPOSE_BASE[@]}" --profile "$PROFILE")
+if ! SERVICES="$("${COMPOSE[@]}" config --services)"; then echo "compose services failed" >&2; exit 1; fi
 ```
 
 ### 1. Pre-flight and backup
 
 ```bash
 umask 077
-STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
 UPGRADE_DIR="/var/backups/forest-obs-upgrade-$STAMP"
 install -d -m 700 "$UPGRADE_DIR"
 # Paste the Shared volume helpers above here.
 rsync -a "$STACK_DIR/" "$UPGRADE_DIR/observability-pre-upgrade/"
-chmod 600 "$UPGRADE_DIR/observability-pre-upgrade/.env" 2>/dev/null || true
+if [ -f "$UPGRADE_DIR/observability-pre-upgrade/.env" ]; then
+  chmod 600 "$UPGRADE_DIR/observability-pre-upgrade/.env"
+fi
+# Image inventory includes the active --profile (so the metrics backend image is included).
+if ! PRE_JSON="$("${COMPOSE[@]}" config --format json)"; then
+  echo "pre-upgrade compose config failed" >&2; exit 1
+fi
+if ! image_refs="$(printf '%s' "$PRE_JSON" | jq -r '.services[].image' | sort -u)"; then
+  echo "pre-upgrade image inventory failed" >&2; exit 1
+fi
 {
   echo "project=$PROJECT"
-  "${COMPOSE_BASE[@]}" config --format json | jq -r '.services[].image' | sort -u | while read -r ref; do
+  echo "profile=$PROFILE"
+  while IFS= read -r ref; do
+    [ -n "$ref" ] || continue
     printf '%s ' "$ref"
     docker image inspect --format '{{.Id}} {{join .RepoDigests ","}}' "$ref" 2>/dev/null || echo MISSING
-  done
+  done <<<"$image_refs"
 } > "$UPGRADE_DIR/images-pre-upgrade.txt"
 chmod 600 "$UPGRADE_DIR/images-pre-upgrade.txt"
-# Keep this shell (or its variables/helpers) open: later steps reuse PROJECT, UPGRADE_DIR and
-# the shared volume helpers (and BACKUP_FILE / VERIFY_TRACE_ID in the deployment procedure).
+# If the shell exits, re-paste the Shared volume helpers, re-run the base setup to rediscover
+# PROJECT/PROFILE, and set UPGRADE_DIR to the exact backup directory printed above.
 ```
 
 ### 2. Drain telemetry, shut down Tempo 2 and take cold snapshots
@@ -459,9 +682,12 @@ chmod 600 "$UPGRADE_DIR/images-pre-upgrade.txt"
 # Quiesce every ingress/query/alert reader before shutting down Tempo: stop the OTLP gateway
 # AND Grafana (Grafana-managed alert rules query Tempo), then confirm they are down.
 "${COMPOSE[@]}" stop --timeout 60 gateway grafana
-if "${COMPOSE[@]}" ps --services --status running | grep -Eq '^(gateway|grafana)$'; then
+if ! running="$("${COMPOSE[@]}" ps --services --status running)"; then
+  echo "could not query running services; refusing Tempo shutdown" >&2; exit 1
+fi
+if grep -Eq '^(gateway|grafana)$' <<<"$running"; then
   echo "gateway/grafana is still running; refusing Tempo shutdown" >&2
-  "${COMPOSE[@]}" ps
+  printf '%s\n' "$running" >&2
   exit 1
 fi
 
@@ -508,14 +734,24 @@ while :; do
 done
 echo "Tempo 2 ingester Terminated; blocks_flushed=${flushed:-?} flush_queue=${queue} live_traces=${live}"
 sleep "$TEMPO_DRAIN_SETTLE"
+services="$(curl -sS --max-time 10 "http://${TEMPO_ADDR}/status/services" 2>/dev/null || true)"
+metrics="$(curl -sS --max-time 10 "http://${TEMPO_ADDR}/metrics" 2>/dev/null || true)"
+queue="$(awk '/^tempo_ingester_flush_queue_length / {print $2}' <<<"$metrics")"
+live="$(awk '/^tempo_ingester_live_traces\{/ {print $2}' <<<"$metrics")"
+grep -Eq '\| ingester[^|]*\|[[:space:]]*Terminated[[:space:]]*\|' <<<"$services" \
+  && [ "${queue:-1}" = 0 ] && [ "${live:-1}" = 0 ] \
+  || { echo "Tempo 2 ingester did not remain Terminated/drained after settle" >&2; exit 1; }
 
 # Stop the rest with an explicit generous timeout: Tempo 2.10.11 query-frontend can hang on stop
 # after a recent by-ID query even once ingester/metrics-generator terminated. Do not assume the
 # default 10s is enough; never snapshot while any process is still running.
 "${COMPOSE[@]}" stop --timeout 180
-if "${COMPOSE[@]}" ps --services --status running | grep -q .; then
+if ! running="$("${COMPOSE[@]}" ps --services --status running)"; then
+  echo "could not query running services; refusing to snapshot" >&2; exit 1
+fi
+if [ -n "$running" ]; then
   echo "services still running after stop --timeout 180:" >&2
-  "${COMPOSE[@]}" ps
+  printf '%s\n' "$running" >&2
   # Fallback only after the ingester was verified Terminated and drained:
   # "${COMPOSE[@]}" kill; then recheck ps before snapshotting.
   exit 1
@@ -524,7 +760,8 @@ fi
 snapshot_volume tempo-data caddy:2.11.9-alpine "$UPGRADE_DIR"
 snapshot_volume grafana-data caddy:2.11.9-alpine "$UPGRADE_DIR"
 chmod 600 "$UPGRADE_DIR"/*.tar.gz "$UPGRADE_DIR"/*.tar.gz.sha256
-(cd "$UPGRADE_DIR" && sha256sum -c ./*.sha256)
+verify_snapshot tempo-data "$UPGRADE_DIR"
+verify_snapshot grafana-data "$UPGRADE_DIR"
 stat -c '%a %U %n' "$UPGRADE_DIR"
 
 # Verify the pre-upgrade Tempo snapshot in an isolated disposable volume/container before relying
@@ -555,10 +792,11 @@ TEMPO_ADDR="$("${COMPOSE[@]}" port tempo 3200)"
 GRAFANA_ADDR="$("${COMPOSE[@]}" port grafana 3000)"
 curl -fsS --max-time 10 "http://${TEMPO_ADDR}/ready"
 curl -fsS --max-time 10 "http://${GRAFANA_ADDR}/api/health"
-# Optional end-to-end smoke against this running stack:
-FOREST_OTLP_TOKEN="$(sed -n 's/^FOREST_OTLP_TOKEN=//p' "$STACK_DIR/.env")" \
-GRAFANA_ADMIN_USER="$(sed -n 's/^GRAFANA_ADMIN_USER=//p' "$STACK_DIR/.env")" \
-GRAFANA_ADMIN_PASSWORD="$(sed -n 's/^GRAFANA_ADMIN_PASSWORD=//p' "$STACK_DIR/.env")" \
+# Optional end-to-end smoke against this running stack (environment overrides .env; export the
+# required settings if .env is absent):
+FOREST_OTLP_TOKEN="${FOREST_OTLP_TOKEN:-$(sed -n 's/^FOREST_OTLP_TOKEN=//p' "$STACK_DIR/.env" 2>/dev/null || true)}" \
+GRAFANA_ADMIN_USER="${GRAFANA_ADMIN_USER:-$(sed -n 's/^GRAFANA_ADMIN_USER=//p' "$STACK_DIR/.env" 2>/dev/null || true)}" \
+GRAFANA_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-$(sed -n 's/^GRAFANA_ADMIN_PASSWORD=//p' "$STACK_DIR/.env" 2>/dev/null || true)}" \
 OTLP_URL="http://$("${COMPOSE[@]}" port gateway 4318)" \
 LOKI_URL="http://$("${COMPOSE[@]}" port loki 3100)" \
 TEMPO_URL="http://$("${COMPOSE[@]}" port tempo 3200)" \
@@ -570,34 +808,77 @@ GRAFANA_URL="http://$("${COMPOSE[@]}" port grafana 3000)" \
 ### 4. Deterministic rollback
 
 Upstream does not support downgrading Grafana's SQLite database in place, and Tempo 3 has no in-place downgrade path.
-Restore the cold pre-upgrade `tempo-data` and `grafana-data` snapshots with the previous config/image instead:
+Restore the cold pre-upgrade `tempo-data` and `grafana-data` snapshots with the previous config/image instead. If the
+shell exited, re-paste the Shared volume helpers, re-run the base setup to rediscover PROJECT/PROFILE, and set
+`UPGRADE_DIR` to the exact recorded backup directory before continuing.
 
 ```bash
+set -euo pipefail
 # 1. Stop the stack and retain the post-upgrade state before replacing anything.
-"${COMPOSE[@]}" stop
-POST_DIR="/var/backups/forest-obs-post-upgrade-$(date -u +%Y%m%dT%H%M%SZ)"
+"${COMPOSE[@]}" stop --timeout 180
+if ! running="$("${COMPOSE[@]}" ps --services --status running)"; then
+  echo "could not query running services; refusing rollback" >&2; exit 1
+fi
+if [ -n "$running" ]; then echo "services still running:" >&2; printf '%s\n' "$running" >&2; exit 1; fi
+POST_DIR="/var/backups/forest-obs-post-upgrade-$(date -u +%Y%m%dT%H%M%SZ)-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
 install -d -m 700 "$POST_DIR"
-# Make sure PROJECT and the Shared volume helpers are still set in this shell.
 snapshot_volume tempo-data caddy:2.11.9-alpine "$POST_DIR"
 snapshot_volume grafana-data caddy:2.11.9-alpine "$POST_DIR"
 rsync -a "$STACK_DIR/" "$POST_DIR/observability-post-upgrade/"
+if [ -f "$POST_DIR/observability-post-upgrade/.env" ]; then
+  chmod 600 "$POST_DIR/observability-post-upgrade/.env"
+fi
 
-# 2. Restore the previous config/env (without changing the shell's working directory).
+# Record the post-upgrade image inventory with the active --profile as well.
+if ! POST_JSON="$("${COMPOSE[@]}" config --format json)"; then echo "post-upgrade compose config failed" >&2; exit 1; fi
+if ! post_refs="$(printf '%s' "$POST_JSON" | jq -r '.services[].image' | sort -u)"; then
+  echo "post-upgrade image inventory failed" >&2; exit 1
+fi
+{
+  echo "project=$PROJECT"
+  echo "profile=$PROFILE"
+  while IFS= read -r ref; do
+    [ -n "$ref" ] || continue
+    printf '%s ' "$ref"
+    docker image inspect --format '{{.Id}} {{join .RepoDigests ","}}' "$ref" 2>/dev/null || echo MISSING
+  done <<<"$post_refs"
+} > "$POST_DIR/images-post-upgrade.txt"
+chmod 600 "$POST_DIR/images-post-upgrade.txt"
+
+# 2. Verify every archive/checksum and previous config copy before the first destructive step.
+[ -s "$UPGRADE_DIR/observability-pre-upgrade/compose.yml" ] \
+  && [ -d "$UPGRADE_DIR/observability-pre-upgrade/grafana" ] \
+  && [ -s "$UPGRADE_DIR/images-pre-upgrade.txt" ] \
+  || { echo "missing pre-upgrade observability backup" >&2; exit 1; }
+if grep -q ' MISSING$' "$UPGRADE_DIR/images-pre-upgrade.txt"; then
+  echo "pre-upgrade image inventory has MISSING entries" >&2; exit 1
+fi
+for dir in "$UPGRADE_DIR" "$POST_DIR"; do
+  verify_snapshot tempo-data "$dir" || exit 1
+  verify_snapshot grafana-data "$dir" || exit 1
+done
+
+# 3. Restore the previous config/env (without changing the shell's working directory).
 rsync -a --delete "$UPGRADE_DIR/observability-pre-upgrade/" "$STACK_DIR/"
 
-# 3. Ensure the previous image tags/IDs from images-pre-upgrade.txt exist, pulling previous tags if needed.
+# 4. Ensure previous image tags/IDs exist (COMPOSE retains the active --profile).
 "${COMPOSE[@]}" pull tempo grafana
-for ref in $("${COMPOSE_BASE[@]}" config --format json | jq -r '.services[].image' | sort -u); do
+if ! RESTORE_JSON="$("${COMPOSE[@]}" config --format json)"; then echo "restored compose config failed" >&2; exit 1; fi
+if ! restore_refs="$(printf '%s' "$RESTORE_JSON" | jq -r '.services[].image' | sort -u)"; then
+  echo "restored image inventory failed" >&2; exit 1
+fi
+while IFS= read -r ref; do
+  [ -n "$ref" ] || continue
   docker image inspect "$ref" >/dev/null 2>&1 || {
     echo "missing previous image $ref; restore/pull it from the previous release first" >&2; exit 1
   }
-done
+done <<<"$restore_refs"
 
-# 4. Restore the cold pre-upgrade volumes only (verified snapshots and named project volumes).
+# 5. Restore the cold pre-upgrade volumes only (verified snapshots and named project volumes).
 restore_volume tempo-data "$UPGRADE_DIR" caddy:2.11.9-alpine
 restore_volume grafana-data "$UPGRADE_DIR" caddy:2.11.9-alpine
 
-# 5. Start the previous stack and verify.
+# 6. Start the previous stack and verify.
 "${COMPOSE[@]}" up -d --wait --wait-timeout 120
 "${COMPOSE[@]}" ps
 TEMPO_ADDR="$("${COMPOSE[@]}" port tempo 3200)"
