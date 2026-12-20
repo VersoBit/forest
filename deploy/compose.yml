@@ -181,7 +181,7 @@ x-host-volumes: &host-volumes
 services:
   postgres:
     <<: [*caps, *hardened]
-    image: postgres:17.11
+    image: postgres:17.12
     logging: *logging
     restart: unless-stopped
     # The entrypoint (root) fixes the data directory's owner and mode, then gosu drops to postgres.
@@ -190,31 +190,32 @@ services:
       POSTGRES_DB: forest
       POSTGRES_USER: forest
       POSTGRES_PASSWORD: ${DB_PASSWORD}
+    # Durability stays on: synchronous_commit, fsync and full_page_writes are never disabled.
     command:
       - postgres
       - -c
-      - shared_buffers=128MB
+      - "shared_buffers=${FOREST_POSTGRES_SHARED_BUFFERS:-128MB}"
       - -c
-      - effective_cache_size=1GB
+      - "effective_cache_size=${FOREST_POSTGRES_EFFECTIVE_CACHE_SIZE:-1GB}"
       - -c
-      - work_mem=4MB
+      - "work_mem=${FOREST_POSTGRES_WORK_MEM:-4MB}"
       - -c
-      - maintenance_work_mem=64MB
+      - "maintenance_work_mem=${FOREST_POSTGRES_MAINTENANCE_WORK_MEM:-64MB}"
       - -c
-      - max_connections=80
+      - "max_connections=${FOREST_POSTGRES_MAX_CONNECTIONS:-80}"
       - -c
-      - wal_compression=on
+      - "wal_compression=${FOREST_POSTGRES_WAL_COMPRESSION:-on}"
       - -c
-      - max_wal_size=1GB
+      - "max_wal_size=${FOREST_POSTGRES_MAX_WAL_SIZE:-1GB}"
       - -c
-      - checkpoint_completion_target=0.9
+      - "checkpoint_completion_target=${FOREST_POSTGRES_CHECKPOINT_COMPLETION_TARGET:-0.9}"
       - -c
-      - random_page_cost=1.1
+      - "random_page_cost=${FOREST_POSTGRES_RANDOM_PAGE_COST:-1.1}"
       - -c
-      - effective_io_concurrency=200
+      - "effective_io_concurrency=${FOREST_POSTGRES_EFFECTIVE_IO_CONCURRENCY:-200}"
       - -c
-      - log_min_duration_statement=2000
-    shm_size: 256m
+      - "log_min_duration_statement=${FOREST_POSTGRES_LOG_MIN_DURATION_STATEMENT:-2000}"
+    shm_size: "${FOREST_POSTGRES_SHM_SIZE:-256m}"
     stop_grace_period: 60s
     volumes:
       - pg-data:/var/lib/postgresql/data
@@ -227,18 +228,18 @@ services:
       start_period: 10s
     deploy:
       resources:
-        limits: { memory: 512m }
+        limits: { memory: "${FOREST_POSTGRES_MEMORY:-512m}" }
 
   valkey:
     <<: [*caps, *hardened]
-    image: valkey/valkey:9.1.2-alpine
+    image: valkey/valkey:9.1.5-alpine
     logging: *logging
     restart: unless-stopped
     # Queues + cache + sessions: AOF (fsync every second) plus RDB snapshots; never evict (queued jobs).
     command:
       - sh
       - -c
-      - exec valkey-server --requirepass "$$REDISCLI_AUTH" --appendonly yes --appendfsync everysec --save 900 1 --save 300 100 --maxmemory 128mb --maxmemory-policy noeviction
+      - "exec valkey-server --requirepass \"$$REDISCLI_AUTH\" --appendonly ${FOREST_VALKEY_APPENDONLY:-yes} --appendfsync ${FOREST_VALKEY_APPENDFSYNC:-everysec} --save 900 1 --save 300 100 --maxmemory ${FOREST_VALKEY_MAXMEMORY:-128mb} --maxmemory-policy ${FOREST_VALKEY_MAXMEMORY_POLICY:-noeviction}"
     environment:
       REDISCLI_AUTH: ${REDIS_PASSWORD}
     volumes:
@@ -251,14 +252,14 @@ services:
       retries: 30
     deploy:
       resources:
-        limits: { memory: 192m }
+        limits: { memory: "${FOREST_VALKEY_MEMORY:-192m}" }
 
   # state/host for the panel's host requests (root:www-data 1770), also when an older forest-ctl ran the update and
   # never created it. Stays up idle instead of exiting: forest-ctl's health check (old versions included) fails on any
   # container that is not running, which would roll the update back.
   host-init:
     <<: *caps
-    image: postgres:17.11   # already on the host (the database)
+    image: postgres:17.12   # already on the host (the database)
     logging: *logging
     restart: unless-stopped
     init: true
@@ -283,7 +284,7 @@ services:
       start_period: 5s
     deploy:
       resources:
-        limits: { memory: 16m }
+        limits: { memory: "${FOREST_HOST_INIT_MEMORY:-16m}" }
 
   control-plane:
     <<: *control-plane
@@ -305,7 +306,7 @@ services:
       start_period: 30s
     deploy:
       resources:
-        limits: { memory: 512m }
+        limits: { memory: "${FOREST_CONTROL_PLANE_MEMORY:-512m}" }
 
   # Agents, installer and builders (edge routes /agent/*, /install/*, /api/internal/* here): classic PHP
   # mode, thread pool autoscaled up to FOREST_AGENT_API_THREADS (~2-3 MB per waiting long-poll).
@@ -323,11 +324,17 @@ services:
       start_period: 30s
     deploy:
       resources:
-        limits: { memory: 512m }
+        limits: { memory: "${FOREST_AGENT_API_MEMORY:-512m}" }
 
   horizon:
     <<: *control-plane
     command: ["horizon"]
+    # Optional public-origin health check credentials (docs/INSTALL.md): only horizon receives them.
+    environment:
+      <<: *cp-env
+      FOREST_HEALTH_ACCESS_HOST: ${FOREST_HEALTH_ACCESS_HOST:-}
+      FOREST_HEALTH_ACCESS_CLIENT_ID: ${FOREST_HEALTH_ACCESS_CLIENT_ID:-}
+      FOREST_HEALTH_ACCESS_CLIENT_SECRET: ${FOREST_HEALTH_ACCESS_CLIENT_SECRET:-}
     volumes: *host-volumes
     stop_grace_period: 90s
     networks: [backend, observability]
@@ -342,7 +349,7 @@ services:
       start_period: 30s
     deploy:
       resources:
-        limits: { memory: 512m }
+        limits: { memory: "${FOREST_HORIZON_MEMORY:-512m}" }
 
   reverb:
     <<: *control-plane
@@ -358,7 +365,7 @@ services:
       start_period: 15s
     deploy:
       resources:
-        limits: { memory: 192m }
+        limits: { memory: "${FOREST_REVERB_MEMORY:-192m}" }
 
   # Terminal relay (Go, same image): pipes console bytes between agents and browsers/the CLI, so typing costs one
   # round trip instead of a command long-poll per keystroke. Holds no state worth keeping; needs only APP_KEY.
@@ -372,7 +379,7 @@ services:
       # FOREST_URL is the panel's public origin; the relay defaults to restricting browser WebSocket connections to it.
       # Set FOREST_RELAY_ORIGINS to override (comma-separated patterns, or "*" to disable the check).
       FOREST_URL: ${FOREST_URL:?set FOREST_URL}
-      GOMEMLIMIT: 48MiB
+      GOMEMLIMIT: ${FOREST_RELAY_GOMEMLIMIT:-48MiB}
     volumes: []
     # edge: browsers, the CLI and agents; backend: the control plane revokes access (POST /internal/v1/..., never
     # routed by the edge).
@@ -385,7 +392,7 @@ services:
       start_period: 5s
     deploy:
       resources:
-        limits: { memory: 64m }
+        limits: { memory: "${FOREST_RELAY_MEMORY:-64m}" }
 
   scheduler:
     <<: *control-plane
@@ -402,7 +409,7 @@ services:
       retries: 3
     deploy:
       resources:
-        limits: { memory: 256m }
+        limits: { memory: "${FOREST_SCHEDULER_MEMORY:-256m}" }
 
   edge:
     <<: [*caps, *hardened]
@@ -438,6 +445,7 @@ services:
       # Panel over Tailscale only (forest-ctl panel-access): browser paths only from these CIDRs. Unset or empty:
       # everyone (never pass it empty: Caddy would then match no client and refuse the panel to all).
       FOREST_PANEL_ALLOW: ${FOREST_PANEL_ALLOW:-0.0.0.0/0 ::/0}
+      GOMEMLIMIT: ${FOREST_EDGE_GOMEMLIMIT:-96MiB}
     volumes:
       - forest-ca:/forest/ca:ro
       - edge-pki:/forest/edge-pki
@@ -469,7 +477,7 @@ services:
       retries: 12
     deploy:
       resources:
-        limits: { memory: 128m }
+        limits: { memory: "${FOREST_EDGE_MEMORY:-128m}" }
 
   # Shared builder of the control-plane host (native builds: PHP/Composer, Node, Bun). Capped so a build can't take the
   # panel down: memory, FOREST_BUILDER_CPUS (forest-ctl: cores - 1, min 1), pids, and killed before any panel service.
@@ -506,7 +514,7 @@ services:
       agent-api: { condition: service_healthy }
     deploy:
       resources:
-        limits: { memory: 1536m, cpus: "${FOREST_BUILDER_CPUS:-1}", pids: 4096 }
+        limits: { memory: "${FOREST_BUILDER_MEMORY:-1536m}", cpus: "${FOREST_BUILDER_CPUS:-1}", pids: 4096 }
 
   # Built-in image registry (distribution): images of docker builds, pushed by builders and pulled by servers
   # through the edge (https://FOREST_REGISTRY_HOST). Only the edge can reach it. Token auth: clients log in at the
@@ -531,6 +539,7 @@ services:
       REGISTRY_AUTH_TOKEN_ROOTCERTBUNDLE: /etc/forest/registry-token.crt
       # Health on the debug listener: with token auth /v2/ answers 401. Loopback only, inside the container.
       REGISTRY_HTTP_DEBUG_ADDR: 127.0.0.1:5001
+      GOMEMLIMIT: ${FOREST_REGISTRY_GOMEMLIMIT:-192MiB}
     volumes:
       - registry-data:/var/lib/registry
       - ../secrets/registry-token.crt:/etc/forest/registry-token.crt:ro
@@ -543,12 +552,12 @@ services:
       start_period: 10s
     deploy:
       resources:
-        limits: { memory: 256m }
+        limits: { memory: "${FOREST_REGISTRY_MEMORY:-256m}" }
 
   # --- observability profile (configs from ../observability; VictoriaMetrics backend) ------------------
   gateway:
     <<: [*caps, *hardened]
-    image: caddy:2.11.4-alpine
+    image: caddy:2.11.9-alpine
     read_only: true
     tmpfs: [/data, /config]
     # Stock Caddy carries the file capability cap_net_bind_service: without it in the bounding set the exec fails.
@@ -560,6 +569,7 @@ services:
       - ../observability/gateway/Caddyfile:/etc/caddy/Caddyfile:ro
     environment:
       FOREST_OTLP_TOKEN: ${FOREST_OTLP_TOKEN:-}
+      GOMEMLIMIT: ${FOREST_GATEWAY_GOMEMLIMIT:-48MiB}
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:4318/ready/logs && wget -q -O /dev/null http://127.0.0.1:4318/ready/traces && wget -q -O /dev/null http://127.0.0.1:4318/ready/metrics"]
       interval: 10s
@@ -569,28 +579,30 @@ services:
     networks: [observability]
     deploy:
       resources:
-        limits: { memory: 64m }
+        limits: { memory: "${FOREST_GATEWAY_MEMORY:-64m}" }
 
   loki:
     <<: [*caps, *hardened]
-    image: grafana/loki:3.7.8
+    image: grafana/loki:3.7.11
     profiles: [observability]
     restart: unless-stopped
     logging: *logging
     command: ["-config.file=/etc/loki/loki.yaml", "-config.expand-env=true"]
     environment:
       FOREST_LOGS_RETENTION: ${FOREST_LOGS_RETENTION:-360h}
+      FOREST_LOKI_EMBEDDED_CACHE_MAX_SIZE_MB: ${FOREST_LOKI_EMBEDDED_CACHE_MAX_SIZE_MB:-64}
+      GOMEMLIMIT: ${FOREST_LOKI_GOMEMLIMIT:-300MiB}
     volumes:
       - ../observability/loki/loki.yaml:/etc/loki/loki.yaml:ro
       - loki-data:/loki
     networks: [observability]
     deploy:
       resources:
-        limits: { memory: 384m }
+        limits: { memory: "${FOREST_LOKI_MEMORY:-384m}" }
 
   tempo:
     <<: [*caps, *hardened]
-    image: grafana/tempo:2.10.8
+    image: grafana/tempo:2.10.11
     profiles: [observability]
     restart: unless-stopped
     logging: *logging
@@ -600,17 +612,18 @@ services:
     command: ["-config.file=/etc/tempo/tempo.yaml", "-config.expand-env=true"]
     environment:
       FOREST_TRACES_RETENTION: ${FOREST_TRACES_RETENTION:-360h}
+      GOMEMLIMIT: ${FOREST_TEMPO_GOMEMLIMIT:-300MiB}
     volumes:
       - ../observability/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
       - tempo-data:/var/tempo
     networks: [observability]
     deploy:
       resources:
-        limits: { memory: 384m }
+        limits: { memory: "${FOREST_TEMPO_MEMORY:-384m}" }
 
   victoriametrics:
     <<: [*caps, *hardened]
-    image: victoriametrics/victoria-metrics:v1.152.0
+    image: victoriametrics/victoria-metrics:v1.158.0
     profiles: [observability]
     restart: unless-stopped
     logging: *logging
@@ -622,6 +635,8 @@ services:
       - -memory.allowedPercent=60
       - -search.latencyOffset=5s
       - -loggerLevel=WARN
+    environment:
+      GOMEMLIMIT: ${FOREST_VICTORIAMETRICS_GOMEMLIMIT:-300MiB}
     volumes:
       - vm-data:/storage
     healthcheck:
@@ -632,11 +647,11 @@ services:
     networks: [observability]
     deploy:
       resources:
-        limits: { memory: 384m }
+        limits: { memory: "${FOREST_VICTORIAMETRICS_MEMORY:-384m}" }
 
   grafana:
     <<: [*caps, *hardened]
-    image: grafana/grafana:13.2.2
+    image: grafana/grafana:13.2.8
     profiles: [observability]
     restart: unless-stopped
     logging: *logging
@@ -654,6 +669,7 @@ services:
       # access); Forest's dashboards and alert rules do not use them. FOREST_GRAFANA_PREINSTALL_DISABLED=false
       # restores the stock behaviour. Plugins already in the grafana-data volume keep loading.
       GF_PLUGINS_PREINSTALL_DISABLED: ${FOREST_GRAFANA_PREINSTALL_DISABLED:-true}
+      GOMEMLIMIT: ${FOREST_GRAFANA_GOMEMLIMIT:-400MiB}
       FOREST_METRICS_QUERY_URL: http://gateway:9090/prometheus
       FOREST_METRICS_PROMETHEUS_TYPE: Prometheus
     volumes:
@@ -672,7 +688,7 @@ services:
     networks: [observability]
     deploy:
       resources:
-        limits: { memory: 512m }
+        limits: { memory: "${FOREST_GRAFANA_MEMORY:-512m}" }
 
 volumes:
   pg-data:

@@ -70,7 +70,7 @@ query_range:
     cache:
       embedded_cache:
         enabled: true
-        max_size_mb: 64
+        max_size_mb: ${FOREST_LOKI_EMBEDDED_CACHE_MAX_SIZE_MB:-64}
 
 frontend:
   max_outstanding_per_tenant: 512

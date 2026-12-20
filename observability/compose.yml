@@ -21,7 +21,7 @@ x-logging: &logging
 
 services:
   gateway:
-    image: caddy:2.11.4-alpine
+    image: caddy:2.11.9-alpine
     restart: unless-stopped
     logging: *logging
     volumes:
@@ -30,6 +30,7 @@ services:
       # /v1/* needs "Authorization: Bearer $FOREST_OTLP_TOKEN"; no token = 401, unless FOREST_OTLP_ALLOW_ANONYMOUS=1.
       FOREST_OTLP_TOKEN: ${FOREST_OTLP_TOKEN:-}
       FOREST_OTLP_ALLOW_ANONYMOUS: ${FOREST_OTLP_ALLOW_ANONYMOUS:-0}
+      GOMEMLIMIT: ${FOREST_GATEWAY_GOMEMLIMIT:-48MiB}
     ports:
       # Loopback by default; FOREST_OTLP_BIND=0.0.0.0 to take OTLP from other hosts.
       - "${FOREST_OTLP_BIND:-127.0.0.1}:${FOREST_OTLP_PORT:-4318}:4318"
@@ -44,16 +45,18 @@ services:
       start_period: 30s
     deploy:
       resources:
-        limits: { memory: 64m }
+        limits: { memory: "${FOREST_GATEWAY_MEMORY:-64m}" }
     networks: [observability]
 
   loki:
-    image: grafana/loki:3.7.8
+    image: grafana/loki:3.7.11
     restart: unless-stopped
     logging: *logging
     command: ["-config.file=/etc/loki/loki.yaml", "-config.expand-env=true"]
     environment:
       FOREST_LOGS_RETENTION: ${FOREST_LOGS_RETENTION:-360h}
+      FOREST_LOKI_EMBEDDED_CACHE_MAX_SIZE_MB: ${FOREST_LOKI_EMBEDDED_CACHE_MAX_SIZE_MB:-64}
+      GOMEMLIMIT: ${FOREST_LOKI_GOMEMLIMIT:-400MiB}
     volumes:
       - ./loki/loki.yaml:/etc/loki/loki.yaml:ro
       - loki-data:/loki
@@ -62,12 +65,12 @@ services:
     # distroless image: readiness is probed by the gateway healthcheck
     deploy:
       resources:
-        limits: { memory: 512m }
+        limits: { memory: "${FOREST_LOKI_MEMORY:-512m}" }
     networks: [observability]
 
   # Hands Tempo's volume to the image's uid 10001 (older stacks ran Tempo as root), then exits.
   tempo-init:
-    image: caddy:2.11.4-alpine   # already pulled for the gateway; only its shell is used
+    image: caddy:2.11.9-alpine   # already pulled for the gateway; only its shell is used
     user: "0"
     network_mode: none
     cap_drop: [ALL]
@@ -78,7 +81,7 @@ services:
       - tempo-data:/tempo
 
   tempo:
-    image: grafana/tempo:2.10.8
+    image: grafana/tempo:2.10.11
     restart: unless-stopped
     logging: *logging
     depends_on:
@@ -86,6 +89,7 @@ services:
     command: ["-config.file=/etc/tempo/tempo.yaml", "-config.expand-env=true"]
     environment:
       FOREST_TRACES_RETENTION: ${FOREST_TRACES_RETENTION:-360h}
+      GOMEMLIMIT: ${FOREST_TEMPO_GOMEMLIMIT:-400MiB}
     volumes:
       - ./tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
       - tempo-data:/var/tempo
@@ -94,11 +98,11 @@ services:
     # distroless image: readiness is probed by the gateway healthcheck
     deploy:
       resources:
-        limits: { memory: 512m }
+        limits: { memory: "${FOREST_TEMPO_MEMORY:-512m}" }
     networks: [observability]
 
   victoriametrics:
-    image: victoriametrics/victoria-metrics:v1.152.0
+    image: victoriametrics/victoria-metrics:v1.158.0
     profiles: [victoriametrics]
     restart: unless-stopped
     logging: *logging
@@ -111,6 +115,8 @@ services:
       - -memory.allowedPercent=60
       - -search.latencyOffset=5s
       - -loggerLevel=WARN
+    environment:
+      GOMEMLIMIT: ${FOREST_VICTORIAMETRICS_GOMEMLIMIT:-400MiB}
     volumes:
       - vm-data:/storage
     healthcheck:
@@ -120,7 +126,7 @@ services:
       retries: 12
     deploy:
       resources:
-        limits: { memory: 512m }
+        limits: { memory: "${FOREST_VICTORIAMETRICS_MEMORY:-512m}" }
     networks: [observability]
 
   mimir:
@@ -132,17 +138,18 @@ services:
     command: ["-config.file=/etc/mimir/mimir.yaml", "-config.expand-env=true"]
     environment:
       FOREST_METRICS_RETENTION: ${FOREST_METRICS_RETENTION:-30d}
+      GOMEMLIMIT: ${FOREST_MIMIR_GOMEMLIMIT:-800MiB}
     volumes:
       - ./mimir/mimir.yaml:/etc/mimir/mimir.yaml:ro
       - mimir-data:/data
     # distroless image: readiness is probed by the gateway healthcheck
     deploy:
       resources:
-        limits: { memory: 1024m }
+        limits: { memory: "${FOREST_MIMIR_MEMORY:-1024m}" }
     networks: [observability]
 
   grafana:
-    image: grafana/grafana:13.2.2
+    image: grafana/grafana:13.2.8
     restart: unless-stopped
     logging: *logging
     environment:
@@ -159,6 +166,7 @@ services:
       # http://mimir:9009/prometheus (see README).
       FOREST_METRICS_QUERY_URL: ${FOREST_METRICS_QUERY_URL:-http://gateway:9090/prometheus}
       FOREST_METRICS_PROMETHEUS_TYPE: ${FOREST_METRICS_PROMETHEUS_TYPE:-Prometheus}
+      GOMEMLIMIT: ${FOREST_GRAFANA_GOMEMLIMIT:-600MiB}
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards/forest:ro
@@ -176,7 +184,7 @@ services:
       tempo: { condition: service_started }
     deploy:
       resources:
-        limits: { memory: 768m }  # Grafana 13 idles at ~300-400 MB
+        limits: { memory: "${FOREST_GRAFANA_MEMORY:-768m}" }  # Grafana 13 idles at ~300-400 MB
     networks: [observability]
 
 volumes:

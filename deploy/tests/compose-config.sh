@@ -14,9 +14,10 @@ if ! docker compose version >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; 
 work="$(mktemp -d "${TMPDIR:-/tmp}/compose-config.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
-render() { # render EXTRA_ENV_LINE -> $work/out.json
+render() { # render EXTRA_ENV_LINE [PROFILES] -> $work/out.json
+  local profiles="${2-observability}"
   printf 'FOREST_IMAGE_PREFIX=ghcr.io/x\nFOREST_VERSION=v0.23.0\nAPP_KEY=k\nFOREST_URL=https://p.test\nDB_PASSWORD=d\nREDIS_PASSWORD=r\nREVERB_APP_ID=a\nREVERB_APP_KEY=b\nREVERB_APP_SECRET=c\nFOREST_AGENT_API_URL=https://agents.p.test/agent/v1\nFOREST_AGENT_API_HOST=agents.p.test\nFOREST_BUILDER_TOKEN=t\nFOREST_DOMAIN=p.test\nFOREST_EDGE_SUBNET=10.213.77.0/24\n%s\n' "$1" > "$work/env"
-  COMPOSE_PROFILES=observability docker compose -p forest --env-file "$work/env" -f "$here/../compose.yml" config --format json > "$work/out.json"
+  COMPOSE_PROFILES="$profiles" docker compose -p forest --env-file "$work/env" -f "$here/../compose.yml" config --format json > "$work/out.json"
 }
 q() { jq -r "$1" "$work/out.json"; }
 
@@ -80,3 +81,101 @@ q '.services.registry.healthcheck.test | join(" ")' | grep -q '/v2/' && fail "re
 q '.services.registry.healthcheck.test | join(" ")' | grep -q "127.0.0.1:5001/debug/health" || fail "registry health check: $(q '.services.registry.healthcheck.test | join(" ")')"
 [ "$(q '.services.registry.environment.REGISTRY_HTTP_DEBUG_ADDR')" = 127.0.0.1:5001 ] || fail "registry debug listener not on loopback"
 pass "the registry health check uses the loopback debug listener, not /v2/"
+
+# --- image pins, default resource limits and service tuning ------------------------------------------------
+render ''
+for want in "postgres postgres:17.12" "host-init postgres:17.12" "valkey valkey/valkey:9.1.5-alpine" \
+  "gateway caddy:2.11.9-alpine" "loki grafana/loki:3.7.11" "tempo grafana/tempo:2.10.11" \
+  "victoriametrics victoriametrics/victoria-metrics:v1.158.0" "grafana grafana/grafana:13.2.8" \
+  "registry registry:2.8.3"; do
+  svc="${want%% *}"; image="${want#* }"
+  [ "$(q ".services[\"$svc\"].image")" = "$image" ] || fail "$svc image: $(q ".services[\"$svc\"].image") (want $image)"
+done
+pass "service image tags match the approved patch versions"
+
+expect_mem() { # expect_mem SERVICE MB
+  local got; got="$(q ".services[\"$1\"].deploy.resources.limits.memory")"
+  [ "$got" = "$(( $2 * 1024 * 1024 ))" ] || fail "$1 memory limit: $got (want $2 MB)"
+}
+for pair in postgres:512 valkey:192 host-init:16 control-plane:512 agent-api:512 horizon:512 reverb:192 \
+  relay:64 scheduler:256 edge:128 builder:1536 registry:256 gateway:64 loki:384 tempo:384 victoriametrics:384 grafana:512; do
+  expect_mem "${pair%%:*}" "${pair#*:}"
+done
+[ "$(q '.services.postgres.shm_size')" = "$((256 * 1024 * 1024))" ] || fail "postgres default shm_size: $(q '.services.postgres.shm_size')"
+pass "every service has a parameterized memory limit with the standard-host defaults"
+
+for knob in shared_buffers=128MB effective_cache_size=1GB work_mem=4MB maintenance_work_mem=64MB \
+  max_connections=80 wal_compression=on max_wal_size=1GB checkpoint_completion_target=0.9 \
+  random_page_cost=1.1 effective_io_concurrency=200 log_min_duration_statement=2000; do
+  jq -e --arg k "$knob" '.services.postgres.command | index($k) != null' "$work/out.json" >/dev/null \
+    || fail "postgres default missing $knob"
+done
+pg_cmd="$(q '.services.postgres.command | join(" ")')"
+printf '%s\n' "$pg_cmd" | grep -Eq '(^| )(synchronous_commit|fsync|full_page_writes)=(off|false|0)' \
+  && fail "postgres durability setting disabled by default"
+val_cmd="$(q '.services.valkey.command[2]')"
+for piece in '--appendonly yes' '--appendfsync everysec' '--maxmemory 128mb' '--maxmemory-policy noeviction'; do
+  [[ "$val_cmd" == *"$piece"* ]] || fail "valkey default missing $piece"
+done
+pass "PostgreSQL tuning defaults are parameterized with durability intact; Valkey defaults keep AOF and noeviction"
+
+for pair in relay:48MiB edge:96MiB registry:192MiB gateway:48MiB loki:300MiB tempo:300MiB \
+  victoriametrics:300MiB grafana:400MiB; do
+  svc="${pair%%:*}"; want="${pair#*:}"
+  [ "$(q ".services[\"$svc\"].environment.GOMEMLIMIT")" = "$want" ] \
+    || fail "$svc GOMEMLIMIT: $(q ".services[\"$svc\"].environment.GOMEMLIMIT") (want $want)"
+done
+[ "$(q '.services.loki.environment.FOREST_LOKI_EMBEDDED_CACHE_MAX_SIZE_MB')" = 64 ] \
+  || fail "loki cache default: $(q '.services.loki.environment.FOREST_LOKI_EMBEDDED_CACHE_MAX_SIZE_MB')"
+pass "Go services get headroom GOMEMLIMIT defaults and Loki's cache size is parameterized"
+
+render '' ''
+[ "$(q '.services | has("gateway")')" = false ] && [ "$(q '.services | has("loki")')" = false ] \
+  && [ "$(q '.services | has("postgres")')" = true ] \
+  || fail "default profile service selection"
+pass "the default profile renders the core stack without observability services"
+
+# --- explicit overrides -----------------------------------------------------------------------------------
+render $'FOREST_HOST_INIT_MEMORY=32m\nFOREST_POSTGRES_MEMORY=2560m\nFOREST_POSTGRES_SHM_SIZE=1536m\nFOREST_POSTGRES_SHARED_BUFFERS=1GB\nFOREST_POSTGRES_EFFECTIVE_CACHE_SIZE=6GB\nFOREST_POSTGRES_WORK_MEM=16MB\nFOREST_POSTGRES_MAINTENANCE_WORK_MEM=256MB\nFOREST_POSTGRES_MAX_CONNECTIONS=120\nFOREST_POSTGRES_WAL_COMPRESSION=lz4\nFOREST_POSTGRES_MAX_WAL_SIZE=4GB\nFOREST_POSTGRES_CHECKPOINT_COMPLETION_TARGET=0.8\nFOREST_POSTGRES_RANDOM_PAGE_COST=1.5\nFOREST_POSTGRES_EFFECTIVE_IO_CONCURRENCY=64\nFOREST_POSTGRES_LOG_MIN_DURATION_STATEMENT=500\nFOREST_VALKEY_MEMORY=512m\nFOREST_VALKEY_MAXMEMORY=384mb\nFOREST_VALKEY_MAXMEMORY_POLICY=allkeys-lru\nFOREST_VALKEY_APPENDFSYNC=always\nFOREST_VALKEY_APPENDONLY=no\nFOREST_CONTROL_PLANE_MEMORY=1g\nFOREST_AGENT_API_MEMORY=768m\nFOREST_HORIZON_MEMORY=1536m\nFOREST_REVERB_MEMORY=384m\nFOREST_RELAY_MEMORY=128m\nFOREST_RELAY_GOMEMLIMIT=96MiB\nFOREST_SCHEDULER_MEMORY=384m\nFOREST_EDGE_MEMORY=256m\nFOREST_EDGE_GOMEMLIMIT=192MiB\nFOREST_BUILDER_MEMORY=3g\nFOREST_REGISTRY_MEMORY=512m\nFOREST_REGISTRY_GOMEMLIMIT=384MiB\nFOREST_GATEWAY_MEMORY=192m\nFOREST_GATEWAY_GOMEMLIMIT=128MiB\nFOREST_LOKI_MEMORY=2g\nFOREST_LOKI_GOMEMLIMIT=1600MiB\nFOREST_LOKI_EMBEDDED_CACHE_MAX_SIZE_MB=256\nFOREST_TEMPO_MEMORY=1g\nFOREST_TEMPO_GOMEMLIMIT=768MiB\nFOREST_VICTORIAMETRICS_MEMORY=1g\nFOREST_VICTORIAMETRICS_GOMEMLIMIT=768MiB\nFOREST_GRAFANA_MEMORY=1g\nFOREST_GRAFANA_GOMEMLIMIT=768MiB'
+for pair in postgres:2560 valkey:512 host-init:32 control-plane:1024 agent-api:768 horizon:1536 reverb:384 \
+  relay:128 scheduler:384 edge:256 builder:3072 registry:512 gateway:192 loki:2048 tempo:1024 \
+  victoriametrics:1024 grafana:1024; do
+  expect_mem "${pair%%:*}" "${pair#*:}"
+done
+[ "$(q '.services.postgres.shm_size')" = "$((1536 * 1024 * 1024))" ] || fail "postgres shm_size override: $(q '.services.postgres.shm_size')"
+for knob in shared_buffers=1GB effective_cache_size=6GB work_mem=16MB maintenance_work_mem=256MB \
+  max_connections=120 wal_compression=lz4 max_wal_size=4GB checkpoint_completion_target=0.8 \
+  random_page_cost=1.5 effective_io_concurrency=64 log_min_duration_statement=500; do
+  jq -e --arg k "$knob" '.services.postgres.command | index($k) != null' "$work/out.json" >/dev/null \
+    || fail "postgres override missing $knob"
+done
+val_cmd="$(q '.services.valkey.command[2]')"
+for piece in '--appendonly no' '--appendfsync always' '--maxmemory 384mb' '--maxmemory-policy allkeys-lru'; do
+  [[ "$val_cmd" == *"$piece"* ]] || fail "valkey override missing $piece"
+done
+q '.services.valkey.command[2]' | grep -Fq "\$\$REDISCLI_AUTH" || fail "valkey command lost the escaped password variable"
+for pair in relay:96MiB edge:192MiB registry:384MiB gateway:128MiB loki:1600MiB tempo:768MiB \
+  victoriametrics:768MiB grafana:768MiB; do
+  svc="${pair%%:*}"; want="${pair#*:}"
+  [ "$(q ".services[\"$svc\"].environment.GOMEMLIMIT")" = "$want" ] \
+    || fail "$svc GOMEMLIMIT override: $(q ".services[\"$svc\"].environment.GOMEMLIMIT") (want $want)"
+done
+[ "$(q '.services.loki.environment.FOREST_LOKI_EMBEDDED_CACHE_MAX_SIZE_MB')" = 256 ] \
+  || fail "loki cache override: $(q '.services.loki.environment.FOREST_LOKI_EMBEDDED_CACHE_MAX_SIZE_MB')"
+pass "memory, shm, database tuning, GOMEMLIMIT and Loki cache overrides render through Compose"
+
+# --- optional public health check credentials, scoped to horizon only -------------------------------------
+render $'FOREST_HEALTH_ACCESS_HOST=health.example.test\nFOREST_HEALTH_ACCESS_CLIENT_ID=client-id-value\nFOREST_HEALTH_ACCESS_CLIENT_SECRET=client-secret-value'
+[ "$(q '.services.horizon.environment.FOREST_HEALTH_ACCESS_HOST')" = health.example.test ] \
+  && [ "$(q '.services.horizon.environment.FOREST_HEALTH_ACCESS_CLIENT_ID')" = client-id-value ] \
+  && [ "$(q '.services.horizon.environment.FOREST_HEALTH_ACCESS_CLIENT_SECRET')" = client-secret-value ] \
+  || fail "horizon did not receive the health access variables"
+[ "$(q '.services.horizon.environment.FOREST_AGENT_API_THREADS')" = 128 ] \
+  || fail "horizon no longer inherits the complete control-plane environment"
+for var in FOREST_HEALTH_ACCESS_HOST FOREST_HEALTH_ACCESS_CLIENT_ID FOREST_HEALTH_ACCESS_CLIENT_SECRET; do
+  leaked="$(jq -r --arg v "$var" '[.services | to_entries[] | select(.key != "horizon") | select((.value.environment // {}) | has($v))] | length' "$work/out.json")"
+  [ "$leaked" = 0 ] || fail "$var leaked into $leaked non-horizon services"
+done
+leaked="$(jq -r '[.services | to_entries[] | select(.key != "horizon") | ((.value.environment // {}) | to_entries[] | select(.value == "client-secret-value") | .key)] | length' "$work/out.json")"
+[ "$leaked" = 0 ] || fail "the health access secret leaked into another service"
+pass "only horizon receives the optional public health check credentials; no other service gets them"

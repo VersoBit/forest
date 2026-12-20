@@ -62,6 +62,46 @@ Grafana at ~470 MB against its 512 MB limit. The stack therefore skips that step
 (`FOREST_GRAFANA_PREINSTALL_DISABLED=false` in `.env` restores it). On a 2-vCPU / 4 GB host the core stack
 leaves more than 3 GB free. With `--observability`, plan for 8 GB so builds have room.
 
+**Resource limits and tuning** (set in `/opt/forest/.env`, then `forest-ctl up`). Every service's memory cap is a
+`FOREST_<SERVICE>_MEMORY` variable (`HOST_INIT`, `POSTGRES`, `VALKEY`, `CONTROL_PLANE`, `AGENT_API`, `HORIZON`,
+`REVERB`, `RELAY`, `SCHEDULER`, `EDGE`, `BUILDER`, `REGISTRY`, `GATEWAY`, `LOKI`, `TEMPO`, `VICTORIAMETRICS`,
+`GRAFANA`), defaulting to the caps in the table above. The Go services also get a memory headroom hint:
+`FOREST_RELAY_GOMEMLIMIT` (48MiB), `FOREST_EDGE_GOMEMLIMIT` (96MiB), `FOREST_REGISTRY_GOMEMLIMIT` (192MiB),
+`FOREST_GATEWAY_GOMEMLIMIT` (48MiB), `FOREST_LOKI_GOMEMLIMIT` (300MiB), `FOREST_TEMPO_GOMEMLIMIT` (300MiB),
+`FOREST_VICTORIAMETRICS_GOMEMLIMIT` (300MiB) and `FOREST_GRAFANA_GOMEMLIMIT` (400MiB). PostgreSQL additionally
+reads `FOREST_POSTGRES_SHM_SIZE` (256m), `FOREST_POSTGRES_SHARED_BUFFERS` (128MB), `FOREST_POSTGRES_EFFECTIVE_CACHE_SIZE`
+(1GB), `FOREST_POSTGRES_WORK_MEM` (4MB), `FOREST_POSTGRES_MAINTENANCE_WORK_MEM` (64MB), `FOREST_POSTGRES_MAX_CONNECTIONS`
+(80), `FOREST_POSTGRES_WAL_COMPRESSION` (on), `FOREST_POSTGRES_MAX_WAL_SIZE` (1GB),
+`FOREST_POSTGRES_CHECKPOINT_COMPLETION_TARGET` (0.9), `FOREST_POSTGRES_RANDOM_PAGE_COST` (1.1),
+`FOREST_POSTGRES_EFFECTIVE_IO_CONCURRENCY` (200) and `FOREST_POSTGRES_LOG_MIN_DURATION_STATEMENT` (2000 ms).
+Durability stays on: `synchronous_commit`, `fsync` and `full_page_writes` are never disabled. Valkey reads
+`FOREST_VALKEY_MAXMEMORY` (128mb), `FOREST_VALKEY_MAXMEMORY_POLICY` (noeviction), `FOREST_VALKEY_APPENDONLY` (yes)
+and `FOREST_VALKEY_APPENDFSYNC` (everysec); Loki's embedded results cache reads
+`FOREST_LOKI_EMBEDDED_CACHE_MAX_SIZE_MB` (64).
+
+A larger host (for example 16 GB RAM and 8 vCPUs) can start from these neutral example values in `.env`:
+
+```sh
+FOREST_POSTGRES_MEMORY=2560m
+FOREST_POSTGRES_SHM_SIZE=1g
+FOREST_POSTGRES_SHARED_BUFFERS=640MB
+FOREST_POSTGRES_EFFECTIVE_CACHE_SIZE=4GB
+FOREST_POSTGRES_WORK_MEM=16MB
+FOREST_POSTGRES_MAINTENANCE_WORK_MEM=256MB
+FOREST_VALKEY_MEMORY=512m
+FOREST_VALKEY_MAXMEMORY=384mb
+FOREST_CONTROL_PLANE_MEMORY=1g FOREST_AGENT_API_MEMORY=768m FOREST_HORIZON_MEMORY=1g
+FOREST_REVERB_MEMORY=256m FOREST_SCHEDULER_MEMORY=384m
+FOREST_RELAY_MEMORY=128m FOREST_RELAY_GOMEMLIMIT=96MiB
+FOREST_EDGE_MEMORY=192m FOREST_EDGE_GOMEMLIMIT=128MiB
+FOREST_BUILDER_MEMORY=2g FOREST_REGISTRY_MEMORY=512m FOREST_REGISTRY_GOMEMLIMIT=384MiB
+FOREST_GATEWAY_MEMORY=192m FOREST_GATEWAY_GOMEMLIMIT=128MiB
+FOREST_LOKI_MEMORY=1g FOREST_LOKI_GOMEMLIMIT=768MiB FOREST_LOKI_EMBEDDED_CACHE_MAX_SIZE_MB=128
+FOREST_TEMPO_MEMORY=768m FOREST_TEMPO_GOMEMLIMIT=600MiB
+FOREST_VICTORIAMETRICS_MEMORY=768m FOREST_VICTORIAMETRICS_GOMEMLIMIT=600MiB
+FOREST_GRAFANA_MEMORY=1g FOREST_GRAFANA_GOMEMLIMIT=800MiB
+```
+
 ## 2. DNS
 
 Create these records before you install (replace the IP with your server's public address):
@@ -302,6 +342,22 @@ an HTTPS mirror with the same path layout. Set these in `/opt/forest/custom.env`
 
 Unset (the default) means the upstream URLs. The mirror applies to servers provisioned (or runtimes
 installed) after the change.
+
+### Public health check credentials (optional)
+
+When deployments are health-checked through a public origin-pull edge that requires Cloudflare Access service-token
+headers, set the exact site hostname and a service token in `/opt/forest/.env` (mode 600; not `custom.env`, because
+Compose interpolates these variables from `.env`), then run `forest-ctl up`:
+
+```sh
+FOREST_HEALTH_ACCESS_HOST=app.example.com
+FOREST_HEALTH_ACCESS_CLIENT_ID=<service-token-client-id>
+FOREST_HEALTH_ACCESS_CLIENT_SECRET=<service-token-client-secret>
+```
+
+Only `horizon` receives these three variables; the other control-plane services and the edge do not. Leaving
+`FOREST_HEALTH_ACCESS_HOST` empty disables the public-edge probe path. See [Deployments](API.md#deployments) for the
+deployment health check and [Cloudflare](CLOUDFLARE.md) for edge protection.
 
 ### Extra sites on the control-plane host (optional)
 
