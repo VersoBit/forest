@@ -76,7 +76,8 @@
     "@opentelemetry/sdk-logs": "^0.222.0",
     "@opentelemetry/sdk-metrics": "^2.11.0",
     "@opentelemetry/sdk-node": "^0.222.0",
-    "@opentelemetry/sdk-trace-base": "^2.11.0"
+    "@opentelemetry/sdk-trace-base": "^2.11.0",
+    "import-in-the-middle": "^3.5.1"
   },
   "devDependencies": {
     "@types/bun": "^1.4.2",
