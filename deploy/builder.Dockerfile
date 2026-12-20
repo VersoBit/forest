@@ -8,7 +8,7 @@
 # Build context: the REPOSITORY ROOT. Proven in sim/builder. Docker-mode builds need a `builder`
 # server (this container has no Docker daemon/BuildKit).
 
-ARG GO_IMAGE=golang:1.27-trixie
+ARG GO_IMAGE=golang:1.27.5-trixie
 
 FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS binary
 ARG FOREST_VERSION=dev
@@ -23,20 +23,26 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 
 FROM php:8.4-cli-trixie
 ARG FOREST_VERSION=dev
-ARG NODE_VERSION=22.20.0
+ARG NODE_VERSION=22.24.0
+ARG NODE_SHA256_X64=d97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2
+ARG NODE_SHA256_ARM64=2c80687029b236cb3db838be270e061391b6cee0bf32ac9aa303a3f15c405152
 LABEL org.opencontainers.image.title="forest-builder" \
       org.opencontainers.image.description="Forest shared build worker (forest-builder serve) with PHP/Composer/Node/Bun toolchains" \
       org.opencontainers.image.version="${FOREST_VERSION}"
-COPY --from=composer:2.10.3 /usr/bin/composer /usr/local/bin/composer
-COPY --from=oven/bun:1.4.2 /usr/local/bin/bun /usr/local/bin/bun
-ADD --chmod=0755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/
+COPY --from=composer:2.11.4 /usr/bin/composer /usr/local/bin/composer
+COPY --from=oven/bun:1.5.0 /usr/local/bin/bun /usr/local/bin/bun
+ADD --checksum=sha256:2f9a863fcf606b8180893334724f6bd5cb1581fbbe168d433432334d250b3161 --chmod=0755 https://github.com/mlocati/docker-php-extension-installer/releases/download/2.13.4/install-php-extensions /usr/local/bin/
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git unzip ca-certificates curl xz-utils openssh-client \
  && install-php-extensions intl zip bcmath pcntl gd exif \
- && curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-$(dpkg --print-architecture | sed 's/amd64/x64/').tar.xz" \
-    | tar -xJ -C /usr/local --strip-components=1 \
+ && node_arch="$(dpkg --print-architecture | sed 's/amd64/x64/')" \
+ && case "$node_arch" in x64) node_sha="$NODE_SHA256_X64" ;; arm64) node_sha="$NODE_SHA256_ARM64" ;; *) echo "unsupported architecture" >&2; exit 1 ;; esac \
+ && curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.xz" -o /tmp/node.tar.xz \
+ && echo "${node_sha}  /tmp/node.tar.xz" | sha256sum -c - \
+ && tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 \
+ && npm install -g --no-audit --no-fund corepack@0.37.0 \
  && corepack enable pnpm yarn \
- && rm -rf /var/lib/apt/lists/* /tmp/*
+ && rm -rf /var/lib/apt/lists/* /tmp/* /root/.npm
 COPY --from=binary /forest-builder /usr/local/bin/forest-builder
 COPY --chmod=0755 deploy/builder/entrypoint.sh /usr/local/bin/forest-builder-entrypoint
 # pnpm/yarn are corepack shims: the version comes from the project's packageManager field.

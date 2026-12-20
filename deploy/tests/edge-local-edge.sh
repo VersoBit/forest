@@ -82,7 +82,7 @@ http://plain.test {
 	respond "plain {remote_host}"
 }
 CONF
-docker run -d --name "$p-back" --network "$net" -e FRONT_IP="$front" -v "$work/back.caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.11.4-alpine >/dev/null
+docker run -d --name "$p-back" --network "$net" -e FRONT_IP="$front" -v "$work/back.caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.11.9-alpine >/dev/null
 sleep 3
 
 keep="$(docker exec "$p-front" cat /etc/caddy/global/local-edge.caddyfile)"

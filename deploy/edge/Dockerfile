@@ -1,10 +1,10 @@
 # Forest edge: Caddy terminating TLS for the panel (Let's Encrypt, or Caddy's internal CA with
 # FOREST_TLS=internal), serving the agent mTLS API with the Fleet-issued certificate, proxying Reverb
 # websockets, and (optionally) Grafana and the OTLP ingress. Build context: deploy/edge.
-FROM caddy:2.11.4-builder-alpine AS build
-RUN xcaddy build v2.11.4 --with github.com/mholt/caddy-l4@v0.1.2 --with github.com/mholt/caddy-ratelimit@v0.1.0
+FROM caddy:2.11.9-builder-alpine AS build
+RUN xcaddy build v2.11.9 --with github.com/mholt/caddy-l4@v0.1.3 --with github.com/mholt/caddy-ratelimit@v0.1.0
 
-FROM caddy:2.11.4-alpine
+FROM caddy:2.11.9-alpine
 ARG FOREST_VERSION=dev
 LABEL org.opencontainers.image.title="forest-edge" \
       org.opencontainers.image.description="Forest edge (Caddy): ACME TLS, agent mTLS, Reverb websocket proxy" \
