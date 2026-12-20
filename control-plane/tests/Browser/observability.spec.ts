@@ -23,7 +23,7 @@ for (const theme of ['dark', 'light'] as const) {
         page.on('pageerror', (error) => errors.push(error.message));
 
         await page.goto('/projects', { waitUntil: 'networkidle' });
-        await page.locator('a[href$="/production"]').first().click();
+        await page.getByRole('link', { name: 'Default', exact: true }).click();
         await page.waitForURL(/\/projects\/[0-9a-z]{26}\/production$/i);
         await page.waitForLoadState('networkidle');
         await page
