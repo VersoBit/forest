@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Sites\Contracts;
+namespace Forest\Sites\Contracts;
 
 /**
  * Framework presets: defaults for runtime, web directory, deploy script, shared paths and toggles.
@@ -40,8 +40,8 @@ enum Framework: string
     }
 
     /**
-     * The framework a falak.yaml unit declares for a new site: its `framework`, else Laravel for a PHP runtime with a
-     * `laravel` block (what `falak init` writes for a Laravel repository), else null (the runtime's default).
+     * The framework a forest.yaml unit declares for a new site: its `framework`, else Laravel for a PHP runtime with a
+     * `laravel` block (what `forest init` writes for a Laravel repository), else null (the runtime's default).
      *
      * @param  array<string, mixed>  $unit
      */

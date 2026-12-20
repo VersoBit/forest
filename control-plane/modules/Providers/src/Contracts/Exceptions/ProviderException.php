@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Providers\Contracts\Exceptions;
+namespace Forest\Providers\Contracts\Exceptions;
 
 use RuntimeException;
 use Throwable;

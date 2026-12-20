@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Edge\Application\Actions;
+namespace Forest\Edge\Application\Actions;
 
-use Falak\Edge\Application\EdgeChanges;
-use Falak\Edge\Application\Jobs\SyncCloudflareDns;
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Edge\Domain\Enums\WwwRedirect;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Edge\Application\EdgeChanges;
+use Forest\Edge\Application\Jobs\SyncCloudflareDns;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Domain\Enums\WwwRedirect;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Identity\Contracts\AuditLog;
 
 final class UpdateDomain
 {

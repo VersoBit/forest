@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Templates\Application\Inputs;
+namespace Forest\Templates\Application\Inputs;
 
-use Falak\Templates\Domain\InputType;
-use Falak\Templates\Domain\Template;
-use Falak\Templates\Domain\TemplateInput;
+use Forest\Templates\Domain\InputType;
+use Forest\Templates\Domain\Template;
+use Forest\Templates\Domain\TemplateInput;
 use Illuminate\Validation\ValidationException;
 
 /**

@@ -1,7 +1,10 @@
 package cli
 
 import (
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/hex"
@@ -21,7 +24,7 @@ func TestSelfUpdate(t *testing.T) {
 	old := releaseKey
 	releaseKey = nil
 	t.Cleanup(func() { releaseKey = old })
-	asset := fmt.Sprintf("falak-%s-%s", runtime.GOOS, runtime.GOARCH)
+	asset := fmt.Sprintf("forest-%s-%s", runtime.GOOS, runtime.GOARCH)
 	newBin := []byte("#!/bin/sh\necho v9.9.9\n")
 	sum := sha256.Sum256(newBin)
 	sums := hex.EncodeToString(sum[:]) + "  " + asset + "\n"
@@ -43,10 +46,10 @@ func TestSelfUpdate(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	exe := filepath.Join(t.TempDir(), "falak")
+	exe := filepath.Join(t.TempDir(), "forest")
 	_ = os.WriteFile(exe, []byte("old"), 0o755)
 	h := newHarness(t, nil)
-	h.env["FALAK_RELEASES_URL"] = srv.URL + "/releases"
+	h.env["FOREST_RELEASES_URL"] = srv.URL + "/releases"
 	run := func(version string, args ...string) int {
 		h.out.Reset()
 		h.err.Reset()
@@ -75,7 +78,7 @@ func TestSelfUpdate(t *testing.T) {
 	if st, _ := os.Stat(exe); st.Mode().Perm() != 0o755 {
 		t.Fatalf("mode %v", st.Mode())
 	}
-	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(exe), ".falak-update-*")); len(left) != 0 {
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(exe), ".forest-update-*")); len(left) != 0 {
 		t.Fatalf("temp files left: %v", left)
 	}
 }
@@ -83,6 +86,38 @@ func TestSelfUpdate(t *testing.T) {
 func TestReleaseSigningKeyFile(t *testing.T) {
 	if releaseKeyErr != nil {
 		t.Fatalf("release-signing.pub: %v", releaseKeyErr)
+	}
+	if strings.TrimSpace(string(releaseSigningPub)) == releaseSigningPlaceholder {
+		if releaseKey != nil {
+			t.Fatal("release-signing.pub is the unpopulated placeholder: releaseKey must be nil")
+		}
+		return
+	}
+	if releaseKey == nil {
+		t.Fatal("release-signing.pub is neither the placeholder nor a valid Ed25519 public key")
+	}
+}
+
+func TestParseReleaseKeyRejectsInvalidInputs(t *testing.T) {
+	if key, err := parseReleaseKey([]byte(releaseSigningPlaceholder + "\n")); err != nil || key != nil {
+		t.Fatalf("placeholder parse: key=%v err=%v", key, err)
+	}
+	if key, err := parseReleaseKey([]byte("not a public key\n")); err == nil || key != nil {
+		t.Fatalf("garbage accepted: key=%v err=%v", key, err)
+	}
+	if key, err := parseReleaseKey(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: []byte("not DER")})); err == nil || key != nil {
+		t.Fatalf("malformed DER accepted: key=%v err=%v", key, err)
+	}
+	ec, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.MarshalPKIXPublicKey(&ec.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if key, err := parseReleaseKey(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})); err == nil || key != nil {
+		t.Fatalf("non-Ed25519 key accepted: key=%v err=%v", key, err)
 	}
 }
 
@@ -100,7 +135,7 @@ func TestSelfUpdateSignature(t *testing.T) {
 	releaseKey = key
 	t.Cleanup(func() { releaseKey = old })
 
-	asset := fmt.Sprintf("falak-%s-%s", runtime.GOOS, runtime.GOARCH)
+	asset := fmt.Sprintf("forest-%s-%s", runtime.GOOS, runtime.GOARCH)
 	newBin := []byte("#!/bin/sh\necho v9.9.9\n")
 	sum := sha256.Sum256(newBin)
 	sums := []byte(hex.EncodeToString(sum[:]) + "  " + asset + "\n")
@@ -125,10 +160,10 @@ func TestSelfUpdateSignature(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	exe := filepath.Join(t.TempDir(), "falak")
+	exe := filepath.Join(t.TempDir(), "forest")
 	_ = os.WriteFile(exe, []byte("old"), 0o755)
 	h := newHarness(t, nil)
-	h.env["FALAK_RELEASES_URL"] = srv.URL + "/releases"
+	h.env["FOREST_RELEASES_URL"] = srv.URL + "/releases"
 	run := func(version string) int {
 		h.out.Reset()
 		h.err.Reset()

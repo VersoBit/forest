@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/system.user.create.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/system.user.create.schema.json",
   "title": "system.user.create — ensure a unix user exists (never deletes)",
   "type": "object",
   "additionalProperties": false,
@@ -46,7 +46,7 @@
         "nopasswd"
       ],
       "default": "none",
-      "description": "Writes/removes /etc/sudoers.d/falak-<name>"
+      "description": "Writes/removes /etc/sudoers.d/forest-<name>"
     },
     "isolated": {
       "type": "boolean",

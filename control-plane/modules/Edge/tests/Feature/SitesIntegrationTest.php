@@ -1,15 +1,15 @@
 <?php
 
-use Falak\Edge\Contracts\EdgeRoutes;
-use Falak\Edge\Domain\Models\ServerState;
-use Falak\Fleet\Infrastructure\ProtocolSchemas;
-use Falak\Identity\Contracts\Role;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Domain\Models\Site;
-use Falak\SourceControl\Contracts\ProviderType;
-use Falak\SourceControl\Contracts\SourceControlGateway;
-use Falak\SourceControl\Domain\Models\Connection;
+use Forest\Edge\Contracts\EdgeRoutes;
+use Forest\Edge\Domain\Models\ServerState;
+use Forest\Fleet\Infrastructure\ProtocolSchemas;
+use Forest\Identity\Contracts\Role;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Domain\Models\Site;
+use Forest\SourceControl\Contracts\ProviderType;
+use Forest\SourceControl\Contracts\SourceControlGateway;
+use Forest\SourceControl\Domain\Models\Connection;
 use Illuminate\Support\Facades\Http;
 
 /*
@@ -21,7 +21,7 @@ require_once __DIR__.'/../../../Sites/tests/Support/helpers.php';
 beforeEach(function () {
     [$this->user, $this->organization] = actingAsMember(Role::Developer);
     $this->agents = sites_fake_agents();
-    config(['sites.test_domain' => 'falak.test', 'edge.acme_email' => 'ops@example.com']);
+    config(['sites.test_domain' => 'forest.test', 'edge.acme_email' => 'ops@example.com']);
 });
 
 function integration_compile_valid(string $serverId): array
@@ -54,9 +54,9 @@ it('routes a php-fpm site on two servers and applies the edge on creation', func
 
         expect($payload['acme_email'])->toBe('ops@example.com')
             ->and($entry['kind'])->toBe('php_fpm')
-            ->and($entry['root'])->toBe('/srv/falak/sites/shop/current/public')
-            ->and($entry['php_fpm_socket'])->toBe('/run/php/falak-shop-8.4.sock')
-            ->and($entry['domains'])->toContain('www.shop.example.com')->toContain('shop.falak.test')
+            ->and($entry['root'])->toBe('/srv/forest/sites/shop/current/public')
+            ->and($entry['php_fpm_socket'])->toBe('/run/php/forest-shop-8.4.sock')
+            ->and($entry['domains'])->toContain('www.shop.example.com')->toContain('shop.forest.test')
             ->and($entry['redirect_domains'])->toBe(['shop.example.com']);
     }
 
@@ -81,7 +81,7 @@ it('re-applies after a PHP version change and not for unrelated changes', functi
 
     $apply = $this->agents->last('edge.caddy.apply');
     expect($this->agents->ofType('edge.caddy.apply'))->toHaveCount($before + 1)
-        ->and($apply['payload']['sites'][0]['php_fpm_socket'])->toBe('/run/php/falak-shop-8.3.sock');
+        ->and($apply['payload']['sites'][0]['php_fpm_socket'])->toBe('/run/php/forest-shop-8.3.sock');
 });
 
 it('proxies node sites to their port and container sites to the recorded upstream', function () {

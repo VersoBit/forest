@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Sites\Contracts\Data;
+namespace Forest\Sites\Contracts\Data;
 
-use Falak\Sites\Contracts\ComposeInspector;
+use Forest\Sites\Contracts\ComposeInspector;
 
 /**
  * What {@see ComposeInspector::parse()} found in a compose file.
@@ -14,7 +14,7 @@ final readonly class ComposeSummary
      * @param  list<string>  $volumes  top-level named volumes
      * @param  list<string>  $violations  policy violations (§1.3); allowed only with the organization's "Allow privileged compose"
      * @param  list<string>  $errors  the file cannot be used (YAML/structure errors)
-     * @param  list<string>  $warnings  usable, but Falak changes or ignores something (e.g. host ports)
+     * @param  list<string>  $warnings  usable, but Forest changes or ignores something (e.g. host ports)
      * @param  array<string, array{name: ?string, external: bool}>  $volumeDefinitions  top-level named volumes: their
      *                                                                                  explicit Docker `name:` and `external`
      */

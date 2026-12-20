@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Databases\Infrastructure;
+namespace Forest\Databases\Infrastructure;
 
-use Falak\Databases\Contracts\Data\DatabaseData;
-use Falak\Databases\Contracts\Data\DatabaseInstanceData;
-use Falak\Databases\Contracts\DatabaseDirectory;
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Contracts\Data\DatabaseData;
+use Forest\Databases\Contracts\Data\DatabaseInstanceData;
+use Forest\Databases\Contracts\DatabaseDirectory;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Domain\Models\DatabaseInstance;
 
 final class EloquentDatabaseDirectory implements DatabaseDirectory
 {

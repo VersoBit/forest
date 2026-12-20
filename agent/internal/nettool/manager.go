@@ -23,8 +23,8 @@ import (
 
 	cpty "github.com/creack/pty"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/docker"
 )
 
 // ContainerLookup is the part of the Docker API used to find a container's init process (*docker.Client).
@@ -54,7 +54,7 @@ type Options struct {
 
 	// Packet capture (net.capture, docs/plans/network/capture.md). CP reports progress and takes the upload.
 	CP CaptureControlPlane
-	// CaptureDir holds one root-only temp directory per capture (default /var/lib/falak/captures).
+	// CaptureDir holds one root-only temp directory per capture (default /var/lib/forest/captures).
 	CaptureDir string
 	// SysClassNet is /sys/class/net (WireGuard and docker0 lookups).
 	SysClassNet string

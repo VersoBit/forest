@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Servers\Contracts\Data;
+namespace Forest\Servers\Contracts\Data;
 
 final readonly class PhpSettings
 {

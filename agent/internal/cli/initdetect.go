@@ -14,10 +14,10 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/OthmanHaba/falak/agent/internal/builder"
+	"github.com/VersoBit/forest/agent/internal/builder"
 )
 
-// Versions Falak offers (control plane: Sites' php_versions / node_versions, Databases' versions; the first database
+// Versions Forest offers (control plane: Sites' php_versions / node_versions, Databases' versions; the first database
 // version of each engine is the default of a new instance). init writes only versions in these lists: a version
 // outside them doesn't build.
 var (
@@ -32,7 +32,7 @@ var (
 	}
 )
 
-// detection is what `falak init` found in a repository (also its --json report).
+// detection is what `forest init` found in a repository (also its --json report).
 type detection struct {
 	Dir         string           `json:"dir"`
 	Kind        string           `json:"kind"` // app | monorepo | compose
@@ -479,7 +479,7 @@ func detectApp(repo fsRepo, rel string, opt detectOptions, d *detection) (*detec
 			if contains(supportedPHP, v) {
 				f.set("php", v, "detected: "+src)
 			} else {
-				d.Notes = append(d.Notes, fmt.Sprintf("%s: PHP %s (%s) isn't offered; Falak uses its default", key, v, src))
+				d.Notes = append(d.Notes, fmt.Sprintf("%s: PHP %s (%s) isn't offered; Forest uses its default", key, v, src))
 			}
 		}
 		if plan.Framework == "laravel" {
@@ -511,7 +511,7 @@ func detectApp(repo fsRepo, rel string, opt detectOptions, d *detection) (*detec
 			if contains(supportedNode, plan.NodeVersion) {
 				f.set("node", plan.NodeVersion, "detected: "+src)
 			} else {
-				d.Notes = append(d.Notes, fmt.Sprintf("%s: Node %s (%s) isn't offered; Falak uses its default", key, plan.NodeVersion, src))
+				d.Notes = append(d.Notes, fmt.Sprintf("%s: Node %s (%s) isn't offered; Forest uses its default", key, plan.NodeVersion, src))
 			}
 		}
 		if plan.Runtime != "static" && plan.StartCommand == "" {
@@ -573,7 +573,7 @@ func dockerfilePort(content string) (int, string) {
 var (
 	healthRe    = regexp.MustCompile(`health:\s*['"](/[^'"]*)['"]`)
 	scheduleRe  = regexp.MustCompile(`Schedule::|\$schedule->`)
-	migrateHook = "if [ \"$FALAK_IS_LEADER\" = \"1\" ]; then\n  $FALAK_PHP artisan migrate --force\nfi\n$FALAK_PHP artisan optimize\n$FALAK_PHP artisan storage:link --force\n"
+	migrateHook = "if [ \"$FOREST_IS_LEADER\" = \"1\" ]; then\n  $FOREST_PHP artisan migrate --force\nfi\n$FOREST_PHP artisan optimize\n$FOREST_PHP artisan storage:link --force\n"
 )
 
 func laravelConventions(r fsRepo, u *detectedUnit, composer composerFile, d *detection) {
@@ -598,7 +598,7 @@ func laravelConventions(r fsRepo, u *detectedUnit, composer composerFile, d *det
 		f.set("laravel", lv, "")
 	}
 	if r.nonEmptyDir("database/migrations") {
-		f.sub("deploy", "").sub("hooks", "").set("before_activate", migrateHook, "detected: database/migrations (Falak's Laravel deploy steps, migrations on the leader)")
+		f.sub("deploy", "").sub("hooks", "").set("before_activate", migrateHook, "detected: database/migrations (Forest's Laravel deploy steps, migrations on the leader)")
 	}
 	if !lv.has("horizon") && r.nonEmptyDir("app/Jobs") {
 		conn := ""

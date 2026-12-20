@@ -1,4 +1,4 @@
-# Falak UI — Railway-style redesign (binding spec)
+# Forest UI — Railway-style redesign (binding spec)
 
 Goal: replace the stock shadcn look with a Railway-grade product. Dark-first (plus a matching light theme and
 "system"), canvas-centric, calm, fast, keyboard-friendly. Every page in every module moves into the model below.
@@ -28,46 +28,55 @@ Goal: replace the stock shadcn look with a Railway-grade product. Dark-first (pl
 Defined once in `resources/css/app.css` as CSS variables, mapped into Tailwind 4 `@theme`. **No hard-coded colors
 in components.**
 
-### Color — "Aurora teal"
-Cool blue-green-grey neutrals with a teal accent. Text pairs meet WCAG AA (≥ 4.5:1); the brand teal `#0f8b8d` is
-deepened in light mode so white button text and links pass.
+### Color — "Deep Forest"
+Green-tinted neutrals with a bright evergreen accent. Text pairs meet WCAG AA (≥ 4.5:1); the accent greens
+(`#4ade80` dark, `#166534` light) keep dark and white text readable on every surface.
 
 | Token | Dark (default) | Light | Use |
 |---|---|---|---|
-| `--bg` | `#0a0f12` | `#f5f9fa` | app background |
-| `--bg-canvas` | `#0c1215` | `#f0f6f7` | canvas (dotted grid `--grid`, 1px dots every 20px) |
-| `--grid` | `#1c272d` | `#d5e2e5` | canvas dots |
-| `--surface-1` | `#10171b` | `#ffffff` | panels, cards |
-| `--surface-2` | `#162026` | `#ecf3f4` | hover, inputs, nested (elevated) |
-| `--surface-3` | `#1d2a31` | `#e4eef0` | active, selected |
-| `--border` | `#22313a` | `#d5e2e5` | hairlines (1px) |
-| `--border-strong` | `#304450` | `#bccdd2` | focused inputs, selected cards |
-| `--text` | `#eef4f5` | `#13202a` | primary text |
-| `--text-muted` | `#9fb0b5` | `#556670` | secondary |
-| `--text-faint` | `#8597a0` | `#5b6c75` | tertiary, placeholders (AA up to `--surface-3`) |
-| decorative grey | `#66767d` | `#8a9aa2` | `--faint-soft` fills only, never text |
-| `--accent` | `#4fd1c5` | `#0b7577` | primary buttons, focus ring, links (teal) |
-| `--accent-hover` | `#76e0d6` | `#0a6668` | |
-| `--accent-soft` | `#10302f` | `#ddf0ef` | selected nav, soft badges |
-| `--accent-on-soft` | `#76e0d6` | `#0a6668` | accent text on `--accent-soft` |
-| `--text-on-accent` | `#0a0f12` | `#ffffff` | text on accent / success fills |
+| `--bg` | `#090f0b` | `#f4f9f5` | app background |
+| `--bg-canvas` | `#0b130e` | `#eef5f0` | canvas (green dotted grid `--grid`, 1px dots every 20px) |
+| `--grid` | `#1b2920` | `#d2e3d7` | canvas dots |
+| `--surface-1` | `#0f1812` | `#ffffff` | panels, cards |
+| `--surface-2` | `#152219` | `#eaf3ec` | hover, inputs, nested (elevated) |
+| `--surface-3` | `#1c2d22` | `#e1ede4` | active, selected |
+| `--border` | `#213628` | `#d2e3d7` | hairlines (1px) |
+| `--border-strong` | `#2e4a38` | `#b7cfb9` | focused inputs, selected cards |
+| `--text` | `#eef5f0` | `#112217` | primary text |
+| `--text-muted` | `#9eb2a4` | `#526658` | secondary |
+| `--text-faint` | `#84998b` | `#586d5f` | tertiary, placeholders (AA up to `--surface-3`) |
+| decorative grey-green | `#84998b` | `#586d5f` | `--faint-soft` fills only, never text |
+| `--accent` | `#4ade80` | `#166534` | primary buttons, focus ring, links (evergreen) |
+| `--accent-hover` | `#6ee79c` | `#14532d` | |
+| `--accent-soft` | `#102e1b` | `#dcfce7` | selected nav, soft badges |
+| `--accent-on-soft` | `#6ee79c` | `#14532d` | accent text on `--accent-soft` |
+| `--text-on-accent` | `#090f0b` | `#ffffff` | text on accent / success fills |
 | `--text-on-danger` | `#ffffff` | `#ffffff` | text on `--danger-fill` |
-| `--selection` | `rgba(79,209,197,.28)` | `rgba(15,139,141,.22)` | text selection, terminal selection |
-| `--success` | `#5ccb5f` | `#1f7a35` | active/healthy — a true green, clearly apart from the teal |
+| `--selection` | `rgba(74,222,128,.28)` | `rgba(22,101,52,.20)` | text selection, terminal selection |
+| `--success` | `#34d399` | `#15803d` | active/healthy fills (not small light text) |
+| `--success-soft` | `rgba(52,211,153,.14)` | `rgba(21,128,61,.12)` | |
+| `--success-text` | `#34d399` | `#166534` | small success text/tags (`text-success` → `--text-color-success`) |
 | `--warning` | `#f59e0b` | `#a85207` | building/deploying/degraded (light: darker amber, AA as text) |
 | `--danger` | `#ef4444` | `#dc2626` | failed/crashed/offline: text, dots, bars |
 | `--danger-fill` | `#dc2626` | `#dc2626` | danger buttons, badges, counters (fills with `--text-on-danger` on them) |
 | `--info` | `#60a5fa` | `#2563eb` | queued/informational — blue, so it never reads as the accent |
 
-Each status has a `-soft` translucent fill of the same hue. Key contrasts: dark accent fill with `#0a0f12` text
-10.3:1, accent link on `--surface-2` 8.9:1, on-soft 9.0:1; light accent fill with white text 5.5:1, accent link on
-`--surface-2` 4.9:1, on-soft 5.7:1. White on `--danger-fill` 4.8:1 in both themes (white on the dark theme's brighter
+Each status has a `-soft` translucent fill of the same hue. Key contrasts: dark accent fill with `#090f0b` text
+11.1:1, accent link on `--surface-2` 9.5:1, on-soft 9.5:1; light accent fill with white text 7.1:1, accent link on
+`--surface-2` 6.3:1, on-soft 8.3:1. White on `--danger-fill` 4.8:1 in both themes (white on the dark theme's brighter
 `--danger` would be 3.8:1, so fills with text use `bg-danger-fill`; `--danger` stays for red text and markers). Light
-`--warning` text 5.4:1 on white, 4.6:1 on `--surface-3`. Chart series (`--chart-1..5`): teal accent, orange, violet, blue, pink.
+`--warning` text 5.4:1 on white, 4.5:1 on `--surface-3`. Chart series (`--chart-1..5`): evergreen accent, orange,
+violet, blue, pink.
 
-Brand core: `#0a0f12` + `#0f8b8d` / `#4fd1c5` + `#eef4f5`. The mark (`FalakMark`, `public/favicon.svg`) is a sphere
-with two orbit bands, always in the accent teal next to the "Falak" wordmark in `--text`; at ≤ 20px the bands are
-thicker. Favicons: `#0b7577` (light) / `#4fd1c5` (dark); `apple-touch-icon.png` is the dark mark on `#0a0f12`.
+Success fills keep the required `--success` (`#34d399` dark / `#15803d` light); small success text, tags and badges
+use `--success-text` through `--text-color-success` (`#34d399` dark / `#166534` light), which stays AA on every surface
+and on `--success-soft` (light: 5.9:1 on `--surface-3`, 5.1:1 on `--success-soft` over `--surface-3`; dark: 7.5:1 /
+5.7:1). `--success` is not used as small text on light surfaces (it is 4.16:1 on `--surface-3`).
+
+Brand core: `#090f0b` + `#166534` / `#4ade80` + `#eef5f0`. The mark (`ForestMark`, `public/favicon.svg`) is a grove
+of three evergreen pine silhouettes — the center tree tallest, the two side trees slightly shorter — in the accent
+green next to the "Forest" wordmark in `--text`; the silhouettes stay bold and legible down to 16px. Favicons:
+`#166534` (light) / `#4ade80` (dark); `apple-touch-icon.png` is the `#4ade80` mark on `#090f0b`.
 
 ### Type
 - UI: **Inter** (variable, `@fontsource-variable/inter`), code/logs/ids: **JetBrains Mono**
@@ -78,7 +87,7 @@ thicker. Favicons: `#0b7577` (light) / `#4fd1c5` (dark); `apple-touch-icon.png` 
 ### Shape, space, motion
 - Radius: 6 (inputs, buttons), 8 (cards), 12 (panels, dialogs), full (status dots, avatars).
 - Spacing base 4px; page gutter 24px (16px on mobile).
-- Elevation: panels `0 8px 32px rgba(0,0,0,.45)` (dark) / `0 8px 24px rgba(20,16,40,.08)` (light); floating canvas
+- Elevation: panels `0 8px 32px rgba(0,0,0,.45)` (dark) / `0 8px 24px rgba(12,28,18,.08)` (light); floating canvas
   panels use `--elevation-float` (hairline ring + wide soft shadow). No other shadows.
 - Motion (tokens `--ease-spring`, `--ease-exit`, `--duration-panel`, `--duration-panel-exit`): only `transform` and
   `opacity` animate (no layout animation), everything is instant under `prefers-reduced-motion`.
@@ -110,7 +119,7 @@ thicker. Favicons: `#0b7577` (light) / `#4fd1c5` (dark); `apple-touch-icon.png` 
 ## 3. Information architecture
 
 ```
-Top bar:  [Falak ◆] [Org ▾] / [Project ▾] / [Environment ▾]      [⌘K Search]   [🔔] [Help] [Avatar ▾]
+Top bar:  [Forest] [Org ▾] / [Project ▾] / [Environment ▾]      [⌘K Search]   [🔔] [Help] [Avatar ▾]
 ```
 No permanent sidebar. Top-level destinations (also in ⌘K and the org menu):
 
@@ -149,12 +158,11 @@ links and API `url` fields keep working.
 
 ## 4. Project canvas
 
-- Full-bleed below the top bar; `@xyflow/react` with dotted background, pan (drag / space+drag), zoom
-  (⌘ scroll, `+`/`-`, *fit* button), minimap off by default. Positions persist per environment (Projects module).
-- **Backdrop** (`canvas-space.tsx`): a space image (`public/images/canvas/space.{avif,webp,jpg}`, its own faint dot
-  grid replaces the flow's dots in dark) with twinkling stars, a breathing nebula glow, floating moons and a light
-  parallax on pan / zoom (±26px, eased). Transform and opacity only, paused while the tab is hidden, static under
-  reduced motion; light mode shows a pale ink version (CSS filters) under the regular dots.
+- Full-bleed below the top bar; `@xyflow/react` with a clean green dotted-grid backdrop (`--bg-canvas` + `--grid`
+  dots), pan (drag / space+drag), zoom (⌘ scroll, `+`/`-`, *fit* button), minimap off by default. Positions persist
+  per environment (Projects module).
+- **Backdrop**: no image or celestial layers — the canvas renders the crisp dotted grid directly in both themes
+  (green dots on `--bg-canvas`; auth pages use the same `bg-dotted` utility).
 - **Service card** (fixed 240×112 so frames can be sized before measuring): icon + name (+ runtime badges), the domain
   (sites) or engine · server (databases) underneath, and the live status at the bottom (`● Online`, `● Deploying 64%`,
   coloured by tone) with the first server chip (+N). Services with persistent storage get a **volume strip** docked
@@ -234,7 +242,7 @@ status badge (`Active` for the live release, `Removed` for superseded ones, else
   new tab, `&focus=1`); columns **Time (GMT+2)** · **Data**, a 3px bar per line (blue output, amber warning, red +
   faint red row for stderr/errors), wrapped lines, sticky header, group rows per `server · phase`, settings ⚙ (wrap,
   timestamps, line numbers, copy), live tail with a floating ↓ / ↑ button.
-- **Network Logs**: HTTP request logs from the edge. Falak's edge does not ship per-request access logs to Loki yet,
+- **Network Logs**: HTTP request logs from the edge. Forest's edge does not ship per-request access logs to Loki yet,
   so the tab says so plainly (with a link to the service's Logs tab) instead of showing anything made up.
 
 ### 5.3 Variable references
@@ -252,7 +260,7 @@ users** · **Backups** (schedules, history, download, restore) · **Metrics** ·
 no Databases & users tab; Backups are RDB snapshots restored into an existing instance (instance picker).
 
 ### 5.5 Panel stack
-Panels are layers of one **PanelStack** (`components/falak/panel-stack.tsx`): base service panel → optionally another
+Panels are layers of one **PanelStack** (`components/forest/panel-stack.tsx`): base service panel → optionally another
 service stacked on it (a referenced service) → optionally a **detail layer** contributed by a module (e.g. the
 deployment panel). Depth ≥ 2 is supported; only the top layer is interactive (the ones below are `inert`, veiled and
 receded so their left edge peeks out; clicking a receded layer closes what covers it).
@@ -269,7 +277,7 @@ receded so their left edge peeks out; clicking a receded layer closes what cover
 
 ---
 
-## 6. Components (`resources/js/components/falak/`)
+## 6. Components (`resources/js/components/forest/`)
 
 Build a small, owned component set (Radix primitives underneath are fine; **no stock shadcn styling**):
 `AppShell`, `TopBar`, `OrgSwitcher`, `ProjectSwitcher`, `EnvironmentSwitcher`, `CommandPalette` (restyled,
@@ -319,10 +327,10 @@ toast on completion/failure; every form validates inline (server 422 errors mapp
 
 ## 9. Shared contracts between the UI foundation and the Projects backend (fixed; build against these)
 
-**Inertia shared prop `falak`** (added by the Projects module to every authenticated page, via a
+**Inertia shared prop `forest`** (added by the Projects module to every authenticated page, via a
 `Kernel`-level shared-props registry so app glue doesn't import modules):
 ```ts
-type FalakShared = {
+type ForestShared = {
   projects: { id: string; name: string; icon: string | null; environments: { id: string; name: string; slug: string; is_production: boolean }[] }[];
   current: { project_id: string | null; environment_id: string | null }; // from the URL or last visited
 };

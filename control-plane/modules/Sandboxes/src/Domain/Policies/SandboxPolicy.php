@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Sandboxes\Domain\Policies;
+namespace Forest\Sandboxes\Domain\Policies;
 
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Sandboxes\Domain\Models\Sandbox;
-use Falak\Sandboxes\Domain\Models\SandboxSnapshot;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Sandboxes\Domain\Models\Sandbox;
+use Forest\Sandboxes\Domain\Models\SandboxSnapshot;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Authenticatable;
 

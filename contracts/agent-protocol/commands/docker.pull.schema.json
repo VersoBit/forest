@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/docker.pull.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/docker.pull.schema.json",
   "title": "docker.pull — pull an image via the Engine API",
   "type": "object",
   "additionalProperties": false,

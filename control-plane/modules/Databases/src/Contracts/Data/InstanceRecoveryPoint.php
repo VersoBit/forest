@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Databases\Contracts\Data;
+namespace Forest\Databases\Contracts\Data;
 
 /**
  * A database container on a server and its databases' recovery points (DatabaseRecovery::instancesOn).

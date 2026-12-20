@@ -1,5 +1,5 @@
-import { Button, Callout, MetricChart, RelativeTime, Section, SkeletonRows } from '@/components/falak';
-import { Stat } from '@/components/falak/stat';
+import { Button, Callout, MetricChart, RelativeTime, Section, SkeletonRows } from '@/components/forest';
+import { Stat } from '@/components/forest/stat';
 import { useJson } from '@/hooks/use-json';
 import { errorMessage, requestJson } from '@/lib/http';
 import { type ServiceTabProps } from '@/lib/registry';

@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Previews\Http\Controllers\PreviewController;
-use Falak\Previews\Http\Controllers\PreviewDomainController;
+use Forest\Previews\Http\Controllers\PreviewController;
+use Forest\Previews\Http\Controllers\PreviewDomainController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'org'])->group(function () {

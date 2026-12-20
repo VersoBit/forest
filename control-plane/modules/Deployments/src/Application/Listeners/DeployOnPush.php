@@ -1,21 +1,21 @@
 <?php
 
-namespace Falak\Deployments\Application\Listeners;
+namespace Forest\Deployments\Application\Listeners;
 
-use Falak\Config\Contracts\ConfigSources;
-use Falak\Deployments\Application\Actions\TriggerDeployment;
-use Falak\Deployments\Contracts\Exceptions\DeploymentTriggerBusy;
-use Falak\Deployments\Domain\Enums\Trigger;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\SourceControl\Events\PushReceived;
+use Forest\Config\Contracts\ConfigSources;
+use Forest\Deployments\Application\Actions\TriggerDeployment;
+use Forest\Deployments\Contracts\Exceptions\DeploymentTriggerBusy;
+use Forest\Deployments\Domain\Enums\Trigger;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\SourceControl\Events\PushReceived;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
  * Push-to-deploy: a verified push to a site's branch deploys every site with push-to-deploy enabled. Sites of a
- * project that follows a falak.yaml are left to Config, which deploys the units the push changed.
+ * project that follows a forest.yaml are left to Config, which deploys the units the push changed.
  */
 final class DeployOnPush implements ShouldQueue
 {

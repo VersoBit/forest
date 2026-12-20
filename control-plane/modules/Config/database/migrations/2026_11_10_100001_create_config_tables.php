@@ -8,14 +8,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // A project's falak.yaml (docs/plans/CONFIG_AS_CODE.md, "Tables").
+        // A project's forest.yaml (docs/plans/CONFIG_AS_CODE.md, "Tables").
         Schema::create('config_sources', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->ulid('organization_id')->index();
             $table->ulid('project_id')->unique();
             $table->ulid('source_connection_id');
             $table->string('repository');
-            $table->string('path')->default('falak.yaml');
+            $table->string('path')->default('forest.yaml');
             $table->boolean('enabled')->default(true);
             // Until approvals land (phase 4) risky plans are refused instead of waiting.
             $table->boolean('experimental')->default(true);
@@ -80,7 +80,7 @@ return new class extends Migration
             $table->index(['project_id', 'environment_id', 'unit']);
         });
 
-        // **[decision]** Falak's one plan comment per pull request (edited on each update, never posted twice).
+        // **[decision]** Forest's one plan comment per pull request (edited on each update, never posted twice).
         Schema::create('config_pull_requests', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->ulid('organization_id')->index();

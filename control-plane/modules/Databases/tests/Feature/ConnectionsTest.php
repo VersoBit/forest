@@ -1,11 +1,11 @@
 <?php
 
-use Falak\Databases\Contracts\Data\DatabaseConsumer;
-use Falak\Databases\Contracts\DatabaseConnections;
-use Falak\Databases\Domain\Models\Grant;
-use Falak\Identity\Contracts\Role;
-use Falak\Network\Contracts\Data\PrivateNetworkMembership;
-use Falak\Network\Contracts\PrivateNetwork;
+use Forest\Databases\Contracts\Data\DatabaseConsumer;
+use Forest\Databases\Contracts\DatabaseConnections;
+use Forest\Databases\Domain\Models\Grant;
+use Forest\Identity\Contracts\Role;
+use Forest\Network\Contracts\Data\PrivateNetworkMembership;
+use Forest\Network\Contracts\PrivateNetwork;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -21,8 +21,8 @@ beforeEach(function () {
 function connections_wireguard(object $test): void
 {
     $memberships = [
-        $test->server->id => [new PrivateNetworkMembership('net1', 'mesh', 'wg-falak0', '10.90.0.1', '10.90.0.0/24', true)],
-        $test->web->id => [new PrivateNetworkMembership('net1', 'mesh', 'wg-falak0', '10.90.0.2', '10.90.0.0/24', true)],
+        $test->server->id => [new PrivateNetworkMembership('net1', 'mesh', 'wg-forest0', '10.90.0.1', '10.90.0.0/24', true)],
+        $test->web->id => [new PrivateNetworkMembership('net1', 'mesh', 'wg-forest0', '10.90.0.2', '10.90.0.0/24', true)],
     ];
 
     app()->instance(PrivateNetwork::class, new class($memberships) implements PrivateNetwork
@@ -62,11 +62,11 @@ it('gives containers of the environment the container name and the engine port',
 
     expect($variables)->toMatchArray([
         'DB_CONNECTION' => 'pgsql',
-        'DB_HOST' => "falak-db-{$instance->id}",
+        'DB_HOST' => "forest-db-{$instance->id}",
         'DB_PORT' => '5432',
         'DB_USERNAME' => 'shop',
         'DB_PASSWORD' => $user->password,
-        'DATABASE_URL' => "postgresql://shop:{$user->password}@falak-db-{$instance->id}:5432/shop",
+        'DATABASE_URL' => "postgresql://shop:{$user->password}@forest-db-{$instance->id}:5432/shop",
     ])->and(app(DatabaseConnections::class)->unreachable($database->id, $consumer))->toBeNull();
 });
 
@@ -125,10 +125,10 @@ it('exposes Redis and Valkey with the default user and REDIS_URL', function () {
 
     expect($variables)->toBe([
         'REDIS_CLIENT' => 'phpredis',
-        'REDIS_HOST' => "falak-db-{$instance->id}",
+        'REDIS_HOST' => "forest-db-{$instance->id}",
         'REDIS_PORT' => '6379',
         'REDIS_PASSWORD' => $instance->root_password,
-        'REDIS_URL' => "redis://default:{$instance->root_password}@falak-db-{$instance->id}:6379",
+        'REDIS_URL' => "redis://default:{$instance->root_password}@forest-db-{$instance->id}:6379",
     ])->and(app(DatabaseConnections::class)->keysFor('valkey'))->toBe(DatabaseConnections::REDIS_KEYS);
 });
 
@@ -138,5 +138,5 @@ it('gives Redis a rediss:// URL when the instance requires TLS (it is TLS-only t
 
     $variables = app(DatabaseConnections::class)->variables($database->id, new DatabaseConsumer('Shop', [$this->server->id], true));
 
-    expect($variables['REDIS_URL'])->toBe("rediss://default:{$instance->root_password}@falak-db-{$instance->id}:6379");
+    expect($variables['REDIS_URL'])->toBe("rediss://default:{$instance->root_password}@forest-db-{$instance->id}:6379");
 });

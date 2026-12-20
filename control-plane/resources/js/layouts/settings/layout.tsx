@@ -1,5 +1,5 @@
-import { AppShell } from '@/components/falak/app-shell';
-import { PageHeader } from '@/components/falak/section';
+import { AppShell } from '@/components/forest/app-shell';
+import { PageHeader } from '@/components/forest/section';
 import { settingsNavFor, shellContext, type SettingsNavItem } from '@/lib/registry';
 import { cn } from '@/lib/utils';
 import { type SharedData } from '@/types';

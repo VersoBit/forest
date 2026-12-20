@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Terminal\Infrastructure;
+namespace Forest\Terminal\Infrastructure;
 
-use Falak\Terminal\Domain\Models\TerminalFrame;
-use Falak\Terminal\Domain\Models\TerminalSession;
+use Forest\Terminal\Domain\Models\TerminalFrame;
+use Forest\Terminal\Domain\Models\TerminalSession;
 
 /**
  * Renders a session recording as asciicast v2 (https://docs.asciinema.org/manual/asciicast/v2/):

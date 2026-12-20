@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Projects\Contracts\Data;
+namespace Forest\Projects\Contracts\Data;
 
 /**
  * Result of resolving `${{ service.KEY }}` and `${{ secrets.NAME }}` references in a site's variables. Contains

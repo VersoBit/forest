@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Config\Http\Controllers\Api\ConfigApiController;
-use Falak\Config\Http\Controllers\Api\DriftApiController;
-use Falak\Config\Http\Controllers\ConfigController;
-use Falak\Config\Http\Controllers\UnmanagedController;
+use Forest\Config\Http\Controllers\Api\ConfigApiController;
+use Forest\Config\Http\Controllers\Api\DriftApiController;
+use Forest\Config\Http\Controllers\ConfigController;
+use Forest\Config\Http\Controllers\UnmanagedController;
 use Illuminate\Support\Facades\Route;
 
 // Mounted under /api (docs/API.md "Config as code").

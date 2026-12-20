@@ -1,5 +1,5 @@
-==> /etc/mysql/conf.d/zz-falak.cnf (-rw-r--r--)
-# Rendered by falak-db at every container start: do not edit, changes are lost.
+==> /etc/mysql/conf.d/zz-forest.cnf (-rw-r--r--)
+# Rendered by forest-db at every container start: do not edit, changes are lost.
 # Memory limit: 1024 MiB
 
 [mysqld]

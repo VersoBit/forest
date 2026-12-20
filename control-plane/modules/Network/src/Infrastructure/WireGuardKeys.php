@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Network\Infrastructure;
+namespace Forest\Network\Infrastructure;
 
 use InvalidArgumentException;
 

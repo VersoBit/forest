@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Alerting\Infrastructure\Senders;
+namespace Forest\Alerting\Infrastructure\Senders;
 
-use Falak\Alerting\Application\AlertMessage;
-use Falak\Alerting\Domain\Enums\ChannelType;
+use Forest\Alerting\Application\AlertMessage;
+use Forest\Alerting\Domain\Enums\ChannelType;
 
 /** Discord webhook. Config: {webhook_url}. Discord answers 204 No Content. */
 final class DiscordSender extends HttpSender
@@ -49,6 +49,6 @@ final class DiscordSender extends HttpSender
             'timestamp' => $message->createdAt->format(DATE_ATOM),
         ], fn ($value) => $value !== null);
 
-        $this->post((string) $config['webhook_url'], ['username' => 'Falak', 'allowed_mentions' => ['parse' => []], 'embeds' => [$embed]]);
+        $this->post((string) $config['webhook_url'], ['username' => 'Forest', 'allowed_mentions' => ['parse' => []], 'embeds' => [$embed]]);
     }
 }

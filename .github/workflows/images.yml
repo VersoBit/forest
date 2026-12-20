@@ -63,23 +63,23 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: shellcheck
-        run: shellcheck deploy/install.sh deploy/falak-ctl deploy/tools/*.sh deploy/tests/*.sh deploy/control-plane/*.sh deploy/edge/entrypoint.sh deploy/builder/entrypoint.sh tools/check-brand.sh tools/db-image-digests.sh
-      - name: falak-ctl tests
-        # As root, like falak-ctl on a server: drift detection reads containers' mount namespaces via /proc.
+        run: shellcheck deploy/install.sh deploy/forest-ctl deploy/tools/*.sh deploy/tests/*.sh deploy/control-plane/*.sh deploy/edge/entrypoint.sh deploy/builder/entrypoint.sh tools/check-brand.sh tools/db-image-digests.sh
+      - name: forest-ctl tests
+        # As root, like forest-ctl on a server: drift detection reads containers' mount namespaces via /proc.
         run: for t in deploy/tests/*.sh; do sudo -E bash "$t"; done
       - name: compose config
         run: |
-          deploy/tools/test-env.sh > /tmp/falak.env
-          docker compose -p falak --env-file /tmp/falak.env -f deploy/compose.yml config -q
-          COMPOSE_PROFILES=observability docker compose -p falak --env-file /tmp/falak.env -f deploy/compose.yml config -q
+          deploy/tools/test-env.sh > /tmp/forest.env
+          docker compose -p forest --env-file /tmp/forest.env -f deploy/compose.yml config -q
+          COMPOSE_PROFILES=observability docker compose -p forest --env-file /tmp/forest.env -f deploy/compose.yml config -q
       - name: edge Caddyfile
         # The edge's own Caddy build: the Caddyfile uses modules stock Caddy lacks (rate_limit). Own DOCKER_CONFIG:
         # the deploy tests above leave ~/.docker root-owned.
         run: |
           export DOCKER_CONFIG="$RUNNER_TEMP/docker-edge-lint"
-          docker build -q -t falak-edge-lint deploy/edge >/dev/null
-          docker run --rm --entrypoint sh -e FALAK_DOMAIN=falak.example.com -e FALAK_ACME_EMAIL=ops@example.com \
-            -v "$PWD/deploy/edge/Caddyfile:/etc/caddy/Caddyfile:ro" falak-edge-lint \
+          docker build -q -t forest-edge-lint deploy/edge >/dev/null
+          docker run --rm --entrypoint sh -e FOREST_DOMAIN=forest.example.com -e FOREST_ACME_EMAIL=ops@example.com \
+            -v "$PWD/deploy/edge/Caddyfile:/etc/caddy/Caddyfile:ro" forest-edge-lint \
             -c 'mkdir -p /etc/caddy/global /etc/caddy/sites && caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile'
 
   build:
@@ -136,29 +136,29 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
           platforms: linux/amd64
-          build-args: FALAK_VERSION=ci-${{ github.sha }}
+          build-args: FOREST_VERSION=ci-${{ github.sha }}
           push: false
           load: ${{ matrix.image == 'control-plane' }}
-          tags: falak-ci/falak-${{ matrix.image }}:ci
+          tags: forest-ci/forest-${{ matrix.image }}:ci
           cache-from: type=gha,scope=${{ matrix.image }}-amd64
       - name: Smoke-test the control-plane image
         if: env.BUILD == 'true' && matrix.image == 'control-plane'
         run: |
-          docker run --rm --entrypoint sh falak-ci/falak-control-plane:ci -c '
+          docker run --rm --entrypoint sh forest-ci/forest-control-plane:ci -c '
             set -e
             id -un | grep -qx www-data
-            for f in falak-agent-linux-amd64 falak-agent-linux-arm64 falak-builder-linux-amd64 falak-builder-linux-arm64 falak-linux-amd64 falak-linux-arm64 falak-caddy-linux-amd64 falak-caddy-linux-arm64; do
-              test -x /opt/falak/bin/$f; (cd /opt/falak/bin && sha256sum -c $f.sha256 >/dev/null)
+            for f in forest-agent-linux-amd64 forest-agent-linux-arm64 forest-builder-linux-amd64 forest-builder-linux-arm64 forest-linux-amd64 forest-linux-arm64 forest-caddy-linux-amd64 forest-caddy-linux-arm64; do
+              test -x /opt/forest/bin/$f; (cd /opt/forest/bin && sha256sum -c $f.sha256 >/dev/null)
             done
-            # The Falak Caddy build (edge rate limits): the modules the agent requires.
-            /opt/falak/bin/falak-caddy-linux-amd64 list-modules | grep -qx http.handlers.rate_limit
-            /opt/falak/bin/falak-caddy-linux-amd64 list-modules | grep -qx dns.providers.cloudflare
-            test -d /opt/falak/contracts/agent-protocol
+            # The Forest Caddy build (edge rate limits): the modules the agent requires.
+            /opt/forest/bin/forest-caddy-linux-amd64 list-modules | grep -qx http.handlers.rate_limit
+            /opt/forest/bin/forest-caddy-linux-amd64 list-modules | grep -qx dns.providers.cloudflare
+            test -d /opt/forest/contracts/agent-protocol
             php -m | grep -q pdo_pgsql
             php --ini | grep -q "Loaded Configuration File: *.*/php-cli.ini"
             test -f /app/public/frankenphp-worker.php
             for mode in worker classic; do
-              FALAK_PHP_SERVER=$mode FALAK_PHP_WORKERS=2 FALAK_FRANKENPHP_THREADS="num_threads 4" \
+              FOREST_PHP_SERVER=$mode FOREST_PHP_WORKERS=2 FOREST_FRANKENPHP_THREADS="num_threads 4" \
                 frankenphp adapt --config /etc/frankenphp/Caddyfile >/dev/null
             done
             APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= php artisan --version'

@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Edge\Http\Controllers;
+namespace Forest\Edge\Http\Controllers;
 
-use Falak\Edge\Application\CloudflareRateLimits;
-use Falak\Edge\Domain\Models\CloudflareZone;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Edge\Infrastructure\Cloudflare\CloudflareError;
-use Falak\Kernel\Http\Controller;
+use Forest\Edge\Application\CloudflareRateLimits;
+use Forest\Edge\Domain\Models\CloudflareZone;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Edge\Infrastructure\Cloudflare\CloudflareError;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;

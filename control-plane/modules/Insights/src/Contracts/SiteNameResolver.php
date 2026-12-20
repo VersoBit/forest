@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Insights\Contracts;
+namespace Forest\Insights\Contracts;
 
 /**
  * Display names for sites (site ids are opaque ULIDs to Insights).

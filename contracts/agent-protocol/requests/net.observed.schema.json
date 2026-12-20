@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/requests/net.observed.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/requests/net.observed.schema.json",
   "title": "POST /agent/v1/requests/net.observed \u2014 the server's connections, listeners, peers, conntrack usage, WireGuard peers and probe latencies of the last minute (docs/plans/network/connections.md). Feature net.connections.",
   "type": "object",
   "additionalProperties": false,

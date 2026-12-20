@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Volumes\Contracts;
+namespace Forest\Volumes\Contracts;
 
-use Falak\Sites\Contracts\Data\SharedPath;
-use Falak\Volumes\Contracts\Data\VolumeData;
+use Forest\Sites\Contracts\Data\SharedPath;
+use Forest\Volumes\Contracts\Data\VolumeData;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -81,14 +81,14 @@ interface ServiceVolumes
     public function deleteDatabaseVolume(string $volumeId, ?string $actorId = null): void;
 
     /**
-     * Grow a sized volume online (a database container's data volume: falak.yaml's `disk`). Volumes never shrink.
+     * Grow a sized volume online (a database container's data volume: forest.yaml's `disk`). Volumes never shrink.
      *
      * @throws ValidationException
      */
     public function resize(string $volumeId, int $sizeBytes, ?string $actorId = null): void;
 
     /**
-     * Storage providers the backup schedules of these sites' volumes already use (a project's falak.yaml may name
+     * Storage providers the backup schedules of these sites' volumes already use (a project's forest.yaml may name
      * those, and the ones an admin allowed).
      *
      * @param  list<string>  $siteIds

@@ -1,5 +1,5 @@
-import { Button, Section } from '@/components/falak';
-import { Stat } from '@/components/falak/stat';
+import { Button, Section } from '@/components/forest';
+import { Stat } from '@/components/forest/stat';
 import ObservabilityLayout from '@/layouts/observability-layout';
 import { Link, router } from '@inertiajs/react';
 import { Globe } from 'lucide-react';

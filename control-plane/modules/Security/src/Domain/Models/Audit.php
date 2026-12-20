@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Security\Domain\Models;
+namespace Forest\Security\Domain\Models;
 
-use Falak\Security\Domain\Enums\AuditStatus;
+use Forest\Security\Domain\Enums\AuditStatus;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;

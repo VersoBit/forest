@@ -24,16 +24,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/localedge"
-	"github.com/OthmanHaba/falak/agent/internal/logs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/localedge"
+	"github.com/VersoBit/forest/agent/internal/logs"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // Client is a minimal Caddy admin API client.
 type Client struct {
-	// Base is unix:///run/falak-edge/admin.sock (the admin socket) or an http:// URL (tests).
+	// Base is unix:///run/forest-edge/admin.sock (the admin socket) or an http:// URL (tests).
 	Base string
 	// Fallback is used while the socket does not exist yet: a Caddy started from an older config, before the first
 	// edge.caddy.apply moves its admin API to the socket.
@@ -155,11 +155,11 @@ func (c *Client) ReloadFrankenPHP(ctx context.Context) error {
 type Options struct {
 	Client *Client
 	FS     hostfs.FS
-	EtcDir string // /etc/falak (certs/ and caddy/bootstrap.json live here)
+	EtcDir string // /etc/forest (certs/ and caddy/bootstrap.json live here)
 	Logger *slog.Logger
-	// RestartEdge restarts falak-edge.service: its environment (DNS provider tokens, EdgeEnv) is only read at start.
+	// RestartEdge restarts forest-edge.service: its environment (DNS provider tokens, EdgeEnv) is only read at start.
 	RestartEdge func(ctx context.Context) error
-	// Runner and HTTP install Falak's Caddy build when a config needs the rate_limit module (ratelimit.go).
+	// Runner and HTTP install Forest's Caddy build when a config needs the rate_limit module (ratelimit.go).
 	Runner runner.Runner
 	HTTP   *http.Client
 	// AdminWait is how long the admin API may take to answer after a restart (0 = 30 s).
@@ -178,7 +178,7 @@ func New(o Options) *Manager {
 		o.Logger = slog.Default()
 	}
 	if o.EtcDir == "" {
-		o.EtcDir = "/etc/falak"
+		o.EtcDir = "/etc/forest"
 	}
 	return &Manager{o: o}
 }
@@ -186,7 +186,7 @@ func New(o Options) *Manager {
 func (m *Manager) certDir() string       { return path.Join(m.o.EtcDir, "certs") }
 func (m *Manager) bootstrapPath() string { return path.Join(m.o.EtcDir, "caddy", "bootstrap.json") }
 
-// EnvPath is the edge service's environment file (falak-edge.service EnvironmentFile): DNS provider tokens.
+// EnvPath is the edge service's environment file (forest-edge.service EnvironmentFile): DNS provider tokens.
 func (m *Manager) EnvPath() string { return path.Join(m.o.EtcDir, "caddy", "edge.env") }
 
 // syncEnv writes the tokens the config refers to into the edge's environment file (root only, read by systemd when
@@ -198,7 +198,7 @@ func (m *Manager) syncEnv(ctx context.Context, p Payload, s commands.Stream) err
 	}
 	fmt.Fprintln(s.Stdout(), "DNS provider tokens changed: restarting the edge")
 	if err := m.o.RestartEdge(ctx); err != nil {
-		return fmt.Errorf("restart falak-edge: %w", err)
+		return fmt.Errorf("restart forest-edge: %w", err)
 	}
 	return m.waitAdmin(ctx)
 }
@@ -242,7 +242,7 @@ type ApplyResult struct {
 func (m *Manager) Apply(ctx context.Context, p Payload, s commands.Stream) (any, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	// Read on every apply: falak-ctl writes it when the control-plane machine becomes a server (localedge.Path).
+	// Read on every apply: forest-ctl writes it when the control-plane machine becomes a server (localedge.Path).
 	local, err := localedge.Load(m.o.FS, path.Join(m.o.EtcDir, "local-edge.env"))
 	if err != nil {
 		return nil, err
@@ -260,7 +260,7 @@ func (m *Manager) Apply(ctx context.Context, p Payload, s commands.Stream) (any,
 	}
 	if refused != "" {
 		fmt.Fprintf(s.Stderr(), "rate limits and DNS-01 certificates not applied (HTTP-01 instead): %s\n", refused)
-		p = p.withoutFalakModules()
+		p = p.withoutForestModules()
 	}
 	cfg, err := Render(p, m.certDir())
 	if err != nil {
@@ -300,7 +300,7 @@ func (m *Manager) Apply(ctx context.Context, p Payload, s commands.Stream) (any,
 
 // PlaceholderRelease is the release `current` points at until a site's first deploy. It is not a ULID,
 // so deploy's release listing, pruning and rollback never treat it as a release.
-const PlaceholderRelease = ".falak-placeholder"
+const PlaceholderRelease = ".forest-placeholder"
 
 const placeholderPage = `<?php
 http_response_code(503);
@@ -396,7 +396,7 @@ func (m *Manager) persist(cfg []byte) (bool, error) {
 	if err != nil {
 		return changed, err
 	}
-	// falak-edge.service runs as the caddy user and reads this file at boot.
+	// forest-edge.service runs as the caddy user and reads this file at boot.
 	if g := m.edgeGroup(); g != "" {
 		return changed, m.o.FS.Chown(m.bootstrapPath(), "root", g)
 	}

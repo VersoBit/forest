@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Edge\Http\Controllers;
+namespace Forest\Edge\Http\Controllers;
 
-use Falak\Edge\Application\Actions\ConfigureLoadBalancer;
-use Falak\Edge\Application\Actions\RemoveLoadBalancer;
-use Falak\Edge\Domain\Enums\LbPolicy;
-use Falak\Edge\Domain\Models\LoadBalancer;
-use Falak\Kernel\Http\Controller;
+use Forest\Edge\Application\Actions\ConfigureLoadBalancer;
+use Forest\Edge\Application\Actions\RemoveLoadBalancer;
+use Forest\Edge\Domain\Enums\LbPolicy;
+use Forest\Edge\Domain\Models\LoadBalancer;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;

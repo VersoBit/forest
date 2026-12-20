@@ -1,22 +1,22 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Databases\Domain\Enums\ResourceStatus;
-use Falak\Databases\Domain\Models\BackupSchedule;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Domain\Models\DatabaseUser;
-use Falak\Volumes\Contracts\AttachableType;
-use Falak\Volumes\Contracts\ServiceVolumes;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Databases\Domain\Enums\ResourceStatus;
+use Forest\Databases\Domain\Models\BackupSchedule;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Models\DatabaseUser;
+use Forest\Volumes\Contracts\AttachableType;
+use Forest\Volumes\Contracts\ServiceVolumes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
  * A new instance takes over an old one (a major upgrade's copy, a point-in-time restore swapped in): its databases,
- * users, backup schedules, DNS name and host port (and the published addresses with it), and what a falak.yaml
+ * users, backup schedules, DNS name and host port (and the published addresses with it), and what a forest.yaml
  * managed of it. The old one is retired: stopped, its data volume kept until someone deletes it; its container goes at
  * $retireAt (a major upgrade, once the new one is healthy) or stays (null: a swapped-out instance keeps everything).
  */
@@ -42,7 +42,7 @@ final class TakeOverInstance
                 'status_message' => $retiredMessage,
                 'replaced_by' => $target->id,
                 'host_port' => null,
-                'hostname' => "falak-db-{$source->id}",
+                'hostname' => "forest-db-{$source->id}",
                 'retire_at' => $retireAt,
             ])->save();
 
@@ -66,10 +66,10 @@ final class TakeOverInstance
             }
 
             if (($primary = $target->databases()->reorder()->orderBy('created_at')->first()) !== null && $target->volume_id !== null) {
-                $this->volumes->attach($target->volume_id, AttachableType::Database, $primary->id, '/var/lib/falak/db');
+                $this->volumes->attach($target->volume_id, AttachableType::Database, $primary->id, '/var/lib/forest/db');
             }
 
-            // A falak.yaml that managed the old container manages the new one (its unit keeps mapping to it).
+            // A forest.yaml that managed the old container manages the new one (its unit keeps mapping to it).
             $this->managed->move('database_instance', $source->id, $target->id);
 
             // Publish on the old host port, keep the DNS name across recreations, and a certificate valid for that name.

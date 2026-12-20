@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Alerting\Contracts\Data;
+namespace Forest\Alerting\Contracts\Data;
 
-use Falak\Alerting\Contracts\AlertTypes;
-use Falak\Alerting\Contracts\Severity;
+use Forest\Alerting\Contracts\AlertTypes;
+use Forest\Alerting\Contracts\Severity;
 
 /**
  * A notification-worthy occurrence, routed by the organization's alert rules.

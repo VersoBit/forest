@@ -15,7 +15,7 @@ import (
 // systemSchemas are left alone by the ownership hand-over and the row counts.
 const pgUserSchemas = "n.nspname NOT LIKE 'pg\\_%' AND n.nspname <> 'information_schema'"
 
-// ReadOnly is `falak-db readonly on|off`. PostgreSQL: every database defaults to read-only transactions and the
+// ReadOnly is `forest-db readonly on|off`. PostgreSQL: every database defaults to read-only transactions and the
 // sessions already open are ended (they would keep writing); MySQL/MariaDB: super_read_only (MySQL) / read_only
 // (MariaDB), which blocks every account but replication.
 func (h *Helper) ReadOnly(ctx context.Context, on bool) error {
@@ -59,7 +59,7 @@ func (h *Helper) ReadOnly(ctx context.Context, on bool) error {
 	return h.result(map[string]any{"read_only": on})
 }
 
-// TableCounts is `falak-db table-counts --database D`: the exact row count of every table ({"tables": {"schema.table":
+// TableCounts is `forest-db table-counts --database D`: the exact row count of every table ({"tables": {"schema.table":
 // n}}), to compare a copy with its source.
 func (h *Helper) TableCounts(ctx context.Context, database string) error {
 	if h.Engine.kv() {
@@ -115,7 +115,7 @@ func (h *Helper) TableCounts(ctx context.Context, database string) error {
 func pgOwnershipSQL(database, owner string) string {
 	o := pgLit(owner)
 	return "ALTER DATABASE " + pgIdent(database) + " OWNER TO " + pgIdent(owner) + ";\n" +
-		"DO $falak$ DECLARE r record; o text := " + o + "; BEGIN\n" +
+		"DO $forest$ DECLARE r record; o text := " + o + "; BEGIN\n" +
 		"FOR r IN SELECT n.nspname FROM pg_namespace n WHERE " + pgUserSchemas + " AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = n.oid AND d.deptype = 'e') LOOP\n" +
 		"  EXECUTE format('ALTER SCHEMA %I OWNER TO %I', r.nspname, o); END LOOP;\n" +
 		"FOR r IN SELECT n.nspname, c.relname, c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n" +
@@ -129,10 +129,10 @@ func pgOwnershipSQL(database, owner string) string {
 		"  WHERE " + pgUserSchemas + " AND t.typtype IN ('e', 'd', 'r', 'm')\n" +
 		"  AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = t.oid AND d.deptype = 'e') LOOP\n" +
 		"  EXECUTE format('ALTER TYPE %I.%I OWNER TO %I', r.nspname, r.typname, o); END LOOP;\n" +
-		"END $falak$;\n"
+		"END $forest$;\n"
 }
 
-// ReassignOwner is `falak-db reassign --database D --owner U` (postgres; the role must exist).
+// ReassignOwner is `forest-db reassign --database D --owner U` (postgres; the role must exist).
 func (h *Helper) ReassignOwner(ctx context.Context, database, owner string) error {
 	if h.Engine != Postgres {
 		return unsupported(h.Engine, "reassign")
@@ -154,7 +154,7 @@ func (h *Helper) reassign(ctx context.Context, database, owner string) error {
 	return err
 }
 
-// RestoreOwned is `falak-db restore logical --database D --in - --owner U` without --swap (postgres, an empty
+// RestoreOwned is `forest-db restore logical --database D --in - --owner U` without --swap (postgres, an empty
 // database such as a major upgrade's target): pg_restore into it, then ownership to U.
 func (h *Helper) RestoreOwned(ctx context.Context, database, in, owner string) error {
 	if h.Engine != Postgres {
@@ -176,7 +176,7 @@ func (h *Helper) RestoreOwned(ctx context.Context, database, in, owner string) e
 	return h.result(map[string]any{"engine": h.Engine, "kind": "logical", "database": database, "restored": true, "owner": owner})
 }
 
-// restoreScratch is the database a swapped restore loads into ("<db>__falak_restore", within 63 bytes).
+// restoreScratch is the database a swapped restore loads into ("<db>__forest_restore", within 63 bytes).
 func restoreScratch(database, suffix string) string {
 	if len(database)+len(suffix) > 63 {
 		database = database[:63-len(suffix)]
@@ -184,7 +184,7 @@ func restoreScratch(database, suffix string) string {
 	return database + suffix
 }
 
-// RestoreSwap is `falak-db restore logical --database D --in - --swap [--owner U]` for PostgreSQL: the dump loads into
+// RestoreSwap is `forest-db restore logical --database D --in - --swap [--owner U]` for PostgreSQL: the dump loads into
 // a scratch database; only when that succeeded (and ownership went to U) is it renamed into place, the old database
 // moved aside first and dropped last. A failed restore leaves the database as it was.
 func (h *Helper) RestoreSwap(ctx context.Context, database, in, owner string) error {
@@ -197,8 +197,8 @@ func (h *Helper) RestoreSwap(ctx context.Context, database, in, owner string) er
 	if err := checkName("--database", database); err != nil {
 		return err
 	}
-	scratch := restoreScratch(database, "__falak_restore")
-	aside := restoreScratch(database, "__falak_previous")
+	scratch := restoreScratch(database, "__forest_restore")
+	aside := restoreScratch(database, "__forest_previous")
 	if _, err := h.pgExec(ctx, "postgres", "DROP DATABASE IF EXISTS "+pgIdent(scratch)+" WITH (FORCE);\n"+
 		"CREATE DATABASE "+pgIdent(scratch)+" ENCODING 'UTF8' TEMPLATE template0;"); err != nil {
 		return err
@@ -239,7 +239,7 @@ func (h *Helper) RestoreSwap(ctx context.Context, database, in, owner string) er
 	}
 	if exists == "1" {
 		if _, err := h.pgExec(ctx, "postgres", "DROP DATABASE IF EXISTS "+pgIdent(aside)+" WITH (FORCE);"); err != nil {
-			fmt.Fprintf(h.Stderr, "falak-db: the previous database is kept as %s: %v\n", aside, err)
+			fmt.Fprintf(h.Stderr, "forest-db: the previous database is kept as %s: %v\n", aside, err)
 		}
 	}
 	return h.result(map[string]any{"engine": h.Engine, "kind": "logical", "database": database, "restored": true, "swapped": true, "owner": owner})

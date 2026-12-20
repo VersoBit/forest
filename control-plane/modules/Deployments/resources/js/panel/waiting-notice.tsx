@@ -1,4 +1,4 @@
-import { formatDuration } from '@/components/falak';
+import { formatDuration } from '@/components/forest';
 import { cn } from '@/lib/utils';
 import { Hourglass } from 'lucide-react';
 import { type Deployment } from '../types';

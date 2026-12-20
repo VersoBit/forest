@@ -1,23 +1,23 @@
 <?php
 
-namespace Falak\Kernel\Security\Console;
+namespace Forest\Kernel\Security\Console;
 
-use Falak\Kernel\Security\Aead;
-use Falak\Kernel\Security\DataKey;
-use Falak\Kernel\Security\KeyEncryptionKeys;
-use Falak\Kernel\Security\KeyRing;
+use Forest\Kernel\Security\Aead;
+use Forest\Kernel\Security\DataKey;
+use Forest\Kernel\Security\KeyEncryptionKeys;
+use Forest\Kernel\Security\KeyRing;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 /**
- * --json prints one line for falak-ctl (kek rotate, backup, restore):
+ * --json prints one line for forest-ctl (kek rotate, backup, restore):
  *   {"ok":true,"provider":"local","kek_id":"…","data_keys":3,"stale":0,"failed":0,"kek_ids":["…"]}
  * stale: data keys not wrapped by the current KEK; kek_ids: every KEK id the data keys are wrapped by.
  */
 final class CheckKeysCommand extends Command
 {
-    protected $signature = 'falak:keys:check
+    protected $signature = 'forest:keys:check
         {--kek-only : check the KEK alone, not every data key (start of the container roles that do not migrate)}
         {--json : one line of JSON, no other output}';
 
@@ -30,7 +30,7 @@ final class CheckKeysCommand extends Command
         try {
             $kek = $keks->current();
             $probe = random_bytes(Aead::KEY_BYTES);
-            $context = ['falak:purpose' => 'check'];
+            $context = ['forest:purpose' => 'check'];
 
             if (! hash_equals($probe, $kek->unwrap($kek->wrap($probe, $context), $context))) {
                 return $this->finish($report, 'The KEK did not unwrap what it wrapped.');
@@ -70,7 +70,7 @@ final class CheckKeysCommand extends Command
         $this->detail('Data keys', "{$report['data_keys']} ({$report['stale']} wrapped by an earlier KEK)");
 
         if ($report['stale'] > 0 && $report['ok'] && ! $this->option('json')) {
-            $this->components->warn('Some data keys are wrapped by an earlier KEK: run falak:keys:rotate-kek.');
+            $this->components->warn('Some data keys are wrapped by an earlier KEK: run forest:keys:rotate-kek.');
         }
 
         return $this->finish($report);

@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Identity\Http\Controllers\Auth;
+namespace Forest\Identity\Http\Controllers\Auth;
 
-use Falak\Kernel\Http\Controller;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;

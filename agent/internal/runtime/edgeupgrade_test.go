@@ -5,22 +5,22 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
-// A unit from before v0.10: no RuntimeDirectory, so /run/falak-edge (the admin socket's directory) never exists.
-const preV010Unit = `# Managed by Falak
+// A unit from before v0.10: no RuntimeDirectory, so /run/forest-edge (the admin socket's directory) never exists.
+const preV010Unit = `# Managed by Forest
 [Unit]
-Description=Falak edge (Caddy/FrankenPHP)
+Description=Forest edge (Caddy/FrankenPHP)
 
 [Service]
 Type=notify
 User=caddy
 Group=caddy
-SupplementaryGroups=falak shop
-ExecStart=/usr/bin/caddy run --environ --config /etc/falak/caddy/config.json
+SupplementaryGroups=forest shop
+ExecStart=/usr/bin/caddy run --environ --config /etc/forest/caddy/config.json
 `
 
 func TestRefreshEdgeUnitUpgradesAnOldUnitOnce(t *testing.T) {
@@ -36,7 +36,7 @@ func TestRefreshEdgeUnitUpgradesAnOldUnitOnce(t *testing.T) {
 	}
 	b, _ := fs.ReadFile(EdgeUnitPath)
 	unit := string(b)
-	for _, want := range []string{"RuntimeDirectory=falak-edge\n", "User=caddy\n", "SupplementaryGroups=falak shop\n", "ExecStart=/usr/bin/caddy run"} {
+	for _, want := range []string{"RuntimeDirectory=forest-edge\n", "User=caddy\n", "SupplementaryGroups=forest shop\n", "ExecStart=/usr/bin/caddy run"} {
 		if !strings.Contains(unit, want) {
 			t.Fatalf("missing %q in:\n%s", want, unit)
 		}
@@ -46,7 +46,7 @@ func TestRefreshEdgeUnitUpgradesAnOldUnitOnce(t *testing.T) {
 	}
 	var restarted bool
 	for _, c := range f.Calls() {
-		restarted = restarted || c.Line == "systemctl restart falak-edge.service"
+		restarted = restarted || c.Line == "systemctl restart forest-edge.service"
 	}
 	if !restarted {
 		t.Fatalf("edge not restarted: %v", f.Calls())
@@ -61,7 +61,7 @@ func TestRefreshEdgeUnitUpgradesAnOldUnitOnce(t *testing.T) {
 
 func TestRefreshEdgeUnitKeepsAFrankenPHPUnitFrankenPHP(t *testing.T) {
 	fs := hostfs.FS{Root: t.TempDir()}
-	old := "# Managed by Falak\n[Service]\nUser=caddy\nEnvironment=PHPRC=/etc/frankenphp\nExecStart=" + FrankenPHPBinary + " run --environ --config /etc/falak/caddy/config.json\n"
+	old := "# Managed by Forest\n[Service]\nUser=caddy\nEnvironment=PHPRC=/etc/frankenphp\nExecStart=" + FrankenPHPBinary + " run --environ --config /etc/forest/caddy/config.json\n"
 	if _, err := fs.WriteFile(EdgeUnitPath, []byte(old), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestRefreshEdgeUnitKeepsAFrankenPHPUnitFrankenPHP(t *testing.T) {
 		t.Fatalf("changed=%v err=%v", changed, err)
 	}
 	b, _ := fs.ReadFile(EdgeUnitPath)
-	for _, want := range []string{"Environment=PHPRC=/etc/frankenphp\n", "ExecStart=" + FrankenPHPBinary + " run", "RuntimeDirectory=falak-edge\n"} {
+	for _, want := range []string{"Environment=PHPRC=/etc/frankenphp\n", "ExecStart=" + FrankenPHPBinary + " run", "RuntimeDirectory=forest-edge\n"} {
 		if !strings.Contains(string(b), want) {
 			t.Fatalf("missing %q in:\n%s", want, b)
 		}
@@ -83,7 +83,7 @@ func TestRefreshEdgeUnitLeavesOtherUnitsAlone(t *testing.T) {
 	if changed, err := RefreshEdgeUnit(context.Background(), f, hostfs.FS{Root: t.TempDir()}); err != nil || changed {
 		t.Fatalf("no unit: %v %v", changed, err)
 	}
-	// A unit Falak doesn't manage.
+	// A unit Forest doesn't manage.
 	fs := hostfs.FS{Root: t.TempDir()}
 	_, _ = fs.WriteFile(EdgeUnitPath, []byte("[Service]\nExecStart=/usr/bin/caddy run\n"), 0o644)
 	if changed, err := RefreshEdgeUnit(context.Background(), f, fs); err != nil || changed || len(f.Calls()) != 0 {

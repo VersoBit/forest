@@ -1,0 +1,3 @@
+#!/bin/sh
+# Node strips the TypeScript types of /app/*.ts itself.
+exec node --disable-warning=ExperimentalWarning /opt/forest-fn/node/serve.mjs "$@"

@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Processes\Application\Jobs;
+namespace Forest\Processes\Application\Jobs;
 
-use Falak\Processes\Application\ServerConverger;
+use Forest\Processes\Application\ServerConverger;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;

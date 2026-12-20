@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Fleet\Application;
+namespace Forest\Fleet\Application;
 
-use Falak\Fleet\Events\AgentVersionChanged;
+use Forest\Fleet\Events\AgentVersionChanged;
 
 /**
  * Agents decode payloads strictly (unknown fields are rejected), so optional fields added to the protocol are

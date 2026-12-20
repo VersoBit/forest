@@ -1,13 +1,13 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\SourceControl\Contracts\Exceptions\SourceControlException;
-use Falak\SourceControl\Contracts\ProviderType;
-use Falak\SourceControl\Contracts\SourceControlGateway;
-use Falak\SourceControl\Domain\Models\Connection;
-use Falak\SourceControl\Domain\Models\GitHubApp;
-use Falak\SourceControl\Domain\Models\Webhook;
-use Falak\SourceControl\Infrastructure\Providers\GitHubClient;
+use Forest\Identity\Contracts\Role;
+use Forest\SourceControl\Contracts\Exceptions\SourceControlException;
+use Forest\SourceControl\Contracts\ProviderType;
+use Forest\SourceControl\Contracts\SourceControlGateway;
+use Forest\SourceControl\Domain\Models\Connection;
+use Forest\SourceControl\Domain\Models\GitHubApp;
+use Forest\SourceControl\Domain\Models\Webhook;
+use Forest\SourceControl\Infrastructure\Providers\GitHubClient;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -16,7 +16,7 @@ use Illuminate\Testing\TestResponse;
 require_once __DIR__.'/../Support/helpers.php';
 
 beforeEach(function () {
-    config(['app.url' => 'https://falak.example.com', 'source_control.github.app' => ['id' => null, 'slug' => null, 'private_key' => null, 'webhook_secret' => null]]);
+    config(['app.url' => 'https://forest.example.com', 'source_control.github.app' => ['id' => null, 'slug' => null, 'private_key' => null, 'webhook_secret' => null]]);
     [$this->user, $this->organization] = actingAsMember(Role::Admin);
 });
 
@@ -42,8 +42,8 @@ function register_app(string $owner, string $type, ?string $organization = null)
 {
     $body = test()->postJson('/source-control/github-app/manifest', ['organization' => $organization])->assertOk()->json('data');
     Http::fake(["api.github.com/app-manifests/c-{$owner}/conversions" => Http::response([
-        'id' => crc32($owner), 'slug' => "falak-{$owner}", 'name' => "Falak ({$owner})", 'owner' => ['login' => $owner, 'type' => $type],
-        'html_url' => "https://github.com/apps/falak-{$owner}", 'client_id' => 'Iv1.abc', 'client_secret' => 'cs',
+        'id' => crc32($owner), 'slug' => "forest-{$owner}", 'name' => "Forest ({$owner})", 'owner' => ['login' => $owner, 'type' => $type],
+        'html_url' => "https://github.com/apps/forest-{$owner}", 'client_id' => 'Iv1.abc', 'client_secret' => 'cs',
         'webhook_secret' => 'wh', 'pem' => sc_rsa_pem(),
     ], 201)]);
 
@@ -56,10 +56,10 @@ describe('manifest', function () {
         $manifest = $body['manifest'];
 
         expect($body['action'])->toStartWith('https://github.com/settings/apps/new?state=')
-            ->and($manifest['name'])->toStartWith('Falak (falak.example.com) ')
+            ->and($manifest['name'])->toStartWith('Forest (forest.example.com) ')
             ->and(mb_strlen($manifest['name']))->toBeLessThanOrEqual(34)
-            ->and($manifest['url'])->toBe('https://falak.example.com')
-            ->and($manifest['hook_attributes']['url'])->toMatch('#^https://falak\.example\.com/api/webhooks/source-control/github-app/[0-9a-z]{26}$#')
+            ->and($manifest['url'])->toBe('https://forest.example.com')
+            ->and($manifest['hook_attributes']['url'])->toMatch('#^https://forest\.example\.com/api/webhooks/source-control/github-app/[0-9a-z]{26}$#')
             ->and($manifest['hook_attributes']['active'])->toBeTrue()
             ->and($manifest['redirect_url'])->toBe(route('source-control.github-app.manifest.callback'))
             ->and($manifest['setup_url'])->toBe(route('source-control.github-app.setup'))
@@ -90,7 +90,7 @@ describe('manifest', function () {
 
         GitHubApp::query()->delete();
         config(['source_control.github.app' => ['id' => '7', 'slug' => 'ops', 'private_key' => sc_rsa_pem()]]);
-        $this->postJson('/source-control/github-app/manifest')->assertStatus(409)->assertJson(['message' => 'This Falak instance uses the GitHub App configured by its operator.']);
+        $this->postJson('/source-control/github-app/manifest')->assertStatus(409)->assertJson(['message' => 'This Forest instance uses the GitHub App configured by its operator.']);
     });
 
     it('is only for owners and admins', function (Role $role) {
@@ -108,15 +108,15 @@ describe('manifest callback', function () {
         $key = basename($body['manifest']['hook_attributes']['url']);
 
         Http::fake(['api.github.com/app-manifests/abc123/conversions' => Http::response([
-            'id' => 4242, 'slug' => 'falak-acme', 'name' => 'Falak (acme)', 'owner' => ['login' => 'acme', 'type' => 'Organization'],
-            'html_url' => 'https://github.com/apps/falak-acme', 'client_id' => 'Iv1.abc', 'client_secret' => 'cs_secret',
+            'id' => 4242, 'slug' => 'forest-acme', 'name' => 'Forest (acme)', 'owner' => ['login' => 'acme', 'type' => 'Organization'],
+            'html_url' => 'https://github.com/apps/forest-acme', 'client_id' => 'Iv1.abc', 'client_secret' => 'cs_secret',
             'webhook_secret' => 'wh_secret', 'pem' => sc_rsa_pem(),
         ], 201)]);
 
         $location = $this->get('/source-control/github-app/manifest/callback?code=abc123&state='.app_state($body['action']))
             ->assertRedirect()->headers->get('Location');
 
-        expect($location)->toStartWith('https://github.com/apps/falak-acme/installations/new?state=');
+        expect($location)->toStartWith('https://github.com/apps/forest-acme/installations/new?state=');
 
         $app = GitHubApp::query()->sole();
         expect($app->id)->toBe($key)
@@ -212,7 +212,7 @@ describe('installation setup', function () {
 
     it('returns to a same-site page after installing', function () {
         $location = $this->get('/source-control/connect/github-app?return_to=/projects')->headers->get('Location');
-        expect($location)->toStartWith('https://github.com/apps/falak-acme/installations/new?state=');
+        expect($location)->toStartWith('https://github.com/apps/forest-acme/installations/new?state=');
         fake_installation();
 
         $this->get('/source-control/github-app/setup?installation_id=555&state='.app_state($location))->assertRedirect('/projects');
@@ -295,7 +295,7 @@ describe('app connections', function () {
 
     it('clones over HTTPS with an installation token, never a deploy key', function () {
         fake_installation();
-        $key = $this->gateway->installDeployKey($this->connection->id, 'acme/shop', 'Falak');
+        $key = $this->gateway->installDeployKey($this->connection->id, 'acme/shop', 'Forest');
 
         $credentials = $this->gateway->checkoutCredentials($this->connection->id, 'acme/shop', $key->id);
 
@@ -314,7 +314,7 @@ describe('app connections', function () {
         $webhook = $this->gateway->ensureWebhook($this->connection->id, 'acme/shop');
 
         expect($webhook->installed)->toBeTrue()
-            ->and($webhook->url)->toBe('https://falak.example.com/api/webhooks/source-control/github-app/'.$this->githubApp->id)
+            ->and($webhook->url)->toBe('https://forest.example.com/api/webhooks/source-control/github-app/'.$this->githubApp->id)
             ->and(Webhook::query()->sole()->provider_hook_id)->toBeNull();
 
         $this->gateway->removeWebhook($this->connection->id, 'acme/shop');
@@ -350,7 +350,7 @@ describe('app connections', function () {
         Http::fake(['api.github.com/app/installations/555' => Http::response(null, 204)]);
 
         $this->delete("/source-control/github-app/{$this->githubApp->id}", ['name' => 'wrong'])->assertSessionHasErrors('name');
-        $this->delete("/source-control/github-app/{$this->githubApp->id}", ['name' => 'Falak (acme)'])->assertRedirect('/settings/source-control');
+        $this->delete("/source-control/github-app/{$this->githubApp->id}", ['name' => 'Forest (acme)'])->assertRedirect('/settings/source-control');
 
         expect(GitHubApp::query()->count())->toBe(0)->and(Connection::query()->count())->toBe(0);
     });
@@ -358,8 +358,8 @@ describe('app connections', function () {
     it('shows the app and its installations on the settings page', function () {
         $this->get('/settings/source-control')->assertInertia(fn ($page) => $page
             ->where('githubApp.apps.0.source', 'registered')
-            ->where('githubApp.apps.0.name', 'Falak (acme)')
-            ->where('githubApp.apps.0.settings_url', 'https://github.com/organizations/acme/settings/apps/falak-acme')
+            ->where('githubApp.apps.0.name', 'Forest (acme)')
+            ->where('githubApp.apps.0.settings_url', 'https://github.com/organizations/acme/settings/apps/forest-acme')
             ->where('githubApp.installations.0.account', 'acme')
             ->where('githubApp.installations.0.status', 'active')
             ->where('githubApp.installations.0.manage_url', 'https://github.com/organizations/acme/settings/installations/555')
@@ -370,9 +370,9 @@ describe('app connections', function () {
 describe('several apps', function () {
     it('registers one app per GitHub owner', function () {
         register_app('jane', 'User')->assertRedirect();
-        register_app('falak-sh', 'Organization', 'falak-sh')->assertRedirect();
+        register_app('VersoBit', 'Organization', 'VersoBit')->assertRedirect();
 
-        expect(GitHubApp::query()->where('organization_id', $this->organization->id)->orderBy('owner_login')->pluck('owner_login')->all())->toBe(['falak-sh', 'jane']);
+        expect(GitHubApp::query()->where('organization_id', $this->organization->id)->orderBy('owner_login')->pluck('owner_login')->all())->toBe(['VersoBit', 'jane']);
 
         // Same personal account again: only known after the conversion.
         register_app('Jane', 'User')->assertRedirect('/settings/source-control')->assertSessionHasErrors('github_app');
@@ -382,18 +382,18 @@ describe('several apps', function () {
 
     it('installs the requested app, defaulting to the oldest', function () {
         sc_github_app($this->organization->id, ['created_at' => now()->subDay()]);
-        $new = sc_github_app($this->organization->id, ['slug' => 'falak-jane', 'name' => 'Falak (jane)', 'owner_login' => 'jane', 'owner_type' => 'User']);
+        $new = sc_github_app($this->organization->id, ['slug' => 'forest-jane', 'name' => 'Forest (jane)', 'owner_login' => 'jane', 'owner_type' => 'User']);
         [, $other] = memberOf(null, Role::Owner);
-        $foreign = sc_github_app($other->id, ['slug' => 'falak-other']);
+        $foreign = sc_github_app($other->id, ['slug' => 'forest-other']);
 
-        expect($this->get("/source-control/connect/github-app?app={$new->id}")->headers->get('Location'))->toStartWith('https://github.com/apps/falak-jane/installations/new?state=')
-            ->and($this->get('/source-control/connect/github-app')->headers->get('Location'))->toStartWith('https://github.com/apps/falak-acme/installations/new?state=');
+        expect($this->get("/source-control/connect/github-app?app={$new->id}")->headers->get('Location'))->toStartWith('https://github.com/apps/forest-jane/installations/new?state=')
+            ->and($this->get('/source-control/connect/github-app')->headers->get('Location'))->toStartWith('https://github.com/apps/forest-acme/installations/new?state=');
         $this->get("/source-control/connect/github-app?app={$foreign->id}")->assertNotFound();
     });
 
     it('connects a new installation through the app its state was issued for', function () {
         sc_github_app($this->organization->id, ['created_at' => now()->subDay()]);
-        $b = sc_github_app($this->organization->id, ['slug' => 'falak-jane', 'name' => 'Falak (jane)', 'owner_login' => 'jane', 'owner_type' => 'User']);
+        $b = sc_github_app($this->organization->id, ['slug' => 'forest-jane', 'name' => 'Forest (jane)', 'owner_login' => 'jane', 'owner_type' => 'User']);
 
         $location = $this->get("/source-control/connect/github-app?app={$b->id}")->headers->get('Location');
         fake_installation('555', 'jane');
@@ -404,19 +404,19 @@ describe('several apps', function () {
 
     it('deletes only the addressed app', function () {
         $a = sc_github_app($this->organization->id);
-        $b = sc_github_app($this->organization->id, ['slug' => 'falak-jane', 'name' => 'Falak (jane)', 'owner_login' => 'jane', 'owner_type' => 'User']);
+        $b = sc_github_app($this->organization->id, ['slug' => 'forest-jane', 'name' => 'Forest (jane)', 'owner_login' => 'jane', 'owner_type' => 'User']);
         [, $other] = memberOf(null, Role::Owner);
-        $foreign = sc_github_app($other->id, ['name' => 'Falak (jane)']);
+        $foreign = sc_github_app($other->id, ['name' => 'Forest (jane)']);
 
-        $this->delete("/source-control/github-app/{$foreign->id}", ['name' => 'Falak (jane)'])->assertNotFound();
-        $this->delete("/source-control/github-app/{$b->id}", ['name' => 'Falak (jane)'])->assertRedirect('/settings/source-control');
+        $this->delete("/source-control/github-app/{$foreign->id}", ['name' => 'Forest (jane)'])->assertNotFound();
+        $this->delete("/source-control/github-app/{$b->id}", ['name' => 'Forest (jane)'])->assertRedirect('/settings/source-control');
 
         expect(GitHubApp::query()->pluck('id')->sort()->values()->all())->toBe(collect([$a->id, $foreign->id])->sort()->values()->all());
     });
 
     it('lists every app with its installations on the settings page', function () {
         $a = sc_github_app($this->organization->id, ['created_at' => now()->subDay()]);
-        $b = sc_github_app($this->organization->id, ['slug' => 'falak-jane', 'name' => 'Falak (jane)', 'owner_login' => 'jane', 'owner_type' => 'User']);
+        $b = sc_github_app($this->organization->id, ['slug' => 'forest-jane', 'name' => 'Forest (jane)', 'owner_login' => 'jane', 'owner_type' => 'User']);
         sc_app_connection($this->organization->id, $a);
         sc_app_connection($this->organization->id, $b, '556', ['account' => 'jane']);
 
@@ -426,7 +426,7 @@ describe('several apps', function () {
             ->where('githubApp.apps.0.install_url', route('source-control.github-app', ['app' => $a->id]))
             ->where('githubApp.apps.1.id', $b->id)
             ->where('githubApp.apps.1.owner', 'jane')
-            ->where('githubApp.apps.1.settings_url', 'https://github.com/settings/apps/falak-jane')
+            ->where('githubApp.apps.1.settings_url', 'https://github.com/settings/apps/forest-jane')
             ->has('githubApp.installations', 2)
             ->where('githubApp.installations', fn ($installations) => collect($installations)->pluck('app_id', 'account')->sortKeys()->all() === ['acme' => $a->id, 'jane' => $b->id]));
     });

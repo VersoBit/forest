@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Functions\Application;
+namespace Forest\Functions\Application;
 
-use Falak\SourceControl\Contracts\Exceptions\SourceControlException;
-use Falak\SourceControl\Contracts\SourceControlGateway;
+use Forest\SourceControl\Contracts\Exceptions\SourceControlException;
+use Forest\SourceControl\Contracts\SourceControlGateway;
 use Illuminate\Validation\ValidationException;
 
 /**
- * The code of a falak.yaml function unit: the repository's files under the unit's `root` at a commit, read through
- * the provider's API (**[decision]** the control plane reads them, like falak.yaml itself; the builder is not involved,
- * functions have no build step on the control plane). Skipped, like `falak fn deploy` skips them: dot-files and
+ * The code of a forest.yaml function unit: the repository's files under the unit's `root` at a commit, read through
+ * the provider's API (**[decision]** the control plane reads them, like forest.yaml itself; the builder is not involved,
+ * functions have no build step on the control plane). Skipped, like `forest fn deploy` skips them: dot-files and
  * dot-folders, folders the installers create (`node_modules`, `__pycache__`, `.venv`, `venv`), names a version can't
- * hold, falak.yaml itself, and files that aren't UTF-8 text. What remains is validated as any version
+ * hold, forest.yaml itself, and files that aren't UTF-8 text. What remains is validated as any version
  * ({@see Code::files()}: at most 50 files and 1 MB, the entrypoint present).
  */
 final class RepositoryCode
@@ -19,7 +19,7 @@ final class RepositoryCode
     /** Folders never part of a function's code. */
     private const IGNORED = ['node_modules', '__pycache__', '.venv', 'venv'];
 
-    private const CONFIG_FILES = ['falak.yaml', 'falak.yml', 'falak.json'];
+    private const CONFIG_FILES = ['forest.yaml', 'forest.yml', 'forest.json'];
 
     /** Commits kept in memory (a plan, then its apply, read the same commit). */
     private const CACHED = 20;

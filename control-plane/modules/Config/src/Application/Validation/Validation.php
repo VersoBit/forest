@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Config\Application\Validation;
+namespace Forest\Config\Application\Validation;
 
-use Falak\Config\Application\Reading\ConfigFile;
-use Falak\Config\Contracts\ConfigIssue;
+use Forest\Config\Application\Reading\ConfigFile;
+use Forest\Config\Contracts\ConfigIssue;
 
 /**
  * The outcome of validating a file (stages 1-3 for every or one environment, plus stage 4 with a scope).
@@ -29,8 +29,8 @@ final readonly class Validation
         return $this->errors === [];
     }
 
-    /** "falak.yaml is invalid (2 errors)." */
-    public function summary(string $file = 'falak.yaml'): string
+    /** "forest.yaml is invalid (2 errors)." */
+    public function summary(string $file = 'forest.yaml'): string
     {
         $n = count($this->errors);
 
@@ -42,7 +42,7 @@ final readonly class Validation
      *
      * @return array<string, mixed>
      */
-    public function toErrorResponse(string $file = 'falak.yaml'): array
+    public function toErrorResponse(string $file = 'forest.yaml'): array
     {
         return [
             'message' => $this->summary($file),

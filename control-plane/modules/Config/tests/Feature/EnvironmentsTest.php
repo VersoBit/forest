@@ -1,20 +1,20 @@
 <?php
 
-use Falak\Config\Application\Actions\ApproveRun;
-use Falak\Config\Application\Exporter;
-use Falak\Config\Application\Runs\PlanFile;
-use Falak\Config\Domain\Enums\RunStatus;
-use Falak\Config\Domain\Models\ConfigDetached;
-use Falak\Config\Domain\Models\ConfigOwnership;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Projects\Contracts\ConfigEnvironments;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Domain\Models\Environment;
-use Falak\Projects\Domain\Models\Service;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Config\Application\Actions\ApproveRun;
+use Forest\Config\Application\Exporter;
+use Forest\Config\Application\Runs\PlanFile;
+use Forest\Config\Domain\Enums\RunStatus;
+use Forest\Config\Domain\Models\ConfigDetached;
+use Forest\Config\Domain\Models\ConfigOwnership;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Projects\Contracts\ConfigEnvironments;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Domain\Models\Environment;
+use Forest\Projects\Domain\Models\Service;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Validation\ValidationException;
 
 require_once __DIR__.'/../Support/helpers.php';
@@ -157,7 +157,7 @@ it('an environment gone from the file is released, never deleted', function () {
         ->and(ConfigDetached::query()->where('environment_id', $staging->id)->where('resource_type', 'site')->where('resource_id', $site)->sole()->reason)->toBe('environment_released');
 });
 
-it('falak apply creates an environment its file declares, for those who may manage projects', function () {
+it('forest apply creates an environment its file declares, for those who may manage projects', function () {
     $world = config_world(actingAs: false);
     $token = fn (array $abilities) => app(CreateApiToken::class)($world->deploy->user, $world->deploy->organization->id, 'cli', $abilities)->plainTextToken;
     $file = "version: 1\nunits:\n  web: { type: app, runtime: frankenphp, php: \"8.4\" }\nenvironments:\n  production: { branch: main }\n  qa: { branch: qa, servers: [web-1] }\n";

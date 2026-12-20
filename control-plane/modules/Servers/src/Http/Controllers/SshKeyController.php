@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Servers\Http\Controllers;
+namespace Forest\Servers\Http\Controllers;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Servers\Application\Actions\AttachSshKey;
-use Falak\Servers\Application\Actions\CreateSshKey;
-use Falak\Servers\Application\Actions\DeleteSshKey;
-use Falak\Servers\Application\Actions\DetachSshKey;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Domain\Models\SshKey;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Servers\Application\Actions\AttachSshKey;
+use Forest\Servers\Application\Actions\CreateSshKey;
+use Forest\Servers\Application\Actions\DeleteSshKey;
+use Forest\Servers\Application\Actions\DetachSshKey;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Domain\Models\SshKey;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;

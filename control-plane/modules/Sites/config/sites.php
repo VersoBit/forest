@@ -2,13 +2,13 @@
 
 return [
     // Site directories live under <root>/<slug> (releases/, shared/, current).
-    'root' => env('FALAK_SITES_ROOT', '/srv/falak/sites'),
+    'root' => env('FOREST_SITES_ROOT', '/srv/forest/sites'),
 
     // Every site gets <slug>.<test_domain> when set (wildcard DNS pointing at your servers / load balancers).
-    'test_domain' => env('FALAK_TEST_DOMAIN'),
+    'test_domain' => env('FOREST_TEST_DOMAIN'),
 
     // Linux user owning non-isolated sites (matches the servers' provisioned user).
-    'unix_user' => 'falak',
+    'unix_user' => 'forest',
 
     // PHP versions a site can pin (runtime.fpm.pool.schema.json enum) and Node majors.
     'php_versions' => ['7.4', '8.0', '8.1', '8.2', '8.3', '8.4', '8.5'],
@@ -16,17 +16,17 @@ return [
     'default_node' => '22',
 
     // Installed on a server when a Bun / Deno site first targets it (official release binaries).
-    'bun_version' => env('FALAK_BUN_VERSION', '1.4.2'),
-    'deno_version' => env('FALAK_DENO_VERSION', '2.9.7'),
-    // Optional release download mirrors (unset = GitHub releases): FALAK_BUN_MIRROR replaces
-    // https://github.com/oven-sh/bun/releases/download, FALAK_DENO_MIRROR https://github.com/denoland/deno/releases/download.
-    'bun_mirror' => env('FALAK_BUN_MIRROR'),
-    'deno_mirror' => env('FALAK_DENO_MIRROR'),
+    'bun_version' => env('FOREST_BUN_VERSION', '1.4.2'),
+    'deno_version' => env('FOREST_DENO_VERSION', '2.9.7'),
+    // Optional release download mirrors (unset = GitHub releases): FOREST_BUN_MIRROR replaces
+    // https://github.com/oven-sh/bun/releases/download, FOREST_DENO_MIRROR https://github.com/denoland/deno/releases/download.
+    'bun_mirror' => env('FOREST_BUN_MIRROR'),
+    'deno_mirror' => env('FOREST_DENO_MIRROR'),
 
     // Ports handed out to node/bun/deno/docker sites (unique per server).
     'app_port_range' => [3000, 3999],
     // Docker sites: the in-container port when the create form / API gives none.
-    'default_container_port' => (int) env('FALAK_DEFAULT_CONTAINER_PORT', 3000),
+    'default_container_port' => (int) env('FOREST_DEFAULT_CONTAINER_PORT', 3000),
 
     // Laravel Octane listens on 127.0.0.1:<port> from base..base+span-1 (unique per server, persisted per site);
     // its admin / RPC port is port + 10000 (LaravelSettings::OCTANE_AUX_PORT_OFFSET).
@@ -45,10 +45,10 @@ return [
     ],
 
     // The agents' tmpfs directory for env files and Laravel's config cache (agent: <run dir>/env).
-    'env_dir' => '/run/falak/env',
+    'env_dir' => '/run/forest/env',
 
     // Site commands (system.exec).
-    'command_timeout' => (int) env('FALAK_SITE_COMMAND_TIMEOUT', 600),
+    'command_timeout' => (int) env('FOREST_SITE_COMMAND_TIMEOUT', 600),
     'command_history' => 50,
 
     // Which site variables hold secrets (SecretVariables): masked in deploy, hook, build, command and process output, and
@@ -66,7 +66,7 @@ return [
         // Identifiers and values meant for browsers are not secrets: AWS_ACCESS_KEY_ID (only with its secret key),
         // publishable keys, and anything a frontend build inlines.
         'except' => [
-            '/^FALAK_/', '/_KEY_ID$/', '/(^|_)PUBLIC(_|$)/', '/PUBLISHABLE/', '/^(VITE|MIX|NEXT_PUBLIC|NUXT_PUBLIC|EXPO_PUBLIC|REACT_APP|GATSBY|PUBLIC)_/',
+            '/^FOREST_/', '/_KEY_ID$/', '/(^|_)PUBLIC(_|$)/', '/PUBLISHABLE/', '/^(VITE|MIX|NEXT_PUBLIC|NUXT_PUBLIC|EXPO_PUBLIC|REACT_APP|GATSBY|PUBLIC)_/',
         ],
         // Names that stay secret whatever `except` says (VITE_API_SECRET is a secret wrongly sent to the browser).
         'always' => ['/SECRET/', '/PASSWORD/', '/TOKEN/', '/PRIVATE/'],

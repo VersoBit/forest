@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/obs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/obs"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 func mustLoc(t *testing.T, name string) *time.Location {
@@ -239,7 +239,7 @@ func TestSchedulerLoopWithFakeClock(t *testing.T) {
 	spans.mu.Lock()
 	sp := spans.spans[0]
 	spans.mu.Unlock()
-	if sp.Attrs["falak.event.type"] != "scheduled_task" || sp.Attrs["falak.schedule.expression"] == nil {
+	if sp.Attrs["forest.event.type"] != "scheduled_task" || sp.Attrs["forest.schedule.expression"] == nil {
 		t.Fatalf("span %+v", sp)
 	}
 

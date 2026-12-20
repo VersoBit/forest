@@ -458,8 +458,8 @@ func TestObserveCLI(t *testing.T) {
 func TestReload(t *testing.T) {
 	for _, e := range []Engine{Postgres, MySQL, MariaDB} {
 		th := newTestHelper(t, e)
-		th.env["FALAK_DB_MEMORY_BYTES"] = "536870912"
-		th.env["FALAK_DB_SETTINGS"] = `{"slow_query_ms": 250, "tls": false}`
+		th.env["FOREST_DB_MEMORY_BYTES"] = "536870912"
+		th.env["FOREST_DB_SETTINGS"] = `{"slow_query_ms": 250, "tls": false}`
 		th.env["PGDATA"] = "/var/lib/postgresql/data"
 		if err := th.Reload(context.Background()); err != nil {
 			t.Fatal(e, err)
@@ -555,7 +555,7 @@ func TestObserveTimeoutsAndOwnStatements(t *testing.T) {
 			t.Errorf("psql without timeouts: %v", c.Env)
 		}
 	}
-	if !strings.Contains(pgStatementsSQL, "NOT LIKE '/* falak-db observe */ %'") || strings.Contains(pgStatementsSQL, "current_user") {
+	if !strings.Contains(pgStatementsSQL, "NOT LIKE '/* forest-db observe */ %'") || strings.Contains(pgStatementsSQL, "current_user") {
 		t.Errorf("statements filter: %s", pgStatementsSQL)
 	}
 	if !strings.HasPrefix(pgObserveSQL, observeMarker) || !strings.HasPrefix(pgTablesSQL, observeMarker) {
@@ -589,7 +589,7 @@ func TestParseSlowLogSetHeader(t *testing.T) {
 func TestQueryInsightsFile(t *testing.T) {
 	th := newTestHelper(t, Postgres)
 	dir := t.TempDir()
-	th.env["FALAK_DB_SETTINGS_FILE"] = filepath.Join(dir, "settings.json")
+	th.env["FOREST_DB_SETTINGS_FILE"] = filepath.Join(dir, "settings.json")
 	if th.queryInsights() {
 		t.Error("on without the file")
 	}

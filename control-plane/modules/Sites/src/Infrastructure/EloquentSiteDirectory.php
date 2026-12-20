@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Sites\Infrastructure;
+namespace Forest\Sites\Infrastructure;
 
-use Falak\Sites\Contracts\Data\EnvironmentData;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\Data\SiteTargetData;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
+use Forest\Sites\Contracts\Data\EnvironmentData;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\Data\SiteTargetData;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
 use Illuminate\Database\Eloquent\Builder;
 
 final class EloquentSiteDirectory implements SiteDirectory
@@ -96,7 +96,7 @@ final class EloquentSiteDirectory implements SiteDirectory
         }
 
         $exposed = $this->environment($siteId)?->deployScriptVariables() ?? [];
-        $context = array_filter($context, fn ($value, $key) => is_string($key) && str_starts_with($key, 'FALAK_'), ARRAY_FILTER_USE_BOTH);
+        $context = array_filter($context, fn ($value, $key) => is_string($key) && str_starts_with($key, 'FOREST_'), ARRAY_FILTER_USE_BOTH);
 
         return array_merge($exposed, SiteVariables::for($site, $serverId), SiteVariables::normalizeIds(array_map('strval', $context)));
     }

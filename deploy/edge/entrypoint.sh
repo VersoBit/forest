@@ -1,58 +1,58 @@
 #!/bin/sh
-# Falak edge entrypoint (production counterpart of sim/edge/entrypoint.sh).
+# Forest edge entrypoint (production counterpart of sim/edge/entrypoint.sh).
 #
-#  - renders the global TLS options (FALAK_TLS=acme|internal, FALAK_ACME_CA), the optional Grafana site and the
-#    built-in registry site (FALAK_REGISTRY_HOST; TLS only, the registry checks tokens itself);
+#  - renders the global TLS options (FOREST_TLS=acme|internal, FOREST_ACME_CA), the optional Grafana site and the
+#    built-in registry site (FOREST_REGISTRY_HOST; TLS only, the registry checks tokens itself);
 #  - keeps /etc/caddy/trust/ca.pem in sync with the Fleet CA written by the control plane
-#    ($FALAK_EDGE_CA_FILE, default /falak/ca/ca.pem). Until it exists a throwaway placeholder CA (key
+#    ($FOREST_EDGE_CA_FILE, default /forest/ca/ca.pem). Until it exists a throwaway placeholder CA (key
 #    discarded) is trusted, so every non-enroll agent call fails closed;
-#  - serves $FALAK_AGENT_API_HOST with the Fleet-issued server certificate (agent-api.{pem,key}) once present;
-#  - publishes Caddy's internal root to $FALAK_EDGE_PKI_OUT (FALAK_TLS=internal: the builder trusts it);
-#  - FALAK_LOCAL_EDGE=1 (falak-ctl local-server enable): layer4 listener wrappers on the HTTP/HTTPS servers hand every
+#  - serves $FOREST_AGENT_API_HOST with the Fleet-issued server certificate (agent-api.{pem,key}) once present;
+#  - publishes Caddy's internal root to $FOREST_EDGE_PKI_OUT (FOREST_TLS=internal: the builder trusts it);
+#  - FOREST_LOCAL_EDGE=1 (forest-ctl local-server enable): layer4 listener wrappers on the HTTP/HTTPS servers hand every
 #    host this edge does not serve itself to the control-plane machine's own agent edge (PROXY protocol v2);
 #  - hot-reloads Caddy whenever any of that changes.
 set -eu
 
-: "${FALAK_DOMAIN:?FALAK_DOMAIN is required}"
-SRC="${FALAK_EDGE_CA_FILE:-/falak/ca/ca.pem}"
+: "${FOREST_DOMAIN:?FOREST_DOMAIN is required}"
+SRC="${FOREST_EDGE_CA_FILE:-/forest/ca/ca.pem}"
 DST=/etc/caddy/trust/ca.pem
-PKI_OUT="${FALAK_EDGE_PKI_OUT:-}"
+PKI_OUT="${FOREST_EDGE_PKI_OUT:-}"
 ROOT=/data/caddy/pki/authorities/local/root.crt
-AGENT_HOST="${FALAK_AGENT_API_HOST:-agents.$FALAK_DOMAIN}"
+AGENT_HOST="${FOREST_AGENT_API_HOST:-agents.$FOREST_DOMAIN}"
 AGENT_CERT="$(dirname "$SRC")/agent-api.pem"
 AGENT_KEY="$(dirname "$SRC")/agent-api.key"
 AGENT_TLS=/etc/caddy/agent-tls
 SITE=/etc/caddy/sites/agent-api.caddyfile
-export FALAK_AGENT_API_HOST="$AGENT_HOST"
+export FOREST_AGENT_API_HOST="$AGENT_HOST"
 mkdir -p "$AGENT_TLS" /etc/caddy/sites /etc/caddy/global /etc/caddy/trust
 
 # --- static render (once per container start) ---------------------------------------------------------
 {
-  case "${FALAK_TLS:-acme}" in
+  case "${FOREST_TLS:-acme}" in
     internal)
       echo "local_certs"
       echo "skip_install_trust"
       ;;
     acme)
-      if [ -n "${FALAK_ACME_CA:-}" ]; then echo "acme_ca ${FALAK_ACME_CA}"; fi
+      if [ -n "${FOREST_ACME_CA:-}" ]; then echo "acme_ca ${FOREST_ACME_CA}"; fi
       ;;
-    *) echo "falak-edge: FALAK_TLS must be acme or internal" >&2; exit 2 ;;
+    *) echo "forest-edge: FOREST_TLS must be acme or internal" >&2; exit 2 ;;
   esac
 } > /etc/caddy/global/tls.caddyfile
 
 rm -f /etc/caddy/sites/grafana.caddyfile /etc/caddy/sites/aliases.caddyfile /etc/caddy/sites/registry.caddyfile
-# Former panel domains (falak-ctl domain set --keep-old) redirect to the current one. 308, not 301: a POST to an old
+# Former panel domains (forest-ctl domain set --keep-old) redirect to the current one. 308, not 301: a POST to an old
 # domain keeps its method when the client follows the redirect (a 301 may turn it into a GET).
-if [ -n "${FALAK_DOMAIN_ALIASES:-}" ]; then
+if [ -n "${FOREST_DOMAIN_ALIASES:-}" ]; then
   cat > /etc/caddy/sites/aliases.caddyfile <<SITE
-$(printf '%s' "$FALAK_DOMAIN_ALIASES" | sed 's/,/, /g') {
-	redir ${FALAK_URL:-https://$FALAK_DOMAIN}{uri} 308
+$(printf '%s' "$FOREST_DOMAIN_ALIASES" | sed 's/,/, /g') {
+	redir ${FOREST_URL:-https://$FOREST_DOMAIN}{uri} 308
 }
 SITE
 fi
-if [ -n "${FALAK_GRAFANA_HOST:-}" ]; then
+if [ -n "${FOREST_GRAFANA_HOST:-}" ]; then
   cat > /etc/caddy/sites/grafana.caddyfile <<SITE
-${FALAK_GRAFANA_HOST} {
+${FOREST_GRAFANA_HOST} {
 	import security_headers
 	log
 	reverse_proxy grafana:3000
@@ -76,17 +76,17 @@ valid_hosts() {
 }
 
 # Built-in image registry: TLS only here; the registry itself checks the bearer tokens the control plane signs
-# (token auth, deploy/compose.yml). Former hosts (falak-ctl domain set --keep-old) keep working, so images referenced
+# (token auth, deploy/compose.yml). Former hosts (forest-ctl domain set --keep-old) keep working, so images referenced
 # by old releases still pull.
-if [ -n "${FALAK_REGISTRY_HOST:-}" ]; then
-  if ! valid_hosts "$FALAK_REGISTRY_HOST" || [ "${FALAK_REGISTRY_HOST#*,}" != "$FALAK_REGISTRY_HOST" ]; then
-    echo "falak-edge: FALAK_REGISTRY_HOST must be one host name (letters, digits, - and .)" >&2; exit 2
+if [ -n "${FOREST_REGISTRY_HOST:-}" ]; then
+  if ! valid_hosts "$FOREST_REGISTRY_HOST" || [ "${FOREST_REGISTRY_HOST#*,}" != "$FOREST_REGISTRY_HOST" ]; then
+    echo "forest-edge: FOREST_REGISTRY_HOST must be one host name (letters, digits, - and .)" >&2; exit 2
   fi
-  if [ -n "${FALAK_REGISTRY_HOST_ALIASES:-}" ] && ! valid_hosts "$FALAK_REGISTRY_HOST_ALIASES"; then
-    echo "falak-edge: FALAK_REGISTRY_HOST_ALIASES must be comma-separated host names (letters, digits, - and .)" >&2; exit 2
+  if [ -n "${FOREST_REGISTRY_HOST_ALIASES:-}" ] && ! valid_hosts "$FOREST_REGISTRY_HOST_ALIASES"; then
+    echo "forest-edge: FOREST_REGISTRY_HOST_ALIASES must be comma-separated host names (letters, digits, - and .)" >&2; exit 2
   fi
   cat > /etc/caddy/sites/registry.caddyfile <<SITE
-${FALAK_REGISTRY_HOST}$(printf '%s' "${FALAK_REGISTRY_HOST_ALIASES:-}" | sed 's/^/,/; s/,/, /g; s/^, $//') {
+${FOREST_REGISTRY_HOST}$(printf '%s' "${FOREST_REGISTRY_HOST_ALIASES:-}" | sed 's/^/,/; s/,/, /g; s/^, $//') {
 	log
 	header Docker-Distribution-Api-Version registry/2.0
 	# Image layers: no request body limit, stream both ways.
@@ -102,7 +102,7 @@ SITE
 fi
 
 # --- local edge: sites on the control-plane machine ------------------------------------------------------
-# The agent on this machine runs its own edge on FALAK_LOCAL_EDGE_UPSTREAM_HTTPS / _HTTP (the edge network's gateway).
+# The agent on this machine runs its own edge on FOREST_LOCAL_EDGE_UPSTREAM_HTTPS / _HTTP (the edge network's gateway).
 # Keep-list = every host the config without these files serves (from `caddy adapt`, operator files included);
 # TLS (by SNI) and plain HTTP (by Host) of any other host is passed through untouched, with the client address in a
 # PROXY v2 header. HTTP/3 (udp) stays with this edge and its own hosts. Unset: the files are absent and the config
@@ -119,9 +119,9 @@ valid_upstream() {
   return 0
 }
 
-if [ "${FALAK_LOCAL_EDGE:-}" = 1 ]; then
-  for v in "${FALAK_LOCAL_EDGE_UPSTREAM_HTTPS:-}" "${FALAK_LOCAL_EDGE_UPSTREAM_HTTP:-}"; do
-    valid_upstream "$v" || { echo "falak-edge: FALAK_LOCAL_EDGE=1 needs FALAK_LOCAL_EDGE_UPSTREAM_HTTPS and _HTTP as host:port" >&2; exit 2; }
+if [ "${FOREST_LOCAL_EDGE:-}" = 1 ]; then
+  for v in "${FOREST_LOCAL_EDGE_UPSTREAM_HTTPS:-}" "${FOREST_LOCAL_EDGE_UPSTREAM_HTTP:-}"; do
+    valid_upstream "$v" || { echo "forest-edge: FOREST_LOCAL_EDGE=1 needs FOREST_LOCAL_EDGE_UPSTREAM_HTTPS and _HTTP as host:port" >&2; exit 2; }
   done
 fi
 
@@ -132,7 +132,7 @@ local_edge_inputs() { # checksum of everything the keep-list comes from
 }
 
 render_local_edge() { # 0 when the files changed
-  if [ "${FALAK_LOCAL_EDGE:-}" != 1 ]; then
+  if [ "${FOREST_LOCAL_EDGE:-}" != 1 ]; then
     [ -e "$LOCAL_EDGE_GLOBAL" ] || [ -e "$LOCAL_EDGE_SITE" ] || return 1
     rm -f "$LOCAL_EDGE_GLOBAL" "$LOCAL_EDGE_SITE"; return 0
   fi
@@ -143,7 +143,7 @@ render_local_edge() { # 0 when the files changed
   rm -f "$LOCAL_EDGE_GLOBAL" "$LOCAL_EDGE_SITE"
   if ! json="$(caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null)"; then
     LOCAL_EDGE_SUM=""   # retried at the next poll
-    echo "falak-edge: local edge: caddy adapt failed, not passing other hosts through" >&2
+    echo "forest-edge: local edge: caddy adapt failed, not passing other hosts through" >&2
     [ "$had" = 1 ]; return
   fi
   hosts=""
@@ -151,39 +151,39 @@ render_local_edge() { # 0 when the files changed
   # The edge's own hosts always stay, whatever adapt reports; then every host matcher of the config. Matching is
   # case-insensitive in Caddy, the keep-list is lowercase. (valid_hosts loops over $h: another name here.)
   for kh in $( {
-    printf '%s\n' "$FALAK_DOMAIN" "${FALAK_DOMAIN_ALIASES:-}" "$AGENT_HOST" "${FALAK_AGENT_API_HOST_ALIASES:-}" \
-      "${FALAK_REGISTRY_HOST:-}" "${FALAK_REGISTRY_HOST_ALIASES:-}" "${FALAK_GRAFANA_HOST:-}" | tr ',' '\n'
+    printf '%s\n' "$FOREST_DOMAIN" "${FOREST_DOMAIN_ALIASES:-}" "$AGENT_HOST" "${FOREST_AGENT_API_HOST_ALIASES:-}" \
+      "${FOREST_REGISTRY_HOST:-}" "${FOREST_REGISTRY_HOST_ALIASES:-}" "${FOREST_GRAFANA_HOST:-}" | tr ',' '\n'
     printf '%s' "$json" | jq -r '.. | objects | select(has("host")) | .host | arrays | .[] | strings'
   } | tr '[:upper:]' '[:lower:]' | sort -u ); do
     # Wildcards (*.example.com) work in both matchers.
-    if valid_hosts "${kh#\*.}"; then hosts="$hosts $kh"; else echo "falak-edge: local edge: not keeping host '$kh' (not a DNS name)" >&2; fi
+    if valid_hosts "${kh#\*.}"; then hosts="$hosts $kh"; else echo "forest-edge: local edge: not keeping host '$kh' (not a DNS name)" >&2; fi
   done
   set +f
-  [ -n "$hosts" ] || hosts=" $FALAK_DOMAIN"
-  https_port="${FALAK_HTTPS_PORT:-443}"; redir_port=""; [ "$https_port" = 443 ] || redir_port=":$https_port"
+  [ -n "$hosts" ] || hosts=" $FOREST_DOMAIN"
+  https_port="${FOREST_HTTPS_PORT:-443}"; redir_port=""; [ "$https_port" = 443 ] || redir_port=":$https_port"
   cat > "$LOCAL_EDGE_GLOBAL" <<CONF
 servers :$https_port {
 	listener_wrappers {
 		layer4 {
-			@falak_local not tls sni$hosts
-			route @falak_local {
+			@forest_local not tls sni$hosts
+			route @forest_local {
 				proxy {
 					proxy_protocol v2
-					upstream $FALAK_LOCAL_EDGE_UPSTREAM_HTTPS
+					upstream $FOREST_LOCAL_EDGE_UPSTREAM_HTTPS
 				}
 			}
 		}
 		tls
 	}
 }
-servers :${FALAK_HTTP_PORT:-80} {
+servers :${FOREST_HTTP_PORT:-80} {
 	listener_wrappers {
 		layer4 {
-			@falak_local not http host$hosts
-			route @falak_local {
+			@forest_local not http host$hosts
+			route @forest_local {
 				proxy {
 					proxy_protocol v2
-					upstream $FALAK_LOCAL_EDGE_UPSTREAM_HTTP
+					upstream $FOREST_LOCAL_EDGE_UPSTREAM_HTTP
 				}
 			}
 		}
@@ -196,7 +196,7 @@ http:// {
 	redir https://{host}$redir_port{uri} 308
 }
 CONF
-  echo "falak-edge: local edge: keeping$hosts; every other host goes to $FALAK_LOCAL_EDGE_UPSTREAM_HTTPS / $FALAK_LOCAL_EDGE_UPSTREAM_HTTP"
+  echo "forest-edge: local edge: keeping$hosts; every other host goes to $FOREST_LOCAL_EDGE_UPSTREAM_HTTPS / $FOREST_LOCAL_EDGE_UPSTREAM_HTTP"
   return 0
 }
 
@@ -204,17 +204,17 @@ CONF
 placeholder() {
   tmp=$(mktemp -d)
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650 \
-    -subj "/CN=Falak placeholder CA (no Fleet CA yet)" \
+    -subj "/CN=Forest placeholder CA (no Fleet CA yet)" \
     -keyout "$tmp/key.pem" -out "$DST" >/dev/null 2>&1
   rm -rf "$tmp"
-  echo "falak-edge: Fleet CA not found at $SRC yet; using a placeholder (agent mTLS rejects everything)"
+  echo "forest-edge: Fleet CA not found at $SRC yet; using a placeholder (agent mTLS rejects everything)"
 }
 
 sync_ca() {
   if [ -s "$SRC" ] && openssl x509 -in "$SRC" -noout >/dev/null 2>&1; then
     if ! cmp -s "$SRC" "$DST"; then
       cp "$SRC" "$DST.tmp" && mv "$DST.tmp" "$DST"
-      echo "falak-edge: trusting Fleet CA $(openssl x509 -in "$DST" -noout -subject -fingerprint -sha256 | tr '\n' ' ')"
+      echo "forest-edge: trusting Fleet CA $(openssl x509 -in "$DST" -noout -subject -fingerprint -sha256 | tr '\n' ' ')"
       return 0
     fi
     return 1
@@ -235,15 +235,15 @@ sync_agent_site() {
       pem_normalise < "$AGENT_KEY" > "$AGENT_TLS/agent-api.key"
       chmod 600 "$AGENT_TLS/agent-api.key"
       cat > "$SITE" <<SITE
-$AGENT_HOST$(printf '%s' "${FALAK_AGENT_API_HOST_ALIASES:-}" | sed 's/^/,/; s/,/, /g; s/^, $//') {
+$AGENT_HOST$(printf '%s' "${FOREST_AGENT_API_HOST_ALIASES:-}" | sed 's/^/,/; s/,/, /g; s/^, $//') {
 	tls $AGENT_TLS/agent-api.pem $AGENT_TLS/agent-api.key {
 		import client_auth_fleet
 	}
 	log
-	import falak_routes
+	import forest_routes
 }
 SITE
-      echo "falak-edge: serving the agent API on $AGENT_HOST with the Fleet-issued server certificate"
+      echo "forest-edge: serving the agent API on $AGENT_HOST with the Fleet-issued server certificate"
       return 0
     fi
     return 1
@@ -255,7 +255,7 @@ SITE
 publish_root() {
   if [ -n "$PKI_OUT" ] && [ -s "$ROOT" ] && [ -d "$PKI_OUT" ] && ! cmp -s "$ROOT" "$PKI_OUT/root.crt"; then
     cp "$ROOT" "$PKI_OUT/root.crt.tmp" && chmod 644 "$PKI_OUT/root.crt.tmp" && mv "$PKI_OUT/root.crt.tmp" "$PKI_OUT/root.crt"
-    echo "falak-edge: published the internal TLS root CA to $PKI_OUT/root.crt"
+    echo "forest-edge: published the internal TLS root CA to $PKI_OUT/root.crt"
   fi
 }
 
@@ -264,7 +264,7 @@ sync_agent_site || true
 render_local_edge || true
 
 (
-  while sleep "${FALAK_EDGE_CA_POLL:-3}"; do
+  while sleep "${FOREST_EDGE_CA_POLL:-3}"; do
     publish_root
     changed=0
     sync_ca && changed=1
@@ -272,9 +272,9 @@ render_local_edge || true
     render_local_edge && changed=1
     if [ "$changed" = 1 ]; then
       if caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile --force >/dev/null 2>&1; then
-        echo "falak-edge: reloaded (Fleet CA / agent API certificate / local edge hosts changed)"
+        echo "forest-edge: reloaded (Fleet CA / agent API certificate / local edge hosts changed)"
       else
-        echo "falak-edge: reload failed" >&2
+        echo "forest-edge: reload failed" >&2
       fi
     fi
   done

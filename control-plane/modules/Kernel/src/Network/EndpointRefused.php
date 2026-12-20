@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Kernel\Network;
+namespace Forest\Kernel\Network;
 
 use RuntimeException;
 

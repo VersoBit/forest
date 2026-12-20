@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Network\Contracts;
+namespace Forest\Network\Contracts;
 
 /**
  * Which addresses a "Block" action must not be offered on (docs/plans/network/protection.md), for the tables that show

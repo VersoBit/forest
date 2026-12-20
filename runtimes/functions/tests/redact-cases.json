@@ -14,8 +14,8 @@
       "/v1/chat/completions"
     ],
     [
-      "/repos/falak/agent/pulls",
-      "/repos/falak/agent/pulls"
+      "/repos/forest/agent/pulls",
+      "/repos/forest/agent/pulls"
     ],
     [
       "/bot123456:AAEhBP0av28X5mJBEdcJfZc3K8rT1pq0xYz/sendMessage",

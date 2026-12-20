@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Sites\Application\Actions;
+namespace Forest\Sites\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sites\Application\ComposeSettings;
-use Falak\Sites\Contracts\ComposeSource;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Domain\Models\ComposeVersion;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Events\ComposeServicesUnpublished;
-use Falak\Sites\Events\SiteUpdated;
-use Falak\Sites\Infrastructure\Compose\YamlComposeInspector;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sites\Application\ComposeSettings;
+use Forest\Sites\Contracts\ComposeSource;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Domain\Models\ComposeVersion;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Events\ComposeServicesUnpublished;
+use Forest\Sites\Events\SiteUpdated;
+use Forest\Sites\Infrastructure\Compose\YamlComposeInspector;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -89,7 +89,7 @@ final class UpdateComposeSettings
                 'compose_profiles' => ($project['profiles'] ?? []) ?: null,
                 'compose_services' => ($project['services'] ?? []) ?: null,
                 'compose_adjustments' => ($project['adjustments'] ?? []) ?: null,
-                // The repository project as read now (unchanged when Falak can't read the repository).
+                // The repository project as read now (unchanged when Forest can't read the repository).
                 ...(isset($project['yaml']) ? ['compose_snapshot' => $project['yaml']] : []),
                 'public_services' => $public === [] ? null : $public,
                 'app_port' => $public[0]['host_port'] ?? null,

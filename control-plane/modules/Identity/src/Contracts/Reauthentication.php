@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Identity\Contracts;
+namespace Forest\Identity\Contracts;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;

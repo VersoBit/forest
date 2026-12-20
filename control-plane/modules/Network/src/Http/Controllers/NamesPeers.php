@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Network\Http\Controllers;
+namespace Forest\Network\Http\Controllers;
 
-use Falak\Databases\Contracts\DatabaseDirectory;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Databases\Contracts\DatabaseDirectory;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Servers\Contracts\ServerDirectory;
 
 /** Peer names of the agent's reports and metric labels resolved to what the organization calls them. */
 trait NamesPeers
@@ -41,7 +41,7 @@ trait NamesPeers
     }
 
     /**
-     * The names of the falak_net_peer series of the charts (series as MetricSeries::toArray()), for the chart legends:
+     * The names of the forest_net_peer series of the charts (series as MetricSeries::toArray()), for the chart legends:
      * peer label => name. Unknown peers are left out (the UI shows their bucket label).
      *
      * @param  array<string, list<array{labels: array<string, string>}>>  $charts
@@ -53,7 +53,7 @@ trait NamesPeers
 
         foreach ($charts as $series) {
             foreach ($series as $s) {
-                $peer = $s['labels']['falak_net_peer'] ?? null;
+                $peer = $s['labels']['forest_net_peer'] ?? null;
 
                 if ($peer !== null && ! isset($labels[$peer]) && ($named = $this->name($peer)) !== null) {
                     $labels[$peer] = $named['label'];

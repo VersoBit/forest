@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Identity\Application\Notifications\OrganizationInvitation;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\Invitation;
-use Falak\Identity\Domain\Models\User;
+use Forest\Identity\Application\Notifications\OrganizationInvitation;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\Invitation;
+use Forest\Identity\Domain\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
@@ -86,7 +86,7 @@ function signUpWith(string $email, ?string $invitation): TestResponse
 it('needs the invitation link in invite mode, not just an invited address', function () {
     config(['identity.registration' => 'invite']);
     $token = inviteForSignUp('invited@example.com');
-    $refusal = 'Sign-up on this Falak needs an invitation: open the link in your invitation email and use the address it was sent to.';
+    $refusal = 'Sign-up on this Forest needs an invitation: open the link in your invitation email and use the address it was sent to.';
 
     // Knowing an invited address is not enough, and the message is the same for invited and other addresses.
     signUpWith('invited@example.com', null)->assertSessionHasErrors(['email' => $refusal]);

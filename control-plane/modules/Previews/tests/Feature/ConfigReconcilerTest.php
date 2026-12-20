@@ -1,11 +1,11 @@
 <?php
 
-use Falak\Config\Application\Planning\RiskRules;
-use Falak\Config\Contracts\ChangeSet;
-use Falak\Config\Domain\Models\ConfigOwnership;
-use Falak\Identity\Contracts\Role;
-use Falak\Previews\Domain\Models\PreviewSettings;
-use Falak\Previews\Infrastructure\Config\PreviewsReconciler;
+use Forest\Config\Application\Planning\RiskRules;
+use Forest\Config\Contracts\ChangeSet;
+use Forest\Config\Domain\Models\ConfigOwnership;
+use Forest\Identity\Contracts\Role;
+use Forest\Previews\Domain\Models\PreviewSettings;
+use Forest\Previews\Infrastructure\Config\PreviewsReconciler;
 
 require_once __DIR__.'/../Support/helpers.php';
 require_once __DIR__.'/../../../Sites/tests/Support/config.php';

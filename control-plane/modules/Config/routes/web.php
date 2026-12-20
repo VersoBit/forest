@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Config\Http\Controllers\Api\DriftApiController;
-use Falak\Config\Http\Controllers\ConfigController;
-use Falak\Config\Http\Controllers\UnmanagedController;
+use Forest\Config\Http\Controllers\Api\DriftApiController;
+use Forest\Config\Http\Controllers\ConfigController;
+use Forest\Config\Http\Controllers\UnmanagedController;
 use Illuminate\Support\Facades\Route;
 
 $ulid = '[0-9A-Za-z]{26}';

@@ -1,20 +1,20 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Sites\Application\SiteRules;
-use Falak\Sites\Contracts\BuildMode;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetRole;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Events\SiteCreated;
-use Falak\SourceControl\Contracts\ProviderType;
-use Falak\SourceControl\Contracts\SourceControlGateway;
-use Falak\Volumes\Contracts\VolumeMounts;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Sites\Application\SiteRules;
+use Forest\Sites\Contracts\BuildMode;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetRole;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Events\SiteCreated;
+use Forest\SourceControl\Contracts\ProviderType;
+use Forest\SourceControl\Contracts\SourceControlGateway;
+use Forest\Volumes\Contracts\VolumeMounts;
 use Illuminate\Support\Facades\Event;
 
 require_once __DIR__.'/../Support/helpers.php';
@@ -23,7 +23,7 @@ beforeEach(function () {
     [$this->user, $this->organization] = actingAsMember(Role::Developer);
     $this->agents = sites_fake_agents();
     $this->git = sites_fake_source_control();
-    config(['sites.test_domain' => 'falak.test']);
+    config(['sites.test_domain' => 'forest.test']);
 });
 
 it('creates a Laravel site on several servers with a leader, preset defaults and an initial environment', function () {
@@ -46,11 +46,11 @@ it('creates a Laravel site on several servers with a leader, preset defaults and
         ->and($site->runtime)->toBe(SiteRuntime::FrankenPhp)
         ->and($site->build_mode)->toBe(BuildMode::Native)
         ->and($site->web_directory)->toBe('public')
-        ->and($site->unix_user)->toBe('falak')
+        ->and($site->unix_user)->toBe('forest')
         ->and($site->laravel->scheduler)->toBeTrue()
         ->and(array_map(fn ($p) => $p->path, app(VolumeMounts::class)->sharedPaths($site->id)))->toBe(['storage', '.env'])
-        ->and($site->deploy_script)->toContain('$FALAK_FETCH')->toContain('$FALAK_ACTIVATE')->toContain('artisan migrate --force')
-        ->and($site->testDomain())->toBe('shop.falak.test')
+        ->and($site->deploy_script)->toContain('$FOREST_FETCH')->toContain('$FOREST_ACTIVATE')->toContain('artisan migrate --force')
+        ->and($site->testDomain())->toBe('shop.forest.test')
         ->and($site->deploy_key_id)->not->toBeNull()
         ->and($this->git->webhooks)->toHaveCount(1)
         ->and($site->targets)->toHaveCount(2)
@@ -64,19 +64,29 @@ it('creates a Laravel site on several servers with a leader, preset defaults and
     expect($env->version)->toBe(1)
         ->and($env->variables['APP_NAME'])->toBe('Shop')
         ->and($env->variables['APP_KEY'])->toStartWith('base64:')
-        ->and($env->variables['APP_URL'])->toBe('https://shop.falak.test');
+        ->and($env->variables['APP_URL'])->toBe('https://shop.forest.test');
 
     Event::assertDispatched(SiteCreated::class, fn (SiteCreated $e) => $e->siteId === $site->id && $e->serverIds === [$a->id, $b->id]);
     expect(AuditEntry::query()->where('action', 'site.created')->exists())->toBeTrue();
 });
 
-it('never gives an isolated site a unix user in Falak\'s falak- namespace (Redis / Valkey instance users)', function () {
+it('never gives an isolated site a unix user in Forest\'s forest- namespace (Redis / Valkey instance users)', function () {
     $server = sites_server($this->organization->id, php: ['8.4'], phpRuntime: 'fpm');
 
-    foreach (['falak-redis-cache' => 'site-falak-redis-cache' /* falak-* slugs are reserved */, 'Falak' => 'site-falak', 'falakworks' => 's-falakworks'] as $name => $user) {
+    foreach (['forest-redis-cache' => 'site-forest-redis-cache' /* forest-* slugs are reserved */, 'Forest' => 'site-forest', 'forestworks' => 's-forestworks'] as $name => $user) {
         $this->post('/sites', sites_input([$server->id], ['runtime' => 'php-fpm', 'php_version' => '8.4', 'isolated' => true, 'name' => $name]))->assertSessionHasNoErrors();
         expect(Site::query()->where('name', $name)->value('unix_user'))->toBe($user);
     }
+});
+
+it('keeps isolated site unix usernames within the 32-character Linux limit', function () {
+    $server = sites_server($this->organization->id, php: ['8.4'], phpRuntime: 'fpm');
+    $name = 'forest'.str_repeat('x', 45);
+
+    $this->post('/sites', sites_input([$server->id], ['runtime' => 'php-fpm', 'php_version' => '8.4', 'isolated' => true, 'name' => $name]))->assertSessionHasNoErrors();
+
+    $user = Site::query()->where('name', $name)->value('unix_user');
+    expect($user)->toStartWith('s-forest')->and(strlen($user))->toBeLessThanOrEqual(32);
 });
 
 it('gives a PHP site without a version the newest one installed on all its servers', function () {
@@ -101,7 +111,7 @@ it('prepares isolated php-fpm sites: unix user, then the FPM pool', function () 
         ->and($target->step)->toBe('user');
 
     $user = $this->agents->last('system.user.create');
-    expect($user['payload'])->toBe(['name' => 's1-blog', 'home' => '/srv/falak/sites/1-blog', 'shell' => '/bin/bash', 'isolated' => true]);
+    expect($user['payload'])->toBe(['name' => 's1-blog', 'home' => '/srv/forest/sites/1-blog', 'shell' => '/bin/bash', 'isolated' => true]);
 
     sites_finish($user);
 
@@ -110,17 +120,17 @@ it('prepares isolated php-fpm sites: unix user, then the FPM pool', function () 
         'php_version' => '8.3',
         'pool' => '1-blog',
         'user' => 's1-blog',
-        'listen' => '/run/php/falak-1-blog-8.3.sock',
+        'listen' => '/run/php/forest-1-blog-8.3.sock',
         'state' => 'present',
-    ])->and($pool['payload']['php_admin_values']['open_basedir'])->toStartWith('/srv/falak/sites/1-blog/')
+    ])->and($pool['payload']['php_admin_values']['open_basedir'])->toStartWith('/srv/forest/sites/1-blog/')
         // The release .env links to the agent's tmpfs (PHP checks the resolved path).
-        ->and($pool['payload']['php_admin_values']['open_basedir'])->toEndWith(':/run/falak/env/1-blog.env:/run/falak/env/1-blog.d/')
+        ->and($pool['payload']['php_admin_values']['open_basedir'])->toEndWith(':/run/forest/env/1-blog.env:/run/forest/env/1-blog.d/')
         ->and($target->refresh()->step)->toBe('pool');
 
     sites_finish($pool);
 
     expect($target->refresh()->status)->toBe(TargetStatus::Ready)
-        ->and($site->toData()->fpmSocket())->toBe('/run/php/falak-1-blog-8.3.sock');
+        ->and($site->toData()->fpmSocket())->toBe('/run/php/forest-1-blog-8.3.sock');
 });
 
 it('marks a target failed when a preparation command fails and retries it', function () {
@@ -163,7 +173,7 @@ it('allocates distinct app ports for node sites sharing a server', function () {
         ->and(app(SiteDirectory::class)->environment($sites->first()->id)->variables['PORT'])->toBe('3000');
 });
 
-it('serves static sites from the release root, which is the build output falak-builder packages', function () {
+it('serves static sites from the release root, which is the build output forest-builder packages', function () {
     $server = sites_server($this->organization->id);
 
     $this->post('/sites', sites_input([$server->id], ['name' => 'Shopfront', 'framework' => 'static', 'runtime' => 'static', 'php_version' => null]))->assertSessionHasNoErrors();
@@ -228,16 +238,16 @@ it('refuses Docker on-server builds led by the control-plane machine (its builde
 it('never gives a site the control plane\'s compose project name', function () {
     $server = sites_server($this->organization->id);
 
-    foreach (['falak', 'falak-control', 'falak-docs'] as $slug) {
-        $this->post('/sites', sites_input([$server->id], ['slug' => $slug]))->assertSessionHasErrors(['slug' => 'Names starting with "falak" are reserved for Falak\'s own control plane.']);
+    foreach (['forest', 'forest-control', 'forest-docs'] as $slug) {
+        $this->post('/sites', sites_input([$server->id], ['slug' => $slug]))->assertSessionHasErrors(['slug' => 'Names starting with "forest" are reserved for Forest\'s own control plane.']);
     }
 
-    // Generated slugs step around them; "falakworks" is not Falak's.
-    foreach (['Falak', 'Falak Agent', 'Falak docs', 'falakworks'] as $name) {
+    // Generated slugs step around them; "forestworks" is not Forest's.
+    foreach (['Forest', 'Forest Agent', 'Forest docs', 'forestworks'] as $name) {
         $this->post('/sites', sites_input([$server->id], ['name' => $name]))->assertSessionHasNoErrors();
     }
 
-    expect(Site::query()->orderBy('created_at')->pluck('slug')->all())->toBe(['site-falak', 'site-falak-agent', 'site-falak-docs', 'falakworks']);
+    expect(Site::query()->orderBy('created_at')->pluck('slug')->all())->toBe(['site-forest', 'site-forest-agent', 'site-forest-docs', 'forestworks']);
 });
 
 it('makes slugs unique and keeps a manual deploy key for custom git', function () {

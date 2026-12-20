@@ -13,11 +13,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/facts"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/redact"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/facts"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/redact"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // Deps are the collaborators of the system executors.

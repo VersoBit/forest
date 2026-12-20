@@ -1,25 +1,25 @@
 <?php
 
-namespace Falak\SourceControl\Application\Actions;
+namespace Forest\SourceControl\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\SourceControl\Application\Jobs\RefreshInstallationRepositories;
-use Falak\SourceControl\Contracts\ProviderType;
-use Falak\SourceControl\Contracts\SourceControlGateway;
-use Falak\SourceControl\Domain\Models\Connection;
-use Falak\SourceControl\Domain\Models\Webhook;
-use Falak\SourceControl\Events\PushReceived;
-use Falak\SourceControl\Infrastructure\GitHubApp\AppCredentials;
-use Falak\SourceControl\Infrastructure\Providers\GitHubAppTokens;
-use Falak\SourceControl\Infrastructure\Providers\GitHubClient;
-use Falak\SourceControl\Infrastructure\Webhooks\WebhookPayloads;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\SourceControl\Application\Jobs\RefreshInstallationRepositories;
+use Forest\SourceControl\Contracts\ProviderType;
+use Forest\SourceControl\Contracts\SourceControlGateway;
+use Forest\SourceControl\Domain\Models\Connection;
+use Forest\SourceControl\Domain\Models\Webhook;
+use Forest\SourceControl\Events\PushReceived;
+use Forest\SourceControl\Infrastructure\GitHubApp\AppCredentials;
+use Forest\SourceControl\Infrastructure\Providers\GitHubAppTokens;
+use Forest\SourceControl\Infrastructure\Providers\GitHubClient;
+use Forest\SourceControl\Infrastructure\Webhooks\WebhookPayloads;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
 /**
  * A verified delivery to a GitHub App's webhook (one per app, covering every installation and repository):
  *
- * - `push` → the push log + {@see PushReceived}, for repositories a Falak site deploys
+ * - `push` → the push log + {@see PushReceived}, for repositories a Forest site deploys
  *   from (the ones {@see SourceControlGateway::ensureWebhook()} marked);
  * - `pull_request` / `issue_comment` on a pull request → the pull request events, for those repositories too;
  * - `installation` deleted / suspend / unsuspend → the connection becomes disconnected / suspended / active;
@@ -79,7 +79,7 @@ final class ReceiveGitHubAppEvent
                 ->whereRaw('lower(repository) = ?', [strtolower($repository)])
                 ->first();
 
-            // Not a repository Falak deploys from (no push-to-deploy site, no previews): nothing to record.
+            // Not a repository Forest deploys from (no push-to-deploy site, no previews): nothing to record.
             if ($repository === '' || ! $webhook) {
                 continue;
             }

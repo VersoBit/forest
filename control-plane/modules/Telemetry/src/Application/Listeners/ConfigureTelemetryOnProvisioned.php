@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Telemetry\Application\Listeners;
+namespace Forest\Telemetry\Application\Listeners;
 
-use Falak\Servers\Events\ServerProvisioned;
-use Falak\Telemetry\Contracts\TelemetryConfigurator;
-use Falak\Telemetry\Domain\Models\PendingConfiguration;
+use Forest\Servers\Events\ServerProvisioned;
+use Forest\Telemetry\Contracts\TelemetryConfigurator;
+use Forest\Telemetry\Domain\Models\PendingConfiguration;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 final class ConfigureTelemetryOnProvisioned implements ShouldQueue

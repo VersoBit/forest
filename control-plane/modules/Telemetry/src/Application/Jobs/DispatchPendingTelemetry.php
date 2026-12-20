@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Telemetry\Application\Jobs;
+namespace Forest\Telemetry\Application\Jobs;
 
-use Falak\Telemetry\Contracts\TelemetryConfigurator;
-use Falak\Telemetry\Domain\Models\PendingConfiguration;
+use Forest\Telemetry\Contracts\TelemetryConfigurator;
+use Forest\Telemetry\Domain\Models\PendingConfiguration;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;

@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Projects\Http\Controllers;
+namespace Forest\Projects\Http\Controllers;
 
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Projects\Domain\Models\Environment;
-use Falak\Projects\Domain\Models\Project;
-use Falak\Projects\Domain\Policies\ProjectPolicy;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Projects\Domain\Models\Environment;
+use Forest\Projects\Domain\Models\Project;
+use Forest\Projects\Domain\Policies\ProjectPolicy;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;

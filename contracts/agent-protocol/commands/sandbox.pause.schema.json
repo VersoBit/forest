@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/sandbox.pause.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/sandbox.pause.schema.json",
   "title": "sandbox.pause — `runsc pause`; idempotent (a sandbox already paused answers paused). Errors: `sandbox <id> not found`. Feature sandbox.v2",
   "type": "object",
   "additionalProperties": false,
@@ -11,7 +11,7 @@
     "id": {
       "type": "string",
       "pattern": "^[0-9a-z]{26}$",
-      "description": "the sandbox's id (lower-case ULID); runsc container falak-sbx-<id>"
+      "description": "the sandbox's id (lower-case ULID); runsc container forest-sbx-<id>"
     }
   },
   "$defs": {

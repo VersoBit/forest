@@ -1,8 +1,8 @@
-# falak-agent (servers), falak (CLI), falak-builder (build worker), falak-db (inside the database images,
-# images/db), falak-restore (decrypts backups offline, docs/BACKUPS.md), falak-relay (terminal relay, in the
+# forest-agent (servers), forest (CLI), forest-builder (build worker), forest-db (inside the database images,
+# images/db), forest-restore (decrypts backups offline, docs/BACKUPS.md), forest-relay (terminal relay, in the
 # control-plane image; docs/plans/CONSOLE.md). Zero CGO, static, stripped.
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
-LDFLAGS := -s -w -buildid= -X github.com/OthmanHaba/falak/agent/internal/version.Version=$(VERSION)
+LDFLAGS := -s -w -buildid= -X github.com/VersoBit/forest/agent/internal/version.Version=$(VERSION)
 GOFLAGS := -trimpath
 
 AGENT_PLATFORMS   := linux-amd64 linux-arm64
@@ -12,24 +12,24 @@ DBHELPER_PLATFORMS := linux-amd64 linux-arm64
 RESTORE_PLATFORMS := darwin-amd64 darwin-arm64 linux-amd64 linux-arm64
 RELAY_PLATFORMS   := linux-amd64 linux-arm64
 
-BINARIES := $(foreach p,$(AGENT_PLATFORMS),bin/falak-agent-$(p)) \
-            $(foreach p,$(CLI_PLATFORMS),bin/falak-$(p)) \
-            $(foreach p,$(BUILDER_PLATFORMS),bin/falak-builder-$(p)) \
-            $(foreach p,$(DBHELPER_PLATFORMS),bin/falak-db-$(p)) \
-            $(foreach p,$(RESTORE_PLATFORMS),bin/falak-restore-$(p)) \
-            $(foreach p,$(RELAY_PLATFORMS),bin/falak-relay-$(p))
+BINARIES := $(foreach p,$(AGENT_PLATFORMS),bin/forest-agent-$(p)) \
+            $(foreach p,$(CLI_PLATFORMS),bin/forest-$(p)) \
+            $(foreach p,$(BUILDER_PLATFORMS),bin/forest-builder-$(p)) \
+            $(foreach p,$(DBHELPER_PLATFORMS),bin/forest-db-$(p)) \
+            $(foreach p,$(RESTORE_PLATFORMS),bin/forest-restore-$(p)) \
+            $(foreach p,$(RELAY_PLATFORMS),bin/forest-relay-$(p))
 
 .PHONY: build agent cli builder dbhelper restore relay test vet clean sizes
 
 build: $(BINARIES)
 	@$(MAKE) --no-print-directory sizes
 
-agent: $(foreach p,$(AGENT_PLATFORMS),bin/falak-agent-$(p))
-cli: $(foreach p,$(CLI_PLATFORMS),bin/falak-$(p))
-builder: $(foreach p,$(BUILDER_PLATFORMS),bin/falak-builder-$(p))
-dbhelper: $(foreach p,$(DBHELPER_PLATFORMS),bin/falak-db-$(p))
-restore: $(foreach p,$(RESTORE_PLATFORMS),bin/falak-restore-$(p))
-relay: $(foreach p,$(RELAY_PLATFORMS),bin/falak-relay-$(p))
+agent: $(foreach p,$(AGENT_PLATFORMS),bin/forest-agent-$(p))
+cli: $(foreach p,$(CLI_PLATFORMS),bin/forest-$(p))
+builder: $(foreach p,$(BUILDER_PLATFORMS),bin/forest-builder-$(p))
+dbhelper: $(foreach p,$(DBHELPER_PLATFORMS),bin/forest-db-$(p))
+restore: $(foreach p,$(RESTORE_PLATFORMS),bin/forest-restore-$(p))
+relay: $(foreach p,$(RELAY_PLATFORMS),bin/forest-relay-$(p))
 
 # $(call gobuild,<cmd dir>,<os-arch>)
 define gobuild
@@ -38,27 +38,27 @@ define gobuild
 		go build $(GOFLAGS) -ldflags '$(LDFLAGS)' -o $@ ./cmd/$(1)
 endef
 
-# Static pattern rules: falak-builder-*, falak-db-*, falak-restore-*, falak-relay-* and falak-agent-* must not fall
-# into the falak-% CLI rule.
+# Static pattern rules: forest-builder-*, forest-db-*, forest-restore-*, forest-relay-* and forest-agent-* must not fall
+# into the forest-% CLI rule.
 # <binary>.version: the version the control plane announces when it serves this build (agent upgrades).
-$(foreach p,$(AGENT_PLATFORMS),bin/falak-agent-$(p)): bin/falak-agent-%: FORCE
-	$(call gobuild,falak-agent,$*)
+$(foreach p,$(AGENT_PLATFORMS),bin/forest-agent-$(p)): bin/forest-agent-%: FORCE
+	$(call gobuild,forest-agent,$*)
 	@echo '$(VERSION)' > $@.version
 
-$(foreach p,$(BUILDER_PLATFORMS),bin/falak-builder-$(p)): bin/falak-builder-%: FORCE
-	$(call gobuild,falak-builder,$*)
+$(foreach p,$(BUILDER_PLATFORMS),bin/forest-builder-$(p)): bin/forest-builder-%: FORCE
+	$(call gobuild,forest-builder,$*)
 
-$(foreach p,$(DBHELPER_PLATFORMS),bin/falak-db-$(p)): bin/falak-db-%: FORCE
-	$(call gobuild,falak-db,$*)
+$(foreach p,$(DBHELPER_PLATFORMS),bin/forest-db-$(p)): bin/forest-db-%: FORCE
+	$(call gobuild,forest-db,$*)
 
-$(foreach p,$(RESTORE_PLATFORMS),bin/falak-restore-$(p)): bin/falak-restore-%: FORCE
-	$(call gobuild,falak-restore,$*)
+$(foreach p,$(RESTORE_PLATFORMS),bin/forest-restore-$(p)): bin/forest-restore-%: FORCE
+	$(call gobuild,forest-restore,$*)
 
-$(foreach p,$(RELAY_PLATFORMS),bin/falak-relay-$(p)): bin/falak-relay-%: FORCE
-	$(call gobuild,falak-relay,$*)
+$(foreach p,$(RELAY_PLATFORMS),bin/forest-relay-$(p)): bin/forest-relay-%: FORCE
+	$(call gobuild,forest-relay,$*)
 
-$(foreach p,$(CLI_PLATFORMS),bin/falak-$(p)): bin/falak-%: FORCE
-	$(call gobuild,falak,$*)
+$(foreach p,$(CLI_PLATFORMS),bin/forest-$(p)): bin/forest-%: FORCE
+	$(call gobuild,forest,$*)
 
 sizes:
 	@ls -l bin/ | awk 'NR>1 && $$9 !~ /\.version$$/ {printf "%-30s %6.2f MB\n", $$9, $$5/1048576}'

@@ -1,16 +1,16 @@
 <?php
 
-use Falak\Fleet\Http\Controllers\Agent\CommandEventsController;
-use Falak\Fleet\Http\Controllers\Agent\CommandPollController;
-use Falak\Fleet\Http\Controllers\Agent\EnrollController;
-use Falak\Fleet\Http\Controllers\Agent\HeartbeatController;
-use Falak\Fleet\Http\Controllers\Agent\InsightsController;
-use Falak\Fleet\Http\Controllers\Agent\PingController;
-use Falak\Fleet\Http\Controllers\Agent\RenewController;
-use Falak\Fleet\Http\Controllers\Agent\RequestController;
-use Falak\Fleet\Http\Controllers\Agent\UploadController;
-use Falak\Fleet\Http\Middleware\AuthenticateAgent;
-use Falak\Fleet\Http\Middleware\ForceJson;
+use Forest\Fleet\Http\Controllers\Agent\CommandEventsController;
+use Forest\Fleet\Http\Controllers\Agent\CommandPollController;
+use Forest\Fleet\Http\Controllers\Agent\EnrollController;
+use Forest\Fleet\Http\Controllers\Agent\HeartbeatController;
+use Forest\Fleet\Http\Controllers\Agent\InsightsController;
+use Forest\Fleet\Http\Controllers\Agent\PingController;
+use Forest\Fleet\Http\Controllers\Agent\RenewController;
+use Forest\Fleet\Http\Controllers\Agent\RequestController;
+use Forest\Fleet\Http\Controllers\Agent\UploadController;
+use Forest\Fleet\Http\Middleware\AuthenticateAgent;
+use Forest\Fleet\Http\Middleware\ForceJson;
 use Illuminate\Support\Facades\Route;
 
 // Mounted at /agent/v1 by the Kernel. Contract: contracts/agent-protocol/README.md.

@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Deployments\Http\Controllers\Api\DeploymentApiController;
-use Falak\Deployments\Http\Controllers\DeployHookController;
+use Forest\Deployments\Http\Controllers\Api\DeploymentApiController;
+use Forest\Deployments\Http\Controllers\DeployHookController;
 use Illuminate\Support\Facades\Route;
 
 // Mounted under /api.

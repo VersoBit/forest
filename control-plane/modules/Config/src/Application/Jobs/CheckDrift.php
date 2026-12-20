@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Config\Application\Jobs;
+namespace Forest\Config\Application\Jobs;
 
-use Falak\Config\Domain\Models\ConfigSource;
-use Falak\Projects\Contracts\ProjectDirectory;
+use Forest\Config\Domain\Models\ConfigSource;
+use Forest\Projects\Contracts\ProjectDirectory;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 

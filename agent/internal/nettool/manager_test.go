@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/docker"
 )
 
 type fakeDocker struct {
@@ -91,9 +91,9 @@ func decodeSpec(t *testing.T, b []byte) HelperSpec {
 }
 
 func TestPrepareHost(t *testing.T) {
-	m := New(Options{Logger: quiet(), Binary: "/usr/local/bin/falak-agent"})
+	m := New(Options{Logger: quiet(), Binary: "/usr/local/bin/forest-agent"})
 	h, err := m.prepare(context.Background(), Spec{Tool: ToolTCP, Target: "db", Port: 5432, Count: 3, TimeoutS: 30})
-	if err != nil || h.namespace != "host" || strings.Join(h.argv, " ") != "/usr/local/bin/falak-agent nettool" || h.netns != nil {
+	if err != nil || h.namespace != "host" || strings.Join(h.argv, " ") != "/usr/local/bin/forest-agent nettool" || h.netns != nil {
 		t.Fatalf("helper %+v err %v", h, err)
 	}
 	// The spec goes on stdin, never in argv.
@@ -106,15 +106,15 @@ func TestPrepareContainerByLabels(t *testing.T) {
 	proc, ct := fakeContainer(t, "0::/system.slice/docker-"+containerID+".scope\n")
 	d := &fakeDocker{
 		list: []docker.ContainerSummary{
-			{ID: "old", State: "running", Created: 1, Labels: map[string]string{"falak.site": "shop"}},
-			{ID: containerID, State: "running", Created: 2, Labels: map[string]string{"falak.site": "shop"}},
-			{ID: "other", State: "running", Created: 3, Labels: map[string]string{"falak.site": "blog"}}, // a widened match is ignored
-			{ID: "dead", State: "exited", Created: 4, Labels: map[string]string{"falak.site": "shop"}},
+			{ID: "old", State: "running", Created: 1, Labels: map[string]string{"forest.site": "shop"}},
+			{ID: containerID, State: "running", Created: 2, Labels: map[string]string{"forest.site": "shop"}},
+			{ID: "other", State: "running", Created: 3, Labels: map[string]string{"forest.site": "blog"}}, // a widened match is ignored
+			{ID: "dead", State: "exited", Created: 4, Labels: map[string]string{"forest.site": "shop"}},
 		},
 		inspect: map[string]*docker.Container{containerID: ct},
 	}
 	m := New(Options{Logger: quiet(), Docker: d, Binary: "/agent", NSEnter: "sh", ProcRoot: proc})
-	h, err := m.prepare(context.Background(), Spec{Tool: ToolDNS, Target: "db", RecordType: "A", TimeoutS: 5, Container: &Container{Labels: map[string]string{"falak.site": "shop"}}})
+	h, err := m.prepare(context.Background(), Spec{Tool: ToolDNS, Target: "db", RecordType: "A", TimeoutS: 5, Container: &Container{Labels: map[string]string{"forest.site": "shop"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestPrepareContainerByLabels(t *testing.T) {
 	if !hs.InContainer || hs.ResolvConf != "nameserver 127.0.0.11\noptions ndots:0\n" || hs.Hosts != "172.18.0.5 db\n" || hs.Container != nil {
 		t.Fatalf("helper spec %+v", hs)
 	}
-	if strings.Join(d.filters, ",") != "falak.site=shop" || d.calls != 2 {
+	if strings.Join(d.filters, ",") != "forest.site=shop" || d.calls != 2 {
 		t.Fatalf("filters %v inspects %d", d.filters, d.calls)
 	}
 }
@@ -182,11 +182,11 @@ func TestPrepareRefusesUnsafeResolvConf(t *testing.T) {
 }
 
 func TestPrepareContainerMissing(t *testing.T) {
-	stopped := running("falak-db-1", 0)
+	stopped := running("forest-db-1", 0)
 	stopped.State.Running = false
-	d := &fakeDocker{inspect: map[string]*docker.Container{"falak-db-1": stopped}}
+	d := &fakeDocker{inspect: map[string]*docker.Container{"forest-db-1": stopped}}
 	m := New(Options{Logger: quiet(), Docker: d, NSEnter: "sh", ProcRoot: t.TempDir()})
-	for _, c := range []*Container{{Name: "falak-db-1"}, {Name: "falak-db-2"}, {Labels: map[string]string{"falak.site": "x"}}} {
+	for _, c := range []*Container{{Name: "forest-db-1"}, {Name: "forest-db-2"}, {Labels: map[string]string{"forest.site": "x"}}} {
 		if _, err := m.prepare(context.Background(), Spec{Tool: ToolPing, Target: "a", Count: 1, TimeoutS: 5, Container: c}); !errors.Is(err, ErrNoContainer) {
 			t.Errorf("%+v: %v", c, err)
 		}
@@ -198,7 +198,7 @@ func TestPrepareContainerMissing(t *testing.T) {
 		t.Errorf("gone pid: %v", err)
 	}
 	m = New(Options{Logger: quiet(), Docker: d, NSEnter: "definitely-not-nsenter"})
-	if _, err := m.prepare(context.Background(), Spec{Tool: ToolPing, Target: "a", Container: &Container{Name: "falak-db-1"}}); err == nil || !strings.Contains(err.Error(), "nsenter") {
+	if _, err := m.prepare(context.Background(), Spec{Tool: ToolPing, Target: "a", Container: &Container{Name: "forest-db-1"}}); err == nil || !strings.Contains(err.Error(), "nsenter") {
 		t.Fatalf("missing nsenter: %v", err)
 	}
 }
@@ -248,7 +248,7 @@ func TestExecEndReasons(t *testing.T) {
 
 	capped := New(Options{Logger: quiet(), MaxOutput: 1000})
 	var out bytes.Buffer
-	if _, end, err := capped.exec(context.Background(), shHelper("yes falak"), 30*time.Second, &out); err != nil || end != endOutput ||
+	if _, end, err := capped.exec(context.Background(), shHelper("yes forest"), 30*time.Second, &out); err != nil || end != endOutput ||
 		!strings.HasSuffix(out.String(), "… output truncated\n") || out.Len() > 1100 {
 		t.Fatalf("cap: end %q err %v len %d", end, err, out.Len())
 	}
@@ -302,7 +302,7 @@ func TestRunMapsExitCodesAndReasons(t *testing.T) {
 	}
 
 	// Killed at the output cap: "output limit reached", not 137.
-	_ = writeExec(script, "#!/bin/sh\nyes falak\n")
+	_ = writeExec(script, "#!/bin/sh\nyes forest\n")
 	m := New(Options{Logger: quiet(), Binary: script, MaxOutput: 2000})
 	_, err := m.Run(context.Background(), Spec{Tool: ToolTCP, Target: "a", Port: 1}, commands.NewTestStream("c", &events{}))
 	var ee *commands.ExitError

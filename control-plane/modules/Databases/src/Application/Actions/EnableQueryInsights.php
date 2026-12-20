@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
-use Falak\Databases\Application\QueryInsights;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Databases\Application\QueryInsights;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Identity\Contracts\AuditLog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 

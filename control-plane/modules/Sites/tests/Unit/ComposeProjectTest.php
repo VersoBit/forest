@@ -1,10 +1,10 @@
 <?php
 
-use Falak\Sites\Application\Compose\ComposeProject;
-use Falak\Sites\Application\Compose\ComposeProjectException;
+use Forest\Sites\Application\Compose\ComposeProject;
+use Forest\Sites\Application\Compose\ComposeProjectException;
 
 /**
- * falak-builder loads projects with the same rules (agent/internal/builder/composeproject.go).
+ * forest-builder loads projects with the same rules (agent/internal/builder/composeproject.go).
  */
 $cases = json_decode((string) file_get_contents(dirname(__DIR__, 5).'/contracts/compose/merge-cases.json'), true)['cases'];
 

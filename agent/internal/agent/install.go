@@ -8,16 +8,16 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/config"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/config"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // UnitPath is where the systemd unit is installed.
-const UnitPath = "/etc/systemd/system/falak-agent.service"
+const UnitPath = "/etc/systemd/system/forest-agent.service"
 
 // BinaryPath is the installed binary location.
-const BinaryPath = "/usr/local/bin/falak-agent"
+const BinaryPath = "/usr/local/bin/forest-agent"
 
 // Unit renders the systemd unit. KillMode=mixed sends SIGTERM to the agent only, letting the built-in
 // supervisor stop its programs gracefully (stop signals + timeouts) before systemd kills leftovers.
@@ -28,24 +28,24 @@ const BinaryPath = "/usr/local/bin/falak-agent"
 // and the agent itself writes across /etc, /var, /home and the package database.
 func Unit(binary string) string {
 	return fmt.Sprintf(`[Unit]
-Description=Falak agent
-Documentation=https://falak.sh
+Description=Forest agent
+Documentation=https://github.com/VersoBit/forest
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
 ExecStart=%s run
-EnvironmentFile=-/etc/falak/agent.env
+EnvironmentFile=-/etc/forest/agent.env
 Restart=always
 RestartSec=5
 KillMode=mixed
 TimeoutStopSec=90
 LimitNOFILE=65536
-RuntimeDirectory=falak
+RuntimeDirectory=forest
 RuntimeDirectoryPreserve=yes
-StateDirectory=falak
-LogsDirectory=falak
+StateDirectory=forest
+LogsDirectory=forest
 Environment=GOMEMLIMIT=24MiB
 
 [Install]
@@ -53,7 +53,7 @@ WantedBy=multi-user.target
 `, binary)
 }
 
-// InstallOptions for `falak-agent install`.
+// InstallOptions for `forest-agent install`.
 type InstallOptions struct {
 	Config  config.Config
 	Source  string // path of the running binary (copied to BinaryPath)
@@ -88,10 +88,10 @@ func Install(ctx context.Context, o InstallOptions) error {
 			fmt.Fprintf(&env, "%s=%s\n", k, v)
 		}
 	}
-	add("FALAK_PANEL_URL", o.Config.PanelURL)
-	add("FALAK_TOKEN", o.Config.Token)
+	add("FOREST_PANEL_URL", o.Config.PanelURL)
+	add("FOREST_TOKEN", o.Config.Token)
 	if o.Config.Insecure {
-		add("FALAK_INSECURE_ENROLL", "1")
+		add("FOREST_INSECURE_ENROLL", "1")
 	}
 	envPath := filepath.Join(o.Config.EtcDir, "agent.env")
 	if env.Len() > 0 {
@@ -114,15 +114,15 @@ func Install(ctx context.Context, o InstallOptions) error {
 		}
 	}
 	if o.NoStart {
-		_, err = runner.Check(ctx, o.Runner, runner.Cmd{Name: "systemctl", Args: []string{"enable", "falak-agent.service"}})
+		_, err = runner.Check(ctx, o.Runner, runner.Cmd{Name: "systemctl", Args: []string{"enable", "forest-agent.service"}})
 	} else {
-		_, err = runner.Check(ctx, o.Runner, runner.Cmd{Name: "systemctl", Args: []string{"enable", "--now", "falak-agent.service"}})
+		_, err = runner.Check(ctx, o.Runner, runner.Cmd{Name: "systemctl", Args: []string{"enable", "--now", "forest-agent.service"}})
 		if err == nil {
-			_, err = runner.Check(ctx, o.Runner, runner.Cmd{Name: "systemctl", Args: []string{"restart", "falak-agent.service"}})
+			_, err = runner.Check(ctx, o.Runner, runner.Cmd{Name: "systemctl", Args: []string{"restart", "forest-agent.service"}})
 		}
 	}
 	if err == nil && o.Out != nil {
-		fmt.Fprintf(o.Out, "falak-agent installed (%s)\n", UnitPath)
+		fmt.Fprintf(o.Out, "forest-agent installed (%s)\n", UnitPath)
 	}
 	return err
 }

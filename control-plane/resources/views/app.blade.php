@@ -11,17 +11,17 @@
         <meta name="csrf-token" content="{{ csrf_token() }}">
         <meta name="color-scheme" content="dark light">
         @if ($appearance === 'system')
-            <meta name="theme-color" content="#F5F9FA" media="(prefers-color-scheme: light)">
-            <meta name="theme-color" content="#0A0F12" media="(prefers-color-scheme: dark)">
+            <meta name="theme-color" content="#F4F9F5" media="(prefers-color-scheme: light)">
+            <meta name="theme-color" content="#090F0B" media="(prefers-color-scheme: dark)">
         @else
-            <meta name="theme-color" content="{{ $appearance === 'light' ? '#F5F9FA' : '#0A0F12' }}">
+            <meta name="theme-color" content="{{ $appearance === 'light' ? '#F4F9F5' : '#090F0B' }}">
         @endif
         <link rel="icon" href="/favicon.ico" sizes="48x48">
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
         @if (config('broadcasting.default') === 'reverb' && filled(config('broadcasting.connections.reverb.key')))
             {{-- Runtime Reverb key for prebuilt images (VITE_REVERB_* are build-time); the key is public. --}}
-            <meta name="falak-reverb-key" content="{{ config('broadcasting.connections.reverb.key') }}">
+            <meta name="forest-reverb-key" content="{{ config('broadcasting.connections.reverb.key') }}">
         @endif
 
         @if ($appearance === 'system')
@@ -34,7 +34,7 @@
             </script>
         @endif
 
-        <title inertia>{{ config('app.name', 'Falak') }}</title>
+        <title inertia>{{ config('app.name', 'Forest') }}</title>
 
         @routes(null, \Illuminate\Support\Facades\Vite::cspNonce())
         @viteReactRefresh

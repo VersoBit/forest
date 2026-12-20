@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Limits\Contracts;
+namespace Forest\Limits\Contracts;
 
 use Illuminate\Validation\ValidationException;
 

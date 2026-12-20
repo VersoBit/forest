@@ -12,16 +12,16 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/system"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/system"
 )
 
 // Fix paths and units.
 const (
-	Fail2banJail = "/etc/fail2ban/jail.d/falak-sshd.local"
-	SysctlFile   = "/etc/sysctl.d/90-falak-hardening.conf"
-	RebootUnit   = "falak-security-reboot"
+	Fail2banJail = "/etc/fail2ban/jail.d/forest-sshd.local"
+	SysctlFile   = "/etc/sysctl.d/90-forest-hardening.conf"
+	RebootUnit   = "forest-security-reboot"
 	updatesLimit = 20 * time.Minute
 )
 
@@ -36,16 +36,16 @@ func (s *Security) fixUnattended(ctx context.Context, b *backup, _ FixPayload, s
 		return false, "", err
 	}
 	// The same files provisioning writes (provision.apply unattended_upgrades), automatic reboots off.
-	periodic := "// Managed by Falak\nAPT::Periodic::Update-Package-Lists \"1\";\nAPT::Periodic::Unattended-Upgrade \"1\";\n"
+	periodic := "// Managed by Forest\nAPT::Periodic::Update-Package-Lists \"1\";\nAPT::Periodic::Unattended-Upgrade \"1\";\n"
 	if err := s.writeKeepMode(AutoUpgrades, []byte(periodic), 0o644); err != nil {
 		return false, "", err
 	}
-	if !s.d.FS.Exists(FalakUnattended) {
-		if err := b.saveFile(FalakUnattended); err != nil {
+	if !s.d.FS.Exists(ForestUnattended) {
+		if err := b.saveFile(ForestUnattended); err != nil {
 			return false, "", err
 		}
-		cfg := "// Managed by Falak\nUnattended-Upgrade::Automatic-Reboot \"false\";\nUnattended-Upgrade::Automatic-Reboot-Time \"04:00\";\nUnattended-Upgrade::Remove-Unused-Kernel-Packages \"true\";\n"
-		if _, err := s.d.FS.WriteFile(FalakUnattended, []byte(cfg), 0o644); err != nil {
+		cfg := "// Managed by Forest\nUnattended-Upgrade::Automatic-Reboot \"false\";\nUnattended-Upgrade::Automatic-Reboot-Time \"04:00\";\nUnattended-Upgrade::Remove-Unused-Kernel-Packages \"true\";\n"
+		if _, err := s.d.FS.WriteFile(ForestUnattended, []byte(cfg), 0o644); err != nil {
 			return false, "", err
 		}
 	}
@@ -136,7 +136,7 @@ func (s *Security) fixReboot(ctx context.Context, b *backup, p FixPayload, st co
 	}
 	// A transient timer: it fires once (the reboot clears it) and undo stops it.
 	if err := s.exec(ctx, st, 30*time.Second, nil, "systemd-run", "--unit="+RebootUnit, "--on-calendar=*-*-* "+at+":00",
-		"--timer-property=AccuracySec=1min", "--description=Falak: reboot for updates", "systemctl", "reboot"); err != nil {
+		"--timer-property=AccuracySec=1min", "--description=Forest: reboot for updates", "systemctl", "reboot"); err != nil {
 		return false, "", err
 	}
 	return true, "reboot scheduled at " + at + " (server time)", nil
@@ -168,7 +168,7 @@ func (s *Security) fixFail2ban(ctx context.Context, b *backup, _ FixPayload, st 
 		return false, "", err
 	}
 	// The systemd backend: Ubuntu ≥ 24.04 and Debian 12 log sshd to the journal only.
-	jail := fmt.Sprintf("# Managed by Falak (security fix fail2ban.sshd)\n[sshd]\nenabled = true\nport = %s\nbackend = systemd\n", port)
+	jail := fmt.Sprintf("# Managed by Forest (security fix fail2ban.sshd)\n[sshd]\nenabled = true\nport = %s\nbackend = systemd\n", port)
 	if _, err := s.d.FS.WriteFile(Fail2banJail, []byte(jail), 0o644); err != nil {
 		return false, "", err
 	}
@@ -267,11 +267,11 @@ func (s *Security) undoDockerTCP(ctx context.Context, _ Manifest, st commands.St
 	return s.exec(ctx, st, 3*time.Minute, nil, "systemctl", "restart", "docker.service")
 }
 
-// RenderSysctl renders 90-falak-hardening.conf for the settings this kernel has. A setting that already passes keeps
+// RenderSysctl renders 90-forest-hardening.conf for the settings this kernel has. A setting that already passes keeps
 // its value (kptr_restrict 2, strict rp_filter 1): the fix never loosens anything.
 func RenderSysctl(value func(key string) (string, bool)) string {
 	var b strings.Builder
-	b.WriteString("# Managed by Falak (security fix kernel.sysctl)\n")
+	b.WriteString("# Managed by Forest (security fix kernel.sysctl)\n")
 	for _, k := range Sysctls {
 		if cur, ok := value(k.Key); ok {
 			fmt.Fprintf(&b, "%s = %s\n", k.Key, k.Stricter(cur))

@@ -1,4 +1,4 @@
-import { SERVICE_CARD } from '@/components/falak';
+import { SERVICE_CARD } from '@/components/forest';
 import { type CanvasGroup, type CanvasService, type ComposeChild } from '@/types';
 
 /**

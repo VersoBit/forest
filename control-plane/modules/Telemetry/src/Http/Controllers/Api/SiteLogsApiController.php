@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Telemetry\Http\Controllers\Api;
+namespace Forest\Telemetry\Http\Controllers\Api;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Telemetry\Application\Queries\LogQueryBuilder;
-use Falak\Telemetry\Contracts\Data\LogLine;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
-use Falak\Telemetry\Contracts\LogsQuery;
-use Falak\Telemetry\Http\Controllers\LogController;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Telemetry\Application\Queries\LogQueryBuilder;
+use Forest\Telemetry\Contracts\Data\LogLine;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
+use Forest\Telemetry\Contracts\LogsQuery;
+use Forest\Telemetry\Http\Controllers\LogController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -21,7 +21,7 @@ use InvalidArgumentException;
 
 /**
  * GET /api/v1/sites/{site}/logs?since=<seconds>&limit=&level=&kind=&cursor= — newest first; `meta.cursor`
- * pages to older lines (the `falak logs` CLI). `kind`: app (the site's own output) or access (edge requests);
+ * pages to older lines (the `forest logs` CLI). `kind`: app (the site's own output) or access (edge requests);
  * `origin`: where app records come from (LogQueryBuilder::ORIGINS: output, file, container_file, php_fpm, php_fpm_slow).
  */
 final class SiteLogsApiController extends Controller
@@ -77,7 +77,7 @@ final class SiteLogsApiController extends Controller
 
         $names = [];
         $entries = array_map(function (LogLine $line) use ($servers, &$names) {
-            $serverId = $line->labels['falak_server_id'] ?? null;
+            $serverId = $line->labels['forest_server_id'] ?? null;
 
             if ($serverId !== null && ! array_key_exists($serverId, $names)) {
                 $names[$serverId] = $servers->find(strtolower($serverId))?->name;

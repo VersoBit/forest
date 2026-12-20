@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Telemetry\Application\Queries\HttpQueries;
+use Forest\Telemetry\Application\Queries\HttpQueries;
 
 /**
  * The Prometheus name VictoriaMetrics gives an OTLP metric with -opentelemetry.usePrometheusNaming=true: dots become
@@ -20,15 +20,15 @@ function prometheus_name(string $name, string $unit, string $type): string
     return $type === 'counter' ? $out.'_total' : $out;
 }
 
-it('queries the names the agent\'s falak.net.http.* metrics get in VictoriaMetrics', function () {
+it('queries the names the agent\'s forest.net.http.* metrics get in VictoriaMetrics', function () {
     // As emitted by agent/internal/httpstats (name, unit, type); the Go test TestAggregatorMetricNames pins the same list.
     $metrics = [
-        ['falak.net.http.requests', '{request}', 'counter'],
-        ['falak.net.http.io', 'By', 'counter'],
-        ['falak.net.http.server.duration', 'ms', 'histogram'],
-        ['falak.net.http.protocol', '{request}', 'counter'],
-        ['falak.net.http.tls', '{request}', 'counter'],
-        ['falak.net.http.threats', '{request}', 'counter'],
+        ['forest.net.http.requests', '{request}', 'counter'],
+        ['forest.net.http.io', 'By', 'counter'],
+        ['forest.net.http.server.duration', 'ms', 'histogram'],
+        ['forest.net.http.protocol', '{request}', 'counter'],
+        ['forest.net.http.tls', '{request}', 'counter'],
+        ['forest.net.http.threats', '{request}', 'counter'],
     ];
     $known = [];
 
@@ -37,12 +37,12 @@ it('queries the names the agent\'s falak.net.http.* metrics get in VictoriaMetri
         $known = [...$known, ...($type === 'histogram' ? ["{$base}_bucket", "{$base}_sum", "{$base}_count"] : [$base])];
     }
 
-    expect($known)->toContain('falak_net_http_protocol_total', 'falak_net_http_tls_total', 'falak_net_http_threats_total',
-        'falak_net_http_io_bytes_total', 'falak_net_http_server_duration_milliseconds_bucket');
+    expect($known)->toContain('forest_net_http_protocol_total', 'forest_net_http_tls_total', 'forest_net_http_threats_total',
+        'forest_net_http_io_bytes_total', 'forest_net_http_server_duration_milliseconds_bucket');
 
     $sel = HttpQueries::metricSelector('01jorg0000000000000000000a', 'shop');
     $promql = implode("\n", [...HttpQueries::charts($sel, 30), HttpQueries::perSite($sel, 30), ...HttpQueries::bandwidthHour('01jorg0000000000000000000a')]);
-    preg_match_all('/falak_net_http_[a-z_]+/', $promql, $m);
+    preg_match_all('/forest_net_http_[a-z_]+/', $promql, $m);
     $used = array_values(array_unique($m[0]));
 
     expect($used)->not->toBeEmpty();
@@ -53,11 +53,11 @@ it('queries the names the agent\'s falak.net.http.* metrics get in VictoriaMetri
 });
 
 it('bounds the organization-wide evaluation queries', function () {
-    $sel = HttpQueries::organizationAccess('01jorg0000000000000000000a', 'Falak-HealthCheck/');
+    $sel = HttpQueries::organizationAccess('01jorg0000000000000000000a', 'Forest-HealthCheck/');
     $window = HttpQueries::window($sel, 100);
 
     expect($window['not_found'])->toEndWith('>= 100')
-        ->and($window['threat_clients'])->toStartWith('topk by (service_name, falak_threat_rule) (5,');
+        ->and($window['threat_clients'])->toStartWith('topk by (service_name, forest_threat_rule) (5,');
 
     $slow = HttpQueries::slowRoutes($sel, 800, 20, 1000);
     expect($slow['p95'])->toStartWith('topk(1000, quantile_over_time(0.95,')->toEndWith(' >= 800)')

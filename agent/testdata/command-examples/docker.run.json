@@ -21,14 +21,14 @@
   ],
   "volumes": [
     {
-      "source": "/srv/falak/data/redis",
+      "source": "/srv/forest/data/redis",
       "target": "/data",
       "read_only": false
     }
   ],
   "network": "bridge",
   "labels": {
-    "falak.site": "shop"
+    "forest.site": "shop"
   },
   "restart_policy": "unless-stopped",
   "memory_bytes": 536870912,

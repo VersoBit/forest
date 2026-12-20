@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Projects\Application\Listeners;
+namespace Forest\Projects\Application\Listeners;
 
-use Falak\Identity\Events\OrganizationDeleted;
-use Falak\Projects\Domain\Models\Environment;
-use Falak\Projects\Domain\Models\Project;
-use Falak\Projects\Domain\Models\Service;
+use Forest\Identity\Events\OrganizationDeleted;
+use Forest\Projects\Domain\Models\Environment;
+use Forest\Projects\Domain\Models\Project;
+use Forest\Projects\Domain\Models\Service;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\DB;
 

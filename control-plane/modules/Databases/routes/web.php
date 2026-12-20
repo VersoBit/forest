@@ -1,15 +1,15 @@
 <?php
 
-use Falak\Databases\Http\Controllers\BackupController;
-use Falak\Databases\Http\Controllers\BackupScheduleController;
-use Falak\Databases\Http\Controllers\DatabaseController;
-use Falak\Databases\Http\Controllers\DatabaseInstanceController;
-use Falak\Databases\Http\Controllers\DatabaseObservabilityController;
-use Falak\Databases\Http\Controllers\DatabasePanelController;
-use Falak\Databases\Http\Controllers\DatabaseUserController;
-use Falak\Databases\Http\Controllers\PitrController;
-use Falak\Databases\Http\Controllers\StorageProviderController;
-use Falak\Kernel\Http\LegacyRedirect;
+use Forest\Databases\Http\Controllers\BackupController;
+use Forest\Databases\Http\Controllers\BackupScheduleController;
+use Forest\Databases\Http\Controllers\DatabaseController;
+use Forest\Databases\Http\Controllers\DatabaseInstanceController;
+use Forest\Databases\Http\Controllers\DatabaseObservabilityController;
+use Forest\Databases\Http\Controllers\DatabasePanelController;
+use Forest\Databases\Http\Controllers\DatabaseUserController;
+use Forest\Databases\Http\Controllers\PitrController;
+use Forest\Databases\Http\Controllers\StorageProviderController;
+use Forest\Kernel\Http\LegacyRedirect;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'org'])->group(function () {

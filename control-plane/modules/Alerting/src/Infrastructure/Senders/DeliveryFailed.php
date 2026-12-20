@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Alerting\Infrastructure\Senders;
+namespace Forest\Alerting\Infrastructure\Senders;
 
 use RuntimeException;
 

@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Sandboxes\Application\Actions;
+namespace Forest\Sandboxes\Application\Actions;
 
-use Falak\Sandboxes\Application\Actor;
-use Falak\Sandboxes\Application\SandboxAgent;
-use Falak\Sandboxes\Domain\Models\Sandbox;
-use Falak\Sandboxes\Domain\Models\SandboxExec;
+use Forest\Sandboxes\Application\Actor;
+use Forest\Sandboxes\Application\SandboxAgent;
+use Forest\Sandboxes\Domain\Models\Sandbox;
+use Forest\Sandboxes\Domain\Models\SandboxExec;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 

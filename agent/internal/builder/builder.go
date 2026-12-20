@@ -18,10 +18,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/redact"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/version"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/redact"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/version"
 )
 
 // Builder runs build jobs. Zero values of optional fields get sensible defaults.
@@ -45,7 +45,7 @@ func (b *Builder) defaults() {
 		b.HTTP = &http.Client{Timeout: 30 * time.Minute}
 	}
 	if b.WorkDir == "" {
-		b.WorkDir = filepath.Join(os.TempDir(), "falak-builder")
+		b.WorkDir = filepath.Join(os.TempDir(), "forest-builder")
 	}
 	if b.CacheDir == "" {
 		b.CacheDir = filepath.Join(b.WorkDir, "cache")
@@ -318,7 +318,7 @@ func (b *Builder) buildNative(ctx context.Context, j *job) (*ArtifactResult, *Ma
 		Provider: plan.Provider, Framework: plan.Framework, Runtime: plan.Runtime,
 		PHPVersion: plan.PHPVersion, NodeVersion: plan.NodeVersion, BunVersion: plan.BunVersion, DenoVersion: plan.DenoVersion,
 		PackageManager: plan.PackageManager, StartCommand: plan.StartCommand, Entrypoint: plan.Entrypoint,
-		DetectedBy: plan.DetectedBy, Steps: j.steps, Builder: "falak-builder " + version.Version,
+		DetectedBy: plan.DetectedBy, Steps: j.steps, Builder: "forest-builder " + version.Version,
 	}
 	if man.Steps == nil {
 		man.Steps = []StepResult{}
@@ -444,7 +444,7 @@ func (b *Builder) buildEnv(j *job) []string {
 		}
 	}
 	env = append(env, []string{
-		"CI=true", "FALAK_BUILD=1", "FALAK_BUILD_ID=" + j.ID, "FALAK_COMMIT=" + j.checkout.Commit,
+		"CI=true", "FOREST_BUILD=1", "FOREST_BUILD_ID=" + j.ID, "FOREST_COMMIT=" + j.checkout.Commit,
 		"COMPOSER_CACHE_DIR=" + filepath.Join(c, "composer"), "COMPOSER_NO_INTERACTION=1", "COMPOSER_ALLOW_SUPERUSER=1",
 		// Composer refuses to run without HOME or COMPOSER_HOME, and a builder started by systemd has no HOME.
 		"COMPOSER_HOME=" + filepath.Join(c, "composer-home"),

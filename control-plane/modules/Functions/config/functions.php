@@ -1,46 +1,46 @@
 <?php
 
-// Compose passes an empty FALAK_IMAGE_PREFIX when the install's .env has none.
-$prefix = rtrim((string) (env('FALAK_IMAGE_PREFIX') ?: 'ghcr.io/falak-sh'), '/');
-$version = (string) (env('FALAK_VERSION') ?: 'latest');
+// Compose passes an empty FOREST_IMAGE_PREFIX when the install's .env has none.
+$prefix = rtrim((string) (env('FOREST_IMAGE_PREFIX') ?: 'ghcr.io/versobit'), '/');
+$version = (string) (env('FOREST_VERSION') ?: 'latest');
 $tag = preg_match('/^v\d+\.\d+\.\d+/', $version) === 1 ? $version : 'latest';
 
 return [
     // Runtimes a function can use. Their images follow the runtime convention in runtimes/functions/bun/README.md
-    // (falak-fn-install / falak-fn-serve / falak-fn-run) and are released with Falak, so their tag is Falak's version.
+    // (forest-fn-install / forest-fn-serve / forest-fn-run) and are released with Forest, so their tag is Forest's version.
     // `family` picks the starters (ts: Bun, Node and Deno share them; python; go).
     'runtimes' => [
         'bun' => [
             'label' => 'Bun',
-            'image' => env('FALAK_FN_BUN_IMAGE', "{$prefix}/falak-fn-bun:{$tag}"),
+            'image' => env('FOREST_FN_BUN_IMAGE', "{$prefix}/forest-fn-bun:{$tag}"),
             'entrypoint' => 'index.ts',
             'language' => 'typescript',
             'family' => 'ts',
         ],
         'node' => [
             'label' => 'Node.js',
-            'image' => env('FALAK_FN_NODE_IMAGE', "{$prefix}/falak-fn-node:{$tag}"),
+            'image' => env('FOREST_FN_NODE_IMAGE', "{$prefix}/forest-fn-node:{$tag}"),
             'entrypoint' => 'index.ts',
             'language' => 'typescript',
             'family' => 'ts',
         ],
         'deno' => [
             'label' => 'Deno',
-            'image' => env('FALAK_FN_DENO_IMAGE', "{$prefix}/falak-fn-deno:{$tag}"),
+            'image' => env('FOREST_FN_DENO_IMAGE', "{$prefix}/forest-fn-deno:{$tag}"),
             'entrypoint' => 'index.ts',
             'language' => 'typescript',
             'family' => 'ts',
         ],
         'python' => [
             'label' => 'Python',
-            'image' => env('FALAK_FN_PYTHON_IMAGE', "{$prefix}/falak-fn-python:{$tag}"),
+            'image' => env('FOREST_FN_PYTHON_IMAGE', "{$prefix}/forest-fn-python:{$tag}"),
             'entrypoint' => 'main.py',
             'language' => 'python',
             'family' => 'python',
         ],
         'go' => [
             'label' => 'Go',
-            'image' => env('FALAK_FN_GO_IMAGE', "{$prefix}/falak-fn-go:{$tag}"),
+            'image' => env('FOREST_FN_GO_IMAGE', "{$prefix}/forest-fn-go:{$tag}"),
             'entrypoint' => 'main.go',
             'language' => 'go',
             'family' => 'go',

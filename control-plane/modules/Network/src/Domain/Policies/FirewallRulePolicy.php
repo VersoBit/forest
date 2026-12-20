@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Network\Domain\Policies;
+namespace Forest\Network\Domain\Policies;
 
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Network\Domain\Models\FirewallRule;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Network\Domain\Models\FirewallRule;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Authenticatable;
 

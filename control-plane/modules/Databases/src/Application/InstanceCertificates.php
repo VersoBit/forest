@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Databases\Application;
+namespace Forest\Databases\Application;
 
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Fleet\Contracts\ServerCertificates;
-use Falak\Network\Contracts\PrivateNetwork;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Fleet\Contracts\ServerCertificates;
+use Forest\Network\Contracts\PrivateNetwork;
+use Forest\Servers\Contracts\ServerDirectory;
 
 /**
- * TLS certificates of database containers, issued by the Falak CA (the one agents pin): valid for the DNS name apps use
+ * TLS certificates of database containers, issued by the Forest CA (the one agents pin): valid for the DNS name apps use
  * (which a major upgrade's new instance takes over), the container's own name, localhost and the server's private and
- * WireGuard addresses. The agent keeps them on the server (/etc/falak/db/<id>/tls), mounted read-only; a new one
+ * WireGuard addresses. The agent keeps them on the server (/etc/forest/db/<id>/tls), mounted read-only; a new one
  * (renewal, a takeover, new addresses) restarts the engine with it.
  */
 final class InstanceCertificates

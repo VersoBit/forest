@@ -1,4 +1,4 @@
-import { type MetricPoint } from '@/components/falak/metric-chart';
+import { type MetricPoint } from '@/components/forest/metric-chart';
 
 /** A query result of the Network tabs' charts. */
 export interface MetricSeriesDto {
@@ -93,12 +93,12 @@ export interface ConnectionsResponse {
     probes?: ProbeRow[];
     services?: string[];
     charts: Record<string, MetricSeriesDto[]>;
-    /** The names of the charts' falak_net_peer values the control plane knows (a server's, a database's). */
+    /** The names of the charts' forest_net_peer values the control plane knows (a server's, a database's). */
     peer_labels?: Record<string, string>;
     errors: Record<string, string>;
 }
 
-/** Display order and labels of the TCP states (falak.net.state). */
+/** Display order and labels of the TCP states (forest.net.state). */
 export const STATES: Record<string, string> = {
     established: 'Established',
     time_wait: 'Time wait',
@@ -143,7 +143,7 @@ export function latest(points: MetricPoint[], key = 'value'): number | null {
 }
 
 /**
- * How a peer is shown: its Falak name, else its reverse DNS name, else its address; `host:port` for outbound peers
+ * How a peer is shown: its Forest name, else its reverse DNS name, else its address; `host:port` for outbound peers
  * (the port says what it is), the folded rest as "N other peers".
  */
 export function peerLabel(row: PeerRow): string {
@@ -178,7 +178,7 @@ export function bucketLabel(name: string, names?: Record<string, string>): strin
 }
 
 /**
- * Whether an address can be acted on (blocked): a public remote IP. Never a folded row, a Falak peer (a server, a
+ * Whether an address can be acted on (blocked): a public remote IP. Never a folded row, a Forest peer (a server, a
  * database, a site), loopback, private (RFC 1918, ULA), CGNAT or link-local addresses.
  */
 export function actionableIp(row: PeerRow): string | null {

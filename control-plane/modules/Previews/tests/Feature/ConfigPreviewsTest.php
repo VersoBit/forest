@@ -1,27 +1,27 @@
 <?php
 
-use Falak\Config\Domain\Enums\RunStatus;
-use Falak\Config\Domain\Enums\RunTrigger;
-use Falak\Config\Domain\Models\ConfigOwnership;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Deployments\Domain\Models\SiteSettings;
-use Falak\Deployments\Events\DeploymentSucceeded;
-use Falak\Identity\Contracts\Role;
-use Falak\Previews\Application\PreviewLifecycle;
-use Falak\Previews\Domain\Models\Preview;
-use Falak\Processes\Domain\Models\Worker;
-use Falak\Projects\Domain\Models\Environment;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
-use Falak\Sites\Domain\Models\Site;
-use Falak\SourceControl\Events\PullRequestClosed;
-use Falak\SourceControl\Events\PullRequestOpened;
-use Falak\SourceControl\Events\PullRequestUpdated;
+use Forest\Config\Domain\Enums\RunStatus;
+use Forest\Config\Domain\Enums\RunTrigger;
+use Forest\Config\Domain\Models\ConfigOwnership;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Deployments\Domain\Models\SiteSettings;
+use Forest\Deployments\Events\DeploymentSucceeded;
+use Forest\Identity\Contracts\Role;
+use Forest\Previews\Application\PreviewLifecycle;
+use Forest\Previews\Domain\Models\Preview;
+use Forest\Processes\Domain\Models\Worker;
+use Forest\Projects\Domain\Models\Environment;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Sites\Domain\Models\Site;
+use Forest\SourceControl\Events\PullRequestClosed;
+use Forest\SourceControl\Events\PullRequestOpened;
+use Forest\SourceControl\Events\PullRequestUpdated;
 
 require_once __DIR__.'/../Support/helpers.php';
 require_once __DIR__.'/../../../Sites/tests/Support/config.php';
 
 /*
-| Previews of a project that follows a falak.yaml: built from the pull request's file (a fork's: the base branch's).
+| Previews of a project that follows a forest.yaml: built from the pull request's file (a fork's: the base branch's).
 */
 
 const PREVIEW_PR_FILE = <<<'YAML'
@@ -72,7 +72,7 @@ beforeEach(function () {
     ]);
     $this->settings = previews_settings($this->organization, $this->staging->project_id, $this->staging->id);
     $this->source = config_source($this->organization, $this->staging, connectionId: $this->connection->id);
-    $this->sc->filesByRef[str_repeat('c', 40)]['falak.yaml'] = PREVIEW_PR_FILE;
+    $this->sc->filesByRef[str_repeat('c', 40)]['forest.yaml'] = PREVIEW_PR_FILE;
 });
 
 function config_preview_deployed(object $test, string $siteId, string $sha = 'c'): void
@@ -132,7 +132,7 @@ it('builds a preview from the pull request\'s file: processes, settings, limits 
     expect(collect($this->deployments->deployed)->pluck('site_id')->all())->toEqualCanonicalizing([$copy->id, $api->id]);
 
     // A new head with a changed file: applied before the redeploy.
-    $this->sc->filesByRef[str_repeat('d', 40)]['falak.yaml'] = str_replace('processes: 2', 'processes: 3', PREVIEW_PR_FILE);
+    $this->sc->filesByRef[str_repeat('d', 40)]['forest.yaml'] = str_replace('processes: 2', 'processes: 3', PREVIEW_PR_FILE);
     PullRequestUpdated::dispatch($this->organization->id, $this->connection->id, 'github', previews_pr(sha: 'd'));
     expect(Worker::query()->where('site_id', $copy->id)->sole()->processes)->toBe(2);
     config_preview_deployed($this, $copy->id, 'd');
@@ -150,12 +150,12 @@ it('builds a preview from the pull request\'s file: processes, settings, limits 
 });
 
 it('fails the preview with the reason when the pull request\'s file is invalid', function () {
-    $this->sc->filesByRef[str_repeat('c', 40)]['falak.yaml'] = "version: 1\nunits:\n  web: { type: app, runtime: nope }\nenvironments:\n  staging: { branch: develop }\n";
+    $this->sc->filesByRef[str_repeat('c', 40)]['forest.yaml'] = "version: 1\nunits:\n  web: { type: app, runtime: nope }\nenvironments:\n  staging: { branch: develop }\n";
 
     $preview = config_preview_open($this);
 
     expect($preview->status)->toBe(Preview::FAILED)
-        ->and($preview->status_message)->toContain('falak.yaml is invalid')->toContain('/units/web/runtime');
+        ->and($preview->status_message)->toContain('forest.yaml is invalid')->toContain('/units/web/runtime');
 });
 
 it('builds a fork\'s preview from the base branch\'s file, after the approval, and never adds its units', function () {
@@ -168,8 +168,8 @@ it('builds a fork\'s preview from the base branch\'s file, after the approval, a
     $base = "version: 1\nunits:\n  web: { type: app, runtime: docker, image: \"ghcr.io/acme/shop:1\", port: 8080, env: { FROM_FILE: base }, deploy: { strategy: rolling } }\n"
         ."environments:\n  staging: { branch: develop, servers: [web-1] }\npreviews: { enabled: true, base: staging }\n";
     // The fake provider's newest base commit is aaaa…; the fork's head (cccc…) carries its own file.
-    $this->sc->filesByRef[str_repeat('a', 40)]['falak.yaml'] = $base;
-    $this->sc->filesByRef[str_repeat('c', 40)]['falak.yaml'] = str_replace(['FROM_FILE: base', 'deploy: { strategy: rolling } }'], ['FROM_FILE: fork', "deploy: { strategy: rolling } }\n  api: { type: app, runtime: node, node: \"22\" }"], $base);
+    $this->sc->filesByRef[str_repeat('a', 40)]['forest.yaml'] = $base;
+    $this->sc->filesByRef[str_repeat('c', 40)]['forest.yaml'] = str_replace(['FROM_FILE: base', 'deploy: { strategy: rolling } }'], ['FROM_FILE: fork', "deploy: { strategy: rolling } }\n  api: { type: app, runtime: node, node: \"22\" }"], $base);
 
     $preview = config_preview_open($this, fork: true);
 
@@ -190,7 +190,7 @@ it('builds a fork\'s preview from the base branch\'s file, after the approval, a
 it('leaves out env values reading a shared service, unless previews copy that name', function () {
     projects_site($this->organization, 'auth', ['APP_KEY' => 'base64:auth-secret', 'APP_URL' => 'https://auth.test'], $this->staging, [$this->server]);
     $this->settings->forceFill(['services' => ['auth' => 'share'], 'variables' => ['APP_URL']])->save();
-    $this->sc->filesByRef[str_repeat('c', 40)]['falak.yaml'] = str_replace('env: { FEATURE_CHECKOUT: "v2" }',
+    $this->sc->filesByRef[str_repeat('c', 40)]['forest.yaml'] = str_replace('env: { FEATURE_CHECKOUT: "v2" }',
         'env: { FEATURE_CHECKOUT: "v2", LEAK: "${{ auth.APP_KEY }}", AUTH_URL: "${{ auth.APP_URL }}" }', PREVIEW_PR_FILE);
 
     $preview = config_preview_open($this);

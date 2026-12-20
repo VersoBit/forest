@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Terminal\Application\Actions;
+namespace Forest\Terminal\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Terminal\Application\SessionTransitions;
-use Falak\Terminal\Domain\Models\TerminalSession;
-use Falak\Terminal\Infrastructure\RelayKicker;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Terminal\Application\SessionTransitions;
+use Forest\Terminal\Domain\Models\TerminalSession;
+use Forest\Terminal\Infrastructure\RelayKicker;
 
 final class ShareSession
 {

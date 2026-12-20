@@ -1,27 +1,27 @@
 <?php
 
-namespace Falak\Volumes\Http\Controllers;
+namespace Forest\Volumes\Http\Controllers;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Identity\Contracts\Role;
-use Falak\Kernel\Http\Controller;
-use Falak\Volumes\Application\Actions\AttachVolume;
-use Falak\Volumes\Application\Actions\BrowseVolume;
-use Falak\Volumes\Application\Actions\CloneVolume;
-use Falak\Volumes\Application\Actions\CreateVolume;
-use Falak\Volumes\Application\Actions\DeleteVolume;
-use Falak\Volumes\Application\Actions\DetachVolume;
-use Falak\Volumes\Application\Actions\DownloadFromVolume;
-use Falak\Volumes\Application\Actions\MoveVolume;
-use Falak\Volumes\Application\Actions\ResizeVolume;
-use Falak\Volumes\Application\Actions\UpdateVolume;
-use Falak\Volumes\Contracts\VolumeKind;
-use Falak\Volumes\Domain\Enums\Consistency;
-use Falak\Volumes\Domain\Models\Attachment;
-use Falak\Volumes\Domain\Models\Operation;
-use Falak\Volumes\Domain\Models\Volume;
-use Falak\Volumes\Domain\Policies\VolumePolicy;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\Role;
+use Forest\Kernel\Http\Controller;
+use Forest\Volumes\Application\Actions\AttachVolume;
+use Forest\Volumes\Application\Actions\BrowseVolume;
+use Forest\Volumes\Application\Actions\CloneVolume;
+use Forest\Volumes\Application\Actions\CreateVolume;
+use Forest\Volumes\Application\Actions\DeleteVolume;
+use Forest\Volumes\Application\Actions\DetachVolume;
+use Forest\Volumes\Application\Actions\DownloadFromVolume;
+use Forest\Volumes\Application\Actions\MoveVolume;
+use Forest\Volumes\Application\Actions\ResizeVolume;
+use Forest\Volumes\Application\Actions\UpdateVolume;
+use Forest\Volumes\Contracts\VolumeKind;
+use Forest\Volumes\Domain\Enums\Consistency;
+use Forest\Volumes\Domain\Models\Attachment;
+use Forest\Volumes\Domain\Models\Operation;
+use Forest\Volumes\Domain\Models\Volume;
+use Forest\Volumes\Domain\Policies\VolumePolicy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -249,8 +249,8 @@ final class VolumeController extends Controller
         $labels = [];
 
         foreach ((array) ($data['labels'] ?? []) as $key => $value) {
-            if (! is_string($key) || preg_match('/^[a-z0-9][a-z0-9_.-]{0,62}$/', $key) !== 1 || str_starts_with($key, 'falak.')) {
-                throw ValidationException::withMessages(['labels' => 'Label keys use lowercase letters, digits, ".", "_" and "-" (and never start with "falak.").']);
+            if (! is_string($key) || preg_match('/^[a-z0-9][a-z0-9_.-]{0,62}$/', $key) !== 1 || str_starts_with($key, 'forest.')) {
+                throw ValidationException::withMessages(['labels' => 'Label keys use lowercase letters, digits, ".", "_" and "-" (and never start with "forest.").']);
             }
 
             $labels[$key] = (string) $value;

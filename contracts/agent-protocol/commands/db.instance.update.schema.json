@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/db.instance.update.schema.json",
-  "title": "db.instance.update — converge an instance's container to the spec: settings, a new certificate and the limits apply in place (docker update + restart: falak-db renders the config at start); the container is recreated on the same volume (60 s clean shutdown) only when its image, ports, network or mounts change",
-  "x-falak-redeliverable": true,
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/db.instance.update.schema.json",
+  "title": "db.instance.update — converge an instance's container to the spec: settings, a new certificate and the limits apply in place (docker update + restart: forest-db renders the config at start); the container is recreated on the same volume (60 s clean shutdown) only when its image, ports, network or mounts change",
+  "x-forest-redeliverable": true,
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -44,7 +44,7 @@
         "image": {
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9./_-]*(:[A-Za-z0-9_.-]+)?$",
-          "description": "tag reference, e.g. ghcr.io/falak-sh/falak-postgres:17"
+          "description": "tag reference, e.g. ghcr.io/versobit/forest-postgres:17"
         },
         "digest": {
           "type": "string",
@@ -54,7 +54,7 @@
         "volume_id": {
           "type": "string",
           "pattern": "^[0-9a-z]{26}$",
-          "description": "the sized volume holding data/ and spool/ (/var/lib/falak/volumes/<id>; the agent waits up to 120 s for it to be mounted)"
+          "description": "the sized volume holding data/ and spool/ (/var/lib/forest/volumes/<id>; the agent waits up to 120 s for it to be mounted)"
         },
         "host_port": {
           "type": "integer",
@@ -65,7 +65,7 @@
         "memory_bytes": {
           "type": "integer",
           "minimum": 33554432,
-          "description": "the container's memory limit; falak-db tunes the engine to it"
+          "description": "the container's memory limit; forest-db tunes the engine to it"
         },
         "cpus": {
           "type": "number",
@@ -73,11 +73,11 @@
         },
         "settings": {
           "type": "object",
-          "description": "falak-db settings (docs/DB_IMAGES.md), FALAK_DB_SETTINGS. Without an installed certificate the agent sets tls: false."
+          "description": "forest-db settings (docs/DB_IMAGES.md), FOREST_DB_SETTINGS. Without an installed certificate the agent sets tls: false."
         },
         "network": {
           "type": "string",
-          "pattern": "^falak-env-[0-9a-z]{26}$",
+          "pattern": "^forest-env-[0-9a-z]{26}$",
           "description": "the environment's network, created when missing; the container joins it under aliases"
         },
         "aliases": {
@@ -87,7 +87,7 @@
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9.-]{0,62}$"
           },
-          "description": "DNS names on the network (default [falak-db-<id>]); after a major upgrade the new instance keeps the old one's name"
+          "description": "DNS names on the network (default [forest-db-<id>]); after a major upgrade the new instance keeps the old one's name"
         },
         "publish": {
           "type": "object",
@@ -125,7 +125,7 @@
             "certificate",
             "private_key"
           ],
-          "description": "db.instance.create only: the certificate from the Falak CA, written to /etc/falak/db/<id>/tls (root, 0600) and mounted read-only at /run/falak/db/tls. Updates keep the installed one.",
+          "description": "db.instance.create only: the certificate from the Forest CA, written to /etc/forest/db/<id>/tls (root, 0600) and mounted read-only at /run/forest/db/tls. Updates keep the installed one.",
           "properties": {
             "certificate": {
               "type": "string"
@@ -141,7 +141,7 @@
         },
         "query_insights": {
           "type": "boolean",
-          "description": "agent feature db.observability: top queries need a restart to be collected (PostgreSQL pg_stat_statements in shared_preload_libraries, MariaDB performance_schema). Written to /etc/falak/db/<id>/conf/query-insights.json, read by falak-db v0.16.0+ at start (older images ignore it). A running container is restarted for a change only with apply_query_insights (db.instance.update); otherwise it applies at the next restart. MariaDB needs 1 GiB of memory; MySQL and Redis / Valkey ignore it"
+          "description": "agent feature db.observability: top queries need a restart to be collected (PostgreSQL pg_stat_statements in shared_preload_libraries, MariaDB performance_schema). Written to /etc/forest/db/<id>/conf/query-insights.json, read by forest-db v0.16.0+ at start (older images ignore it). A running container is restarted for a change only with apply_query_insights (db.instance.update); otherwise it applies at the next restart. MariaDB needs 1 GiB of memory; MySQL and Redis / Valkey ignore it"
         },
         "pitr": {
           "type": "object",
@@ -149,7 +149,7 @@
           "required": [
             "enabled"
           ],
-          "description": "point-in-time recovery: the agent ships the instance's spool (WAL / binlogs) through presigned URLs it asks the control plane for (pitr.upload_urls). Kept in /etc/falak/db/<id>/pitr.json; not part of the container (changing it touches nothing). Without it (or disabled) the spool is emptied: nobody ships it",
+          "description": "point-in-time recovery: the agent ships the instance's spool (WAL / binlogs) through presigned URLs it asks the control plane for (pitr.upload_urls). Kept in /etc/forest/db/<id>/pitr.json; not part of the container (changing it touches nothing). Without it (or disabled) the spool is emptied: nobody ships it",
           "properties": {
             "enabled": {
               "type": "boolean"
@@ -165,7 +165,7 @@
     "password": {
       "type": "string",
       "minLength": 1,
-      "description": "secret: the superuser's (postgres) / root's (mysql, mariadb) / default user's (redis, valkey) password, written to /run/falak/secrets/falak-db-<id>/password (tmpfs) and given to the container as a *_FILE variable"
+      "description": "secret: the superuser's (postgres) / root's (mysql, mariadb) / default user's (redis, valkey) password, written to /run/forest/secrets/forest-db-<id>/password (tmpfs) and given to the container as a *_FILE variable"
     },
     "registry_auth": {
       "type": "object",

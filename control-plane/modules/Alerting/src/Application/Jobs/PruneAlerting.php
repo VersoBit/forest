@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Alerting\Application\Jobs;
+namespace Forest\Alerting\Application\Jobs;
 
-use Falak\Alerting\Domain\Models\Alert;
-use Falak\Alerting\Domain\Models\DedupState;
-use Falak\Alerting\Domain\Models\Notification;
-use Falak\Alerting\Infrastructure\DatabaseAlertConditions;
+use Forest\Alerting\Domain\Models\Alert;
+use Forest\Alerting\Domain\Models\DedupState;
+use Forest\Alerting\Domain\Models\Notification;
+use Forest\Alerting\Infrastructure\DatabaseAlertConditions;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;

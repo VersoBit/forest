@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Uptime\Application\Probing;
+namespace Forest\Uptime\Application\Probing;
 
 use Carbon\CarbonImmutable;
-use Falak\Uptime\Domain\Enums\ErrorKind;
-use Falak\Uptime\Domain\Enums\MonitorType;
-use Falak\Uptime\Domain\Probing\AddressGuard;
-use Falak\Uptime\Domain\Probing\CertificateInspector;
-use Falak\Uptime\Domain\Probing\ExpectedStatus;
-use Falak\Uptime\Domain\Probing\ProbeResult;
-use Falak\Uptime\Domain\Probing\ProbeTarget;
-use Falak\Uptime\Domain\Probing\TlsReport;
+use Forest\Uptime\Domain\Enums\ErrorKind;
+use Forest\Uptime\Domain\Enums\MonitorType;
+use Forest\Uptime\Domain\Probing\AddressGuard;
+use Forest\Uptime\Domain\Probing\CertificateInspector;
+use Forest\Uptime\Domain\Probing\ExpectedStatus;
+use Forest\Uptime\Domain\Probing\ProbeResult;
+use Forest\Uptime\Domain\Probing\ProbeTarget;
+use Forest\Uptime\Domain\Probing\TlsReport;
 use InvalidArgumentException;
 
 /**

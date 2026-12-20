@@ -112,13 +112,13 @@ func TestRestoreSwapLoadsAsideAndRenamesIn(t *testing.T) {
 	}
 	all := strings.Join(*sqls, "\n")
 	order := []string{
-		`CREATE DATABASE "app__falak_restore"`,
+		`CREATE DATABASE "app__forest_restore"`,
 		"pg_restore",
-		"-d app__falak_restore",
-		`ALTER DATABASE "app__falak_restore" OWNER TO "app"`,
-		`ALTER DATABASE "app" RENAME TO "app__falak_previous"`,
-		`ALTER DATABASE "app__falak_restore" RENAME TO "app"`,
-		`DROP DATABASE IF EXISTS "app__falak_previous" WITH (FORCE);`,
+		"-d app__forest_restore",
+		`ALTER DATABASE "app__forest_restore" OWNER TO "app"`,
+		`ALTER DATABASE "app" RENAME TO "app__forest_previous"`,
+		`ALTER DATABASE "app__forest_restore" RENAME TO "app"`,
+		`DROP DATABASE IF EXISTS "app__forest_previous" WITH (FORCE);`,
 	}
 	at := 0
 	for _, want := range order {
@@ -147,7 +147,7 @@ func TestRestoreSwapFailureKeepsTheDatabase(t *testing.T) {
 		t.Fatal("restore error swallowed")
 	}
 	all := strings.Join(*sqls, "\n")
-	if strings.Contains(all, "RENAME") || !strings.Contains(all, `DROP DATABASE IF EXISTS "app__falak_restore" WITH (FORCE);`) {
+	if strings.Contains(all, "RENAME") || !strings.Contains(all, `DROP DATABASE IF EXISTS "app__forest_restore" WITH (FORCE);`) {
 		t.Errorf("sql %s", all)
 	}
 }
@@ -218,7 +218,7 @@ func TestRenderKeepsThePreviousPasswordWhileTheRotationOverlaps(t *testing.T) {
 	th := newTestHelper(t, Valkey)
 	prev := filepath.Join(th.Root, "run", "secrets", "password.previous")
 	os.WriteFile(prev, []byte("old-pw\n"), 0o400)
-	th.env["FALAK_DB_PREVIOUS_PASSWORD_FILE"] = prev
+	th.env["FOREST_DB_PREVIOUS_PASSWORD_FILE"] = prev
 	in, err := th.renderInput(256<<20, Settings{})
 	if err != nil {
 		t.Fatal(err)

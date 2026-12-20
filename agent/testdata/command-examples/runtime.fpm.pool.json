@@ -10,10 +10,10 @@
   "max_spare_servers": 5,
   "max_requests": 500,
   "php_admin_values": {
-    "open_basedir": "/srv/falak/sites/shop:/tmp"
+    "open_basedir": "/srv/forest/sites/shop:/tmp"
   },
   "env": {
-    "FALAK_SITE_ID": "01J9ZQ3M4B5C6D7E8F9G0H1J2K"
+    "FOREST_SITE_ID": "01J9ZQ3M4B5C6D7E8F9G0H1J2K"
   },
   "state": "present",
   "slice": "site_shop",

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Kernel\Http;
+namespace Forest\Kernel\Http;
 
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 

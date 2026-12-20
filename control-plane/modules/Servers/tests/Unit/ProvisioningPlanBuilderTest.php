@@ -1,12 +1,12 @@
 <?php
 
-use Falak\Fleet\Infrastructure\ProtocolSchemas;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Servers\Domain\Enums\PhpVersionStatus;
-use Falak\Servers\Domain\Models\PhpVersion;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Domain\Stack\Stack;
-use Falak\Servers\Infrastructure\ProvisioningPlanBuilder;
+use Forest\Fleet\Infrastructure\ProtocolSchemas;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Servers\Domain\Enums\PhpVersionStatus;
+use Forest\Servers\Domain\Models\PhpVersion;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Domain\Stack\Stack;
+use Forest\Servers\Infrastructure\ProvisioningPlanBuilder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -52,7 +52,7 @@ it('builds an all-in-one app server plan', function () {
         ->and($plan['runtimes']['caddy'])->toBe(['enabled' => false])
         ->and(array_column($plan['services'], 'name'))->toBe(['fail2ban', 'docker'])
         ->and($plan['docker'])->toBe(['live_restore' => true, 'min_version' => '28'])
-        ->and($plan['users'][0])->toMatchArray(['name' => 'falak', 'groups' => ['www-data'], 'sudo' => 'none'])
+        ->and($plan['users'][0])->toMatchArray(['name' => 'forest', 'groups' => ['www-data'], 'sudo' => 'none'])
         ->and($plan['ssh'])->toBe(['port' => 2222, 'permit_root_login' => 'prohibit-password', 'password_authentication' => false])
         ->and($plan['unattended_upgrades']['enabled'])->toBeTrue();
 });
@@ -108,7 +108,7 @@ it('derives RFC 1123 hostnames', function (string $name, string $hostname) {
     ['Web 01', 'web-01'],
     ['api.prod', 'api-prod'],
     ['--Ünïcode__box--', 'unicode-box'],
-    ['___', 'falak-server'],
+    ['___', 'forest-server'],
     [str_repeat('a', 80), str_repeat('a', 63)],
 ]);
 

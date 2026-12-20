@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Servers\Tests\Support;
+namespace Forest\Servers\Tests\Support;
 
-use Falak\Providers\Contracts\Data\Machine;
-use Falak\Providers\Contracts\Data\MachineSpec;
-use Falak\Providers\Contracts\ProviderAdapter;
-use Falak\Providers\Contracts\ProviderType;
+use Forest\Providers\Contracts\Data\Machine;
+use Forest\Providers\Contracts\Data\MachineSpec;
+use Forest\Providers\Contracts\ProviderAdapter;
+use Forest\Providers\Contracts\ProviderType;
 
 final class FakeProviderAdapter implements ProviderAdapter
 {

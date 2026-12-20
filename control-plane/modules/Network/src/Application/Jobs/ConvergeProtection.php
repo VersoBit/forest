@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Network\Application\Jobs;
+namespace Forest\Network\Application\Jobs;
 
-use Falak\Network\Application\ApplyProtection;
-use Falak\Network\Domain\Models\IpBlock;
-use Falak\Network\Domain\Models\ProtectionState;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Network\Application\ApplyProtection;
+use Forest\Network\Domain\Models\IpBlock;
+use Forest\Network\Domain\Models\ProtectionState;
+use Forest\Servers\Contracts\ServerDirectory;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;

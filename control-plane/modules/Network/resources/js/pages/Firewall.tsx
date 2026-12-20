@@ -1,14 +1,14 @@
 import { CommandLog, TERMINAL_COMMAND_STATUSES, type CommandStatus } from '@/components/command-log';
-import { Button } from '@/components/falak/button';
-import { DataTable } from '@/components/falak/data-table';
-import { Dialog } from '@/components/falak/dialog';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { Section } from '@/components/falak/section';
-import { Select } from '@/components/falak/select';
-import { Tag } from '@/components/falak/tag';
-import { toast } from '@/components/falak/toast';
+import { Button } from '@/components/forest/button';
+import { DataTable } from '@/components/forest/data-table';
+import { Dialog } from '@/components/forest/dialog';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { Section } from '@/components/forest/section';
+import { Select } from '@/components/forest/select';
+import { Tag } from '@/components/forest/tag';
+import { toast } from '@/components/forest/toast';
 import ServerLayout, { type ServerHeader } from '@/layouts/server-layout';
 import { router, useForm, usePoll } from '@inertiajs/react';
 import { Lock, Pencil, Plus, RefreshCw, Shield, Trash2 } from 'lucide-react';
@@ -156,7 +156,7 @@ export default function Firewall({ server, rules, networkRules, state, sshPort, 
     );
 
     const deletingSsh = deleting?.port === String(sshPort) && deleting.action === 'allow';
-    // Falak's always-allow SSH accept runs before the rules and takes their hits: shown on the rule that allows the
+    // Forest's always-allow SSH accept runs before the rules and takes their hits: shown on the rule that allows the
     // same traffic (SSH's port from anywhere), or in the header when there is none.
     const sshRuleId = rules.find((rule) => rule.action === 'allow' && rule.port === String(sshPort) && rule.protocol !== 'udp' && !rule.source)?.id;
     const hits = (row: Row) => {
@@ -293,7 +293,7 @@ export default function Firewall({ server, rules, networkRules, state, sshPort, 
                                       return c ? (
                                           <span
                                               className="tabular text-fg-muted text-xs"
-                                              title={`${c.packets} packets, ${c.bytes} bytes${c.ssh ? ", including Falak's always-allow SSH rule, which runs first" : ''}`}
+                                              title={`${c.packets} packets, ${c.bytes} bytes${c.ssh ? ", including Forest's always-allow SSH rule, which runs first" : ''}`}
                                           >
                                               {formatCount(c.packets)} pkts · {formatCount(c.bytes, 'B')}
                                           </span>

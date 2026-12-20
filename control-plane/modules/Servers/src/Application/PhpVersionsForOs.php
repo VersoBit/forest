@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Servers\Application;
+namespace Forest\Servers\Application;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Servers\Domain\Enums\PhpVersionStatus;
-use Falak\Servers\Domain\Models\PhpVersion;
-use Falak\Servers\Domain\Models\Server;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Servers\Domain\Enums\PhpVersionStatus;
+use Forest\Servers\Domain\Models\PhpVersion;
+use Forest\Servers\Domain\Models\Server;
 use Illuminate\Support\Facades\DB;
 
 /**

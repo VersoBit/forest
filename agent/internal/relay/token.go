@@ -1,4 +1,4 @@
-// Package relay is falak-relay: a WebSocket relay that pipes a terminal session's bytes between the agent running it
+// Package relay is forest-relay: a WebSocket relay that pipes a terminal session's bytes between the agent running it
 // and the browsers or CLIs watching it (docs/plans/CONSOLE.md). The control plane mints the tokens; the relay only
 // checks them, with a key both derive from APP_KEY.
 package relay
@@ -16,7 +16,7 @@ import (
 )
 
 // keyLabel is the HMAC message that derives the relay key from APP_KEY.
-const keyLabel = "falak-terminal-relay/v1"
+const keyLabel = "forest-terminal-relay/v1"
 
 // Token audiences: the agent's token (reusable for the session's life), a browser's or CLI's ticket (single use),
 // and the control plane's own calls (aud "control": POST /internal/v1/sessions/{sid}/kick).
@@ -27,7 +27,7 @@ const (
 )
 
 // DeriveKey turns Laravel's APP_KEY ("base64:…", or raw bytes without the prefix) into the token key:
-// HMAC-SHA256(key = app key bytes, message = "falak-terminal-relay/v1").
+// HMAC-SHA256(key = app key bytes, message = "forest-terminal-relay/v1").
 func DeriveKey(appKey string) ([]byte, error) {
 	appKey = strings.TrimSpace(appKey)
 	if appKey == "" {
@@ -56,7 +56,7 @@ type Claims struct {
 	Exp int64  `json:"exp"`
 	N   string `json:"n"`
 	// Fp (agent tokens, optional): the agent certificate's fingerprint (lowercase hex SHA-256 of the DER); the
-	// relay then requires the edge's X-Falak-Client-Cert-Fingerprint to match.
+	// relay then requires the edge's X-Forest-Client-Cert-Fingerprint to match.
 	Fp string `json:"fp,omitempty"`
 	// Keep (control tokens, kick): the user whose clients stay attached ("" = none).
 	Keep string `json:"keep,omitempty"`

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Builds\Application\Jobs;
+namespace Forest\Builds\Application\Jobs;
 
-use Falak\Builds\Application\BuildProgress;
-use Falak\Builds\Contracts\BuildStatus;
-use Falak\Builds\Domain\Models\Build;
+use Forest\Builds\Application\BuildProgress;
+use Forest\Builds\Contracts\BuildStatus;
+use Forest\Builds\Domain\Models\Build;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;

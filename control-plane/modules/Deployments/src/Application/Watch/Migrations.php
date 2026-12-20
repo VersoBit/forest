@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Deployments\Application\Watch;
+namespace Forest\Deployments\Application\Watch;
 
-use Falak\Deployments\Domain\Enums\ReleaseStatus;
-use Falak\Deployments\Domain\Models\Release;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteRuntime;
+use Forest\Deployments\Domain\Enums\ReleaseStatus;
+use Forest\Deployments\Domain\Models\Release;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteRuntime;
 
 /**
  * Whether a site's deployments run database migrations, which a rollback doesn't reverse: a deploy script line that
  * migrates (`artisan migrate`, `doctrine:migrations:migrate`, `rails db:migrate`, `prisma migrate deploy`,
- * `manage.py migrate`, `alembic upgrade`, …) or, for compose sites, a `falak.deploy.leader_command` in the release.
+ * `manage.py migrate`, `alembic upgrade`, …) or, for compose sites, a `forest.deploy.leader_command` in the release.
  */
 final class Migrations
 {

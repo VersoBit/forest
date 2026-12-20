@@ -1,19 +1,25 @@
 import type { Attributes } from '@opentelemetry/api';
-import { env } from './env.js';
+import { statSync } from 'node:fs';
+import { env, runtime } from './env.js';
 
 export const DEFAULT_ENDPOINT = 'http://127.0.0.1:4318';
+export const DEFAULT_SOCKET = '/run/forest/otlp.sock';
 export const DEFAULT_REDACT_KEYS = ['password', 'token', 'secret', 'authorization', 'cookie', 'api_key'];
+
+export type Transport = 'http' | 'unix';
 
 export type RedactCallback = (attributes: Attributes, eventType: string | undefined) => Attributes | void;
 
-export interface FalakOptions {
-  /** Disable everything (env: FALAK_APM_ENABLED=false). */
+export interface ForestOptions {
+  /** Disable everything (env: FOREST_APM_ENABLED=false). */
   enabled?: boolean;
-  /** OTLP/HTTP base URL (env: FALAK_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_ENDPOINT). Default http://127.0.0.1:4318 */
+  /** OTLP/HTTP base URL (env: FOREST_APM_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_ENDPOINT). Takes precedence over the socket. */
   endpoint?: string;
-  /** service.name (env: FALAK_SERVICE_NAME, OTEL_SERVICE_NAME). The agent overrides it with the site slug. */
+  /** Agent Unix socket path (env: FOREST_APM_OTLP_SOCKET). Default /run/forest/otlp.sock on Node. */
+  socket?: string;
+  /** service.name (env: FOREST_APM_SERVICE_NAME, OTEL_SERVICE_NAME). The agent overrides it with the site slug. */
   serviceName?: string;
-  /** Root trace sample ratio 0..1, parent-based (env: FALAK_SAMPLE_RATE). Default 1. */
+  /** Root trace sample ratio 0..1, parent-based (env: FOREST_APM_SAMPLE_RATE). Default 1. */
   sampleRate?: number;
   /** Extra resource attributes. */
   resourceAttributes?: Attributes;
@@ -29,7 +35,7 @@ export interface FalakOptions {
   logs?: boolean;
   /** Export OTLP metrics (http server/client duration histograms etc.). Default true on Node. */
   metrics?: boolean;
-  /** Record uncaught exceptions / unhandled rejections with falak.exception.handled=false. Default true. */
+  /** Record uncaught exceptions / unhandled rejections with forest.exception.handled=false. Default true. */
   captureProcessErrors?: boolean;
   /** Request headers copied to span attributes (redacted by denylist). Default ['user-agent']. */
   captureRequestHeaders?: string[];
@@ -38,6 +44,8 @@ export interface FalakOptions {
 export interface ResolvedOptions {
   enabled: boolean;
   endpoint: string;
+  socket: string;
+  transport: Transport;
   serviceName: string | undefined;
   sampleRate: number;
   resourceAttributes: Attributes;
@@ -62,21 +70,42 @@ function ratio(value: string | number | undefined): number | undefined {
   return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : undefined;
 }
 
-export function resolveOptions(options: FalakOptions = {}): ResolvedOptions {
+function nonEmpty(value: string | undefined): string | undefined {
+  return value === undefined || value === '' ? undefined : value;
+}
+
+function socketPath(value: string): string {
+  return value.startsWith('unix:') ? value.slice('unix:'.length).replace(/^\/\//, '') : value;
+}
+
+function socketAvailable(path: string): boolean {
+  try {
+    return statSync(path).isSocket();
+  } catch {
+    return false;
+  }
+}
+
+export function resolveOptions(options: ForestOptions = {}): ResolvedOptions {
   const e = env();
+  const explicitEndpoint = nonEmpty(options.endpoint) ?? nonEmpty(e.FOREST_APM_OTLP_ENDPOINT) ?? nonEmpty(e.OTEL_EXPORTER_OTLP_ENDPOINT);
+  const socket = socketPath(nonEmpty(options.socket) ?? nonEmpty(e.FOREST_APM_OTLP_SOCKET) ?? DEFAULT_SOCKET);
+  const transport: Transport = explicitEndpoint === undefined && runtime() === 'node' && socketAvailable(socket) ? 'unix' : 'http';
 
   return {
-    enabled: options.enabled ?? bool(e.FALAK_APM_ENABLED) ?? true,
-    endpoint: (options.endpoint ?? e.FALAK_OTLP_ENDPOINT ?? e.OTEL_EXPORTER_OTLP_ENDPOINT ?? DEFAULT_ENDPOINT).replace(/\/+$/, ''),
-    serviceName: options.serviceName ?? e.FALAK_SERVICE_NAME ?? e.OTEL_SERVICE_NAME ?? e.npm_package_name,
-    sampleRate: ratio(options.sampleRate) ?? ratio(e.FALAK_SAMPLE_RATE) ?? 1,
+    enabled: options.enabled ?? bool(e.FOREST_APM_ENABLED) ?? true,
+    endpoint: (explicitEndpoint ?? DEFAULT_ENDPOINT).replace(/\/+$/, ''),
+    socket,
+    transport,
+    serviceName: options.serviceName ?? e.FOREST_APM_SERVICE_NAME ?? e.OTEL_SERVICE_NAME ?? e.npm_package_name,
+    sampleRate: ratio(options.sampleRate) ?? ratio(e.FOREST_APM_SAMPLE_RATE) ?? 1,
     resourceAttributes: options.resourceAttributes ?? {},
     redactKeys: (options.redactKeys ?? DEFAULT_REDACT_KEYS).map((k) => k.toLowerCase()),
     redactQueryLiterals: options.redactQueryLiterals ?? true,
     redact: options.redact,
-    autoInstrument: options.autoInstrument ?? bool(e.FALAK_APM_AUTO_INSTRUMENT) ?? true,
-    logs: options.logs ?? bool(e.FALAK_APM_LOGS) ?? true,
-    metrics: options.metrics ?? bool(e.FALAK_APM_METRICS) ?? true,
+    autoInstrument: options.autoInstrument ?? bool(e.FOREST_APM_AUTO_INSTRUMENT) ?? true,
+    logs: options.logs ?? bool(e.FOREST_APM_LOGS) ?? true,
+    metrics: options.metrics ?? bool(e.FOREST_APM_METRICS) ?? true,
     captureProcessErrors: options.captureProcessErrors ?? true,
     captureRequestHeaders: (options.captureRequestHeaders ?? ['user-agent']).map((h) => h.toLowerCase()),
   };

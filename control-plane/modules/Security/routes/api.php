@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Security\Http\Controllers\Api\SecurityApiController;
+use Forest\Security\Http\Controllers\Api\SecurityApiController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'org'])->prefix('v1')->name('api.v1.')->group(function () {

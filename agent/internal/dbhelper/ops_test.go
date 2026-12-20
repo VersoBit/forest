@@ -70,7 +70,7 @@ type testHelper struct {
 func newTestHelper(t *testing.T, e Engine) *testHelper {
 	t.Helper()
 	root := t.TempDir()
-	env := map[string]string{"FALAK_DB_ENGINE": string(e)}
+	env := map[string]string{"FOREST_DB_ENGINE": string(e)}
 	pw := filepath.Join(root, "run", "secrets", "password")
 	os.MkdirAll(filepath.Dir(pw), 0o755)
 	os.WriteFile(pw, []byte("s3cr\"et\\pw\n"), 0o600)
@@ -82,7 +82,7 @@ func newTestHelper(t *testing.T, e Engine) *testHelper {
 	case MariaDB:
 		env["MARIADB_ROOT_PASSWORD_FILE"] = pw
 	default:
-		env["FALAK_DB_PASSWORD_FILE"] = pw
+		env["FOREST_DB_PASSWORD_FILE"] = pw
 	}
 	th := &testHelper{run: &fakeRunner{}, out: &bytes.Buffer{}, errOut: &bytes.Buffer{}, env: env}
 	th.Helper = &Helper{
@@ -198,7 +198,7 @@ func TestMySQLCredentialsTravelOnFd3(t *testing.T) {
 	}
 	tmp, _ := os.ReadDir(os.TempDir())
 	for _, e := range tmp {
-		if strings.HasPrefix(e.Name(), "falak-db-") && !e.IsDir() {
+		if strings.HasPrefix(e.Name(), "forest-db-") && !e.IsDir() {
 			t.Errorf("credentials file in %s: %s", os.TempDir(), e.Name())
 		}
 	}
@@ -412,7 +412,7 @@ func pgTar(t *testing.T, extra ...tar.Header) []byte {
 		tw.Write([]byte(content))
 	}
 	tw.WriteHeader(&tar.Header{Name: "base/", Mode: 0o700, Typeflag: tar.TypeDir})
-	add("backup_label", "START WAL LOCATION: 0/3000028 (file 000000010000000000000003)\nCHECKPOINT LOCATION: 0/3000080\nLABEL: falak\n")
+	add("backup_label", "START WAL LOCATION: 0/3000028 (file 000000010000000000000003)\nCHECKPOINT LOCATION: 0/3000080\nLABEL: forest\n")
 	add("base/1/1259", strings.Repeat("x", 100))
 	add("PG_VERSION", "17\n")
 	for _, h := range extra {
@@ -443,7 +443,7 @@ func TestBackupPhysicalPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd, _ := th.run.call("pg_basebackup")
-	if got := strings.Join(cmd.Args, " "); !strings.Contains(got, "-D - -Ft -X none --checkpoint=fast -l falak-20261007T120000Z") {
+	if got := strings.Join(cmd.Args, " "); !strings.Contains(got, "-D - -Ft -X none --checkpoint=fast -l forest-20261007T120000Z") {
 		t.Errorf("pg_basebackup %s", got)
 	}
 	if !bytes.Equal(th.out.Bytes(), archive) {
@@ -568,7 +568,7 @@ func TestPostgresRecover(t *testing.T) {
 	}
 	conf, _ := os.ReadFile(filepath.Join(dir, recoveryConf))
 	for _, want := range []string{
-		"restore_command = 'falak-db wal-fetch %f %p --from /replay/wal'\n",
+		"restore_command = 'forest-db wal-fetch %f %p --from /replay/wal'\n",
 		"recovery_target_time = '2026-10-07 12:30:15.25+00'\n",
 		"recovery_target_action = 'promote'\n",
 	} {

@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Templates\Application\Compose;
+namespace Forest\Templates\Application\Compose;
 
-use Falak\Templates\Domain\InvalidTemplate;
+use Forest\Templates\Domain\InvalidTemplate;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
 /**
  * A parsed compose file with the lookups templates need: images, container ports, Compose interpolation
- * (`${VAR}`) and Falak placeholders (`${{ falak.url(svc) }}`). Only string *values* are scanned — comments are
+ * (`${VAR}`) and Forest placeholders (`${{ forest.url(svc) }}`). Only string *values* are scanned — comments are
  * not interpolated by Compose either.
  */
 final readonly class ComposeDocument
@@ -186,7 +186,7 @@ final readonly class ComposeDocument
 
             if ($next === '{' && ($value[$i + 2] ?? '') === '{') {
                 $end = strpos($value, '}}', $i);
-                $i = $end === false ? $length : $end + 1; // Falak placeholder, not Compose
+                $i = $end === false ? $length : $end + 1; // Forest placeholder, not Compose
 
                 continue;
             }

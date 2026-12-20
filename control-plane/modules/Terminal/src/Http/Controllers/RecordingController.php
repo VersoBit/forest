@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Terminal\Http\Controllers;
+namespace Forest\Terminal\Http\Controllers;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\OrganizationDirectory;
-use Falak\Kernel\Http\Controller;
-use Falak\Terminal\Domain\Models\TerminalSession;
-use Falak\Terminal\Infrastructure\AsciicastWriter;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\OrganizationDirectory;
+use Forest\Kernel\Http\Controller;
+use Forest\Terminal\Domain\Models\TerminalSession;
+use Forest\Terminal\Infrastructure\AsciicastWriter;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/fngateway"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/fngateway"
 )
 
 func TestApplyPassesAccessToTheGateway(t *testing.T) {

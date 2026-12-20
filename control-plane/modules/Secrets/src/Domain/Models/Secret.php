@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Secrets\Domain\Models;
+namespace Forest\Secrets\Domain\Models;
 
-use Falak\Secrets\Contracts\SecretScope;
-use Falak\Secrets\Domain\Enums\OnChange;
-use Falak\Secrets\Domain\Enums\SecretKind;
+use Forest\Secrets\Contracts\SecretScope;
+use Forest\Secrets\Domain\Enums\OnChange;
+use Forest\Secrets\Domain\Enums\SecretKind;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;

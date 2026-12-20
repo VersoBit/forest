@@ -1,12 +1,12 @@
 <?php
 
-use Falak\Databases\Contracts\DatabaseDirectory;
-use Falak\Databases\Domain\Enums\ResourceStatus;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Domain\Models\DatabaseUser;
-use Falak\Databases\Events\DatabaseCreated;
-use Falak\Databases\Events\DatabaseDeleted;
-use Falak\Identity\Contracts\Role;
+use Forest\Databases\Contracts\DatabaseDirectory;
+use Forest\Databases\Domain\Enums\ResourceStatus;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Domain\Models\DatabaseUser;
+use Forest\Databases\Events\DatabaseCreated;
+use Forest\Databases\Events\DatabaseDeleted;
+use Forest\Identity\Contracts\Role;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Tests\Support\FakeAgentGateway;

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/db.instance.stop.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/db.instance.stop.schema.json",
   "title": "db.instance.stop — stop the container (60 s to shut down); it stays stopped",
-  "x-falak-redeliverable": true,
+  "x-forest-redeliverable": true,
   "type": "object",
   "additionalProperties": false,
   "required": [

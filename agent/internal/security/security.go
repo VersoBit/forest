@@ -1,7 +1,7 @@
 // Package security implements the server baseline report: security.audit (read-only checks of SSH, updates, the
 // firewall, fail2ban, Docker, files, kernel settings, accounts and time sync; bounded in time, no network) and
 // security.fix / security.undo (an allowlist of hardening fixes compiled into the agent: the control plane only names a
-// fix, it never sends commands). Every fix backs up what it touches under /var/lib/falak/security-backups/<id>/,
+// fix, it never sends commands). Every fix backs up what it touches under /var/lib/forest/security-backups/<id>/,
 // validates the result (sshd -t, apt-config, fail2ban-client -t, dockerd --validate, sysctl -p) and rolls back on
 // failure; a backup can be undone for 7 days, then it is pruned.
 package security
@@ -16,9 +16,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // Deps are the collaborators of the security executors.
@@ -26,10 +26,10 @@ type Deps struct {
 	Runner    runner.Runner
 	FS        hostfs.FS
 	Logger    *slog.Logger
-	SitesRoot string // /srv/falak/sites
-	RunDir    string // /run/falak (sites' env files and containers' secret files live on its tmpfs)
-	StateDir  string // /var/lib/falak (backups go to security-backups/)
-	// RootUID owns Falak's own directories (0, root; tests use their own uid).
+	SitesRoot string // /srv/forest/sites
+	RunDir    string // /run/forest (sites' env files and containers' secret files live on its tmpfs)
+	StateDir  string // /var/lib/forest (backups go to security-backups/)
+	// RootUID owns Forest's own directories (0, root; tests use their own uid).
 	RootUID int
 	Now     func() time.Time
 }
@@ -49,13 +49,13 @@ func New(d Deps) *Security {
 		d.Now = time.Now
 	}
 	if d.SitesRoot == "" {
-		d.SitesRoot = "/srv/falak/sites"
+		d.SitesRoot = "/srv/forest/sites"
 	}
 	if d.RunDir == "" {
-		d.RunDir = "/run/falak"
+		d.RunDir = "/run/forest"
 	}
 	if d.StateDir == "" {
-		d.StateDir = "/var/lib/falak"
+		d.StateDir = "/var/lib/forest"
 	}
 	return &Security{d: d}
 }
@@ -99,13 +99,13 @@ type Check struct {
 
 // AuditPayload is security.audit. Everything in it is what the control plane knows the server should look like.
 type AuditPayload struct {
-	// ManagedKeys are the public keys Falak installs, per unix user; keys found in authorized_keys files that are not
+	// ManagedKeys are the public keys Forest installs, per unix user; keys found in authorized_keys files that are not
 	// here are reported. nil: keys are not compared.
 	ManagedKeys map[string][]string `json:"managed_keys"`
 	// ExpectedPorts are the ports the server's firewall accepts ("tcp/443", "udp/51820", "tcp/8000-8100", "any/53");
 	// public listeners outside them are reported. nil: listeners are not compared.
 	ExpectedPorts []string `json:"expected_ports"`
-	// KnownUsers are the unix users Falak manages; other users with a login shell are listed (info).
+	// KnownUsers are the unix users Forest manages; other users with a login shell are listed (info).
 	KnownUsers []string `json:"known_users"`
 	SSHPort    int      `json:"ssh_port"`
 }
@@ -119,7 +119,7 @@ type AuditResult struct {
 // AuditBudget bounds a whole audit; each external command gets a shorter timeout of its own.
 const AuditBudget = 55 * time.Second
 
-// Audit runs every check. It never changes the machine (it prunes expired fix backups, which are Falak's own).
+// Audit runs every check. It never changes the machine (it prunes expired fix backups, which are Forest's own).
 func (s *Security) Audit(ctx context.Context, p AuditPayload, st commands.Stream) (any, error) {
 	start := s.d.Now()
 	ctx, cancel := context.WithTimeout(ctx, AuditBudget)

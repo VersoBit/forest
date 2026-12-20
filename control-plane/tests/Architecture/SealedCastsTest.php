@@ -2,13 +2,13 @@
 
 use Illuminate\Database\Eloquent\Model;
 
-// Secrets are sealed under the key hierarchy (Falak\Kernel\Security), never with APP_KEY: Laravel's
+// Secrets are sealed under the key hierarchy (Forest\Kernel\Security), never with APP_KEY: Laravel's
 // `encrypted` casts and Crypt / encrypt() helpers have no place in module code.
 test('no model uses Laravel encrypted casts', function () {
     $offenders = [];
 
     foreach (glob(dirname(__DIR__, 2).'/modules/*/src/Domain/Models/*.php') as $file) {
-        $class = 'Falak\\'.basename(dirname($file, 4)).'\\Domain\\Models\\'.basename($file, '.php');
+        $class = 'Forest\\'.basename(dirname($file, 4)).'\\Domain\\Models\\'.basename($file, '.php');
 
         if (! is_subclass_of($class, Model::class) || (new ReflectionClass($class))->isAbstract()) {
             continue;

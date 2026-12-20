@@ -16,28 +16,28 @@ return [
 
     // Node majors offered, pinned to exact releases (provision.apply wants full semver).
     'node_versions' => [
-        '20' => env('FALAK_NODE_20', '20.19.5'),
-        '22' => env('FALAK_NODE_22', '22.20.0'),
-        '24' => env('FALAK_NODE_24', '24.9.0'),
+        '20' => env('FOREST_NODE_20', '20.19.5'),
+        '22' => env('FOREST_NODE_22', '22.20.0'),
+        '24' => env('FOREST_NODE_24', '24.9.0'),
     ],
     'default_node' => '22',
 
-    // The control plane's own machine as a server: memory falak-ctl keeps for the control plane (falakcp.slice
-    // MemoryMin), never allocatable to sites there. Must match the host's FALAK_CP_RESERVE_MB.
-    'control_plane_reserve_mb' => (int) env('FALAK_CP_RESERVE_MB', 1536),
+    // The control plane's own machine as a server: memory forest-ctl keeps for the control plane (forestcp.slice
+    // MemoryMin), never allocatable to sites there. Must match the host's FOREST_CP_RESERVE_MB.
+    'control_plane_reserve_mb' => (int) env('FOREST_CP_RESERVE_MB', 1536),
 
     'frankenphp' => [
-        'version' => env('FALAK_FRANKENPHP_VERSION', '1.13.2'),
-        'sha256' => env('FALAK_FRANKENPHP_SHA256'),
+        'version' => env('FOREST_FRANKENPHP_VERSION', '1.13.2'),
+        'sha256' => env('FOREST_FRANKENPHP_SHA256'),
     ],
 
     // Optional download mirrors for runtimes fetched over HTTPS during provisioning (air-gapped installs, a
     // caching proxy in front of GitHub / nodejs.org). Unset = the upstream release URLs.
-    //   FALAK_FRANKENPHP_MIRROR  replaces https://github.com/php/frankenphp/releases/download
-    //   FALAK_NODE_MIRROR        replaces https://nodejs.org/dist
+    //   FOREST_FRANKENPHP_MIRROR  replaces https://github.com/php/frankenphp/releases/download
+    //   FOREST_NODE_MIRROR        replaces https://nodejs.org/dist
     'mirrors' => [
-        'frankenphp' => env('FALAK_FRANKENPHP_MIRROR'),
-        'node' => env('FALAK_NODE_MIRROR'),
+        'frankenphp' => env('FOREST_FRANKENPHP_MIRROR'),
+        'node' => env('FOREST_NODE_MIRROR'),
     ],
 
     // Every server runs Docker (sites, compose stacks, functions and database containers).
@@ -49,7 +49,7 @@ return [
     'base_packages' => ['acl', 'ca-certificates', 'curl', 'fail2ban', 'git', 'htop', 'jq', 'rsync', 'sqlite3', 'tcpdump', 'unattended-upgrades', 'unzip', 'zip'],
 
     // Unix user owning sites and receiving synced SSH keys.
-    'unix_user' => 'falak',
+    'unix_user' => 'forest',
 
     // Swap by RAM: first threshold (bytes) the machine is below wins; null = no managed swapfile.
     'swap' => [
@@ -65,7 +65,7 @@ return [
     'machine_check' => [
         'timeout' => 180,
 
-        // Lowest versions Falak adopts or completes; an older Docker is replaced with Docker's (docker-ce). Compared with
+        // Lowest versions Forest adopts or completes; an older Docker is replaced with Docker's (docker-ce). Compared with
         // version_compare on the upstream version (Debian epoch and revision stripped).
         'minimum_versions' => [
             'docker' => '28',

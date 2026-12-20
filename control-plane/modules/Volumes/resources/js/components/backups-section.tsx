@@ -9,7 +9,21 @@ import {
     useKeyExport,
     type ProtectionValue,
 } from '@/components/backup-protection';
-import { Button, Callout, DataTable, Dialog, Field, Input, RelativeTime, Section, Select, StatusBadge, Switch, Tag, toast } from '@/components/falak';
+import {
+    Button,
+    Callout,
+    DataTable,
+    Dialog,
+    Field,
+    Input,
+    RelativeTime,
+    Section,
+    Select,
+    StatusBadge,
+    Switch,
+    Tag,
+    toast,
+} from '@/components/forest';
 import { formatBytes } from '@/lib/utils';
 import { Archive, CalendarClock, FlaskConical, KeyRound, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -90,7 +104,7 @@ export function BackupsSection({ volume, backups, schedules, providers, servers,
 
     if (volume.kind !== 'docker' && volume.kind !== 'sized') {
         return (
-            <Section title="Backups" description="Only Docker and sized volumes are backed up by Falak.">
+            <Section title="Backups" description="Only Docker and sized volumes are backed up by Forest.">
                 <p className="text-fg-muted text-sm">
                     {volume.kind === 'shared_path' ? 'Shared paths live with their site on every server.' : 'Host paths are the server’s own files.'}
                 </p>
@@ -174,7 +188,7 @@ export function BackupsSection({ volume, backups, schedules, providers, servers,
                             hideOnMobile: true,
                             cell: (row) => (
                                 <span className="flex flex-wrap items-center gap-1">
-                                    <Tag icon={<KeyRound />}>{row.encryption_mode === 'customer' ? 'your key' : 'Falak'}</Tag>
+                                    <Tag icon={<KeyRound />}>{row.encryption_mode === 'customer' ? 'your key' : 'Forest'}</Tag>
                                     <Tag>{row.drill === 'off' ? 'no drills' : `${row.drill} drills`}</Tag>
                                     {row.drills[0] && (
                                         <Tag
@@ -193,9 +207,9 @@ export function BackupsSection({ volume, backups, schedules, providers, servers,
                     rowActions={
                         canManage
                             ? (row) => [
-                                  // falak.yaml's schedule is edited in the file.
+                                  // forest.yaml's schedule is edited in the file.
                                   {
-                                      label: row.managed ? 'Set by falak.yaml' : 'Edit',
+                                      label: row.managed ? 'Set by forest.yaml' : 'Edit',
                                       icon: <Pencil />,
                                       disabled: !!row.managed,
                                       onSelect: () => setEditing(row),

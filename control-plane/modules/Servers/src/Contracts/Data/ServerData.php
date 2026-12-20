@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Servers\Contracts\Data;
+namespace Forest\Servers\Contracts\Data;
 
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Contracts\ServerType;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Contracts\ServerType;
 
 final readonly class ServerData
 {
@@ -28,17 +28,17 @@ final readonly class ServerData
         /** Always true: every server runs Docker */
         public bool $docker,
         public string $unixUser,
-        // Provider servers: the credential (account) Falak created it with, and its region.
+        // Provider servers: the credential (account) Forest created it with, and its region.
         public ?string $providerCredentialId = null,
         public ?string $region = null,
         /** Sandboxes may run here (a server can opt out). */
         public bool $sandboxesEnabled = true,
         /** The control plane's own machine ("This machine"). */
         public bool $controlPlaneHost = false,
-        /** Memory kept for the control plane on this machine (FALAK_CP_RESERVE_MB): not allocatable to workloads. */
+        /** Memory kept for the control plane on this machine (FOREST_CP_RESERVE_MB): not allocatable to workloads. */
         public int $reservedMemoryMb = 0,
         /**
-         * The SSH port in use: on the control plane's machine (whose SSH Falak keeps) the port sshd listens on per the
+         * The SSH port in use: on the control plane's machine (whose SSH Forest keeps) the port sshd listens on per the
          * last machine check, else the server's ssh_port. The firewall must never close it.
          */
         public ?int $sshPort = null,

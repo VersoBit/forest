@@ -1,16 +1,16 @@
-import { Button } from '@/components/falak/button';
-import { Checkbox } from '@/components/falak/checkbox';
-import { CopyButton, copyText } from '@/components/falak/copy-button';
-import { DataTable, type DataTableColumn } from '@/components/falak/data-table';
-import { EmptyState } from '@/components/falak/empty-state';
-import { Input } from '@/components/falak/input';
-import { Kbd } from '@/components/falak/kbd';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { Select } from '@/components/falak/select';
-import { ServiceIcon } from '@/components/falak/service-icon';
-import { Skeleton } from '@/components/falak/skeleton';
-import { toast } from '@/components/falak/toast';
-import { Tooltip } from '@/components/falak/tooltip';
+import { Button } from '@/components/forest/button';
+import { Checkbox } from '@/components/forest/checkbox';
+import { CopyButton, copyText } from '@/components/forest/copy-button';
+import { DataTable, type DataTableColumn } from '@/components/forest/data-table';
+import { EmptyState } from '@/components/forest/empty-state';
+import { Input } from '@/components/forest/input';
+import { Kbd } from '@/components/forest/kbd';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { Select } from '@/components/forest/select';
+import { ServiceIcon } from '@/components/forest/service-icon';
+import { Skeleton } from '@/components/forest/skeleton';
+import { toast } from '@/components/forest/toast';
+import { Tooltip } from '@/components/forest/tooltip';
 import InfrastructureLayout from '@/layouts/infrastructure-layout';
 import { serverState, ServerStatusBadge } from '@/layouts/server-layout';
 import { echo } from '@/lib/echo';
@@ -342,7 +342,7 @@ export default function Index({ servers, sparklines, filters, types, can }: Prop
         <InfrastructureLayout
             section="servers"
             title="Servers"
-            description="The machines your services run on, managed by the Falak agent."
+            description="The machines your services run on, managed by the Forest agent."
             actions={
                 <>
                     {selection.length > 0 ? (

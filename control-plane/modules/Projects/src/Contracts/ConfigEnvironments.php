@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Projects\Contracts;
+namespace Forest\Projects\Contracts;
 
-use Falak\Projects\Contracts\Data\EnvironmentData;
+use Forest\Projects\Contracts\Data\EnvironmentData;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Environments of config as code (the Config module): a falak.yaml can create the environments it declares and flag
+ * Environments of config as code (the Config module): a forest.yaml can create the environments it declares and flag
  * them production. It never deletes one (an environment gone from the file is only no longer managed).
  */
 interface ConfigEnvironments

@@ -1,28 +1,28 @@
 <?php
 
-use Falak\Config\Contracts\ChangeOp;
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Config\Domain\Models\ConfigSource;
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Databases\Domain\Enums\ResourceStatus;
-use Falak\Databases\Domain\Models\BackupSchedule;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Domain\Models\StorageProvider;
-use Falak\Databases\Infrastructure\Config\DatabasesReconciler;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Projects\Application\Actions\LinkService;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Projects\Domain\Models\Environment;
-use Falak\Projects\Domain\Models\Service;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Volumes\Contracts\ServiceVolumes;
-use Falak\Volumes\Domain\Models\Volume;
+use Forest\Config\Contracts\ChangeOp;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Config\Domain\Models\ConfigSource;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Databases\Domain\Enums\ResourceStatus;
+use Forest\Databases\Domain\Models\BackupSchedule;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Models\StorageProvider;
+use Forest\Databases\Infrastructure\Config\DatabasesReconciler;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Projects\Application\Actions\LinkService;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Projects\Domain\Models\Environment;
+use Forest\Projects\Domain\Models\Service;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Volumes\Contracts\ServiceVolumes;
+use Forest\Volumes\Domain\Models\Volume;
 use Illuminate\Validation\ValidationException;
 
 require_once __DIR__.'/support.php';
 
-// falak.yaml's database and redis units (Databases' Reconcilable): current → desired → ChangeSet tables, apply through
+// forest.yaml's database and redis units (Databases' Reconcilable): current → desired → ChangeSet tables, apply through
 // the module's actions with the fake agent gateway, the never-delete rules, names-only storage and ownership.
 
 beforeEach(function () {
@@ -33,7 +33,7 @@ beforeEach(function () {
 });
 
 /**
- * A database container placed in the environment as canvas service $unit, with a backup schedule named falak.yaml.
+ * A database container placed in the environment as canvas service $unit, with a backup schedule named forest.yaml.
  *
  * @return array{0: Database, 1: DatabaseInstance}
  */
@@ -62,7 +62,7 @@ it('reads an existing container in the file\'s shape, without any password', fun
     $provider = data_used_provider($instance);
     $instance->forceFill(['pitr_enabled' => true, 'pitr_storage_provider_id' => $provider->id, 'pitr_window_days' => 14, 'pitr_base_interval_days' => 2])->save();
     BackupSchedule::query()->create(['organization_id' => $instance->organization_id, 'database_instance_id' => $instance->id, 'storage_provider_id' => $provider->id,
-        'name' => 'falak.yaml', 'cron' => '0 3 * * *', 'retention_count' => 14, 'encryption_mode' => 'cp', 'drill' => 'weekly', 'enabled' => true])
+        'name' => 'forest.yaml', 'cron' => '0 3 * * *', 'retention_count' => 14, 'encryption_mode' => 'cp', 'drill' => 'weekly', 'enabled' => true])
         ->databases()->sync([$database->id]);
 
     $current = $this->reconciler->current(data_scope($this->world));
@@ -121,7 +121,7 @@ it('creates a unit through the actions: container, databases, canvas service, PI
     ]]);
 
     $instance = data_instance('db');
-    $schedule = BackupSchedule::query()->where('name', 'falak.yaml')->sole();
+    $schedule = BackupSchedule::query()->where('name', 'forest.yaml')->sole();
     $service = Service::query()->where('environment_id', $this->world->environment->id)->where('name', 'db')->sole();
     $managed = app(ManagedResources::class);
     $create = $this->world->deploy->agents->last('db.instance.create');
@@ -199,7 +199,7 @@ it('adds backups and PITR to an adopted container and updates them field by fiel
     expect(data_apply($this->world, ['db' => ['type' => 'database', 'backups' => ['cron' => '0 3 * * *', 'storage' => 'offsite'], 'pitr' => ['storage' => 'offsite']]]))
         ->toEqualCanonicalizing([['create', '/units/db/backups'], ['create', '/units/db/pitr/enabled'], ['create', '/units/db/pitr/storage']]);
 
-    $schedule = BackupSchedule::query()->where('name', 'falak.yaml')->sole();
+    $schedule = BackupSchedule::query()->where('name', 'forest.yaml')->sole();
     expect($schedule->enabled)->toBeTrue()->and($instance->refresh()->pitr_enabled)->toBeTrue()
         ->and(app(ManagedResources::class)->createdByFile('database_instance', $instance->id))->toBeFalse();
 
@@ -228,14 +228,14 @@ it('keeps what the file drops: databases, schedules and whole units are detached
     expect(data_apply($this->world, ['db' => ['type' => 'database', 'databases' => ['shop']]]))
         ->toEqualCanonicalizing([['detach', '/units/db/databases/extra'], ['detach', '/units/db/backups'], ['detach', '/units/db/pitr']])
         ->and($instance->databases()->where('name', 'extra')->exists())->toBeTrue()
-        ->and(BackupSchedule::query()->where('name', 'falak.yaml')->exists())->toBeTrue()
+        ->and(BackupSchedule::query()->where('name', 'forest.yaml')->exists())->toBeTrue()
         ->and($instance->refresh()->pitr_enabled)->toBeTrue()
         ->and($managed->managed('database_instance', $instance->id)->under('/pitr'))->toBe([]);
 
     // The whole unit goes from the file: the container keeps running, unmanaged and flagged.
     expect(data_apply($this->world, []))->toBe([['detach', '/units/db']])
         ->and($instance->refresh()->status)->toBe(InstanceStatus::Active)
-        ->and($instance->status_message)->toContain('Detached from falak.yaml')
+        ->and($instance->status_message)->toContain('Detached from forest.yaml')
         ->and($managed->managed('database_instance', $instance->id)->any())->toBeFalse()
         ->and($this->world->deploy->agents->dispatched('db.instance.delete'))->toBe([])
         ->and($this->world->deploy->agents->dispatched('db.drop'))->toBe([]);

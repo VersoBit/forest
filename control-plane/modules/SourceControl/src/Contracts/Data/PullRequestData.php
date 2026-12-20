@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\SourceControl\Contracts\Data;
+namespace Forest\SourceControl\Contracts\Data;
 
 /**
  * A pull request (GitHub, Bitbucket) or merge request (GitLab) as a webhook delivered it.

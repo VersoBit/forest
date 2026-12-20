@@ -31,7 +31,7 @@ services:
     restart: unless-stopped
     environment:
       SECRET: ${SECRET}
-      URL: ${{ falak.url(web) }}
+      URL: ${{ forest.url(web) }}
     healthcheck:
       test: ["CMD", "/whoami", "--help"]
 YAML;
@@ -39,7 +39,7 @@ YAML;
 /** A template directory outside the catalog, as a template author has it. */
 function render_dir(string $template = RENDER_TEMPLATE, string $compose = RENDER_COMPOSE): string
 {
-    $dir = sys_get_temp_dir().'/falak-render-'.bin2hex(random_bytes(6));
+    $dir = sys_get_temp_dir().'/forest-render-'.bin2hex(random_bytes(6));
     mkdir($dir);
     file_put_contents("{$dir}/template.yaml", $template);
     file_put_contents("{$dir}/compose.yaml", $compose);
@@ -62,7 +62,7 @@ it('renders a template directory the way the panel would deploy it', function ()
     [$code, $stdout] = render_run(['template' => $dir, '--env-file' => "{$dir}/.env"]);
 
     expect($code)->toBe(0)
-        ->and($stdout)->toContain('https://whoami.falak.test')
+        ->and($stdout)->toContain('https://whoami.forest.test')
         ->and(file_get_contents("{$dir}/.env"))->toMatch("/^SECRET='[A-Za-z0-9]{16,}'$/m");
 });
 
@@ -75,7 +75,7 @@ it('reports catalog rule problems and exits 1', function () {
 });
 
 it('says so when a directory has no template.yaml', function () {
-    $dir = sys_get_temp_dir().'/falak-render-empty-'.bin2hex(random_bytes(6));
+    $dir = sys_get_temp_dir().'/forest-render-empty-'.bin2hex(random_bytes(6));
     mkdir($dir);
 
     $this->artisan('templates:render', ['template' => $dir])->assertExitCode(1);

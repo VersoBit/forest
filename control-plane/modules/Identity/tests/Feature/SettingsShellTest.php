@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
+use Forest\Identity\Contracts\Role;
 use Inertia\Testing\AssertableInertia as Assert;
 
 it('serves organization settings at the canonical /settings/{section} URLs', function (string $url, string $component) {

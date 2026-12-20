@@ -1,20 +1,20 @@
 <?php
 
-namespace Falak\SourceControl\Http\Controllers;
+namespace Forest\SourceControl\Http\Controllers;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\SourceControl\Application\Actions\ConnectGitHubInstallation;
-use Falak\SourceControl\Application\Actions\DeleteGitHubApp;
-use Falak\SourceControl\Application\Actions\RegisterGitHubApp;
-use Falak\SourceControl\Contracts\Exceptions\SourceControlException;
-use Falak\SourceControl\Domain\Models\Connection;
-use Falak\SourceControl\Domain\Models\GitHubApp;
-use Falak\SourceControl\Http\Controllers\Concerns\ConnectFlowState;
-use Falak\SourceControl\Infrastructure\GitHubApp\AppCredentials;
-use Falak\SourceControl\Infrastructure\GitHubApp\AppManifest;
-use Falak\SourceControl\Infrastructure\GitHubApp\GitHubAppResolver;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\SourceControl\Application\Actions\ConnectGitHubInstallation;
+use Forest\SourceControl\Application\Actions\DeleteGitHubApp;
+use Forest\SourceControl\Application\Actions\RegisterGitHubApp;
+use Forest\SourceControl\Contracts\Exceptions\SourceControlException;
+use Forest\SourceControl\Domain\Models\Connection;
+use Forest\SourceControl\Domain\Models\GitHubApp;
+use Forest\SourceControl\Http\Controllers\Concerns\ConnectFlowState;
+use Forest\SourceControl\Infrastructure\GitHubApp\AppCredentials;
+use Forest\SourceControl\Infrastructure\GitHubApp\AppManifest;
+use Forest\SourceControl\Infrastructure\GitHubApp\GitHubAppResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,7 +27,7 @@ use Illuminate\Validation\Rule;
  * 1. {@see manifest()} — builds the app manifest + a state; the browser POSTs it to GitHub (personal account or an
  *    organization), where the user confirms the new app. An organization may register one app per GitHub owner: the
  *    apps are private, and GitHub only lets a private app be installed on the account that owns it.
- * 2. {@see manifestCallback()} — GitHub redirects back with a code; Falak converts it into the app's credentials
+ * 2. {@see manifestCallback()} — GitHub redirects back with a code; Forest converts it into the app's credentials
  *    (stored encrypted) and sends the user straight to the app's installation page.
  * 3. {@see setup()} — GitHub's setup URL after installing (and, with `setup_on_update`, after changing repository
  *    access): the installation becomes a connection.
@@ -51,7 +51,7 @@ final class GitHubAppController extends Controller
         ], ['organization.regex' => 'Enter a GitHub organization name (letters, digits and single hyphens).']);
 
         if ($this->apps->env() !== null) {
-            return response()->json(['message' => 'This Falak instance uses the GitHub App configured by its operator.'], 409);
+            return response()->json(['message' => 'This Forest instance uses the GitHub App configured by its operator.'], 409);
         }
 
         $owner = ($data['organization'] ?? null) ?: null;
@@ -126,8 +126,8 @@ final class GitHubAppController extends Controller
             ->first();
 
         // Changes made on GitHub (setup_on_update) come back without a state: they may only refresh a connection
-        // this organization already has. New installations must start in Falak.
-        abort_unless($hasState || $existing !== null, 403, 'Start the GitHub installation from Falak (Settings → Source control).');
+        // this organization already has. New installations must start in Forest.
+        abort_unless($hasState || $existing !== null, 403, 'Start the GitHub installation from Forest (Settings → Source control).');
 
         // New installations use the app the state was issued for (states from before multiple apps carry none).
         $app = match (true) {
@@ -155,7 +155,7 @@ final class GitHubAppController extends Controller
 
         $delete($app);
 
-        return to_route('source-control.index')->with('success', 'GitHub App removed from Falak. Delete it on GitHub too.');
+        return to_route('source-control.index')->with('success', 'GitHub App removed from Forest. Delete it on GitHub too.');
     }
 
     private function installUrl(Request $request, AppCredentials $app, string $organizationId, ?string $returnTo): string

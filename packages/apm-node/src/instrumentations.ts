@@ -8,6 +8,7 @@ import { MySQL2Instrumentation } from '@opentelemetry/instrumentation-mysql2';
 import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
 import { UndiciInstrumentation } from '@opentelemetry/instrumentation-undici';
 import type { ResolvedOptions } from './config.js';
+import { UNIX_EXPORT_ENDPOINT } from './transport.js';
 
 const CACHE_READS = new Set(['get', 'mget', 'hget', 'hmget', 'hgetall', 'getex', 'getdel', 'exists']);
 const CACHE_WRITES = new Set(['set', 'setex', 'psetex', 'setnx', 'mset', 'msetnx', 'hset', 'hmset', 'hsetnx', 'incr', 'incrby', 'decr', 'decrby', 'append']);
@@ -20,7 +21,7 @@ function isEmpty(response: unknown): boolean {
   return false;
 }
 
-/** ioredis responseHook: turn key/value commands into falak cache ops (hit / miss / write / forget). */
+/** ioredis responseHook: turn key/value commands into forest cache ops (hit / miss / write / forget). */
 export function redisCacheHook(span: Span, cmdName: string, cmdArgs: unknown[], response: unknown): void {
   const cmd = cmdName.toLowerCase();
   let op: string | undefined;
@@ -31,16 +32,17 @@ export function redisCacheHook(span: Span, cmdName: string, cmdArgs: unknown[], 
 
   if (!op) return;
 
-  span.setAttribute('falak.event.type', 'cache');
-  span.setAttribute('falak.cache.op', op);
-  span.setAttribute('falak.cache.key', String(cmdArgs[0] ?? ''));
-  span.setAttribute('falak.cache.store', 'redis');
+  span.setAttribute('forest.event.type', 'cache');
+  span.setAttribute('forest.cache.op', op);
+  span.setAttribute('forest.cache.key', String(cmdArgs[0] ?? ''));
+  span.setAttribute('forest.cache.store', 'redis');
 }
 
 /** Auto-instrumentations. Each only activates when its target module is loaded. */
 export function nodeInstrumentations(options: ResolvedOptions): Instrumentation[] {
   const headers = options.captureRequestHeaders;
-  const ignoreOutgoing = (url: string) => url.startsWith(options.endpoint);
+  const ignoreOrigins = options.transport === 'unix' ? [options.endpoint, UNIX_EXPORT_ENDPOINT] : [options.endpoint];
+  const ignoreOutgoing = (url: string) => ignoreOrigins.some((origin) => url.startsWith(origin));
 
   return [
     new HttpInstrumentation({

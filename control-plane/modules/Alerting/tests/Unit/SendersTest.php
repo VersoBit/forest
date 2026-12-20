@@ -1,15 +1,15 @@
 <?php
 
-use Falak\Alerting\Application\AlertMessage;
-use Falak\Alerting\Application\Mail\AlertMail;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Alerting\Infrastructure\Senders\DeliveryFailed;
-use Falak\Alerting\Infrastructure\Senders\DiscordSender;
-use Falak\Alerting\Infrastructure\Senders\EmailSender;
-use Falak\Alerting\Infrastructure\Senders\HttpSender;
-use Falak\Alerting\Infrastructure\Senders\SlackSender;
-use Falak\Alerting\Infrastructure\Senders\TelegramSender;
-use Falak\Alerting\Infrastructure\Senders\WebhookSender;
+use Forest\Alerting\Application\AlertMessage;
+use Forest\Alerting\Application\Mail\AlertMail;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Alerting\Infrastructure\Senders\DeliveryFailed;
+use Forest\Alerting\Infrastructure\Senders\DiscordSender;
+use Forest\Alerting\Infrastructure\Senders\EmailSender;
+use Forest\Alerting\Infrastructure\Senders\HttpSender;
+use Forest\Alerting\Infrastructure\Senders\SlackSender;
+use Forest\Alerting\Infrastructure\Senders\TelegramSender;
+use Forest\Alerting\Infrastructure\Senders\WebhookSender;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -78,7 +78,7 @@ it('sends Telegram HTML messages', function () {
         && $request['disable_web_page_preview'] === true
         && str_starts_with($request['text'], '<b>[CRITICAL] Server web-1 is offline</b>')
         && str_contains($request['text'], '12:00 &lt;UTC&gt;.')
-        && str_contains($request['text'], '<a href="https://panel.test/servers/1">Open in Falak</a>'));
+        && str_contains($request['text'], '<a href="https://panel.test/servers/1">Open in Forest</a>'));
 });
 
 it('treats Telegram ok=false as a failure and redacts the bot token', function () {
@@ -96,16 +96,16 @@ it('signs generic webhooks with HMAC-SHA256 over timestamp and body', function (
     Http::fake(['hooks.example.com/*' => Http::response(['received' => true])]);
     $this->travelTo(new DateTimeImmutable('2026-09-27T12:00:05Z'));
 
-    (new WebhookSender)->send(['url' => 'https://hooks.example.com/falak', 'secret' => 'shhh-secret-value'], $this->message);
+    (new WebhookSender)->send(['url' => 'https://hooks.example.com/forest', 'secret' => 'shhh-secret-value'], $this->message);
 
     Http::assertSent(function (Request $request) {
-        $timestamp = $request->header('X-Falak-Timestamp')[0];
+        $timestamp = $request->header('X-Forest-Timestamp')[0];
         $expected = 'sha256='.hash_hmac('sha256', $timestamp.'.'.$request->body(), 'shhh-secret-value');
         $payload = json_decode($request->body(), true);
 
         return $timestamp === (string) strtotime('2026-09-27T12:00:05Z')
-            && hash_equals($expected, $request->header('X-Falak-Signature')[0])
-            && $request->header('X-Falak-Event')[0] === 'fleet.agent_offline'
+            && hash_equals($expected, $request->header('X-Forest-Signature')[0])
+            && $request->header('X-Forest-Event')[0] === 'fleet.agent_offline'
             && $request->header('Content-Type')[0] === 'application/json'
             && $payload['type'] === 'fleet.agent_offline'
             && $payload['severity'] === 'critical'
@@ -125,7 +125,7 @@ it('refuses to deliver webhooks to private addresses, by IP or by name', functio
 it('follows no redirects from a webhook target', function () {
     Http::fake(['hooks.example.com/*' => Http::response('', 302, ['Location' => 'http://169.254.169.254/latest/meta-data'])]);
     try {
-        (new WebhookSender)->send(['url' => 'https://hooks.example.com/falak', 'secret' => 'x'], $this->message);
+        (new WebhookSender)->send(['url' => 'https://hooks.example.com/forest', 'secret' => 'x'], $this->message);
         $this->fail('Expected DeliveryFailed');
     } catch (DeliveryFailed $e) {
         expect($e->getMessage())->toBe('HTTP 302');
@@ -140,13 +140,13 @@ it('reports webhook error answers by status only, Slack ones with their body', f
         'hooks.slack.com/*' => Http::response('invalid_token', 403),
     ]);
 
-    expect(fn () => (new WebhookSender)->send(['url' => 'https://hooks.example.com/falak', 'secret' => 'x'], $this->message))
+    expect(fn () => (new WebhookSender)->send(['url' => 'https://hooks.example.com/forest', 'secret' => 'x'], $this->message))
         ->toThrow(DeliveryFailed::class, 'HTTP 500')
         ->and(fn () => (new SlackSender)->send(['webhook_url' => 'https://hooks.slack.com/services/T/B/X'], $this->message))
         ->toThrow(DeliveryFailed::class, 'HTTP 403: invalid_token');
 
     try {
-        (new WebhookSender)->send(['url' => 'https://hooks.example.com/falak', 'secret' => 'x'], $this->message);
+        (new WebhookSender)->send(['url' => 'https://hooks.example.com/forest', 'secret' => 'x'], $this->message);
     } catch (DeliveryFailed $e) {
         expect($e->getMessage())->toBe('HTTP 500');
     }

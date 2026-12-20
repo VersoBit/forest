@@ -1,12 +1,12 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Events\OrganizationDeleted;
-use Falak\Telemetry\Application\Jobs\DispatchPendingTelemetry;
-use Falak\Telemetry\Contracts\TelemetryConfigurator;
-use Falak\Telemetry\Domain\Models\GrafanaState;
-use Falak\Telemetry\Domain\Models\PendingConfiguration;
-use Falak\Telemetry\Domain\Models\TelemetrySettings;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Events\OrganizationDeleted;
+use Forest\Telemetry\Application\Jobs\DispatchPendingTelemetry;
+use Forest\Telemetry\Contracts\TelemetryConfigurator;
+use Forest\Telemetry\Domain\Models\GrafanaState;
+use Forest\Telemetry\Domain\Models\PendingConfiguration;
+use Forest\Telemetry\Domain\Models\TelemetrySettings;
 use Illuminate\Support\Facades\Http;
 
 it('retries pending configurations for servers without an agent, then drops them', function () {

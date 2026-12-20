@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Terminal\Application;
+namespace Forest\Terminal\Application;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Terminal\Domain\Enums\SessionStatus;
-use Falak\Terminal\Domain\Models\TerminalSession;
-use Falak\Terminal\Events\TerminalSessionClosed;
-use Falak\Terminal\Events\TerminalSessionUpdated;
-use Falak\Terminal\Infrastructure\RelayKicker;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Terminal\Domain\Enums\SessionStatus;
+use Forest\Terminal\Domain\Models\TerminalSession;
+use Forest\Terminal\Events\TerminalSessionClosed;
+use Forest\Terminal\Events\TerminalSessionUpdated;
+use Forest\Terminal\Infrastructure\RelayKicker;
 use Illuminate\Support\Carbon;
 
 /**

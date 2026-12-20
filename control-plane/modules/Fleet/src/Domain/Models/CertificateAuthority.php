@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Fleet\Domain\Models;
+namespace Forest\Fleet\Domain\Models;
 
-use Falak\Kernel\Security\Casts\Sealed;
+use Forest\Kernel\Security\Casts\Sealed;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;

@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 )
 
 // Server polls the control plane for build jobs and runs them one at a time.
@@ -41,7 +41,7 @@ type Server struct {
 	// DiskSpace reports the free and total bytes of the filesystem holding a path (default statfs; tests fake it).
 	DiskSpace func(path string) (free, total uint64, err error)
 
-	// The disk guard's floors in GiB (FALAK_BUILD_MIN_FREE_GB, FALAK_BUILD_ABORT_FREE_GB), set by Run.
+	// The disk guard's floors in GiB (FOREST_BUILD_MIN_FREE_GB, FOREST_BUILD_ABORT_FREE_GB), set by Run.
 	minFreeGB, abortFreeGB int
 }
 
@@ -186,14 +186,14 @@ func (s *Server) Run(ctx context.Context) error {
 		s.DiskSpace = hostfs.DiskSpace
 	}
 	s.Builder.defaults() // WorkDir and CacheDir, for the disk guard
-	s.minFreeGB = envGB(s.Log, "FALAK_BUILD_MIN_FREE_GB", 5)
-	s.abortFreeGB = envGB(s.Log, "FALAK_BUILD_ABORT_FREE_GB", 2)
+	s.minFreeGB = envGB(s.Log, "FOREST_BUILD_MIN_FREE_GB", 5)
+	s.abortFreeGB = envGB(s.Log, "FOREST_BUILD_ABORT_FREE_GB", 2)
 	pause := diskPause
 	s.Log.Info("builder polling", "name", s.Name, "run_id", s.RunID)
 	backoff := time.Second
 	short := false
 	for ctx.Err() == nil {
-		// No job is claimed without room for it: max(FALAK_BUILD_MIN_FREE_GB, 10 %) free. Logged once per change.
+		// No job is claimed without room for it: max(FOREST_BUILD_MIN_FREE_GB, 10 %) free. Logged once per change.
 		if why := s.diskShort(s.minFreeGB, true); why != "" {
 			if !short {
 				s.Log.Warn("not taking builds: low disk space", "detail", why)

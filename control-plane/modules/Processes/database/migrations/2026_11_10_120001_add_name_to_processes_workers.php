@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('processes_workers', function (Blueprint $table) {
-            // The worker's key in falak.yaml (`workers.<name>`); null for workers made in the dashboard.
+            // The worker's key in forest.yaml (`workers.<name>`); null for workers made in the dashboard.
             $table->string('name', 64)->nullable()->after('site_id');
         });
     }

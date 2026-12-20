@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
-use Falak\Databases\Domain\Enums\StorageDriver;
-use Falak\Databases\Domain\Models\StorageProvider;
-use Falak\Databases\Infrastructure\ObjectStorage\ObjectStore;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Kernel\Network\EndpointGuard;
+use Forest\Databases\Domain\Enums\StorageDriver;
+use Forest\Databases\Domain\Models\StorageProvider;
+use Forest\Databases\Infrastructure\ObjectStorage\ObjectStore;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Kernel\Network\EndpointGuard;
 use Illuminate\Validation\ValidationException;
 
 /**

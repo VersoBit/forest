@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Deployments\Infrastructure;
+namespace Forest\Deployments\Infrastructure;
 
-use Falak\Deployments\Contracts\DeploymentBadges;
-use Falak\Deployments\Domain\Enums\DeploymentStatus;
-use Falak\Deployments\Domain\Enums\WatchStatus;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Deployments\Domain\Models\ReleaseWatch;
+use Forest\Deployments\Contracts\DeploymentBadges;
+use Forest\Deployments\Domain\Enums\DeploymentStatus;
+use Forest\Deployments\Domain\Enums\WatchStatus;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Deployments\Domain\Models\ReleaseWatch;
 
 final class EloquentDeploymentBadges implements DeploymentBadges
 {

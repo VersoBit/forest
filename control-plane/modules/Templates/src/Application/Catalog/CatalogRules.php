@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Templates\Application\Catalog;
+namespace Forest\Templates\Application\Catalog;
 
-use Falak\Templates\Application\Compose\ComposeDocument;
-use Falak\Templates\Domain\Template;
+use Forest\Templates\Application\Compose\ComposeDocument;
+use Forest\Templates\Domain\Template;
 
 /**
  * The curated catalog's own quality bar, on top of {@see TemplateValidator} (which every template, custom ones

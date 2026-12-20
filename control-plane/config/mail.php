@@ -118,13 +118,13 @@ return [
     | Markdown Mail Settings
     |--------------------------------------------------------------------------
     |
-    | Markdown mails use the Falak theme and header (resources/views/vendor/mail): the brand palette and the
-    | Falak mark next to the app name.
+    | Markdown mails use the Forest theme and header (resources/views/vendor/mail): the brand palette and the
+    | Forest mark next to the app name.
     |
     */
 
     'markdown' => [
-        'theme' => env('MAIL_MARKDOWN_THEME', 'falak'),
+        'theme' => env('MAIL_MARKDOWN_THEME', 'forest'),
 
         'paths' => [
             resource_path('views/vendor/mail'),

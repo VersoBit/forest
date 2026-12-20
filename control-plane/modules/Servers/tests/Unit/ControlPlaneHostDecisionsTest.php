@@ -1,13 +1,13 @@
 <?php
 
-use Falak\Fleet\Infrastructure\ProtocolSchemas;
-use Falak\Servers\Application\MachineChecks;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Servers\Domain\MachineCheck\Decision;
-use Falak\Servers\Domain\MachineCheck\Wanted;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Domain\Stack\Stack;
-use Falak\Servers\Infrastructure\ProvisioningPlanBuilder;
+use Forest\Fleet\Infrastructure\ProtocolSchemas;
+use Forest\Servers\Application\MachineChecks;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Servers\Domain\MachineCheck\Decision;
+use Forest\Servers\Domain\MachineCheck\Wanted;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Domain\Stack\Stack;
+use Forest\Servers\Infrastructure\ProvisioningPlanBuilder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 require_once __DIR__.'/../Support/machine_reports.php';
@@ -17,8 +17,8 @@ uses(RefreshDatabase::class);
 /** The control plane's machine: its edge container publishes 80/443, Docker from Docker's repository runs it. */
 function cp_report(): array
 {
-    $report = mc_docker_ce(mc_report(['hostname' => 'falak-cp']));
-    $report['containers'][] = ['name' => 'falak-edge-1', 'image' => 'ghcr.io/falak-sh/falak-edge:v0.23.0', 'ports' => [['host_port' => 80, 'proto' => 'tcp'], ['host_port' => 443, 'proto' => 'tcp']]];
+    $report = mc_docker_ce(mc_report(['hostname' => 'forest-cp']));
+    $report['containers'][] = ['name' => 'forest-edge-1', 'image' => 'ghcr.io/versobit/forest-edge:v0.23.0', 'ports' => [['host_port' => 80, 'proto' => 'tcp'], ['host_port' => 443, 'proto' => 'tcp']]];
     $report = mc_listen($report, 80, 'docker-proxy', 'docker.service', container: true);
 
     return mc_listen($report, 443, 'docker-proxy', 'docker.service', container: true);
@@ -43,11 +43,11 @@ it('skips the 80/443 check on the control plane\'s machine once the agent runs i
     expect(mc_decide(cp_report(), cp_wanted(controlPlaneHost: false))->for('edge')->decision)->toBe(Decision::Block);
 });
 
-it('blocks the edge until falak-ctl local-server enable set up the local edge', function () {
+it('blocks the edge until forest-ctl local-server enable set up the local edge', function () {
     $edge = mc_decide(cp_report(), cp_wanted(localEdge: false))->for('edge');
 
     expect($edge->decision)->toBe(Decision::Block)
-        ->and($edge->hint())->toBe('Run sudo falak-ctl local-server enable on the host, then re-check.');
+        ->and($edge->hint())->toBe('Run sudo forest-ctl local-server enable on the host, then re-check.');
 });
 
 it('still blocks a foreign process on the local edge ports', function () {
@@ -72,7 +72,7 @@ it('never replaces Docker on the control plane\'s machine', function () {
 });
 
 it('keeps SSH, swap and the hostname of the control plane\'s machine', function () {
-    // Password login on and port 22 (Falak would move it to 2222): both kept.
+    // Password login on and port 22 (Forest would move it to 2222): both kept.
     $check = mc_decide(cp_report(), cp_wanted());
 
     foreach (['ssh', 'swap', 'hostname'] as $component) {

@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Limits\Infrastructure;
+namespace Forest\Limits\Infrastructure;
 
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Limits\Contracts\LimitValidator;
-use Falak\Limits\Contracts\ResourceLimits;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Limits\Contracts\LimitValidator;
+use Forest\Limits\Contracts\ResourceLimits;
+use Forest\Servers\Contracts\ServerDirectory;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 

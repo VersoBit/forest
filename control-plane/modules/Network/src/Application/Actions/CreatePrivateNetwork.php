@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Network\Application\Actions;
+namespace Forest\Network\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Network\Domain\Models\PrivateNetwork;
-use Falak\Network\Domain\Support\Ipv4Cidr;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Network\Domain\Models\PrivateNetwork;
+use Forest\Network\Domain\Support\Ipv4Cidr;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 

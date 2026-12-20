@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Config\Contracts;
+namespace Forest\Config\Contracts;
 
 /**
- * One error or warning about a falak.yaml (the API's `ConfigIssue`, docs/plans/CONFIG_AS_CODE.md "Validation stages
+ * One error or warning about a forest.yaml (the API's `ConfigIssue`, docs/plans/CONFIG_AS_CODE.md "Validation stages
  * and issue codes"). `pointer` is an RFC 6901 JSON Pointer into the parsed file (stages 1-2) or the resolved file
  * (3-4, then `source` is the value's place in the file); line and column are 1-based, null when unknown.
  */
@@ -48,8 +48,8 @@ final readonly class ConfigIssue
         return $this->severity === self::ERROR;
     }
 
-    /** `falak.yaml:12:17: schema: /units/web/deploy/strategy: value must be …` (the CLI's format). */
-    public function format(string $file = 'falak.yaml'): string
+    /** `forest.yaml:12:17: schema: /units/web/deploy/strategy: value must be …` (the CLI's format). */
+    public function format(string $file = 'forest.yaml'): string
     {
         $at = $this->line !== null ? "{$file}:{$this->line}:".($this->column ?? 1).': ' : "{$file}: ";
 

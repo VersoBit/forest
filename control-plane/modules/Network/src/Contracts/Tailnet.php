@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Network\Contracts;
+namespace Forest\Network\Contracts;
 
 /**
  * The organization's Tailscale tailnet (docs/plans/TAILSCALE.md), for other modules: which servers are on it, and the

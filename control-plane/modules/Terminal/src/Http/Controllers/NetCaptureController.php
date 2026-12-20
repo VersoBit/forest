@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Terminal\Http\Controllers;
+namespace Forest\Terminal\Http\Controllers;
 
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Terminal\Application\Actions\StartNetCapture;
-use Falak\Terminal\Application\ConsoleTargets;
-use Falak\Terminal\Domain\Data\ConsoleTarget;
-use Falak\Terminal\Domain\Models\NetCapture;
-use Falak\Terminal\Domain\Models\TerminalSession;
-use Falak\Terminal\Infrastructure\NetCaptureStore;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Terminal\Application\Actions\StartNetCapture;
+use Forest\Terminal\Application\ConsoleTargets;
+use Forest\Terminal\Domain\Data\ConsoleTarget;
+use Forest\Terminal\Domain\Models\NetCapture;
+use Forest\Terminal\Domain\Models\TerminalSession;
+use Forest\Terminal\Infrastructure\NetCaptureStore;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +21,7 @@ use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Packet captures (docs/plans/network/capture.md) for the panel (session auth) and `falak net capture` (API token): start
+ * Packet captures (docs/plans/network/capture.md) for the panel (session auth) and `forest net capture` (API token): start
  * one on a server, a site or a database container, follow it, cancel it, download the pcap while it's kept.
  * Everything needs `network.capture`; captures of other organizations are 404.
  */
@@ -149,7 +149,7 @@ final class NetCaptureController extends Controller
             'target_name' => $model->target_name, 'server_name' => $model->server_name, 'size_bytes' => $model->size_bytes, 'sha256' => $model->sha256,
         ], $model->organization_id);
 
-        $name = 'falak-'.(Str::slug((string) $model->target_name) ?: 'capture').'-'.$model->created_at->format('Ymd-His').'.pcap';
+        $name = 'forest-'.(Str::slug((string) $model->target_name) ?: 'capture').'-'.$model->created_at->format('Ymd-His').'.pcap';
 
         return response()->streamDownload(function () use ($store, $model) {
             $store->each($model, function (string $chunk) {

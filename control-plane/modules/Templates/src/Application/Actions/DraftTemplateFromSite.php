@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Templates\Application\Actions;
+namespace Forest\Templates\Application\Actions;
 
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Templates\Application\Catalog\Catalog;
-use Falak\Templates\Application\Catalog\TemplateParser;
-use Falak\Templates\Application\Catalog\TemplateValidator;
-use Falak\Templates\Application\Compose\ComposeAnalyzer;
-use Falak\Templates\Application\Compose\ComposeDocument;
-use Falak\Templates\Application\Compose\FalakPlaceholders;
-use Falak\Templates\Application\Compose\SiteCompose;
-use Falak\Templates\Domain\InvalidTemplate;
-use Falak\Templates\Domain\Models\CustomTemplate;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Templates\Application\Catalog\Catalog;
+use Forest\Templates\Application\Catalog\TemplateParser;
+use Forest\Templates\Application\Catalog\TemplateValidator;
+use Forest\Templates\Application\Compose\ComposeAnalyzer;
+use Forest\Templates\Application\Compose\ComposeDocument;
+use Forest\Templates\Application\Compose\ForestPlaceholders;
+use Forest\Templates\Application\Compose\SiteCompose;
+use Forest\Templates\Domain\InvalidTemplate;
+use Forest\Templates\Domain\Models\CustomTemplate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\Yaml\Yaml;
@@ -20,7 +20,7 @@ use Symfony\Component\Yaml\Yaml;
 /**
  * "Save as template" (docs/COMPOSE_TEMPLATES.md §3): turn an inline compose site into a template draft the user
  * reviews before saving. Secret values never leave the site — they become generated inputs; the site's domains
- * become Falak placeholders; other variables become inputs with their current value as default.
+ * become Forest placeholders; other variables become inputs with their current value as default.
  */
 final class DraftTemplateFromSite
 {
@@ -43,7 +43,7 @@ final class DraftTemplateFromSite
     public function __invoke(SiteData $site): array
     {
         $content = $this->compose->content($site)
-            ?? throw ValidationException::withMessages(['site' => 'Only compose sites whose compose file is stored in Falak (inline) can be saved as templates.']);
+            ?? throw ValidationException::withMessages(['site' => 'Only compose sites whose compose file is stored in Forest (inline) can be saved as templates.']);
 
         try {
             $facts = $this->analyzer->analyze($content);
@@ -59,15 +59,15 @@ final class DraftTemplateFromSite
             $public = $first !== null ? [['service' => (string) $first, 'port' => $facts->services[$first][0], 'domain' => null]] : [];
         }
 
-        // Domains the site is served on → Falak placeholders (longest first so sub-domains are not split).
+        // Domains the site is served on → Forest placeholders (longest first so sub-domains are not split).
         $replacements = [];
         foreach ($public as $index => $entry) {
             $domain = $entry['domain'] ?? $this->testDomain($site, $entry['service'], $index);
 
             if ($domain !== null) {
-                $replacements["https://{$domain}"] = "\${{ falak.url({$entry['service']}) }}";
-                $replacements["http://{$domain}"] = "\${{ falak.url({$entry['service']}) }}";
-                $replacements[$domain] = "\${{ falak.domain({$entry['service']}) }}";
+                $replacements["https://{$domain}"] = "\${{ forest.url({$entry['service']}) }}";
+                $replacements["http://{$domain}"] = "\${{ forest.url({$entry['service']}) }}";
+                $replacements[$domain] = "\${{ forest.domain({$entry['service']}) }}";
             }
         }
         uksort($replacements, fn (string $a, string $b) => strlen($b) <=> strlen($a));
@@ -79,7 +79,7 @@ final class DraftTemplateFromSite
         $inputs = [];
 
         foreach ($variables as $key => $value) {
-            if (str_starts_with($key, 'FALAK_') || preg_match(TemplateParser::KEY_PATTERN, $key) !== 1) {
+            if (str_starts_with($key, 'FOREST_') || preg_match(TemplateParser::KEY_PATTERN, $key) !== 1) {
                 continue;
             }
 
@@ -87,7 +87,7 @@ final class DraftTemplateFromSite
         }
 
         foreach ($referenced as $key) {
-            if (! array_key_exists($key, $variables) && ! in_array($key, FalakPlaceholders::RUNTIME_VARIABLES, true)) {
+            if (! array_key_exists($key, $variables) && ! in_array($key, ForestPlaceholders::RUNTIME_VARIABLES, true)) {
                 $inputs[] = ['key' => $key, 'type' => 'string', 'label' => Str::headline(strtolower($key))];
             }
         }
@@ -125,7 +125,7 @@ final class DraftTemplateFromSite
     {
         $label = Str::headline(strtolower($key));
 
-        if (str_contains($value, '${{') && ! str_contains($value, '${{ falak.')) {
+        if (str_contains($value, '${{') && ! str_contains($value, '${{ forest.')) {
             // A reference to another service's variable: keep it (resolved at deploy time).
             return ['key' => $key, 'type' => 'string', 'label' => $label, 'default' => $value];
         }

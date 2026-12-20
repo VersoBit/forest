@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Edge\Domain\Certificates\PemCertificate;
-use Falak\Edge\Domain\Models\Certificate;
-use Falak\Edge\Http\Rules\Cidr;
-use Falak\Edge\Infrastructure\PayloadHash;
+use Forest\Edge\Domain\Certificates\PemCertificate;
+use Forest\Edge\Domain\Models\Certificate;
+use Forest\Edge\Http\Rules\Cidr;
+use Forest\Edge\Infrastructure\PayloadHash;
 
 require_once __DIR__.'/../Support/helpers.php';
 

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 func inspectWith(t *testing.T, f *runnertest.Fake, files map[string]string, owner int) *Report {

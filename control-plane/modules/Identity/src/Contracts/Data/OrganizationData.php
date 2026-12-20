@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Identity\Contracts\Data;
+namespace Forest\Identity\Contracts\Data;
 
 final readonly class OrganizationData
 {

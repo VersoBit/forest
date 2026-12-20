@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Previews\Application\PreviewHosts;
+use Forest\Previews\Application\PreviewHosts;
 
 it('fills the pattern into one DNS label under the preview domain', function () {
     $host = PreviewHosts::host('pr-{number}-{service}', 12, 'Shop API', 'Acme', 'p1', 'prv.example.com', fn () => true);

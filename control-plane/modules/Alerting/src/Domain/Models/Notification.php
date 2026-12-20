@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Alerting\Domain\Models;
+namespace Forest\Alerting\Domain\Models;
 
-use Falak\Alerting\Contracts\Severity;
+use Forest\Alerting\Contracts\Severity;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;

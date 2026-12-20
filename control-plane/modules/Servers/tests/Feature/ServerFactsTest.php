@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Servers\Application\ServerFacts;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Events\ServerUpdated;
+use Forest\Servers\Application\ServerFacts;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Events\ServerUpdated;
 use Illuminate\Support\Facades\Event;
 
 beforeEach(fn () => Event::fake([ServerUpdated::class]));

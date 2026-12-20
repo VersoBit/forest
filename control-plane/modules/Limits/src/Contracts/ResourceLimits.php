@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Limits\Contracts;
+namespace Forest\Limits\Contracts;
 
 use Illuminate\Validation\Rule;
 
@@ -183,7 +183,7 @@ final readonly class ResourceLimits
     }
 
     /**
-     * One service of the compose.falak.yaml override. Both spellings of each limit are set (mem_limit and
+     * One service of the compose.forest.yaml override. Both spellings of each limit are set (mem_limit and
      * deploy.resources.limits.memory, …): Compose refuses a file where the two differ, and the override replaces
      * whichever one the user's file had.
      *
@@ -220,7 +220,7 @@ final readonly class ResourceLimits
     // ---- Hosts (systemd slices, supervised programs) ------------------------------------------------------------
 
     /**
-     * The slice key of a service: falak-<key>.slice. Dashes nest slices in systemd, so the site's slug has them as
+     * The slice key of a service: forest-<key>.slice. Dashes nest slices in systemd, so the site's slug has them as
      * underscores (slugs have none of their own); worker and daemon keys are their lower-case ids.
      */
     public static function sliceName(string $kind, string $ref): string

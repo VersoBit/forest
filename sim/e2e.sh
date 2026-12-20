@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Falak sim end-to-end checks. Run after `make up`.
+# Forest sim end-to-end checks. Run after `make up`.
 # Steps marked PENDING depend on components still being built (see README.md).
 set -uo pipefail
 cd "$(dirname "$0")"
 
 set -a; . ./sim.env; . ./.data/secrets.env; set +a
-COMPOSE=(docker compose -p falak-sim --env-file sim.env --env-file .data/secrets.env --profile victoriametrics --profile mimir)
+COMPOSE=(docker compose -p forest-sim --env-file sim.env --env-file .data/secrets.env --profile victoriametrics --profile mimir)
 SERVERS=(srv-app-1 srv-app-2 srv-db-1)
-EDGE="https://falak.test:${SIM_EDGE_HTTPS_PORT}"
-RESOLVE=(--resolve "falak.test:${SIM_EDGE_HTTPS_PORT}:127.0.0.1")
+EDGE="https://forest.test:${SIM_EDGE_HTTPS_PORT}"
+RESOLVE=(--resolve "forest.test:${SIM_EDGE_HTTPS_PORT}:127.0.0.1")
 mkdir -p .data
 
 pass=0; fail=0; pending=0
@@ -42,7 +42,7 @@ done
 
 # ---------------------------------------------------------------------------------------
 section "2. control plane through the edge (TLS, internal CA)"
-if "${COMPOSE[@]}" cp edge:/falak/edge-pki/root.crt .data/edge-root.crt >/dev/null 2>&1; then
+if "${COMPOSE[@]}" cp edge:/forest/edge-pki/root.crt .data/edge-root.crt >/dev/null 2>&1; then
   ok "edge root CA exported to sim/.data/edge-root.crt ($(openssl x509 -in .data/edge-root.crt -noout -subject 2>/dev/null))"
 else
   bad "could not export edge root CA"
@@ -50,8 +50,8 @@ fi
 code=$(curl -sS -o .data/up.html -w '%{http_code}' --cacert .data/edge-root.crt "${RESOLVE[@]}" "${EDGE}/up" 2>&1)
 [[ "$code" == 200 ]] && ok "GET ${EDGE}/up -> 200 (certificate verified against edge CA)" || bad "GET ${EDGE}/up -> ${code}"
 for s in "${SERVERS[@]}"; do
-  code=$(dexec "$s" curl -sS -o /dev/null -w '%{http_code}' https://falak.test/up 2>&1)
-  [[ "$code" == 200 ]] && ok "${s}: GET https://falak.test/up -> 200 over the fleet network (system trust)" || bad "${s}: GET https://falak.test/up -> ${code}"
+  code=$(dexec "$s" curl -sS -o /dev/null -w '%{http_code}' https://forest.test/up 2>&1)
+  [[ "$code" == 200 ]] && ok "${s}: GET https://forest.test/up -> 200 over the fleet network (system trust)" || bad "${s}: GET https://forest.test/up -> ${code}"
 done
 
 # ---------------------------------------------------------------------------------------
@@ -62,8 +62,8 @@ else bad "POST /agent/v1/heartbeat without client cert -> ${code} $(head -c 200 
 code=$(curl -sS -o .data/enroll.json -w '%{http_code}' --cacert .data/edge-root.crt "${RESOLVE[@]}" -H 'Content-Type: application/json' -X POST -d '{}' "${EDGE}/agent/v1/enroll" 2>&1)
 if ! grep -q "client certificate required" .data/enroll.json && [[ "$code" != 000 && "$code" != 502 ]]; then ok "POST /agent/v1/enroll without client cert passes the edge (control plane answered ${code})"
 else bad "POST /agent/v1/enroll -> ${code} $(head -c 200 .data/enroll.json)"; fi
-code=$(curl -sS -o /dev/null -w '%{http_code}' --cacert .data/edge-root.crt "${RESOLVE[@]}" -H 'X-Falak-Client-Cert-Fingerprint: deadbeef' -X POST "${EDGE}/agent/v1/heartbeat" 2>&1)
-[[ "$code" == 401 ]] && ok "spoofed X-Falak-Client-Cert-Fingerprint header without cert -> 401" || bad "spoofed fingerprint header -> ${code}"
+code=$(curl -sS -o /dev/null -w '%{http_code}' --cacert .data/edge-root.crt "${RESOLVE[@]}" -H 'X-Forest-Client-Cert-Fingerprint: deadbeef' -X POST "${EDGE}/agent/v1/heartbeat" 2>&1)
+[[ "$code" == 401 ]] && ok "spoofed X-Forest-Client-Cert-Fingerprint header without cert -> 401" || bad "spoofed fingerprint header -> ${code}"
 
 # Fingerprint forwarding with a throwaway CA in a disposable edge (never touches the Fleet CA).
 tmp=$(mktemp -d); cid=""
@@ -75,12 +75,12 @@ printf 'extendedKeyUsage=clientAuth\n' > "$tmp/ext"
 openssl x509 -req -in "$tmp/agent.csr" -CA "$tmp/ca.pem" -CAkey "$tmp/ca.key" -CAcreateserial -days 1 -extfile "$tmp/ext" -out "$tmp/agent.pem" >/dev/null 2>&1
 want=$(openssl x509 -in "$tmp/agent.pem" -outform der | openssl dgst -sha256 -r | cut -d' ' -f1)
 chmod 644 "$tmp"/*
-cid=$(docker run -d --network falak-sim_backend -v "$tmp:/falak/ca:ro" -v "$tmp:/e2e:ro" falak-sim/edge:dev 2>/dev/null)
+cid=$(docker run -d --network forest-sim_backend -v "$tmp:/forest/ca:ro" -v "$tmp:/e2e:ro" forest-sim/edge:dev 2>/dev/null)
 if [[ -n "$cid" ]]; then
   for _ in $(seq 1 20); do docker exec "$cid" test -s /data/caddy/pki/authorities/local/root.crt 2>/dev/null && break; sleep 1; done
   sleep 1
   got=$(docker exec "$cid" curl -sk --cert /e2e/agent.pem --key /e2e/agent.key https://localhost/_edge/whoami | sed -n 's/.*"fingerprint":"\([0-9a-f]*\)".*/\1/p')
-  [[ -n "$got" && "$got" == "$want" ]] && ok "edge forwards X-Falak-Client-Cert-Fingerprint = sha256(DER) lowercase hex (${got:0:16}...)" || bad "fingerprint mismatch: edge=${got:-<none>} expected=${want}"
+  [[ -n "$got" && "$got" == "$want" ]] && ok "edge forwards X-Forest-Client-Cert-Fingerprint = sha256(DER) lowercase hex (${got:0:16}...)" || bad "fingerprint mismatch: edge=${got:-<none>} expected=${want}"
   code=$(docker exec "$cid" curl -sk -o /dev/null -w '%{http_code}' --cert /e2e/agent.pem --key /e2e/agent.key -X POST https://localhost/agent/v1/heartbeat)
   body=$(docker exec "$cid" curl -sk --cert /e2e/agent.pem --key /e2e/agent.key -X POST https://localhost/agent/v1/heartbeat | head -c 120)
   if ! grep -q "client certificate required" <<<"$body"; then ok "valid client cert passes the edge to the control plane (control plane answered ${code}: unknown agent)"
@@ -93,23 +93,23 @@ else
 fi
 cleanup_mtls
 
-if dexec edge test -s /falak/ca/ca.pem 2>/dev/null; then
-  ok "edge trusts the Fleet CA from /falak/ca/ca.pem ($(dexec edge openssl x509 -in /etc/caddy/trust/ca.pem -noout -subject 2>/dev/null | tr -d '\r'))"
-  "${COMPOSE[@]}" cp edge:/falak/ca/ca.pem .data/fleet-ca.pem >/dev/null 2>&1
-  AGENTS="https://agents.falak.test:${SIM_EDGE_HTTPS_PORT}"
-  ARES=(--resolve "agents.falak.test:${SIM_EDGE_HTTPS_PORT}:127.0.0.1")
+if dexec edge test -s /forest/ca/ca.pem 2>/dev/null; then
+  ok "edge trusts the Fleet CA from /forest/ca/ca.pem ($(dexec edge openssl x509 -in /etc/caddy/trust/ca.pem -noout -subject 2>/dev/null | tr -d '\r'))"
+  "${COMPOSE[@]}" cp edge:/forest/ca/ca.pem .data/fleet-ca.pem >/dev/null 2>&1
+  AGENTS="https://agents.forest.test:${SIM_EDGE_HTTPS_PORT}"
+  ARES=(--resolve "agents.forest.test:${SIM_EDGE_HTTPS_PORT}:127.0.0.1")
   code=$(curl -sS -o /dev/null -w '%{http_code}' --cacert .data/fleet-ca.pem "${ARES[@]}" "${AGENTS}/up" 2>&1)
   [[ "$code" == 200 ]] && ok "agent API ${AGENTS} serves a server cert issued by the Fleet CA (agents pin it)" || bad "agent API with Fleet CA trust -> ${code}"
   code=$(curl -sS -o /dev/null -w '%{http_code}' --cacert .data/fleet-ca.pem "${ARES[@]}" -X POST "${AGENTS}/agent/v1/heartbeat" 2>&1)
   [[ "$code" == 401 ]] && ok "agent API heartbeat without client cert -> 401" || bad "agent API heartbeat without client cert -> ${code}"
 else
-  pend "Fleet CA not written to /falak/ca/ca.pem yet: the edge uses a placeholder CA, so every non-enroll agent call fails closed"
+  pend "Fleet CA not written to /forest/ca/ca.pem yet: the edge uses a placeholder CA, so every non-enroll agent call fails closed"
 fi
 
 # ---------------------------------------------------------------------------------------
 section "4. observability stack"
-if FALAK_OTLP_PORT="$FALAK_OTLP_PORT" FALAK_LOKI_PORT="$FALAK_LOKI_PORT" FALAK_TEMPO_PORT="$FALAK_TEMPO_PORT" \
-   FALAK_METRICS_QUERY_PORT="$FALAK_METRICS_QUERY_PORT" SMOKE_TIMEOUT=90 ../observability/smoke-test.sh | sed 's/^/    /'; then
+if FOREST_OTLP_PORT="$FOREST_OTLP_PORT" FOREST_LOKI_PORT="$FOREST_LOKI_PORT" FOREST_TEMPO_PORT="$FOREST_TEMPO_PORT" \
+   FOREST_METRICS_QUERY_PORT="$FOREST_METRICS_QUERY_PORT" SMOKE_TIMEOUT=90 ../observability/smoke-test.sh | sed 's/^/    /'; then
   ok "observability smoke test"
 else
   bad "observability smoke test"
@@ -128,10 +128,10 @@ for s in "${SERVERS[@]}"; do
   else bad "${s}: PID 1 = ${pid1:-?}, state = ${state:-?} ($(dexec "$s" systemctl --failed --no-legend --plain 2>/dev/null | tr '\n' ' '))"; fi
   banner=$(dexec "$s" bash -c 'exec 3<>/dev/tcp/127.0.0.1/22; head -c 7 <&3' 2>/dev/null)
   [[ "$banner" == SSH-2.0 ]] && ok "${s}: sshd answering on :22" || bad "${s}: sshd not answering"
-  if dexec "$s" test -x /usr/local/bin/falak-agent 2>/dev/null; then
-    ok "${s}: falak-agent binary mounted ($(dexec "$s" /usr/local/bin/falak-agent --version 2>/dev/null | head -1))"
+  if dexec "$s" test -x /usr/local/bin/forest-agent 2>/dev/null; then
+    ok "${s}: forest-agent binary mounted ($(dexec "$s" /usr/local/bin/forest-agent --version 2>/dev/null | head -1))"
   else
-    pend "${s}: falak-agent binary not built yet (agent/bin/falak-agent-linux-${SIM_AGENT_ARCH})"
+    pend "${s}: forest-agent binary not built yet (agent/bin/forest-agent-linux-${SIM_AGENT_ARCH})"
   fi
 done
 peer=$(dexec srv-app-1 bash -c 'exec 3<>/dev/tcp/srv-db-1/22; head -c 7 <&3' 2>/dev/null)
@@ -141,17 +141,17 @@ peer=$(dexec srv-app-1 bash -c 'exec 3<>/dev/tcp/srv-db-1/22; head -c 7 <&3' 2>/
 section "6. agent enrollment, heartbeat and telemetry"
 enrolled=0
 for s in "${SERVERS[@]}"; do
-  if [[ "$(dexec "$s" systemctl is-active falak-agent 2>/dev/null | tr -d '\r')" != active ]]; then
-    pend "${s}: falak-agent not enrolled/running (make enroll-all, or make enroll TOKEN=...)"
+  if [[ "$(dexec "$s" systemctl is-active forest-agent 2>/dev/null | tr -d '\r')" != active ]]; then
+    pend "${s}: forest-agent not enrolled/running (make enroll-all, or make enroll TOKEN=...)"
     continue
   fi
   enrolled=$((enrolled+1))
-  ok "${s}: falak-agent enrolled and active"
-  errs=$(dexec "$s" journalctl -u falak-agent --since "-45s" --no-pager -o cat 2>/dev/null | grep -cE '"msg":"(heartbeat|command poll) failed"')
+  ok "${s}: forest-agent enrolled and active"
+  errs=$(dexec "$s" journalctl -u forest-agent --since "-45s" --no-pager -o cat 2>/dev/null | grep -cE '"msg":"(heartbeat|command poll) failed"')
   [[ "$errs" == 0 ]] && ok "${s}: heartbeat + command long-poll over mTLS without errors (last 45s)" || bad "${s}: ${errs} heartbeat/poll errors in the last 45s"
-  n=$(curl -fsS -G "http://127.0.0.1:${FALAK_METRICS_QUERY_PORT}/prometheus/api/v1/query" \
+  n=$(curl -fsS -G "http://127.0.0.1:${FOREST_METRICS_QUERY_PORT}/prometheus/api/v1/query" \
         --data-urlencode "query=count(system_memory_usage_bytes{host_name=\"${s}\"})" 2>/dev/null | sed -n 's/.*"value":\[[^,]*,"\([0-9]*\)"\].*/\1/p')
-  [[ -n "$n" && "$n" -gt 0 ]] && ok "${s}: host metrics from falak-agent queryable in the metrics backend" || bad "${s}: no host metrics from falak-agent"
+  [[ -n "$n" && "$n" -gt 0 ]] && ok "${s}: host metrics from forest-agent queryable in the metrics backend" || bad "${s}: no host metrics from forest-agent"
 done
 
 # ---------------------------------------------------------------------------------------

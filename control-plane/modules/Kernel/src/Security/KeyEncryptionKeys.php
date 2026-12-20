@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Kernel\Security;
+namespace Forest\Kernel\Security;
 
-use Falak\Kernel\Security\Kek\AwsKmsKek;
-use Falak\Kernel\Security\Kek\LocalKek;
-use Falak\Kernel\Security\Kek\VaultTransitKek;
+use Forest\Kernel\Security\Kek\AwsKmsKek;
+use Forest\Kernel\Security\Kek\LocalKek;
+use Forest\Kernel\Security\Kek\VaultTransitKek;
 use Illuminate\Contracts\Config\Repository;
 
 /**
- * Builds the configured KEK (FALAK_KEK_PROVIDER), and finds the KEK that wrapped a given data key: the
+ * Builds the configured KEK (FOREST_KEK_PROVIDER), and finds the KEK that wrapped a given data key: the
  * current one, or after a rotation the previous local file / another KMS or Vault key.
  */
 class KeyEncryptionKeys
@@ -57,7 +57,7 @@ class KeyEncryptionKeys
             LocalKek::PROVIDER => new LocalKek($this->path((string) $this->config->get('kernel.keys.local.path'))),
             AwsKmsKek::PROVIDER => $this->awsKms((string) $this->config->get('kernel.keys.aws_kms.key_id')),
             VaultTransitKek::PROVIDER => $this->vault((string) $this->config->get('kernel.keys.vault.key')),
-            default => throw new KeyUnavailable("Unknown FALAK_KEK_PROVIDER '{$provider}' (local, aws-kms or vault-transit)."),
+            default => throw new KeyUnavailable("Unknown FOREST_KEK_PROVIDER '{$provider}' (local, aws-kms or vault-transit)."),
         };
     }
 
@@ -73,7 +73,7 @@ class KeyEncryptionKeys
             }
         }
 
-        throw new KeyUnavailable("A data key is wrapped by local KEK {$kekId}, which is neither FALAK_KEK_PATH nor FALAK_KEK_PREVIOUS_PATH. Put that KEK back (emergency kit) to read the secrets it protects.");
+        throw new KeyUnavailable("A data key is wrapped by local KEK {$kekId}, which is neither FOREST_KEK_PATH nor FOREST_KEK_PREVIOUS_PATH. Put that KEK back (emergency kit) to read the secrets it protects.");
     }
 
     private function awsKms(string $keyId): AwsKmsKek

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Secrets\Http\Requests;
+namespace Forest\Secrets\Http\Requests;
 
-use Falak\Secrets\Contracts\SecretScope;
-use Falak\Secrets\Domain\Enums\OnChange;
-use Falak\Secrets\Domain\Enums\SecretKind;
+use Forest\Secrets\Contracts\SecretScope;
+use Forest\Secrets\Domain\Enums\OnChange;
+use Forest\Secrets\Domain\Enums\SecretKind;
 use Illuminate\Validation\Rule;
 
 /**

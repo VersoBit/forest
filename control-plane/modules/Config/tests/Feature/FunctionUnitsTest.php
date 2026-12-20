@@ -1,18 +1,18 @@
 <?php
 
-use Falak\Config\Application\Exporter;
-use Falak\Config\Application\Runs\PlanFile;
-use Falak\Config\Domain\Enums\RunStatus;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Edge\Domain\Models\Mount;
-use Falak\Functions\Application\Actions\DeployCode;
-use Falak\Functions\Domain\Models\CloudFunction;
-use Falak\Functions\Domain\Models\FunctionSchedule;
-use Falak\Functions\Domain\Models\FunctionVersion;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Config\Application\Exporter;
+use Forest\Config\Application\Runs\PlanFile;
+use Forest\Config\Domain\Enums\RunStatus;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Edge\Domain\Models\Mount;
+use Forest\Functions\Application\Actions\DeployCode;
+use Forest\Functions\Domain\Models\CloudFunction;
+use Forest\Functions\Domain\Models\FunctionSchedule;
+use Forest\Functions\Domain\Models\FunctionVersion;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Validation\ValidationException;
 
 require_once __DIR__.'/../Support/helpers.php';
@@ -39,7 +39,7 @@ it('deploys a function unit\'s code from the repository at the pushed commit', f
         // Only the code under root: no dot-files, no installer folders, nothing outside it.
         ->and(array_keys($version->files))->toBe(['index.ts', 'lib/db.ts'])
         ->and($version->number)->toBe(1)
-        ->and($version->message)->toBe('falak.yaml @ bbbbbbb')
+        ->and($version->message)->toBe('forest.yaml @ bbbbbbb')
         ->and($apply['payload']['files'])->toBe([['path' => 'index.ts', 'content' => CONFIG_FN_V1], ['path' => 'lib/db.ts', 'content' => "export const db = 'postgres'\n"]])
         ->and($apply['payload']['scaling']['min_instances'])->toBe(1)
         ->and(Deployment::query()->where('site_id', $site->id)->sole()->commit)->toBe($version->hash)
@@ -51,7 +51,7 @@ it('deploys a function unit\'s code from the repository at the pushed commit', f
 
     // The editor no longer replaces code the file manages.
     expect(fn () => app(DeployCode::class)(app(SiteDirectory::class)->find($site->id), $function, ['index.ts' => 'x'], null, $version->id, $world->deploy->user->id, 'Ada'))
-        ->toThrow(ValidationException::class, 'Managed by falak.yaml');
+        ->toThrow(ValidationException::class, 'Managed by forest.yaml');
 
     // A push changing the code: a new version at that commit, deployed alone.
     $world->deploy->sourceControl->files['fn/index.ts'] = str_replace('v1', 'v2', CONFIG_FN_V1);
@@ -60,7 +60,7 @@ it('deploys a function unit\'s code from the repository at the pushed commit', f
     $v2 = $function->head();
 
     expect($v2->number)->toBe(2)
-        ->and($v2->message)->toBe('falak.yaml @ ccccccc')
+        ->and($v2->message)->toBe('forest.yaml @ ccccccc')
         ->and(Deployment::query()->where('site_id', $site->id)->latest('id')->first()->commit)->toBe($v2->hash)
         ->and(Deployment::query()->where('site_id', $world->deploy->site->id)->where('commit', config_sha('c'))->exists())->toBeFalse();
 

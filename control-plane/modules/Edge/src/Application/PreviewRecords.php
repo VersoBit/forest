@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Edge\Application;
+namespace Forest\Edge\Application;
 
-use Falak\Edge\Domain\Models\DnsCredential;
-use Falak\Edge\Domain\Models\PreviewRecord;
-use Falak\Edge\Infrastructure\Cloudflare\CloudflareApi;
-use Falak\Edge\Infrastructure\Cloudflare\CloudflareError;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Edge\Domain\Models\DnsCredential;
+use Forest\Edge\Domain\Models\PreviewRecord;
+use Forest\Edge\Infrastructure\Cloudflare\CloudflareApi;
+use Forest\Edge\Infrastructure\Cloudflare\CloudflareError;
+use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 

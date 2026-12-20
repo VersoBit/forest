@@ -1,13 +1,13 @@
-import { Button } from '@/components/falak/button';
-import { Callout } from '@/components/falak/callout';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { IntegrationIcon } from '@/components/falak/integration-icon';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { SecretInput } from '@/components/falak/secret-input';
-import { Section } from '@/components/falak/section';
-import { StatusBadge } from '@/components/falak/status';
-import { Switch } from '@/components/falak/switch';
+import { Button } from '@/components/forest/button';
+import { Callout } from '@/components/forest/callout';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { IntegrationIcon } from '@/components/forest/integration-icon';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { SecretInput } from '@/components/forest/secret-input';
+import { Section } from '@/components/forest/section';
+import { StatusBadge } from '@/components/forest/status';
+import { Switch } from '@/components/forest/switch';
 import SettingsLayout from '@/layouts/settings/layout';
 import { router, useForm, usePage } from '@inertiajs/react';
 import { ExternalLink, LayoutDashboard, RefreshCw } from 'lucide-react';
@@ -104,7 +104,7 @@ export default function Settings({ settings, defaults, backends, can }: Props) {
     return (
         <SettingsLayout
             title="Observability"
-            description="Where server agents ship OTLP traces, logs and metrics for this organization, and the backends Falak queries for charts and log search."
+            description="Where server agents ship OTLP traces, logs and metrics for this organization, and the backends Forest queries for charts and log search."
         >
             <form onSubmit={submit}>
                 <Section
@@ -211,7 +211,7 @@ export default function Settings({ settings, defaults, backends, can }: Props) {
                 </Section>
             </form>
 
-            <Section title="Backends" description="Installation-wide, configured with FALAK_* environment variables on the control plane.">
+            <Section title="Backends" description="Installation-wide, configured with FOREST_* environment variables on the control plane.">
                 <ul className="divide-border -my-2 divide-y">
                     <BackendRow
                         icon={backends.metrics.backend.toLowerCase().includes('victoria') ? 'victoriametrics' : 'prometheus'}
@@ -233,7 +233,7 @@ export default function Settings({ settings, defaults, backends, can }: Props) {
                             Provisioned <RelativeTime value={backends.grafana.provisioned_at} /> into this organization's Grafana folder.
                         </>
                     ) : (
-                        'Falak creates a folder and dashboards for this organization in Grafana.'
+                        'Forest creates a folder and dashboards for this organization in Grafana.'
                     )
                 }
                 aside={
@@ -244,7 +244,7 @@ export default function Settings({ settings, defaults, backends, can }: Props) {
                             loading={provisioning}
                             onClick={provision}
                             disabled={!backends.grafana.configured}
-                            title={backends.grafana.configured ? undefined : 'Set FALAK_GRAFANA_URL and FALAK_GRAFANA_TOKEN first'}
+                            title={backends.grafana.configured ? undefined : 'Set FOREST_GRAFANA_URL and FOREST_GRAFANA_TOKEN first'}
                         >
                             {backends.grafana.provisioned_at ? 'Re-provision' : 'Provision'}
                         </Button>
@@ -261,7 +261,7 @@ export default function Settings({ settings, defaults, backends, can }: Props) {
                         <LayoutDashboard className="text-fg-faint size-4" aria-hidden />
                         {backends.grafana.configured
                             ? 'No dashboards yet — provision them to get server, site and database dashboards.'
-                            : 'Grafana is not configured on this installation. Charts inside Falak still work with a metrics backend.'}
+                            : 'Grafana is not configured on this installation. Charts inside Forest still work with a metrics backend.'}
                     </p>
                 ) : (
                     <ul className="grid gap-1.5 sm:grid-cols-2">

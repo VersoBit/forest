@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/sqlnorm"
+	"github.com/VersoBit/forest/agent/internal/sqlnorm"
 )
 
 // readSlowLog reads the MySQL/MariaDB slow log from the cursor: complete entries only (an entry still being written is

@@ -1,4 +1,4 @@
-import { ManagedBadge } from '@/components/falak';
+import { ManagedBadge } from '@/components/forest';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -272,7 +272,7 @@ export function DatabasesCard({ instance, databases, storageProviders, canManage
                             </Select>
                             <InputError message={backup.errors.storage_provider_id} />
                         </div>
-                        <p className="text-muted-foreground text-xs">Compressed (zstd) and encrypted with a key of its own, held by Falak.</p>
+                        <p className="text-muted-foreground text-xs">Compressed (zstd) and encrypted with a key of its own, held by Forest.</p>
                         <InputError message={(backup.errors as Record<string, string | undefined>).database} />
                         <DialogFooter>
                             <Button type="button" variant="ghost" onClick={() => setBackingUp(null)}>

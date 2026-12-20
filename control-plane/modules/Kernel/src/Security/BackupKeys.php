@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Kernel\Security;
+namespace Forest\Kernel\Security;
 
 use InvalidArgumentException;
 
@@ -13,7 +13,7 @@ use InvalidArgumentException;
  *    command payload (sealed at rest, masked by the agent, forgotten once the command settled).
  *  - customer: the schedule holds an age X25519 recipient; the agent generates the key and stores it in the file's
  *    header, encrypted to that recipient. The control plane never has it: a restore needs the customer's identity
- *    (AGE-SECRET-KEY-1…), given for that one command, or works offline with falak-restore.
+ *    (AGE-SECRET-KEY-1…), given for that one command, or works offline with forest-restore.
  */
 final class BackupKeys
 {
@@ -131,10 +131,10 @@ final class BackupKeys
     }
 
     /**
-     * An exported key file for falak-restore --key-file: a comment naming the backup, then the key in hex.
+     * An exported key file for forest-restore --key-file: a comment naming the backup, then the key in hex.
      */
     public static function keyFile(string $backupId, #[\SensitiveParameter] string $key): string
     {
-        return "# Falak backup key for {$backupId} (falak-restore --key-file). Keep it secret.\n".bin2hex($key)."\n";
+        return "# Forest backup key for {$backupId} (forest-restore --key-file). Keep it secret.\n".bin2hex($key)."\n";
     }
 }

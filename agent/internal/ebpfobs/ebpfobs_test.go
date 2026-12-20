@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/metrics"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/metrics"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 )
@@ -103,7 +103,7 @@ func testCollector(t *testing.T, src *fakeSource, opts Options) (*Collector, *si
 	out := &sink{}
 	opts.Out = out
 	if opts.EtcDir == "" {
-		opts.EtcDir = "/etc/falak"
+		opts.EtcDir = "/etc/forest"
 		opts.FS = hostfs.FS{Root: t.TempDir()}
 	}
 	c := New(opts)
@@ -229,20 +229,20 @@ func TestMapLayoutsMatchTheObject(t *testing.T) {
 func TestAttribution(t *testing.T) {
 	root := t.TempDir()
 	fs := hostfs.FS{Root: root}
-	for _, d := range []string{"/sys/fs/cgroup/system.slice/docker-abc.scope", "/sys/fs/cgroup/falak.slice/falak-site_blog.slice"} {
+	for _, d := range []string{"/sys/fs/cgroup/system.slice/docker-abc.scope", "/sys/fs/cgroup/forest.slice/forest-site_blog.slice"} {
 		if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
 	ino := func(d string) uint64 { return cgroupID(fs, d) }
 	ct := ino("/sys/fs/cgroup/system.slice/docker-abc.scope")
-	slice := ino("/sys/fs/cgroup/falak.slice/falak-site_blog.slice")
+	slice := ino("/sys/fs/cgroup/forest.slice/forest-site_blog.slice")
 	if ct == 0 || slice == 0 || ct == slice {
 		t.Fatalf("inodes %d %d", ct, slice)
 	}
 	a := attribution(fs, metrics.NetSnapshot{
 		Containers: []metrics.NetContainer{{ID: "abc", Name: "shop-web", Site: "shop", Service: "web", CgroupDir: "/sys/fs/cgroup/system.slice/docker-abc.scope"}},
-		Slices:     map[string]string{"/sys/fs/cgroup/falak.slice/falak-site_blog.slice": "blog"},
+		Slices:     map[string]string{"/sys/fs/cgroup/forest.slice/forest-site_blog.slice": "blog"},
 		Native:     map[int]string{4242: "api"},
 		UIDs:       map[int]string{1005: "wiki"},
 	})
@@ -288,20 +288,20 @@ func TestTCPCountersDeltasAndResets(t *testing.T) {
 	if got := c.DrainConnects(); got != nil {
 		t.Fatalf("drained twice: %v", got)
 	}
-	retr := `falak.net.tcp.retransmits{svc=falak-host,falak.net.direction=outbound,falak.net.peer=db:01kdb,falak.workload.kind=host,falak.workload.name=host}`
+	retr := `forest.net.tcp.retransmits{svc=forest-host,forest.net.direction=outbound,forest.net.peer=db:01kdb,forest.workload.kind=host,forest.workload.name=host}`
 	// A new series is shipped at 0 first (rate() takes a counter's first sample as its baseline), its count next pass.
 	if v, ok := p[retr]; !ok || v != 0 || src.sweeps != 1 {
 		t.Fatalf("first pass: retransmits %v (present %v), sweeps %d", v, ok, src.sweeps)
 	}
-	rtt := p[`falak.net.tcp.peer.rtt{svc=falak-host,falak.net.direction=outbound,falak.net.peer=db:01kdb,falak.workload.kind=host,falak.workload.name=host}`]
+	rtt := p[`forest.net.tcp.peer.rtt{svc=forest-host,forest.net.direction=outbound,forest.net.peer=db:01kdb,forest.workload.kind=host,forest.workload.name=host}`]
 	p = pass(c, out, now, 15*time.Second)
 	if p[retr] != 3 {
 		t.Fatalf("retransmits = %v\n%v", p[retr], keys(p))
 	}
-	if v := p[`falak.net.tcp.connects{svc=falak-host,falak.net.outcome=failed,falak.net.peer=db:01kdb,falak.workload.kind=host,falak.workload.name=host}`]; v != 1 {
+	if v := p[`forest.net.tcp.connects{svc=forest-host,forest.net.outcome=failed,forest.net.peer=db:01kdb,forest.workload.kind=host,forest.workload.name=host}`]; v != 1 {
 		t.Errorf("failed connects = %v", v)
 	}
-	if v := p[`falak.net.tcp.resets{svc=falak-host,falak.net.direction=inbound,falak.net.peer=external,falak.net.reset.direction=sent,falak.workload.kind=host,falak.workload.name=host}`]; v != 2 {
+	if v := p[`forest.net.tcp.resets{svc=forest-host,forest.net.direction=inbound,forest.net.peer=external,forest.net.reset.direction=sent,forest.workload.kind=host,forest.workload.name=host}`]; v != 2 {
 		t.Errorf("resets sent to an inbound external peer = %v", v)
 	}
 	if rtt != 0.002 {
@@ -314,7 +314,7 @@ func TestTCPCountersDeltasAndResets(t *testing.T) {
 	if p[retr] != 5 {
 		t.Errorf("retransmits after +2 = %v", p[retr])
 	}
-	if _, ok := p[`falak.net.tcp.peer.rtt{svc=falak-host,falak.net.direction=outbound,falak.net.peer=db:01kdb,falak.workload.kind=host,falak.workload.name=host}`]; ok {
+	if _, ok := p[`forest.net.tcp.peer.rtt{svc=forest-host,forest.net.direction=outbound,forest.net.peer=db:01kdb,forest.workload.kind=host,forest.workload.name=host}`]; ok {
 		t.Error("an RTT gauge without new samples")
 	}
 	// The kernel entry was evicted and recreated (its counter went down): its whole value is new.
@@ -345,11 +345,11 @@ func TestPeersFoldedToTopN(t *testing.T) {
 	p := pass(c, out, now, 15*time.Second)
 	labels, other := 0, 0.0
 	for k, v := range p {
-		if !strings.HasPrefix(k, "falak.net.tcp.retransmits{") {
+		if !strings.HasPrefix(k, "forest.net.tcp.retransmits{") {
 			continue
 		}
 		labels++
-		if strings.Contains(k, "falak.net.peer=other") {
+		if strings.Contains(k, "forest.net.peer=other") {
 			other = v
 		}
 	}
@@ -372,19 +372,19 @@ func TestDNSNamesFailuresAndTimeouts(t *testing.T) {
 	c, out, now := testCollector(t, src, Options{})
 	pass(c, out, now, 15*time.Second)
 	p := pass(c, out, now, 15*time.Second)
-	host := "svc=falak-host,"
+	host := "svc=forest-host,"
 	want := map[string]float64{
-		`falak.net.dns.queries{` + host + `falak.workload.kind=host,falak.workload.name=host}`:                                    100 + 50*12 - 66,
-		`falak.net.dns.failures{` + host + `falak.net.dns.error=servfail,falak.workload.kind=host,falak.workload.name=host}`:      4,
-		`falak.net.dns.failures{` + host + `falak.net.dns.error=nxdomain,falak.workload.kind=host,falak.workload.name=host}`:      2,
-		`falak.net.dns.failures{` + host + `falak.net.dns.error=timeout,falak.workload.kind=host,falak.workload.name=host}`:       1,
-		`falak.net.dns.name.queries{` + host + `falak.net.dns.name=stripe.com,falak.workload.kind=host,falak.workload.name=host}`: 100,
-		`falak.net.dns.name.queries{` + host + `falak.net.dns.name=n00.com,falak.workload.kind=host,falak.workload.name=host}`:    50,
-		`falak.net.dns.name.queries{` + host + `falak.net.dns.name=other,falak.workload.kind=host,falak.workload.name=host}`:      41 + 40 + 39,
-		`falak.net.dns.duration_count{` + host + `falak.workload.kind=host,falak.workload.name=host}`:                             4,
-		`falak.net.dns.duration_bucket[9]{` + host + `falak.workload.kind=host,falak.workload.name=host}`:                         3,
-		`falak.net.dns.duration_bucket[23]{` + host + `falak.workload.kind=host,falak.workload.name=host}`:                        1,
-		`falak.net.dns.duration_sum{` + host + `falak.workload.kind=host,falak.workload.name=host}`:                               0.005,
+		`forest.net.dns.queries{` + host + `forest.workload.kind=host,forest.workload.name=host}`:                                     100 + 50*12 - 66,
+		`forest.net.dns.failures{` + host + `forest.net.dns.error=servfail,forest.workload.kind=host,forest.workload.name=host}`:      4,
+		`forest.net.dns.failures{` + host + `forest.net.dns.error=nxdomain,forest.workload.kind=host,forest.workload.name=host}`:      2,
+		`forest.net.dns.failures{` + host + `forest.net.dns.error=timeout,forest.workload.kind=host,forest.workload.name=host}`:       1,
+		`forest.net.dns.name.queries{` + host + `forest.net.dns.name=stripe.com,forest.workload.kind=host,forest.workload.name=host}`: 100,
+		`forest.net.dns.name.queries{` + host + `forest.net.dns.name=n00.com,forest.workload.kind=host,forest.workload.name=host}`:    50,
+		`forest.net.dns.name.queries{` + host + `forest.net.dns.name=other,forest.workload.kind=host,forest.workload.name=host}`:      41 + 40 + 39,
+		`forest.net.dns.duration_count{` + host + `forest.workload.kind=host,forest.workload.name=host}`:                              4,
+		`forest.net.dns.duration_bucket[9]{` + host + `forest.workload.kind=host,forest.workload.name=host}`:                          3,
+		`forest.net.dns.duration_bucket[23]{` + host + `forest.workload.kind=host,forest.workload.name=host}`:                         1,
+		`forest.net.dns.duration_sum{` + host + `forest.workload.kind=host,forest.workload.name=host}`:                                0.005,
 	}
 	for k, v := range want {
 		if p[k] != v {
@@ -393,7 +393,7 @@ func TestDNSNamesFailuresAndTimeouts(t *testing.T) {
 	}
 	names := 0
 	for k := range p {
-		if strings.HasPrefix(k, "falak.net.dns.name.queries{") {
+		if strings.HasPrefix(k, "forest.net.dns.name.queries{") {
 			names++
 		}
 	}
@@ -469,11 +469,11 @@ func TestBudgetShedsRunqThenDetaches(t *testing.T) {
 	if s := c.apply(Config{Enabled: true}); opened != 0 || s.State != StateOverBudget {
 		t.Fatalf("re-sent setting reopened it: opened %d, %+v", opened, s)
 	}
-	b, _ := c.opts.FS.ReadFile("/etc/falak/ebpf.json")
+	b, _ := c.opts.FS.ReadFile("/etc/forest/ebpf.json")
 	if !strings.Contains(string(b), `"auto_disabled":"`) {
 		t.Errorf("not persisted: %s", b)
 	}
-	restarted := New(Options{FS: c.opts.FS, EtcDir: "/etc/falak"})
+	restarted := New(Options{FS: c.opts.FS, EtcDir: "/etc/forest"})
 	restarted.check = func() (bool, string) { return true, "" }
 	restarted.open = c.open
 	restarted.Tick()
@@ -483,7 +483,7 @@ func TestBudgetShedsRunqThenDetaches(t *testing.T) {
 	if s := c.apply(Config{Enabled: true, Reenable: true}); opened != 1 || s.State != StateRunning {
 		t.Errorf("re-enable: opened %d, %+v", opened, s)
 	}
-	if b, _ := c.opts.FS.ReadFile("/etc/falak/ebpf.json"); strings.Contains(string(b), "auto_disabled") {
+	if b, _ := c.opts.FS.ReadFile("/etc/forest/ebpf.json"); strings.Contains(string(b), "auto_disabled") {
 		t.Errorf("re-enable kept the stop: %s", b)
 	}
 }
@@ -570,13 +570,13 @@ func TestStickyAutoDisabledClearedOnUpgrade(t *testing.T) {
 	// upgrades: a persisted record with version < 2 has its auto_disabled cleared on load.
 	fs := hostfs.FS{Root: t.TempDir()}
 	old, _ := json.Marshal(persisted{Enabled: true, AutoDisabled: "9.84 % of CPU in one pass (budget 1 %)"})
-	if err := fs.MkdirAll("/etc/falak", 0o755); err != nil {
+	if err := fs.MkdirAll("/etc/forest", 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fs.WriteFile("/etc/falak/ebpf.json", append(old, '\n'), 0o600); err != nil {
+	if _, err := fs.WriteFile("/etc/forest/ebpf.json", append(old, '\n'), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	c := New(Options{FS: fs, EtcDir: "/etc/falak"})
+	c := New(Options{FS: fs, EtcDir: "/etc/forest"})
 	if c.autoDisabled != "" {
 		t.Errorf("old auto_disabled not cleared on upgrade: %q", c.autoDisabled)
 	}
@@ -594,7 +594,7 @@ func TestUnderBudgetKeepsRunning(t *testing.T) {
 	for i := 0; i < 25; i++ {
 		src.runtime[groupRunq] += 30 * time.Millisecond // 0.1 %
 		p := pass(c, out, now, 15*time.Second)
-		if i == 24 && p[`falak.ebpf.active{svc=falak-host,falak.ebpf.component=runq}`] != 1 {
+		if i == 24 && p[`forest.ebpf.active{svc=forest-host,forest.ebpf.component=runq}`] != 1 {
 			t.Errorf("runq not reported active")
 		}
 	}
@@ -605,7 +605,7 @@ func TestUnderBudgetKeepsRunning(t *testing.T) {
 
 func TestStatesAndConfigure(t *testing.T) {
 	fs := hostfs.FS{Root: t.TempDir()}
-	c := New(Options{FS: fs, EtcDir: "/etc/falak"})
+	c := New(Options{FS: fs, EtcDir: "/etc/forest"})
 	c.check = func() (bool, string) { return false, "kernel 5.4.0 is older than 5.8" }
 	opened := 0
 	c.open = func(hostfs.FS) (source, []string, error) { opened++; return nil, nil, errors.New("verifier said no") }
@@ -619,13 +619,13 @@ func TestStatesAndConfigure(t *testing.T) {
 	if s := res.(Status); s.State != StateUnsupported || s.Detail != "kernel 5.4.0 is older than 5.8" || !s.Enabled || opened != 0 {
 		t.Errorf("unsupported: %+v, opened %d", s, opened)
 	}
-	b, _ := fs.ReadFile("/etc/falak/ebpf.json")
+	b, _ := fs.ReadFile("/etc/forest/ebpf.json")
 	var cfg Config
 	if json.Unmarshal(b, &cfg) != nil || !cfg.Enabled {
 		t.Errorf("persisted %q", b)
 	}
 	// A restarted agent keeps the setting.
-	if again := New(Options{FS: fs, EtcDir: "/etc/falak"}); !again.enabled {
+	if again := New(Options{FS: fs, EtcDir: "/etc/forest"}); !again.enabled {
 		t.Error("setting not loaded")
 	}
 
@@ -725,11 +725,11 @@ func TestSeriesExpire(t *testing.T) {
 	c, out, now := testCollector(t, src, Options{})
 	pass(c, out, now, 15*time.Second)
 	p := pass(c, out, now, 9*time.Minute)
-	if len(filter(p, "falak.net.tcp.retransmits")) != 1 {
+	if len(filter(p, "forest.net.tcp.retransmits")) != 1 {
 		t.Fatal("series dropped too early")
 	}
 	p = pass(c, out, now, 2*time.Minute)
-	if len(filter(p, "falak.net.tcp.retransmits")) != 0 {
+	if len(filter(p, "forest.net.tcp.retransmits")) != 0 {
 		t.Error("an idle peer series is kept")
 	}
 }

@@ -12,15 +12,15 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // RailpackFrontend is the BuildKit frontend image that builds a railpack-plan.json.
 const RailpackFrontend = "ghcr.io/railwayapp/railpack-frontend"
 
-// BuildxBuilderName is the docker-container buildx builder falak-builder creates (the default `docker`
+// BuildxBuilderName is the docker-container buildx builder forest-builder creates (the default `docker`
 // driver cannot export a local build cache).
-const BuildxBuilderName = "falak"
+const BuildxBuilderName = "forest"
 
 // dockerBuild is the resolved input for one image build.
 type dockerBuild struct {
@@ -222,7 +222,7 @@ func (b *Builder) buildDocker(ctx context.Context, j *job) (*ImageResult, error)
 		if err != nil {
 			return nil, err
 		}
-		// The BuildKit container runs outside falak-builder's own cgroup: its limits are driver options, fixed at
+		// The BuildKit container runs outside forest-builder's own cgroup: its limits are driver options, fixed at
 		// creation. The options it was created with are kept beside the cache; a builder with others is recreated
 		// (keeping its state volume, the build cache).
 		stamp, want := filepath.Join(b.CacheDir, "buildx-driver-opts"), strings.Join(opts, "\n")
@@ -283,37 +283,37 @@ func (b *Builder) buildDocker(ctx context.Context, j *job) (*ImageResult, error)
 }
 
 // buildxDriverOpts are the BuildKit container's limits (docker-container driver options, buildx 0.12+) from
-// FALAK_BUILD_MEMORY_MB (no swap on top), FALAK_BUILD_CPUS (a CFS quota) and FALAK_BUILD_CGROUP_PARENT, and its
-// network from FALAK_BUILD_NETWORK. None set = none: the builder is created exactly as before.
+// FOREST_BUILD_MEMORY_MB (no swap on top), FOREST_BUILD_CPUS (a CFS quota) and FOREST_BUILD_CGROUP_PARENT, and its
+// network from FOREST_BUILD_NETWORK. None set = none: the builder is created exactly as before.
 //
 // The BuildKit container resolves names on its own Docker network, never through the host's /etc/hosts, and it is
-// what pushes to the registry. FALAK_BUILD_NETWORK=host gives it the host's network and /etc/hosts, so a registry the
+// what pushes to the registry. FOREST_BUILD_NETWORK=host gives it the host's network and /etc/hosts, so a registry the
 // host reaches under a private address (split DNS, a private network) is reached the same way by the push.
 func buildxDriverOpts() ([]string, error) {
 	var opts []string
-	if v := os.Getenv("FALAK_BUILD_MEMORY_MB"); v != "" {
+	if v := os.Getenv("FOREST_BUILD_MEMORY_MB"); v != "" {
 		mb, err := strconv.Atoi(v)
 		if err != nil || mb < 64 {
-			return nil, fmt.Errorf("FALAK_BUILD_MEMORY_MB %q: a whole number of MB, at least 64", v)
+			return nil, fmt.Errorf("FOREST_BUILD_MEMORY_MB %q: a whole number of MB, at least 64", v)
 		}
 		opts = append(opts, fmt.Sprintf("memory=%dm", mb), fmt.Sprintf("memory-swap=%dm", mb))
 	}
-	if v := os.Getenv("FALAK_BUILD_CPUS"); v != "" {
+	if v := os.Getenv("FOREST_BUILD_CPUS"); v != "" {
 		cpus, err := strconv.ParseFloat(v, 64)
 		if err != nil || !(cpus >= 0.01 && cpus <= 1024) { // also NaN; +Inf is above the bound
-			return nil, fmt.Errorf("FALAK_BUILD_CPUS %q: a number of CPUs", v)
+			return nil, fmt.Errorf("FOREST_BUILD_CPUS %q: a number of CPUs", v)
 		}
 		opts = append(opts, "cpu-period=100000", "cpu-quota="+strconv.Itoa(int(math.Round(cpus*100000))))
 	}
-	if v := os.Getenv("FALAK_BUILD_CGROUP_PARENT"); v != "" {
+	if v := os.Getenv("FOREST_BUILD_CGROUP_PARENT"); v != "" {
 		if strings.ContainsAny(v, ", \t\n=\"") {
-			return nil, fmt.Errorf("FALAK_BUILD_CGROUP_PARENT %q: not a cgroup or slice name", v)
+			return nil, fmt.Errorf("FOREST_BUILD_CGROUP_PARENT %q: not a cgroup or slice name", v)
 		}
 		opts = append(opts, "cgroup-parent="+v)
 	}
-	if v := os.Getenv("FALAK_BUILD_NETWORK"); v != "" {
+	if v := os.Getenv("FOREST_BUILD_NETWORK"); v != "" {
 		if !dockerNetworkName(v) {
-			return nil, fmt.Errorf("FALAK_BUILD_NETWORK %q: host, bridge or a Docker network name", v)
+			return nil, fmt.Errorf("FOREST_BUILD_NETWORK %q: host, bridge or a Docker network name", v)
 		}
 		opts = append(opts, "network="+v)
 	}

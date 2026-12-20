@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\SourceControl\Contracts;
+namespace Forest\SourceControl\Contracts;
 
-use Falak\SourceControl\Contracts\Data\BranchData;
-use Falak\SourceControl\Contracts\Data\CheckoutCredentials;
-use Falak\SourceControl\Contracts\Data\CommitData;
-use Falak\SourceControl\Contracts\Data\ConnectionData;
-use Falak\SourceControl\Contracts\Data\DeployKeyData;
-use Falak\SourceControl\Contracts\Data\RepositoryData;
-use Falak\SourceControl\Contracts\Data\WebhookData;
-use Falak\SourceControl\Contracts\Exceptions\ConnectionNotFound;
-use Falak\SourceControl\Contracts\Exceptions\SourceControlException;
+use Forest\SourceControl\Contracts\Data\BranchData;
+use Forest\SourceControl\Contracts\Data\CheckoutCredentials;
+use Forest\SourceControl\Contracts\Data\CommitData;
+use Forest\SourceControl\Contracts\Data\ConnectionData;
+use Forest\SourceControl\Contracts\Data\DeployKeyData;
+use Forest\SourceControl\Contracts\Data\RepositoryData;
+use Forest\SourceControl\Contracts\Data\WebhookData;
+use Forest\SourceControl\Contracts\Exceptions\ConnectionNotFound;
+use Forest\SourceControl\Contracts\Exceptions\SourceControlException;
 
 /**
  * Git provider access for other modules (Sites, Builds, Deployments).
@@ -73,7 +73,7 @@ interface SourceControlGateway
     public function pinWebhook(string $connectionId, string $repository, bool $pinned = true): WebhookData;
 
     /**
-     * Post Falak's comment on a pull request, or edit it when $commentId is given (posted anew when it was deleted).
+     * Post Forest's comment on a pull request, or edit it when $commentId is given (posted anew when it was deleted).
      * Throws {@see Exceptions\NoApi} for git servers without an API.
      *
      * @return string the comment's id
@@ -89,8 +89,8 @@ interface SourceControlGateway
     public function setCommitStatus(string $connectionId, string $repository, string $sha, string $state, string $context, string $description, ?string $url = null): void;
 
     /**
-     * Falak users of the organization who connected the provider account with the immutable id $accountId (OAuth and
-     * token connections record the account they authenticate as): how a pull request commenter maps to Falak members.
+     * Forest users of the organization who connected the provider account with the immutable id $accountId (OAuth and
+     * token connections record the account they authenticate as): how a pull request commenter maps to Forest members.
      * Never matched by login or nickname (renamed and reused). App installations prove nothing about a person.
      *
      * @return list<string> user ids

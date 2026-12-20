@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Builds\Application;
+namespace Forest\Builds\Application;
 
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
 use RuntimeException;
 
 /**
@@ -19,7 +19,7 @@ final class Registry
     /** Lifetime (seconds) of the bearer tokens the token server issues; clients fetch a new one with their credential. */
     public const TOKEN_TTL = 300;
 
-    private const SCOPED_USER = 'falak-scoped';
+    private const SCOPED_USER = 'forest-scoped';
 
     public function __construct(private readonly SiteDirectory $sites) {}
 
@@ -31,7 +31,7 @@ final class Registry
     /** The repository name of a site (no host): <namespace>/<slug>; compose services push to <name>/<service>. */
     public function name(string $siteSlug): string
     {
-        $namespace = trim((string) config('builds.registry.namespace', 'falak'), '/');
+        $namespace = trim((string) config('builds.registry.namespace', 'forest'), '/');
 
         return ($namespace !== '' ? $namespace.'/' : '').$siteSlug;
     }
@@ -47,7 +47,7 @@ final class Registry
     }
 
     /**
-     * The operator credential (falak-ctl, the prune job). Never handed to agents or builders.
+     * The operator credential (forest-ctl, the prune job). Never handed to agents or builders.
      *
      * @return ?array{server: string, username: string, password: string}
      */
@@ -184,15 +184,15 @@ final class Registry
         $key = openssl_pkey_get_private((string) @file_get_contents($path));
 
         if ($key === false) {
-            throw new RuntimeException("The registry token key {$path} is missing or unreadable (falak-ctl up creates it).");
+            throw new RuntimeException("The registry token key {$path} is missing or unreadable (forest-ctl up creates it).");
         }
 
         $der = (string) base64_decode((string) preg_replace('/-----[^-]+-----|\s+/', '', (string) openssl_pkey_get_details($key)['key']));
         $now = now()->getTimestamp();
         $input = self::b64((string) json_encode(['typ' => 'JWT', 'alg' => 'RS256', 'kid' => self::keyId($der)])).'.'.self::b64((string) json_encode([
-            'iss' => (string) config('builds.registry.token.issuer', 'falak'),
+            'iss' => (string) config('builds.registry.token.issuer', 'forest'),
             'sub' => $subject,
-            'aud' => (string) config('builds.registry.token.service', 'falak-registry'),
+            'aud' => (string) config('builds.registry.token.service', 'forest-registry'),
             'exp' => $now + $ttl,
             'nbf' => $now - 30,
             'iat' => $now,
@@ -225,7 +225,7 @@ final class Registry
 
     private function mac(string $body): string
     {
-        return self::b64(hash_hmac('sha256', 'falak-registry-credential:'.$body, (string) config('app.key'), true));
+        return self::b64(hash_hmac('sha256', 'forest-registry-credential:'.$body, (string) config('app.key'), true));
     }
 
     private static function b64(string $bytes): string

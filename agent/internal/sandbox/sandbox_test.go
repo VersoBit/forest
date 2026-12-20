@@ -22,10 +22,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 const sid = "01j9z8y7x6w5v4t3s2r1q0p9na"
@@ -190,15 +190,15 @@ func createPayload(network string) CreatePayload {
 }
 
 func TestSpec(t *testing.T) {
-	s := buildSpec(specInput{Rootfs: "/var/lib/falak/sandboxes/images/x/rootfs", Env: []string{"PATH=/a", "A=1", "PATH=/b"},
-		Netns: "/var/run/netns/falak-sbx-x", Resolv: "/s/resolv.conf", Hosts: "/s/hosts", CPUs: 1.5, MemoryMB: 512, Pids: 256, Cgroup: "/falak-sbx/falak-sbx-x"})
-	if s.Root.Readonly || s.Root.Path != "/var/lib/falak/sandboxes/images/x/rootfs" || s.Process.Terminal || s.Process.Cwd != "/root" || s.Hostname != "falak-sbx" {
+	s := buildSpec(specInput{Rootfs: "/var/lib/forest/sandboxes/images/x/rootfs", Env: []string{"PATH=/a", "A=1", "PATH=/b"},
+		Netns: "/var/run/netns/forest-sbx-x", Resolv: "/s/resolv.conf", Hosts: "/s/hosts", CPUs: 1.5, MemoryMB: 512, Pids: 256, Cgroup: "/forest-sbx/forest-sbx-x"})
+	if s.Root.Readonly || s.Root.Path != "/var/lib/forest/sandboxes/images/x/rootfs" || s.Process.Terminal || s.Process.Cwd != "/root" || s.Hostname != "forest-sbx" {
 		t.Fatalf("%+v", s)
 	}
 	if r := s.Linux.Resources; r.CPU.Quota != 150000 || r.CPU.Period != 100000 || r.Memory.Limit != 512<<20 || r.Memory.Swap != 512<<20 || r.Pids.Limit != 256 {
 		t.Fatalf("resources %+v", r)
 	}
-	if s.Linux.CgroupsPath != "/falak-sbx/falak-sbx-x" {
+	if s.Linux.CgroupsPath != "/forest-sbx/forest-sbx-x" {
 		t.Fatal(s.Linux.CgroupsPath)
 	}
 	if strings.Join(s.Process.Env, ",") != "PATH=/b,A=1" {
@@ -220,7 +220,7 @@ func TestSpec(t *testing.T) {
 			netns = n.Path
 		}
 	}
-	if netns != "/var/run/netns/falak-sbx-x" {
+	if netns != "/var/run/netns/forest-sbx-x" {
 		t.Fatal(netns)
 	}
 	b, _ := json.Marshal(s)
@@ -240,7 +240,7 @@ func TestRunArgs(t *testing.T) {
 	dir := e.svc.dir(sid)
 	got := e.svc.runArgs(sid, 2048, NetNone, "run")
 	want := []string{"-c", `log=$1; shift; exec "$@" </dev/null >>"$log" 2>&1`, "sh", dir + "/runsc.log", "runsc", "--root=" + e.svc.d.RunscRoot,
-		"--overlay2=root:self,size=2048m", "--network=none", "run", "--detach", "--bundle", dir + "/bundle", "falak-sbx-" + sid}
+		"--overlay2=root:self,size=2048m", "--network=none", "run", "--detach", "--bundle", dir + "/bundle", "forest-sbx-" + sid}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("got  %q\nwant %q", got, want)
 	}
@@ -251,40 +251,40 @@ func TestRunArgs(t *testing.T) {
 
 func TestRules(t *testing.T) {
 	want := `*filter
-:FALAK-SBX - [0:0]
--A FALAK-SBX -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
--A FALAK-SBX -i br-sbx -d 10.88.0.1/32 -p tcp --dport 3128 -j ACCEPT
--A FALAK-SBX -i br-sbx -m addrtype --dst-type LOCAL -j DROP
--A FALAK-SBX -i br-sbx -o br-sbx -j DROP
--A FALAK-SBX -d 169.254.0.0/16 -j DROP
--A FALAK-SBX -d 10.0.0.0/8 -j DROP
--A FALAK-SBX -d 172.16.0.0/12 -j DROP
--A FALAK-SBX -d 192.168.0.0/16 -j DROP
--A FALAK-SBX -d 100.64.0.0/10 -j DROP
--A FALAK-SBX -d 0.0.0.0/8 -j DROP
--A FALAK-SBX -d 192.0.0.0/24 -j DROP
--A FALAK-SBX -d 198.18.0.0/15 -j DROP
--A FALAK-SBX -d 224.0.0.0/4 -j DROP
--A FALAK-SBX -i br-sbx -s 10.88.0.2/32 -j ACCEPT
--A FALAK-SBX -j DROP
+:FOREST-SBX - [0:0]
+-A FOREST-SBX -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A FOREST-SBX -i br-sbx -d 10.88.0.1/32 -p tcp --dport 3128 -j ACCEPT
+-A FOREST-SBX -i br-sbx -m addrtype --dst-type LOCAL -j DROP
+-A FOREST-SBX -i br-sbx -o br-sbx -j DROP
+-A FOREST-SBX -d 169.254.0.0/16 -j DROP
+-A FOREST-SBX -d 10.0.0.0/8 -j DROP
+-A FOREST-SBX -d 172.16.0.0/12 -j DROP
+-A FOREST-SBX -d 192.168.0.0/16 -j DROP
+-A FOREST-SBX -d 100.64.0.0/10 -j DROP
+-A FOREST-SBX -d 0.0.0.0/8 -j DROP
+-A FOREST-SBX -d 192.0.0.0/24 -j DROP
+-A FOREST-SBX -d 198.18.0.0/15 -j DROP
+-A FOREST-SBX -d 224.0.0.0/4 -j DROP
+-A FOREST-SBX -i br-sbx -s 10.88.0.2/32 -j ACCEPT
+-A FOREST-SBX -j DROP
 COMMIT
 *nat
-:FALAK-SBX-NAT - [0:0]
--A FALAK-SBX-NAT -s 10.88.0.2/32 ! -o br-sbx -j MASQUERADE
+:FOREST-SBX-NAT - [0:0]
+-A FOREST-SBX-NAT -s 10.88.0.2/32 ! -o br-sbx -j MASQUERADE
 COMMIT
 *raw
-:FALAK-SBX-PRE - [0:0]
--A FALAK-SBX-PRE -d 10.88.0.1/32 -p tcp --dport 3128 -j RETURN
--A FALAK-SBX-PRE -m addrtype --dst-type LOCAL -j DROP
--A FALAK-SBX-PRE -d 169.254.0.0/16 -j DROP
--A FALAK-SBX-PRE -d 10.0.0.0/8 -j DROP
--A FALAK-SBX-PRE -d 172.16.0.0/12 -j DROP
--A FALAK-SBX-PRE -d 192.168.0.0/16 -j DROP
--A FALAK-SBX-PRE -d 100.64.0.0/10 -j DROP
--A FALAK-SBX-PRE -d 0.0.0.0/8 -j DROP
--A FALAK-SBX-PRE -d 192.0.0.0/24 -j DROP
--A FALAK-SBX-PRE -d 198.18.0.0/15 -j DROP
--A FALAK-SBX-PRE -d 224.0.0.0/4 -j DROP
+:FOREST-SBX-PRE - [0:0]
+-A FOREST-SBX-PRE -d 10.88.0.1/32 -p tcp --dport 3128 -j RETURN
+-A FOREST-SBX-PRE -m addrtype --dst-type LOCAL -j DROP
+-A FOREST-SBX-PRE -d 169.254.0.0/16 -j DROP
+-A FOREST-SBX-PRE -d 10.0.0.0/8 -j DROP
+-A FOREST-SBX-PRE -d 172.16.0.0/12 -j DROP
+-A FOREST-SBX-PRE -d 192.168.0.0/16 -j DROP
+-A FOREST-SBX-PRE -d 100.64.0.0/10 -j DROP
+-A FOREST-SBX-PRE -d 0.0.0.0/8 -j DROP
+-A FOREST-SBX-PRE -d 192.0.0.0/24 -j DROP
+-A FOREST-SBX-PRE -d 198.18.0.0/15 -j DROP
+-A FOREST-SBX-PRE -d 224.0.0.0/4 -j DROP
 COMMIT
 `
 	if got := rules([]string{"10.88.0.2"}); got != want {
@@ -328,16 +328,16 @@ func TestApplyRulesKeepsJumpsOnTop(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	// Docker's jumps are on top, with a stale copy of one of ours below them.
-	f := &fakeIptables{chains: map[string][]string{"filter/FORWARD": {"-j DOCKER-USER", "-j DOCKER-FORWARD", "-i br-sbx -j FALAK-SBX"}}}
+	f := &fakeIptables{chains: map[string][]string{"filter/FORWARD": {"-j DOCKER-USER", "-j DOCKER-FORWARD", "-i br-sbx -j FOREST-SBX"}}}
 	e.run.OnFunc("iptables -w", f.run)
 	if err := e.svc.applyRules(ctx, []string{"10.88.0.2"}); err != nil {
 		t.Fatal(err)
 	}
 	want := map[string][]string{
-		"filter/FORWARD":  {"-i br-sbx -j FALAK-SBX", "-o br-sbx -j FALAK-SBX", "-j DOCKER-USER", "-j DOCKER-FORWARD"},
-		"filter/INPUT":    {"-i br-sbx -j FALAK-SBX"},
-		"nat/POSTROUTING": {"-s 10.88.0.0/16 -j FALAK-SBX-NAT"},
-		"raw/PREROUTING":  {"-i br-sbx -j FALAK-SBX-PRE"},
+		"filter/FORWARD":  {"-i br-sbx -j FOREST-SBX", "-o br-sbx -j FOREST-SBX", "-j DOCKER-USER", "-j DOCKER-FORWARD"},
+		"filter/INPUT":    {"-i br-sbx -j FOREST-SBX"},
+		"nat/POSTROUTING": {"-s 10.88.0.0/16 -j FOREST-SBX-NAT"},
+		"raw/PREROUTING":  {"-i br-sbx -j FOREST-SBX-PRE"},
 	}
 	for k, w := range want {
 		if strings.Join(f.chains[k], "|") != strings.Join(w, "|") {
@@ -354,7 +354,7 @@ func TestApplyRulesKeepsJumpsOnTop(t *testing.T) {
 	if err := e.svc.applyRules(ctx, []string{"10.88.0.2"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(f.chains["filter/FORWARD"], "|"); got != "-i br-sbx -j FALAK-SBX|-o br-sbx -j FALAK-SBX|-j DOCKER-USER|-j DOCKER-USER|-j DOCKER-FORWARD" {
+	if got := strings.Join(f.chains["filter/FORWARD"], "|"); got != "-i br-sbx -j FOREST-SBX|-o br-sbx -j FOREST-SBX|-j DOCKER-USER|-j DOCKER-USER|-j DOCKER-FORWARD" {
 		t.Fatal(got)
 	}
 	var restores int
@@ -372,9 +372,9 @@ func TestApplyRulesKeepsJumpsOnTop(t *testing.T) {
 }
 
 func TestAntiSpoof(t *testing.T) {
-	want := `table bridge falak_sbx {}
-delete table bridge falak_sbx
-table bridge falak_sbx {
+	want := `table bridge forest_sbx {}
+delete table bridge forest_sbx
+table bridge forest_sbx {
 	chain prerouting {
 		type filter hook prerouting priority -300; policy accept;
 		iifname "sbx*" ether type != { ip, arp } drop
@@ -392,7 +392,7 @@ table bridge falak_sbx {
 
 func TestNetnsArgs(t *testing.T) {
 	got := netnsArgs(netnsName(sid), vethName(sid), "10.88.0.7")
-	if netnsName(sid) != "falak-sbx-t3s2r1q0p9na" || len(vethName(sid)) > 15 {
+	if netnsName(sid) != "forest-sbx-t3s2r1q0p9na" || len(vethName(sid)) > 15 {
 		t.Fatal(netnsName(sid), vethName(sid))
 	}
 	lines := make([]string, len(got))
@@ -400,15 +400,15 @@ func TestNetnsArgs(t *testing.T) {
 		lines[i] = strings.Join(a, " ")
 	}
 	want := []string{
-		"netns add falak-sbx-t3s2r1q0p9na",
-		"link add sbxt3s2r1q0p9na type veth peer name eth0 netns falak-sbx-t3s2r1q0p9na",
+		"netns add forest-sbx-t3s2r1q0p9na",
+		"link add sbxt3s2r1q0p9na type veth peer name eth0 netns forest-sbx-t3s2r1q0p9na",
 		"link set sbxt3s2r1q0p9na master br-sbx",
 		"link set dev sbxt3s2r1q0p9na type bridge_slave isolated on",
 		"link set sbxt3s2r1q0p9na up",
-		"-n falak-sbx-t3s2r1q0p9na addr add 10.88.0.7/16 dev eth0",
-		"-n falak-sbx-t3s2r1q0p9na link set eth0 up",
-		"-n falak-sbx-t3s2r1q0p9na link set lo up",
-		"-n falak-sbx-t3s2r1q0p9na route add default via 10.88.0.1",
+		"-n forest-sbx-t3s2r1q0p9na addr add 10.88.0.7/16 dev eth0",
+		"-n forest-sbx-t3s2r1q0p9na link set eth0 up",
+		"-n forest-sbx-t3s2r1q0p9na link set lo up",
+		"-n forest-sbx-t3s2r1q0p9na route add default via 10.88.0.1",
 	}
 	if strings.Join(lines, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("got:\n%s", strings.Join(lines, "\n"))
@@ -479,7 +479,7 @@ func TestCreateKillAndRedelivery(t *testing.T) {
 	if strings.Contains(string(st), "APP_ENV") {
 		t.Fatalf("env in sandbox.json: %s", st)
 	}
-	if !e.run.Ran("ip netns add falak-sbx-t3s2r1q0p9na") || !e.run.Ran("sh -c") || !e.run.Ran("tar -C") {
+	if !e.run.Ran("ip netns add forest-sbx-t3s2r1q0p9na") || !e.run.Ran("sh -c") || !e.run.Ran("tar -C") {
 		t.Fatal(e.run.Lines())
 	}
 	var restore string
@@ -493,7 +493,7 @@ func TestCreateKillAndRedelivery(t *testing.T) {
 	}
 
 	// Redelivered while running: reported as is, nothing re-run.
-	e.runscList(map[string]string{"falak-sbx-" + sid: "running"})
+	e.runscList(map[string]string{"forest-sbx-" + sid: "running"})
 	e.run.Reset()
 	again, err := e.svc.Create(ctx, createPayload(NetInternet), nil)
 	if err != nil || again.(CreateResult) != r {
@@ -545,7 +545,7 @@ func TestCreateKillAndRedelivery(t *testing.T) {
 	if _, err := os.Stat(e.svc.dir(sid)); !os.IsNotExist(err) {
 		t.Fatal("state dir left", err)
 	}
-	if !e.run.Ran("runsc --root="+e.svc.d.RunscRoot+" delete -force falak-sbx-"+sid) || !e.run.Ran("ip netns del falak-sbx-t3s2r1q0p9na") {
+	if !e.run.Ran("runsc --root="+e.svc.d.RunscRoot+" delete -force forest-sbx-"+sid) || !e.run.Ran("ip netns del forest-sbx-t3s2r1q0p9na") {
 		t.Fatal(e.run.Lines())
 	}
 	if ip, _ := e.svc.alloc.Allocate("other"); ip != "10.88.0.2" {
@@ -604,7 +604,7 @@ func TestCloneArgsKeepTheTokenOutOfTheRepo(t *testing.T) {
 	if strings.Join(argv, "|") != strings.Join(want, "|") || strings.Contains(strings.Join(argv, " "), "tok ") {
 		t.Fatalf("%q", argv)
 	}
-	if !slices.Contains(env, "FALAK_GIT_TOKEN=tok") {
+	if !slices.Contains(env, "FOREST_GIT_TOKEN=tok") {
 		t.Fatal(env)
 	}
 	argv, env = cloneArgs(Repo{URL: "git@github.com:acme/shop.git"})
@@ -687,7 +687,7 @@ func TestExec(t *testing.T) {
 	base := filepath.Join(e.svc.dir(sid), "exec-")
 	a := call.Args
 	if len(a) != 5 || a[0] != "--root="+e.svc.d.RunscRoot || a[1] != "exec" || !strings.HasPrefix(a[2], "--process="+base) ||
-		!strings.HasPrefix(a[3], "--internal-pid-file="+base) || a[4] != "falak-sbx-"+sid || call.Stdin != "input" {
+		!strings.HasPrefix(a[3], "--internal-pid-file="+base) || a[4] != "forest-sbx-"+sid || call.Stdin != "input" {
 		t.Fatalf("%q stdin=%q", a, call.Stdin)
 	}
 	// The sandbox's env with the exec's on top (A overridden, not duplicated); no capabilities: runsc uses the sandbox's.
@@ -736,7 +736,7 @@ func TestExecTimeoutKillsTheProcess(t *testing.T) {
 	if !o.timedOut || o.code != -1 || string(o.stdout) != "partial" {
 		t.Fatalf("%+v", o)
 	}
-	if !e.run.Ran("runsc --root=" + e.svc.d.RunscRoot + " kill --pgid=42 falak-sbx-" + sid + " 9") {
+	if !e.run.Ran("runsc --root=" + e.svc.d.RunscRoot + " kill --pgid=42 forest-sbx-" + sid + " 9") {
 		t.Fatal(e.run.Lines())
 	}
 	if m, _ := filepath.Glob(filepath.Join(e.svc.dir(sid), "exec-*.pid")); len(m) != 0 {
@@ -767,7 +767,7 @@ func TestExecTimeoutKillsAProcessThatStartedLate(t *testing.T) {
 		if err != nil || !o.timedOut {
 			t.Fatal(name, o, err)
 		}
-		if !e.run.Ran("runsc --root=" + e.svc.d.RunscRoot + " kill --pgid=42 falak-sbx-" + sid + " 9") {
+		if !e.run.Ran("runsc --root=" + e.svc.d.RunscRoot + " kill --pgid=42 forest-sbx-" + sid + " 9") {
 			t.Fatal(name, e.run.Lines())
 		}
 	}
@@ -896,14 +896,14 @@ func TestReaper(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Running and not expired: kept.
-	e.runscList(map[string]string{"falak-sbx-" + sid: "running"})
+	e.runscList(map[string]string{"forest-sbx-" + sid: "running"})
 	e.run.Reset()
 	e.svc.ReapOnce(ctx)
 	if e.run.Ran("runsc --root="+e.svc.d.RunscRoot+" delete") || len(e.reqs.got) != 0 {
 		t.Fatal("a running sandbox was reaped")
 	}
 	// Stopped after an OOM kill, control plane down: torn down, kept as stopped until reported.
-	e.runscList(map[string]string{"falak-sbx-" + sid: "stopped"})
+	e.runscList(map[string]string{"forest-sbx-" + sid: "stopped"})
 	cg := filepath.Join(e.svc.d.CgroupRoot, cgroupPath(sid))
 	_ = os.MkdirAll(cg, 0o755)
 	_ = os.WriteFile(filepath.Join(cg, "memory.events"), []byte("low 0\nhigh 0\nmax 3\noom 1\noom_kill 1\n"), 0o644)
@@ -1107,7 +1107,7 @@ func TestPrepareInstallsRunsc(t *testing.T) {
 		t.Fatal(err, e.run.Lines())
 	}
 	list, _ := e.svc.d.FS.ReadFile(gvisorList)
-	if string(list) != "# Managed by Falak\ndeb [signed-by=/etc/apt/keyrings/gvisor.asc] https://storage.googleapis.com/gvisor/releases release main\n" {
+	if string(list) != "# Managed by Forest\ndeb [signed-by=/etc/apt/keyrings/gvisor.asc] https://storage.googleapis.com/gvisor/releases release main\n" {
 		t.Fatalf("%s", list)
 	}
 	if k, _ := e.svc.d.FS.ReadFile(gvisorKeyring); string(k) != "KEY" {
@@ -1125,7 +1125,7 @@ func TestImageChecks(t *testing.T) {
 	ctx := context.Background()
 	for name, mod := range map[string]func(*fakeDocker){
 		"built here": func(f *fakeDocker) { f.pullErr = errors.New("pull access denied") },
-		"falak":      func(f *fakeDocker) { f.labels = map[string]string{"falak.site": "shop"} },
+		"forest":     func(f *fakeDocker) { f.labels = map[string]string{"forest.site": "shop"} },
 	} {
 		e := newEnv(t)
 		e.runscList(map[string]string{})
@@ -1253,7 +1253,7 @@ func TestDirsAreRootOnlyAndExtractionIsStripped(t *testing.T) {
 
 func TestInventoryReportsCreating(t *testing.T) {
 	e := newEnv(t)
-	e.runscList(map[string]string{"falak-sbx-" + sid: "created"})
+	e.runscList(map[string]string{"forest-sbx-" + sid: "created"})
 	if err := os.MkdirAll(e.svc.dir(sid), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -1285,7 +1285,7 @@ func TestImageGC(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = e.svc.writeState(&state{ID: sid, Rootfs: filepath.Join(images, used, "rootfs"), StartedAt: "x", ExpiresAt: e.now.Add(time.Hour).Unix()})
-	e.runscList(map[string]string{"falak-sbx-" + sid: "running"})
+	e.runscList(map[string]string{"forest-sbx-" + sid: "running"})
 	e.svc.ReapOnce(context.Background())
 	for h, keep := range map[string]bool{old: false, used: true, fresh: true} {
 		if _, err := os.Stat(filepath.Join(images, h)); (err == nil) != keep {

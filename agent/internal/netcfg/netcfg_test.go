@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 var st = commands.NewTestStream("c", &commands.Collector{})
@@ -26,7 +26,7 @@ func payload() FirewallPayload {
 	return FirewallPayload{SSHPort: 2222, Rules: []Rule{
 		{ID: "web", Ports: []string{"80", "443"}, Comment: `public "web"`},
 		{ID: "pg", Ports: []string{"5432"}, Sources: []string{"10.0.0.0/8", "fd00::/8", "192.0.2.4"}},
-		{ID: "dns", Protocol: "any", Ports: []string{"53"}, Interface: "wg-falak"},
+		{ID: "dns", Protocol: "any", Ports: []string{"53"}, Interface: "wg-forest"},
 		{ID: "block", Action: "drop", Protocol: "any", Sources: []string{"198.51.100.0/24"}},
 		{ID: "range", Protocol: "udp", Ports: []string{"60000-61000"}},
 	}}
@@ -38,19 +38,19 @@ func TestRenderRuleset(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range []string{
-		"table inet falak {}\ndelete table inet falak\n",
+		"table inet forest {}\ndelete table inet forest\n",
 		"type filter hook input priority filter; policy drop;",
 		"ct state established,related accept",
 		`iif "lo" accept`,
 		"meta l4proto { icmp, ipv6-icmp } accept",
-		`tcp dport 2222 accept comment "falak:ssh"`,
-		`iifname "br-sbx" ip daddr 10.88.0.1 tcp dport 3128 accept comment "falak:sandbox-proxy"`,
-		`tcp dport { 80, 443 } accept comment "falak:web public web"`,
-		`ip saddr { 10.0.0.0/8, 192.0.2.4 } tcp dport 5432 accept comment "falak:pg"`,
-		`ip6 saddr fd00::/8 tcp dport 5432 accept comment "falak:pg"`,
-		`iifname "wg-falak" meta l4proto { tcp, udp } th dport 53 accept comment "falak:dns"`,
-		`ip saddr 198.51.100.0/24 drop comment "falak:block"`,
-		`udp dport 60000-61000 accept comment "falak:range"`,
+		`tcp dport 2222 accept comment "forest:ssh"`,
+		`iifname "br-sbx" ip daddr 10.88.0.1 tcp dport 3128 accept comment "forest:sandbox-proxy"`,
+		`tcp dport { 80, 443 } accept comment "forest:web public web"`,
+		`ip saddr { 10.0.0.0/8, 192.0.2.4 } tcp dport 5432 accept comment "forest:pg"`,
+		`ip6 saddr fd00::/8 tcp dport 5432 accept comment "forest:pg"`,
+		`iifname "wg-forest" meta l4proto { tcp, udp } th dport 53 accept comment "forest:dns"`,
+		`ip saddr 198.51.100.0/24 drop comment "forest:block"`,
+		`udp dport 60000-61000 accept comment "forest:range"`,
 	} {
 		if !strings.Contains(rs, w) {
 			t.Fatalf("missing %q in\n%s", w, rs)
@@ -79,10 +79,10 @@ func TestRenderRulesetCounters(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range []string{
-		`tcp dport 2222 counter accept comment "falak:ssh"`,
-		`tcp dport { 80, 443 } counter accept comment "falak:web public web"`,
-		`ip6 saddr fd00::/8 tcp dport 5432 counter accept comment "falak:pg"`,
-		`ip saddr 198.51.100.0/24 counter drop comment "falak:block"`,
+		`tcp dport 2222 counter accept comment "forest:ssh"`,
+		`tcp dport { 80, 443 } counter accept comment "forest:web public web"`,
+		`ip6 saddr fd00::/8 tcp dport 5432 counter accept comment "forest:pg"`,
+		`ip saddr 198.51.100.0/24 counter drop comment "forest:block"`,
 	} {
 		if !strings.Contains(rs, w) {
 			t.Fatalf("missing %q in\n%s", w, rs)
@@ -100,12 +100,12 @@ func TestFirewallLocalEdge(t *testing.T) {
 	if strings.Contains(string(plain), "local-edge") {
 		t.Fatal("local edge rule without local-edge.env")
 	}
-	os.WriteFile(filepath.Join(root, "etc/falak/local-edge.env"), []byte("FALAK_LOCAL_EDGE=1\nFALAK_LOCAL_EDGE_ADDR=172.17.0.1\nFALAK_LOCAL_EDGE_TRUST=172.30.0.0/16\n"), 0o644)
+	os.WriteFile(filepath.Join(root, "etc/forest/local-edge.env"), []byte("FOREST_LOCAL_EDGE=1\nFOREST_LOCAL_EDGE_ADDR=172.17.0.1\nFOREST_LOCAL_EDGE_TRUST=172.30.0.0/16\n"), 0o644)
 	if _, err := n.FirewallApply(context.Background(), payload(), st); err != nil {
 		t.Fatal(err)
 	}
 	rs, _ := os.ReadFile(filepath.Join(root, RulesetPath))
-	w := `ip saddr 172.30.0.0/16 ip daddr 172.17.0.1 tcp dport { 8080, 8443 } accept comment "falak:local-edge"`
+	w := `ip saddr 172.30.0.0/16 ip daddr 172.17.0.1 tcp dport { 8080, 8443 } accept comment "forest:local-edge"`
 	if strings.Replace(string(rs), "\t\t"+w+"\n", "", 1) != string(plain) {
 		t.Fatalf("want exactly one more rule %q:\n%s", w, rs)
 	}
@@ -114,26 +114,26 @@ func TestFirewallLocalEdge(t *testing.T) {
 	}
 
 	// With the control plane's networks: an output chain keeps non-root host processes off them, except the panel.
-	os.WriteFile(filepath.Join(root, "etc/falak/local-edge.env"), []byte("FALAK_LOCAL_EDGE=1\nFALAK_LOCAL_EDGE_ADDR=172.17.0.1\n"+
-		"FALAK_LOCAL_EDGE_TRUST=172.30.0.2/32\nFALAK_LOCAL_EDGE_PANEL=172.30.0.2\nFALAK_LOCAL_EDGE_PROTECT=172.30.0.0/16,172.31.0.0/24\n"), 0o644)
+	os.WriteFile(filepath.Join(root, "etc/forest/local-edge.env"), []byte("FOREST_LOCAL_EDGE=1\nFOREST_LOCAL_EDGE_ADDR=172.17.0.1\n"+
+		"FOREST_LOCAL_EDGE_TRUST=172.30.0.2/32\nFOREST_LOCAL_EDGE_PANEL=172.30.0.2\nFOREST_LOCAL_EDGE_PROTECT=172.30.0.0/16,172.31.0.0/24\n"), 0o644)
 	if _, err := n.FirewallApply(context.Background(), payload(), st); err != nil {
 		t.Fatal(err)
 	}
 	rs, _ = os.ReadFile(filepath.Join(root, RulesetPath))
 	out := "\tchain output {\n\t\ttype filter hook output priority filter; policy accept;\n\t\tct state established,related accept\n" +
-		"\t\tmeta skuid != 0 ip daddr 172.30.0.2 tcp dport { 80, 443 } counter accept comment \"falak:protect-cp\"\n" +
-		"\t\tmeta skuid != 0 ip daddr { 172.30.0.0/16, 172.31.0.0/24 } counter drop comment \"falak:protect-cp\"\n\t}\n}\n"
+		"\t\tmeta skuid != 0 ip daddr 172.30.0.2 tcp dport { 80, 443 } counter accept comment \"forest:protect-cp\"\n" +
+		"\t\tmeta skuid != 0 ip daddr { 172.30.0.0/16, 172.31.0.0/24 } counter drop comment \"forest:protect-cp\"\n\t}\n}\n"
 	if !strings.HasSuffix(string(rs), "\t}\n"+out) {
 		t.Fatalf("output chain:\n%s", rs)
 	}
 	// The panel's ports from local-edge.env.
-	os.WriteFile(filepath.Join(root, "etc/falak/local-edge.env"), []byte("FALAK_LOCAL_EDGE=1\nFALAK_LOCAL_EDGE_ADDR=172.17.0.1\n"+
-		"FALAK_LOCAL_EDGE_TRUST=172.30.0.2/32\nFALAK_LOCAL_EDGE_PANEL=172.30.0.2\nFALAK_LOCAL_EDGE_PANEL_PORTS=443\n"), 0o644)
+	os.WriteFile(filepath.Join(root, "etc/forest/local-edge.env"), []byte("FOREST_LOCAL_EDGE=1\nFOREST_LOCAL_EDGE_ADDR=172.17.0.1\n"+
+		"FOREST_LOCAL_EDGE_TRUST=172.30.0.2/32\nFOREST_LOCAL_EDGE_PANEL=172.30.0.2\nFOREST_LOCAL_EDGE_PANEL_PORTS=443\n"), 0o644)
 	if _, err := n.FirewallApply(context.Background(), payload(), st); err != nil {
 		t.Fatal(err)
 	}
 	rs, _ = os.ReadFile(filepath.Join(root, RulesetPath))
-	if !strings.Contains(string(rs), "\t\tmeta skuid != 0 ip daddr 172.30.0.2 tcp dport 443 counter accept comment \"falak:protect-cp\"\n\t}\n}\n") {
+	if !strings.Contains(string(rs), "\t\tmeta skuid != 0 ip daddr 172.30.0.2 tcp dport 443 counter accept comment \"forest:protect-cp\"\n\t}\n}\n") {
 		t.Fatalf("panel ports:\n%s", rs)
 	}
 }
@@ -142,7 +142,7 @@ func TestFirewallApply(t *testing.T) {
 	root := t.TempDir()
 	applied := false
 	f := &runnertest.Fake{}
-	f.OnFunc("nft list table inet falak", func(runnertest.Call) (runner.Result, error) {
+	f.OnFunc("nft list table inet forest", func(runnertest.Call) (runner.Result, error) {
 		if applied {
 			return runner.Result{}, nil
 		}
@@ -154,8 +154,8 @@ func TestFirewallApply(t *testing.T) {
 	if err != nil || !r.(FirewallResult).Changed {
 		t.Fatal(r, err)
 	}
-	conf := filepath.Join(root, "etc/falak/nftables.conf")
-	want := []string{"nft list table inet falak", "nft -c -f " + conf + ".new", "nft -f " + conf, "systemctl daemon-reload", "systemctl enable falak-firewall.service"}
+	conf := filepath.Join(root, "etc/forest/nftables.conf")
+	want := []string{"nft list table inet forest", "nft -c -f " + conf + ".new", "nft -f " + conf, "systemctl daemon-reload", "systemctl enable forest-firewall.service"}
 	if strings.Join(f.Lines(), "|") != strings.Join(want, "|") {
 		t.Fatalf("%v", f.Lines())
 	}
@@ -176,19 +176,25 @@ func TestFirewallValidationFailureKeepsOldFile(t *testing.T) {
 	root := t.TempDir()
 	f := (&runnertest.Fake{}).On("nft -c", runner.Result{ExitCode: 1, Stderr: []byte("Error: syntax error")})
 	n := New(Deps{Runner: f, FS: hostfs.FS{Root: root}})
-	os.MkdirAll(filepath.Join(root, "etc/falak"), 0o755)
-	os.WriteFile(filepath.Join(root, "etc/falak/nftables.conf"), []byte("old"), 0o600)
+	os.MkdirAll(filepath.Join(root, "etc/forest"), 0o755)
+	os.WriteFile(filepath.Join(root, "etc/forest/nftables.conf"), []byte("old"), 0o600)
 	if _, err := n.FirewallApply(context.Background(), payload(), st); err == nil || !strings.Contains(err.Error(), "untouched") {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(filepath.Join(root, "etc/falak/nftables.conf")); string(b) != "old" {
+	if b, _ := os.ReadFile(filepath.Join(root, "etc/forest/nftables.conf")); string(b) != "old" {
 		t.Fatal("old ruleset replaced")
 	}
 	if f.Ran("nft -f") {
 		t.Fatal("applied invalid ruleset")
 	}
-	if _, err := os.Stat(filepath.Join(root, "etc/falak/nftables.conf.new")); err == nil {
+	if _, err := os.Stat(filepath.Join(root, "etc/forest/nftables.conf.new")); err == nil {
 		t.Fatal("tmp left")
+	}
+}
+
+func TestDefaultWireGuardInterfaceFitsIFNAMSIZ(t *testing.T) {
+	if len(DefaultInterface) > 15 || !wgIfRe.MatchString(DefaultInterface) {
+		t.Fatalf("default WireGuard interface %q must fit the 15-character Linux interface limit", DefaultInterface)
 	}
 }
 
@@ -214,14 +220,14 @@ func TestWireGuard(t *testing.T) {
 		t.Fatal(err)
 	}
 	res := r.(WireGuardResult)
-	if !res.Changed || len(res.PublicKey) != 44 || !f.Ran("systemctl enable --now wg-quick@wg-falak") {
+	if !res.Changed || len(res.PublicKey) != 44 || !f.Ran("systemctl enable --now wg-quick@wg-forest") {
 		t.Fatal(res, f.Lines())
 	}
-	keyFile := filepath.Join(root, "etc/falak/wireguard/wg-falak.key")
+	keyFile := filepath.Join(root, "etc/forest/wireguard/wg-forest.key")
 	if fi, _ := os.Stat(keyFile); fi.Mode().Perm() != 0o600 {
 		t.Fatal("key mode")
 	}
-	conf, _ := os.ReadFile(filepath.Join(root, "etc/wireguard/wg-falak.conf"))
+	conf, _ := os.ReadFile(filepath.Join(root, "etc/wireguard/wg-forest.conf"))
 	if !strings.Contains(string(conf), "Endpoint = 203.0.113.1:51820") || !strings.Contains(string(conf), "PersistentKeepalive = 25") {
 		t.Fatal(string(conf))
 	}
@@ -237,19 +243,19 @@ func TestWireGuard(t *testing.T) {
 	r, _ = n.WireGuardApply(context.Background(), p, st)
 	calls := f.Calls()
 	last := calls[len(calls)-1]
-	if !r.(WireGuardResult).Changed || last.Line != "wg syncconf wg-falak /dev/stdin" || !strings.Contains(last.Stdin, "[Interface]") {
+	if !r.(WireGuardResult).Changed || last.Line != "wg syncconf wg-forest /dev/stdin" || !strings.Contains(last.Stdin, "[Interface]") {
 		t.Fatal(f.Lines())
 	}
 	// address change → restart
 	p.Address = "10.90.0.4/24"
 	f.Reset()
 	n.WireGuardApply(context.Background(), p, st)
-	if !f.Ran("systemctl restart wg-quick@wg-falak") {
+	if !f.Ran("systemctl restart wg-quick@wg-forest") {
 		t.Fatal(f.Lines())
 	}
 	p.State = "absent"
 	r, _ = n.WireGuardApply(context.Background(), p, st)
-	if !r.(WireGuardResult).Changed || !f.Ran("systemctl disable --now wg-quick@wg-falak") {
+	if !r.(WireGuardResult).Changed || !f.Ran("systemctl disable --now wg-quick@wg-forest") {
 		t.Fatal("absent")
 	}
 	if _, err := os.Stat(keyFile); err != nil {
@@ -335,7 +341,7 @@ func TestTunnelApplyInstallsRunsAndRemoves(t *testing.T) {
 	if string(token) != "tok-123" || info.Mode().Perm() != 0o600 || !strings.Contains(string(unit), "LoadCredential=token:"+TunnelTokenPath) || !strings.Contains(string(unit), "DynamicUser=yes") {
 		t.Fatalf("token %q mode %v unit %s", token, info.Mode(), unit)
 	}
-	if want := "systemctl daemon-reload|systemctl enable falak-cloudflared.service|systemctl restart falak-cloudflared.service|systemctl is-active --quiet falak-cloudflared.service"; strings.Join(f.Lines(), "|") != want {
+	if want := "systemctl daemon-reload|systemctl enable forest-cloudflared.service|systemctl restart forest-cloudflared.service|systemctl is-active --quiet forest-cloudflared.service"; strings.Join(f.Lines(), "|") != want {
 		t.Fatalf("%v", f.Lines())
 	}
 

@@ -1,11 +1,11 @@
 <?php
 
-use Falak\Config\Domain\Models\ConfigOwnership;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Config\Domain\Models\ConfigSource;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Identity\Contracts\Role;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Config\Domain\Models\ConfigOwnership;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Config\Domain\Models\ConfigSource;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Identity\Contracts\Role;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Support\Str;
 
 require_once __DIR__.'/../Support/helpers.php';
@@ -31,13 +31,13 @@ it('renames a canvas service, keeping names unique per environment', function ()
     $this->patchJson("{$this->canvas}/services/01jnope0000000000000000000", ['name' => 'x'])->assertNotFound();
 });
 
-it('refuses renaming a service falak.yaml manages (its unit key), until the source is disabled', function () {
+it('refuses renaming a service forest.yaml manages (its unit key), until the source is disabled', function () {
     $shop = projects_site($this->organization, 'Shop', [], $this->environment);
     $service = projects_service('site', $shop->id);
     $service->forceFill(['name' => 'web'])->save();
     $source = ConfigSource::query()->create([
         'organization_id' => $this->organization->id, 'project_id' => $this->environment->project_id,
-        'source_connection_id' => strtolower((string) Str::ulid()), 'repository' => 'acme/shop', 'path' => 'falak.yaml', 'enabled' => true,
+        'source_connection_id' => strtolower((string) Str::ulid()), 'repository' => 'acme/shop', 'path' => 'forest.yaml', 'enabled' => true,
     ]);
     $run = ConfigRun::query()->create([
         'organization_id' => $this->organization->id, 'project_id' => $this->environment->project_id, 'environment_id' => $this->environment->id,
@@ -49,7 +49,7 @@ it('refuses renaming a service falak.yaml manages (its unit key), until the sour
     ]);
 
     $this->patchJson("{$this->canvas}/services/{$service->id}", ['name' => 'storefront'])->assertUnprocessable()
-        ->assertJsonValidationErrors(['name' => 'Managed by falak.yaml @ aaaaaaa']);
+        ->assertJsonValidationErrors(['name' => 'Managed by forest.yaml @ aaaaaaa']);
     $this->patchJson("{$this->canvas}/services/{$service->id}", ['name' => 'web'])->assertOk(); // unchanged: fine
     expect($service->refresh()->name)->toBe('web');
 

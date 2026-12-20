@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Kernel\Security;
+namespace Forest\Kernel\Security;
 
 use Closure;
-use Falak\Kernel\Security\Casts\Sealed;
+use Forest\Kernel\Security\Casts\Sealed;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -23,7 +23,7 @@ class SealedColumns
         $columns = [];
 
         foreach (glob(base_path('modules/*/src/Domain/Models/*.php')) ?: [] as $file) {
-            $class = 'Falak\\'.basename(dirname($file, 4)).'\\Domain\\Models\\'.basename($file, '.php');
+            $class = 'Forest\\'.basename(dirname($file, 4)).'\\Domain\\Models\\'.basename($file, '.php');
 
             if (! class_exists($class) || ! is_subclass_of($class, Model::class) || (new ReflectionClass($class))->isAbstract()) {
                 continue;

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Config\Events;
+namespace Forest\Config\Events;
 
-use Falak\Alerting\Contracts\Alertable;
-use Falak\Alerting\Contracts\Data\AlertData;
-use Falak\Alerting\Contracts\Severity;
+use Forest\Alerting\Contracts\Alertable;
+use Forest\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Contracts\Severity;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**
@@ -28,7 +28,7 @@ final class ConfigRunFailed implements Alertable
 
     public function toAlert(): AlertData
     {
-        return new AlertData($this->organizationId, self::TYPE, Severity::Warning, "falak.yaml failed to apply to {$this->environment}", "{$this->error}", $this->url,
+        return new AlertData($this->organizationId, self::TYPE, Severity::Warning, "forest.yaml failed to apply to {$this->environment}", "{$this->error}", $this->url,
             dedupKey: "config-run:{$this->runId}:".self::TYPE, context: ['project_id' => $this->projectId, 'run_id' => $this->runId, 'environment' => $this->environment]);
     }
 }

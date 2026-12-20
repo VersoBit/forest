@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Config\Application\Planning;
+namespace Forest\Config\Application\Planning;
 
 /**
  * A section pattern of the phase 0 contract ("Sections, owners and phases"): a dotted path where `*` is any unit key

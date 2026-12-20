@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Deployments\Http\Controllers;
+namespace Forest\Deployments\Http\Controllers;
 
-use Falak\Deployments\Application\Actions\TriggerDeployment;
-use Falak\Deployments\Domain\Enums\ReleaseStatus;
-use Falak\Deployments\Domain\Enums\Trigger;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Deployments\Domain\Models\Release;
-use Falak\Deployments\Domain\Models\SiteSettings;
-use Falak\Deployments\Domain\Policies\DeploymentPermissions;
-use Falak\Kernel\Http\Controller;
+use Forest\Deployments\Application\Actions\TriggerDeployment;
+use Forest\Deployments\Domain\Enums\ReleaseStatus;
+use Forest\Deployments\Domain\Enums\Trigger;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Deployments\Domain\Models\Release;
+use Forest\Deployments\Domain\Models\SiteSettings;
+use Forest\Deployments\Domain\Policies\DeploymentPermissions;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;

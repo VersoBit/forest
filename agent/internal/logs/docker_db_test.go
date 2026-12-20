@@ -15,7 +15,7 @@ import (
 // A database container's log is the engine's (kind db.engine), queryable per instance (docs/plans/OBSERVABILITY.md
 // phase 3).
 func TestDockerFollowerDatabaseInstance(t *testing.T) {
-	sock := filepath.Join(os.TempDir(), fmt.Sprintf("falak-dockdb-%d.sock", time.Now().UnixNano()))
+	sock := filepath.Join(os.TempDir(), fmt.Sprintf("forest-dockdb-%d.sock", time.Now().UnixNano()))
 	l, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatal(err)
@@ -23,8 +23,8 @@ func TestDockerFollowerDatabaseInstance(t *testing.T) {
 	defer os.Remove(sock)
 	mux := http.NewServeMux()
 	mux.HandleFunc("/containers/json", func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode([]map[string]any{{"Id": "db0c0n7a1ner", "Names": []string{"/falak-db-01hzyinst00000000000000001"},
-			"Labels": map[string]string{"falak.db.instance": "01hzyinst00000000000000001", "falak.db.engine": "postgres"}}})
+		json.NewEncoder(w).Encode([]map[string]any{{"Id": "db0c0n7a1ner", "Names": []string{"/forest-db-01hzyinst00000000000000001"},
+			"Labels": map[string]string{"forest.db.instance": "01hzyinst00000000000000001", "forest.db.engine": "postgres"}}})
 	})
 	mux.HandleFunc("/containers/db0c0n7a1ner/json", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"Config":{"Tty":false}}`)) })
 	mux.HandleFunc("/containers/db0c0n7a1ner/logs", func(w http.ResponseWriter, r *http.Request) {
@@ -53,7 +53,7 @@ func TestDockerFollowerDatabaseInstance(t *testing.T) {
 		t.Fatalf("recs %+v", sink.recs)
 	}
 	r := sink.recs[0]
-	if r.Service != "falak-db-01hzyinst00000000000000001" || r.Kind != "db.engine" || r.Attrs["falak.db.instance.id"] != "01hzyinst00000000000000001" || r.Site != "" {
+	if r.Service != "forest-db-01hzyinst00000000000000001" || r.Kind != "db.engine" || r.Attrs["forest.db.instance.id"] != "01hzyinst00000000000000001" || r.Site != "" {
 		t.Fatalf("record %+v", r)
 	}
 }

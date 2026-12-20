@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Processes\Contracts;
+namespace Forest\Processes\Contracts;
 
-use Falak\Processes\Contracts\Data\ProcessOwner;
+use Forest\Processes\Contracts\Data\ProcessOwner;
 
 /**
  * Who a supervised program or a worker's / daemon's slice belongs to (OOM kills and restarts reported by agents).

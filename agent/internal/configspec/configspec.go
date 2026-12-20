@@ -1,6 +1,6 @@
-// Package configspec is the falak.yaml v1 contract on the Go side: the JSON Schema (an embedded copy of
+// Package configspec is the forest.yaml v1 contract on the Go side: the JSON Schema (an embedded copy of
 // contracts/config/v1.schema.json), the YAML/JSON reading rules the control plane shares, and the environment merge
-// with its reference checks (docs/plans/CONFIG_AS_CODE.md, "Phase 0 contract (fixed)"). `falak validate` runs
+// with its reference checks (docs/plans/CONFIG_AS_CODE.md, "Phase 0 contract (fixed)"). `forest validate` runs
 // offline on it.
 package configspec
 
@@ -26,7 +26,7 @@ import (
 )
 
 // SchemaID is the schema's $id (and the value of a file's `$schema`).
-const SchemaID = "https://falak.sh/schema/v1.json"
+const SchemaID = "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/config/v1.schema.json"
 
 // SchemaJSON is contracts/config/v1.schema.json, copied here because go:embed can't reach outside the module
 // (schema_test.go fails when the copy drifts).
@@ -79,7 +79,7 @@ var sharedInt = regexp.MustCompile(`^([-+]?[1-9][0-9_]*|0|0x[0-9a-fA-F]+|0o[0-7]
 // sharedFloat is the float syntax both read (a dot or an exponent, no leading zeros); others (08) are strings.
 var sharedFloat = regexp.MustCompile(`^[-+]?(0|[1-9][0-9_]*)?(\.[0-9]+)?([eE][-+]?[0-9]+)?$`)
 
-// Parse reads a falak.yaml (format "yaml") or falak.json (format "json") into the JSON data model: map[string]any,
+// Parse reads a forest.yaml (format "yaml") or forest.json (format "json") into the JSON data model: map[string]any,
 // []any, string, int64, float64, bool, nil.
 func Parse(data []byte, format string) (any, error) {
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))

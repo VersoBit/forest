@@ -1,7 +1,7 @@
 {
   "image": "ghcr.io/acme/api:1.4.2",
   "auth": {
-    "username": "falak",
+    "username": "forest",
     "password": "ghp_example",
     "server": "ghcr.io"
   }

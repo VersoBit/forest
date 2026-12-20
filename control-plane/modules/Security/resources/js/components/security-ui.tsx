@@ -1,4 +1,4 @@
-import { Tag } from '@/components/falak/tag';
+import { Tag } from '@/components/forest/tag';
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
 
 export type CheckStatus = 'pass' | 'warn' | 'fail' | 'info';

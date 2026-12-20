@@ -16,11 +16,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/backupcrypt"
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/metrics"
+	"github.com/VersoBit/forest/agent/internal/backupcrypt"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/metrics"
 )
 
 // A restore drill (db.drill) proves a backup restores: a throwaway container of the instance's image digest, small,
@@ -29,10 +29,10 @@ import (
 // query returns rows); then the container and its data are deleted, whatever happened.
 
 // LabelDrill marks a drill's container (its value is the drill id).
-const LabelDrill = "falak.db.drill"
+const LabelDrill = "forest.db.drill"
 
 // drillCapAdd are the only capabilities a drill container keeps: the official entrypoints chown the data directory and
-// drop to the engine's user (gosu: setuid/setgid), and root falak-db reads files the engine's user owns. Checked by
+// drop to the engine's user (gosu: setuid/setgid), and root forest-db reads files the engine's user owns. Checked by
 // images/db/drill-test.sh.
 var drillCapAdd = []string{"CHOWN", "DAC_OVERRIDE", "FOWNER", "SETUID", "SETGID"}
 
@@ -64,7 +64,7 @@ type DrillChecks struct {
 	// (Redis / Valkey: the total key count) must be within TolerancePercent of them.
 	TableCounts      map[string]int64 `json:"table_counts,omitempty"`
 	TolerancePercent float64          `json:"tolerance_percent,omitempty"`
-	// Query is the user's check (falak-db query): it must return at least one row.
+	// Query is the user's check (forest-db query): it must return at least one row.
 	Query string `json:"query,omitempty"`
 }
 
@@ -119,7 +119,7 @@ func (r *DrillResult) add(name string, passed bool, format string, a ...any) {
 	}
 }
 
-func drillContainer(id string) string { return "falak-db-drill-" + id }
+func drillContainer(id string) string { return "forest-db-drill-" + id }
 
 func (p DrillPayload) validate() error {
 	if err := checkID("drill", p.Drill); err != nil {
@@ -346,14 +346,14 @@ func (db *DB) drillBody(p DrillPayload, s InstanceSpec, dir, secrets string) doc
 	}
 	b := docker.CreateBody{
 		Image: s.ref(),
-		Env:   []string{"FALAK_DB_SETTINGS_FILE=" + settingsFile, "FALAK_DB_SPOOL=" + spoolTarget, passwordEnv(s.Engine) + "=" + passwordPath},
+		Env:   []string{"FOREST_DB_SETTINGS_FILE=" + settingsFile, "FOREST_DB_SPOOL=" + spoolTarget, passwordEnv(s.Engine) + "=" + passwordPath},
 		Labels: map[string]string{
 			docker.LabelManaged: "true",
 			LabelDrill:          p.Drill,
 			LabelEngine:         s.Engine,
 		},
 		Healthcheck: &docker.Healthcheck{
-			Test:        []string{"CMD", "falak-db", "health"},
+			Test:        []string{"CMD", "forest-db", "health"},
 			Interval:    int64(5 * time.Second),
 			Timeout:     int64(25 * time.Second),
 			Retries:     3,
@@ -382,9 +382,9 @@ func (db *DB) drillBody(p DrillPayload, s InstanceSpec, dir, secrets string) doc
 	return b
 }
 
-// checkQuery runs the user's check query read-only in the drill's container (falak-db query) and returns its rows.
+// checkQuery runs the user's check query read-only in the drill's container (forest-db query) and returns its rows.
 //
-// The engine stops the statement after 60 s (set on the temporary role falak-db runs it as); the agent gives up after
+// The engine stops the statement after 60 s (set on the temporary role forest-db runs it as); the agent gives up after
 // CheckQueryWait whatever the engine does, and the container goes with the drill.
 func (db *DB) checkQuery(ctx context.Context, container, database, query string) (int64, error) {
 	ctx, cancel := context.WithTimeout(ctx, db.d.CheckQueryWait)

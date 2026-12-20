@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Network\Infrastructure;
+namespace Forest\Network\Infrastructure;
 
-use Falak\Network\Application\Tailscale;
-use Falak\Network\Contracts\WebOriginPolicy;
-use Falak\Network\Domain\Enums\RuleAction;
-use Falak\Network\Domain\Models\FirewallRule;
-use Falak\Network\Domain\Models\PrivateNetworkMember;
-use Falak\Network\Domain\Models\TailscaleNode;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Network\Application\Tailscale;
+use Forest\Network\Contracts\WebOriginPolicy;
+use Forest\Network\Domain\Enums\RuleAction;
+use Forest\Network\Domain\Models\FirewallRule;
+use Forest\Network\Domain\Models\PrivateNetworkMember;
+use Forest\Network\Domain\Models\TailscaleNode;
+use Forest\Servers\Contracts\ServerDirectory;
 
 /**
  * Compiles a server's firewall rules (plus rules implied by its private networks) into the FULL

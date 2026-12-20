@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
-use Falak\Databases\Application\AgentCommands;
-use Falak\Databases\Domain\Enums\ResourceStatus;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Infrastructure\CommandPayloads;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Databases\Application\AgentCommands;
+use Forest\Databases\Domain\Enums\ResourceStatus;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Infrastructure\CommandPayloads;
+use Forest\Identity\Contracts\AuditLog;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 

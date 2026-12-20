@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Projects\Contracts;
+namespace Forest\Projects\Contracts;
 
-use Falak\Projects\Contracts\Data\EnvironmentData;
-use Falak\Projects\Contracts\Data\ProjectData;
-use Falak\Projects\Contracts\Data\ServiceData;
+use Forest\Projects\Contracts\Data\EnvironmentData;
+use Forest\Projects\Contracts\Data\ProjectData;
+use Forest\Projects\Contracts\Data\ServiceData;
 
 /**
  * Read-only lookups of projects, environments and the services placed in them.

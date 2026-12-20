@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Insights\Domain\Models;
+namespace Forest\Insights\Domain\Models;
 
-use Falak\Insights\Domain\Enums\MonitoredEventType;
-use Falak\Insights\Domain\Enums\ThresholdMetric;
+use Forest\Insights\Domain\Enums\MonitoredEventType;
+use Forest\Insights\Domain\Enums\ThresholdMetric;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;

@@ -1,25 +1,25 @@
 <?php
 
-namespace Falak\Templates;
+namespace Forest\Templates;
 
-use Falak\Identity\Contracts\PermissionRegistry;
-use Falak\Identity\Contracts\Role;
-use Falak\Kernel\Support\ModuleServiceProvider;
-use Falak\Sites\Contracts\ComposeInspector;
-use Falak\Templates\Application\Catalog\Catalog;
-use Falak\Templates\Application\Catalog\CatalogLocation;
-use Falak\Templates\Application\Catalog\TemplateParser;
-use Falak\Templates\Application\Compose\ComposeAnalyzer;
-use Falak\Templates\Application\Compose\SiteCompose;
-use Falak\Templates\Application\Console\RenderTemplateCommand;
-use Falak\Templates\Application\Console\SyncTemplatesCommand;
-use Falak\Templates\Application\Import\HostResolver;
-use Falak\Templates\Application\Import\RemoteFetcher;
-use Falak\Templates\Infrastructure\DnsHostResolver;
-use Falak\Templates\Infrastructure\FilesystemCatalog;
-use Falak\Templates\Infrastructure\GuardedHttpFetcher;
-use Falak\Templates\Infrastructure\InspectorComposeAnalyzer;
-use Falak\Templates\Infrastructure\SiteDataCompose;
+use Forest\Identity\Contracts\PermissionRegistry;
+use Forest\Identity\Contracts\Role;
+use Forest\Kernel\Support\ModuleServiceProvider;
+use Forest\Sites\Contracts\ComposeInspector;
+use Forest\Templates\Application\Catalog\Catalog;
+use Forest\Templates\Application\Catalog\CatalogLocation;
+use Forest\Templates\Application\Catalog\TemplateParser;
+use Forest\Templates\Application\Compose\ComposeAnalyzer;
+use Forest\Templates\Application\Compose\SiteCompose;
+use Forest\Templates\Application\Console\RenderTemplateCommand;
+use Forest\Templates\Application\Console\SyncTemplatesCommand;
+use Forest\Templates\Application\Import\HostResolver;
+use Forest\Templates\Application\Import\RemoteFetcher;
+use Forest\Templates\Infrastructure\DnsHostResolver;
+use Forest\Templates\Infrastructure\FilesystemCatalog;
+use Forest\Templates\Infrastructure\GuardedHttpFetcher;
+use Forest\Templates\Infrastructure\InspectorComposeAnalyzer;
+use Forest\Templates\Infrastructure\SiteDataCompose;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Foundation\Application;
@@ -76,7 +76,7 @@ class TemplatesServiceProvider extends ModuleServiceProvider
             $this->commands([RenderTemplateCommand::class, SyncTemplatesCommand::class]);
         }
 
-        // New and fixed templates reach the panel without a Falak release (falak-sh/templates, FALAK_TEMPLATES_URL).
+        // New and fixed templates reach the panel without a Forest release (VersoBit/forest-templates, FOREST_TEMPLATES_URL).
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
             $schedule->command('templates:sync')->hourly()->name('templates:sync')->withoutOverlapping();
         });

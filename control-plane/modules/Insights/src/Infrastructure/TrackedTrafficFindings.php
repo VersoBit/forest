@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Insights\Infrastructure;
+namespace Forest\Insights\Infrastructure;
 
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
-use Falak\Insights\Application\IssueTracker;
-use Falak\Insights\Contracts\Data\IssueData;
-use Falak\Insights\Contracts\IssueKind;
-use Falak\Insights\Contracts\IssueStatus;
-use Falak\Insights\Contracts\PerformanceFindings;
-use Falak\Insights\Contracts\SecurityFindings;
-use Falak\Insights\Domain\Models\Issue;
+use Forest\Insights\Application\IssueTracker;
+use Forest\Insights\Contracts\Data\IssueData;
+use Forest\Insights\Contracts\IssueKind;
+use Forest\Insights\Contracts\IssueStatus;
+use Forest\Insights\Contracts\PerformanceFindings;
+use Forest\Insights\Contracts\SecurityFindings;
+use Forest\Insights\Domain\Models\Issue;
 
 /**
  * Issues from the edge's HTTP traffic (docs/plans/network/http.md): slow endpoints (kind performance) and scanners

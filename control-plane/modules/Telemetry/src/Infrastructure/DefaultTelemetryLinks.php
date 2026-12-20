@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Telemetry\Infrastructure;
+namespace Forest\Telemetry\Infrastructure;
 
 use DateTimeInterface;
-use Falak\Telemetry\Contracts\TelemetryLinks;
-use Falak\Telemetry\Infrastructure\Grafana\GrafanaNames;
+use Forest\Telemetry\Contracts\TelemetryLinks;
+use Forest\Telemetry\Infrastructure\Grafana\GrafanaNames;
 
 /**
  * Relative in-app URLs (usable as Inertia links) plus absolute Grafana URLs.
@@ -39,8 +39,8 @@ final class DefaultTelemetryLinks implements TelemetryLinks
         }
 
         $panes = ['a' => [
-            'datasource' => 'falak-tempo',
-            'queries' => [['refId' => 'A', 'datasource' => ['type' => 'tempo', 'uid' => 'falak-tempo'], 'queryType' => 'traceql', 'query' => strtolower($traceId)]],
+            'datasource' => 'forest-tempo',
+            'queries' => [['refId' => 'A', 'datasource' => ['type' => 'tempo', 'uid' => 'forest-tempo'], 'queryType' => 'traceql', 'query' => strtolower($traceId)]],
             'range' => ['from' => 'now-24h', 'to' => 'now'],
         ]];
 

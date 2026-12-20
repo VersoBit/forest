@@ -1,30 +1,30 @@
 <?php
 
-use Falak\Databases\Contracts\Data\DatabaseData;
-use Falak\Databases\Contracts\Data\DatabaseInstanceData;
-use Falak\Databases\Contracts\DatabaseDirectory;
-use Falak\Databases\Domain\Policies\DatabasesPolicy;
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Fleet\Events\CommandFinished;
-use Falak\Fleet\Infrastructure\ProtocolSchemas;
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Identity\Domain\Models\User;
-use Falak\Identity\Events\OrganizationDeleted;
-use Falak\Sandboxes\Application\Actions\KillSandbox;
-use Falak\Sandboxes\Application\Actions\PauseSandbox;
-use Falak\Sandboxes\Application\Jobs\SweepSandboxes;
-use Falak\Sandboxes\Application\Jobs\SyncSandboxes;
-use Falak\Sandboxes\Domain\Models\Sandbox;
-use Falak\Sandboxes\Domain\Models\SandboxExec;
-use Falak\Sandboxes\Domain\Models\SandboxSnapshot;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Events\ServerDeleted;
-use Falak\Terminal\Application\Jobs\SweepTerminalSessions;
-use Falak\Terminal\Domain\Models\TerminalSession;
+use Forest\Databases\Contracts\Data\DatabaseData;
+use Forest\Databases\Contracts\Data\DatabaseInstanceData;
+use Forest\Databases\Contracts\DatabaseDirectory;
+use Forest\Databases\Domain\Policies\DatabasesPolicy;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Fleet\Events\CommandFinished;
+use Forest\Fleet\Infrastructure\ProtocolSchemas;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Identity\Domain\Models\User;
+use Forest\Identity\Events\OrganizationDeleted;
+use Forest\Sandboxes\Application\Actions\KillSandbox;
+use Forest\Sandboxes\Application\Actions\PauseSandbox;
+use Forest\Sandboxes\Application\Jobs\SweepSandboxes;
+use Forest\Sandboxes\Application\Jobs\SyncSandboxes;
+use Forest\Sandboxes\Domain\Models\Sandbox;
+use Forest\Sandboxes\Domain\Models\SandboxExec;
+use Forest\Sandboxes\Domain\Models\SandboxSnapshot;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Events\ServerDeleted;
+use Forest\Terminal\Application\Jobs\SweepTerminalSessions;
+use Forest\Terminal\Domain\Models\TerminalSession;
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -171,8 +171,8 @@ function snap_databases(string $organizationId, string $serverId): string
         public function instancesForOrganization(string $organizationId): array
         {
             return $organizationId !== $this->org ? [] : [
-                new DatabaseInstanceData($this->id, $this->org, $this->server, 'main-1', 'pg', 'postgresql', '17', 'active', "falak-db-{$this->id}"),
-                new DatabaseInstanceData(strtolower((string) Str::ulid()), $this->org, $this->server, 'main-1', 'cache', 'redis', '7', 'active', 'falak-db-cache'),
+                new DatabaseInstanceData($this->id, $this->org, $this->server, 'main-1', 'pg', 'postgresql', '17', 'active', "forest-db-{$this->id}"),
+                new DatabaseInstanceData(strtolower((string) Str::ulid()), $this->org, $this->server, 'main-1', 'cache', 'redis', '7', 'active', 'forest-db-cache'),
             ];
         }
     });

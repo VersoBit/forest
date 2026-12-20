@@ -10,9 +10,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/system"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/system"
 )
 
 // Docker Engine from Docker's own apt repository (docker-ce): every server runs it (database containers), at least
@@ -128,7 +128,7 @@ func (p *Provisioner) dockerEngine(ctx context.Context, st commands.Stream, min 
 	if err := p.dockerKey(ctx, repo); err != nil {
 		return false, err
 	}
-	sources := fmt.Sprintf("# Managed by Falak\nTypes: deb\nURIs: %s\nSuites: %s\nComponents: stable\nSigned-By: %s\n", repo, codename, dockerKeyring)
+	sources := fmt.Sprintf("# Managed by Forest\nTypes: deb\nURIs: %s\nSuites: %s\nComponents: stable\nSigned-By: %s\n", repo, codename, dockerKeyring)
 	if _, err := p.d.FS.WriteFile(dockerSources, []byte(sources), 0o644); err != nil {
 		return false, err
 	}
@@ -203,7 +203,7 @@ func (p *Provisioner) distroDocker(ctx context.Context, st commands.Stream, a sy
 		return false, err
 	}
 	if !versionAtLeast(upstreamVersion(cand), min) {
-		return false, fmt.Errorf("docker: Docker's repository has no packages for %s %s yet, and its docker.io (%q) is older than %s: Falak needs Docker %s or newer", id, codename, cand, min, min)
+		return false, fmt.Errorf("docker: Docker's repository has no packages for %s %s yet, and its docker.io (%q) is older than %s: Forest needs Docker %s or newer", id, codename, cand, min, min)
 	}
 	fmt.Fprintf(st.Stdout(), "docker: Docker's repository has no %s %s suite yet; using %s's docker.io %s\n", id, codename, id, upstreamVersion(cand))
 	if _, ok := have["docker-ce"]; ok {

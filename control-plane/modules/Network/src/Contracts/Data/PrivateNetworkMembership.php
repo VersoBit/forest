@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Network\Contracts\Data;
+namespace Forest\Network\Contracts\Data;
 
 final readonly class PrivateNetworkMembership
 {

@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Uptime\Application\Jobs;
+namespace Forest\Uptime\Application\Jobs;
 
 use Carbon\CarbonImmutable;
-use Falak\Uptime\Application\Actions\RecordCheck;
-use Falak\Uptime\Application\Probing\Connectivity;
-use Falak\Uptime\Application\Probing\Prober;
-use Falak\Uptime\Domain\Models\Monitor;
+use Forest\Uptime\Application\Actions\RecordCheck;
+use Forest\Uptime\Application\Probing\Connectivity;
+use Forest\Uptime\Application\Probing\Prober;
+use Forest\Uptime\Domain\Models\Monitor;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;

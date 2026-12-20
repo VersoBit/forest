@@ -10,15 +10,15 @@ $versions = [
 
 // Database images run pinned by digest, never a tag as pulled: the digests of the images CI published and signed
 // (db-image-digests.json, {"postgresql": {"17": "sha256:…"}}, written by tools/db-image-digests.sh in release.yml before the
-// control-plane image is built; docs/DB_IMAGES.md "Trust"), overridable per major with FALAK_DB_IMAGE_DIGEST_<ENGINE>_<MAJOR>
+// control-plane image is built; docs/DB_IMAGES.md "Trust"), overridable per major with FOREST_DB_IMAGE_DIGEST_<ENGINE>_<MAJOR>
 // (dots as underscores). A major without a digest can't be created or upgraded to.
-$manifest = (string) env('FALAK_DB_IMAGE_DIGESTS', __DIR__.'/db-image-digests.json');
+$manifest = (string) env('FOREST_DB_IMAGE_DIGESTS', __DIR__.'/db-image-digests.json');
 $manifest = str_starts_with($manifest, '/') ? $manifest : base_path($manifest);
 $digests = is_file($manifest) ? (array) json_decode((string) file_get_contents($manifest), true) : [];
 
 foreach ($versions as $engine => $majors) {
     foreach ($majors as $major) {
-        $digest = env('FALAK_DB_IMAGE_DIGEST_'.strtoupper($engine).'_'.str_replace('.', '_', $major));
+        $digest = env('FOREST_DB_IMAGE_DIGEST_'.strtoupper($engine).'_'.str_replace('.', '_', $major));
 
         if (is_string($digest) && $digest !== '') {
             $digests[$engine][$major] = $digest;
@@ -27,11 +27,11 @@ foreach ($versions as $engine => $majors) {
 }
 
 return [
-    // Every managed database is a container of a Falak database image (docs/DB_IMAGES.md): ghcr.io/falak-sh/
-    // falak-<engine>:<major>, always run by the pinned digest above (the agent refuses anything else). The first version
+    // Every managed database is a container of a Forest database image (docs/DB_IMAGES.md): ghcr.io/versobit/
+    // forest-<engine>:<major>, always run by the pinned digest above (the agent refuses anything else). The first version
     // of each engine is the default of a new instance; a new digest for a major is a minor upgrade.
-    'registry' => rtrim((string) env('FALAK_DB_IMAGE_REGISTRY', 'ghcr.io/falak-sh'), '/'),
-    'tag_suffix' => (string) env('FALAK_DB_IMAGE_TAG_SUFFIX', ''),
+    'registry' => rtrim((string) env('FOREST_DB_IMAGE_REGISTRY', 'ghcr.io/versobit'), '/'),
+    'tag_suffix' => (string) env('FOREST_DB_IMAGE_TAG_SUFFIX', ''),
     'versions' => $versions,
     'digests' => $digests,
 
@@ -49,18 +49,18 @@ return [
         'max' => 16 * 1024 ** 4,
     ],
 
-    // Host ports Falak publishes instances on (127.0.0.1, plus private addresses for other servers); one per instance
+    // Host ports Forest publishes instances on (127.0.0.1, plus private addresses for other servers); one per instance
     // and server.
     'host_ports' => [20000, 29999],
 
-    // TLS certificates of instances (issued by the Falak CA).
+    // TLS certificates of instances (issued by the Forest CA).
     'tls_days' => 397,
     // Certificates are renewed (and the engine restarted with them) this many days before they expire.
     'tls_renew_days' => 30,
 
     // Redis / Valkey password rotations: the previous password stays valid this many hours, while apps are redeployed
     // with the new one, then the agent drops it.
-    'password_overlap_hours' => (int) env('FALAK_DB_PASSWORD_OVERLAP_HOURS', 24),
+    'password_overlap_hours' => (int) env('FOREST_DB_PASSWORD_OVERLAP_HOURS', 24),
 
     // A major upgrade's old instance: its container is removed this many hours after the upgrade, once the new one is
     // healthy. Its data volume stays until someone deletes it.
@@ -70,12 +70,12 @@ return [
     // instance in this many seconds.
     'secrets_restore_throttle' => 300,
 
-    // Open connections above this share of the server's limit (falak-db stats, every heartbeat) for this long alert
+    // Open connections above this share of the server's limit (forest-db stats, every heartbeat) for this long alert
     // (databases.connections_high).
     'connections_alert_percent' => 80,
     'connections_alert_seconds' => 300,
 
-    // What the agent's `falak-db observe` reports once a minute (db.observed, docs/plans/OBSERVABILITY.md phase 3).
+    // What the agent's `forest-db observe` reports once a minute (db.observed, docs/plans/OBSERVABILITY.md phase 3).
     'observability' => [
         // Top query stats and daily size samples are kept this long.
         'retention_days' => 30,
@@ -89,21 +89,21 @@ return [
         // Authentication failures in one minute that make an Issue ("repeated"); every other engine error does at once.
         'auth_failed_min' => 5,
         // A slow query shape becomes an Issue once its hour has this many calls (Redis / Valkey commands: _kv).
-        'issue_min_calls' => (int) env('FALAK_DB_ISSUE_MIN_CALLS', 5),
-        'issue_min_calls_kv' => (int) env('FALAK_DB_ISSUE_MIN_CALLS_KV', 20),
+        'issue_min_calls' => (int) env('FOREST_DB_ISSUE_MIN_CALLS', 5),
+        'issue_min_calls_kv' => (int) env('FOREST_DB_ISSUE_MIN_CALLS_KV', 20),
         // An instance whose last report is older than this counts as not reporting (an older image or agent).
         'stale_seconds' => 600,
     ],
 
-    // Providers whose servers of one account and region share a private network by default, used when no Falak private
+    // Providers whose servers of one account and region share a private network by default, used when no Forest private
     // network connects an instance's server with a consumer's: DigitalOcean (each region's default VPC) and Lightsail.
     // Not Hetzner, Vultr, Linode: their private networks are opt-in and can differ per server, so a private IPv4 says
-    // nothing about who shares it. Servers must be created by Falak with the same provider credential, in the same
+    // nothing about who shares it. Servers must be created by Forest with the same provider credential, in the same
     // region.
     'provider_private_networks' => ['digitalocean', 'lightsail'],
     // Custom servers: their private IPv4s are taken as one network (never in production — they may be NATed or in
     // different networks). The sim's fleet network uses it.
-    'custom_private_network' => (bool) env('FALAK_DB_CUSTOM_PRIVATE_NETWORK', false),
+    'custom_private_network' => (bool) env('FOREST_DB_CUSTOM_PRIVATE_NETWORK', false),
 
     'password_length' => 32,
 
@@ -125,9 +125,9 @@ return [
     // Restore drills (docs/BACKUPS.md): the throwaway instance's memory limit (the instance's own when smaller, the
     // engine's minimum when larger), and how far the restored row counts may be from those at backup time.
     'drills' => [
-        'memory_bytes' => (int) env('FALAK_DRILL_MEMORY_BYTES', 512 * 1024 ** 2),
-        'cpus' => (float) env('FALAK_DRILL_CPUS', 1),
-        'tolerance_percent' => (float) env('FALAK_DRILL_TOLERANCE_PERCENT', 10),
+        'memory_bytes' => (int) env('FOREST_DRILL_MEMORY_BYTES', 512 * 1024 ** 2),
+        'cpus' => (float) env('FOREST_DRILL_CPUS', 1),
+        'tolerance_percent' => (float) env('FOREST_DRILL_TOLERANCE_PERCENT', 10),
     ],
 
     // Point-in-time recovery (docs/BACKUPS.md): recovery points kept and a new base backup every so many days (per
@@ -150,10 +150,10 @@ return [
     ],
 
     // Presigned URL lifetimes (seconds). The upload URL must outlive queueing + the dump itself.
-    'upload_url_ttl' => (int) env('FALAK_BACKUP_UPLOAD_URL_TTL', 12 * 3600),
-    'download_url_ttl' => (int) env('FALAK_BACKUP_DOWNLOAD_URL_TTL', 6 * 3600),
+    'upload_url_ttl' => (int) env('FOREST_BACKUP_UPLOAD_URL_TTL', 12 * 3600),
+    'download_url_ttl' => (int) env('FOREST_BACKUP_DOWNLOAD_URL_TTL', 6 * 3600),
     // "Download" links of the panel: a short-lived presigned GET, opened right away by the browser.
-    'download_link_ttl' => (int) env('FALAK_BACKUP_DOWNLOAD_LINK_TTL', 300),
+    'download_link_ttl' => (int) env('FOREST_BACKUP_DOWNLOAD_LINK_TTL', 300),
 
     // Control-plane → object storage requests (verification, pruning).
     'storage_timeout' => 30,
@@ -161,5 +161,5 @@ return [
     // Allow storage endpoints on private / loopback / link-local addresses (self-hosted MinIO on a LAN).
     // Off by default: otherwise any storage admin could make the control plane probe internal services.
     // Ignored on a managed install (controlplane.managed).
-    'allow_private_endpoints' => (bool) env('FALAK_STORAGE_ALLOW_PRIVATE_ENDPOINTS', false),
+    'allow_private_endpoints' => (bool) env('FOREST_STORAGE_ALLOW_PRIVATE_ENDPOINTS', false),
 ];

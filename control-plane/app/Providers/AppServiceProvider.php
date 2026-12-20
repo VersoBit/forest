@@ -2,7 +2,7 @@
 
 namespace App\Providers;
 
-use Falak\Kernel\Support\SharedProps;
+use Forest\Kernel\Support\SharedProps;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider

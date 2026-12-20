@@ -1,6 +1,6 @@
-import { Button } from '@/components/falak/button';
-import { ConfirmDestructive } from '@/components/falak/confirm-destructive';
-import { Section } from '@/components/falak/section';
+import { Button } from '@/components/forest/button';
+import { ConfirmDestructive } from '@/components/forest/confirm-destructive';
+import { Section } from '@/components/forest/section';
 import ServerLayout, { type ServerHeader } from '@/layouts/server-layout';
 import { serverSectionsFor, shellContext } from '@/lib/registry';
 import { type SharedData } from '@/types';
@@ -97,7 +97,7 @@ function TailscaleSection({ server, tailscale }: { server: ServerHeader; tailsca
                     )}
                     {node.status === 'active' && !node.routes_approved && (
                         <p className="text-fg-muted text-xs">
-                            Approve the server’s routes in the Tailscale admin console (or auto-approve tag:falak), then refresh.
+                            Approve the server’s routes in the Tailscale admin console (or auto-approve tag:forest), then refresh.
                         </p>
                     )}
                     {node.error && (

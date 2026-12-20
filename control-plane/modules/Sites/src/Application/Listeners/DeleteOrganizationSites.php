@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Sites\Application\Listeners;
+namespace Forest\Sites\Application\Listeners;
 
-use Falak\Identity\Events\OrganizationDeleted;
-use Falak\Sites\Application\Actions\DeleteSite;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Identity\Events\OrganizationDeleted;
+use Forest\Sites\Application\Actions\DeleteSite;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 final class DeleteOrganizationSites implements ShouldQueue

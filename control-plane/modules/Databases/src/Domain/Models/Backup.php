@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Databases\Domain\Models;
+namespace Forest\Databases\Domain\Models;
 
-use Falak\Databases\Domain\Enums\BackupStatus;
-use Falak\Databases\Domain\Enums\Compression;
-use Falak\Databases\Domain\Enums\Engine;
-use Falak\Kernel\Security\BackupKeys;
+use Forest\Databases\Domain\Enums\BackupStatus;
+use Forest\Databases\Domain\Enums\Compression;
+use Forest\Databases\Domain\Enums\Engine;
+use Forest\Kernel\Security\BackupKeys;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -39,9 +39,9 @@ use Illuminate\Support\Carbon;
  * @property string $type logical|base (a physical backup of the whole instance, for point-in-time recovery)
  * @property ?string $log_start bases: postgres start_wal, mysql/mariadb the binlog the base starts in
  * @property ?string $log_stop bases: postgres stop_wal
- * @property ?Carbon $base_started_at bases: falak-db's start (the server's clock)
+ * @property ?Carbon $base_started_at bases: forest-db's start (the server's clock)
  * @property ?int $pitr_epoch bases: the instance's log epoch when it was taken
- * @property ?Carbon $base_finished_at bases: falak-db's end, the earliest point it restores to
+ * @property ?Carbon $base_finished_at bases: forest-db's end, the earliest point it restores to
  * @property BackupStatus $status
  * @property ?int $size_bytes
  * @property ?int $uncompressed_bytes

@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Builds\Application;
+namespace Forest\Builds\Application;
 
-use Falak\Projects\Contracts\VariableReferences;
-use Falak\Secrets\Contracts\Data\SecretAccessor;
-use Falak\Secrets\Contracts\Secrets;
-use Falak\Sites\Contracts\BuildMode;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Projects\Contracts\VariableReferences;
+use Forest\Secrets\Contracts\Data\SecretAccessor;
+use Forest\Secrets\Contracts\Secrets;
+use Forest\Sites\Contracts\BuildMode;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
 use RuntimeException;
 
 /**
@@ -84,8 +84,8 @@ final class BuildConfiguration
     }
 
     /**
-     * Native build command overrides from the site's variables (as Railway's RAILPACK_*_CMD): FALAK_INSTALL_COMMAND
-     * replaces the detected dependency install, FALAK_BUILD_COMMAND the build step (both run with `sh -c`).
+     * Native build command overrides from the site's variables (as Railway's RAILPACK_*_CMD): FOREST_INSTALL_COMMAND
+     * replaces the detected dependency install, FOREST_BUILD_COMMAND the build step (both run with `sh -c`).
      *
      * @return array{install_command?: string, build_command?: string}
      */
@@ -94,8 +94,8 @@ final class BuildConfiguration
         $variables = $this->sites->environment($site->id)->variables ?? [];
 
         return array_filter([
-            'install_command' => trim((string) ($variables['FALAK_INSTALL_COMMAND'] ?? '')),
-            'build_command' => trim((string) ($variables['FALAK_BUILD_COMMAND'] ?? '')),
+            'install_command' => trim((string) ($variables['FOREST_INSTALL_COMMAND'] ?? '')),
+            'build_command' => trim((string) ($variables['FOREST_BUILD_COMMAND'] ?? '')),
         ], fn (string $command) => $command !== '');
     }
 
@@ -124,7 +124,7 @@ final class BuildConfiguration
         ] + ($commands === [] ? [] : ['commands' => $commands])));
     }
 
-    /** Runtime hint for falak-builder (php|node|bun|deno|static). */
+    /** Runtime hint for forest-builder (php|node|bun|deno|static). */
     public static function runtimeHint(SiteData $site): ?string
     {
         return match (true) {

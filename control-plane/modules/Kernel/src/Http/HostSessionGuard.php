@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Kernel\Http;
+namespace Forest\Kernel\Http;
 
 use Illuminate\Auth\SessionGuard;
 
 /**
  * The session guard with a `__Host-` prefixed remember-me cookie (see HostCookies): a preview on a sibling host
- * can't plant one for the shared registrable domain. Registered as the `falak-session` auth driver.
+ * can't plant one for the shared registrable domain. Registered as the `forest-session` auth driver.
  */
 class HostSessionGuard extends SessionGuard
 {

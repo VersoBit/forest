@@ -58,10 +58,10 @@ func (a *App) browserLogin(ctx context.Context, url string, openBrowser bool) (s
 		case pending == "access_denied":
 			return "", errors.New("the login was denied in the browser")
 		default:
-			return "", errors.New("the login request expired: run `falak login` again")
+			return "", errors.New("the login request expired: run `forest login` again")
 		}
 	}
-	return "", errors.New("the login request expired: run `falak login` again")
+	return "", errors.New("the login request expired: run `forest login` again")
 }
 
 // revokeStoredToken revokes a browser-login token on the server before logout forgets it. A token pasted in by hand

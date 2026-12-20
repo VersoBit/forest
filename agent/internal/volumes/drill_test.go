@@ -11,7 +11,7 @@ import (
 
 	"filippo.io/age"
 
-	"github.com/OthmanHaba/falak/agent/internal/backupcrypt"
+	"github.com/VersoBit/forest/agent/internal/backupcrypt"
 )
 
 // roomy wires the object store and plenty of free space.
@@ -139,7 +139,7 @@ func TestVolumeDrill(t *testing.T) {
 	if r.Status != "passed" || r.Files != 2 || len(r.Checks) != 2 {
 		t.Fatalf("%+v", r)
 	}
-	scratch := e.fs.P("/var/lib/falak/volumes/.drills/" + p.Drill)
+	scratch := e.fs.P("/var/lib/forest/volumes/.drills/" + p.Drill)
 	if _, err := os.Stat(scratch); !os.IsNotExist(err) {
 		t.Fatal("the drill's scratch directory was left behind")
 	}

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Sites\Contracts;
+namespace Forest\Sites\Contracts;
 
 /**
  * Which site variables hold secrets. Their names go to agents in payloads' `mask` (the agent masks the values in

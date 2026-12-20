@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Terminal\Application\Listeners;
+namespace Forest\Terminal\Application\Listeners;
 
-use Falak\Identity\Events\MemberRemoved;
-use Falak\Identity\Events\MemberRoleChanged;
-use Falak\Terminal\Domain\Enums\SessionStatus;
-use Falak\Terminal\Domain\Models\TerminalSession;
-use Falak\Terminal\Infrastructure\RelayKicker;
+use Forest\Identity\Events\MemberRemoved;
+use Forest\Identity\Events\MemberRoleChanged;
+use Forest\Terminal\Domain\Enums\SessionStatus;
+use Forest\Terminal\Domain\Models\TerminalSession;
+use Forest\Terminal\Infrastructure\RelayKicker;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**

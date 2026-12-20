@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Alerting\Contracts;
+namespace Forest\Alerting\Contracts;
 
-use Falak\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Contracts\Data\AlertData;
 
 /**
  * Implement on any module event to have Alerting route it through the organization's alert

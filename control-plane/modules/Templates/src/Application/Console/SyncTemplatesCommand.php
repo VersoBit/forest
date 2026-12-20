@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Templates\Application\Console;
+namespace Forest\Templates\Application\Console;
 
-use Falak\Templates\Application\Catalog\CatalogSync;
+use Forest\Templates\Application\Catalog\CatalogSync;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -14,7 +14,7 @@ final class SyncTemplatesCommand extends Command
 {
     protected $signature = 'templates:sync';
 
-    protected $description = 'Download the latest published template catalog (FALAK_TEMPLATES_URL)';
+    protected $description = 'Download the latest published template catalog (FOREST_TEMPLATES_URL)';
 
     public function handle(CatalogSync $sync): int
     {

@@ -1,5 +1,5 @@
 // Package cgroup gives services on the host (classic sites, PHP-FPM, workers, daemons) their resource limits: one
-// systemd slice per service, falak-<key>.slice under falak.slice (cgroup v2), with MemoryMax / MemoryHigh / MemoryLow
+// systemd slice per service, forest-<key>.slice under forest.slice (cgroup v2), with MemoryMax / MemoryHigh / MemoryLow
 // / CPUQuota / TasksMax. The supervisor starts a program inside its slice as a transient scope (systemd-run --scope);
 // a site's own PHP-FPM master runs as a service with Slice=. Changed limits are applied live with
 // `systemctl set-property --runtime` — nothing restarts.
@@ -18,14 +18,14 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/resources"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/resources"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // Slice mirrors one proc.apply `slices` entry. Zero values are "no limit".
 type Slice struct {
-	// Name is the key: the unit is falak-<name>.slice. No dashes (a dash in a slice name nests it under another).
+	// Name is the key: the unit is forest-<name>.slice. No dashes (a dash in a slice name nests it under another).
 	Name            string `json:"name"`
 	MemoryMaxBytes  int64  `json:"memory_max_bytes,omitempty"`
 	MemoryHighBytes int64  `json:"memory_high_bytes,omitempty"`
@@ -39,15 +39,15 @@ type Slice struct {
 var NameRe = regexp.MustCompile(`^[a-z0-9_]{1,80}$`)
 
 // Unit is the slice's systemd unit name.
-func Unit(name string) string { return "falak-" + name + ".slice" }
+func Unit(name string) string { return "forest-" + name + ".slice" }
 
 // UnitDir holds the slice units.
 const UnitDir = "/etc/systemd/system"
 
-// CgroupRoot is where falak.slice's children live on cgroup v2.
-var CgroupRoot = "/sys/fs/cgroup/falak.slice"
+// CgroupRoot is where forest.slice's children live on cgroup v2.
+var CgroupRoot = "/sys/fs/cgroup/forest.slice"
 
-const header = "# Managed by Falak — do not edit\n"
+const header = "# Managed by Forest — do not edit\n"
 
 func (s Slice) validate() error {
 	if !NameRe.MatchString(s.Name) {
@@ -93,7 +93,7 @@ func (s Slice) properties() []string {
 func Render(s Slice) string {
 	var b strings.Builder
 	b.WriteString(header)
-	fmt.Fprintf(&b, "[Unit]\nDescription=Falak limits for %s\nBefore=slices.target\n\n[Slice]\nMemoryAccounting=yes\nCPUAccounting=yes\nTasksAccounting=yes\n", s.Name)
+	fmt.Fprintf(&b, "[Unit]\nDescription=Forest limits for %s\nBefore=slices.target\n\n[Slice]\nMemoryAccounting=yes\nCPUAccounting=yes\nTasksAccounting=yes\n", s.Name)
 	for _, p := range s.properties() {
 		if strings.HasSuffix(p, "=") {
 			continue // CPUQuota= empty: no quota
@@ -204,7 +204,7 @@ func (m *Manager) Prune(ctx context.Context, keep []Slice) ([]string, error) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	files, _ := filepath.Glob(m.FS.P(filepath.Join(UnitDir, "falak-*.slice")))
+	files, _ := filepath.Glob(m.FS.P(filepath.Join(UnitDir, "forest-*.slice")))
 	var removed []string
 	for _, f := range files {
 		unit := filepath.Base(f)
@@ -218,7 +218,7 @@ func (m *Manager) Prune(ctx context.Context, keep []Slice) ([]string, error) {
 		if _, err := m.FS.Remove(filepath.Join(UnitDir, unit)); err != nil {
 			return nil, err
 		}
-		removed = append(removed, strings.TrimSuffix(strings.TrimPrefix(unit, "falak-"), ".slice"))
+		removed = append(removed, strings.TrimSuffix(strings.TrimPrefix(unit, "forest-"), ".slice"))
 	}
 	if len(removed) == 0 {
 		return []string{}, nil
@@ -243,8 +243,8 @@ func (m *Manager) run(ctx context.Context, name string, args ...string) error {
 
 // ScopeSpec is a supervised process started inside a slice.
 type ScopeSpec struct {
-	// Slice is the key of the scope's slice (falak-<Slice>.slice); without one the scope goes into SliceUnit, a full
-	// slice unit name (falak.slice on the control-plane machine).
+	// Slice is the key of the scope's slice (forest-<Slice>.slice); without one the scope goes into SliceUnit, a full
+	// slice unit name (forest.slice on the control-plane machine).
 	Slice, SliceUnit string
 	// Unit is the scope's name without .scope (deterministic, so a leftover of a crashed agent is found and stopped).
 	Unit    string
@@ -322,7 +322,7 @@ func UserCanEnter(dir string, uid, gid uint32, groups []uint32) error {
 }
 
 // ScopeUnitRe is a scope name.
-var ScopeUnitRe = regexp.MustCompile(`^falak-proc-[a-z0-9_.-]+-[0-9]+$`)
+var ScopeUnitRe = regexp.MustCompile(`^forest-proc-[a-z0-9_.-]+-[0-9]+$`)
 
 // ScopeCommand is the argv that runs the command inside the slice. systemd-run --scope registers the scope and
 // execs in place, and setpriv (util-linux) drops to the user with its supplementary groups the same way: the
@@ -371,13 +371,13 @@ func SetOOMScoreAdj(pid, adj int) error {
 
 // ---- OOM kills ----
 
-// OOMKills reads the oom_kill counter of every Falak slice (memory.events counts the slice's whole subtree: its
+// OOMKills reads the oom_kill counter of every Forest slice (memory.events counts the slice's whole subtree: its
 // scopes and services). The map is keyed by slice name.
 func OOMKills(root string) map[string]int {
 	out := map[string]int{}
-	dirs, _ := filepath.Glob(filepath.Join(root, "falak-*.slice"))
+	dirs, _ := filepath.Glob(filepath.Join(root, "forest-*.slice"))
 	for _, d := range dirs {
-		name := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(d), "falak-"), ".slice")
+		name := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(d), "forest-"), ".slice")
 		if !NameRe.MatchString(name) {
 			continue
 		}

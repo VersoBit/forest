@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Limits\Infrastructure;
+namespace Forest\Limits\Infrastructure;
 
-use Falak\Limits\Contracts\CapacitySource;
-use Falak\Limits\Contracts\CapacitySources;
+use Forest\Limits\Contracts\CapacitySource;
+use Forest\Limits\Contracts\CapacitySources;
 use Illuminate\Contracts\Container\Container;
 
 final class InMemoryCapacitySources implements CapacitySources

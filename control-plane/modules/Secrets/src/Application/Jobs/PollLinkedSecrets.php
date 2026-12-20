@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Secrets\Application\Jobs;
+namespace Forest\Secrets\Application\Jobs;
 
-use Falak\Secrets\Domain\Enums\SecretKind;
-use Falak\Secrets\Domain\Models\Secret;
+use Forest\Secrets\Domain\Enums\SecretKind;
+use Forest\Secrets\Domain\Models\Secret;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 

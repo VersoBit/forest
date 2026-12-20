@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\SourceControl\Domain\Models;
+namespace Forest\SourceControl\Domain\Models;
 
-use Falak\Kernel\Security\Casts\SealedArray;
-use Falak\SourceControl\Contracts\Data\ConnectionData;
-use Falak\SourceControl\Contracts\ProviderType;
+use Forest\Kernel\Security\Casts\SealedArray;
+use Forest\SourceControl\Contracts\Data\ConnectionData;
+use Forest\SourceControl\Contracts\ProviderType;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;

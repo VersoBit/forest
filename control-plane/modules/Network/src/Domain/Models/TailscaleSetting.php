@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Network\Domain\Models;
+namespace Forest\Network\Domain\Models;
 
-use Falak\Kernel\Security\Casts\Sealed;
+use Forest\Kernel\Security\Casts\Sealed;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 

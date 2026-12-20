@@ -4,11 +4,11 @@ import { storageStatePath } from './global-setup';
 import { globalAllowedConsole } from './routes';
 
 /**
- * Config as code: UiDemoSeeder makes the Default project follow acme/storefront's falak.yaml, which manages
+ * Config as code: UiDemoSeeder makes the Default project follow acme/storefront's forest.yaml, which manages
  * Storefront's deploy strategy and health check path. Settings → Deploy shows those fields read-only with the
- * "Managed by falak.yaml @ 4be09d2" badge; fields the file doesn't set (releases to keep) stay editable. Changes nothing.
+ * "Managed by forest.yaml @ 4be09d2" badge; fields the file doesn't set (releases to keep) stay editable. Changes nothing.
  */
-test('fields falak.yaml manages are read-only, the others editable', async ({ browser, baseURL }) => {
+test('fields forest.yaml manages are read-only, the others editable', async ({ browser, baseURL }) => {
     const context = await browser.newContext({
         baseURL,
         ignoreHTTPSErrors: true,
@@ -39,7 +39,7 @@ test('fields falak.yaml manages are read-only, the others editable', async ({ br
 
     const form = page.locator('form#deploy-strategy');
     await form.scrollIntoViewIfNeeded();
-    await expect(form.getByTestId('managed-badge').first()).toContainText('Managed by falak.yaml @ 4be09d2');
+    await expect(form.getByTestId('managed-badge').first()).toContainText('Managed by forest.yaml @ 4be09d2');
     await expect(form.getByRole('combobox').first()).toBeDisabled();
     await expect(form.getByLabel('Releases to keep')).toBeEnabled();
 

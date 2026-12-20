@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Config\Application\Reading;
+namespace Forest\Config\Application\Reading;
 
-use Falak\Config\Contracts\Pointer;
+use Forest\Config\Contracts\Pointer;
 
 /**
  * Line and column of the values of a YAML file by JSON Pointer. symfony/yaml keeps no positions, so this is a small

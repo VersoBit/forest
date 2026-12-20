@@ -1,27 +1,27 @@
 <?php
 
-use Falak\Config\Contracts\ApplyContext;
-use Falak\Config\Contracts\ApplyPhase;
-use Falak\Config\Contracts\Change;
-use Falak\Config\Contracts\ConfigScope;
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Config\Domain\Models\ConfigSource;
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Edge\Domain\Enums\WwwRedirect;
-use Falak\Edge\Domain\Models\Certificate;
-use Falak\Edge\Domain\Models\DnsCredential;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Edge\Domain\Models\Header;
-use Falak\Edge\Domain\Models\Redirect;
-use Falak\Edge\Infrastructure\Config\EdgeReconciler;
-use Falak\Identity\Contracts\Role;
-use Falak\Projects\Domain\Models\Project;
+use Forest\Config\Contracts\ApplyContext;
+use Forest\Config\Contracts\ApplyPhase;
+use Forest\Config\Contracts\Change;
+use Forest\Config\Contracts\ConfigScope;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Config\Domain\Models\ConfigSource;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Domain\Enums\WwwRedirect;
+use Forest\Edge\Domain\Models\Certificate;
+use Forest\Edge\Domain\Models\DnsCredential;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Edge\Domain\Models\Header;
+use Forest\Edge\Domain\Models\Redirect;
+use Forest\Edge\Infrastructure\Config\EdgeReconciler;
+use Forest\Identity\Contracts\Role;
+use Forest\Projects\Domain\Models\Project;
 use Illuminate\Support\Str;
 
 require_once __DIR__.'/../Support/helpers.php';
 
-// falak.yaml's domains, redirects and headers (Edge's Reconcilable): current → desired → ChangeSet tables, apply,
+// forest.yaml's domains, redirects and headers (Edge's Reconcilable): current → desired → ChangeSet tables, apply,
 // ownership, and the dashboard's read-only signal.
 
 beforeEach(function () {
@@ -34,7 +34,7 @@ beforeEach(function () {
     $environment = $project->production();
     ConfigSource::query()->create([
         'organization_id' => $this->org, 'project_id' => $project->id, 'source_connection_id' => strtolower((string) Str::ulid()),
-        'repository' => 'acme/shop', 'path' => 'falak.yaml',
+        'repository' => 'acme/shop', 'path' => 'forest.yaml',
     ]);
     $run = ConfigRun::query()->create([
         'organization_id' => $this->org, 'project_id' => $project->id, 'environment_id' => $environment->id, 'environment' => $environment->slug,
@@ -217,7 +217,7 @@ it('shows managed routes read-only and refuses edits of them', function () {
     $domains = collect($this->getJson("{$base}/domains")->assertOk()->json('data.domains'));
     $routing = $this->getJson("{$base}/routing")->assertOk();
 
-    expect($domains->firstWhere('id', $domain->id)['managed']['badge'])->toBe('Managed by falak.yaml @ bbbbbbb')
+    expect($domains->firstWhere('id', $domain->id)['managed']['badge'])->toBe('Managed by forest.yaml @ bbbbbbb')
         ->and($domains->firstWhere('id', $free->id)['managed'])->toBeNull()
         ->and($routing->json('data.redirects.0.managed.paths'))->toBe(['/redirects/~1a'])
         ->and($routing->json('data.headers.0.managed.paths'))->toBe(['/headers/X-Frame-Options']);

@@ -1,4 +1,4 @@
-import { Button, Dialog, Field, Input, Select, Tag, Textarea } from '@/components/falak';
+import { Button, Dialog, Field, Input, Select, Tag, Textarea } from '@/components/forest';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { KeyRound, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -8,7 +8,7 @@ import { useEffect, useState, type FormEvent } from 'react';
  * drills, the badges of a backup, and exporting a backup's key.
  */
 
-/** cp: Falak holds each backup's key (sealed); customer: encrypted to an age recipient, Falak never has it. */
+/** cp: Forest holds each backup's key (sealed); customer: encrypted to an age recipient, Forest never has it. */
 export type EncryptionMode = 'cp' | 'customer';
 export type DrillFrequency = 'off' | 'weekly' | 'monthly';
 export type DrillStatus = 'pending' | 'passed' | 'failed' | 'skipped';
@@ -107,8 +107,8 @@ export function ProtectionFields({
                 label="Backup keys"
                 hint={
                     value.encryption_mode === 'cp'
-                        ? 'Falak holds each backup’s key, sealed under your organization’s key.'
-                        : 'Encrypted to your age key: Falak can’t read these backups, or check them in drills.'
+                        ? 'Forest holds each backup’s key, sealed under your organization’s key.'
+                        : 'Encrypted to your age key: Forest can’t read these backups, or check them in drills.'
                 }
                 error={errors.encryption_mode}
             >
@@ -116,7 +116,7 @@ export function ProtectionFields({
                     value={value.encryption_mode}
                     onValueChange={(mode) => set({ encryption_mode: mode as EncryptionMode })}
                     options={[
-                        { value: 'cp', label: 'Held by Falak' },
+                        { value: 'cp', label: 'Held by Forest' },
                         { value: 'customer', label: 'Customer-held (age)' },
                     ]}
                 />
@@ -185,7 +185,7 @@ export function BackupBadges({
             ) : (
                 <Tag
                     icon={<KeyRound />}
-                    title={backup.encryption_mode === 'customer' ? 'Encrypted with your age key' : 'Encrypted, key held by Falak'}
+                    title={backup.encryption_mode === 'customer' ? 'Encrypted with your age key' : 'Encrypted, key held by Forest'}
                 >
                     {backup.encryption_mode === 'customer' ? 'your key' : 'encrypted'}
                 </Tag>
@@ -325,7 +325,7 @@ function saveFile(name: string, content: string) {
 
 /**
  * "Export backup key": POST the export URL; a 423 asks for re-authentication first. The key file downloads for
- * `falak-restore --key-file`.
+ * `forest-restore --key-file`.
  */
 export function useKeyExport(onError: (message: string) => void) {
     const [pending, setPending] = useState<string | null>(null);

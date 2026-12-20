@@ -1,4 +1,4 @@
-// Package httpstats aggregates the edge's access records into per-site HTTP metrics (falak.net.http.*,
+// Package httpstats aggregates the edge's access records into per-site HTTP metrics (forest.net.http.*,
 // docs/plans/network/http.md): what the HTTP tab charts continuously. Drill-downs (paths, clients, user agents) stay
 // in Loki, so every label here is a small fixed set.
 package httpstats
@@ -13,16 +13,16 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/logs"
-	"github.com/OthmanHaba/falak/agent/internal/obs"
-	"github.com/OthmanHaba/falak/agent/internal/otlp"
+	"github.com/VersoBit/forest/agent/internal/logs"
+	"github.com/VersoBit/forest/agent/internal/obs"
+	"github.com/VersoBit/forest/agent/internal/otlp"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 )
 
 // ProbeAgent is the user agent prefix of the control plane's health checks: left out of every metric.
-const ProbeAgent = "Falak-HealthCheck/"
+const ProbeAgent = "Forest-HealthCheck/"
 
 // Interval is how often the metrics are emitted.
 const Interval = 60 * time.Second
@@ -30,7 +30,7 @@ const Interval = 60 * time.Second
 // IdleAfter drops a site's series once it served nothing for this long (a removed site stops reporting).
 const IdleAfter = time.Hour
 
-// Buckets are the upper bounds (ms) of falak.net.http.server.duration.
+// Buckets are the upper bounds (ms) of forest.net.http.server.duration.
 var Buckets = []float64{5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000}
 
 var (
@@ -116,7 +116,7 @@ func (a *Aggregator) ObserveAccess(rec obs.LogRecord) {
 		tlsV = "none"
 	}
 	s.tls[oneOf(tlsV, tlsVersions, "other")]++
-	if c := attrs["falak.threat.category"]; c != "" {
+	if c := attrs["forest.threat.category"]; c != "" {
 		s.threats[oneOf(c, logs.ThreatCategories, "")]++
 	}
 }
@@ -187,21 +187,21 @@ func (a *Aggregator) encode(slug string, s *site, now time.Time) *metricspb.Reso
 	}
 	sum := s.durSum
 	ms := []*metricspb.Metric{
-		counter("falak.net.http.requests", "{request}", byKey(s.classes, "http.response.status_class", statusClasses)),
-		counter("falak.net.http.io", "By", []*metricspb.NumberDataPoint{
+		counter("forest.net.http.requests", "{request}", byKey(s.classes, "http.response.status_class", statusClasses)),
+		counter("forest.net.http.io", "By", []*metricspb.NumberDataPoint{
 			point(s.rx, otlp.Str("network.io.direction", "receive")),
 			point(s.tx, otlp.Str("network.io.direction", "transmit")),
 		}),
-		{Name: "falak.net.http.server.duration", Unit: "ms", Data: &metricspb.Metric_Histogram{Histogram: &metricspb.Histogram{
+		{Name: "forest.net.http.server.duration", Unit: "ms", Data: &metricspb.Metric_Histogram{Histogram: &metricspb.Histogram{
 			AggregationTemporality: metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_CUMULATIVE,
 			DataPoints: []*metricspb.HistogramDataPoint{{StartTimeUnixNano: start, TimeUnixNano: ts, Count: s.durCount,
 				Sum: &sum, BucketCounts: append([]uint64(nil), s.buckets...), ExplicitBounds: Buckets}},
 		}}},
-		counter("falak.net.http.protocol", "{request}", byKey(s.protocols, "network.protocol.version", protocols)),
-		counter("falak.net.http.tls", "{request}", byKey(s.tls, "tls.protocol.version", tlsVersions)),
+		counter("forest.net.http.protocol", "{request}", byKey(s.protocols, "network.protocol.version", protocols)),
+		counter("forest.net.http.tls", "{request}", byKey(s.tls, "tls.protocol.version", tlsVersions)),
 	}
 	if len(s.threats) > 0 {
-		ms = append(ms, counter("falak.net.http.threats", "{request}", byKey(s.threats, "falak.threat.category", logs.ThreatCategories)))
+		ms = append(ms, counter("forest.net.http.threats", "{request}", byKey(s.threats, "forest.threat.category", logs.ThreatCategories)))
 	}
 	return &metricspb.ResourceMetrics{
 		Resource:     &resourcepb.Resource{Attributes: []*commonpb.KeyValue{otlp.Str("service.name", slug)}},

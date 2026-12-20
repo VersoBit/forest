@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\SourceControl\Infrastructure\Providers;
+namespace Forest\SourceControl\Infrastructure\Providers;
 
-use Falak\SourceControl\Contracts\Exceptions\SourceControlException;
-use Falak\SourceControl\Domain\Models\Connection;
-use Falak\SourceControl\Infrastructure\GitHubApp\GitHubAppResolver;
+use Forest\SourceControl\Contracts\Exceptions\SourceControlException;
+use Forest\SourceControl\Domain\Models\Connection;
+use Forest\SourceControl\Infrastructure\GitHubApp\GitHubAppResolver;
 
 /**
  * Resolves a usable API token for a connection: refreshes expiring OAuth tokens and mints

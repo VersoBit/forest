@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Edge\Infrastructure;
+namespace Forest\Edge\Infrastructure;
 
-use Falak\Edge\Application\Actions\AddDomain;
-use Falak\Edge\Application\ComposeServiceDomains;
-use Falak\Edge\Application\DnsTargets;
-use Falak\Edge\Application\GeneratedDomains;
-use Falak\Edge\Domain\Enums\WwwRedirect;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Sites\Contracts\Data\DomainChoice;
-use Falak\Sites\Contracts\DomainType;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteDomains;
+use Forest\Edge\Application\Actions\AddDomain;
+use Forest\Edge\Application\ComposeServiceDomains;
+use Forest\Edge\Application\DnsTargets;
+use Forest\Edge\Application\GeneratedDomains;
+use Forest\Edge\Domain\Enums\WwwRedirect;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Sites\Contracts\Data\DomainChoice;
+use Forest\Sites\Contracts\DomainType;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteDomains;
 use Illuminate\Validation\ValidationException;
 
 final class EloquentSiteDomains implements SiteDomains
@@ -57,7 +57,7 @@ final class EloquentSiteDomains implements SiteDomains
         return match ($type) {
             DomainType::Test => self::testDomainBase() !== null
                 ? null
-                : throw ValidationException::withMessages([$field => 'No test domain is configured (FALAK_TEST_DOMAIN). Generate a domain or enter your own.']),
+                : throw ValidationException::withMessages([$field => 'No test domain is configured (FOREST_TEST_DOMAIN). Generate a domain or enter your own.']),
             DomainType::Generated => $this->generate($organizationId, $label, $serverIds, $field, $siteId),
             DomainType::Custom => $this->custom((string) $choice?->name, $field),
         };

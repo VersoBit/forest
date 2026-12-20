@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Identity\Http\Controllers\Organizations;
+namespace Forest\Identity\Http\Controllers\Organizations;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Domain\Models\Organization;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Domain\Models\Organization;
 
 trait ResolvesOrganization
 {

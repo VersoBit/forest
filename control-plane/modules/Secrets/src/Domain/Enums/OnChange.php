@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Secrets\Domain\Enums;
+namespace Forest\Secrets\Domain\Enums;
 
 /**
  * What a watched linked secret does when its value changes upstream (after recording a new version).

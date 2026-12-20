@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Providers\Application\Actions;
+namespace Forest\Providers\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Providers\Domain\Models\ProviderCredential;
-use Falak\Providers\Events\ProviderCredentialRemoved;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Providers\Domain\Models\ProviderCredential;
+use Forest\Providers\Events\ProviderCredentialRemoved;
 
 final class RemoveCredential
 {

@@ -1,15 +1,15 @@
 <?php
 
-use Falak\Uptime\Application\Probing\GuardedProber;
-use Falak\Uptime\Application\Probing\HttpExchange;
-use Falak\Uptime\Domain\Enums\ErrorKind;
-use Falak\Uptime\Domain\Enums\MonitorType;
-use Falak\Uptime\Domain\Probing\AddressGuard;
-use Falak\Uptime\Domain\Probing\CertificateInspector;
-use Falak\Uptime\Domain\Probing\ProbeTarget;
-use Falak\Uptime\Infrastructure\CurlTransport;
-use Falak\Uptime\Tests\Support\FakeResolver;
-use Falak\Uptime\Tests\Support\FakeTransport;
+use Forest\Uptime\Application\Probing\GuardedProber;
+use Forest\Uptime\Application\Probing\HttpExchange;
+use Forest\Uptime\Domain\Enums\ErrorKind;
+use Forest\Uptime\Domain\Enums\MonitorType;
+use Forest\Uptime\Domain\Probing\AddressGuard;
+use Forest\Uptime\Domain\Probing\CertificateInspector;
+use Forest\Uptime\Domain\Probing\ProbeTarget;
+use Forest\Uptime\Infrastructure\CurlTransport;
+use Forest\Uptime\Tests\Support\FakeResolver;
+use Forest\Uptime\Tests\Support\FakeTransport;
 
 require_once __DIR__.'/../Support/Fakes.php';
 
@@ -79,9 +79,9 @@ it('refuses the control plane\'s own addresses except for site domain monitors',
         ->and($guard->allows('93.184.216.99', allowSelf: true))->toBeTrue()
         ->and($guard->allows('93.184.216.98'))->toBeTrue();
 
-    $prober = new GuardedProber(new FakeResolver(['falak.example.com' => ['93.184.216.99']]), new FakeTransport, $guard, new CertificateInspector);
-    expect($prober->probe(new ProbeTarget(MonitorType::Http, url: 'https://falak.example.com/'))->errorKind)->toBe(ErrorKind::Blocked)
-        ->and($prober->probe(new ProbeTarget(MonitorType::Http, url: 'https://falak.example.com/', allowSelf: true))->ok)->toBeTrue();
+    $prober = new GuardedProber(new FakeResolver(['forest.example.com' => ['93.184.216.99']]), new FakeTransport, $guard, new CertificateInspector);
+    expect($prober->probe(new ProbeTarget(MonitorType::Http, url: 'https://forest.example.com/'))->errorKind)->toBe(ErrorKind::Blocked)
+        ->and($prober->probe(new ProbeTarget(MonitorType::Http, url: 'https://forest.example.com/', allowSelf: true))->ok)->toBeTrue();
 });
 
 /**
@@ -89,7 +89,7 @@ it('refuses the control plane\'s own addresses except for site domain monitors',
  */
 function uptime_local_server(): array
 {
-    $root = sys_get_temp_dir().'/falak-uptime-'.bin2hex(random_bytes(4));
+    $root = sys_get_temp_dir().'/forest-uptime-'.bin2hex(random_bytes(4));
     mkdir($root);
     file_put_contents("{$root}/index.php", '<?php echo "pinned:".$_SERVER["HTTP_HOST"];');
     $port = random_int(20000, 40000);

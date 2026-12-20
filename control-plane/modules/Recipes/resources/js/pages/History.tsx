@@ -1,8 +1,8 @@
-import { Button } from '@/components/falak/button';
-import { DataTable } from '@/components/falak/data-table';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { Select } from '@/components/falak/select';
-import { Tag } from '@/components/falak/tag';
+import { Button } from '@/components/forest/button';
+import { DataTable } from '@/components/forest/data-table';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { Select } from '@/components/forest/select';
+import { Tag } from '@/components/forest/tag';
 import InfrastructureLayout from '@/layouts/infrastructure-layout';
 import { Link, router, usePoll } from '@inertiajs/react';
 import { History as HistoryIcon, ScrollText, X } from 'lucide-react';

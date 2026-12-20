@@ -1,5 +1,5 @@
-import { Tag } from '@/components/falak/tag';
-import { Tooltip } from '@/components/falak/tooltip';
+import { Tag } from '@/components/forest/tag';
+import { Tooltip } from '@/components/forest/tooltip';
 import { cn } from '@/lib/utils';
 import { Server } from 'lucide-react';
 import { siAkamai, siContabo, siDigitalocean, siHetzner, siVultr, type SimpleIcon } from 'simple-icons';

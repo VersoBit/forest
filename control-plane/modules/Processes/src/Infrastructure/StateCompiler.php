@@ -1,23 +1,23 @@
 <?php
 
-namespace Falak\Processes\Infrastructure;
+namespace Forest\Processes\Infrastructure;
 
-use Falak\Deployments\Contracts\Data\LiveRelease;
-use Falak\Deployments\Contracts\LiveReleases;
-use Falak\Limits\Contracts\ResourceLimits;
-use Falak\Processes\Application\OctaneRoutes;
-use Falak\Processes\Contracts\ScheduleSources;
-use Falak\Processes\Domain\Models\Daemon;
-use Falak\Processes\Domain\Models\OctaneRoute;
-use Falak\Processes\Domain\Models\Schedule;
-use Falak\Processes\Domain\Models\Worker;
-use Falak\Sites\Contracts\Data\LaravelSettings;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\OctaneServer;
-use Falak\Sites\Contracts\SecretVariables;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetStatus;
+use Forest\Deployments\Contracts\Data\LiveRelease;
+use Forest\Deployments\Contracts\LiveReleases;
+use Forest\Limits\Contracts\ResourceLimits;
+use Forest\Processes\Application\OctaneRoutes;
+use Forest\Processes\Contracts\ScheduleSources;
+use Forest\Processes\Domain\Models\Daemon;
+use Forest\Processes\Domain\Models\OctaneRoute;
+use Forest\Processes\Domain\Models\Schedule;
+use Forest\Processes\Domain\Models\Worker;
+use Forest\Sites\Contracts\Data\LaravelSettings;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\OctaneServer;
+use Forest\Sites\Contracts\SecretVariables;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetStatus;
 use Illuminate\Support\Collection;
 
 /**
@@ -27,10 +27,10 @@ use Illuminate\Support\Collection;
  * there is no `current/` to run in, so a site's programs and schedules start on its first activation.
  *
  * Every program / job env carries the live release's site variables (the ones its `.env` was written
- * with — Node and Deno don't read `.env`) plus FALAK_RELEASE_ID / FALAK_DEPLOYMENT_ID, so a deploy changes
+ * with — Node and Deno don't read `.env`) plus FOREST_RELEASE_ID / FOREST_DEPLOYMENT_ID, so a deploy changes
  * the program definitions and proc.apply restarts them with the new release's environment.
  *
- * Ids cross the agent boundary upper-case (FALAK_SITE_ID / FALAK_SERVER_ID), like telemetry.configure.
+ * Ids cross the agent boundary upper-case (FOREST_SITE_ID / FOREST_SERVER_ID), like telemetry.configure.
  *
  * Resource limits (effective: the environment's defaults under the service's own) put programs in slices: a site's
  * web process, Octane and Horizon share the site's slice (with its own PHP-FPM master, see Sites), each worker and
@@ -428,7 +428,7 @@ final class StateCompiler
     }
 
     /**
-     * The release's site variables, then the program's own env, then Falak's ids (which always win).
+     * The release's site variables, then the program's own env, then Forest's ids (which always win).
      *
      * @param  array<string, string>  $extra
      * @return array<string, string>
@@ -440,11 +440,11 @@ final class StateCompiler
         return [
             ...array_map('strval', $variables),
             ...array_map('strval', $extra),
-            'FALAK_SITE' => $site->slug,
-            'FALAK_SITE_ID' => strtoupper($site->id),
-            'FALAK_SERVER_ID' => strtoupper($serverId),
-            'FALAK_RELEASE_ID' => strtoupper($release->releaseId),
-            'FALAK_DEPLOYMENT_ID' => strtoupper($release->deploymentId),
+            'FOREST_SITE' => $site->slug,
+            'FOREST_SITE_ID' => strtoupper($site->id),
+            'FOREST_SERVER_ID' => strtoupper($serverId),
+            'FOREST_RELEASE_ID' => strtoupper($release->releaseId),
+            'FOREST_DEPLOYMENT_ID' => strtoupper($release->deploymentId),
         ];
     }
 

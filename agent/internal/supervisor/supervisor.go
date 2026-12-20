@@ -15,12 +15,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/cgroup"
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/envlinks"
-	"github.com/OthmanHaba/falak/agent/internal/obs"
-	"github.com/OthmanHaba/falak/agent/internal/resources"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/cgroup"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/envlinks"
+	"github.com/VersoBit/forest/agent/internal/obs"
+	"github.com/VersoBit/forest/agent/internal/resources"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // Options configures a Supervisor.
@@ -29,7 +29,7 @@ type Options struct {
 	// SecretsPath is a tmpfs file for the masked env variables of persisted programs: proc.json on disk keeps only
 	// the others. After a reboot it is gone and those programs wait (WaitingSites) until proc.apply sends them again.
 	SecretsPath string
-	LogDir      string // default program log directory (default /var/log/falak)
+	LogDir      string // default program log directory (default /var/log/forest)
 	Sink        obs.Sink
 	Logger      *slog.Logger
 	// Slices converges proc.apply `slices` (nil: a payload with slices is refused).
@@ -43,7 +43,7 @@ type Options struct {
 	// cgroup.UserCanEnter.
 	LookPath func(string) (string, error)
 	CanEnter func(dir string, uid, gid uint32, groups []uint32) error
-	// DefaultSlice is the slice unit a program without a slice of its own runs in (falak.slice on the control-plane
+	// DefaultSlice is the slice unit a program without a slice of its own runs in (forest.slice on the control-plane
 	// machine, so it is capped with every workload); "" = the agent's own cgroup.
 	DefaultSlice string
 }
@@ -78,7 +78,7 @@ type program struct {
 // New creates a Supervisor. Call Start to restore persisted state.
 func New(o Options) *Supervisor {
 	if o.LogDir == "" {
-		o.LogDir = "/var/log/falak"
+		o.LogDir = "/var/log/forest"
 	}
 	if o.Sink == nil {
 		o.Sink = obs.Nop{}
@@ -122,7 +122,7 @@ func (s *Supervisor) Register(reg *commands.Registry) {
 type (
 	ApplyPayload struct {
 		Programs []Program `json:"programs"`
-		// Slices is the full desired set of falak-<name>.slice units (programs' and PHP-FPM masters' limits).
+		// Slices is the full desired set of forest-<name>.slice units (programs' and PHP-FPM masters' limits).
 		Slices []cgroup.Slice `json:"slices,omitempty"`
 	}
 	ApplyResult struct {
@@ -194,21 +194,21 @@ func (s *Supervisor) Start(ctx context.Context) error {
 	return err
 }
 
-// stopOrphanScopes stops the falak-proc-*.scope units no restored program instance owns: programs of an agent that
+// stopOrphanScopes stops the forest-proc-*.scope units no restored program instance owns: programs of an agent that
 // crashed run on in their scopes (outside the agent's cgroup), and a program removed meanwhile would never be stopped.
 // The scopes of restored programs are stopped by their own launch.
 func (s *Supervisor) stopOrphanScopes(ctx context.Context, restored []Program) {
 	if s.opts.Slices == nil {
 		return
 	}
-	res, err := s.opts.Systemd.Run(ctx, runner.Cmd{Name: "systemctl", Args: []string{"list-units", "--type=scope", "--all", "--plain", "--no-legend", "--no-pager", "falak-proc-*"}})
+	res, err := s.opts.Systemd.Run(ctx, runner.Cmd{Name: "systemctl", Args: []string{"list-units", "--type=scope", "--all", "--plain", "--no-legend", "--no-pager", "forest-proc-*"}})
 	if err != nil || res.ExitCode != 0 {
 		return
 	}
 	owned := map[string]bool{}
 	for _, p := range restored {
 		for i := 0; i < max(1, p.Numprocs); i++ {
-			owned["falak-proc-"+p.Name+"-"+itoa(i)+".scope"] = true
+			owned["forest-proc-"+p.Name+"-"+itoa(i)+".scope"] = true
 		}
 	}
 	for _, line := range strings.Split(string(res.Stdout), "\n") {

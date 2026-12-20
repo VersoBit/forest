@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Servers\Infrastructure;
+namespace Forest\Servers\Infrastructure;
 
-use Falak\Servers\Application\Actions\AttachSshKey;
-use Falak\Servers\Contracts\ServerSshKeys;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Domain\Models\SshKey;
+use Forest\Servers\Application\Actions\AttachSshKey;
+use Forest\Servers\Contracts\ServerSshKeys;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Domain\Models\SshKey;
 
 final class EloquentServerSshKeys implements ServerSshKeys
 {

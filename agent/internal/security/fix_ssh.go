@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // exec runs a fix's command with its output streamed, failing on a non-zero exit.
@@ -86,7 +86,7 @@ func SetDirectives(content string, set [][2]string) string {
 }
 
 // CommentConflicts comments out the active lines (before any Match block) that set a hardened keyword to an unsafe
-// value, so an earlier drop-in (50-cloud-init.conf sorts before 50-falak.conf) or the main file can't win.
+// value, so an earlier drop-in (50-cloud-init.conf sorts before 50-forest.conf) or the main file can't win.
 func CommentConflicts(content string) (string, bool) {
 	lines := strings.Split(content, "\n")
 	changed := false
@@ -100,7 +100,7 @@ func CommentConflicts(content string) (string, bool) {
 		}
 		for _, w := range sshWant {
 			if k == w.lower && !sshOK(k, strings.ToLower(v)) {
-				lines[i] = "# " + strings.TrimSpace(line) + " # disabled by Falak (security fix ssh.harden)"
+				lines[i] = "# " + strings.TrimSpace(line) + " # disabled by Forest (security fix ssh.harden)"
 				changed = true
 			}
 		}
@@ -139,7 +139,7 @@ func (s *Security) fixSSH(ctx context.Context, b *backup, p FixPayload, st comma
 	}
 	cur, ok := s.read(SSHDDropIn)
 	if !ok {
-		cur = "# Managed by Falak\n"
+		cur = "# Managed by Forest\n"
 	}
 	if err := s.writeKeepMode(SSHDDropIn, []byte(SetDirectives(cur, set)), 0o644); err != nil {
 		return false, "", err
@@ -222,7 +222,7 @@ func (s *Security) reloadSSH(ctx context.Context, st commands.Stream) error {
 
 // keyLoginPossible makes sure somebody can still log in once passwords are off: a user sshd lets in (its settings for
 // that user: PermitRootLogin, AllowUsers / DenyUsers / AllowGroups / DenyGroups, from `sshd -T -C`) who has a key
-// usable for a shell (no forced command) that Falak did not install for its own falak user. Two-factor logins
+// usable for a shell (no forced command) that Forest did not install for its own forest user. Two-factor logins
 // (AuthenticationMethods with keyboard-interactive) would be locked out altogether, so the fix refuses them.
 func (s *Security) keyLoginPossible(ctx context.Context, eff map[string]string, p FixPayload) error {
 	if strings.Contains(eff["authenticationmethods"], "keyboard-interactive") {
@@ -232,10 +232,10 @@ func (s *Security) keyLoginPossible(ctx context.Context, eff map[string]string, 
 	if keysFile == "" || keysFile == "none" {
 		keysFile = sshDefaults["authorizedkeysfile"]
 	}
-	falak := map[string]bool{}
-	for _, k := range p.ManagedKeys["falak"] {
+	forest := map[string]bool{}
+	for _, k := range p.ManagedKeys["forest"] {
 		if blob := KeyBlob(k); blob != "" {
-			falak[blob] = true
+			forest[blob] = true
 		}
 	}
 	etcGroup, _ := s.read("/etc/group")
@@ -244,7 +244,7 @@ func (s *Security) keyLoginPossible(ctx context.Context, eff map[string]string, 
 		usable := 0
 		for _, f := range strings.Fields(keysFile) {
 			for _, k := range s.keyEntries(expandKeysPath(f, u.Name, u.Home)) {
-				if !k.forced && !(u.Name == "falak" && falak[k.blob]) {
+				if !k.forced && !(u.Name == "forest" && forest[k.blob]) {
 					usable++
 				}
 			}
@@ -262,7 +262,7 @@ func (s *Security) keyLoginPossible(ctx context.Context, eff map[string]string, 
 		}
 	}
 	if len(tried) == 0 {
-		return errors.New("no user who can log in has an SSH key of their own (keys with a forced command, and the keys Falak installs for its falak user, don't count); add one before turning password logins off")
+		return errors.New("no user who can log in has an SSH key of their own (keys with a forced command, and the keys Forest installs for its forest user, don't count); add one before turning password logins off")
 	}
 	return fmt.Errorf("sshd lets none of the users with a key in (%s: PermitRootLogin, AllowUsers, DenyUsers, AllowGroups or DenyGroups); fix that before turning password logins off", strings.Join(tried, ", "))
 }

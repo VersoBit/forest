@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Security\Domain\Enums;
+namespace Forest\Security\Domain\Enums;
 
 enum AuditStatus: string
 {

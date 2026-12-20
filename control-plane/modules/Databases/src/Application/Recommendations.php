@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Databases\Application;
+namespace Forest\Databases\Application;
 
-use Falak\Databases\Domain\Enums\Engine;
+use Forest\Databases\Domain\Enums\Engine;
 
 /**
  * Recommendations for one instance (docs/plans/OBSERVABILITY.md phase 3, "Recommendations"), computed on read from

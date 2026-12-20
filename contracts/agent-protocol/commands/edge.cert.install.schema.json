@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/edge.cert.install.schema.json",
-  "title": "edge.cert.install — custom TLS certificate stored under /etc/falak/certs/<name>.{crt,key}",
-  "x-falak-redeliverable": true,
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/edge.cert.install.schema.json",
+  "title": "edge.cert.install — custom TLS certificate stored under /etc/forest/certs/<name>.{crt,key}",
+  "x-forest-redeliverable": true,
   "type": "object",
   "additionalProperties": false,
   "required": [

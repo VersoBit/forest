@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Secrets\Infrastructure\Providers\Drivers;
+namespace Forest\Secrets\Infrastructure\Providers\Drivers;
 
-use Falak\Secrets\Domain\Models\SecretProvider;
-use Falak\Secrets\Infrastructure\Providers\ProviderFailure;
-use Falak\Secrets\Infrastructure\Providers\References;
+use Forest\Secrets\Domain\Models\SecretProvider;
+use Forest\Secrets\Infrastructure\Providers\ProviderFailure;
+use Forest\Secrets\Infrastructure\Providers\References;
 
 /**
  * One kind of external provider. Drivers do no caching of values and no fallback: that is the job of the

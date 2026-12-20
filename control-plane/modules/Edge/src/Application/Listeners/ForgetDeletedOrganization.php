@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Edge\Application\Listeners;
+namespace Forest\Edge\Application\Listeners;
 
-use Falak\Edge\Domain\Models\DnsCredential;
-use Falak\Identity\Events\OrganizationDeleted;
+use Forest\Edge\Domain\Models\DnsCredential;
+use Forest\Identity\Events\OrganizationDeleted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 final class ForgetDeletedOrganization implements ShouldQueue

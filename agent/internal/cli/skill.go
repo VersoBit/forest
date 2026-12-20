@@ -10,22 +10,22 @@ import (
 	"strings"
 )
 
-// skillFiles is skills/falak (the Agent Skill), copied here because go:embed can't reach outside the module;
+// skillFiles is skills/forest (the Agent Skill), copied here because go:embed can't reach outside the module;
 // TestSkillCopyMatchesRepository fails when the two differ.
 //
-//go:embed all:skill/falak
+//go:embed all:skill/forest
 var skillFiles embed.FS
 
 func skillCommands() *command {
-	return &command{name: "skill", summary: "the Falak Agent Skill for AI coding agents", subs: []*command{
-		{name: "install", args: "[--user | --project | --dir DIR] [--force]", summary: "write the Falak skill (SKILL.md and references) for Claude Code and other SKILL.md agents", run: cmdSkillInstall},
+	return &command{name: "skill", summary: "the Forest Agent Skill for AI coding agents", subs: []*command{
+		{name: "install", args: "[--user | --project | --dir DIR] [--force]", summary: "write the Forest skill (SKILL.md and references) for Claude Code and other SKILL.md agents", run: cmdSkillInstall},
 	}}
 }
 
 func cmdSkillInstall(_ context.Context, a *App, args []string) error {
 	f := a.flagSet("skill install")
-	user := f.Bool("user", false, "for your user: ~/.claude/skills/falak (the default)")
-	project := f.Bool("project", false, "for this project: .claude/skills/falak in the working directory")
+	user := f.Bool("user", false, "for your user: ~/.claude/skills/forest (the default)")
+	project := f.Bool("project", false, "for this project: .claude/skills/forest in the working directory")
 	dir := f.String("dir", "", "into this directory instead (another agent's skills folder)")
 	force := f.Bool("force", false, "replace files that already exist")
 	if _, err := a.parse(f, args, 0, 0, "[--user | --project | --dir DIR] [--force]"); err != nil {
@@ -45,7 +45,7 @@ func cmdSkillInstall(_ context.Context, a *App, args []string) error {
 	case *dir != "":
 		target = a.abs(*dir)
 	case *project:
-		target = filepath.Join(a.workDir(), ".claude", "skills", "falak")
+		target = filepath.Join(a.workDir(), ".claude", "skills", "forest")
 	default:
 		home := a.Getenv("HOME")
 		if home == "" {
@@ -55,10 +55,10 @@ func cmdSkillInstall(_ context.Context, a *App, args []string) error {
 			}
 			home = h
 		}
-		target = filepath.Join(home, ".claude", "skills", "falak")
+		target = filepath.Join(home, ".claude", "skills", "forest")
 	}
 
-	src, err := fs.Sub(skillFiles, "skill/falak")
+	src, err := fs.Sub(skillFiles, "skill/forest")
 	if err != nil {
 		return err
 	}
@@ -99,6 +99,6 @@ func cmdSkillInstall(_ context.Context, a *App, args []string) error {
 	if a.jsonOut {
 		return a.printJSON(map[string]any{"dir": target, "files": files})
 	}
-	fmt.Fprintf(a.Stdout, "Installed the Falak skill in %s (%d files)\n", target, len(files))
+	fmt.Fprintf(a.Stdout, "Installed the Forest skill in %s (%d files)\n", target, len(files))
 	return nil
 }

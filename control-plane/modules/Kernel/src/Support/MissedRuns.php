@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Kernel\Support;
+namespace Forest\Kernel\Support;
 
 use Carbon\CarbonImmutable;
 use Cron\CronExpression;

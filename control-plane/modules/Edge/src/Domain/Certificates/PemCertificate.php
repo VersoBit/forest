@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Edge\Domain\Certificates;
+namespace Forest\Edge\Domain\Certificates;
 
 use DateTimeImmutable;
 use InvalidArgumentException;

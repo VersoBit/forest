@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Secrets\Application;
+namespace Forest\Secrets\Application;
 
-use Falak\Deployments\Contracts\DeploymentTrigger;
-use Falak\Processes\Contracts\ProcessControl;
-use Falak\Secrets\Application\Actions\SetSecretValue;
-use Falak\Secrets\Application\Providers\ValueFingerprint;
-use Falak\Secrets\Contracts\Exceptions\SecretProviderUnavailable;
-use Falak\Secrets\Domain\Enums\OnChange;
-use Falak\Secrets\Domain\Enums\SecretKind;
-use Falak\Secrets\Domain\Models\Secret;
-use Falak\Secrets\Events\LinkedSecretChanged;
-use Falak\Secrets\Infrastructure\ExternalSecretProviders;
+use Forest\Deployments\Contracts\DeploymentTrigger;
+use Forest\Processes\Contracts\ProcessControl;
+use Forest\Secrets\Application\Actions\SetSecretValue;
+use Forest\Secrets\Application\Providers\ValueFingerprint;
+use Forest\Secrets\Contracts\Exceptions\SecretProviderUnavailable;
+use Forest\Secrets\Domain\Enums\OnChange;
+use Forest\Secrets\Domain\Enums\SecretKind;
+use Forest\Secrets\Domain\Models\Secret;
+use Forest\Secrets\Events\LinkedSecretChanged;
+use Forest\Secrets\Infrastructure\ExternalSecretProviders;
 use Throwable;
 
 /**
@@ -99,7 +99,7 @@ final class LinkedSecretWatch
         foreach ($this->usage->of([$secret])[$secret->id] ?? [] as $user) {
             try {
                 if ($secret->on_change === OnChange::Redeploy) {
-                    $this->deployments->deploy($user['site_id'], null, message: "Secret {$secret->name} changed upstream", author: 'Falak');
+                    $this->deployments->deploy($user['site_id'], null, message: "Secret {$secret->name} changed upstream", author: 'Forest');
                 } else {
                     $this->processes->restartForSite($user['site_id'], newRelease: false);
                 }

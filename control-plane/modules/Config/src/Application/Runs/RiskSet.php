@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Config\Application\Runs;
+namespace Forest\Config\Application\Runs;
 
-use Falak\Config\Contracts\Change;
+use Forest\Config\Contracts\Change;
 
 /**
  * The risky changes of a plan as an approval sees them: `{op, path, rule}` (an approved detach never covers a delete),

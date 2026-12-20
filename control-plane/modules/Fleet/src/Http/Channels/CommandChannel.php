@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Fleet\Http\Channels;
+namespace Forest\Fleet\Http\Channels;
 
-use Falak\Fleet\Domain\Models\Command;
-use Falak\Identity\Contracts\OrganizationAccess;
+use Forest\Fleet\Domain\Models\Command;
+use Forest\Identity\Contracts\OrganizationAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
 
 /**

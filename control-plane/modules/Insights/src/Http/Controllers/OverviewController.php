@@ -1,22 +1,22 @@
 <?php
 
-namespace Falak\Insights\Http\Controllers;
+namespace Forest\Insights\Http\Controllers;
 
 use Carbon\CarbonImmutable;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Insights\Application\Queries\SiteOverview;
-use Falak\Insights\Contracts\IssueStatus;
-use Falak\Insights\Contracts\SiteNameResolver;
-use Falak\Insights\Domain\Models\HeartbeatMonitor;
-use Falak\Kernel\Http\Controller;
-use Falak\Projects\Contracts\Data\ProjectData;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Telemetry\Contracts\AccessLogCounts;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
-use Falak\Telemetry\Contracts\TelemetryLinks;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Insights\Application\Queries\SiteOverview;
+use Forest\Insights\Contracts\IssueStatus;
+use Forest\Insights\Contracts\SiteNameResolver;
+use Forest\Insights\Domain\Models\HeartbeatMonitor;
+use Forest\Kernel\Http\Controller;
+use Forest\Projects\Contracts\Data\ProjectData;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Telemetry\Contracts\AccessLogCounts;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
+use Forest\Telemetry\Contracts\TelemetryLinks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -81,7 +81,7 @@ final class OverviewController extends Controller
                 'errorLogs' => $links->logs([...($site ? ['site_id' => $site] : []), 'search' => 'error'], $from, $to),
                 'traces' => $links->traceSearch($site ? ['site_id' => $site] : [], $from, $to),
                 'slowTraces' => $links->traceSearch([...($site ? ['site_id' => $site] : []), 'min_duration_ms' => 1000], $from, $to),
-                'grafana' => $site ? $links->grafanaDashboard($organizationId, 'falak-laravel', ['site' => $site]) : null,
+                'grafana' => $site ? $links->grafanaDashboard($organizationId, 'forest-laravel', ['site' => $site]) : null,
             ],
             'can' => ['manage' => $this->access->can($request->user(), $organizationId, 'insights.manage')],
         ]);

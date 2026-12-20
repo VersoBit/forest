@@ -1,16 +1,16 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Sites\Contracts\BuildMode;
-use Falak\Sites\Contracts\Data\LaravelSettings;
-use Falak\Sites\Contracts\Framework;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetRole;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
+use Forest\Identity\Contracts\Role;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Sites\Contracts\BuildMode;
+use Forest\Sites\Contracts\Data\LaravelSettings;
+use Forest\Sites\Contracts\Framework;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetRole;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -34,7 +34,7 @@ function server_tabs_site(Server $server, string $name = 'Storefront'): Site
         'isolated' => true,
         'repository' => 'acme/'.strtolower($name),
         'branch' => 'main',
-        'deploy_script' => '$FALAK_FETCH',
+        'deploy_script' => '$FOREST_FETCH',
         'laravel' => new LaravelSettings,
     ]);
     SiteTarget::query()->create(['site_id' => $site->id, 'server_id' => $server->id, 'role' => TargetRole::Leader, 'status' => TargetStatus::Ready]);
@@ -119,7 +119,7 @@ it('renames the server and changes its timezone from Settings', function () {
 });
 
 it('shows the install command in Settings only to agent managers', function () {
-    $this->server->forceFill(['install_command' => 'curl -fsSL https://panel.falak.test/install/abc | sudo bash'])->save();
+    $this->server->forceFill(['install_command' => 'curl -fsSL https://panel.forest.test/install/abc | sudo bash'])->save();
     [$developer] = memberOf($this->organization, Role::Developer);
 
     $this->get("/servers/{$this->server->id}/settings")->assertInertia(fn ($page) => $page

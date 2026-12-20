@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Projects\Application\Listeners;
+namespace Forest\Projects\Application\Listeners;
 
-use Falak\Identity\Events\OrganizationCreated;
-use Falak\Projects\Application\Actions\EnsureDefaultProject;
+use Forest\Identity\Events\OrganizationCreated;
+use Forest\Projects\Application\Actions\EnsureDefaultProject;
 
 final class CreateDefaultProject
 {

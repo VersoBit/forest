@@ -1,28 +1,28 @@
 <?php
 
-namespace Falak\Databases\Http\Controllers;
+namespace Forest\Databases\Http\Controllers;
 
 use Carbon\CarbonImmutable;
-use Falak\Databases\Application\Actions\EnableQueryInsights;
-use Falak\Databases\Application\Actions\RecordObservation;
-use Falak\Databases\Application\DatabaseMetricQueries;
-use Falak\Databases\Application\QueryInsights;
-use Falak\Databases\Application\Recommendations;
-use Falak\Databases\Domain\Enums\Engine;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Insights\Contracts\Data\IssueData;
-use Falak\Insights\Contracts\DatabaseIssues;
-use Falak\Kernel\Http\Controller;
-use Falak\Telemetry\Contracts\Data\LogLine;
-use Falak\Telemetry\Contracts\Data\MetricSeries;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
-use Falak\Telemetry\Contracts\LogsQuery;
-use Falak\Telemetry\Contracts\MetricsBackend;
-use Falak\Telemetry\Contracts\PromQl;
-use Falak\Volumes\Contracts\ServiceVolumes;
+use Forest\Databases\Application\Actions\EnableQueryInsights;
+use Forest\Databases\Application\Actions\RecordObservation;
+use Forest\Databases\Application\DatabaseMetricQueries;
+use Forest\Databases\Application\QueryInsights;
+use Forest\Databases\Application\Recommendations;
+use Forest\Databases\Domain\Enums\Engine;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Insights\Contracts\Data\IssueData;
+use Forest\Insights\Contracts\DatabaseIssues;
+use Forest\Kernel\Http\Controller;
+use Forest\Telemetry\Contracts\Data\LogLine;
+use Forest\Telemetry\Contracts\Data\MetricSeries;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
+use Forest\Telemetry\Contracts\LogsQuery;
+use Forest\Telemetry\Contracts\MetricsBackend;
+use Forest\Telemetry\Contracts\PromQl;
+use Forest\Volumes\Contracts\ServiceVolumes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -109,9 +109,9 @@ final class DatabaseObservabilityController extends Controller
         return response()->json([
             'lines' => array_map(fn (LogLine $line) => [
                 ...$line->toArray(),
-                'kind' => ($line->labels['falak_log_kind'] ?? '') === 'db.slow' ? 'slow' : 'engine',
+                'kind' => ($line->labels['forest_log_kind'] ?? '') === 'db.slow' ? 'slow' : 'engine',
                 'severity' => $line->metadata['severity_text'] ?? $line->labels['detected_level'] ?? $line->metadata['detected_level'] ?? null,
-                'duration_ms' => isset($line->metadata['falak_db_duration_ms']) ? (float) $line->metadata['falak_db_duration_ms'] : null,
+                'duration_ms' => isset($line->metadata['forest_db_duration_ms']) ? (float) $line->metadata['forest_db_duration_ms'] : null,
                 'database' => $line->metadata['db_namespace'] ?? null,
             ], $lines),
         ]);
@@ -119,16 +119,16 @@ final class DatabaseObservabilityController extends Controller
 
     /**
      * An instance's log stream: its container's (the engine's stderr, kind db.engine) and the agent's slow-query records
-     * (kind db.slow), both under service_name falak-db-<id>. Engine records of agents before phase 3 carry no kind.
+     * (kind db.slow), both under service_name forest-db-<id>. Engine records of agents before phase 3 carry no kind.
      */
     public static function logQuery(DatabaseInstance $instance, string $kind, ?string $search): string
     {
-        $matchers = [PromQl::label('falak_org_id', strtoupper($instance->organization_id)), PromQl::label('service_name', $instance->container())];
+        $matchers = [PromQl::label('forest_org_id', strtoupper($instance->organization_id)), PromQl::label('service_name', $instance->container())];
 
         if ($kind === 'slow') {
-            $matchers[] = PromQl::label('falak_log_kind', 'db.slow');
+            $matchers[] = PromQl::label('forest_log_kind', 'db.slow');
         } elseif ($kind === 'engine') {
-            $matchers[] = 'falak_log_kind!='.PromQl::quote('db.slow');
+            $matchers[] = 'forest_log_kind!='.PromQl::quote('db.slow');
         }
 
         $query = '{'.implode(', ', $matchers).'}';
@@ -158,7 +158,7 @@ final class DatabaseObservabilityController extends Controller
             'engine' => $instance->engine->value,
             'observed_at' => $instance->observed_at?->toIso8601String(),
             // Why there is nothing: the server's agent predates phase 3, or the instance's image does (it never
-            // answers `falak-db observe`: a minor upgrade gets the new helper).
+            // answers `forest-db observe`: a minor upgrade gets the new helper).
             'reporting' => match (true) {
                 ! $stale => 'ok',
                 $agent === null || ! $agent->supports('db.observability') => 'agent_outdated',

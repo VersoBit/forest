@@ -1,4 +1,4 @@
-import { Button, Callout, CodeBlock, Dialog, KeyValue, RelativeTime, Section, StatusBadge } from '@/components/falak';
+import { Button, Callout, CodeBlock, Dialog, KeyValue, RelativeTime, Section, StatusBadge } from '@/components/forest';
 import SettingsLayout from '@/layouts/settings/layout';
 import { router } from '@inertiajs/react';
 import { ArrowUpCircle, ExternalLink, RefreshCw } from 'lucide-react';
@@ -16,7 +16,7 @@ interface Props {
 }
 
 /**
- * Settings → Falak updates (the install's owners and admins): the running and the latest release, Check now, and
+ * Settings → Forest updates (the install's owners and admins): the running and the latest release, Check now, and
  * Update now through the host channel, with the update's live log. The panel restarts during the update; the page
  * waits for it (/up) and reloads once the new version answers.
  */
@@ -42,7 +42,7 @@ export default function Updates({ current, release, update_available, check_enab
 
     const update = () =>
         router.post(
-            '/settings/falak-updates',
+            '/settings/forest-updates',
             { version: release?.tag ?? '' },
             {
                 preserveScroll: true,
@@ -57,7 +57,7 @@ export default function Updates({ current, release, update_available, check_enab
 
     const check = () =>
         router.post(
-            '/settings/falak-updates/check',
+            '/settings/forest-updates/check',
             {},
             { preserveScroll: true, onStart: () => setChecking(true), onFinish: () => setChecking(false) },
         );
@@ -65,7 +65,7 @@ export default function Updates({ current, release, update_available, check_enab
     const blocked = !live.available || live.busy;
 
     return (
-        <SettingsLayout title="Falak updates" description="The release this control plane runs, the latest one on GitHub, and a one-click update.">
+        <SettingsLayout title="Forest updates" description="The release this control plane runs, the latest one on GitHub, and a one-click update.">
             {!live.available &&
                 (live.mounted ? (
                     <Callout tone="warning" title="One more step on the host">
@@ -74,7 +74,7 @@ export default function Updates({ current, release, update_available, check_enab
                     </Callout>
                 ) : (
                     <Callout tone="warning" title="Updates from the panel need the host channel">
-                        This control plane's host has no host channel yet (falak-ctl v0.23 installs it). Update once from the host; after that the
+                        This control plane's host has no host channel yet (forest-ctl v0.23 installs it). Update once from the host; after that the
                         button here works:
                         <CodeBlock className="mt-2" code={commands.update} />
                     </Callout>
@@ -82,7 +82,7 @@ export default function Updates({ current, release, update_available, check_enab
 
             {!check_enabled && (
                 <Callout tone="info" title="The release check is off">
-                    FALAK_UPDATE_CHECK=false: the panel doesn't ask GitHub for new releases.
+                    FOREST_UPDATE_CHECK=false: the panel doesn't ask GitHub for new releases.
                 </Callout>
             )}
 
@@ -158,7 +158,7 @@ export default function Updates({ current, release, update_available, check_enab
                     description="As the host writes it (the last 64 KiB)."
                 >
                     {following ? (
-                        <HostLog data={data} down={down} label="falak-ctl update" />
+                        <HostLog data={data} down={down} label="forest-ctl update" />
                     ) : (
                         <Button variant="secondary" size="sm" onClick={() => setFollowing(true)}>
                             Show the log
@@ -170,7 +170,7 @@ export default function Updates({ current, release, update_available, check_enab
             <Dialog
                 open={confirming}
                 onOpenChange={setConfirming}
-                title={`Update Falak to ${release?.tag ?? ''}?`}
+                title={`Update Forest to ${release?.tag ?? ''}?`}
                 footer={
                     <>
                         <Button variant="ghost" onClick={() => setConfirming(false)}>
@@ -183,7 +183,7 @@ export default function Updates({ current, release, update_available, check_enab
                 }
             >
                 <ul className="text-fg-muted grid list-disc gap-1.5 pl-5 text-sm">
-                    <li>falak-ctl takes a backup of the control plane first.</li>
+                    <li>forest-ctl takes a backup of the control plane first.</li>
                     <li>The panel restarts: it is unavailable for about 2–5 minutes. Sites, databases and agents keep running.</li>
                     <li>If the new version doesn't come up healthy, it rolls back to {current ?? 'the current version'} on its own.</li>
                 </ul>

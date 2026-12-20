@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Insights\Contracts;
+namespace Forest\Insights\Contracts;
 
 use DateTimeInterface;
-use Falak\Insights\Contracts\Data\IssueData;
+use Forest\Insights\Contracts\Data\IssueData;
 
 /**
  * Issues of managed databases (kind `database`, docs/plans/OBSERVABILITY.md phase 3): slow query shapes and engine

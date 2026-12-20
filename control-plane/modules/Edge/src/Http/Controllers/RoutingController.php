@@ -1,26 +1,26 @@
 <?php
 
-namespace Falak\Edge\Http\Controllers;
+namespace Forest\Edge\Http\Controllers;
 
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Edge\Application\Actions\AddRedirect;
-use Falak\Edge\Application\Actions\AddSecurityRule;
-use Falak\Edge\Application\Actions\DeleteSiteRule;
-use Falak\Edge\Application\Actions\SaveHeader;
-use Falak\Edge\Application\Actions\UpdateServiceSettings;
-use Falak\Edge\Application\Actions\UpdateSiteSettings;
-use Falak\Edge\Application\ComposeServiceDomains;
-use Falak\Edge\Domain\Models\Header;
-use Falak\Edge\Domain\Models\LoadBalancer;
-use Falak\Edge\Domain\Models\Redirect;
-use Falak\Edge\Domain\Models\SecurityRule;
-use Falak\Edge\Domain\Models\ServiceSetting;
-use Falak\Edge\Domain\Models\SiteSetting;
-use Falak\Edge\Http\Rules\Cidr;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Network\Contracts\Tailnet;
-use Falak\Sites\Contracts\Data\SiteData;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Edge\Application\Actions\AddRedirect;
+use Forest\Edge\Application\Actions\AddSecurityRule;
+use Forest\Edge\Application\Actions\DeleteSiteRule;
+use Forest\Edge\Application\Actions\SaveHeader;
+use Forest\Edge\Application\Actions\UpdateServiceSettings;
+use Forest\Edge\Application\Actions\UpdateSiteSettings;
+use Forest\Edge\Application\ComposeServiceDomains;
+use Forest\Edge\Domain\Models\Header;
+use Forest\Edge\Domain\Models\LoadBalancer;
+use Forest\Edge\Domain\Models\Redirect;
+use Forest\Edge\Domain\Models\SecurityRule;
+use Forest\Edge\Domain\Models\ServiceSetting;
+use Forest\Edge\Domain\Models\SiteSetting;
+use Forest\Edge\Http\Rules\Cidr;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Network\Contracts\Tailnet;
+use Forest\Sites\Contracts\Data\SiteData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -165,7 +165,7 @@ final class RoutingController extends Controller
             throw ValidationException::withMessages(['name' => 'This header is managed by the edge.']);
         }
 
-        // Saving a header by the name of one falak.yaml manages would overwrite it.
+        // Saving a header by the name of one forest.yaml manages would overwrite it.
         $existing = Header::query()->where('site_id', $siteData->id)->where('name', $data['name'])
             ->when($service === null, fn ($q) => $q->whereNull('compose_service'), fn ($q) => $q->where('compose_service', $service))->value('id');
 

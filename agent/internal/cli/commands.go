@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
 )
 
 func cmdLogin(ctx context.Context, a *App, args []string) error {
@@ -29,7 +29,7 @@ func cmdLogin(ctx context.Context, a *App, args []string) error {
 	in := bufio.NewReader(a.Stdin)
 	if creds.URL == "" {
 		if !a.Interactive {
-			return usagef("--url (or FALAK_URL) is required")
+			return usagef("--url (or FOREST_URL) is required")
 		}
 		fmt.Fprint(a.Stderr, "Control-plane URL: ")
 		line, _ := in.ReadString('\n')
@@ -38,7 +38,7 @@ func cmdLogin(ctx context.Context, a *App, args []string) error {
 	if !strings.HasPrefix(creds.URL, "https://") && !strings.HasPrefix(creds.URL, "http://") {
 		return usagef("url must start with https:// (got %q)", creds.URL)
 	}
-	noToken := a.token == "" && a.Getenv("FALAK_TOKEN") == ""
+	noToken := a.token == "" && a.Getenv("FOREST_TOKEN") == ""
 	switch {
 	case *fromStdin || (noToken && !a.Interactive): // scripts pipe the token in
 		line, err := in.ReadString('\n')
@@ -427,7 +427,7 @@ func (a *App) follow(ctx context.Context, c api.API, d api.Deployment, out io.Wr
 			if errs++; errs > 5 {
 				return d, err
 			}
-			fmt.Fprintf(a.Stderr, "falak: %v (retrying)\n", err)
+			fmt.Fprintf(a.Stderr, "forest: %v (retrying)\n", err)
 		} else {
 			errs = 0
 			if d.Done() {
@@ -635,7 +635,7 @@ func printLogEntry(w io.Writer, e api.LogEntry) {
 
 func cmdSSH(ctx context.Context, a *App, args []string) error {
 	fs := a.flagSet("ssh")
-	user := fs.String("user", "", "remote user (default: the server's ssh_user, else falak)")
+	user := fs.String("user", "", "remote user (default: the server's ssh_user, else forest)")
 	private := fs.Bool("private", false, "connect to the private IPv4")
 	var extra []string
 	for i, x := range args {
@@ -663,7 +663,7 @@ func cmdSSH(ctx context.Context, a *App, args []string) error {
 	if host == "" {
 		return fmt.Errorf("server %s has no address yet (status %s)", s.Name, s.Status)
 	}
-	u := firstNonEmpty(*user, s.SSHUser, "falak")
+	u := firstNonEmpty(*user, s.SSHUser, "forest")
 	argv := []string{"ssh"}
 	if s.SSHPort != 0 && s.SSHPort != 22 {
 		argv = append(argv, "-p", strconv.Itoa(s.SSHPort))

@@ -4,7 +4,7 @@ Part of [OBSERVABILITY.md phase 5](../OBSERVABILITY.md#phase-5-ebpf-and-packet-c
 apply). What `/proc` cannot show: TCP retransmits, resets, connect latency and round-trip time per workload and per
 peer, DNS queries, their latency, failures and the names asked for, and how long a workload's threads wait for a CPU.
 An in-kernel probe aggregates into bounded maps; the agent reads them once per telemetry interval and ships
-`falak.net.tcp.*`, `falak.net.dns.*` and `falak.workload.runqueue.*` metrics. Opt-in per server (default **off**),
+`forest.net.tcp.*`, `forest.net.dns.*` and `forest.workload.runqueue.*` metrics. Opt-in per server (default **off**),
 read-only, and never a reason for the agent to fail.
 
 ```
@@ -12,7 +12,7 @@ kernel (CO-RE programs, bounded LRU maps)                         agent ebpfobs.
   tp_btf/inet_sock_set_state  connect start/end, RTT on close ──┐   reads the maps (cumulative counters → deltas),
   tp_btf/tcp_retransmit_skb   retransmits per socket          ──┤   attributes keys to workloads (cgroup id, pid, uid),
   tp_btf/tcp_send_reset       resets sent                     ──┼─► folds peers to the top 20 per workload (+ other),
-  tp_btf/tcp_receive_reset    resets received                 ──┤   names them like falak.net.peer, keeps top 10 DNS
+  tp_btf/tcp_receive_reset    resets received                 ──┤   names them like forest.net.peer, keeps top 10 DNS
   cgroup_skb egress/ingress   UDP port 53 on the root cgroup  ──┤   names per workload, measures its own cost
   tp_btf/sched_wakeup(_new)/sched_switch   run-queue delay   ──┘     ├─► OTLP metrics → VictoriaMetrics (30 d)
                                                                      └─► facts.ebpf (status) → panel
@@ -25,7 +25,7 @@ Feature **`net.ebpf`** (`agent/internal/version.Features`) gates the whole comma
 list the feature, so `PayloadCompatibility` has nothing to strip. `full_dns_names` ships whole query names (default off:
 names fold to their registrable domain, below); `reenable` clears an over-budget stop (see "Overhead") and is sent only
 after the panel's explicit "Re-enable". The agent persists the setting and an over-budget stop in
-`/etc/falak/ebpf.json` (0600), so a restarted agent keeps both.
+`/etc/forest/ebpf.json` (0600), so a restarted agent keeps both.
 It answers with its status (below) and also reports it in **facts** (`facts.ebpf`, every facts refresh, a few minutes):
 
 | Field | Meaning |
@@ -126,16 +126,16 @@ context, and a uid. The collector reuses the workload collector's last pass (`Wo
 and 4) — it makes no Engine API call and reads no `/proc` of its own beyond one `stat` per new cgroup directory:
 
 1. the cgroup id of a site or database **container** (its cgroup directory, from the snapshot) → that container
-   (`falak.workload.kind` `container`, `container.id`, `falak.compose.service`);
-2. the cgroup id of a native site's **slice** (`falak-site_<key>.slice`) → the site (`processes`);
+   (`forest.workload.kind` `container`, `container.id`, `forest.compose.service`);
+2. the cgroup id of a native site's **slice** (`forest-site_<key>.slice`) → the site (`processes`);
 3. the **tgid** of a process the snapshot attributes to a native site (slice, isolated user, shared user's pool or
    working directory) → the site (`processes`);
 4. the **uid** of an isolated site's own user → the site (`processes`; DNS has no tgid: the packet hooks see the socket,
    not the process);
-5. anything else → the server (`falak-host`, kind `host`).
+5. anything else → the server (`forest-host`, kind `host`).
 
-Resources as phase 4: `service.name` = the site slug (enriched to `falak.site.id`), `falak-db` with
-`falak.db.instance.id`, or `falak-host`. Scope `falak-agent/ebpf`. Peers are named like `falak.net.peer` (phase 4's
+Resources as phase 4: `service.name` = the site slug (enriched to `forest.site.id`), `forest-db` with
+`forest.db.instance.id`, or `forest-host`. Scope `forest-agent/ebpf`. Peers are named like `forest.net.peer` (phase 4's
 `netobs` naming: control-plane names `server:<id>` / `db:<id>`, containers on this server `site:<slug>` / `db:<id>`,
 else the buckets `external:<port>`, `private:<port>`, `local:<port>` outbound and `external`, `private`, `local`
 inbound). No raw IP is a label.
@@ -154,22 +154,22 @@ are OTLP explicit-bucket histograms (bounds 4 µs … 16.8 s, powers of two), wh
 
 | Metric (OTLP) | Type | Unit | Attributes | Prometheus name |
 |---|---|---|---|---|
-| `falak.net.tcp.retransmits` | counter | {segment} | `falak.net.peer`, `falak.net.direction` | `falak_net_tcp_retransmits_total` |
-| `falak.net.tcp.resets` | counter | {reset} | `falak.net.peer`, `falak.net.direction`, `falak.net.reset.direction` (`sent` \| `received`) | `falak_net_tcp_resets_total` |
-| `falak.net.tcp.connects` | counter | {connection} | `falak.net.peer`, `falak.net.outcome` (`ok` \| `failed`) | `falak_net_tcp_connects_total` |
-| `falak.net.tcp.peer.rtt` | gauge | s | `falak.net.peer`, `falak.net.direction` (mean of the interval's closed connections) | `falak_net_tcp_peer_rtt_seconds` |
-| `falak.net.tcp.connect.duration` | histogram | s | | `falak_net_tcp_connect_duration_seconds_{bucket,sum,count}` |
-| `falak.net.tcp.rtt` | histogram | s | | `falak_net_tcp_rtt_seconds_{bucket,sum,count}` |
-| `falak.net.dns.queries` | counter | {query} | | `falak_net_dns_queries_total` |
-| `falak.net.dns.failures` | counter | {query} | `falak.net.dns.error` (`nxdomain` \| `servfail` \| `refused` \| `other` \| `timeout`) | `falak_net_dns_failures_total` |
-| `falak.net.dns.duration` | histogram | s | | `falak_net_dns_duration_seconds_{bucket,sum,count}` |
-| `falak.net.dns.name.queries` | counter | {query} | `falak.net.dns.name` (top 10 per workload, ranked over about an hour, the rest `other`) | `falak_net_dns_name_queries_total` |
-| `falak.workload.runqueue.delay` | histogram | s | | `falak_workload_runqueue_delay_seconds_{bucket,sum,count}` |
-| `falak.ebpf.cpu.time` | counter | s | `falak.ebpf.component` (`tcp` \| `dns` \| `runq` \| `agent`) | `falak_ebpf_cpu_time_seconds_total` |
-| `falak.ebpf.active` | gauge | (none) | `falak.ebpf.component` | `falak_ebpf_active` |
+| `forest.net.tcp.retransmits` | counter | {segment} | `forest.net.peer`, `forest.net.direction` | `forest_net_tcp_retransmits_total` |
+| `forest.net.tcp.resets` | counter | {reset} | `forest.net.peer`, `forest.net.direction`, `forest.net.reset.direction` (`sent` \| `received`) | `forest_net_tcp_resets_total` |
+| `forest.net.tcp.connects` | counter | {connection} | `forest.net.peer`, `forest.net.outcome` (`ok` \| `failed`) | `forest_net_tcp_connects_total` |
+| `forest.net.tcp.peer.rtt` | gauge | s | `forest.net.peer`, `forest.net.direction` (mean of the interval's closed connections) | `forest_net_tcp_peer_rtt_seconds` |
+| `forest.net.tcp.connect.duration` | histogram | s | | `forest_net_tcp_connect_duration_seconds_{bucket,sum,count}` |
+| `forest.net.tcp.rtt` | histogram | s | | `forest_net_tcp_rtt_seconds_{bucket,sum,count}` |
+| `forest.net.dns.queries` | counter | {query} | | `forest_net_dns_queries_total` |
+| `forest.net.dns.failures` | counter | {query} | `forest.net.dns.error` (`nxdomain` \| `servfail` \| `refused` \| `other` \| `timeout`) | `forest_net_dns_failures_total` |
+| `forest.net.dns.duration` | histogram | s | | `forest_net_dns_duration_seconds_{bucket,sum,count}` |
+| `forest.net.dns.name.queries` | counter | {query} | `forest.net.dns.name` (top 10 per workload, ranked over about an hour, the rest `other`) | `forest_net_dns_name_queries_total` |
+| `forest.workload.runqueue.delay` | histogram | s | | `forest_workload_runqueue_delay_seconds_{bucket,sum,count}` |
+| `forest.ebpf.cpu.time` | counter | s | `forest.ebpf.component` (`tcp` \| `dns` \| `runq` \| `agent`) | `forest_ebpf_cpu_time_seconds_total` |
+| `forest.ebpf.active` | gauge | (none) | `forest.ebpf.component` | `forest_ebpf_active` |
 
-Every data point also carries the workload's `falak.workload.kind` / `falak.workload.name` (+ `container.id`,
-`falak.compose.service`). `falak.ebpf.*` are on the host resource. `falak.ebpf.active` has no unit on purpose (`1`
+Every data point also carries the workload's `forest.workload.kind` / `forest.workload.name` (+ `container.id`,
+`forest.compose.service`). `forest.ebpf.*` are on the host resource. `forest.ebpf.active` has no unit on purpose (`1`
 would become `_ratio`). Cardinality per workload: ≤ 2 × 21 peers × (retransmits + 2 resets + 2 connects + RTT), 4
 histograms × 24 buckets, ≤ 11 names; a peer or name label idle for 10 minutes is dropped.
 
@@ -189,7 +189,7 @@ They are kept as long as every metric: 30 days in VictoriaMetrics. On the server
 Budget: **< 1 % of the machine's CPU capacity** (all CPUs), measured, not assumed:
 
 - kernel time: `BPF_ENABLE_STATS` (`BPF_STATS_RUN_TIME`, kernel 5.8) is held while the probe runs, and each program's
-  `run_time_ns` delta per interval is the probe's in-kernel cost (`falak.ebpf.cpu.time`, per program group). Holding
+  `run_time_ns` delta per interval is the probe's in-kernel cost (`forest.ebpf.cpu.time`, per program group). Holding
   it is host-wide: it adds two clock reads to every BPF program run on the host (systemd's, Docker's, any other
   tool's), tens of nanoseconds each, while the probe is on; it is released with the probe (off, over budget, agent
   stopped);
@@ -204,7 +204,7 @@ starts the probe again; only the panel's **Re-enable** (`reenable: true`) or tur
 ### Measurements
 
 Linux 6.10.14 arm64 (Docker Desktop's VM, 8 vCPU, BTF on), privileged container, `go test -run
-'TestLoadAttach|TestOverheadUnderLoad'` with `FALAK_EBPF_BENCH=1` (3 s of channel ping-pong, loopback TCP connections
+'TestLoadAttach|TestOverheadUnderLoad'` with `FOREST_EBPF_BENCH=1` (3 s of channel ping-pong, loopback TCP connections
 with data and DNS queries as fast as one goroutine goes; the counts include everything else the VM ran):
 
 | Group | Events/s under that load | Cost per event | CPU |
@@ -240,23 +240,23 @@ for admins, **Re-enable**, "The probe did not start: <error>".
 | Endpoint | Permission | Scope |
 |---|---|---|
 | `GET /network/servers/{server}/ebpf?range=` | `network.view` | the server (every workload) |
-| `GET /network/sites/{site}/ebpf?range=&server=&service=` | `telemetry.view` | the site's containers / processes (`falak_site_id`, `falak_compose_service`) |
-| `GET /network/databases/{instance}/ebpf?range=` | `databases.view` | the instance's container (`falak_db_instance_id`) |
+| `GET /network/sites/{site}/ebpf?range=&server=&service=` | `telemetry.view` | the site's containers / processes (`forest_site_id`, `forest_compose_service`) |
+| `GET /network/databases/{instance}/ebpf?range=` | `databases.view` | the instance's container (`forest_db_instance_id`) |
 
 Each returns `status` (per server: `agent_outdated` · `off` · the agent's `facts.ebpf`), the charts (PromQL in
-`EbpfQueries`) and the top names (an instant `topk(10, increase(falak_net_dns_name_queries_total[range]))`):
+`EbpfQueries`) and the top names (an instant `topk(10, increase(forest_net_dns_name_queries_total[range]))`):
 
 | Chart | PromQL (selector = scope + servers) |
 |---|---|
-| DNS queries/s | `sum(rate(falak_net_dns_queries_total[w]))` |
-| DNS failures/s by error | `sum by (falak_net_dns_error) (rate(falak_net_dns_failures_total[w]))` |
-| DNS latency p50 / p95 | `histogram_quantile(q, sum by (le) (rate(falak_net_dns_duration_seconds_bucket[w])))` |
-| Retransmits/s by peer | `topk(5, sum by (falak_net_peer) (rate(falak_net_tcp_retransmits_total[w])))` |
-| Resets/s sent / received | `sum by (falak_net_reset_direction) (rate(falak_net_tcp_resets_total[w]))` |
-| RTT p50 / p95 | `histogram_quantile(q, sum by (le) (rate(falak_net_tcp_rtt_seconds_bucket[w])))` |
-| Connect latency p95, failed connects/s | `histogram_quantile(0.95, …connect_duration…)`, `sum(rate(falak_net_tcp_connects_total{falak_net_outcome="failed"}[w]))` |
-| Run-queue delay p50 / p95 / p99 | `histogram_quantile(q, sum by (le) (rate(falak_workload_runqueue_delay_seconds_bucket[w])))` |
-| Probe overhead (server only) | `sum by (falak_ebpf_component) (rate(falak_ebpf_cpu_time_seconds_total[w]))` |
+| DNS queries/s | `sum(rate(forest_net_dns_queries_total[w]))` |
+| DNS failures/s by error | `sum by (forest_net_dns_error) (rate(forest_net_dns_failures_total[w]))` |
+| DNS latency p50 / p95 | `histogram_quantile(q, sum by (le) (rate(forest_net_dns_duration_seconds_bucket[w])))` |
+| Retransmits/s by peer | `topk(5, sum by (forest_net_peer) (rate(forest_net_tcp_retransmits_total[w])))` |
+| Resets/s sent / received | `sum by (forest_net_reset_direction) (rate(forest_net_tcp_resets_total[w]))` |
+| RTT p50 / p95 | `histogram_quantile(q, sum by (le) (rate(forest_net_tcp_rtt_seconds_bucket[w])))` |
+| Connect latency p95, failed connects/s | `histogram_quantile(0.95, …connect_duration…)`, `sum(rate(forest_net_tcp_connects_total{forest_net_outcome="failed"}[w]))` |
+| Run-queue delay p50 / p95 / p99 | `histogram_quantile(q, sum by (le) (rate(forest_workload_runqueue_delay_seconds_bucket[w])))` |
+| Probe overhead (server only) | `sum by (forest_ebpf_component) (rate(forest_ebpf_cpu_time_seconds_total[w]))` |
 
 `w` = max(5 m, step), as the other Network charts.
 
@@ -270,7 +270,7 @@ connects) and run-queue delay; the server's adds the switch and the probe's over
 ### Alerts (Alerting, area Network: the default rule pack picks them up)
 
 `network:ebpf-alerts` runs every minute, two instant queries over all servers with the setting on, per workload
-(`falak_server_id`, `service_name`, `falak_workload_name`):
+(`forest_server_id`, `service_name`, `forest_workload_name`):
 
 | Type | Condition (5-minute window) | Severity |
 |---|---|---|

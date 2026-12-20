@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Servers\Events;
+namespace Forest\Servers\Events;
 
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;

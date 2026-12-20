@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Identity\Http\Controllers\Organizations;
+namespace Forest\Identity\Http\Controllers\Organizations;
 
-use Falak\Identity\Application\Actions\AcceptInvitation;
-use Falak\Identity\Application\Actions\InviteMember;
-use Falak\Identity\Application\Actions\RevokeInvitation;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\User;
-use Falak\Kernel\Http\Controller;
+use Forest\Identity\Application\Actions\AcceptInvitation;
+use Forest\Identity\Application\Actions\InviteMember;
+use Forest\Identity\Application\Actions\RevokeInvitation;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\User;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;

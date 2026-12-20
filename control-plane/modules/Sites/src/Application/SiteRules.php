@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Sites\Application;
+namespace Forest\Sites\Application;
 
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Servers\Contracts\Data\ServerData;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Sites\Contracts\BuildMode;
-use Falak\Sites\Contracts\Framework;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\SourceControl\Contracts\SourceControlGateway;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Servers\Contracts\Data\ServerData;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Sites\Contracts\BuildMode;
+use Forest\Sites\Contracts\Framework;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\SourceControl\Contracts\SourceControlGateway;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -82,7 +82,7 @@ final class SiteRules
 
     /**
      * The PHP version a site gets when the client sent none (the canvas Create picker): the newest version installed
-     * on every given server, else the newest Falak supports.
+     * on every given server, else the newest Forest supports.
      *
      * @param  list<string>  $serverIds
      */
@@ -123,10 +123,10 @@ final class SiteRules
         }
 
         $error = match (true) {
-            $runtime->isPhp() && $server->phpRuntime === null => "{$server->name} does not run PHP (add it: falak servers stack {$server->name} --php 8.4).",
+            $runtime->isPhp() && $server->phpRuntime === null => "{$server->name} does not run PHP (add it: forest servers stack {$server->name} --php 8.4).",
             $runtime === SiteRuntime::FrankenPhp && $server->phpRuntime !== 'frankenphp' => "{$server->name} does not run FrankenPHP; use the PHP-FPM runtime.",
             $runtime->usesDocker() && ! $server->docker => "Docker is not installed on {$server->name}.",
-            $runtime->isFunction() && ! ($this->agents->forServer($server->id)?->supports('fn.v1') ?? false) => "The Falak agent on {$server->name} is too old for functions; update it first.",
+            $runtime->isFunction() && ! ($this->agents->forServer($server->id)?->supports('fn.v1') ?? false) => "The Forest agent on {$server->name} is too old for functions; update it first.",
             default => null,
         };
 

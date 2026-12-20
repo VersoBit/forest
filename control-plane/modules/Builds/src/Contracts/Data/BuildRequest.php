@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Builds\Contracts\Data;
+namespace Forest\Builds\Contracts\Data;
 
 final readonly class BuildRequest
 {

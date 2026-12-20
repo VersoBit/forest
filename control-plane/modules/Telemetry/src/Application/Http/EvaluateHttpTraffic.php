@@ -1,22 +1,22 @@
 <?php
 
-namespace Falak\Telemetry\Application\Http;
+namespace Forest\Telemetry\Application\Http;
 
 use Carbon\CarbonImmutable;
-use Falak\Alerting\Contracts\AlertConditions;
-use Falak\Alerting\Contracts\Data\AlertData;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Insights\Contracts\PerformanceFindings;
-use Falak\Insights\Contracts\SecurityFindings;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Telemetry\Application\Queries\HttpQueries;
-use Falak\Telemetry\Contracts\Data\MetricSeries;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
-use Falak\Telemetry\Contracts\LogMetrics;
-use Falak\Telemetry\Domain\Models\HttpSettings;
-use Falak\Telemetry\Infrastructure\LokiAccessLogCounts;
+use Forest\Alerting\Contracts\AlertConditions;
+use Forest\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Insights\Contracts\PerformanceFindings;
+use Forest\Insights\Contracts\SecurityFindings;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Telemetry\Application\Queries\HttpQueries;
+use Forest\Telemetry\Contracts\Data\MetricSeries;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
+use Forest\Telemetry\Contracts\LogMetrics;
+use Forest\Telemetry\Domain\Models\HttpSettings;
+use Forest\Telemetry\Infrastructure\LokiAccessLogCounts;
 use Illuminate\Support\Facades\Log;
 use LogicException;
 
@@ -170,12 +170,12 @@ final class EvaluateHttpTraffic
         $storm = (int) config('telemetry.http.storm_404', 100);
         $q = HttpQueries::window($selector, $storm);
         $threatSeries = $this->attempt($q['threats'], $now);
-        $threats = $threatSeries !== null ? $this->bySiteAnd('falak_threat_rule', $threatSeries) : null;
+        $threats = $threatSeries !== null ? $this->bySiteAnd('forest_threat_rule', $threatSeries) : null;
         $clients = [];
 
         foreach ($this->attempt($q['threat_clients'], $now) ?? [] as $series) {
             $l = $series->labels;
-            $clients[$l['service_name'] ?? ''][$l['falak_threat_rule'] ?? ''][$l['client_address'] ?? ''] = (int) $series->last();
+            $clients[$l['service_name'] ?? ''][$l['forest_threat_rule'] ?? ''][$l['client_address'] ?? ''] = (int) $series->last();
         }
 
         $notFoundSeries = $this->attempt($q['not_found'], $now);

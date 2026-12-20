@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
-use Falak\Databases\Domain\Models\DatabaseUser;
+use Forest\Databases\Domain\Models\DatabaseUser;
 use Illuminate\Validation\ValidationException;
 
 /**

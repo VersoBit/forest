@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Identity\Application\Actions;
+namespace Forest\Identity\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Domain\Models\Team;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Domain\Models\Team;
 
 final class DeleteTeam
 {

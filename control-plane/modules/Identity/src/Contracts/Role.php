@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Identity\Contracts;
+namespace Forest\Identity\Contracts;
 
 /**
  * Organization roles, from most to least privileged.

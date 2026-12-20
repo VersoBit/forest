@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Terminal\Infrastructure;
+namespace Forest\Terminal\Infrastructure;
 
-use Falak\Terminal\Domain\Models\TerminalSession;
+use Forest\Terminal\Domain\Models\TerminalSession;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;

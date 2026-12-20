@@ -1,19 +1,19 @@
 <?php
 
-namespace Falak\Sites\Application\Actions;
+namespace Forest\Sites\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sites\Application\SourceControlLinker;
-use Falak\Sites\Application\TargetProvisioner;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Events\SiteDeleted;
-use Falak\Volumes\Contracts\ServiceVolumes;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sites\Application\SourceControlLinker;
+use Forest\Sites\Application\TargetProvisioner;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Events\SiteDeleted;
+use Forest\Volumes\Contracts\ServiceVolumes;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Delete a site: remove PHP-FPM pools, containers / compose projects and provider hooks; Edge drops its routes and
- * Processes its programs on SiteDeleted. Files under /srv/falak/sites/<slug> are left on the servers, and its volumes
+ * Processes its programs on SiteDeleted. Files under /srv/forest/sites/<slug> are left on the servers, and its volumes
  * too: Volumes deletes only those picked in $deleteVolumeIds (opt-in per volume, never protected ones), once the
  * containers stopped mounting them.
  */

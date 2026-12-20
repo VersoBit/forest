@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Insights\Application\Actions;
+namespace Forest\Insights\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Insights\Contracts\IssuePriority;
-use Falak\Insights\Domain\Models\Issue;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Insights\Contracts\IssuePriority;
+use Forest\Insights\Domain\Models\Issue;
 
 final class SetIssuePriority
 {

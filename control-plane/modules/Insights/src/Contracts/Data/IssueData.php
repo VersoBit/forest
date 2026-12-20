@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Insights\Contracts\Data;
+namespace Forest\Insights\Contracts\Data;
 
 use DateTimeImmutable;
-use Falak\Insights\Contracts\IssueKind;
-use Falak\Insights\Contracts\IssuePriority;
-use Falak\Insights\Contracts\IssueStatus;
+use Forest\Insights\Contracts\IssueKind;
+use Forest\Insights\Contracts\IssuePriority;
+use Forest\Insights\Contracts\IssueStatus;
 
 final readonly class IssueData
 {

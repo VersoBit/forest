@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Alerting\Application\Actions;
+namespace Forest\Alerting\Application\Actions;
 
-use Falak\Alerting\Domain\Models\Rule;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Alerting\Domain\Models\Rule;
+use Forest\Identity\Contracts\AuditLog;
 
 final class SaveRule
 {

@@ -9,11 +9,11 @@ import (
 	"io/fs"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
-// DockerPlan is provision.apply `docker`: daemon settings Falak needs.
+// DockerPlan is provision.apply `docker`: daemon settings Forest needs.
 type DockerPlan struct {
 	// LiveRestore keeps containers running while dockerd restarts or is upgraded (database containers).
 	LiveRestore bool `json:"live_restore"`

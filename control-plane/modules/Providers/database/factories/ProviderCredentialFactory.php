@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Providers\Database\Factories;
+namespace Forest\Providers\Database\Factories;
 
-use Falak\Providers\Contracts\ProviderType;
-use Falak\Providers\Domain\CredentialStatus;
-use Falak\Providers\Domain\Models\ProviderCredential;
+use Forest\Providers\Contracts\ProviderType;
+use Forest\Providers\Domain\CredentialStatus;
+use Forest\Providers\Domain\Models\ProviderCredential;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 

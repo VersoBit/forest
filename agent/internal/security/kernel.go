@@ -101,8 +101,8 @@ func (s *Security) accountChecks(_ context.Context, p AuditPayload) []Check {
 	cs = append(cs, c)
 
 	nopasswd := s.nopasswdSudoers()
-	c = Check{ID: "accounts.sudo_nopasswd", Title: "No passwordless sudo outside Falak", Area: "accounts", Status: Pass, Severity: Medium,
-		Evidence: "no NOPASSWD rules besides Falak's own"}
+	c = Check{ID: "accounts.sudo_nopasswd", Title: "No passwordless sudo outside Forest", Area: "accounts", Status: Pass, Severity: Medium,
+		Evidence: "no NOPASSWD rules besides Forest's own"}
 	if len(nopasswd) > 0 {
 		c.Status, c.Evidence = Warn, "NOPASSWD rules in "+list(nopasswd, 4)
 	}
@@ -110,17 +110,17 @@ func (s *Security) accountChecks(_ context.Context, p AuditPayload) []Check {
 
 	if p.KnownUsers != nil {
 		c = Check{ID: "accounts.unknown_users", Title: "Users with a login shell", Area: "accounts", Status: Info, Severity: SevInfo,
-			Evidence: "every user with a login shell is managed by Falak"}
+			Evidence: "every user with a login shell is managed by Forest"}
 		if len(shells) > 0 {
-			c.Evidence = "not managed by Falak: " + list(shells, 6)
+			c.Evidence = "not managed by Forest: " + list(shells, 6)
 		}
 		cs = append(cs, c)
 	}
 	return cs
 }
 
-// nopasswdSudoers lists sudoers files with an active NOPASSWD rule, except the ones Falak writes
-// (/etc/sudoers.d/falak-<user>, "# Managed by Falak").
+// nopasswdSudoers lists sudoers files with an active NOPASSWD rule, except the ones Forest writes
+// (/etc/sudoers.d/forest-<user>, "# Managed by Forest").
 func (s *Security) nopasswdSudoers() []string {
 	files := []string{"/etc/sudoers"}
 	if ents, err := os.ReadDir(s.d.FS.P("/etc/sudoers.d")); err == nil {
@@ -137,7 +137,7 @@ func (s *Security) nopasswdSudoers() []string {
 		if !ok {
 			continue
 		}
-		if strings.HasPrefix(f, "/etc/sudoers.d/falak-") && strings.HasPrefix(b, "# Managed by Falak") {
+		if strings.HasPrefix(f, "/etc/sudoers.d/forest-") && strings.HasPrefix(b, "# Managed by Forest") {
 			continue
 		}
 		for _, line := range strings.Split(b, "\n") {

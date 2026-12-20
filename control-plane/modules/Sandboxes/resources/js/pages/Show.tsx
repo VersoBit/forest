@@ -21,7 +21,7 @@ import {
     TabsList,
     TabsTrigger,
     toast,
-} from '@/components/falak';
+} from '@/components/forest';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { formatBytes } from '@/lib/utils';
 import { Head, router, usePoll } from '@inertiajs/react';
@@ -250,7 +250,7 @@ export default function Show({ sandbox, execs, snapshots, databases, limits, can
                         <EmptyState
                             icon={<SquareTerminal />}
                             title={started ? 'A root shell inside the sandbox' : 'The console opens once the sandbox runs'}
-                            description="Everything you type stays inside the sandbox. From a terminal: falak sandbox ssh."
+                            description="Everything you type stays inside the sandbox. From a terminal: forest sandbox ssh."
                             action={
                                 can.operate && started ? (
                                     <Button variant="primary" icon={<SquareTerminal />} onClick={openConsole}>
@@ -488,7 +488,7 @@ function SnapshotDialog({ sandbox, onOpenChange }: { sandbox: Sandbox; onOpenCha
             }
         >
             <form id="take-snapshot" onSubmit={submit} className="grid gap-4">
-                <Field label="Name" error={errors.name} hint="Optional; a named snapshot is a template (falak sandbox create --from NAME).">
+                <Field label="Name" error={errors.name} hint="Optional; a named snapshot is a template (forest sandbox create --from NAME).">
                     <Input mono value={name} placeholder="node-ready" onChange={(event) => setName(event.target.value)} />
                 </Field>
                 <Field label="Afterwards">

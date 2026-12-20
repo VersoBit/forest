@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Secrets\Domain\Models;
+namespace Forest\Secrets\Domain\Models;
 
-use Falak\Kernel\Security\Casts\SealedArray;
-use Falak\Secrets\Domain\Enums\ProviderStatus;
-use Falak\Secrets\Domain\Enums\ProviderType;
+use Forest\Kernel\Security\Casts\SealedArray;
+use Forest\Secrets\Domain\Enums\ProviderStatus;
+use Forest\Secrets\Domain\Enums\ProviderType;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;

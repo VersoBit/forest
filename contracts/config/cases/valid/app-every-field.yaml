@@ -77,7 +77,7 @@ units:
     daemons:
       reverb:
         command: php artisan reverb:start --port=8080
-        directory: /srv/falak/sites/shop/current
+        directory: /srv/forest/sites/shop/current
         user: shop
         instances: 1
         restart: on-failure

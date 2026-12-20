@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Servers\Database\Factories;
+namespace Forest\Servers\Database\Factories;
 
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Domain\Stack\Stack;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Domain\Stack\Stack;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 

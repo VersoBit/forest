@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Builds\Http\Controllers;
+namespace Forest\Builds\Http\Controllers;
 
-use Falak\Builds\Domain\Models\Build;
-use Falak\Builds\Domain\Models\Builder;
+use Forest\Builds\Domain\Models\Build;
+use Forest\Builds\Domain\Models\Builder;
 
 trait PresentsBuilds
 {

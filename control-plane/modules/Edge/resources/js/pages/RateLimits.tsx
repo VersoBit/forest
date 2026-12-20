@@ -1,11 +1,11 @@
-import { Button } from '@/components/falak/button';
-import { DataTable } from '@/components/falak/data-table';
-import { Dialog } from '@/components/falak/dialog';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { Select } from '@/components/falak/select';
-import { toast } from '@/components/falak/toast';
+import { Button } from '@/components/forest/button';
+import { DataTable } from '@/components/forest/data-table';
+import { Dialog } from '@/components/forest/dialog';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { Select } from '@/components/forest/select';
+import { toast } from '@/components/forest/toast';
 import NetworkLayout from '@/layouts/network-layout';
 import { router, useForm } from '@inertiajs/react';
 import { Gauge, Plus, Trash2 } from 'lucide-react';
@@ -86,7 +86,7 @@ function AddDialog({ sites, open, onOpenChange }: { sites: SiteOption[]; open: b
                     </Field>
                 </div>
                 <p className="text-fg-muted text-xs">
-                    The first rule on a server installs Falak&apos;s Caddy build (Caddy with the rate-limit module) and restarts its edge once.
+                    The first rule on a server installs Forest&apos;s Caddy build (Caddy with the rate-limit module) and restarts its edge once.
                 </p>
                 <div className="flex justify-end gap-2">
                     <Button type="button" onClick={() => onOpenChange(false)}>

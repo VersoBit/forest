@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\SourceControl\Http\Requests;
+namespace Forest\SourceControl\Http\Requests;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\SourceControl\Contracts\ProviderType;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\SourceControl\Contracts\ProviderType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;

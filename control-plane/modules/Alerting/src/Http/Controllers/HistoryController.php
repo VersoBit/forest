@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Alerting\Http\Controllers;
+namespace Forest\Alerting\Http\Controllers;
 
-use Falak\Alerting\Domain\Enums\AlertOutcome;
-use Falak\Alerting\Domain\Models\Alert;
-use Falak\Alerting\Domain\Models\Delivery;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
+use Forest\Alerting\Domain\Enums\AlertOutcome;
+use Forest\Alerting\Domain\Models\Alert;
+use Forest\Alerting\Domain\Models\Delivery;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule as ValidationRule;
 use Inertia\Inertia;

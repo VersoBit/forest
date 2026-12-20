@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/logs"
-	"github.com/OthmanHaba/falak/agent/internal/otlp"
+	"github.com/VersoBit/forest/agent/internal/logs"
+	"github.com/VersoBit/forest/agent/internal/otlp"
 )
 
 // The fields of logs.container_files are validated before anything is applied.
@@ -26,11 +26,11 @@ func TestValidateLogSourcesV2(t *testing.T) {
 		{"access kind in a container", logs.Source{Path: "/app/x.log", Site: "shop", Container: true, Kind: "access"}, false},
 		{"compose service without container", logs.Source{Path: "/app/x.log", Site: "shop", ComposeService: "app"}, false},
 		{"bad compose service", logs.Source{Path: "/app/x.log", Site: "shop", Container: true, ComposeService: "-app"}, false},
-		{"pattern", logs.Source{Path: "/var/log/falak/php-fpm-slow/shop.log", Site: "shop", Origin: "php_fpm_slow", MultilinePattern: `^\[\d{2}-`}, true},
+		{"pattern", logs.Source{Path: "/var/log/forest/php-fpm-slow/shop.log", Site: "shop", Origin: "php_fpm_slow", MultilinePattern: `^\[\d{2}-`}, true},
 		{"bad pattern", logs.Source{Path: "/app/x.log", MultilinePattern: `^(`}, false},
 		{"long pattern", logs.Source{Path: "/app/x.log", MultilinePattern: strings.Repeat("a", 257)}, false},
 		{"unknown origin", logs.Source{Path: "/app/x.log", Origin: "journal"}, false},
-		{"php_fpm origin", logs.Source{Path: "/var/log/falak/fpm-shop.log", Site: "shop", Origin: "php_fpm"}, true},
+		{"php_fpm origin", logs.Source{Path: "/var/log/forest/fpm-shop.log", Site: "shop", Origin: "php_fpm"}, true},
 		{"proc in a container", logs.Source{Path: "/proc/kmsg", Site: "shop", Container: true}, false},
 		{"sys glob in a container", logs.Source{Path: "/sys/*/x", Site: "shop", Container: true}, false},
 		{"dev in a container", logs.Source{Path: "/dev/stdout", Site: "shop", Container: true}, false},
@@ -50,7 +50,7 @@ func TestConfigureSkipsOnlyARefusedSource(t *testing.T) {
 	p := Payload{LogSources: []logs.Source{
 		{Path: "/var/www/*.log", Site: "shop", Container: true, MultilinePattern: `^(?=x)`}, // RE2 has no lookahead
 		{Path: "/proc/kmsg", Site: "shop", Container: true},
-		{Path: "/srv/falak/sites/shop/shared/storage/logs/*.log", Site: "shop", Multiline: "laravel"},
+		{Path: "/srv/forest/sites/shop/shared/storage/logs/*.log", Site: "shop", Multiline: "laravel"},
 	}}
 	if err := validate(p); err != nil {
 		t.Fatalf("payload refused: %v", err)
@@ -60,7 +60,7 @@ func TestConfigureSkipsOnlyARefusedSource(t *testing.T) {
 	for _, src := range s.tailer.Sources() {
 		paths = append(paths, src.Path)
 	}
-	if strings.Join(paths, "|") != "/srv/falak/sites/shop/shared/storage/logs/*.log|"+logs.AccessLogDir+"/*.log" {
+	if strings.Join(paths, "|") != "/srv/forest/sites/shop/shared/storage/logs/*.log|"+logs.AccessLogDir+"/*.log" {
 		t.Fatalf("sources = %q", paths)
 	}
 }

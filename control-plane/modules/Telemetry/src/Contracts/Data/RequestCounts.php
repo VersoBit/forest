@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Telemetry\Contracts\Data;
+namespace Forest\Telemetry\Contracts\Data;
 
 /**
  * How many requests the edge served for a site in a time range, and how many of them answered 5xx.

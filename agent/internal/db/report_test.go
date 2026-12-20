@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 func TestReportConnections(t *testing.T) {
@@ -13,7 +13,7 @@ func TestReportConnections(t *testing.T) {
 	if _, err := h.db.InstanceCreate(context.Background(), createPayload(), stream()); err != nil {
 		t.Fatal(err)
 	}
-	h.run.On("docker exec falak-db-"+instID+" falak-db stats", runner.Result{Stdout: []byte(`{"connections":85,"max_connections":100}` + "\n")})
+	h.run.On("docker exec forest-db-"+instID+" forest-db stats", runner.Result{Stdout: []byte(`{"connections":85,"max_connections":100}` + "\n")})
 
 	// The first report never waits for the exec: the figures arrive with a later heartbeat.
 	if r := h.db.Report(context.Background()); r[0].Connections != nil {
@@ -47,7 +47,7 @@ func TestReportConnections(t *testing.T) {
 	}
 
 	// A stopped instance drops its figures.
-	h.dock.containers["falak-db-"+instID].State.Running = false
+	h.dock.containers["forest-db-"+instID].State.Running = false
 	if r := h.db.Report(context.Background()); r[0].Connections != nil {
 		t.Errorf("connections of a stopped instance: %+v", r[0].Connections)
 	}

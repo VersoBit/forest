@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Network\Domain\Models;
+namespace Forest\Network\Domain\Models;
 
-use Falak\Network\Domain\Support\Ipv4Cidr;
+use Forest\Network\Domain\Support\Ipv4Cidr;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Providers\Infrastructure\Aws;
+namespace Forest\Providers\Infrastructure\Aws;
 
 use DateTimeImmutable;
 use DateTimeInterface;

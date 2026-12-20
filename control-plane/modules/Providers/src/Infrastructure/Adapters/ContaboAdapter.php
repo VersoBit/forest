@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Providers\Infrastructure\Adapters;
+namespace Forest\Providers\Infrastructure\Adapters;
 
-use Falak\Providers\Contracts\Data\Image;
-use Falak\Providers\Contracts\Data\Machine;
-use Falak\Providers\Contracts\Data\MachineSpec;
-use Falak\Providers\Contracts\Data\Region;
-use Falak\Providers\Contracts\Data\Size;
-use Falak\Providers\Contracts\Exceptions\ProviderException;
-use Falak\Providers\Contracts\ProviderType;
+use Forest\Providers\Contracts\Data\Image;
+use Forest\Providers\Contracts\Data\Machine;
+use Forest\Providers\Contracts\Data\MachineSpec;
+use Forest\Providers\Contracts\Data\Region;
+use Forest\Providers\Contracts\Data\Size;
+use Forest\Providers\Contracts\Exceptions\ProviderException;
+use Forest\Providers\Contracts\ProviderType;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;

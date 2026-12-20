@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Insights\Infrastructure;
+namespace Forest\Insights\Infrastructure;
 
-use Falak\Insights\Contracts\SiteNameResolver;
+use Forest\Insights\Contracts\SiteNameResolver;
 
 /**
  * Default until the Sites module binds its own SiteNameResolver: the id is the name.

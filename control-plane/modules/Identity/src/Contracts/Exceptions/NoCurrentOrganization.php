@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Identity\Contracts\Exceptions;
+namespace Forest\Identity\Contracts\Exceptions;
 
 use Symfony\Component\HttpKernel\Exception\HttpException;
 

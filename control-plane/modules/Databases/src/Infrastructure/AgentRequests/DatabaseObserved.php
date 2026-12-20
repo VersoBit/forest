@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Databases\Infrastructure\AgentRequests;
+namespace Forest\Databases\Infrastructure\AgentRequests;
 
-use Falak\Databases\Application\Actions\RecordObservation;
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Fleet\Contracts\AgentRequestHandler;
-use Falak\Fleet\Contracts\Data\AgentCaller;
+use Forest\Databases\Application\Actions\RecordObservation;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Fleet\Contracts\AgentRequestHandler;
+use Forest\Fleet\Contracts\Data\AgentCaller;
 
 /**
- * db.observed: what `falak-db observe` found in the server's database containers in the last minute
+ * db.observed: what `forest-db observe` found in the server's database containers in the last minute
  * (docs/plans/OBSERVABILITY.md phase 3). Only instances of the agent's own server and organization are recorded, and
  * only while they run (active or upgrading); anything else in the report is ignored, silently, like an instance that
  * is being deleted. The engine must match the instance's: a report never re-labels one.

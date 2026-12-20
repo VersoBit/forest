@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Functions\Application\Listeners;
+namespace Forest\Functions\Application\Listeners;
 
-use Falak\Functions\Application\FunctionStore;
-use Falak\Sites\Events\SiteDeleted;
+use Forest\Functions\Application\FunctionStore;
+use Forest\Sites\Events\SiteDeleted;
 
 final class ForgetDeletedFunction
 {

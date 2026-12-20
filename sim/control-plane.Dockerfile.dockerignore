@@ -13,7 +13,7 @@ storage/logs/*
 storage/framework/cache/*
 storage/framework/sessions/*
 storage/framework/views/*
-storage/falak
+storage/forest
 storage/pail
 database/*.sqlite
 .phpunit.cache

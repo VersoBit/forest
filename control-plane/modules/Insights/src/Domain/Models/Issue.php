@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Insights\Domain\Models;
+namespace Forest\Insights\Domain\Models;
 
-use Falak\Insights\Contracts\Data\IssueData;
-use Falak\Insights\Contracts\IssueKind;
-use Falak\Insights\Contracts\IssuePriority;
-use Falak\Insights\Contracts\IssueStatus;
+use Forest\Insights\Contracts\Data\IssueData;
+use Forest\Insights\Contracts\IssueKind;
+use Forest\Insights\Contracts\IssuePriority;
+use Forest\Insights\Contracts\IssueStatus;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;

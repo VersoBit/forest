@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Alerting\Http\Channels;
+namespace Forest\Alerting\Http\Channels;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 

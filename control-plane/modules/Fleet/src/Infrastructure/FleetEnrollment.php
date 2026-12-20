@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Fleet\Infrastructure;
+namespace Forest\Fleet\Infrastructure;
 
-use Falak\Fleet\Application\Actions\IssueInstallToken;
-use Falak\Fleet\Application\Actions\RevokeAgent;
-use Falak\Fleet\Contracts\AgentStatus;
-use Falak\Fleet\Contracts\Data\InstallToken;
-use Falak\Fleet\Contracts\Enrollment;
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Fleet\Domain\Models\InstallToken as InstallTokenModel;
+use Forest\Fleet\Application\Actions\IssueInstallToken;
+use Forest\Fleet\Application\Actions\RevokeAgent;
+use Forest\Fleet\Contracts\AgentStatus;
+use Forest\Fleet\Contracts\Data\InstallToken;
+use Forest\Fleet\Contracts\Enrollment;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Fleet\Domain\Models\InstallToken as InstallTokenModel;
 
 final class FleetEnrollment implements Enrollment
 {

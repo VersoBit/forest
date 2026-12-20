@@ -1,4 +1,4 @@
-module github.com/OthmanHaba/falak/agent
+module github.com/VersoBit/forest/agent
 
 go 1.26.0
 

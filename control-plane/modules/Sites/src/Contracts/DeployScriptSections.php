@@ -1,23 +1,23 @@
 <?php
 
-namespace Falak\Sites\Contracts;
+namespace Forest\Sites\Contracts;
 
 use InvalidArgumentException;
 
 /**
- * A deploy script's sections around its macro lines, the shape of falak.yaml's `deploy.hooks`:
+ * A deploy script's sections around its macro lines, the shape of forest.yaml's `deploy.hooks`:
  *
- *     <before_fetch>  $FALAK_FETCH  <before_activate>  $FALAK_ACTIVATE  <after_activate>  $FALAK_RESTART_PROCS  <after_restart>
+ *     <before_fetch>  $FOREST_FETCH  <before_activate>  $FOREST_ACTIVATE  <after_activate>  $FOREST_RESTART_PROCS  <after_restart>
  *
- * Splits exactly like Deployments' ScriptSections::parse (a missing $FALAK_FETCH puts the head before activation, a
- * missing $FALAK_ACTIVATE puts everything before it), but keeps each section's text as written (comments included),
+ * Splits exactly like Deployments' ScriptSections::parse (a missing $FOREST_FETCH puts the head before activation, a
+ * missing $FOREST_ACTIVATE puts everything before it), but keeps each section's text as written (comments included),
  * so a script can be put back together with one section replaced.
  */
 final class DeployScriptSections
 {
     public const SECTIONS = ['before_fetch', 'before_activate', 'after_activate', 'after_restart'];
 
-    private const MACRO_LINE = '/^\s*\$\{?(FALAK_FETCH|FALAK_ACTIVATE|FALAK_RESTART_PROCS)\}?\s*(;\s*)?(#.*)?$/';
+    private const MACRO_LINE = '/^\s*\$\{?(FOREST_FETCH|FOREST_ACTIVATE|FOREST_RESTART_PROCS)\}?\s*(;\s*)?(#.*)?$/';
 
     /**
      * @return array{before_fetch: string, before_activate: string, after_activate: string, after_restart: string} each trimmed, '' when empty
@@ -26,8 +26,8 @@ final class DeployScriptSections
      */
     public static function split(string $script): array
     {
-        $order = ['FALAK_FETCH', 'FALAK_ACTIVATE', 'FALAK_RESTART_PROCS'];
-        $buckets = ['FALAK_FETCH' => [], 'FALAK_ACTIVATE' => [], 'FALAK_RESTART_PROCS' => []];
+        $order = ['FOREST_FETCH', 'FOREST_ACTIVATE', 'FOREST_RESTART_PROCS'];
+        $buckets = ['FOREST_FETCH' => [], 'FOREST_ACTIVATE' => [], 'FOREST_RESTART_PROCS' => []];
         $seen = [];
         $current = [];
 
@@ -56,18 +56,18 @@ final class DeployScriptSections
         }
 
         $end = $current;
-        $fetch = isset($seen['FALAK_FETCH']);
+        $fetch = isset($seen['FOREST_FETCH']);
         $sections = [
-            'before_fetch' => $fetch ? $buckets['FALAK_FETCH'] : [],
-            'before_activate' => [...($fetch ? [] : $buckets['FALAK_FETCH']), ...$buckets['FALAK_ACTIVATE']],
-            'after_activate' => $buckets['FALAK_RESTART_PROCS'],
+            'before_fetch' => $fetch ? $buckets['FOREST_FETCH'] : [],
+            'before_activate' => [...($fetch ? [] : $buckets['FOREST_FETCH']), ...$buckets['FOREST_ACTIVATE']],
+            'after_activate' => $buckets['FOREST_RESTART_PROCS'],
             'after_restart' => [],
         ];
 
-        if (! isset($seen['FALAK_ACTIVATE'])) {
+        if (! isset($seen['FOREST_ACTIVATE'])) {
             $sections['before_activate'] = [...$sections['before_activate'], ...$sections['after_activate'], ...$end];
             $sections['after_activate'] = [];
-        } elseif (! isset($seen['FALAK_RESTART_PROCS'])) {
+        } elseif (! isset($seen['FOREST_RESTART_PROCS'])) {
             $sections['after_activate'] = [...$sections['after_activate'], ...$end];
         } else {
             $sections['after_restart'] = $end;
@@ -95,7 +95,7 @@ final class DeployScriptSections
     public static function compose(array $sections): string
     {
         $parts = [];
-        $macros = ['before_fetch' => '$FALAK_FETCH', 'before_activate' => '$FALAK_ACTIVATE', 'after_activate' => '$FALAK_RESTART_PROCS', 'after_restart' => null];
+        $macros = ['before_fetch' => '$FOREST_FETCH', 'before_activate' => '$FOREST_ACTIVATE', 'after_activate' => '$FOREST_RESTART_PROCS', 'after_restart' => null];
 
         foreach ($macros as $section => $macro) {
             $text = trim($sections[$section] ?? '');

@@ -1,12 +1,12 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Uptime\Application\Actions\RecordCheck;
-use Falak\Uptime\Domain\Enums\ErrorKind;
-use Falak\Uptime\Domain\Enums\MonitorStatus;
-use Falak\Uptime\Domain\Models\StatusPage;
-use Falak\Uptime\Domain\Probing\ProbeResult;
+use Forest\Identity\Contracts\Role;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Uptime\Application\Actions\RecordCheck;
+use Forest\Uptime\Domain\Enums\ErrorKind;
+use Forest\Uptime\Domain\Enums\MonitorStatus;
+use Forest\Uptime\Domain\Models\StatusPage;
+use Forest\Uptime\Domain\Probing\ProbeResult;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -96,7 +96,7 @@ it('refuses reserved and taken addresses with the same answer, also when the rac
     $theirs = app(ProjectDirectory::class)->forOrganization($other->id)[0];
     StatusPage::query()->create(['organization_id' => $other->id, 'project_id' => $theirs->id, 'slug' => 'theirs', 'title' => 'x', 'enabled' => true]);
 
-    foreach (['stripe', 'falak', 'github-status', 'status', 'theirs'] as $slug) {
+    foreach (['stripe', 'forest', 'github-status', 'status', 'theirs'] as $slug) {
         $this->putJson("/uptime/status-pages/{$this->project->id}", ['slug' => $slug, 'title' => 'x', 'enabled' => true, 'monitors' => []])
             ->assertUnprocessable()->assertJsonPath('errors.slug.0', 'This address is not available.');
     }

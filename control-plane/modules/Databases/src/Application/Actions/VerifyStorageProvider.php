@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
-use Falak\Databases\Domain\Models\StorageProvider;
-use Falak\Databases\Infrastructure\ObjectStorage\ObjectStores;
-use Falak\Databases\Infrastructure\ObjectStorage\StorageRequestFailed;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Databases\Domain\Models\StorageProvider;
+use Forest\Databases\Infrastructure\ObjectStorage\ObjectStores;
+use Forest\Databases\Infrastructure\ObjectStorage\StorageRequestFailed;
+use Forest\Identity\Contracts\AuditLog;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -23,10 +23,10 @@ final class VerifyStorageProvider
     public function __invoke(StorageProvider $provider): void
     {
         $store = $this->stores->for($provider);
-        $key = $store->key('.falak-verify-'.Str::lower((string) Str::ulid()));
+        $key = $store->key('.forest-verify-'.Str::lower((string) Str::ulid()));
 
         try {
-            $store->put($key, 'falak storage verification '.now()->toIso8601String()."\n", 'text/plain');
+            $store->put($key, 'forest storage verification '.now()->toIso8601String()."\n", 'text/plain');
             $store->delete($key);
         } catch (StorageRequestFailed $e) {
             $provider->forceFill(['verified_at' => null])->save();

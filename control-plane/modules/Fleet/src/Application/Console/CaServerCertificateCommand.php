@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Fleet\Application\Console;
+namespace Forest\Fleet\Application\Console;
 
-use Falak\Fleet\Infrastructure\Pki\CertificateAuthorityService;
+use Forest\Fleet\Infrastructure\Pki\CertificateAuthorityService;
 use Illuminate\Console\Command;
 
 /**
- * Agents pin the Falak CA for the mTLS API, so the agent-facing listener needs a certificate issued by it.
+ * Agents pin the Forest CA for the mTLS API, so the agent-facing listener needs a certificate issued by it.
  */
 final class CaServerCertificateCommand extends Command
 {
@@ -15,7 +15,7 @@ final class CaServerCertificateCommand extends Command
         {--days=397 : Validity in days}
         {--out= : Output directory (defaults to the CA path)}';
 
-    protected $description = 'Issue a TLS server certificate for the agent-facing edge, signed by the Falak CA';
+    protected $description = 'Issue a TLS server certificate for the agent-facing edge, signed by the Forest CA';
 
     public function handle(CertificateAuthorityService $ca): int
     {

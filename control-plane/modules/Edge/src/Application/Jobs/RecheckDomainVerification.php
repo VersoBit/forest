@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Edge\Application\Jobs;
+namespace Forest\Edge\Application\Jobs;
 
-use Falak\Edge\Application\EdgeChanges;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Edge\Events\DomainAdded;
-use Falak\Edge\Infrastructure\Dns\DnsLookupFailed;
-use Falak\Edge\Infrastructure\Dns\DnsResolver;
+use Forest\Edge\Application\EdgeChanges;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Edge\Events\DomainAdded;
+use Forest\Edge\Infrastructure\Dns\DnsLookupFailed;
+use Forest\Edge\Infrastructure\Dns\DnsResolver;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -34,7 +34,7 @@ final class RecheckDomainVerification implements ShouldBeUnique, ShouldQueue
             ->whereNotNull('verification_token')
             ->get()
             ->each(function (Domain $domain) use ($dns, $changes): void {
-                $challenge = '_falak-challenge.'.ltrim($domain->name, '*.');
+                $challenge = '_forest-challenge.'.ltrim($domain->name, '*.');
 
                 try {
                     $values = $dns->txt($challenge);

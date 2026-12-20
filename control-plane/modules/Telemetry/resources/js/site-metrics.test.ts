@@ -27,11 +27,11 @@ describe('combine', () => {
                     ]),
                 ],
                 limit: [
-                    series({ falak_server_id: 'A' }, [
+                    series({ forest_server_id: 'A' }, [
                         [10, 1],
                         [20, 1],
                     ]),
-                    series({ falak_server_id: 'B' }, [
+                    series({ forest_server_id: 'B' }, [
                         [10, 2],
                         [20, null],
                     ]),
@@ -63,10 +63,10 @@ describe('combine', () => {
 
 describe('withLabel / hasValues', () => {
     it('picks series by label and tells empty results apart', () => {
-        const memory = [series({ falak_memory_type: 'used' }, [[10, 100]]), series({ falak_memory_type: 'cache' }, [[10, null]])];
+        const memory = [series({ forest_memory_type: 'used' }, [[10, 100]]), series({ forest_memory_type: 'cache' }, [[10, null]])];
 
-        expect(withLabel(memory, 'falak_memory_type', 'cache')).toHaveLength(1);
-        expect(hasValues(withLabel(memory, 'falak_memory_type', 'cache'))).toBe(false);
+        expect(withLabel(memory, 'forest_memory_type', 'cache')).toHaveLength(1);
+        expect(hasValues(withLabel(memory, 'forest_memory_type', 'cache'))).toBe(false);
         expect(hasValues(memory)).toBe(true);
         expect(hasValues(undefined)).toBe(false);
     });
@@ -109,14 +109,16 @@ describe('serviceRows', () => {
     it('joins CPU, memory and limits of each service on each server', () => {
         const rows = serviceRows({
             services_cpu: [
-                series({ falak_server_id: 'S1', falak_compose_service: 'web', falak_workload_name: 'shop-web-1' }, [
+                series({ forest_server_id: 'S1', forest_compose_service: 'web', forest_workload_name: 'shop-web-1' }, [
                     [10, 0.2],
                     [20, 0.4],
                 ]),
-                series({ falak_server_id: 'S1', falak_compose_service: 'db', falak_workload_name: 'shop-db-1' }, [[20, 0.1]]),
+                series({ forest_server_id: 'S1', forest_compose_service: 'db', forest_workload_name: 'shop-db-1' }, [[20, 0.1]]),
             ],
-            services_memory: [series({ falak_server_id: 'S1', falak_compose_service: 'web', falak_workload_name: 'shop-web-1' }, [[20, 512]])],
-            services_memory_limit: [series({ falak_server_id: 'S1', falak_compose_service: 'web', falak_workload_name: 'shop-web-1' }, [[20, 1024]])],
+            services_memory: [series({ forest_server_id: 'S1', forest_compose_service: 'web', forest_workload_name: 'shop-web-1' }, [[20, 512]])],
+            services_memory_limit: [
+                series({ forest_server_id: 'S1', forest_compose_service: 'web', forest_workload_name: 'shop-web-1' }, [[20, 1024]]),
+            ],
         });
 
         expect(rows).toEqual([
@@ -135,13 +137,13 @@ describe('serviceRows', () => {
     });
 
     it('names a site container after the site, the container kept apart', () => {
-        const [row] = serviceRows({ services_memory: [series({ service_name: 'pos', falak_workload_name: 'falak-pos-green' }, [[10, 1]])] });
-        expect([row.name, row.container]).toEqual(['pos', 'falak-pos-green']);
+        const [row] = serviceRows({ services_memory: [series({ service_name: 'pos', forest_workload_name: 'forest-pos-green' }, [[10, 1]])] });
+        expect([row.name, row.container]).toEqual(['pos', 'forest-pos-green']);
     });
 
     it('names a workload without a compose service after the workload', () => {
-        expect(serviceRows({ services_cpu: [series({ falak_workload_name: 'falak-site_shop.slice' }, [[10, 1]])] })[0].name).toBe(
-            'falak-site_shop.slice',
+        expect(serviceRows({ services_cpu: [series({ forest_workload_name: 'forest-site_shop.slice' }, [[10, 1]])] })[0].name).toBe(
+            'forest-site_shop.slice',
         );
     });
 });

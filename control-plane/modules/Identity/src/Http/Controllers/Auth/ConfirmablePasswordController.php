@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Identity\Http\Controllers\Auth;
+namespace Forest\Identity\Http\Controllers\Auth;
 
-use Falak\Identity\Contracts\Reauthentication;
-use Falak\Kernel\Http\Controller;
+use Forest\Identity\Contracts\Reauthentication;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,7 +12,7 @@ use Inertia\Response;
 
 /**
  * Re-authentication: the password, plus the two-factor code when 2FA is enabled. Satisfies both Laravel's
- * `password.confirm` and Falak's `reauthenticated` middleware. A JSON request (a dialog that got a 423) gets 204 and
+ * `password.confirm` and Forest's `reauthenticated` middleware. A JSON request (a dialog that got a 423) gets 204 and
  * retries what it was doing.
  */
 class ConfirmablePasswordController extends Controller

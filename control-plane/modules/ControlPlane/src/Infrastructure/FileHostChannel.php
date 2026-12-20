@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\ControlPlane\Infrastructure;
+namespace Forest\ControlPlane\Infrastructure;
 
-use Falak\ControlPlane\Contracts\Exceptions\HostRequestRefused;
-use Falak\ControlPlane\Contracts\HostChannel;
+use Forest\ControlPlane\Contracts\Exceptions\HostRequestRefused;
+use Forest\ControlPlane\Contracts\HostChannel;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -12,8 +12,8 @@ use Throwable;
 /**
  * The host channel as files in config('controlplane.host_channel_dir'): request.json is ours (written to a temporary
  * name in the same directory, then renamed, so the host's path unit never sees half a file), channel.json (written once
- * falak-ctl installed its units), status.json and <id>.log are the host's. The host validates every request again
- * (allow-list, version, install URL = FALAK_URL/install/<token>); the checks here only keep the panel honest.
+ * forest-ctl installed its units), status.json and <id>.log are the host's. The host validates every request again
+ * (allow-list, version, install URL = FOREST_URL/install/<token>); the checks here only keep the panel honest.
  */
 final class FileHostChannel implements HostChannel
 {
@@ -25,12 +25,12 @@ final class FileHostChannel implements HostChannel
 
     private const RUNNING_STALE_HOURS = 2;
 
-    public const LOCAL_SERVER_NOT_ALLOWED = 'Run sudo falak-ctl local-server allow on the control-plane machine (it lets the panel act as root there, as on every server it manages).';
+    public const LOCAL_SERVER_NOT_ALLOWED = 'Run sudo forest-ctl local-server allow on the control-plane machine (it lets the panel act as root there, as on every server it manages).';
 
-    private const NOT_SET_UP = 'Run sudo falak-ctl up once on the control-plane machine to enable updates from the panel.';
+    private const NOT_SET_UP = 'Run sudo forest-ctl up once on the control-plane machine to enable updates from the panel.';
 
     /**
-     * @param  string  $panelUrl  FALAK_URL: install URLs must be exactly <panelUrl>/install/<token>
+     * @param  string  $panelUrl  FOREST_URL: install URLs must be exactly <panelUrl>/install/<token>
      */
     public function __construct(private readonly string $directory, private readonly int $staleAfterMinutes, private readonly string $panelUrl) {}
 
@@ -112,7 +112,7 @@ final class FileHostChannel implements HostChannel
             }
         }
 
-        // ponytail: a host that died mid-run would leave "running" for good; falak-ctl marks interrupted jobs failed, and
+        // ponytail: a host that died mid-run would leave "running" for good; forest-ctl marks interrupted jobs failed, and
         // a run older than RUNNING_STALE_HOURS counts as stale (warned in the UI, no longer blocking). Lower it if
         // updates ever get that slow legitimately.
         $busy = (($status['state'] ?? null) === 'running' && ! $status['stale']) || ($pending !== null && ! $pending['stale']);
@@ -159,7 +159,7 @@ final class FileHostChannel implements HostChannel
         if (! $this->available()) {
             throw new HostRequestRefused($this->mounted()
                 ? self::NOT_SET_UP
-                : 'The host channel is not installed on this control plane: run sudo falak-ctl update on the host (v0.23 installs it).');
+                : 'The host channel is not installed on this control plane: run sudo forest-ctl update on the host (v0.23 installs it).');
         }
 
         // Check-then-write under a lock: two panel workers must not both decide the channel is free.

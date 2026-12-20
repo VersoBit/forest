@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Edge\Http\Rules;
+namespace Forest\Edge\Http\Rules;
 
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;

@@ -67,12 +67,12 @@ func pgSchemaGrants(role, schemaPriv, tablePrivs string, withSequences bool) str
 		seq = "  EXECUTE format('GRANT ALL ON ALL SEQUENCES IN SCHEMA %I TO %I', r.nspname, o);\n" +
 			"  EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT ALL ON SEQUENCES TO %I', r.nspname, o);\n"
 	}
-	return "DO $falak$ DECLARE r record; o text := " + pgLit(role) + "; BEGIN\n" +
+	return "DO $forest$ DECLARE r record; o text := " + pgLit(role) + "; BEGIN\n" +
 		"FOR r IN SELECT n.nspname FROM pg_namespace n WHERE " + pgUserSchemas + " LOOP\n" +
 		"  EXECUTE format('GRANT " + schemaPriv + " ON SCHEMA %I TO %I', r.nspname, o);\n" +
 		"  EXECUTE format('GRANT " + tablePrivs + " ON ALL TABLES IN SCHEMA %I TO %I', r.nspname, o);\n" +
 		"  EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT " + tablePrivs + " ON TABLES TO %I', r.nspname, o);\n" +
-		seq + "END LOOP; END $falak$;\n"
+		seq + "END LOOP; END $forest$;\n"
 }
 
 // myExecWith is myExec with a given root password instead of the password file's.
@@ -93,7 +93,7 @@ type DatabaseOptions struct {
 	Name, Charset, Collation, Owner string
 }
 
-// DatabaseCreate is `falak-db database create`: creates the database when missing (postgres: converges the owner).
+// DatabaseCreate is `forest-db database create`: creates the database when missing (postgres: converges the owner).
 func (h *Helper) DatabaseCreate(ctx context.Context, o DatabaseOptions) error {
 	if h.Engine.kv() {
 		return unsupported(h.Engine, "database create")
@@ -154,7 +154,7 @@ func (h *Helper) DatabaseCreate(ctx context.Context, o DatabaseOptions) error {
 	return h.result(map[string]any{"changed": changed})
 }
 
-// DatabaseDrop is `falak-db database drop`: drops the database when present (postgres: WITH (FORCE)).
+// DatabaseDrop is `forest-db database drop`: drops the database when present (postgres: WITH (FORCE)).
 func (h *Helper) DatabaseDrop(ctx context.Context, name string) error {
 	if h.Engine.kv() {
 		return unsupported(h.Engine, "database drop")
@@ -232,7 +232,7 @@ func readSpecFile(path string) ([]byte, error) {
 	return b, nil
 }
 
-// UserApply is `falak-db user apply --spec FILE`: converges a user, its password and its grants.
+// UserApply is `forest-db user apply --spec FILE`: converges a user, its password and its grants.
 func (h *Helper) UserApply(ctx context.Context, specFile string) error {
 	if h.Engine.kv() {
 		return unsupported(h.Engine, "user apply")
@@ -410,8 +410,8 @@ func (h *Helper) pgUserApply(ctx context.Context, s UserSpec, desired map[string
 	return true, nil
 }
 
-// PasswordSet is `falak-db password set --file FILE`: the superuser's (postgres), root's (mysql/mariadb) or the
-// default user's (redis/valkey) new password. falak-db connects with the current password file; the agent swaps the
+// PasswordSet is `forest-db password set --file FILE`: the superuser's (postgres), root's (mysql/mariadb) or the
+// default user's (redis/valkey) new password. forest-db connects with the current password file; the agent swaps the
 // file afterwards, so the next start uses the new one.
 //
 // It is idempotent: when the engine already took the new password (a retry after the agent could not swap the file),

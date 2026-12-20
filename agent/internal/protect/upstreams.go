@@ -6,7 +6,7 @@ import (
 	"net/netip"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 )
 
 // Files the host's upstreams are read from.

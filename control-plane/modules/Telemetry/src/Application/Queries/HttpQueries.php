@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Telemetry\Application\Queries;
+namespace Forest\Telemetry\Application\Queries;
 
-use Falak\Telemetry\Contracts\PromQl;
+use Forest\Telemetry\Contracts\PromQl;
 use InvalidArgumentException;
 
 /**
  * Queries behind the HTTP tab and the traffic evaluations (docs/plans/network/http.md). Charts read the agent's
- * per-site counters (`falak_net_http_*`, PromQL); drill-down tables and decisions read the access log (LogQL), evaluated
+ * per-site counters (`forest_net_http_*`, PromQL); drill-down tables and decisions read the access log (LogQL), evaluated
  * once over the whole range. Sites are selected by organization and slug (`service_name`), like their access log, so
  * the requests a load balancer routes count too.
  */
@@ -21,14 +21,14 @@ final class HttpQueries
      */
     public static function metricSelector(string $organizationId, ?string $siteSlug, ?string $serverId = null): string
     {
-        $m = [PromQl::label('falak_org_id', strtoupper($organizationId))];
+        $m = [PromQl::label('forest_org_id', strtoupper($organizationId))];
 
         if ($siteSlug !== null) {
             $m[] = PromQl::label('service_name', $siteSlug);
         }
 
         if ($serverId !== null) {
-            $m[] = PromQl::label('falak_server_id', strtoupper($serverId));
+            $m[] = PromQl::label('forest_server_id', strtoupper($serverId));
         }
 
         return implode(',', $m);
@@ -44,12 +44,12 @@ final class HttpQueries
         $w = max(300, $step).'s';
 
         return [
-            'requests' => "sum by (http_response_status_class) (rate(falak_net_http_requests_total{{$selector}}[{$w}]))",
-            'bytes' => "sum by (network_io_direction) (rate(falak_net_http_io_bytes_total{{$selector}}[{$w}]))",
-            'p95' => "histogram_quantile(0.95, sum by (le) (rate(falak_net_http_server_duration_milliseconds_bucket{{$selector}}[{$w}])))",
-            'protocols' => "sum by (network_protocol_version) (rate(falak_net_http_protocol_total{{$selector}}[{$w}]))",
-            'tls' => "sum by (tls_protocol_version) (rate(falak_net_http_tls_total{{$selector}}[{$w}]))",
-            'threats' => "sum by (falak_threat_category) (rate(falak_net_http_threats_total{{$selector}}[{$w}]))",
+            'requests' => "sum by (http_response_status_class) (rate(forest_net_http_requests_total{{$selector}}[{$w}]))",
+            'bytes' => "sum by (network_io_direction) (rate(forest_net_http_io_bytes_total{{$selector}}[{$w}]))",
+            'p95' => "histogram_quantile(0.95, sum by (le) (rate(forest_net_http_server_duration_milliseconds_bucket{{$selector}}[{$w}])))",
+            'protocols' => "sum by (network_protocol_version) (rate(forest_net_http_protocol_total{{$selector}}[{$w}]))",
+            'tls' => "sum by (tls_protocol_version) (rate(forest_net_http_tls_total{{$selector}}[{$w}]))",
+            'threats' => "sum by (forest_threat_category) (rate(forest_net_http_threats_total{{$selector}}[{$w}]))",
         ];
     }
 
@@ -58,7 +58,7 @@ final class HttpQueries
      */
     public static function perSite(string $selector, int $step): string
     {
-        return 'sum by (service_name) (rate(falak_net_http_requests_total{'.$selector.'}['.max(300, $step).'s]))';
+        return 'sum by (service_name) (rate(forest_net_http_requests_total{'.$selector.'}['.max(300, $step).'s]))';
     }
 
     /**
@@ -92,7 +92,7 @@ final class HttpQueries
             'clients', 'countries' => "topk({$limit}, sum by (client_address) (count_over_time({$selector} | client_address!=\"\" [{$r}])))",
             'agents' => "topk({$limit}, sum by (user_agent_original) (count_over_time({$selector} [{$r}])))",
             'status' => "sum by (http_response_status_code) (count_over_time({$selector} [{$r}]))",
-            'threats' => "topk({$limit}, sum by (client_address, falak_threat_rule) (count_over_time({$selector} | falak_threat_rule!=\"\" [{$r}])))",
+            'threats' => "topk({$limit}, sum by (client_address, forest_threat_rule) (count_over_time({$selector} | forest_threat_rule!=\"\" [{$r}])))",
             default => throw new InvalidArgumentException("Unknown table [{$table}]."),
         };
     }
@@ -114,7 +114,7 @@ final class HttpQueries
      */
     public static function organizationAccess(string $organizationId, string $probeAgent): string
     {
-        return '{'.PromQl::label('falak_org_id', strtoupper($organizationId)).', falak_log_kind="access"} | user_agent_original!~'.PromQl::quote($probeAgent.'.*');
+        return '{'.PromQl::label('forest_org_id', strtoupper($organizationId)).', forest_log_kind="access"} | user_agent_original!~'.PromQl::quote($probeAgent.'.*');
     }
 
     /**
@@ -146,8 +146,8 @@ final class HttpQueries
     public static function window(string $organizationAccess, int $storm): array
     {
         return [
-            'threats' => "sum by (service_name, falak_threat_rule) (count_over_time({$organizationAccess} | falak_threat_rule!=\"\" [5m]))",
-            'threat_clients' => "topk by (service_name, falak_threat_rule) (5, sum by (service_name, falak_threat_rule, client_address) (count_over_time({$organizationAccess} | falak_threat_rule!=\"\" [5m])))",
+            'threats' => "sum by (service_name, forest_threat_rule) (count_over_time({$organizationAccess} | forest_threat_rule!=\"\" [5m]))",
+            'threat_clients' => "topk by (service_name, forest_threat_rule) (5, sum by (service_name, forest_threat_rule, client_address) (count_over_time({$organizationAccess} | forest_threat_rule!=\"\" [5m])))",
             'not_found' => "sum by (service_name, client_address) (count_over_time({$organizationAccess} | http_response_status_code=\"404\" [5m])) >= {$storm}",
             'requests' => "sum by (service_name) (count_over_time({$organizationAccess} [5m]))",
             'errors' => "sum by (service_name) (count_over_time({$organizationAccess} | http_response_status_code >= 500 | __error__=\"\" [5m]))",
@@ -161,11 +161,11 @@ final class HttpQueries
      */
     public static function bandwidthHour(string $organizationId): array
     {
-        $o = PromQl::label('falak_org_id', strtoupper($organizationId));
+        $o = PromQl::label('forest_org_id', strtoupper($organizationId));
 
         return [
-            'bytes' => "sum by (service_name, falak_server_id, network_io_direction) (increase(falak_net_http_io_bytes_total{{$o}}[1h]))",
-            'requests' => "sum by (service_name, falak_server_id) (increase(falak_net_http_requests_total{{$o}}[1h]))",
+            'bytes' => "sum by (service_name, forest_server_id, network_io_direction) (increase(forest_net_http_io_bytes_total{{$o}}[1h]))",
+            'requests' => "sum by (service_name, forest_server_id) (increase(forest_net_http_requests_total{{$o}}[1h]))",
         ];
     }
 
@@ -177,9 +177,9 @@ final class HttpQueries
     public static function bandwidthHourFromLogs(string $organizationAccess): array
     {
         return [
-            'bytes_out' => "sum by (service_name, falak_server_id) (sum_over_time({$organizationAccess} | unwrap http_response_body_size | __error__=\"\" [1h]))",
-            'bytes_in' => "sum by (service_name, falak_server_id) (sum_over_time({$organizationAccess} | unwrap http_request_body_size | __error__=\"\" [1h]))",
-            'requests' => "sum by (service_name, falak_server_id) (count_over_time({$organizationAccess} [1h]))",
+            'bytes_out' => "sum by (service_name, forest_server_id) (sum_over_time({$organizationAccess} | unwrap http_response_body_size | __error__=\"\" [1h]))",
+            'bytes_in' => "sum by (service_name, forest_server_id) (sum_over_time({$organizationAccess} | unwrap http_request_body_size | __error__=\"\" [1h]))",
+            'requests' => "sum by (service_name, forest_server_id) (count_over_time({$organizationAccess} [1h]))",
         ];
     }
 }

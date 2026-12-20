@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Kernel\Support\SecretMask;
-use Falak\Sites\Contracts\SecretVariables;
+use Forest\Kernel\Support\SecretMask;
+use Forest\Sites\Contracts\SecretVariables;
 
 it('names secret variables by pattern, with exceptions for identifiers and public values', function () {
     $names = app(SecretVariables::class)->names([
@@ -9,7 +9,7 @@ it('names secret variables by pattern, with exceptions for identifiers and publi
         'STRIPE_SECRET' => 'x', 'GITHUB_TOKEN' => 'x', 'JWT_PRIVATE_KEY' => 'x', 'GOOGLE_CREDENTIALS' => 'x', 'SENTRY_DSN' => 'x',
         'DATABASE_URL' => 'x', 'REDIS_URL' => 'x', 'BASIC_AUTH' => 'x', 'AWS_SECRET_ACCESS_KEY' => 'x',
         // Not secrets.
-        'AWS_ACCESS_KEY_ID' => 'x', 'FALAK_SITE_ID' => 'x', 'VITE_PUSHER_APP_KEY' => 'x', 'STRIPE_PUBLISHABLE_KEY' => 'x',
+        'AWS_ACCESS_KEY_ID' => 'x', 'FOREST_SITE_ID' => 'x', 'VITE_PUSHER_APP_KEY' => 'x', 'STRIPE_PUBLISHABLE_KEY' => 'x',
         'NEXT_PUBLIC_API_KEY' => 'x', 'AUTHOR' => 'x', 'APP_URL' => 'x', 'KEYBOARD' => 'x',
     ]);
 

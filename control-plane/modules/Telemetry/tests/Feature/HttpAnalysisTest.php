@@ -1,22 +1,22 @@
 <?php
 
-use Falak\Alerting\Domain\Models\Alert;
-use Falak\Identity\Contracts\OrganizationDirectory;
-use Falak\Identity\Contracts\Role;
-use Falak\Insights\Application\Jobs\PruneInsightsJob;
-use Falak\Insights\Contracts\IssueKind;
-use Falak\Insights\Contracts\IssueStatus;
-use Falak\Insights\Domain\Models\Issue;
-use Falak\Sites\Contracts\BuildMode;
-use Falak\Sites\Contracts\Data\LaravelSettings;
-use Falak\Sites\Contracts\Framework;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Events\SiteDeleted;
-use Falak\Telemetry\Application\Http\EvaluateHttpTraffic;
-use Falak\Telemetry\Application\Http\RecordBandwidth;
-use Falak\Telemetry\Application\Jobs\AnalyzeHttpTraffic;
-use Falak\Telemetry\Domain\Models\HttpSettings;
+use Forest\Alerting\Domain\Models\Alert;
+use Forest\Identity\Contracts\OrganizationDirectory;
+use Forest\Identity\Contracts\Role;
+use Forest\Insights\Application\Jobs\PruneInsightsJob;
+use Forest\Insights\Contracts\IssueKind;
+use Forest\Insights\Contracts\IssueStatus;
+use Forest\Insights\Domain\Models\Issue;
+use Forest\Sites\Contracts\BuildMode;
+use Forest\Sites\Contracts\Data\LaravelSettings;
+use Forest\Sites\Contracts\Framework;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Events\SiteDeleted;
+use Forest\Telemetry\Application\Http\EvaluateHttpTraffic;
+use Forest\Telemetry\Application\Http\RecordBandwidth;
+use Forest\Telemetry\Application\Jobs\AnalyzeHttpTraffic;
+use Forest\Telemetry\Domain\Models\HttpSettings;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -69,7 +69,7 @@ beforeEach(function () {
     $make = fn (string $slug) => Site::query()->create([
         'organization_id' => $this->organization->id, 'name' => ucfirst($slug), 'slug' => $slug, 'runtime' => SiteRuntime::FrankenPhp,
         'build_mode' => BuildMode::Native, 'framework' => Framework::Laravel, 'php_version' => '8.4', 'web_directory' => 'public',
-        'unix_user' => $slug, 'isolated' => true, 'deploy_script' => '$FALAK_FETCH', 'laravel' => new LaravelSettings,
+        'unix_user' => $slug, 'isolated' => true, 'deploy_script' => '$FOREST_FETCH', 'laravel' => new LaravelSettings,
     ]);
     $this->shop = $make('shop');
     $this->blog = $make('blog');
@@ -105,7 +105,7 @@ it('opens slow endpoint issues per site and route, and resolves them once fast a
         ->and($issue->meta)->toMatchArray(['source' => 'edge', 'route' => '/orders/:id', 'p95_ms' => 1800, 'threshold_ms' => 1000, 'count' => 120])
         ->and(Alert::query()->where('type', 'http.slow_endpoint')->where('recovery', false)->count())->toBe(1);
     Http::assertSent(fn (Request $r) => str_contains($r->url(), 'loki') && $r['start'] === $r['end']
-        && str_starts_with($r['query'], 'topk(1000, quantile_over_time(0.95, {falak_org_id="'.strtoupper($this->organization->id).'", falak_log_kind="access"} | user_agent_original!~"Falak-HealthCheck/.*" | url_route!=""') && str_ends_with($r['query'], 'by (service_name, url_route) >= 800)'));
+        && str_starts_with($r['query'], 'topk(1000, quantile_over_time(0.95, {forest_org_id="'.strtoupper($this->organization->id).'", forest_log_kind="access"} | user_agent_original!~"Forest-HealthCheck/.*" | url_route!=""') && str_ends_with($r['query'], 'by (service_name, url_route) >= 800)'));
 
     // Still slow: one more occurrence, no new alert.
     app(EvaluateHttpTraffic::class)($this->organization->id);
@@ -164,7 +164,7 @@ it('keeps evaluating when one of Loki\'s answers fails', function () {
     $this->state['sum by (service_name, url_route)'] = [[['service_name' => 'shop', 'url_route' => '/orders/:id'], '120']];
     // ...and the 404 query is refused too; the threats and the error spike are still evaluated.
     $this->state['http_response_status_code="404"'] = 'fail';
-    $this->state['sum by (service_name, falak_threat_rule)'] = [[['service_name' => 'shop', 'falak_threat_rule' => 'git'], '25']];
+    $this->state['sum by (service_name, forest_threat_rule)'] = [[['service_name' => 'shop', 'forest_threat_rule' => 'git'], '25']];
 
     app(EvaluateHttpTraffic::class)($this->organization->id);
 
@@ -173,11 +173,11 @@ it('keeps evaluating when one of Loki\'s answers fails', function () {
 });
 
 it('records scanners and 404 storms as security issues, from a minimum of hits', function () {
-    $this->state['falak_threat_rule, client_address'] = [[['service_name' => 'shop', 'falak_threat_rule' => 'env', 'client_address' => '203.0.113.7'], '35']];
-    $this->state['sum by (service_name, falak_threat_rule)'] = [
-        [['service_name' => 'shop', 'falak_threat_rule' => 'env'], '40'],
-        [['service_name' => 'shop', 'falak_threat_rule' => 'sqli'], '3'], // background noise
-        [['service_name' => 'blog', 'falak_threat_rule' => 'unknown-rule'], '99'],
+    $this->state['forest_threat_rule, client_address'] = [[['service_name' => 'shop', 'forest_threat_rule' => 'env', 'client_address' => '203.0.113.7'], '35']];
+    $this->state['sum by (service_name, forest_threat_rule)'] = [
+        [['service_name' => 'shop', 'forest_threat_rule' => 'env'], '40'],
+        [['service_name' => 'shop', 'forest_threat_rule' => 'sqli'], '3'], // background noise
+        [['service_name' => 'blog', 'forest_threat_rule' => 'unknown-rule'], '99'],
     ];
     $this->state['http_response_status_code="404"'] = [
         [['service_name' => 'blog', 'client_address' => '198.51.100.9'], '150'],
@@ -225,11 +225,11 @@ it('alerts on a 5xx spike held over two windows', function () {
 });
 
 it('records bandwidth per site and hour from the aggregates, else the access log, and alerts once a month', function () {
-    $this->state['falak_net_http_io_bytes_total'] = [
+    $this->state['forest_net_http_io_bytes_total'] = [
         [['service_name' => 'shop', 'network_io_direction' => 'transmit'], '6000000'],
         [['service_name' => 'shop', 'network_io_direction' => 'receive'], '1000'],
     ];
-    $this->state['falak_net_http_requests_total'] = [[['service_name' => 'shop'], '50.4']];
+    $this->state['forest_net_http_requests_total'] = [[['service_name' => 'shop'], '50.4']];
     $this->state['unwrap http_response_body_size'] = [[['service_name' => 'blog'], '2000'], [['service_name' => 'shop'], '1']];
     $this->state['count_over_time'] = [[['service_name' => 'blog'], '7']];
     HttpSettings::query()->create(['site_id' => $this->shop->id, 'organization_id' => $this->organization->id, 'bandwidth_alert_bytes' => 10_000_000]);
@@ -262,13 +262,13 @@ it('runs every organization and skips the evaluation without Loki', function () 
 
 it('counts a site on old and new agents from each edge\'s own source, never twice', function () {
     // Server A's agent sends counters; server B's predates them: only its access log has its traffic.
-    $this->state['falak_net_http_io_bytes_total'] = [[['service_name' => 'shop', 'falak_server_id' => 'A', 'network_io_direction' => 'transmit'], '5000']];
-    $this->state['falak_net_http_requests_total'] = [[['service_name' => 'shop', 'falak_server_id' => 'A'], '10']];
+    $this->state['forest_net_http_io_bytes_total'] = [[['service_name' => 'shop', 'forest_server_id' => 'A', 'network_io_direction' => 'transmit'], '5000']];
+    $this->state['forest_net_http_requests_total'] = [[['service_name' => 'shop', 'forest_server_id' => 'A'], '10']];
     $this->state['unwrap http_response_body_size'] = [
-        [['service_name' => 'shop', 'falak_server_id' => 'A'], '5000'], // also in the log: the counters win
-        [['service_name' => 'shop', 'falak_server_id' => 'B'], '700'],
+        [['service_name' => 'shop', 'forest_server_id' => 'A'], '5000'], // also in the log: the counters win
+        [['service_name' => 'shop', 'forest_server_id' => 'B'], '700'],
     ];
-    $this->state['count_over_time'] = [[['service_name' => 'shop', 'falak_server_id' => 'A'], '10'], [['service_name' => 'shop', 'falak_server_id' => 'B'], '3']];
+    $this->state['count_over_time'] = [[['service_name' => 'shop', 'forest_server_id' => 'A'], '10'], [['service_name' => 'shop', 'forest_server_id' => 'B'], '3']];
 
     app(RecordBandwidth::class)($this->organization->id);
 
@@ -288,8 +288,8 @@ it('forgets a deleted site\'s HTTP rows and old client IPs of scanner issues', f
         ->and(DB::table('telemetry_http_bandwidth')->pluck('site_slug')->all())->toBe(['blog']);
 
     // Scanner issues keep the client IPs of their latest window, and none once quiet for the retention.
-    $this->state['sum by (service_name, falak_threat_rule)'] = [[['service_name' => 'blog', 'falak_threat_rule' => 'env'], '30']];
-    $this->state['falak_threat_rule, client_address'] = [[['service_name' => 'blog', 'falak_threat_rule' => 'env', 'client_address' => '203.0.113.7'], '30']];
+    $this->state['sum by (service_name, forest_threat_rule)'] = [[['service_name' => 'blog', 'forest_threat_rule' => 'env'], '30']];
+    $this->state['forest_threat_rule, client_address'] = [[['service_name' => 'blog', 'forest_threat_rule' => 'env', 'client_address' => '203.0.113.7'], '30']];
     app(EvaluateHttpTraffic::class)($this->organization->id);
     $issue = Issue::query()->where('kind', IssueKind::Security)->sole();
     expect($issue->sample['clients'])->toBe(['203.0.113.7' => 30]);

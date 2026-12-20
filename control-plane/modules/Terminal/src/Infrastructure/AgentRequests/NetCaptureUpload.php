@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Terminal\Infrastructure\AgentRequests;
+namespace Forest\Terminal\Infrastructure\AgentRequests;
 
-use Falak\Fleet\Contracts\AgentUploadHandler;
-use Falak\Fleet\Contracts\Data\AgentCaller;
-use Falak\Fleet\Contracts\Exceptions\AgentRequestRefused;
-use Falak\Terminal\Domain\Models\NetCapture;
-use Falak\Terminal\Infrastructure\NetCaptureStore;
+use Forest\Fleet\Contracts\AgentUploadHandler;
+use Forest\Fleet\Contracts\Data\AgentCaller;
+use Forest\Fleet\Contracts\Exceptions\AgentRequestRefused;
+use Forest\Terminal\Domain\Models\NetCapture;
+use Forest\Terminal\Infrastructure\NetCaptureStore;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -25,11 +25,11 @@ final class NetCaptureUpload implements AgentUploadHandler
 
     public function receive(AgentCaller $caller, string $id, int $offset, string $chunk, array $headers): array
     {
-        $size = $headers['x-falak-upload-size'] ?? '';
-        $sha = strtolower($headers['x-falak-upload-sha256'] ?? '');
+        $size = $headers['x-forest-upload-size'] ?? '';
+        $sha = strtolower($headers['x-forest-upload-sha256'] ?? '');
 
         if (! ctype_digit($size) || strlen($size) > 12 || preg_match('/^[0-9a-f]{64}$/', $sha) !== 1 || $chunk === '') {
-            throw new AgentRequestRefused('bad_upload', 'X-Falak-Upload-Size and X-Falak-Upload-Sha256 are required, and the chunk must not be empty.');
+            throw new AgentRequestRefused('bad_upload', 'X-Forest-Upload-Size and X-Forest-Upload-Sha256 are required, and the chunk must not be empty.');
         }
 
         $size = (int) $size;
@@ -99,7 +99,7 @@ final class NetCaptureUpload implements AgentUploadHandler
         });
 
         if ($reply === null) {
-            throw new AgentRequestRefused('checksum_mismatch', 'The uploaded file does not match X-Falak-Upload-Sha256.');
+            throw new AgentRequestRefused('checksum_mismatch', 'The uploaded file does not match X-Forest-Upload-Sha256.');
         }
 
         return $reply;

@@ -1,4 +1,4 @@
-import { Tag } from '@/components/falak/tag';
+import { Tag } from '@/components/forest/tag';
 
 export interface TailscaleNode {
     status: 'installing' | 'active' | 'error';

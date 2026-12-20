@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Sites\Application\Actions;
+namespace Forest\Sites\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Events\SiteEnvironmentChanged;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Events\SiteEnvironmentChanged;
 use Illuminate\Support\Facades\DB;
 
 /**

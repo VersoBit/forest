@@ -1,4 +1,4 @@
-# Starter Dockerfile written by `falak init --dockerfile`: check the build and start commands.
+# Starter Dockerfile written by `forest init --dockerfile`: check the build and start commands.
 FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=8000
 WORKDIR /app

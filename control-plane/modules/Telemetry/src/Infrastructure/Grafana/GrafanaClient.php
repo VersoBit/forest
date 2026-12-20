@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Telemetry\Infrastructure\Grafana;
+namespace Forest\Telemetry\Infrastructure\Grafana;
 
-use Falak\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
-use Falak\Telemetry\Infrastructure\HttpClient;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
+use Forest\Telemetry\Infrastructure\HttpClient;
 use Illuminate\Http\Client\PendingRequest;
 
 /**
@@ -90,7 +90,7 @@ final class GrafanaClient
      * @param  array<string, mixed>  $dashboard
      * @return array<string, mixed> {id, uid, url, status, version}
      */
-    public function importDashboard(array $dashboard, string $folderUid, string $message = 'Provisioned by Falak'): array
+    public function importDashboard(array $dashboard, string $folderUid, string $message = 'Provisioned by Forest'): array
     {
         $dashboard['id'] = null;
 

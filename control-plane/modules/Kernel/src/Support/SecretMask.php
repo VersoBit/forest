@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Kernel\Support;
+namespace Forest\Kernel\Support;
 
 /**
  * Masks secret values in text, like the agent's redact package (agent/internal/redact): each value of at least

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Kernel\Security;
+namespace Forest\Kernel\Security;
 
 use RuntimeException;
 

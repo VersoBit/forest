@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Processes\Infrastructure\Config;
+namespace Forest\Processes\Infrastructure\Config;
 
-use Falak\Config\Contracts\ConfigScope;
-use Falak\Config\Contracts\Units;
-use Falak\Limits\Contracts\ResourceLimits;
-use Falak\Processes\Domain\Models\Daemon;
-use Falak\Processes\Domain\Models\Schedule;
-use Falak\Processes\Domain\Models\Worker;
+use Forest\Config\Contracts\ConfigScope;
+use Forest\Config\Contracts\Units;
+use Forest\Limits\Contracts\ResourceLimits;
+use Forest\Processes\Domain\Models\Daemon;
+use Forest\Processes\Domain\Models\Schedule;
+use Forest\Processes\Domain\Models\Worker;
 
 /**
- * Workers, daemons and schedules in falak.yaml's shape and back (the Processes table of the phase 0 contract's field
+ * Workers, daemons and schedules in forest.yaml's shape and back (the Processes table of the phase 0 contract's field
  * mapping). File values are normalized (durations and sizes in their shortest form, queues as a list, env values as
  * text) so a file and today's rows compare field by field.
  */

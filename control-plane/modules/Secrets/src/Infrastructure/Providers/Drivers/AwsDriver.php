@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Secrets\Infrastructure\Providers\Drivers;
+namespace Forest\Secrets\Infrastructure\Providers\Drivers;
 
-use Falak\Kernel\Support\Aws\SigV4Signer;
-use Falak\Secrets\Domain\Enums\ProviderType;
-use Falak\Secrets\Domain\Models\SecretProvider;
-use Falak\Secrets\Infrastructure\Providers\ProviderClient;
-use Falak\Secrets\Infrastructure\Providers\ProviderFailure;
-use Falak\Secrets\Infrastructure\Providers\ProviderTokens;
+use Forest\Kernel\Support\Aws\SigV4Signer;
+use Forest\Secrets\Domain\Enums\ProviderType;
+use Forest\Secrets\Domain\Models\SecretProvider;
+use Forest\Secrets\Infrastructure\Providers\ProviderClient;
+use Forest\Secrets\Infrastructure\Providers\ProviderFailure;
+use Forest\Secrets\Infrastructure\Providers\ProviderTokens;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
 
@@ -109,7 +109,7 @@ final class AwsDriver implements ProviderDriver
                 'Action' => 'AssumeRole',
                 'Version' => '2011-06-15',
                 'RoleArn' => $role,
-                'RoleSessionName' => 'falak-secrets',
+                'RoleSessionName' => 'forest-secrets',
                 'DurationSeconds' => '3600',
                 // From the control plane's own role, the external ID is the organization's id, whatever was set:
                 // the role's trust policy pins it, so one organization can't assume another's role.
@@ -169,7 +169,7 @@ final class AwsDriver implements ProviderDriver
     private function instanceProfile(SecretProvider $provider): array
     {
         if (! config('secrets.providers.allow_instance_profile', false)) {
-            throw new ProviderFailure('This Falak instance does not allow providers to use its instance profile; use an access key.');
+            throw new ProviderFailure('This Forest instance does not allow providers to use its instance profile; use an access key.');
         }
 
         $json = $this->tokens->remember($provider, 'aws-instance-profile', function () use ($provider) {

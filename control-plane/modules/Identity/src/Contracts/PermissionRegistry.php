@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Identity\Contracts;
+namespace Forest\Identity\Contracts;
 
 /**
  * Modules declare their permissions (e.g. "servers.create") and the default roles holding them

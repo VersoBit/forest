@@ -1,4 +1,4 @@
-import { AppShell, EmptyState, PageHeader, Section, Tag } from '@/components/falak';
+import { AppShell, EmptyState, PageHeader, Section, Tag } from '@/components/forest';
 import { cn } from '@/lib/utils';
 import { Head, Link } from '@inertiajs/react';
 import { ShieldCheck } from 'lucide-react';

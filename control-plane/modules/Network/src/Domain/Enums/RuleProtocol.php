@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Network\Domain\Enums;
+namespace Forest\Network\Domain\Enums;
 
 enum RuleProtocol: string
 {

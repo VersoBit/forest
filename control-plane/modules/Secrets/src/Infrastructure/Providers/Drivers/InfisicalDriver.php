@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Secrets\Infrastructure\Providers\Drivers;
+namespace Forest\Secrets\Infrastructure\Providers\Drivers;
 
-use Falak\Secrets\Domain\Models\SecretProvider;
-use Falak\Secrets\Infrastructure\Providers\ProviderClient;
-use Falak\Secrets\Infrastructure\Providers\ProviderFailure;
-use Falak\Secrets\Infrastructure\Providers\ProviderTokens;
+use Forest\Secrets\Domain\Models\SecretProvider;
+use Forest\Secrets\Infrastructure\Providers\ProviderClient;
+use Forest\Secrets\Infrastructure\Providers\ProviderFailure;
+use Forest\Secrets\Infrastructure\Providers\ProviderTokens;
 
 /**
  * Infisical (cloud or self-hosted) with a machine identity's universal auth: the client id and secret log in

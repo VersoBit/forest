@@ -1,22 +1,22 @@
 <?php
 
-use Falak\Fleet\Application\Jobs\SweepFleet;
-use Falak\Fleet\Contracts\Enrollment;
-use Falak\Identity\Contracts\Role;
-use Falak\Providers\Contracts\ProviderGateway;
-use Falak\Servers\Application\Actions\DeleteServer;
-use Falak\Servers\Application\Jobs\CreateProviderMachine;
-use Falak\Servers\Application\ServerStatusUpdater;
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Domain\Enums\PhpVersionStatus;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Tests\Support\FakeProviderGateway;
+use Forest\Fleet\Application\Jobs\SweepFleet;
+use Forest\Fleet\Contracts\Enrollment;
+use Forest\Identity\Contracts\Role;
+use Forest\Providers\Contracts\ProviderGateway;
+use Forest\Servers\Application\Actions\DeleteServer;
+use Forest\Servers\Application\Jobs\CreateProviderMachine;
+use Forest\Servers\Application\ServerStatusUpdater;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Domain\Enums\PhpVersionStatus;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Tests\Support\FakeProviderGateway;
 use Illuminate\Support\Str;
 
 require_once __DIR__.'/../Support/helpers.php';
 
 beforeEach(function () {
-    config(['fleet.ca_path' => sys_get_temp_dir().'/falak-ca-test']);
+    config(['fleet.ca_path' => sys_get_temp_dir().'/forest-ca-test']);
     $this->providers = new FakeProviderGateway;
     app()->instance(ProviderGateway::class, $this->providers);
     [$this->user, $this->organization] = actingAsMember(Role::Admin);

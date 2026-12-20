@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Config\Application\Runs\RiskSet;
-use Falak\Config\Contracts\Change;
-use Falak\Config\Contracts\ChangeOp;
+use Forest\Config\Application\Runs\RiskSet;
+use Forest\Config\Contracts\Change;
+use Forest\Config\Contracts\ChangeOp;
 
 it('hashes the sorted risky set and covers by op, path and rule', function () {
     $detach = (new Change(ChangeOp::Detach, '/units/db', null, null, 'units.*(database|redis)', 'db'))->withRisk('unit.remove_with_data', 'x');

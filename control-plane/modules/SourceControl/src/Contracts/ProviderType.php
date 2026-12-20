@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\SourceControl\Contracts;
+namespace Forest\SourceControl\Contracts;
 
 enum ProviderType: string
 {

@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Telemetry\Contracts;
+namespace Forest\Telemetry\Contracts;
 
 use DateTimeInterface;
-use Falak\Telemetry\Contracts\Data\MetricSeries;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
+use Forest\Telemetry\Contracts\Data\MetricSeries;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
 
 /**
  * PromQL over HTTP against the configured metrics backend (VictoriaMetrics or Mimir).
  *
  * Callers are responsible for scoping queries to resources they authorized (e.g. a
- * `falak_server_id="…"` matcher built with {@see PromQl::label()}).
+ * `forest_server_id="…"` matcher built with {@see PromQl::label()}).
  */
 interface MetricsBackend
 {

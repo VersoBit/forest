@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Identity\Application\Actions\EnableTwoFactor;
-use Falak\Identity\Domain\Models\User;
-use Falak\Kernel\Security\DecryptionFailed;
+use Forest\Identity\Application\Actions\EnableTwoFactor;
+use Forest\Identity\Domain\Models\User;
+use Forest\Kernel\Security\DecryptionFailed;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Fortify;

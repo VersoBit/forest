@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Insights\Domain\Policies;
+namespace Forest\Insights\Domain\Policies;
 
-use Falak\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\OrganizationAccess;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;

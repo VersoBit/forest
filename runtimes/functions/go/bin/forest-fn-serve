@@ -1,0 +1,7 @@
+#!/bin/sh
+# Serves the binary forest-fn-install built (the function's Handler on $PORT).
+if [ ! -x /app/.forest/fn ]; then
+  echo "forest: /app/.forest/fn is missing: the release was not built" >&2
+  exit 1
+fi
+exec /app/.forest/fn "$@"

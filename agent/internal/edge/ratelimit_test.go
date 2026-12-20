@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
-	"github.com/OthmanHaba/falak/agent/internal/runtime"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/runtime"
 )
 
 func siteRoutesJSON(t *testing.T, cfg obj) map[string]string {
@@ -37,7 +37,7 @@ func siteRoutesJSON(t *testing.T, cfg obj) map[string]string {
 
 // Sites without rules render byte for byte as before; only the site with rules gets the handler.
 func TestRateLimitRenderLeavesOtherSitesUntouched(t *testing.T) {
-	before, err := Render(payload, "/etc/falak/certs")
+	before, err := Render(payload, "/etc/forest/certs")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestRateLimitRenderLeavesOtherSitesUntouched(t *testing.T) {
 	p := payload
 	p.Sites = append([]Site(nil), payload.Sites...)
 	p.Sites[2].RateLimits = []RateLimit{{Path: "/login", Events: 10, WindowS: 60}, {Path: "/api/*", Events: 600, WindowS: 60}}
-	after, err := Render(p, "/etc/falak/certs")
+	after, err := Render(p, "/etc/forest/certs")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,11 +109,11 @@ func rateLimitSetup(t *testing.T, unit string, stock string) (*Manager, *runnert
 		os.MkdirAll(filepath.Dir(fs.P(runtime.EdgeUnitPath)), 0o755)
 		os.WriteFile(fs.P(runtime.EdgeUnitPath), []byte(unit), 0o644)
 	}
-	build := []byte("#!falak-caddy")
+	build := []byte("#!forest-caddy")
 	sum := sha256.Sum256(build)
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(build) }))
 	t.Cleanup(srv.Close)
-	dest := fs.P("/usr/local/lib/falak/caddy/caddy-" + hex.EncodeToString(sum[:])[:16])
+	dest := fs.P("/usr/local/lib/forest/caddy/caddy-" + hex.EncodeToString(sum[:])[:16])
 	f := &runnertest.Fake{}
 	f.On("/usr/bin/caddy list-modules", runner.Result{Stdout: []byte(stock)})
 	f.On(dest+" list-modules", runner.Result{Stdout: []byte(stockModules + "dns.providers.cloudflare\nhttp.handlers.rate_limit\n")})
@@ -129,7 +129,7 @@ func withRule(p Payload, b *CaddyBuild) Payload {
 	return p
 }
 
-func TestRateLimitInstallsFalakCaddyOnce(t *testing.T) {
+func TestRateLimitInstallsForestCaddyOnce(t *testing.T) {
 	unit := runtime.RenderEdgeUnit(runtime.EdgeUnit{Binary: "/usr/bin/caddy"})
 	m, f, fc, dest, build := rateLimitSetup(t, unit, stockModules)
 
@@ -140,11 +140,11 @@ func TestRateLimitInstallsFalakCaddyOnce(t *testing.T) {
 	if _, err := m.Apply(context.Background(), withRule(payload, build), stream()); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(dest); string(b) != "#!falak-caddy" {
+	if b, _ := os.ReadFile(dest); string(b) != "#!forest-caddy" {
 		t.Fatal("build not installed")
 	}
 	u, _ := m.o.FS.ReadFile(runtime.EdgeUnitPath)
-	if !strings.Contains(string(u), "ExecStart="+dest+" run") || !f.Ran("systemctl restart falak-edge.service") {
+	if !strings.Contains(string(u), "ExecStart="+dest+" run") || !f.Ran("systemctl restart forest-edge.service") {
 		t.Fatal(string(u), f.Lines())
 	}
 	if fc.loads != 2 {
@@ -186,7 +186,7 @@ func TestRateLimitRefusalsApplyTheRestOfTheConfig(t *testing.T) {
 
 	unit := runtime.RenderEdgeUnit(runtime.EdgeUnit{Binary: "/usr/bin/caddy"})
 	m, _, fc, _, build = rateLimitSetup(t, unit, stockModules)
-	if r := applied(t, m, withRule(payload, nil)); !strings.Contains(r.RateLimitsRefused, "no Falak Caddy build") || loadedRateLimit(fc) || fc.loads != 1 {
+	if r := applied(t, m, withRule(payload, nil)); !strings.Contains(r.RateLimitsRefused, "no Forest Caddy build") || loadedRateLimit(fc) || fc.loads != 1 {
 		t.Fatalf("%+v", r)
 	}
 	// A download whose checksum differs (or that fails): refused this time, tried again next time.
@@ -249,9 +249,9 @@ func TestRateLimitSwapIsValidatedAndRolledBack(t *testing.T) {
 	// The edge does not restart with the build: back to /usr/bin/caddy, restarted; the next apply does not try again.
 	m, f, fc, dest, build = rateLimitSetup(t, unit, stockModules)
 	var restarts atomic.Int32
-	f.OnFunc("systemctl restart falak-edge.service", func(runnertest.Call) (runner.Result, error) {
+	f.OnFunc("systemctl restart forest-edge.service", func(runnertest.Call) (runner.Result, error) {
 		if restarts.Add(1) == 1 {
-			return runner.Result{ExitCode: 1, Stderr: []byte("Job for falak-edge.service failed")}, nil
+			return runner.Result{ExitCode: 1, Stderr: []byte("Job for forest-edge.service failed")}, nil
 		}
 		return runner.Result{}, nil
 	})
@@ -267,8 +267,8 @@ func TestRateLimitSwapIsValidatedAndRolledBack(t *testing.T) {
 	}
 }
 
-// An edge already on a Falak build moves to the build the control plane ships now; older builds are pruned.
-func TestRateLimitUpgradesFalakBuildAndPrunes(t *testing.T) {
+// An edge already on a Forest build moves to the build the control plane ships now; older builds are pruned.
+func TestRateLimitUpgradesForestBuildAndPrunes(t *testing.T) {
 	m, f, fc, dest, build := rateLimitSetup(t, "", stockModules)
 	dir := m.o.FS.P(runtime.CaddyBuildDir)
 	os.MkdirAll(dir, 0o755)
@@ -325,7 +325,7 @@ func TestResolvePendingSwap(t *testing.T) {
 	dead.Close()
 	alive := m.o.Client
 	m.o.Client, m.o.AdminWait = &Client{Base: dead.URL}, time.Millisecond
-	f.OnFunc("systemctl restart falak-edge.service", func(runnertest.Call) (runner.Result, error) { m.o.Client = alive; return runner.Result{}, nil })
+	f.OnFunc("systemctl restart forest-edge.service", func(runnertest.Call) (runner.Result, error) { m.o.Client = alive; return runner.Result{}, nil })
 	if err := m.ResolvePendingSwap(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -402,9 +402,9 @@ func loadedDNSChallenge(fc *fakeCaddy) bool {
 }
 
 // v0.25: one DNS-01 domain on a server whose Caddy has no caddy-dns module made Caddy refuse the whole config, so no
-// route of that server could change any more. Falak's build is installed for it now, and an edge without it obtains
+// route of that server could change any more. Forest's build is installed for it now, and an edge without it obtains
 // the certificate over HTTP instead of refusing every route.
-func TestDNSChallengeInstallsFalakCaddyOrFallsBackToHTTP(t *testing.T) {
+func TestDNSChallengeInstallsForestCaddyOrFallsBackToHTTP(t *testing.T) {
 	unit := runtime.RenderEdgeUnit(runtime.EdgeUnit{Binary: "/usr/bin/caddy"})
 	dns := payload
 	dns.Sites = append([]Site(nil), payload.Sites...)
@@ -434,7 +434,7 @@ func TestDNSChallengeInstallsFalakCaddyOrFallsBackToHTTP(t *testing.T) {
 	}
 }
 
-func TestFalakModulesFallbackServesPreviewHostsOverHTTP(t *testing.T) {
+func TestForestModulesFallbackServesPreviewHostsOverHTTP(t *testing.T) {
 	p := Payload{
 		WildcardCertificates: []WildcardCertificate{{Subject: "*.prv.example.com", DNS: DNS{Provider: "cloudflare", APIToken: "t"}}},
 		Sites:                []Site{{ID: "p", Domains: []string{"pr-1.prv.example.com"}, Kind: "static", Root: "/r", TLS: &TLS{Mode: "wildcard"}}},
@@ -442,7 +442,7 @@ func TestFalakModulesFallbackServesPreviewHostsOverHTTP(t *testing.T) {
 	if got := p.neededModules(); !slices.Equal(got, []string{"dns.providers.cloudflare"}) {
 		t.Fatalf("needed %v", got)
 	}
-	plain := p.withoutFalakModules()
+	plain := p.withoutForestModules()
 	if plain.WildcardCertificates != nil || plain.Sites[0].TLS.Mode != "acme" || p.Sites[0].TLS.Mode != "wildcard" {
 		t.Fatalf("%+v (original %+v)", plain.Sites[0].TLS, p.Sites[0].TLS)
 	}

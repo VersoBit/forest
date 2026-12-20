@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Sites\Contracts\Data;
+namespace Forest\Sites\Contracts\Data;
 
 use Closure;
-use Falak\Sites\Contracts\DomainType;
+use Forest\Sites\Contracts\DomainType;
 use Illuminate\Validation\ValidationException;
 
 /**

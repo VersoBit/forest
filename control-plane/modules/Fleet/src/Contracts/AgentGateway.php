@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Fleet\Contracts;
+namespace Forest\Fleet\Contracts;
 
-use Falak\Fleet\Contracts\Data\CommandHandle;
-use Falak\Fleet\Contracts\Data\CommandOutput;
-use Falak\Fleet\Contracts\Data\CommandResult;
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
-use Falak\Fleet\Contracts\Exceptions\CommandTimedOut;
-use Falak\Fleet\Contracts\Exceptions\InvalidCommandPayload;
-use Falak\Fleet\Contracts\Exceptions\UnknownCommandType;
+use Forest\Fleet\Contracts\Data\CommandHandle;
+use Forest\Fleet\Contracts\Data\CommandOutput;
+use Forest\Fleet\Contracts\Data\CommandResult;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Fleet\Contracts\Exceptions\CommandTimedOut;
+use Forest\Fleet\Contracts\Exceptions\InvalidCommandPayload;
+use Forest\Fleet\Contracts\Exceptions\UnknownCommandType;
 
 /**
  * The only way modules talk to servers (ARCHITECTURE §2.2 rule 6).
@@ -37,7 +37,7 @@ interface AgentGateway
 
     /**
      * Block until the command reaches a terminal state (for jobs/CLI; never in HTTP requests). The result of a type
-     * marked `x-falak-forget-result` is returned here once and then dropped from the database.
+     * marked `x-forest-forget-result` is returned here once and then dropped from the database.
      *
      * @throws CommandTimedOut when it is still pending after $waitSeconds
      */

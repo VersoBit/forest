@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/otlp"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/otlp"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 )
@@ -155,10 +155,10 @@ func TestWorkloadContainers(t *testing.T) {
 	}{"eth0": {RxBytes: 7, TxBytes: 8}}
 
 	e := &fakeEngine{inspects: map[string]int{}, list: []docker.ContainerSummary{
-		{ID: idSystemd, Names: []string{"/shop-app-1"}, Labels: map[string]string{"falak.site": "shop", "falak.service": "app"}},
-		{ID: idCgroupfs, Names: []string{"/shop-redis-1"}, Labels: map[string]string{"falak.site": "shop", "com.docker.compose.service": "redis"}},
-		{ID: idV1, Names: []string{"/blog-blue"}, Labels: map[string]string{"falak.site": "blog"}},
-		{ID: idDB, Names: []string{"/falak-db-" + dbInstance}, Labels: map[string]string{"falak.db.instance": dbInstance, "falak.db.engine": "postgres"}},
+		{ID: idSystemd, Names: []string{"/shop-app-1"}, Labels: map[string]string{"forest.site": "shop", "forest.service": "app"}},
+		{ID: idCgroupfs, Names: []string{"/shop-redis-1"}, Labels: map[string]string{"forest.site": "shop", "com.docker.compose.service": "redis"}},
+		{ID: idV1, Names: []string{"/blog-blue"}, Labels: map[string]string{"forest.site": "blog"}},
+		{ID: idDB, Names: []string{"/forest-db-" + dbInstance}, Labels: map[string]string{"forest.db.instance": dbInstance, "forest.db.engine": "postgres"}},
 		{ID: idOther, Names: []string{"/portainer"}, Labels: map[string]string{}},
 	}, inspect: map[string]*docker.Container{
 		idSystemd: inspected(100, 0, 0), idCgroupfs: inspected(200, 0, 0), idV1: inspected(300, 1<<30, 500_000_000), idDB: inspected(400, 0, 0),
@@ -189,35 +189,35 @@ func TestWorkloadContainers(t *testing.T) {
 			t.Fatalf("shop resource %v", shop)
 		}
 		app := []string{"container.id", idSystemd}
-		p := pointWith(shop, "falak.workload.cpu.time", app...)
-		if p.GetAsDouble() != 2.5 || attr(p.Attributes, "falak.workload.kind") != "container" ||
-			attr(p.Attributes, "falak.workload.name") != "shop-app-1" || attr(p.Attributes, "falak.compose.service") != "app" {
+		p := pointWith(shop, "forest.workload.cpu.time", app...)
+		if p.GetAsDouble() != 2.5 || attr(p.Attributes, "forest.workload.kind") != "container" ||
+			attr(p.Attributes, "forest.workload.name") != "shop-app-1" || attr(p.Attributes, "forest.compose.service") != "app" {
 			t.Fatalf("cpu point %v", p)
 		}
-		if !metricByName(shop, "falak.workload.cpu.time").GetSum().IsMonotonic {
+		if !metricByName(shop, "forest.workload.cpu.time").GetSum().IsMonotonic {
 			t.Fatal("cpu time is a counter")
 		}
-		if pointWith(shop, "falak.workload.cpu.limit", app...).GetAsDouble() != 1.5 ||
-			pointWith(shop, "falak.workload.memory.limit", app...).GetAsInt() != 536870912 {
+		if pointWith(shop, "forest.workload.cpu.limit", app...).GetAsDouble() != 1.5 ||
+			pointWith(shop, "forest.workload.memory.limit", app...).GetAsInt() != 536870912 {
 			t.Fatal("limits")
 		}
-		if pointWith(shop, "falak.workload.memory.usage", append(app, "falak.memory.type", "used")...).GetAsInt() != 2000 ||
-			pointWith(shop, "falak.workload.memory.usage", append(app, "falak.memory.type", "cache")...).GetAsInt() != 1000 {
+		if pointWith(shop, "forest.workload.memory.usage", append(app, "forest.memory.type", "used")...).GetAsInt() != 2000 ||
+			pointWith(shop, "forest.workload.memory.usage", append(app, "forest.memory.type", "cache")...).GetAsInt() != 1000 {
 			t.Fatal("memory used/cache")
 		}
-		if pointWith(shop, "falak.workload.network.io", append(app, "network.io.direction", "receive")...).GetAsInt() != 110 ||
-			pointWith(shop, "falak.workload.network.io", append(app, "network.io.direction", "transmit")...).GetAsInt() != 220 {
+		if pointWith(shop, "forest.workload.network.io", append(app, "network.io.direction", "receive")...).GetAsInt() != 110 ||
+			pointWith(shop, "forest.workload.network.io", append(app, "network.io.direction", "transmit")...).GetAsInt() != 220 {
 			t.Fatal("network excludes lo, sums the rest")
 		}
-		if pointWith(shop, "falak.workload.cpu.throttled.time", app...).GetAsDouble() != 0.005 ||
-			pointWith(shop, "falak.workload.cpu.throttled.periods", app...).GetAsInt() != 1 ||
-			pointWith(shop, "falak.workload.cpu.periods", app...).GetAsInt() != 10 ||
-			pointWith(shop, "falak.workload.memory.oom_kills", app...).GetAsInt() != 1 ||
-			pointWith(shop, "falak.workload.disk.io", append(app, "disk.io.direction", "write")...).GetAsInt() != 20 ||
-			pointWith(shop, "falak.workload.pids", app...).GetAsInt() != 3 {
+		if pointWith(shop, "forest.workload.cpu.throttled.time", app...).GetAsDouble() != 0.005 ||
+			pointWith(shop, "forest.workload.cpu.throttled.periods", app...).GetAsInt() != 1 ||
+			pointWith(shop, "forest.workload.cpu.periods", app...).GetAsInt() != 10 ||
+			pointWith(shop, "forest.workload.memory.oom_kills", app...).GetAsInt() != 1 ||
+			pointWith(shop, "forest.workload.disk.io", append(app, "disk.io.direction", "write")...).GetAsInt() != 20 ||
+			pointWith(shop, "forest.workload.pids", app...).GetAsInt() != 3 {
 			t.Fatal("throttling, oom, io, pids")
 		}
-		if metricByName(shop, "falak.workload.pids.limit") != nil {
+		if metricByName(shop, "forest.workload.pids.limit") != nil {
 			t.Fatal("pids.max max: no series")
 		}
 	})
@@ -225,11 +225,11 @@ func TestWorkloadContainers(t *testing.T) {
 	t.Run("cgroupfs driver", func(t *testing.T) {
 		shop := resourceBy(rms, "service.name", "shop")
 		redis := []string{"container.id", idCgroupfs}
-		if pointWith(shop, "falak.workload.cpu.time", redis...).GetAsDouble() != 1 ||
-			attr(pointWith(shop, "falak.workload.cpu.time", redis...).Attributes, "falak.compose.service") != "redis" {
+		if pointWith(shop, "forest.workload.cpu.time", redis...).GetAsDouble() != 1 ||
+			attr(pointWith(shop, "forest.workload.cpu.time", redis...).Attributes, "forest.compose.service") != "redis" {
 			t.Fatal("cgroupfs container")
 		}
-		if pointWith(shop, "falak.workload.cpu.limit", redis...) != nil || pointWith(shop, "falak.workload.memory.limit", redis...) != nil {
+		if pointWith(shop, "forest.workload.cpu.limit", redis...) != nil || pointWith(shop, "forest.workload.memory.limit", redis...) != nil {
 			t.Fatal("unlimited container has no limit series")
 		}
 	})
@@ -239,24 +239,24 @@ func TestWorkloadContainers(t *testing.T) {
 		if e.statsN != 1 {
 			t.Fatalf("stats only for the v1 container, %d calls", e.statsN)
 		}
-		if pointWith(blog, "falak.workload.cpu.time").GetAsDouble() != 3 ||
-			pointWith(blog, "falak.workload.memory.usage", "falak.memory.type", "used").GetAsInt() != 800 ||
-			pointWith(blog, "falak.workload.memory.limit").GetAsInt() != 1<<30 ||
-			pointWith(blog, "falak.workload.cpu.limit").GetAsDouble() != 0.5 ||
-			pointWith(blog, "falak.workload.network.io", "network.io.direction", "receive").GetAsInt() != 7 {
+		if pointWith(blog, "forest.workload.cpu.time").GetAsDouble() != 3 ||
+			pointWith(blog, "forest.workload.memory.usage", "forest.memory.type", "used").GetAsInt() != 800 ||
+			pointWith(blog, "forest.workload.memory.limit").GetAsInt() != 1<<30 ||
+			pointWith(blog, "forest.workload.cpu.limit").GetAsDouble() != 0.5 ||
+			pointWith(blog, "forest.workload.network.io", "network.io.direction", "receive").GetAsInt() != 7 {
 			t.Fatal("v1 values")
 		}
-		if metricByName(blog, "falak.workload.disk.io") != nil || pointWith(blog, "falak.workload.memory.usage", "falak.memory.type", "cache") != nil {
+		if metricByName(blog, "forest.workload.disk.io") != nil || pointWith(blog, "forest.workload.memory.usage", "forest.memory.type", "cache") != nil {
 			t.Fatal("v1 reports cpu, memory and network only")
 		}
 	})
 
 	t.Run("database container", func(t *testing.T) {
-		db := resourceBy(rms, "service.name", "falak-db")
-		if db == nil || attr(db.Resource.Attributes, "falak.db.instance.id") != dbInstance {
+		db := resourceBy(rms, "service.name", "forest-db")
+		if db == nil || attr(db.Resource.Attributes, "forest.db.instance.id") != dbInstance {
 			t.Fatalf("db resource %v", db)
 		}
-		if pointWith(db, "falak.workload.cpu.limit").GetAsDouble() != 2 || pointWith(db, "falak.workload.memory.limit").GetAsInt() != 1<<30 {
+		if pointWith(db, "forest.workload.cpu.limit").GetAsDouble() != 2 || pointWith(db, "forest.workload.memory.limit").GetAsInt() != 1<<30 {
 			t.Fatal("db limits")
 		}
 	})
@@ -274,7 +274,7 @@ func TestWorkloadContainers(t *testing.T) {
 		if e.inspects[idSystemd] != 2 {
 			t.Fatalf("re-inspect after restart: %v", e.inspects)
 		}
-		if pointWith(resourceBy(rms, "service.name", "shop"), "falak.workload.network.io", "container.id", idSystemd, "network.io.direction", "receive").GetAsInt() != 110 {
+		if pointWith(resourceBy(rms, "service.name", "shop"), "forest.workload.network.io", "container.id", idSystemd, "network.io.direction", "receive").GetAsInt() != 110 {
 			t.Fatal("network from the new pid")
 		}
 		c.Collect(context.Background())
@@ -311,7 +311,7 @@ func TestWorkloadContainers(t *testing.T) {
 		writeTree(t, root, map[string]string{"proc/170/stat": procStat(170, "host", 1, 1, 990)})
 		delete(e.inspect, idSystemd)
 		for _, rm := range c.Collect(context.Background()) {
-			for _, p := range points(metricByName(rm, "falak.workload.network.io")) {
+			for _, p := range points(metricByName(rm, "forest.workload.network.io")) {
 				if attr(p.Attributes, "container.id") == idSystemd {
 					t.Fatal("the stale pid's net/dev (the host's) was read")
 				}
@@ -335,8 +335,8 @@ func TestCgroupDirDiscovery(t *testing.T) {
 	}{
 		{"systemd", "", "/sys/fs/cgroup/system.slice/docker-abc.scope", "/sys/fs/cgroup/system.slice/docker-abc.scope"},
 		{"cgroupfs", "", "/sys/fs/cgroup/docker/abc", "/sys/fs/cgroup/docker/abc"},
-		{"custom parent", "/falak.slice", "/sys/fs/cgroup/falak.slice/abc", "/sys/fs/cgroup/falak.slice/abc"},
-		{"nested systemd slice", "falak-site_shop.slice", "/sys/fs/cgroup/falak.slice/falak-site_shop.slice/docker-abc.scope", "/sys/fs/cgroup/falak.slice/falak-site_shop.slice/docker-abc.scope"},
+		{"custom parent", "/forest.slice", "/sys/fs/cgroup/forest.slice/abc", "/sys/fs/cgroup/forest.slice/abc"},
+		{"nested systemd slice", "forest-site_shop.slice", "/sys/fs/cgroup/forest.slice/forest-site_shop.slice/docker-abc.scope", "/sys/fs/cgroup/forest.slice/forest-site_shop.slice/docker-abc.scope"},
 		{"v1 host", "", "/sys/fs/cgroup/cpu/docker/abc", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -352,11 +352,11 @@ func TestCgroupDirDiscovery(t *testing.T) {
 
 func TestSystemdSlicePath(t *testing.T) {
 	for in, want := range map[string]string{
-		"falak.slice":               "falak.slice",
-		"falak-site_shop.slice":     "falak.slice/falak-site_shop.slice",
-		"a-b-c.slice":               "a.slice/a-b.slice/a-b-c.slice",
-		"falak.slice/falak-x.slice": "falak.slice/falak-x.slice",
-		"docker":                    "docker",
+		"forest.slice":                "forest.slice",
+		"forest-site_shop.slice":      "forest.slice/forest-site_shop.slice",
+		"a-b-c.slice":                 "a.slice/a-b.slice/a-b-c.slice",
+		"forest.slice/forest-x.slice": "forest.slice/forest-x.slice",
+		"docker":                      "docker",
 	} {
 		if got := systemdSlicePath(in); got != want {
 			t.Errorf("%s: got %s want %s", in, got, want)

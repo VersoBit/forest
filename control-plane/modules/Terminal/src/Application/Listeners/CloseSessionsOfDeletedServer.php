@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Terminal\Application\Listeners;
+namespace Forest\Terminal\Application\Listeners;
 
-use Falak\Servers\Events\ServerDeleted;
-use Falak\Terminal\Application\SessionTransitions;
-use Falak\Terminal\Domain\Enums\SessionStatus;
-use Falak\Terminal\Domain\Models\TerminalSession;
+use Forest\Servers\Events\ServerDeleted;
+use Forest\Terminal\Application\SessionTransitions;
+use Forest\Terminal\Domain\Enums\SessionStatus;
+use Forest\Terminal\Domain\Models\TerminalSession;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**

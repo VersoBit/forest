@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Config\Contracts;
+namespace Forest\Config\Contracts;
 
 /**
  * When a reconciler's changes are applied during a config run (docs/plans/CONFIG_AS_CODE.md, "Flow on a push").

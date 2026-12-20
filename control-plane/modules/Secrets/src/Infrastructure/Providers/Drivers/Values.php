@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Secrets\Infrastructure\Providers\Drivers;
+namespace Forest\Secrets\Infrastructure\Providers\Drivers;
 
-use Falak\Secrets\Infrastructure\Providers\ProviderFailure;
+use Forest\Secrets\Infrastructure\Providers\ProviderFailure;
 
 /**
  * Turning what a provider returned into an environment variable value.

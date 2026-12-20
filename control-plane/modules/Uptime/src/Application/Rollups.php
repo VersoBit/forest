@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Uptime\Application;
+namespace Forest\Uptime\Application;
 
 use Carbon\CarbonImmutable;
-use Falak\Uptime\Domain\Probing\ProbeResult;
+use Forest\Uptime\Domain\Probing\ProbeResult;
 use Illuminate\Support\Facades\DB;
 
 /**

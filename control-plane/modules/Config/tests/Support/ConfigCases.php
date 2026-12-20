@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Config\Tests\Support;
+namespace Forest\Config\Tests\Support;
 
 use DateTimeInterface;
-use Falak\Config\ConfigServiceProvider;
+use Forest\Config\ConfigServiceProvider;
 use JsonException;
 use Opis\JsonSchema\Errors\ValidationError;
 use Opis\JsonSchema\Validator;
@@ -12,7 +12,7 @@ use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
 /**
- * The shared falak.yaml cases (contracts/config/cases, README.md there), read with the contract's rules ("Reading the
+ * The shared forest.yaml cases (contracts/config/cases, README.md there), read with the contract's rules ("Reading the
  * file" in the phase 0 contract) and validated with opis/json-schema. agent/internal/configspec runs the same cases.
  */
 final class ConfigCases

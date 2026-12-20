@@ -214,9 +214,9 @@ return [
         // twice uptime.max_in_flight_per_org, so one organization whose targets all time out cannot take every worker.
         'supervisor-uptime' => [
             'connection' => 'redis',
-            'queue' => [env('FALAK_UPTIME_QUEUE', 'uptime')],
+            'queue' => [env('FOREST_UPTIME_QUEUE', 'uptime')],
             'balance' => 'simple',
-            'maxProcesses' => (int) env('FALAK_UPTIME_WORKERS', 4),
+            'maxProcesses' => (int) env('FOREST_UPTIME_WORKERS', 4),
             'maxTime' => 0,
             'maxJobs' => 0,
             'memory' => 128,
@@ -230,7 +230,7 @@ return [
         'production' => [
             'supervisor-1' => [
                 // Sized for the single-host install (deploy/compose.yml, 4 GB VPS): each worker is ~40-60 MB.
-                'maxProcesses' => (int) env('FALAK_HORIZON_MAX_PROCESSES', 4),
+                'maxProcesses' => (int) env('FOREST_HORIZON_MAX_PROCESSES', 4),
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
             ],

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Sites\Contracts\Data;
+namespace Forest\Sites\Contracts\Data;
 
 /**
  * One service of a parsed compose file.
@@ -9,11 +9,11 @@ final readonly class ComposeServiceSummary
 {
     /**
      * @param  list<int>  $ports  container ports the service exposes (`ports` targets + `expose`)
-     * @param  list<string>  $publishedPorts  raw host port mappings (Falak replaces them)
+     * @param  list<string>  $publishedPorts  raw host port mappings (Forest replaces them)
      * @param  list<string>  $volumes  named volumes the service mounts
      * @param  list<string>  $bindMounts  host paths the service bind-mounts
      * @param  list<string>  $dependsOn
-     * @param  ?string  $leaderCommand  label falak.deploy.leader_command (run once on the leader before activation)
+     * @param  ?string  $leaderCommand  label forest.deploy.leader_command (run once on the leader before activation)
      * @param  list<array{volume: string, target: string, read_only: bool}>  $namedMounts  where each named volume is mounted
      */
     public function __construct(

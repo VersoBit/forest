@@ -1,21 +1,21 @@
 <?php
 
-namespace Falak\Kernel\Security\Console;
+namespace Forest\Kernel\Security\Console;
 
-use Falak\Kernel\Security\DataKey;
-use Falak\Kernel\Security\KeyEncryptionKeys;
-use Falak\Kernel\Security\KeyRing;
+use Forest\Kernel\Security\DataKey;
+use Forest\Kernel\Security\KeyEncryptionKeys;
+use Forest\Kernel\Security\KeyRing;
 use Illuminate\Console\Command;
 use Throwable;
 
 /**
  * Re-wrap data keys under the current KEK. Values are not touched (they're sealed by the data keys).
- * Local KEK: put the new file at FALAK_KEK_PATH and the old one at FALAK_KEK_PREVIOUS_PATH first
- * (`falak-ctl kek rotate` does it). Resumable: keys already under the current KEK are skipped.
+ * Local KEK: put the new file at FOREST_KEK_PATH and the old one at FOREST_KEK_PREVIOUS_PATH first
+ * (`forest-ctl kek rotate` does it). Resumable: keys already under the current KEK are skipped.
  */
 final class RotateKekCommand extends Command
 {
-    protected $signature = 'falak:keys:rotate-kek
+    protected $signature = 'forest:keys:rotate-kek
         {--all : also re-wrap keys already under the current KEK id (after rotating the key inside KMS or Vault)}';
 
     protected $description = 'Re-wrap every data key under the current key-encryption key';
@@ -48,7 +48,7 @@ final class RotateKekCommand extends Command
             return self::FAILURE;
         }
 
-        $this->components->info('Done. The previous KEK is no longer needed by the database; export a new emergency kit (falak-ctl kek export).');
+        $this->components->info('Done. The previous KEK is no longer needed by the database; export a new emergency kit (forest-ctl kek export).');
 
         return self::SUCCESS;
     }

@@ -1,4 +1,4 @@
-import { type ManagedConfig } from '@/components/falak';
+import { type ManagedConfig } from '@/components/forest';
 import { type ResourceLimits } from '@/components/limits-fields';
 import { type EnvRow, type ProcessServer, type ProgramStatus } from '../types';
 
@@ -61,7 +61,7 @@ export interface ProcessItem {
     server_ids: string[];
     deployed?: boolean;
     config?: WorkerConfig | DaemonConfig | CronConfig;
-    /** Set by the project's falak.yaml: read-only here (edit the file). Null when the file doesn't manage it. */
+    /** Set by the project's forest.yaml: read-only here (edit the file). Null when the file doesn't manage it. */
     managed?: ManagedConfig | null;
 }
 

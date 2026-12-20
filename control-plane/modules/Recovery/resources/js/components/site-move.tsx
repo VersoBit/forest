@@ -1,4 +1,4 @@
-import { Button, Callout, Dialog, Section, Select, StatusBadge, Tag, toast } from '@/components/falak';
+import { Button, Callout, Dialog, Section, Select, StatusBadge, Tag, toast } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { errorMessage, requestJson } from '@/lib/http';
 import { type ServerSectionProps, type ServiceTabProps } from '@/lib/registry';
@@ -380,7 +380,7 @@ export function ServerMoveSitesCard({ serverId }: ServerSectionProps) {
                 open={open}
                 onOpenChange={setOpen}
                 title="Move all sites"
-                description="Each site gets the same plan as its own “Move to another server” (databases only it uses and its volumes move with it; DNS records Falak does not manage need changing). Object storage: the organization's first backup storage provider."
+                description="Each site gets the same plan as its own “Move to another server” (databases only it uses and its volumes move with it; DNS records Forest does not manage need changing). Object storage: the organization's first backup storage provider."
                 footer={
                     <>
                         <Button variant="ghost" onClick={() => setOpen(false)}>

@@ -15,10 +15,10 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
-	"github.com/OthmanHaba/falak/agent/internal/transport"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/transport"
 )
 
 func TestParseAuthLog(t *testing.T) {
@@ -232,7 +232,7 @@ func reportSchema(t *testing.T) *jsonschema.Schema {
 	}
 	defer f.Close()
 	doc, _ := jsonschema.UnmarshalJSON(f)
-	const id = "https://falak.sh/agent-protocol/requests/net.protection.observed.schema.json"
+	const id = "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/requests/net.protection.observed.schema.json"
 	if err := c.AddResource(id, doc); err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +255,7 @@ func journalLines(lines ...string) []byte {
 
 func TestObserverAutoBan(t *testing.T) {
 	n := newFakeNft()
-	n.fwRules = `{"nftables":[{"rule":{"chain":"input","comment":"falak:ssh","expr":[{"counter":{"packets":7,"bytes":420}}]}},{"rule":{"chain":"input","comment":"falak:01jweb HTTP","expr":[{"counter":{"packets":9,"bytes":900}}]}},{"rule":{"chain":"input","comment":"falak:` + strings.Repeat("a", 101) + `","expr":[{"counter":{"packets":1,"bytes":1}}]}}]}`
+	n.fwRules = `{"nftables":[{"rule":{"chain":"input","comment":"forest:ssh","expr":[{"counter":{"packets":7,"bytes":420}}]}},{"rule":{"chain":"input","comment":"forest:01jweb HTTP","expr":[{"counter":{"packets":9,"bytes":900}}]}},{"rule":{"chain":"input","comment":"forest:` + strings.Repeat("a", 101) + `","expr":[{"counter":{"packets":1,"bytes":1}}]}}]}`
 	root := t.TempDir()
 	base := n.runner(root)
 	var journal []byte
@@ -267,7 +267,7 @@ func TestObserverAutoBan(t *testing.T) {
 	})
 	f.OnFunc("", func(c runnertest.Call) (runner.Result, error) { return base.Run(context.Background(), c.Cmd) })
 	clock := now0
-	p := New(Deps{Runner: f, FS: hostfs.FS{Root: root}, StateDir: "/var/lib/falak", Now: func() time.Time { return clock },
+	p := New(Deps{Runner: f, FS: hostfs.FS{Root: root}, StateDir: "/var/lib/forest", Now: func() time.Time { return clock },
 		LocalAddrs: func() []netip.Addr { return []netip.Addr{netip.MustParseAddr("192.0.2.1")} }})
 	cp, m := &reqs{}, &sink{}
 	o := p.NewObserver(cp, m)
@@ -314,7 +314,7 @@ func TestObserverAutoBan(t *testing.T) {
 		t.Fatal(got)
 	}
 	// The trusted address survives a restart (the state file keeps it).
-	p2 := New(Deps{Runner: f, FS: hostfs.FS{Root: root}, StateDir: "/var/lib/falak", Now: func() time.Time { return clock }})
+	p2 := New(Deps{Runner: f, FS: hostfs.FS{Root: root}, StateDir: "/var/lib/forest", Now: func() time.Time { return clock }})
 	if !p2.auth.isTrusted(netip.MustParsePrefix("192.0.2.77/32"), clock) {
 		t.Fatal("trusted address lost across a restart")
 	}
@@ -351,7 +351,7 @@ func TestObserverAutoBan(t *testing.T) {
 			}
 		}
 	}
-	for _, w := range []string{"falak.net.firewall.packets", "falak.net.firewall.bytes", "falak.net.firewall.blocked.packets", "falak.net.protection.blocks", "falak.net.auth.failures"} {
+	for _, w := range []string{"forest.net.firewall.packets", "forest.net.firewall.bytes", "forest.net.firewall.blocked.packets", "forest.net.protection.blocks", "forest.net.auth.failures"} {
 		if !names[w] {
 			t.Fatalf("missing %s in %v", w, names)
 		}
@@ -421,7 +421,7 @@ func TestAuthLogEventsNeverAutoBan(t *testing.T) {
 	f.On("journalctl", runner.Result{Stderr: []byte("No journal files were found.\n")})
 	f.OnFunc("", func(c runnertest.Call) (runner.Result, error) { return base.Run(context.Background(), c.Cmd) })
 	clock := now0
-	p := New(Deps{Runner: f, FS: hostfs.FS{Root: root}, StateDir: "/var/lib/falak", Now: func() time.Time { return clock },
+	p := New(Deps{Runner: f, FS: hostfs.FS{Root: root}, StateDir: "/var/lib/forest", Now: func() time.Time { return clock },
 		LocalAddrs: func() []netip.Addr { return nil }})
 	if _, err := p.Apply(context.Background(), ApplyPayload{Blocks: []Block{}, AutoBan: &AutoBan{Enabled: true, Failures: 3, WindowS: 600, BanS: 3600}}, st); err != nil {
 		t.Fatal(err)

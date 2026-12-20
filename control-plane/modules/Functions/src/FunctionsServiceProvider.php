@@ -1,28 +1,28 @@
 <?php
 
-namespace Falak\Functions;
+namespace Forest\Functions;
 
-use Falak\Config\Contracts\Reconcilable;
-use Falak\Deployments\Contracts\FunctionSources;
-use Falak\Functions\Application\Listeners\ForgetDeletedFunction;
-use Falak\Functions\Infrastructure\Config\FunctionSchedulesReconciler;
-use Falak\Functions\Infrastructure\Config\FunctionsReconciler;
-use Falak\Functions\Infrastructure\FunctionsCapacity;
-use Falak\Functions\Infrastructure\FunctionScheduleSources;
-use Falak\Functions\Infrastructure\StoredFunctionSources;
-use Falak\Identity\Contracts\PermissionRegistry;
-use Falak\Identity\Contracts\Role;
-use Falak\Kernel\Support\ModuleServiceProvider;
-use Falak\Limits\Contracts\CapacitySources;
-use Falak\Processes\Contracts\ScheduleSources;
-use Falak\Sites\Events\SiteDeleted;
+use Forest\Config\Contracts\Reconcilable;
+use Forest\Deployments\Contracts\FunctionSources;
+use Forest\Functions\Application\Listeners\ForgetDeletedFunction;
+use Forest\Functions\Infrastructure\Config\FunctionSchedulesReconciler;
+use Forest\Functions\Infrastructure\Config\FunctionsReconciler;
+use Forest\Functions\Infrastructure\FunctionsCapacity;
+use Forest\Functions\Infrastructure\FunctionScheduleSources;
+use Forest\Functions\Infrastructure\StoredFunctionSources;
+use Forest\Identity\Contracts\PermissionRegistry;
+use Forest\Identity\Contracts\Role;
+use Forest\Kernel\Support\ModuleServiceProvider;
+use Forest\Limits\Contracts\CapacitySources;
+use Forest\Processes\Contracts\ScheduleSources;
+use Forest\Sites\Events\SiteDeleted;
 use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 
 /**
- * Cloud Functions (docs/plans/FUNCTIONS.md): code written in Falak, versioned, deployed by Deployments to the servers'
+ * Cloud Functions (docs/plans/FUNCTIONS.md): code written in Forest, versioned, deployed by Deployments to the servers'
  * function gateway, which starts instances on demand and scales them to zero.
  */
 class FunctionsServiceProvider extends ModuleServiceProvider
@@ -57,7 +57,7 @@ class FunctionsServiceProvider extends ModuleServiceProvider
         $registry->register(self::DEPLOY, [Role::Admin, Role::Developer], 'Deploy function versions, roll back and change scaling', 'functions');
 
         Event::listen(SiteDeleted::class, ForgetDeletedFunction::class);
-        // falak.yaml's function units (Config, docs/plans/CONFIG_AS_CODE.md): settings and code (phase A), schedules (B).
+        // forest.yaml's function units (Config, docs/plans/CONFIG_AS_CODE.md): settings and code (phase A), schedules (B).
         $this->app->tag([FunctionsReconciler::class, FunctionSchedulesReconciler::class], Reconcilable::TAG);
         $this->app->make(CapacitySources::class)->register(FunctionsCapacity::class);
 

@@ -1,22 +1,22 @@
 <?php
 
-namespace Falak\Alerting\Application\Listeners;
+namespace Forest\Alerting\Application\Listeners;
 
-use Falak\Alerting\Contracts\Alerts;
-use Falak\Alerting\Contracts\AlertTypes;
-use Falak\Alerting\Contracts\Data\AlertData;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Fleet\Events\AgentCameOnline;
-use Falak\Fleet\Events\AgentWentOffline;
-use Falak\Insights\Events\HeartbeatMissed;
-use Falak\Insights\Events\IssueOpened;
-use Falak\Insights\Events\IssueRegressed;
-use Falak\Insights\Events\IssueResolved;
-use Falak\Insights\Events\ThresholdBreached;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Servers\Events\ServerAttentionCleared;
-use Falak\Servers\Events\ServerNeedsAttention;
-use Falak\Servers\Events\ServerProvisioned;
+use Forest\Alerting\Contracts\Alerts;
+use Forest\Alerting\Contracts\AlertTypes;
+use Forest\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Fleet\Events\AgentCameOnline;
+use Forest\Fleet\Events\AgentWentOffline;
+use Forest\Insights\Events\HeartbeatMissed;
+use Forest\Insights\Events\IssueOpened;
+use Forest\Insights\Events\IssueRegressed;
+use Forest\Insights\Events\IssueResolved;
+use Forest\Insights\Events\ThresholdBreached;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Servers\Events\ServerAttentionCleared;
+use Forest\Servers\Events\ServerNeedsAttention;
+use Forest\Servers\Events\ServerProvisioned;
 
 /**
  * Maps events of modules that predate the Alertable contract onto alerts.

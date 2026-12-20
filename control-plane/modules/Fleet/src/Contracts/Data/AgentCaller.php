@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Fleet\Contracts\Data;
+namespace Forest\Fleet\Contracts\Data;
 
-use Falak\Fleet\Contracts\AgentRequests;
+use Forest\Fleet\Contracts\AgentRequests;
 
 /**
  * The agent an agent request ({@see AgentRequests}) comes from.

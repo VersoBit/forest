@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Limits\Infrastructure;
+namespace Forest\Limits\Infrastructure;
 
-use Falak\Limits\Contracts\LimitDefaults;
-use Falak\Limits\Contracts\ResourceLimits;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\ServiceKind;
+use Forest\Limits\Contracts\LimitDefaults;
+use Forest\Limits\Contracts\ResourceLimits;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\ServiceKind;
 
 /**
  * Defaults by the environment the site is placed in (Projects). A site in no project counts as production: it only

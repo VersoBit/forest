@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Telemetry\Http\Controllers;
+namespace Forest\Telemetry\Http\Controllers;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Telemetry\Application\Actions\ProvisionGrafana;
-use Falak\Telemetry\Application\Actions\UpdateTelemetrySettings;
-use Falak\Telemetry\Contracts\MetricsBackend;
-use Falak\Telemetry\Contracts\TelemetryLinks;
-use Falak\Telemetry\Domain\Models\GrafanaState;
-use Falak\Telemetry\Domain\Models\TelemetrySettings;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Telemetry\Application\Actions\ProvisionGrafana;
+use Forest\Telemetry\Application\Actions\UpdateTelemetrySettings;
+use Forest\Telemetry\Contracts\MetricsBackend;
+use Forest\Telemetry\Contracts\TelemetryLinks;
+use Forest\Telemetry\Domain\Models\GrafanaState;
+use Forest\Telemetry\Domain\Models\TelemetrySettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;

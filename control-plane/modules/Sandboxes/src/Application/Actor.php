@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Sandboxes\Application;
+namespace Forest\Sandboxes\Application;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Laravel\Sanctum\PersonalAccessToken;

@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Identity\Application\Actions;
+namespace Forest\Identity\Application\Actions;
 
-use Falak\Identity\Contracts\PermissionRegistry;
-use Falak\Identity\Contracts\Role as RoleEnum;
+use Forest\Identity\Contracts\PermissionRegistry;
+use Forest\Identity\Contracts\Role as RoleEnum;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;

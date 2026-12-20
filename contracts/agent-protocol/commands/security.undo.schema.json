@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/security.undo.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/security.undo.schema.json",
   "title": "security.undo — restore a fix's backup exactly (files, modes, owners, sysctl values), then reload what it changed; backups older than 7 days are pruned",
-  "x-falak-redeliverable": false,
+  "x-forest-redeliverable": false,
   "type": "object",
   "additionalProperties": false,
   "required": [

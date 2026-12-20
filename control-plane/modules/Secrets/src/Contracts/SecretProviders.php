@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Secrets\Contracts;
+namespace Forest\Secrets\Contracts;
 
-use Falak\Secrets\Contracts\Exceptions\SecretProviderUnavailable;
+use Forest\Secrets\Contracts\Exceptions\SecretProviderUnavailable;
 
 /**
  * External secret providers (Vault / OpenBao, AWS Secrets Manager and SSM, 1Password, Doppler, Infisical, generic

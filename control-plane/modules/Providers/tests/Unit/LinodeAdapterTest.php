@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Providers\Contracts\Data\Machine;
-use Falak\Providers\Contracts\Data\MachineSpec;
-use Falak\Providers\Contracts\Exceptions\ProviderException;
-use Falak\Providers\Infrastructure\Adapters\LinodeAdapter;
+use Forest\Providers\Contracts\Data\Machine;
+use Forest\Providers\Contracts\Data\MachineSpec;
+use Forest\Providers\Contracts\Exceptions\ProviderException;
+use Forest\Providers\Infrastructure\Adapters\LinodeAdapter;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -89,7 +89,7 @@ it('creates instances resolving key ids to key material, with a random root pass
         'api.linode.com/v4/linode/instances' => Http::response(linodeInstance()),
     ]);
 
-    $machine = linode()->createServer(new MachineSpec('web 1', 'us-east', 'g6-nanode-1', 'linode/ubuntu24.04', ['77'], 'echo hi', ['falak-server' => '01J']));
+    $machine = linode()->createServer(new MachineSpec('web 1', 'us-east', 'g6-nanode-1', 'linode/ubuntu24.04', ['77'], 'echo hi', ['forest-server' => '01J']));
 
     expect($machine->id)->toBe('123')
         ->and($machine->status)->toBe(Machine::STATUS_PROVISIONING)
@@ -104,7 +104,7 @@ it('creates instances resolving key ids to key material, with a random root pass
         && $r['metadata'] === ['user_data' => base64_encode('echo hi')]
         && strlen($r['root_pass']) >= 32
         && $r['booted'] === true
-        && $r['tags'] === ['falak-server:01J']);
+        && $r['tags'] === ['forest-server:01J']);
 });
 
 it('generates a different root password per server', function () {

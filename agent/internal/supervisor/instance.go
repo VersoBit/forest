@@ -14,9 +14,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/cgroup"
-	"github.com/OthmanHaba/falak/agent/internal/redact"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/cgroup"
+	"github.com/VersoBit/forest/agent/internal/redact"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // instance is one supervised OS process slot (<name>:<idx>) with its restart loop.
@@ -177,7 +177,7 @@ func (in *instance) runOnce(stopCh chan struct{}) (code int, stopped bool) {
 		var err error
 		if cred, home, err = runner.Credential(spec.User); err != nil {
 			in.log.Error("resolve user", "err", err)
-			_, _ = errW.Write([]byte("falak: " + err.Error() + "\n"))
+			_, _ = errW.Write([]byte("forest: " + err.Error() + "\n"))
 			return 127, false
 		}
 	}
@@ -195,8 +195,8 @@ func (in *instance) runOnce(stopCh chan struct{}) (code int, stopped bool) {
 	env := []string{
 		"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 		"LANG=C.UTF-8",
-		"FALAK_PROCESS_NAME=" + spec.Name,
-		"FALAK_PROCESS_INSTANCE=" + itoa(in.idx),
+		"FOREST_PROCESS_NAME=" + spec.Name,
+		"FOREST_PROCESS_INSTANCE=" + itoa(in.idx),
 	}
 	if spec.User != "" {
 		cmd.SysProcAttr.Credential = cred // nil in a slice: setpriv drops to the user
@@ -309,7 +309,7 @@ func (s *Supervisor) launch(spec Program, idx int, cred *syscall.Credential) ([]
 	if spec.Slice == "" && s.opts.DefaultSlice == "" {
 		return spec.Command, cred, nil
 	}
-	unit := "falak-proc-" + spec.Name + "-" + itoa(idx)
+	unit := "forest-proc-" + spec.Name + "-" + itoa(idx)
 	sp := cgroup.ScopeSpec{Slice: spec.Slice, SliceUnit: s.opts.DefaultSlice, Unit: unit, Command: spec.Command, SystemdVersion: s.systemdVersion(), OomScoreAdj: spec.OomScoreAdj}
 	if cred != nil {
 		sp.AsUser, sp.UID, sp.GID = true, cred.Uid, cred.Gid
@@ -330,7 +330,7 @@ func (s *Supervisor) launch(spec Program, idx int, cred *syscall.Credential) ([]
 // launchFailed records a start that never ran the program.
 func (in *instance) launchFailed(errW *lineWriter, err error) (int, bool) {
 	in.log.Error("launch failed", "err", err)
-	_, _ = errW.Write([]byte("falak: launch failed: " + err.Error() + "\n"))
+	_, _ = errW.Write([]byte("forest: launch failed: " + err.Error() + "\n"))
 	in.mu.Lock()
 	in.launchErr = err.Error()
 	in.mu.Unlock()

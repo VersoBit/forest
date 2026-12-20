@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Config\Contracts;
+namespace Forest\Config\Contracts;
 
 /**
- * The falak.yaml a pull request's preview is built from ({@see PreviewConfig::prepare()}): resolved for the previews'
+ * The forest.yaml a pull request's preview is built from ({@see PreviewConfig::prepare()}): resolved for the previews'
  * base environment, without what a preview never takes from a file (database and redis units, which Previews creates
  * per its data strategies; domains, which are the preview's hosts; servers, which are the preview server; volumes).
  */

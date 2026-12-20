@@ -14,7 +14,7 @@ func mountSite(m ...Mount) Site {
 
 func renderJSON(t *testing.T, s Site) string {
 	t.Helper()
-	cfg, err := Render(Payload{Sites: []Site{s}}, "/etc/falak/certs")
+	cfg, err := Render(Payload{Sites: []Site{s}}, "/etc/forest/certs")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,14 +25,14 @@ func renderJSON(t *testing.T, s Site) string {
 func TestRenderMounts(t *testing.T) {
 	out := renderJSON(t, mountSite(
 		Mount{PathPrefix: "/api", StripPrefix: true, Dial: "127.0.0.1:7070",
-			RequestHeaders: map[string]string{"X-Falak-Function": "api", "X-Falak-Client-IP": "{http.vars.client_ip}"}},
+			RequestHeaders: map[string]string{"X-Forest-Function": "api", "X-Forest-Client-IP": "{http.vars.client_ip}"}},
 		Mount{PathPrefix: "/api/v2", Dial: "fn-v2.example.com:443", TLSServerName: "fn-v2.example.com",
-			RequestHeaders: map[string]string{"Host": "fn-v2.example.com", "X-Falak-Client-IP": "{http.vars.client_ip}"}},
+			RequestHeaders: map[string]string{"Host": "fn-v2.example.com", "X-Forest-Client-IP": "{http.vars.client_ip}"}},
 	))
 
 	for _, want := range []string{
-		`{"handle":[{"handler":"reverse_proxy","headers":{"request":{"set":{"Host":["fn-v2.example.com"],"X-Falak-Client-IP":["{http.vars.client_ip}"]}}},"transport":{"protocol":"http","tls":{"server_name":"fn-v2.example.com"}},"upstreams":[{"dial":"fn-v2.example.com:443"}]}],"match":[{"path":["/api/v2","/api/v2/*"]}]}`,
-		`{"handle":[{"handler":"rewrite","strip_path_prefix":"/api"},{"handler":"reverse_proxy","headers":{"request":{"set":{"X-Falak-Client-IP":["{http.vars.client_ip}"],"X-Falak-Function":["api"]}}},"upstreams":[{"dial":"127.0.0.1:7070"}]}],"match":[{"path":["/api","/api/*"]}]}`,
+		`{"handle":[{"handler":"reverse_proxy","headers":{"request":{"set":{"Host":["fn-v2.example.com"],"X-Forest-Client-IP":["{http.vars.client_ip}"]}}},"transport":{"protocol":"http","tls":{"server_name":"fn-v2.example.com"}},"upstreams":[{"dial":"fn-v2.example.com:443"}]}],"match":[{"path":["/api/v2","/api/v2/*"]}]}`,
+		`{"handle":[{"handler":"rewrite","strip_path_prefix":"/api"},{"handler":"reverse_proxy","headers":{"request":{"set":{"X-Forest-Client-IP":["{http.vars.client_ip}"],"X-Forest-Function":["api"]}}},"upstreams":[{"dial":"127.0.0.1:7070"}]}],"match":[{"path":["/api","/api/*"]}]}`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %s\nin %s", want, out)
@@ -65,18 +65,18 @@ func TestRenderMountValidation(t *testing.T) {
 		"header newline":  {PathPrefix: "/api", Dial: ok.Dial, RequestHeaders: map[string]string{"X-A": "a\r\nX-B: b"}},
 		"bad server name": {PathPrefix: "/api", Dial: "a:443", TLSServerName: "a b"},
 	} {
-		if _, err := Render(Payload{Sites: []Site{mountSite(m)}}, "/etc/falak/certs"); err == nil {
+		if _, err := Render(Payload{Sites: []Site{mountSite(m)}}, "/etc/forest/certs"); err == nil {
 			t.Errorf("%s: accepted %+v", name, m)
 		}
 	}
-	if _, err := Render(Payload{Sites: []Site{mountSite(ok, ok)}}, "/etc/falak/certs"); err == nil {
+	if _, err := Render(Payload{Sites: []Site{mountSite(ok, ok)}}, "/etc/forest/certs"); err == nil {
 		t.Error("duplicate prefixes accepted")
 	}
 	many := make([]Mount, 21)
 	for i := range many {
 		many[i] = Mount{PathPrefix: "/m" + strings.Repeat("x", i), Dial: ok.Dial}
 	}
-	if _, err := Render(Payload{Sites: []Site{mountSite(many...)}}, "/etc/falak/certs"); err == nil {
+	if _, err := Render(Payload{Sites: []Site{mountSite(many...)}}, "/etc/forest/certs"); err == nil {
 		t.Error("21 mounts accepted")
 	}
 }

@@ -35,7 +35,7 @@ return new class extends Migration
             // logical (a dump of one database) | base (a physical backup of the whole instance, for PITR).
             $table->string('type', 8)->default('logical')->index();
             // Bases: where in the log they start (postgres start_wal, mysql/mariadb the binlog) and end (stop_wal), and
-            // falak-db's start and end on the server's clock (the segments' times are on it too).
+            // forest-db's start and end on the server's clock (the segments' times are on it too).
             $table->string('log_start', 64)->nullable();
             $table->string('log_stop', 64)->nullable();
             $table->timestamp('base_started_at', 6)->nullable();
@@ -63,7 +63,7 @@ return new class extends Migration
             // The spool file's SHA-256 (asked for before the upload; authenticated in the file's trailer).
             $table->char('plaintext_sha256', 64);
             $table->unsignedInteger('epoch')->default(0);
-            // When falak-db spooled it (the server's clock): the segment holds nothing later.
+            // When forest-db spooled it (the server's clock): the segment holds nothing later.
             $table->timestamp('end_time', 6)->nullable()->index();
             $table->timestamp('shipped_at')->nullable();
             $table->timestamps();

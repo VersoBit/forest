@@ -1,12 +1,12 @@
 <?php
 
-use Falak\Edge\Application\CloudflareAnalytics;
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Edge\Domain\Enums\WwwRedirect;
-use Falak\Edge\Domain\Models\CloudflareZone;
-use Falak\Edge\Domain\Models\DnsCredential;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Identity\Contracts\Role;
+use Forest\Edge\Application\CloudflareAnalytics;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Domain\Enums\WwwRedirect;
+use Forest\Edge\Domain\Models\CloudflareZone;
+use Forest\Edge\Domain\Models\DnsCredential;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Identity\Contracts\Role;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -45,8 +45,8 @@ beforeEach(function () {
         'httpRequests1dGroups' => ['enabled' => true, 'maxDuration' => 31536000, 'notOlderThan' => 31536000],
     ];
     $this->answers = [
-        'FalakAnalyticsSettings' => fn () => cf_data(['settings' => $this->settings]),
-        'FalakTraffic' => fn () => cf_data([
+        'ForestAnalyticsSettings' => fn () => cf_data(['settings' => $this->settings]),
+        'ForestTraffic' => fn () => cf_data([
             'cache' => [
                 ['count' => 600, 'sum' => ['edgeResponseBytes' => 6000, 'visits' => 50], 'dimensions' => ['cacheStatus' => 'hit']],
                 ['count' => 300, 'sum' => ['edgeResponseBytes' => 9000, 'visits' => 40], 'dimensions' => ['cacheStatus' => 'dynamic']],
@@ -69,7 +69,7 @@ beforeEach(function () {
                 ['count' => 200, 'dimensions' => ['datetimeHour' => '2026-10-15T11:00:00Z', 'cacheStatus' => 'dynamic']],
             ],
         ]),
-        'FalakThreats' => fn () => cf_data([
+        'ForestThreats' => fn () => cf_data([
             'actions' => [
                 ['count' => 40, 'dimensions' => ['action' => 'block']],
                 ['count' => 10, 'dimensions' => ['action' => 'managed_challenge']],
@@ -77,7 +77,7 @@ beforeEach(function () {
             ],
             'countries' => [['count' => 50, 'dimensions' => ['clientCountryName' => 'CN']]],
         ]),
-        'FalakDaily' => fn () => cf_data(['days' => [
+        'ForestDaily' => fn () => cf_data(['days' => [
             ['dimensions' => ['date' => '2026-10-14'], 'sum' => ['requests' => 2000, 'cachedRequests' => 1500, 'bytes' => 90000, 'cachedBytes' => 70000, 'threats' => 3]],
         ]]),
     ];
@@ -128,17 +128,17 @@ it('reports the traffic of the site’s proxied names: cached share, countries, 
         ->and($zone['daily'])->toBe([['date' => '2026-10-14', 'requests' => 2000, 'cached_requests' => 1500, 'bytes' => 90000, 'cached_bytes' => 70000, 'threats' => 3]]);
 
     // The hosts filter and a 24 h window went to Cloudflare.
-    $traffic = (array) collect($this->graphql)->firstWhere('op', 'FalakTraffic')['variables'];
+    $traffic = (array) collect($this->graphql)->firstWhere('op', 'ForestTraffic')['variables'];
     expect($traffic['zoneTag'])->toBe('zone-abc')
         ->and($traffic['hosts'])->toBe(['shop.example.com'])
         ->and(strtotime($traffic['until']) - strtotime($traffic['since']))->toBe(86400);
 });
 
 it('never puts the token in the answer', function () {
-    $this->answers['FalakAnalyticsSettings'] = fn () => Http::response(['errors' => [['code' => 10000, 'message' => 'Authentication error']], 'data' => null], 403);
+    $this->answers['ForestAnalyticsSettings'] = fn () => Http::response(['errors' => [['code' => 10000, 'message' => 'Authentication error']], 'data' => null], 403);
 
     $body = $this->getJson($this->url)->assertOk()->getContent();
-    $this->answers['FalakAnalyticsSettings'] = fn () => cf_data(['settings' => [
+    $this->answers['ForestAnalyticsSettings'] = fn () => cf_data(['settings' => [
         'httpRequestsAdaptiveGroups' => ['enabled' => true, 'maxDuration' => 86400, 'notOlderThan' => 86400],
         'firewallEventsAdaptiveGroups' => null,
         'httpRequests1dGroups' => null,
@@ -149,7 +149,7 @@ it('never puts the token in the answer', function () {
 });
 
 it('explains how to add Analytics:Read when the token lacks it (GraphQL authz)', function () {
-    $this->answers['FalakAnalyticsSettings'] = fn () => Http::response(['data' => null, 'errors' => [
+    $this->answers['ForestAnalyticsSettings'] = fn () => Http::response(['data' => null, 'errors' => [
         ['message' => 'not authorized for that zone', 'path' => ['viewer', 'zones', 0, 'settings'], 'extensions' => ['code' => 'authz']],
     ]]);
 
@@ -158,11 +158,11 @@ it('explains how to add Analytics:Read when the token lacks it (GraphQL authz)',
         ->assertJsonPath('data.zones.0.traffic', null)
         ->assertJsonPath('data.error', "The Cloudflare token can't read analytics. In Cloudflare → My Profile → API Tokens, edit the token of the connection “Main account” and add Zone → Analytics → Read for example.com.");
 
-    expect(collect($this->graphql)->pluck('op')->all())->toBe(['FalakAnalyticsSettings']);
+    expect(collect($this->graphql)->pluck('op')->all())->toBe(['ForestAnalyticsSettings']);
 });
 
 it('explains the missing permission on a REST-style 403 (code 10000)', function () {
-    $this->answers['FalakAnalyticsSettings'] = fn () => Http::response(['success' => false, 'errors' => [['code' => 10000, 'message' => 'Authentication error']]], 403);
+    $this->answers['ForestAnalyticsSettings'] = fn () => Http::response(['success' => false, 'errors' => [['code' => 10000, 'message' => 'Authentication error']]], 403);
 
     $this->getJson($this->url)->assertOk()
         ->assertJsonPath('data.zones.0.permission_missing', true)
@@ -179,18 +179,18 @@ it('leaves out datasets the zone cannot read, with a note', function () {
         ->and($zone['traffic']['requests'])->toBe(1000)
         ->and($zone['notes'])->toContain('Firewall events are not available on this zone’s plan.')
         ->and($zone['notes'])->toContain('Cloudflare allows 6 h of analytics on this zone: the figures cover that.')
-        ->and(collect($this->graphql)->pluck('op')->all())->not->toContain('FalakThreats')
+        ->and(collect($this->graphql)->pluck('op')->all())->not->toContain('ForestThreats')
         ->and(strtotime($zone['window']['until']) - strtotime($zone['window']['since']))->toBe(21600);
 });
 
 it('keeps the partial results of a dataset that answered with errors', function () {
-    $this->answers['FalakTraffic'] = fn () => cf_data([
+    $this->answers['ForestTraffic'] = fn () => cf_data([
         'cache' => [['count' => 10, 'sum' => ['edgeResponseBytes' => 100, 'visits' => 1], 'dimensions' => ['cacheStatus' => 'miss']]],
         'countries' => [],
         'statuses' => [],
         'series' => null,
     ], [['message' => 'cannot request data older than 86400s', 'path' => ['viewer', 'zones', 0, 'series']]]);
-    $this->answers['FalakThreats'] = fn () => Http::response(['data' => null, 'errors' => [
+    $this->answers['ForestThreats'] = fn () => Http::response(['data' => null, 'errors' => [
         ['message' => 'zone does not have access to the path', 'path' => ['viewer', 'zones', 0, 'actions'], 'extensions' => ['code' => 'authz']],
     ]]);
 
@@ -266,8 +266,8 @@ it('keeps two organizations managing the same zone apart (cache per organization
         'organization_id' => $other->id, 'dns_credential_id' => $credential->id, 'zone_id' => 'zone-abc', 'name' => 'example.com', 'proxied' => true,
     ]);
     // Their token lacks Analytics:Read; ours works.
-    $settings = $this->answers['FalakAnalyticsSettings'];
-    $this->answers['FalakAnalyticsSettings'] = fn (Request $request) => $request->header('Authorization')[0] === 'Bearer '.CF_OTHER_TOKEN
+    $settings = $this->answers['ForestAnalyticsSettings'];
+    $this->answers['ForestAnalyticsSettings'] = fn (Request $request) => $request->header('Authorization')[0] === 'Bearer '.CF_OTHER_TOKEN
         ? Http::response(['data' => null, 'errors' => [['message' => 'not authorized', 'path' => ['viewer', 'zones', 0, 'settings'], 'extensions' => ['code' => 'authz']]]])
         : $settings();
 

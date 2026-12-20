@@ -266,7 +266,7 @@ var (
 	// productionValues replace development values of .env.example.
 	productionValues = map[string]string{"APP_ENV": "production", "APP_DEBUG": "false", "NODE_ENV": "production", "RAILS_ENV": "production",
 		"RACK_ENV": "production", "FLASK_ENV": "production", "FLASK_DEBUG": "0", "DEBUG": "false", "GIN_MODE": "release", "MIX_ENV": "prod"}
-	// skippedKeys are set by Falak (APP_URL from the primary domain, PORT for the runtime).
+	// skippedKeys are set by Forest (APP_URL from the primary domain, PORT for the runtime).
 	skippedKeys = map[string]bool{"APP_URL": true, "PORT": true}
 	loopbackRe  = regexp.MustCompile(`^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[?::1\]?|host\.docker\.internal)(:([0-9]+))?$`)
 	urlHostRe   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.\-]*://(?:[^/?#@]*@)?(localhost|127\.0\.0\.1|\[::1\]|host\.docker\.internal)([:/?#]|$)`)
@@ -301,7 +301,7 @@ type envValue struct {
 // the local machine are left out. No secret value is ever written, in the file or in the notes.
 func buildEnv(u *detectedUnit, db, redis *detectedUnit, d *detection) {
 	laravel := u.plan != nil && u.plan.Framework == "laravel"
-	// [decision] Falak generates APP_KEY only for native Laravel sites (framework laravel); a Laravel image (docker or
+	// [decision] Forest generates APP_KEY only for native Laravel sites (framework laravel); a Laravel image (docker or
 	// compose unit) needs it as a secret the user creates.
 	ownKey := laravel && (u.Runtime == "docker" || u.Type == "compose")
 	usesDB := db != nil && u.needs.db != ""
@@ -314,7 +314,7 @@ func buildEnv(u *detectedUnit, db, redis *detectedUnit, d *detection) {
 		order = append(order, k)
 	}
 	appKey := func() {
-		set("APP_KEY", ref("secrets", "APP_KEY"), "required: create it from `php artisan key:generate --show` (Falak generates it only for native Laravel units)", false)
+		set("APP_KEY", ref("secrets", "APP_KEY"), "required: create it from `php artisan key:generate --show` (Forest generates it only for native Laravel units)", false)
 		secrets = append(secrets, "APP_KEY")
 	}
 	for _, e := range u.envFile {
@@ -323,7 +323,7 @@ func buildEnv(u *detectedUnit, db, redis *detectedUnit, d *detection) {
 		switch {
 		case !envKeyRe.MatchString(k) || skippedKeys[up]:
 		case laravel && up == "LOG_CHANNEL" && u.Type == "app" && u.Runtime != "docker":
-			// Falak's Laravel default (daily files) is what its log tailing reads.
+			// Forest's Laravel default (daily files) is what its log tailing reads.
 		case dbRefKeys[up] != "" && usesDB:
 			set(k, ref(db.Key, dbRefKeys[up]), "", false)
 			wiredDB = true
@@ -352,7 +352,7 @@ func buildEnv(u *detectedUnit, db, redis *detectedUnit, d *detection) {
 			case ownKey && name == "APP_KEY":
 				appKey()
 			case laravel && name == "APP_KEY":
-				d.Notes = append(d.Notes, fmt.Sprintf("%s: APP_KEY left out: Falak generates it for a new Laravel site, and env keys the file doesn't set keep their value", u.Key))
+				d.Notes = append(d.Notes, fmt.Sprintf("%s: APP_KEY left out: Forest generates it for a new Laravel site, and env keys the file doesn't set keep their value", u.Key))
 			default:
 				optional = append(optional, k)
 			}
@@ -462,7 +462,7 @@ func buildEnv(u *detectedUnit, db, redis *detectedUnit, d *detection) {
 		d.Notes = append(d.Notes, fmt.Sprintf("%s: the example values of %s look like credentials: they became secret references", u.Key, strings.Join(valueSecrets, ", ")))
 	}
 	if len(secrets) > 0 {
-		d.Notes = append(d.Notes, fmt.Sprintf("%s: create these secrets before applying with `falak secret set NAME` (falak validate checks them when logged in): %s", u.Key, strings.Join(secrets, ", ")))
+		d.Notes = append(d.Notes, fmt.Sprintf("%s: create these secrets before applying with `forest secret set NAME` (forest validate checks them when logged in): %s", u.Key, strings.Join(secrets, ", ")))
 	}
 	if len(expanded) > 0 {
 		d.Notes = append(d.Notes, fmt.Sprintf("%s: expanded ${VAR} in %s", u.Key, strings.Join(expanded, ", ")))

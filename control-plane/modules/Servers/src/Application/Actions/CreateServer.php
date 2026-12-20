@@ -1,36 +1,36 @@
 <?php
 
-namespace Falak\Servers\Application\Actions;
+namespace Forest\Servers\Application\Actions;
 
-use Falak\ControlPlane\Contracts\Exceptions\HostRequestRefused;
-use Falak\ControlPlane\Contracts\HostChannel;
-use Falak\Fleet\Contracts\Enrollment;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Providers\Contracts\ProviderGateway;
-use Falak\Providers\Contracts\ProviderType;
-use Falak\Servers\Application\Jobs\CreateProviderMachine;
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Servers\Domain\Enums\PhpVersionStatus;
-use Falak\Servers\Domain\Models\PhpVersion;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Domain\Models\SshKey;
-use Falak\Servers\Domain\Stack\Stack;
-use Falak\Servers\Events\ServerCreated;
+use Forest\ControlPlane\Contracts\Exceptions\HostRequestRefused;
+use Forest\ControlPlane\Contracts\HostChannel;
+use Forest\Fleet\Contracts\Enrollment;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Providers\Contracts\ProviderGateway;
+use Forest\Providers\Contracts\ProviderType;
+use Forest\Servers\Application\Jobs\CreateProviderMachine;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Servers\Domain\Enums\PhpVersionStatus;
+use Forest\Servers\Domain\Models\PhpVersion;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Domain\Models\SshKey;
+use Forest\Servers\Domain\Stack\Stack;
+use Forest\Servers\Events\ServerCreated;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Registers a server. Provider servers are created asynchronously at the provider with a cloud-init
  * that runs the agent installer; custom servers show the install command to run by hand. The control plane's own
- * machine ("This machine", control_plane_host) is custom too, but its install URL goes to the host channel: falak-ctl
+ * machine ("This machine", control_plane_host) is custom too, but its install URL goes to the host channel: forest-ctl
  * runs the installer on the host.
  */
 final class CreateServer
 {
-    public const RUN_UP = 'Run sudo falak-ctl up once on the control-plane machine to enable the host channel.';
+    public const RUN_UP = 'Run sudo forest-ctl up once on the control-plane machine to enable the host channel.';
 
-    public const RUN_ALLOW = 'Run sudo falak-ctl local-server allow on the control-plane machine (it lets the panel act as root there, as on every server it manages).';
+    public const RUN_ALLOW = 'Run sudo forest-ctl local-server allow on the control-plane machine (it lets the panel act as root there, as on every server it manages).';
 
     public function __construct(
         private readonly ProviderGateway $providers,
@@ -109,7 +109,7 @@ final class CreateServer
                 ]);
             }
 
-            $server->sshKeys()->attach(array_fill_keys($sshKeyIds, ['unix_user' => (string) config('servers.unix_user', 'falak')]));
+            $server->sshKeys()->attach(array_fill_keys($sshKeyIds, ['unix_user' => (string) config('servers.unix_user', 'forest')]));
 
             $install = $this->enrollment->issueInstallToken($organizationId, $server->id, $provider->hasApi() ? 60 * 24 : 60 * 24 * 7);
             $server->forceFill(['install_command' => $install->command])->save();
@@ -145,7 +145,7 @@ final class CreateServer
     }
 
     /**
-     * "This machine": once per install, through the host channel (falak-ctl ≥ v0.23), with nothing else running there.
+     * "This machine": once per install, through the host channel (forest-ctl ≥ v0.23), with nothing else running there.
      */
     private function ensureControlPlaneHostAllowed(ProviderType $provider): void
     {

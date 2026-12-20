@@ -1,16 +1,16 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\SourceControl\Application\Actions\CreateConnection;
-use Falak\SourceControl\Contracts\ProviderType;
-use Falak\SourceControl\Contracts\SourceControlGateway;
-use Falak\SourceControl\Domain\Models\Push;
-use Falak\SourceControl\Domain\Models\Webhook;
-use Falak\SourceControl\Events\PullRequestClosed;
-use Falak\SourceControl\Events\PullRequestCommented;
-use Falak\SourceControl\Events\PullRequestOpened;
-use Falak\SourceControl\Events\PullRequestUpdated;
-use Falak\SourceControl\Events\PushReceived;
+use Forest\Identity\Contracts\Role;
+use Forest\SourceControl\Application\Actions\CreateConnection;
+use Forest\SourceControl\Contracts\ProviderType;
+use Forest\SourceControl\Contracts\SourceControlGateway;
+use Forest\SourceControl\Domain\Models\Push;
+use Forest\SourceControl\Domain\Models\Webhook;
+use Forest\SourceControl\Events\PullRequestClosed;
+use Forest\SourceControl\Events\PullRequestCommented;
+use Forest\SourceControl\Events\PullRequestOpened;
+use Forest\SourceControl\Events\PullRequestUpdated;
+use Forest\SourceControl\Events\PushReceived;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -100,7 +100,7 @@ describe('GitHub repository webhooks', function () {
             'action' => 'created',
             'repository' => ['full_name' => 'acme/shop'],
             'issue' => ['number' => 7, ...$issue],
-            'comment' => ['id' => 99, 'body' => '/falak preview', 'user' => ['login' => 'grace', 'id' => 1001], 'created_at' => '2026-10-10T10:00:00Z'],
+            'comment' => ['id' => 99, 'body' => '/forest preview', 'user' => ['login' => 'grace', 'id' => 1001], 'created_at' => '2026-10-10T10:00:00Z'],
         ];
 
         $post($comment(['pull_request' => ['url' => 'x']]), 'issue_comment')->assertJson(['pull_request_events' => 1]);
@@ -108,7 +108,7 @@ describe('GitHub repository webhooks', function () {
 
         Event::assertDispatchedTimes(PullRequestCommented::class, 1);
         Event::assertDispatched(PullRequestCommented::class, fn (PullRequestCommented $e) => $e->number === 7 && $e->author === 'grace'
-            && $e->body === '/falak preview' && $e->commentId === '99' && $e->repository === 'acme/shop'
+            && $e->body === '/forest preview' && $e->commentId === '99' && $e->repository === 'acme/shop'
             && $e->authorId === '1001' && $e->createdAt?->format('c') === '2026-10-10T10:00:00+00:00');
     });
 
@@ -167,7 +167,7 @@ describe('GitLab', function () {
             'object_kind' => 'note',
             'user' => ['username' => 'grace'],
             'project' => ['path_with_namespace' => 'acme/shop'],
-            'object_attributes' => ['id' => 12, 'note' => '/falak preview', 'noteable_type' => 'MergeRequest', 'action' => 'create', 'created_at' => '2026-10-10 10:00:00 UTC'],
+            'object_attributes' => ['id' => 12, 'note' => '/forest preview', 'noteable_type' => 'MergeRequest', 'action' => 'create', 'created_at' => '2026-10-10 10:00:00 UTC'],
             'merge_request' => ['iid' => 3],
         ], 'Note Hook')->assertJson(['pull_request_events' => 1]);
 
@@ -176,7 +176,7 @@ describe('GitLab', function () {
             'object_kind' => 'note',
             'user' => ['username' => 'grace', 'id' => 42],
             'project' => ['path_with_namespace' => 'acme/shop'],
-            'object_attributes' => ['id' => 13, 'note' => '/falak preview', 'noteable_type' => 'MergeRequest', 'action' => 'update'],
+            'object_attributes' => ['id' => 13, 'note' => '/forest preview', 'noteable_type' => 'MergeRequest', 'action' => 'update'],
             'merge_request' => ['iid' => 3],
         ], 'Note Hook')->assertJson(['pull_request_events' => 0]);
 
@@ -223,7 +223,7 @@ describe('Bitbucket', function () {
     });
 
     it('announces pull request comments', function () use ($pr, $post) {
-        $post([...$pr(), 'comment' => ['id' => 44, 'content' => ['raw' => '/falak preview'], 'user' => ['nickname' => 'grace', 'account_id' => '557058:abc'], 'created_on' => '2026-10-10T10:00:00+00:00']], 'pullrequest:comment_created')
+        $post([...$pr(), 'comment' => ['id' => 44, 'content' => ['raw' => '/forest preview'], 'user' => ['nickname' => 'grace', 'account_id' => '557058:abc'], 'created_on' => '2026-10-10T10:00:00+00:00']], 'pullrequest:comment_created')
             ->assertJson(['pull_request_events' => 1]);
 
         Event::assertDispatched(PullRequestCommented::class, fn (PullRequestCommented $e) => $e->number === 5 && $e->author === 'grace' && $e->commentId === '44'
@@ -237,7 +237,7 @@ describe('GitHub App', function () {
         $this->connection = sc_app_connection($this->organization->id, $this->githubApp);
     });
 
-    it('announces pull requests of repositories Falak knows, verified with the app secret', function () {
+    it('announces pull requests of repositories Forest knows, verified with the app secret', function () {
         Webhook::query()->create(['organization_id' => $this->organization->id, 'connection_id' => $this->connection->id, 'repository' => 'acme/shop', 'secret' => 'unused', 'installed' => true]);
         $payload = fn (string $repository) => sc_github_pr('opened', ['repository' => ['full_name' => $repository], 'installation' => ['id' => 555]]);
 
@@ -266,12 +266,12 @@ describe('gateway', function () {
             // Deleted on GitHub: posted again.
             ->and($gateway->commentOnPullRequest($connection->id, 'acme/shop', 7, 'Preview again', '2002'))->toBe('1001');
 
-        $gateway->setCommitStatus($connection->id, 'acme/shop', str_repeat('c', 40), 'success', 'falak/preview', 'Preview is live', 'https://pr-7-web.prv.example.com');
+        $gateway->setCommitStatus($connection->id, 'acme/shop', str_repeat('c', 40), 'success', 'forest/preview', 'Preview is live', 'https://pr-7-web.prv.example.com');
 
         Http::assertSent(fn (Request $r) => $r->method() === 'POST' && str_ends_with($r->url(), '/repos/acme/shop/issues/7/comments') && $r['body'] === 'Preview ready');
         Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && str_ends_with($r->url(), '/issues/comments/1001') && $r['body'] === 'Preview updated');
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/repos/acme/shop/statuses/'.str_repeat('c', 40)) && $r['state'] === 'success'
-            && $r['context'] === 'falak/preview' && $r['target_url'] === 'https://pr-7-web.prv.example.com');
+            && $r['context'] === 'forest/preview' && $r['target_url'] === 'https://pr-7-web.prv.example.com');
     });
 
     it('uses merge request notes and pipeline statuses on GitLab', function () {
@@ -281,11 +281,11 @@ describe('gateway', function () {
 
         $gateway->commentOnPullRequest($connection->id, 'acme/shop', 3, 'Hi');
         $gateway->commentOnPullRequest($connection->id, 'acme/shop', 3, 'Hi again', '5');
-        $gateway->setCommitStatus($connection->id, 'acme/shop', 'abc', 'failure', 'falak/preview', 'Failed');
+        $gateway->setCommitStatus($connection->id, 'acme/shop', 'abc', 'failure', 'forest/preview', 'Failed');
 
         Http::assertSent(fn (Request $r) => $r->method() === 'POST' && str_contains($r->url(), '/projects/acme%2Fshop/merge_requests/3/notes'));
         Http::assertSent(fn (Request $r) => $r->method() === 'PUT' && str_ends_with($r->url(), '/merge_requests/3/notes/5'));
-        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/statuses/abc') && $r['state'] === 'failed' && $r['name'] === 'falak/preview');
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/statuses/abc') && $r['state'] === 'failed' && $r['name'] === 'forest/preview');
     });
 
     it('uses pull request comments and build statuses on Bitbucket', function () {
@@ -294,10 +294,10 @@ describe('gateway', function () {
         $gateway = app(SourceControlGateway::class);
 
         $gateway->commentOnPullRequest($connection->id, 'acme/shop', 5, 'Hi');
-        $gateway->setCommitStatus($connection->id, 'acme/shop', 'abcdef123456', 'pending', 'falak/preview', 'Deploying');
+        $gateway->setCommitStatus($connection->id, 'acme/shop', 'abcdef123456', 'pending', 'forest/preview', 'Deploying');
 
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/repositories/acme/shop/pullrequests/5/comments') && $r['content']['raw'] === 'Hi');
-        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/commit/abcdef123456/statuses/build') && $r['state'] === 'INPROGRESS' && $r['key'] === 'falak-preview' && $r['url'] !== '');
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/commit/abcdef123456/statuses/build') && $r['state'] === 'INPROGRESS' && $r['key'] === 'forest-preview' && $r['url'] !== '');
     });
 
     it('keeps a pinned webhook when push-to-deploy no longer needs it', function () {

@@ -22,11 +22,11 @@ import (
 
 	"filippo.io/age"
 
-	"github.com/OthmanHaba/falak/agent/internal/backupcrypt"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
-	"github.com/OthmanHaba/falak/agent/internal/transport"
+	"github.com/VersoBit/forest/agent/internal/backupcrypt"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/transport"
 )
 
 // objectStore is a fake S3 bucket behind presigned URLs (PUT and GET /o/<key>).
@@ -188,7 +188,7 @@ func newPITRHarness(t *testing.T, engine string) *pitrHarness {
 	}
 	ship := h.db.NewShipper(cp)
 	ship.BatchFiles = 2
-	spool := h.path(filepath.Join("/var/lib/falak/volumes", volID, "spool", spoolKind(engine)))
+	spool := h.path(filepath.Join("/var/lib/forest/volumes", volID, "spool", spoolKind(engine)))
 	os.MkdirAll(spool, 0o700)
 	return &pitrHarness{harness: h, store: store, cp: cp, ship: ship, spool: spool}
 }
@@ -213,13 +213,13 @@ func (p *pitrHarness) left() []string {
 
 func TestShipperShipsInBatchesAndDeletesOnlyAcknowledgedFiles(t *testing.T) {
 	p := newPITRHarness(t, "postgres")
-	p.spoolFiles(t, "000000010000000000000001", "000000010000000000000002", "000000010000000000000003", ".tmp-falak-db", "000000010000000000000004", "000000010000000000000005")
+	p.spoolFiles(t, "000000010000000000000001", "000000010000000000000002", "000000010000000000000003", ".tmp-forest-db", "000000010000000000000004", "000000010000000000000005")
 	p.ship.RunOnce(context.Background())
 	if fmt.Sprint(p.cp.asked) != "[2 2 1]" {
 		t.Fatalf("batches %v", p.cp.asked)
 	}
-	// falak-db's dot-files are never shipped nor deleted.
-	if got := p.left(); fmt.Sprint(got) != "[.tmp-falak-db]" {
+	// forest-db's dot-files are never shipped nor deleted.
+	if got := p.left(); fmt.Sprint(got) != "[.tmp-forest-db]" {
 		t.Fatalf("left in the spool: %v", got)
 	}
 	if len(p.cp.shipped) != 5 {
@@ -362,7 +362,7 @@ func TestShipperRotatesBinlogsAndReportsGapsOnce(t *testing.T) {
 	p.dock.containers[Container(instID)] = runningContainer()
 	gaps := `{"current":"binlog.000003","spooled":[],"gaps":[{"kind":"reset","from":"binlog.000009","to":"binlog.000003","detail":"reset"}]}`
 	rotations := 0
-	p.run.OnFunc("docker exec falak-db-"+instID+" falak-db binlog-rotate", func(c runnertest.Call) (runner.Result, error) {
+	p.run.OnFunc("docker exec forest-db-"+instID+" forest-db binlog-rotate", func(c runnertest.Call) (runner.Result, error) {
 		rotations++
 		if strings.Contains(c.Line, "--restart") {
 			return runner.Result{Stdout: []byte(`{"current":"binlog.000004","spooled":[{"name":"binlog.000003"}],"gaps":[]}`)}, nil
@@ -384,8 +384,8 @@ func TestShipperRotatesBinlogsAndReportsGapsOnce(t *testing.T) {
 	}
 
 	// The next base backup restarts spooling.
-	p.run.On("docker exec falak-db-"+instID+" falak-db backup physical", runner.Result{Stdout: []byte("xbstream"),
-		Stderr: []byte(`falak-db-result: {"kind":"physical","started_at":"2026-10-09T12:00:00Z","finished_at":"2026-10-09T12:00:05Z"}` + "\n")})
+	p.run.On("docker exec forest-db-"+instID+" forest-db backup physical", runner.Result{Stdout: []byte("xbstream"),
+		Stderr: []byte(`forest-db-result: {"kind":"physical","started_at":"2026-10-09T12:00:00Z","finished_at":"2026-10-09T12:00:05Z"}` + "\n")})
 	res, err := p.db.PITRBase(ctx, PITRBasePayload{Instance: instID, Engine: "mysql", VolumeID: volID, Encryption: testEnc,
 		Destination: Location{Kind: "presigned_url", URL: p.store.url("base")}}, stream())
 	if err != nil {
@@ -395,7 +395,7 @@ func TestShipperRotatesBinlogsAndReportsGapsOnce(t *testing.T) {
 	if r.StartBinlog != "binlog.000004" || r.StartedAt != "2026-10-09T12:00:00Z" || r.SizeBytes == 0 || opened(t, p.store.get("base")) != "xbstream" {
 		t.Fatalf("base %+v", r)
 	}
-	if !p.run.Ran("docker exec falak-db-" + instID + " falak-db binlog-rotate --restart") {
+	if !p.run.Ran("docker exec forest-db-" + instID + " forest-db binlog-rotate --restart") {
 		t.Fatalf("no restart after the base: %v", p.run.Lines())
 	}
 	if st := p.db.loadPITRState(instID); st.RestartAfterBase || len(st.Reported) != 0 {
@@ -406,7 +406,7 @@ func TestShipperRotatesBinlogsAndReportsGapsOnce(t *testing.T) {
 // Binlogs spooled together (one closed by xtrabackup, the next by the rotation) end when the server last wrote them.
 func TestShipperDatesBinlogsByTheirOriginal(t *testing.T) {
 	p := newPITRHarness(t, "mysql")
-	data := p.path(filepath.Join("/var/lib/falak/volumes", volID, "data"))
+	data := p.path(filepath.Join("/var/lib/forest/volumes", volID, "data"))
 	os.MkdirAll(data, 0o700)
 	p.spoolFiles(t, "binlog.000004", "binlog.000005")
 	closed := time.Now().Add(-time.Hour).Truncate(time.Second).UTC()
@@ -488,10 +488,10 @@ func TestPITRBaseTurnsShippingOnFirst(t *testing.T) {
 	p := newPITRHarness(t, "postgres")
 	p.db.writePITR(spec()) // off
 	p.spoolFiles(t, "000000010000000000000003")
-	p.run.OnFunc("docker exec falak-db-"+instID+" falak-db backup physical", func(runnertest.Call) (runner.Result, error) {
+	p.run.OnFunc("docker exec forest-db-"+instID+" forest-db backup physical", func(runnertest.Call) (runner.Result, error) {
 		// While the base runs, the shipper's pass must not empty the spool.
 		p.ship.RunOnce(context.Background())
-		return runner.Result{Stdout: []byte("tar"), Stderr: []byte(`falak-db-result: {"kind":"physical","started_at":"2026-10-09T12:00:00Z","finished_at":"2026-10-09T12:00:05Z","start_wal":"000000010000000000000003"}` + "\n")}, nil
+		return runner.Result{Stdout: []byte("tar"), Stderr: []byte(`forest-db-result: {"kind":"physical","started_at":"2026-10-09T12:00:00Z","finished_at":"2026-10-09T12:00:05Z","start_wal":"000000010000000000000003"}` + "\n")}, nil
 	})
 	if _, err := p.db.PITRBase(context.Background(), PITRBasePayload{Instance: instID, Engine: "postgres", VolumeID: volID, Encryption: testEnc,
 		Destination: Location{Kind: "presigned_url", URL: p.store.url("base")}}, stream()); err != nil {
@@ -509,10 +509,10 @@ func TestPITRBaseTurnsShippingOnFirst(t *testing.T) {
 func TestShipperSkipsTheRotationOfAnIdleBinlog(t *testing.T) {
 	p := newPITRHarness(t, "mysql")
 	p.dock.containers[Container(instID)] = runningContainer()
-	data := p.path(filepath.Join("/var/lib/falak/volumes", volID, "data"))
+	data := p.path(filepath.Join("/var/lib/forest/volumes", volID, "data"))
 	os.MkdirAll(data, 0o700)
 	os.WriteFile(filepath.Join(data, "binlog.000004"), []byte("header"), 0o600)
-	p.run.On("docker exec falak-db-"+instID+" falak-db binlog-rotate", runner.Result{Stdout: []byte(`{"current":"binlog.000004","spooled":[],"gaps":[]}`)})
+	p.run.On("docker exec forest-db-"+instID+" forest-db binlog-rotate", runner.Result{Stdout: []byte(`{"current":"binlog.000004","spooled":[],"gaps":[]}`)})
 	ctx := context.Background()
 	p.ship.RunOnce(ctx)
 	p.ship.st(instID).lastRotate = time.Time{}
@@ -528,7 +528,7 @@ func TestShipperSkipsTheRotationOfAnIdleBinlog(t *testing.T) {
 	}
 }
 
-// Without PITR nobody ships the spool: postgres archives into it anyway, so it is emptied (falak-db's files stay).
+// Without PITR nobody ships the spool: postgres archives into it anyway, so it is emptied (forest-db's files stay).
 func TestShipperEmptiesTheSpoolOfInstancesWithoutPITR(t *testing.T) {
 	p := newPITRHarness(t, "postgres")
 	s := spec()
@@ -585,7 +585,7 @@ func restorePayload(t *testing.T, store *objectStore, engine string) PITRRestore
 		segs[0].Name, segs[1].Name = "000000010000000000000004", "000000010000000000000005"
 	}
 	return PITRRestorePayload{Restore: "01hzyrestore00000000000001", Instance: s, Password: secret, Base: sealWith(t, store, "01hzybase0000000000000001", []byte("BASE-BACKUP")),
-		Segments: segs, TargetTime: "2026-10-09T12:30:00.5Z", Databases: []string{"shop"}, Inspection: UserSpec{Username: "falak_inspect", Password: "insp-Pa55"}}
+		Segments: segs, TargetTime: "2026-10-09T12:30:00.5Z", Databases: []string{"shop"}, Inspection: UserSpec{Username: "forest_inspect", Password: "insp-Pa55"}}
 }
 
 func TestPITRRestoreBuildsANewReadOnlyInstance(t *testing.T) {
@@ -596,14 +596,14 @@ func TestPITRRestoreBuildsANewReadOnlyInstance(t *testing.T) {
 			h.db.d.HTTP = store.srv.Client()
 			h.db.d.FreeBytes = func(string) (int64, error) { return 100 << 30, nil }
 			p := restorePayload(t, store, engine)
-			replay := h.path(filepath.Join("/var/lib/falak/volumes", p.Instance.VolumeID, "spool", "replay"))
+			replay := h.path(filepath.Join("/var/lib/forest/volumes", p.Instance.VolumeID, "spool", "replay"))
 			var base string
 			var staged []string
-			h.run.OnFunc("docker run --rm -i --name falak-db-"+instID2+"-pitr", func(c runnertest.Call) (runner.Result, error) {
+			h.run.OnFunc("docker run --rm -i --name forest-db-"+instID2+"-pitr", func(c runnertest.Call) (runner.Result, error) {
 				base = c.Stdin
 				return runner.Result{}, nil
 			})
-			h.run.OnFunc("docker run --rm --name falak-db-"+instID2+"-pitr", func(c runnertest.Call) (runner.Result, error) {
+			h.run.OnFunc("docker run --rm --name forest-db-"+instID2+"-pitr", func(c runnertest.Call) (runner.Result, error) {
 				entries, _ := os.ReadDir(replay)
 				for _, e := range entries {
 					b, _ := os.ReadFile(filepath.Join(replay, e.Name()))
@@ -611,7 +611,7 @@ func TestPITRRestoreBuildsANewReadOnlyInstance(t *testing.T) {
 				}
 				return runner.Result{Stdout: []byte(`{"mode":"on-start"}`)}, nil
 			})
-			h.run.OnFunc("docker exec falak-db-"+instID2+" falak-db recover", func(c runnertest.Call) (runner.Result, error) {
+			h.run.OnFunc("docker exec forest-db-"+instID2+" forest-db recover", func(c runnertest.Call) (runner.Result, error) {
 				entries, _ := os.ReadDir(replay)
 				for _, e := range entries {
 					b, _ := os.ReadFile(filepath.Join(replay, e.Name()))
@@ -619,7 +619,7 @@ func TestPITRRestoreBuildsANewReadOnlyInstance(t *testing.T) {
 				}
 				return runner.Result{Stdout: []byte(`{"mode":"replayed"}`)}, nil
 			})
-			h.run.On("docker exec falak-db-"+instID2+" falak-db table-counts --database shop", runner.Result{Stdout: []byte(`{"tables":{"shop.orders":42}}`)})
+			h.run.On("docker exec forest-db-"+instID2+" forest-db table-counts --database shop", runner.Result{Stdout: []byte(`{"tables":{"shop.orders":42}}`)})
 			res, err := h.db.PITRRestore(context.Background(), p, stream())
 			if err != nil {
 				t.Fatal(err)
@@ -636,15 +636,15 @@ func TestPITRRestoreBuildsANewReadOnlyInstance(t *testing.T) {
 				t.Fatalf("staged %v", staged)
 			}
 			lines := strings.Join(h.run.Lines(), "\n")
-			order := []string{"restore physical --in -", "recover --wal-dir /var/lib/falak/db/spool/replay --target-time 2026-10-09T12:30:00.5Z", "readonly on", "user apply", "table-counts"}
+			order := []string{"restore physical --in -", "recover --wal-dir /var/lib/forest/db/spool/replay --target-time 2026-10-09T12:30:00.5Z", "readonly on", "user apply", "table-counts"}
 			if engine != "postgres" {
 				// The binlogs replay into a writable server; the inspection account, then read-only.
-				order = []string{"restore physical --in -", "recover --binlog-dir /var/lib/falak/db/spool/replay --target-time 2026-10-09T12:30:00.5Z", "user apply", "readonly on", "table-counts"}
-				if !h.dock.called("restart falak-db-" + instID2) {
+				order = []string{"restore physical --in -", "recover --binlog-dir /var/lib/forest/db/spool/replay --target-time 2026-10-09T12:30:00.5Z", "user apply", "readonly on", "table-counts"}
+				if !h.dock.called("restart forest-db-" + instID2) {
 					t.Fatalf("not restarted read-only: %v", h.dock.calls)
 				}
 			}
-			settings, _ := os.ReadFile(h.path("/etc/falak/db/" + instID2 + "/conf/settings.json"))
+			settings, _ := os.ReadFile(h.path("/etc/forest/db/" + instID2 + "/conf/settings.json"))
 			if !strings.Contains(string(settings), `"read_only":true`) {
 				t.Fatalf("the copy is not read-only in its config: %s", settings)
 			}
@@ -656,7 +656,7 @@ func TestPITRRestoreBuildsANewReadOnlyInstance(t *testing.T) {
 				}
 				last = i
 			}
-			if !h.dock.called("create falak-db-"+instID2) || strings.Contains(lines, secret) || strings.Contains(lines, "insp-Pa55") {
+			if !h.dock.called("create forest-db-"+instID2) || strings.Contains(lines, secret) || strings.Contains(lines, "insp-Pa55") {
 				t.Fatalf("calls %v", h.dock.calls)
 			}
 			// Restore files are gone; the new instance does not ship (PITR is off until decided).
@@ -705,7 +705,7 @@ func TestPITRRestoreToTheEndOfTheLog(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Join(h.run.Lines(), "\n")
-	if !res.(PITRRestoreResult).RecoveredToEnd || !strings.Contains(lines, "recover --wal-dir /var/lib/falak/db/spool/replay\n") {
+	if !res.(PITRRestoreResult).RecoveredToEnd || !strings.Contains(lines, "recover --wal-dir /var/lib/forest/db/spool/replay\n") {
 		t.Fatalf("no fallback to the end of the WAL: %+v\n%s", res, lines)
 	}
 }
@@ -758,7 +758,7 @@ func TestPITRPromoteMakesTheCopyWritableAndStopsTheReplacedOne(t *testing.T) {
 	copyC := runningContainer()
 	copyC.ID, copyC.Name = "c-copy", "/"+Container(instID2)
 	h.dock.containers[Container(instID2)] = copyC
-	conf := h.path("/etc/falak/db/" + instID2 + "/conf")
+	conf := h.path("/etc/forest/db/" + instID2 + "/conf")
 	os.MkdirAll(conf, 0o755)
 	os.WriteFile(filepath.Join(conf, "settings.json"), []byte(`{"max_connections":50,"read_only":true,"event_scheduler":false}`), 0o644)
 	s := spec()
@@ -767,11 +767,11 @@ func TestPITRPromoteMakesTheCopyWritableAndStopsTheReplacedOne(t *testing.T) {
 	if _, _, err := h.db.ensureSecretsDir(instID2); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.db.PITRPromote(context.Background(), PITRPromotePayload{Instance: instID2, Engine: "mysql", Stop: instID, InspectionUser: "falak_inspect"}, stream()); err != nil {
+	if _, err := h.db.PITRPromote(context.Background(), PITRPromotePayload{Instance: instID2, Engine: "mysql", Stop: instID, InspectionUser: "forest_inspect"}, stream()); err != nil {
 		t.Fatal(err)
 	}
-	if !h.run.Ran("docker exec falak-db-"+instID2+" falak-db readonly off") || !h.dock.called("stop falak-db-"+instID) || !h.dock.called("restart falak-db-"+instID2) ||
-		!h.run.Ran("docker exec falak-db-"+instID2+" falak-db user apply") {
+	if !h.run.Ran("docker exec forest-db-"+instID2+" forest-db readonly off") || !h.dock.called("stop forest-db-"+instID) || !h.dock.called("restart forest-db-"+instID2) ||
+		!h.run.Ran("docker exec forest-db-"+instID2+" forest-db user apply") {
 		t.Fatalf("lines %v calls %v", h.run.Lines(), h.dock.calls)
 	}
 	if b, _ := os.ReadFile(filepath.Join(conf, "settings.json")); string(b) != `{"max_connections":50}` {

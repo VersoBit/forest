@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Limits\Contracts\Data;
+namespace Forest\Limits\Contracts\Data;
 
 /**
  * One service in a server's capacity view, with the limits enforced on it (memory in MB; null = unlimited).

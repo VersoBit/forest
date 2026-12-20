@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Edge\Application\Jobs;
+namespace Forest\Edge\Application\Jobs;
 
-use Falak\Edge\Application\CloudflareDns;
-use Falak\Edge\Domain\Models\Domain;
+use Forest\Edge\Application\CloudflareDns;
+use Forest\Edge\Domain\Models\Domain;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;

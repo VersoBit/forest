@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Projects\Application\Canvas;
+namespace Forest\Projects\Application\Canvas;
 
-use Falak\Projects\Domain\Models\Service;
-use Falak\Sites\Contracts\Data\ComposeServiceState;
-use Falak\Sites\Contracts\Data\ComposeSummary;
-use Falak\Sites\Contracts\Data\SiteData;
+use Forest\Projects\Domain\Models\Service;
+use Forest\Sites\Contracts\Data\ComposeServiceState;
+use Forest\Sites\Contracts\Data\ComposeSummary;
+use Forest\Sites\Contracts\Data\SiteData;
 
 /**
  * A compose site drawn as a group of its compose services (UI_DESIGN §4.3): one card per compose service with its own

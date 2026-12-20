@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Edge\Application\Actions;
+namespace Forest\Edge\Application\Actions;
 
-use Falak\Edge\Domain\Models\DnsCredential;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Edge\Domain\Models\DnsCredential;
+use Forest\Identity\Contracts\AuditLog;
 use SensitiveParameter;
 
 final class CreateDnsCredential

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Identity\Application\Actions;
+namespace Forest\Identity\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Domain\Models\PersonalAccessToken;
-use Falak\Identity\Domain\Models\User;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Domain\Models\PersonalAccessToken;
+use Forest\Identity\Domain\Models\User;
 
 final class RevokeApiToken
 {

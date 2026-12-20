@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Projects\Domain\Models;
+namespace Forest\Projects\Domain\Models;
 
-use Falak\Projects\Contracts\Data\ServiceData;
-use Falak\Projects\Contracts\ServiceKind;
+use Forest\Projects\Contracts\Data\ServiceData;
+use Forest\Projects\Contracts\ServiceKind;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

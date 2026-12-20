@@ -1,8 +1,8 @@
 // Package sandbox implements the sandbox.* commands (docs/plans/SANDBOXES.md): disposable machines for untrusted
-// code under gVisor. The agent drives runsc itself (--root=/run/falak-sbx), not through Docker: Docker only pulls an
+// code under gVisor. The agent drives runsc itself (--root=/run/forest-sbx), not through Docker: Docker only pulls an
 // image and exports it once into a shared base rootfs per image digest. Per sandbox the agent owns a state directory
-// (/var/lib/falak/sandboxes/<id>: the OCI bundle, resolv.conf, hosts, runsc's log and sandbox.json, the desired state
-// it recovers from), a network namespace with a veth on br-sbx, and the sandbox's address in the FALAK-SBX chain.
+// (/var/lib/forest/sandboxes/<id>: the OCI bundle, resolv.conf, hosts, runsc's log and sandbox.json, the desired state
+// it recovers from), a network namespace with a veth on br-sbx, and the sandbox's address in the FOREST-SBX chain.
 // Files are read and written through `runsc exec` inside the sandbox, never through host paths.
 package sandbox
 
@@ -26,11 +26,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/system"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/system"
 )
 
 // Docker is the subset of the Engine API sandboxes use (*docker.Client; tests fake it).
@@ -57,7 +57,7 @@ type Deps struct {
 	Requests Requester // nil: reaps aren't reported
 	DB       Dumper    // nil: no sandbox.db.import
 	Logger   *slog.Logger
-	// Root holds the state directories and base images (/var/lib/falak/sandboxes); RunscRoot is runsc's --root;
+	// Root holds the state directories and base images (/var/lib/forest/sandboxes); RunscRoot is runsc's --root;
 	// CgroupRoot is the cgroup v2 mount (memory and CPU in inventory, OOM kills).
 	Root, RunscRoot, CgroupRoot string
 	// GPGKeyURL and RepoURL are gVisor's apt repository.
@@ -100,10 +100,10 @@ func New(d Deps) *Service {
 		d.HTTP = &http.Client{Timeout: 5 * time.Minute}
 	}
 	if d.Root == "" {
-		d.Root = "/var/lib/falak/sandboxes"
+		d.Root = "/var/lib/forest/sandboxes"
 	}
 	if d.RunscRoot == "" {
-		d.RunscRoot = "/run/falak-sbx"
+		d.RunscRoot = "/run/forest-sbx"
 	}
 	if d.CgroupRoot == "" {
 		d.CgroupRoot = "/sys/fs/cgroup"
@@ -233,7 +233,7 @@ func checkID(id string) error {
 	return nil
 }
 
-func cid(id string) string { return "falak-sbx-" + id }
+func cid(id string) string { return "forest-sbx-" + id }
 
 // state is sandbox.json: what the agent needs to run, report and remove a sandbox after a restart. Never env values
 // or tokens (those are only in the bundle's config.json, which runsc needs).
@@ -322,7 +322,7 @@ type PrepareResult struct {
 	Platform     string `json:"platform"`
 }
 
-// Prepare installs runsc when it is missing and sets up br-sbx and the FALAK-SBX chain (idempotent).
+// Prepare installs runsc when it is missing and sets up br-sbx and the FOREST-SBX chain (idempotent).
 func (s *Service) Prepare(ctx context.Context, _ PreparePayload, st commands.Stream) (any, error) {
 	return s.prepare(ctx, st)
 }
@@ -394,7 +394,7 @@ func (s *Service) installRunsc(ctx context.Context, st commands.Stream) error {
 			return err
 		}
 	}
-	list := fmt.Sprintf("# Managed by Falak\ndeb [signed-by=%s] %s release main\n", gvisorKeyring, s.d.RepoURL)
+	list := fmt.Sprintf("# Managed by Forest\ndeb [signed-by=%s] %s release main\n", gvisorKeyring, s.d.RepoURL)
 	if _, err := s.d.FS.WriteFile(gvisorList, []byte(list), 0o644); err != nil {
 		return err
 	}
@@ -625,7 +625,7 @@ func (s *Service) create(ctx context.Context, p CreatePayload, st commands.Strea
 		return CreateResult{}, err
 	}
 	env := append([]string{"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}, img.Env...)
-	env = append(env, "HOME=/root", "HOSTNAME=falak-sbx")
+	env = append(env, "HOME=/root", "HOSTNAME=forest-sbx")
 	for _, k := range sortedKeys(p.Env) {
 		env = append(env, k+"="+p.Env[k])
 	}
@@ -641,9 +641,9 @@ func (s *Service) create(ctx context.Context, p CreatePayload, st commands.Strea
 	if err := s.start(ctx, p.ID, p.DiskMB, p.Network, "run"); err != nil {
 		return CreateResult{}, err
 	}
-	// Init writes falak-bg as it starts: the first exec must find it. An image without mkfifo has none (not an error).
+	// Init writes forest-bg as it starts: the first exec must find it. An image without mkfifo has none (not an error).
 	if o, err := s.execIn(ctx, p.ID, execReq{argv: []string{"sh", "-c", waitSpawner}, timeout: 10 * time.Second, max: 4096}); err != nil || o.code != 0 {
-		s.d.Logger.Debug("sandbox without falak-bg", "sandbox", p.ID, "err", err, "exit", o.code)
+		s.d.Logger.Debug("sandbox without forest-bg", "sandbox", p.ID, "err", err, "exit", o.code)
 	}
 	sb.StartedAt = s.d.Now().UTC().Format(time.RFC3339)
 	if err := s.writeState(sb); err != nil {
@@ -699,7 +699,7 @@ func sortedKeys(m map[string]string) []string {
 	return keys
 }
 
-func cgroupPath(id string) string { return "/falak-sbx/" + cid(id) }
+func cgroupPath(id string) string { return "/forest-sbx/" + cid(id) }
 
 // runArgs is `runsc run --detach` (or `restore --image-path=… --detach`: verb and extra) under sh, so runsc's stdio
 // goes to the sandbox's log (a detached runsc otherwise keeps the agent's pipes open).
@@ -782,8 +782,8 @@ func (s *Service) baseImage(ctx context.Context, ref string, diskBytes uint64, s
 		return image{}, fmt.Errorf("unexpected image id %q", cfg.ID)
 	}
 	for k := range cfg.Config.Labels {
-		if strings.HasPrefix(k, "falak.") {
-			return image{}, fmt.Errorf("image %s is a Falak image (label %s): not allowed in a sandbox", ref, k)
+		if strings.HasPrefix(k, "forest.") {
+			return image{}, fmt.Errorf("image %s is a Forest image (label %s): not allowed in a sandbox", ref, k)
 		}
 	}
 	img := image{ID: cfg.ID, Rootfs: filepath.Join(s.d.Root, "images", hex, "rootfs"), Env: cfg.Config.Env}
@@ -808,10 +808,10 @@ func (s *Service) baseImage(ctx context.Context, ref string, diskBytes uint64, s
 	if err := os.MkdirAll(tmp, 0o755); err != nil {
 		return image{}, err
 	}
-	name := "falak-sbx-export-" + hex[:12]
+	name := "forest-sbx-export-" + hex[:12]
 	_ = s.d.Docker.ContainerRemove(ctx, name)
-	id, err := s.d.Docker.ContainerCreate(ctx, name, docker.CreateBody{Image: ref, Entrypoint: []string{"/falak-export"},
-		Labels: map[string]string{"falak.sandbox.export": "1"}})
+	id, err := s.d.Docker.ContainerCreate(ctx, name, docker.CreateBody{Image: ref, Entrypoint: []string{"/forest-export"},
+		Labels: map[string]string{"forest.sandbox.export": "1"}})
 	if err != nil {
 		return image{}, fmt.Errorf("export %s: %w", ref, err)
 	}
@@ -947,9 +947,9 @@ func repoName(url string) string {
 	return u
 }
 
-// gitCredential answers git's credential requests from FALAK_GIT_TOKEN, an env variable of the clone's process only:
+// gitCredential answers git's credential requests from FOREST_GIT_TOKEN, an env variable of the clone's process only:
 // the token is never in the sandbox's env, its state or the repository's config.
-const gitCredential = `!f() { echo username=x-access-token; echo "password=$FALAK_GIT_TOKEN"; }; f`
+const gitCredential = `!f() { echo username=x-access-token; echo "password=$FOREST_GIT_TOKEN"; }; f`
 
 func cloneArgs(r Repo) ([]string, []string) {
 	dest := "/workspace/" + repoName(r.URL)
@@ -963,7 +963,7 @@ func cloneArgs(r Repo) ([]string, []string) {
 	argv = append(argv, "clone", "--", r.URL, dest)
 	env := []string{"GIT_TERMINAL_PROMPT=0"}
 	if r.Token != "" {
-		env = append(env, "FALAK_GIT_TOKEN="+r.Token)
+		env = append(env, "FOREST_GIT_TOKEN="+r.Token)
 	}
 	return argv, env
 }

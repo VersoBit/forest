@@ -67,7 +67,7 @@ func CheckQuery(sql string) (string, error) {
 	return strings.Join(strings.Fields(q), " "), nil
 }
 
-// Query is `falak-db query --database DB` with a check query on stdin (CheckQuery). It runs as `SELECT count(*) FROM
+// Query is `forest-db query --database DB` with a check query on stdin (CheckQuery). It runs as `SELECT count(*) FROM
 // (<query>)`, as a temporary role that can only read (postgres: pg_read_all_data, read-only transactions and a 60 s
 // statement_timeout set on the role; mysql/mariadb: SELECT on the database and a 60 s statement limit), in a read-only
 // transaction. The role is dropped afterwards. Prints {"database","rows"}.
@@ -86,7 +86,7 @@ func (h *Helper) Query(ctx context.Context, database string) error {
 	if err != nil {
 		return err
 	}
-	role := "falak_check_" + randomHex(6)
+	role := "forest_check_" + randomHex(6)
 	var out string
 	if h.Engine == Postgres {
 		out, err = h.pgCheck(ctx, database, role, q)
@@ -118,7 +118,7 @@ func (h *Helper) pgCheck(ctx context.Context, database, role, q string) (string,
 	}()
 	out, err := output(ctx, h.Run, Cmd{Name: "psql", Args: []string{
 		"-h", pgSocketDir, "-p", strconv.Itoa(pgPort), "-U", role, "-d", database, "-AtqX", "-v", "ON_ERROR_STOP=1", "-f", "-",
-	}, Stdin: strings.NewReader("BEGIN TRANSACTION READ ONLY;\nSELECT count(*) FROM (" + q + ") AS falak_check;\nROLLBACK;\n")})
+	}, Stdin: strings.NewReader("BEGIN TRANSACTION READ ONLY;\nSELECT count(*) FROM (" + q + ") AS forest_check;\nROLLBACK;\n")})
 	return strings.TrimSpace(out), err
 }
 
@@ -145,7 +145,7 @@ func (h *Helper) myCheck(ctx context.Context, database, role, q string) (string,
 	}
 	c := myCmd(creds, h.Engine.client("mysql"), append([]string{"-N", "-B", "--default-character-set=utf8mb4"}, safe...)...)
 	c.Stdin = strings.NewReader("USE " + myIdent(database) + ";\n" + timeout +
-		"START TRANSACTION READ ONLY;\nSELECT COUNT(*) FROM (" + q + ") AS falak_check;\nROLLBACK;\n")
+		"START TRANSACTION READ ONLY;\nSELECT COUNT(*) FROM (" + q + ") AS forest_check;\nROLLBACK;\n")
 	out, err := output(ctx, h.Run, c)
 	return strings.TrimSpace(out), err
 }

@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Alerting\Application;
+namespace Forest\Alerting\Application;
 
-use Falak\Alerting\Application\Jobs\DeliverAlert;
-use Falak\Alerting\Contracts\AlertTypes;
-use Falak\Alerting\Contracts\Data\AlertData;
-use Falak\Alerting\Domain\Enums\AlertOutcome;
-use Falak\Alerting\Domain\Enums\DeliveryStatus;
-use Falak\Alerting\Domain\Models\Alert;
-use Falak\Alerting\Domain\Models\Channel;
-use Falak\Alerting\Domain\Models\DedupState;
-use Falak\Alerting\Domain\Models\Delivery;
-use Falak\Alerting\Domain\Models\Rule;
+use Forest\Alerting\Application\Jobs\DeliverAlert;
+use Forest\Alerting\Contracts\AlertTypes;
+use Forest\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Domain\Enums\AlertOutcome;
+use Forest\Alerting\Domain\Enums\DeliveryStatus;
+use Forest\Alerting\Domain\Models\Alert;
+use Forest\Alerting\Domain\Models\Channel;
+use Forest\Alerting\Domain\Models\DedupState;
+use Forest\Alerting\Domain\Models\Delivery;
+use Forest\Alerting\Domain\Models\Rule;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;

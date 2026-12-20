@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Builds\Application\Console;
+namespace Forest\Builds\Application\Console;
 
-use Falak\Builds\Application\RegistryPruner;
+use Forest\Builds\Application\RegistryPruner;
 use Illuminate\Console\Command;
 
 final class RegistryPruneCommand extends Command
 {
-    protected $signature = 'falak:registry-prune {--dry-run : list what would be deleted, delete nothing}';
+    protected $signature = 'forest:registry-prune {--dry-run : list what would be deleted, delete nothing}';
 
     protected $description = 'Delete built-in registry images no build or release needs any more';
 
@@ -26,7 +26,7 @@ final class RegistryPruneCommand extends Command
             return $result['deleted'] === [] ? self::FAILURE : self::SUCCESS;
         }
 
-        $this->info(sprintf('%d image(s) %s, %d kept. Run `falak-ctl registry gc` to reclaim the space.', count($result['deleted']), $dryRun ? 'would be deleted' : 'deleted', $result['kept']));
+        $this->info(sprintf('%d image(s) %s, %d kept. Run `forest-ctl registry gc` to reclaim the space.', count($result['deleted']), $dryRun ? 'would be deleted' : 'deleted', $result['kept']));
 
         return self::SUCCESS;
     }

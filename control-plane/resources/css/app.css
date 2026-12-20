@@ -11,7 +11,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Falak design tokens (docs/UI_DESIGN.md §2). Raw values live ONLY here as CSS variables; components use the
+ * Forest design tokens (docs/UI_DESIGN.md §2). Raw values live ONLY here as CSS variables; components use the
  * Tailwind utilities generated from @theme below (bg-surface-1, text-fg-muted, border-border, bg-primary ...).
  *
  * Dark is the default (:root); `.light` on <html> switches to the light palette. The server renders the class from
@@ -21,34 +21,36 @@
 .dark {
     color-scheme: dark;
 
-    /* Aurora teal: cool blue-green-grey neutrals, teal accent. */
-    --bg: #0a0f12;
-    --bg-canvas: #0c1215;
-    --grid: #1c272d;
-    --surface-1: #10171b;
-    --surface-2: #162026;
-    --surface-3: #1d2a31;
-    --border: #22313a;
-    --border-strong: #304450;
-    --text: #eef4f5;
-    --text-muted: #9fb0b5;
+    /* Deep Forest: green-tinted neutrals with a bright evergreen accent. */
+    --bg: #090f0b;
+    --bg-canvas: #0b130e;
+    --grid: #1b2920;
+    --surface-1: #0f1812;
+    --surface-2: #152219;
+    --surface-3: #1c2d22;
+    --border: #213628;
+    --border-strong: #2e4a38;
+    --text: #eef5f0;
+    --text-muted: #9eb2a4;
     /* Tertiary text: AA (>= 4.5:1) on every surface up to --surface-3. */
-    --text-faint: #8597a0;
-    /* Text on the light accent / success fills of the dark theme: dark, for WCAG AA (10.3:1 on --accent). */
-    --text-on-accent: #0a0f12;
+    --text-faint: #84998b;
+    /* Text on the light accent / success fills of the dark theme: dark, for WCAG AA (11.1:1 on --accent). */
+    --text-on-accent: #090f0b;
     /* Text on --danger-fill (white 4.8:1; the brighter --danger stays for red text, dots and bars on dark surfaces). */
     --text-on-danger: #ffffff;
 
-    --accent: #4fd1c5;
-    --accent-hover: #76e0d6;
-    --accent-soft: #10302f;
+    --accent: #4ade80;
+    --accent-hover: #6ee79c;
+    --accent-soft: #102e1b;
     /* Accent-colored text on --accent-soft (tags, selected chips). */
-    --accent-on-soft: #76e0d6;
-    --selection: rgba(79, 209, 197, 0.28);
+    --accent-on-soft: #6ee79c;
+    --selection: rgba(74, 222, 128, 0.28);
 
-    /* Status: a true green (not the teal accent) and a blue info. */
-    --success: #5ccb5f;
-    --success-soft: rgba(92, 203, 95, 0.14);
+    /* Status: emerald success and a blue info. */
+    --success: #34d399;
+    --success-soft: rgba(52, 211, 153, 0.14);
+    /* Small success text/tags (maps to text-success via --text-color-success). */
+    --success-text: #34d399;
     --warning: #f59e0b;
     --warning-soft: rgba(245, 158, 11, 0.14);
     --danger: #ef4444;
@@ -57,65 +59,67 @@
     --danger-soft: rgba(239, 68, 68, 0.14);
     --info: #60a5fa;
     --info-soft: rgba(96, 165, 250, 0.14);
-    /* Decorative grey (#66767d) for soft neutral fills; not for text. */
-    --faint-soft: rgba(102, 118, 125, 0.18);
+    /* Decorative grey-green (#84998b) for soft neutral fills; not for text. */
+    --faint-soft: rgba(132, 153, 139, 0.18);
 
-    --overlay: rgba(3, 6, 8, 0.64);
+    --overlay: rgba(2, 7, 4, 0.64);
     --elevation-panel: 0 8px 32px rgba(0, 0, 0, 0.45);
     /* Floating panels over the canvas: a hairline ring plus a soft, wide shadow. */
     --elevation-float: 0 0 0 1px rgba(255, 255, 255, 0.02), 0 24px 64px -12px rgba(0, 0, 0, 0.6), 0 8px 24px -8px rgba(0, 0, 0, 0.5);
     /* Veil over a panel that recedes under a stacked one. */
-    --panel-dim: rgba(3, 6, 8, 0.45);
+    --panel-dim: rgba(2, 7, 4, 0.45);
     /* Canvas groups: a tinted, translucent frame. */
     --group-bg: rgba(255, 255, 255, 0.025);
     --group-border: rgba(255, 255, 255, 0.07);
 
-    /* Chart series (MetricChart), fixed order: the teal accent first, then hues far from it (no second teal). */
-    --chart-1: #4fd1c5;
+    /* Chart series (MetricChart), fixed order: the evergreen accent first, then hues far from it. */
+    --chart-1: #4ade80;
     --chart-2: #d95926;
     --chart-3: #8b5cf6;
     --chart-4: #3987e5;
     --chart-5: #d55181;
 
     /* ANSI palette for LogViewer. */
-    --ansi-black: #26343c;
+    --ansi-black: #1c2d22;
     --ansi-red: #f87171;
     --ansi-green: #4ade80;
     --ansi-yellow: #fbbf24;
     --ansi-blue: #60a5fa;
     --ansi-magenta: #c084fc;
     --ansi-cyan: #22d3ee;
-    --ansi-white: #dce6e8;
-    --ansi-bright-black: #8597a0;
+    --ansi-white: #dce9e0;
+    --ansi-bright-black: #84998b;
 }
 
 .light {
     color-scheme: light;
 
-    --bg: #f5f9fa;
-    --bg-canvas: #f0f6f7;
-    --grid: #d5e2e5;
+    --bg: #f4f9f5;
+    --bg-canvas: #eef5f0;
+    --grid: #d2e3d7;
     --surface-1: #ffffff;
-    --surface-2: #ecf3f4;
-    --surface-3: #e4eef0;
-    --border: #d5e2e5;
-    --border-strong: #bccdd2;
-    --text: #13202a;
-    --text-muted: #556670;
+    --surface-2: #eaf3ec;
+    --surface-3: #e1ede4;
+    --border: #d2e3d7;
+    --border-strong: #b7cfb9;
+    --text: #112217;
+    --text-muted: #526658;
     /* Tertiary text: AA (>= 4.5:1) on every surface up to --surface-3. */
-    --text-faint: #5b6c75;
+    --text-faint: #586d5f;
     --text-on-accent: #ffffff;
     --text-on-danger: #ffffff;
 
-    /* The brand teal #0f8b8d deepened for AA: white on it 5.5:1, and as link text on --surface-2 4.9:1. */
-    --accent: #0b7577;
-    --accent-hover: #0a6668;
-    --accent-soft: #ddf0ef;
-    --accent-on-soft: #0a6668;
-    --selection: rgba(15, 139, 141, 0.22);
+    /* Deep Forest green, dark enough for AA on white and on every light surface. */
+    --accent: #166534;
+    --accent-hover: #14532d;
+    --accent-soft: #dcfce7;
+    --accent-on-soft: #14532d;
+    --selection: rgba(22, 101, 52, 0.2);
 
-    --success: #1f7a35;
-    --success-soft: rgba(31, 122, 53, 0.12);
+    --success: #15803d;
+    --success-soft: rgba(21, 128, 61, 0.12);
+    /* Small success text/tags keep AA on every light surface and on --success-soft (#15803d is only 4.16:1 on --surface-3). */
+    --success-text: #166534;
     /* Darker amber for AA as text: 5.4:1 on white, 4.6:1 on --surface-3 (#d97706 was 3.2:1 on white). */
     --warning: #a85207;
     --warning-soft: rgba(245, 158, 11, 0.16);
@@ -124,31 +128,31 @@
     --danger-soft: rgba(239, 68, 68, 0.12);
     --info: #2563eb;
     --info-soft: rgba(37, 99, 235, 0.12);
-    /* Decorative grey (#8a9aa2) for soft neutral fills; not for text. */
-    --faint-soft: rgba(138, 154, 162, 0.18);
+    /* Decorative grey-green (#586d5f) for soft neutral fills; not for text. */
+    --faint-soft: rgba(88, 109, 95, 0.18);
 
-    --overlay: rgba(19, 32, 42, 0.28);
-    --elevation-panel: 0 8px 24px rgba(12, 28, 38, 0.08);
-    --elevation-float: 0 0 0 1px rgba(12, 28, 38, 0.02), 0 24px 56px -16px rgba(12, 28, 38, 0.16), 0 6px 16px -6px rgba(12, 28, 38, 0.08);
-    --panel-dim: rgba(240, 246, 247, 0.55);
-    --group-bg: rgba(19, 32, 42, 0.028);
-    --group-border: rgba(19, 32, 42, 0.08);
+    --overlay: rgba(17, 34, 23, 0.28);
+    --elevation-panel: 0 8px 24px rgba(12, 28, 18, 0.08);
+    --elevation-float: 0 0 0 1px rgba(12, 28, 18, 0.02), 0 24px 56px -16px rgba(12, 28, 18, 0.16), 0 6px 16px -6px rgba(12, 28, 18, 0.08);
+    --panel-dim: rgba(238, 245, 240, 0.55);
+    --group-bg: rgba(17, 34, 23, 0.028);
+    --group-border: rgba(17, 34, 23, 0.08);
 
-    --chart-1: #0b7577;
+    --chart-1: #166534;
     --chart-2: #eb6834;
     --chart-3: #7c3aed;
     --chart-4: #2a78d6;
     --chart-5: #e87ba4;
 
-    --ansi-black: #13202a;
+    --ansi-black: #112217;
     --ansi-red: #dc2626;
     --ansi-green: #15803d;
     --ansi-yellow: #a16207;
     --ansi-blue: #1d4ed8;
     --ansi-magenta: #7e22ce;
     --ansi-cyan: #0e7490;
-    --ansi-white: #556670;
-    --ansi-bright-black: #5b6c75;
+    --ansi-white: #526658;
+    --ansi-bright-black: #586d5f;
 }
 
 @theme {
@@ -188,7 +192,7 @@
 
     --ease-out-panel: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-    /* Falak palette */
+    /* Forest palette */
     --color-bg: var(--bg);
     --color-canvas: var(--bg-canvas);
     --color-grid: var(--grid);
@@ -206,7 +210,7 @@
     --color-group: var(--group-bg);
     --color-group-border: var(--group-border);
 
-    /* `primary` IS the Falak accent (Aurora teal). */
+    /* `primary` IS the Forest accent (Deep Forest green). */
     --color-primary: var(--accent);
     --color-primary-hover: var(--accent-hover);
     --color-primary-soft: var(--accent-soft);
@@ -215,6 +219,7 @@
 
     --color-success: var(--success);
     --color-success-soft: var(--success-soft);
+    --text-color-success: var(--success-text);
     --color-warning: var(--warning);
     --color-warning-soft: var(--warning-soft);
     --color-danger: var(--danger);
@@ -231,9 +236,9 @@
     --color-chart-5: var(--chart-5);
 
     /*
-     * Legacy aliases for the pre-redesign pages (components/ui/*, module pages) so they render in the Falak palette
-     * until each is rebuilt. New code uses the Falak names above. Note `accent` here is the legacy *hover surface*,
-     * not the teal accent (that is `primary`).
+     * Legacy aliases for the pre-redesign pages (components/ui/*, module pages) so they render in the Forest palette
+     * until each is rebuilt. New code uses the Forest names above. Note `accent` here is the legacy *hover surface*,
+     * not the green accent (that is `primary`).
      */
     --color-background: var(--bg);
     --color-foreground: var(--text);
@@ -410,155 +415,23 @@
     background-size: 20px 20px;
 }
 
-/* Project canvas (@xyflow/react base.css) in Falak tokens: dotted grid, dashed derived edges, invisible handles. */
-.falak-canvas {
+/* Project canvas (@xyflow/react base.css) in Forest tokens: green dotted grid, dashed derived edges, invisible handles. */
+.forest-canvas {
     --xy-background-color: var(--bg-canvas);
-    --xy-background-pattern-dots-color: var(--grid);
+    --xy-background-pattern-color: var(--grid);
 }
-/*
- * Canvas backdrop (canvas-space.tsx): the space image sized like `cover` (40px bleed for the parallax), a breathing
- * nebula glow, floating moons and twinkling stars. Transform and opacity animations only; [data-paused] while the tab
- * is hidden. The image carries its own dot grid, so the flow's dots stay off in dark; light mode shows a pale ink
- * version (filters, no second asset) under the regular dots.
- */
-.falak-space {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    overflow: hidden;
-    pointer-events: none;
-    user-select: none;
-    container-type: size;
-    background: var(--bg-canvas);
-}
-.falak-space-stage {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: max(100cqw + 80px, (100cqh + 80px) * 1.5356);
-    translate: calc(-50% + var(--space-x, 0px)) calc(-50% + var(--space-y, 0px));
-    scale: calc(var(--space-zoom, 1) * 1.03);
-    animation: space-breathe 96s ease-in-out infinite alternate;
-    will-change: transform;
-}
-.falak-space-stage img {
-    display: block;
-    width: 100%;
-    height: 100%;
-}
-/* Upscaled past 1554px the image softens: a fixed, very faint grain keeps it reading as texture. */
-.falak-space::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    opacity: 0.05;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-.falak-space-glow {
-    position: absolute;
-    width: 34%;
-    aspect-ratio: 1.6;
-    translate: -50% -50%;
-    rotate: -32deg;
-    border-radius: 50%;
-    background: radial-gradient(closest-side, rgb(94 234 212 / 0.16), transparent);
-    opacity: 0.2;
-    animation: space-glow 21s ease-in-out infinite alternate;
-}
-.falak-space-glow + .falak-space-glow {
-    rotate: 38deg;
-}
-.falak-space-moon {
-    position: absolute;
-    width: 2.574%;
-    aspect-ratio: 1;
-    background: url('/images/canvas/moons.webp') 0 0 / 400% 100% no-repeat;
-    animation: space-orbit 46s linear infinite;
-}
-.falak-space-stars {
-    position: absolute;
-    inset: 0;
-    translate: calc(var(--space-x, 0px) * 1.6) calc(var(--space-y, 0px) * 1.6);
-}
-.falak-space-stars > span {
-    position: absolute;
-    border-radius: 50%;
-    background: #d9fff4;
-    box-shadow: 0 0 4px 1px rgb(110 231 200 / 0.45);
-    opacity: 0.15;
-    animation: space-twinkle 5s ease-in-out infinite;
-}
-.falak-space[data-paused] *,
-.falak-space[data-paused] *::after {
-    animation-play-state: paused;
-}
-@keyframes space-breathe {
-    to {
-        transform: translate(-0.6%, 0.4%) scale(1.035);
-    }
-}
-@keyframes space-glow {
-    to {
-        opacity: 1;
-    }
-}
-/* A small ellipse (about 4 x 3 px) so each moon drifts around its spot. */
-@keyframes space-orbit {
-    0% {
-        transform: translate(0, 0);
-    }
-    25% {
-        transform: translate(2px, -1.5px);
-    }
-    50% {
-        transform: translate(0, -3px);
-    }
-    75% {
-        transform: translate(-2px, -1.5px);
-    }
-    100% {
-        transform: translate(0, 0);
-    }
-}
-@keyframes space-twinkle {
-    50% {
-        opacity: 0.95;
-    }
-}
-.falak-canvas .react-flow__background {
-    background-color: transparent;
-}
-.falak-canvas:not(.light) .react-flow__background {
-    display: none;
-}
-.falak-canvas.light .falak-space-stage {
-    opacity: 0.55;
-}
-/* On the image and each moon, not the animated stage, so the filter isn't re-run as the moons move. */
-.falak-canvas.light .falak-space-stage img,
-.falak-canvas.light .falak-space-moon {
-    filter: invert(1) hue-rotate(180deg) saturate(0.6) contrast(1.4);
-}
-.falak-canvas.light .falak-space-glow,
-.falak-canvas.light .falak-space-stars,
-.falak-canvas.light .falak-space::after {
-    display: none;
-}
-@media (prefers-reduced-motion: reduce) {
-    .falak-space *,
-    .falak-space *::after {
-        animation: none !important;
-    }
+.forest-canvas .react-flow__background {
+    background-color: var(--bg-canvas);
 }
 
-.falak-canvas .falak-edge .react-flow__edge-path {
+.forest-canvas .forest-edge .react-flow__edge-path {
     stroke: var(--text-faint);
     stroke-opacity: 0.55;
     stroke-width: 1.25;
     stroke-dasharray: 4 4;
     transition: stroke 150ms ease-out;
 }
-.falak-canvas .falak-handle {
+.forest-canvas .forest-handle {
     width: 1px;
     min-width: 0;
     height: 1px;
@@ -567,7 +440,7 @@
     opacity: 0;
     pointer-events: none;
 }
-.falak-canvas .react-flow__node:focus-visible {
+.forest-canvas .react-flow__node:focus-visible {
     border-radius: var(--radius-lg);
     outline: 2px solid var(--accent);
     outline-offset: 2px;
@@ -579,17 +452,17 @@
  * (translate left + scale + veil) with a transform transition. Exit animations run through the Web Animations API
  * (panel-stack.tsx). Only transform and opacity animate.
  */
-.falak-panel {
+.forest-panel {
     --stack-depth: 0;
     transform-origin: 0% 50%;
     transition: transform var(--duration-panel) var(--ease-spring);
     animation: panel-in var(--duration-panel) var(--ease-spring) backwards;
     will-change: transform;
 }
-.falak-panel[data-depth]:not([data-depth='0']) {
+.forest-panel[data-depth]:not([data-depth='0']) {
     transform: translateX(calc(var(--stack-depth) * -22px)) scale(calc(1 - var(--stack-depth) * 0.028));
 }
-.falak-panel > .falak-panel-veil {
+.forest-panel > .forest-panel-veil {
     position: absolute;
     inset: 0;
     z-index: 30;
@@ -599,21 +472,21 @@
     pointer-events: none;
     transition: opacity var(--duration-panel) var(--ease-spring);
 }
-.falak-panel[data-depth]:not([data-depth='0']) > .falak-panel-veil {
+.forest-panel[data-depth]:not([data-depth='0']) > .forest-panel-veil {
     opacity: 1;
     pointer-events: auto;
     cursor: pointer;
 }
 @media (prefers-reduced-motion: reduce) {
-    .falak-panel,
-    .falak-panel > .falak-panel-veil {
+    .forest-panel,
+    .forest-panel > .forest-panel-veil {
         animation: none;
         transition: none;
     }
 }
 
 /* Sliding underline of tab lists (tabs.tsx): one bar, moved and scaled with transforms. */
-.falak-tab-indicator {
+.forest-tab-indicator {
     position: absolute;
     bottom: -1px;
     left: 0;
@@ -629,7 +502,7 @@
 }
 
 /* Sliding highlight of pick lists (pick-list.tsx): one plate moved with a transform under the selected option. */
-.falak-pick-highlight {
+.forest-pick-highlight {
     position: absolute;
     top: 0;
     left: 0;
@@ -643,36 +516,36 @@
 }
 
 /* Canvas cards lift on hover; groups fade their members in / out when expanding / collapsing. */
-.falak-canvas .react-flow__node-service:hover .falak-card,
-.falak-canvas .react-flow__node-child:hover .falak-card {
+.forest-canvas .react-flow__node-service:hover .forest-card,
+.forest-canvas .react-flow__node-child:hover .forest-card {
     transform: translateY(-1px);
 }
-.falak-canvas .react-flow__node.dragging .falak-card {
+.forest-canvas .react-flow__node.dragging .forest-card {
     transform: translateY(-2px) scale(1.01);
 }
-.falak-canvas .falak-card {
+.forest-canvas .forest-card {
     transition:
         transform 180ms var(--ease-spring),
         border-color 150ms ease-out,
         box-shadow 180ms ease-out;
 }
-.falak-canvas .react-flow__node.falak-leaving {
+.forest-canvas .react-flow__node.forest-leaving {
     opacity: 0;
     transition: opacity 180ms ease-out;
 }
-.falak-canvas .react-flow__node.falak-enter > .group\/card {
+.forest-canvas .react-flow__node.forest-enter > .group\/card {
     animation: rise-in 240ms var(--ease-spring) backwards;
 }
-.falak-canvas .falak-edge.falak-edge-active .react-flow__edge-path {
+.forest-canvas .forest-edge.forest-edge-active .react-flow__edge-path {
     stroke: var(--accent);
     stroke-opacity: 0.8;
 }
 /* A reference that won't resolve (the next deploy fails): amber, with a "!" mark explaining it on hover. */
-.falak-canvas .falak-edge.falak-edge-problem-path .react-flow__edge-path {
+.forest-canvas .forest-edge.forest-edge-problem-path .react-flow__edge-path {
     stroke: var(--warning);
     stroke-opacity: 0.9;
 }
-.falak-canvas .falak-edge-problem {
+.forest-canvas .forest-edge-problem {
     position: absolute;
     display: grid;
     place-items: center;
@@ -690,21 +563,21 @@
     pointer-events: all;
     z-index: 3;
 }
-.falak-canvas .react-flow__minimap {
+.forest-canvas .react-flow__minimap {
     background: var(--surface-1);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     overflow: hidden;
 }
-.falak-canvas .react-flow__nodesselection-rect,
-.falak-canvas .react-flow__selection {
+.forest-canvas .react-flow__nodesselection-rect,
+.forest-canvas .react-flow__selection {
     background: color-mix(in srgb, var(--accent) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
     border-radius: 6px;
 }
 @media (prefers-reduced-motion: reduce) {
-    .falak-canvas .falak-card,
-    .falak-canvas .react-flow__node {
+    .forest-canvas .forest-card,
+    .forest-canvas .react-flow__node {
         animation: none !important;
         transition: none !important;
     }

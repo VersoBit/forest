@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Secrets\Http\Controllers\ProviderController;
-use Falak\Secrets\Http\Controllers\SecretController;
+use Forest\Secrets\Http\Controllers\ProviderController;
+use Forest\Secrets\Http\Controllers\SecretController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'org'])->group(function () {

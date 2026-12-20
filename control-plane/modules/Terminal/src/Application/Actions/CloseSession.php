@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Terminal\Application\Actions;
+namespace Forest\Terminal\Application\Actions;
 
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
-use Falak\Terminal\Application\SessionTransitions;
-use Falak\Terminal\Domain\Models\TerminalSession;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Terminal\Application\SessionTransitions;
+use Forest\Terminal\Domain\Models\TerminalSession;
 
 /**
  * Close a session on the host (terminal.close is a no-op for unknown sessions) and record the reason.

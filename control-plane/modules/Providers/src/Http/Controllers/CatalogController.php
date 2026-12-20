@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Providers\Http\Controllers;
+namespace Forest\Providers\Http\Controllers;
 
 use Closure;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Kernel\Http\Controller;
-use Falak\Providers\Contracts\Data\Image;
-use Falak\Providers\Contracts\Data\Region;
-use Falak\Providers\Contracts\Data\Size;
-use Falak\Providers\Contracts\Exceptions\ProviderException;
-use Falak\Providers\Contracts\ProviderGateway;
-use Falak\Providers\Domain\Models\ProviderCredential;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Kernel\Http\Controller;
+use Forest\Providers\Contracts\Data\Image;
+use Forest\Providers\Contracts\Data\Region;
+use Forest\Providers\Contracts\Data\Size;
+use Forest\Providers\Contracts\Exceptions\ProviderException;
+use Forest\Providers\Contracts\ProviderGateway;
+use Forest\Providers\Domain\Models\ProviderCredential;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 

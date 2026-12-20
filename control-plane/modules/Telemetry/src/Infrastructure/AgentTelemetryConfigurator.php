@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Telemetry\Infrastructure;
+namespace Forest\Telemetry\Infrastructure;
 
-use Falak\Deployments\Contracts\LiveReleases;
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Telemetry\Application\Listeners\ReconfigureOnReleaseActivated;
-use Falak\Telemetry\Contracts\Data\SiteTelemetryTarget;
-use Falak\Telemetry\Contracts\ServerSites;
-use Falak\Telemetry\Contracts\TelemetryConfigurator;
-use Falak\Telemetry\Domain\Models\TelemetrySettings;
+use Forest\Deployments\Contracts\LiveReleases;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Telemetry\Application\Listeners\ReconfigureOnReleaseActivated;
+use Forest\Telemetry\Contracts\Data\SiteTelemetryTarget;
+use Forest\Telemetry\Contracts\ServerSites;
+use Forest\Telemetry\Contracts\TelemetryConfigurator;
+use Forest\Telemetry\Domain\Models\TelemetrySettings;
 use Illuminate\Support\Str;
 
 final class AgentTelemetryConfigurator implements TelemetryConfigurator
@@ -47,7 +47,7 @@ final class AgentTelemetryConfigurator implements TelemetryConfigurator
 
     /**
      * The release each site runs on the server: the agent labels the site's records with its deployment and
-     * release ids (Loki structured metadata falak_deployment_id / falak_release_id), so logs can be filtered per
+     * release ids (Loki structured metadata forest_deployment_id / forest_release_id), so logs can be filtered per
      * deployment. Re-sent on every activation ({@see ReconfigureOnReleaseActivated}).
      *
      * @param  list<SiteTelemetryTarget>  $targets

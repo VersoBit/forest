@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Sites\Contracts\Data;
+namespace Forest\Sites\Contracts\Data;
 
-use Falak\Sites\Contracts\OctaneServer;
+use Forest\Sites\Contracts\OctaneServer;
 
 /**
  * Laravel toggles of a site. Octane: `octaneServer` and `octanePort` are set by Sites when Octane is

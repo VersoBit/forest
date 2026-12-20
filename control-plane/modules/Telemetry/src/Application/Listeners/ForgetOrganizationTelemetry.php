@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Telemetry\Application\Listeners;
+namespace Forest\Telemetry\Application\Listeners;
 
-use Falak\Identity\Events\OrganizationDeleted;
-use Falak\Telemetry\Domain\Models\DeploymentAnnotation;
-use Falak\Telemetry\Domain\Models\GrafanaState;
-use Falak\Telemetry\Domain\Models\HttpSettings;
-use Falak\Telemetry\Domain\Models\TelemetrySettings;
+use Forest\Identity\Events\OrganizationDeleted;
+use Forest\Telemetry\Domain\Models\DeploymentAnnotation;
+use Forest\Telemetry\Domain\Models\GrafanaState;
+use Forest\Telemetry\Domain\Models\HttpSettings;
+use Forest\Telemetry\Domain\Models\TelemetrySettings;
 use Illuminate\Support\Facades\DB;
 
 final class ForgetOrganizationTelemetry

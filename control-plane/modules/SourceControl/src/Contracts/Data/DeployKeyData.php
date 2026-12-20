@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\SourceControl\Contracts\Data;
+namespace Forest\SourceControl\Contracts\Data;
 
-use Falak\SourceControl\Contracts\SourceControlGateway;
+use Forest\SourceControl\Contracts\SourceControlGateway;
 
 /**
  * A per-repository deploy key. The private key never leaves SourceControl except through

@@ -1,0 +1,14 @@
+apiVersion: 1
+
+providers:
+  - name: forest
+    orgId: 1
+    folder: Forest
+    folderUid: forest
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 60
+    options:
+      path: /var/lib/grafana/dashboards/forest
+      foldersFromFilesStructure: false

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Network\Domain\Models;
+namespace Forest\Network\Domain\Models;
 
-use Falak\Kernel\Security\Casts\Sealed;
-use Falak\Network\Domain\Enums\ApplyStatus;
-use Falak\Network\Domain\Enums\KeyStatus;
+use Forest\Kernel\Security\Casts\Sealed;
+use Forest\Network\Domain\Enums\ApplyStatus;
+use Forest\Network\Domain\Enums\KeyStatus;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

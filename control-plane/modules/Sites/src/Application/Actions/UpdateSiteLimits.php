@@ -1,21 +1,21 @@
 <?php
 
-namespace Falak\Sites\Application\Actions;
+namespace Forest\Sites\Application\Actions;
 
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Limits\Contracts\LimitValidator;
-use Falak\Limits\Contracts\ResourceLimits;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Contracts\ComposeInspector;
-use Falak\Sites\Contracts\ComposeSites;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\Sites\Events\SiteUpdated;
-use Falak\Sites\Infrastructure\CommandPayloads;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Limits\Contracts\LimitValidator;
+use Forest\Limits\Contracts\ResourceLimits;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\ComposeInspector;
+use Forest\Sites\Contracts\ComposeSites;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\Sites\Events\SiteUpdated;
+use Forest\Sites\Infrastructure\CommandPayloads;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -25,7 +25,7 @@ use Illuminate\Validation\ValidationException;
  *  - Docker sites: docker.update on the running containers when only live limits changed (memory, reservation,
  *    CPUs, processes, restart policy) and none was removed; otherwise the next deploy applies them (log caps and the
  *    OOM preference need a new container).
- *  - Compose services: the next deploy (their compose.falak.yaml is written per deploy; a live change would be undone
+ *  - Compose services: the next deploy (their compose.forest.yaml is written per deploy; a live change would be undone
  *    by the next `docker compose up`).
  *  - Classic sites: their slice (Processes re-converges every server on SiteUpdated: set-property, live), and PHP-FPM
  *    sites moving into or out of their own master get their pool again.
@@ -86,7 +86,7 @@ final class UpdateSiteLimits
         }
 
         return match (true) {
-            // A compose project's limits live in its compose.falak.yaml, written by each deploy: changed only live, the
+            // A compose project's limits live in its compose.forest.yaml, written by each deploy: changed only live, the
             // next `docker compose up` (a restart, a rollback) would put the old ones back.
             $service !== null => 'redeploy',
             $site->runtime === SiteRuntime::Docker => $this->updateContainers($site, $ready->all(), $before, $limits),

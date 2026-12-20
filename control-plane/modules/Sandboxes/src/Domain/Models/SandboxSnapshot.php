@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Sandboxes\Domain\Models;
+namespace Forest\Sandboxes\Domain\Models;
 
-use Falak\Kernel\Security\Casts\SealedArray;
+use Forest\Kernel\Security\Casts\SealedArray;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -11,7 +11,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * A snapshot of a sandbox (`runsc checkpoint`: memory, processes, written files) on its server, under
- * /var/lib/falak/sandboxes/snapshots/<id>. Sandboxes are made from it with sandbox.create from_snapshot (fork); a named
+ * /var/lib/forest/sandboxes/snapshots/<id>. Sandboxes are made from it with sandbox.create from_snapshot (fork); a named
  * snapshot is a template. Snapshots never expire.
  *
  * @property string $id

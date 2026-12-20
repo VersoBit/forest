@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Identity\Domain\Models;
+namespace Forest\Identity\Domain\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 /**
- * One `falak login` in the browser (RFC 8628 device authorization): the CLI holds the device code, the user types
+ * One `forest login` in the browser (RFC 8628 device authorization): the CLI holds the device code, the user types
  * or follows the user code in the panel and approves; the CLI then collects a token once.
  *
  * @property string $id

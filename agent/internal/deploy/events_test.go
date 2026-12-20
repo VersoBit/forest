@@ -7,8 +7,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/obs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/obs"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 type recSink struct {
@@ -39,22 +39,22 @@ func (failingProcs) RestartSite(context.Context, string) ([]string, error) {
 
 // Mirrors the Grafana alert / dashboard LogQL:
 //
-//	{service_name="falak-agent"} | falak_event_type="deployment" | falak_deployment_status="failed"
-//	sum by (falak_site_id, falak_deployment_id) (...)
+//	{service_name="forest-agent"} | forest_event_type="deployment" | forest_deployment_status="failed"
+//	sum by (forest_site_id, forest_deployment_id) (...)
 func checkEvent(t *testing.T, l obs.LogRecord, status, phase, release string) {
 	t.Helper()
-	if l.Service != "falak-agent" {
-		t.Errorf("service.name %q, want falak-agent", l.Service)
+	if l.Service != "forest-agent" {
+		t.Errorf("service.name %q, want forest-agent", l.Service)
 	}
 	if l.SiteID != "01J9Z8Y7X6W5V4T3S2R1Q0P9S1" {
-		t.Errorf("falak.site.id (resource) %q", l.SiteID)
+		t.Errorf("forest.site.id (resource) %q", l.SiteID)
 	}
 	want := map[string]string{
-		"falak.event.type":        "deployment",
-		"falak.deployment.status": status,
-		"falak.deployment.phase":  phase,
-		"falak.deployment.id":     "01J9Z8Y7X6W5V4T3S2R1Q0P9D1",
-		"falak.release.id":        release,
+		"forest.event.type":        "deployment",
+		"forest.deployment.status": status,
+		"forest.deployment.phase":  phase,
+		"forest.deployment.id":     "01J9Z8Y7X6W5V4T3S2R1Q0P9D1",
+		"forest.release.id":        release,
 	}
 	for k, v := range want {
 		if l.Attrs[k] != v {
@@ -126,7 +126,7 @@ func TestDeploymentLifecycleEvents(t *testing.T) {
 	}
 	ev = sink.take()
 	checkEvent(t, ev[0], StatusFailed, PhaseHook, r1)
-	if ev[0].Attrs["falak.deployment.hook"] != "migrate" {
+	if ev[0].Attrs["forest.deployment.hook"] != "migrate" {
 		t.Fatal("hook name missing")
 	}
 

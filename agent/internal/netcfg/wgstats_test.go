@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 func TestParseWireGuardStats(t *testing.T) {

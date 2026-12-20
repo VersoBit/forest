@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Secrets\Application\Jobs;
+namespace Forest\Secrets\Application\Jobs;
 
-use Falak\Secrets\Domain\Models\AccessLogEntry;
+use Forest\Secrets\Domain\Models\AccessLogEntry;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 

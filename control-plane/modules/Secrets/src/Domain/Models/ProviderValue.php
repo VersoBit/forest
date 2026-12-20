@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Secrets\Domain\Models;
+namespace Forest\Secrets\Domain\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;

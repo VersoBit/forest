@@ -24,22 +24,22 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
-        <!-- https: the panel's cookies are Secure and __Host- prefixed (Falak\Kernel\Http\HostCookies). -->
+        <!-- https: the panel's cookies are Secure and __Host- prefixed (Forest\Kernel\Http\HostCookies). -->
         <env name="APP_URL" value="https://localhost"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
-        <env name="FALAK_CA_PATH" value="/tmp/falak-tests/ca"/>
-        <env name="FALAK_AGENT_BINARIES_PATH" value="/tmp/falak-tests/agent"/>
+        <env name="FOREST_CA_PATH" value="/tmp/forest-tests/ca"/>
+        <env name="FOREST_AGENT_BINARIES_PATH" value="/tmp/forest-tests/agent"/>
         <!-- Created by Tests\TestCase on first use (32 random bytes, 0600); never a production KEK. -->
-        <env name="FALAK_DB_IMAGE_DIGESTS" value="tests/Fixtures/db-image-digests.json"/>
-        <env name="FALAK_KEK_PROVIDER" value="local"/>
-        <env name="FALAK_KEK_PATH" value="/tmp/falak-tests/kek"/>
-        <env name="FALAK_KEK_PREVIOUS_PATH" value="/tmp/falak-tests/kek.previous"/>
+        <env name="FOREST_DB_IMAGE_DIGESTS" value="tests/Fixtures/db-image-digests.json"/>
+        <env name="FOREST_KEK_PROVIDER" value="local"/>
+        <env name="FOREST_KEK_PATH" value="/tmp/forest-tests/kek"/>
+        <env name="FOREST_KEK_PREVIOUS_PATH" value="/tmp/forest-tests/kek.previous"/>
         <!-- Registry token signing key (RSA), created by Tests\TestCase like the KEK. -->
-        <env name="FALAK_REGISTRY_TOKEN_KEY" value="/tmp/falak-tests/registry-token.key"/>
+        <env name="FOREST_REGISTRY_TOKEN_KEY" value="/tmp/forest-tests/registry-token.key"/>
         <env name="CACHE_STORE" value="array"/>
-        <env name="FALAK_TEMPLATES_URL" value=""/>
+        <env name="FOREST_TEMPLATES_URL" value=""/>
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="MAIL_MAILER" value="array"/>

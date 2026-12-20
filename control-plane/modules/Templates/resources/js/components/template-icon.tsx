@@ -1,4 +1,4 @@
-import { ServiceIcon } from '@/components/falak/service-icon';
+import { ServiceIcon } from '@/components/forest/service-icon';
 import { brandFillProps } from '@/lib/brand-color';
 import { cn } from '@/lib/utils';
 import { LayoutTemplate } from 'lucide-react';
@@ -48,7 +48,7 @@ import { type TemplateIconRef } from '../types';
 
 /**
  * Brand icons (simple-icons) bundled for the catalog;
- * other keys load from Cool Icons, or fall back to a generic icon.
+ * other keys load from the configured Cool Icons-compatible icon server, or fall back to a generic icon.
  */
 export const BRANDS: Record<string, SimpleIcon> = {
     adminer: siAdminer,
@@ -102,7 +102,7 @@ export function TemplateIcon({ icon, name, size = 20, className }: { icon: Templ
     if (!brand) {
         const generic = <LayoutTemplate width={size} height={size} className={cn('text-fg-muted shrink-0', className)} aria-hidden />;
 
-        // Any other key is a Cool Icons key (coolicon.falak.sh), so a new catalog template needs no panel release for its logo.
+        // Any other key is a Cool Icons-compatible key from the configured icon server, so a new catalog template needs no panel release for its logo.
         return icon?.type === 'brand' ? <ServiceIcon name={icon.key} size={size} className={className} fallback={generic} /> : generic;
     }
 

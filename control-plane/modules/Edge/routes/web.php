@@ -1,18 +1,18 @@
 <?php
 
-use Falak\Edge\Http\Controllers\CertificateController;
-use Falak\Edge\Http\Controllers\CloudflareAnalyticsController;
-use Falak\Edge\Http\Controllers\CloudflareController;
-use Falak\Edge\Http\Controllers\DnsController;
-use Falak\Edge\Http\Controllers\DnsCredentialController;
-use Falak\Edge\Http\Controllers\DomainController;
-use Falak\Edge\Http\Controllers\DomainSettingsController;
-use Falak\Edge\Http\Controllers\LoadBalancerController;
-use Falak\Edge\Http\Controllers\MountController;
-use Falak\Edge\Http\Controllers\PathRateLimitController;
-use Falak\Edge\Http\Controllers\RateLimitController;
-use Falak\Edge\Http\Controllers\RoutingController;
-use Falak\Edge\Infrastructure\EdgeCaddyBuilds;
+use Forest\Edge\Http\Controllers\CertificateController;
+use Forest\Edge\Http\Controllers\CloudflareAnalyticsController;
+use Forest\Edge\Http\Controllers\CloudflareController;
+use Forest\Edge\Http\Controllers\DnsController;
+use Forest\Edge\Http\Controllers\DnsCredentialController;
+use Forest\Edge\Http\Controllers\DomainController;
+use Forest\Edge\Http\Controllers\DomainSettingsController;
+use Forest\Edge\Http\Controllers\LoadBalancerController;
+use Forest\Edge\Http\Controllers\MountController;
+use Forest\Edge\Http\Controllers\PathRateLimitController;
+use Forest\Edge\Http\Controllers\RateLimitController;
+use Forest\Edge\Http\Controllers\RoutingController;
+use Forest\Edge\Infrastructure\EdgeCaddyBuilds;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'org'])->group(function () {
@@ -80,7 +80,7 @@ Route::middleware(['auth', 'org'])->group(function () {
     Route::delete('network/rate-limits/{limit}', [PathRateLimitController::class, 'destroy'])->middleware('throttle:30,1')->name('edge.path-rate-limits.destroy');
 });
 
-// Falak's Caddy build for servers' edges: public like the agent installer (agents download it with its checksum from
+// Forest's Caddy build for servers' edges: public like the agent installer (agents download it with its checksum from
 // edge.caddy.apply; it holds nothing secret).
 Route::get('install/edge/caddy-linux-{arch}', [PathRateLimitController::class, 'caddyBuild'])->middleware('throttle:60,1')
     ->whereIn('arch', EdgeCaddyBuilds::ARCHES)->name('edge.caddy-build');

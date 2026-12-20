@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Identity\Http\Controllers\Settings;
+namespace Forest\Identity\Http\Controllers\Settings;
 
-use Falak\Identity\Application\Actions\ConfirmTwoFactor;
-use Falak\Identity\Application\Actions\DisableTwoFactor;
-use Falak\Identity\Application\Actions\EnableTwoFactor;
-use Falak\Identity\Application\Actions\RegenerateRecoveryCodes;
-use Falak\Identity\Domain\Models\User;
-use Falak\Kernel\Http\Controller;
+use Forest\Identity\Application\Actions\ConfirmTwoFactor;
+use Forest\Identity\Application\Actions\DisableTwoFactor;
+use Forest\Identity\Application\Actions\EnableTwoFactor;
+use Forest\Identity\Application\Actions\RegenerateRecoveryCodes;
+use Forest\Identity\Domain\Models\User;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;

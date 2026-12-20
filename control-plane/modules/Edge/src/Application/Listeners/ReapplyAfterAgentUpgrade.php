@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Edge\Application\Listeners;
+namespace Forest\Edge\Application\Listeners;
 
-use Falak\Edge\Contracts\EdgeRoutes;
-use Falak\Fleet\Events\AgentVersionChanged;
+use Forest\Edge\Contracts\EdgeRoutes;
+use Forest\Fleet\Events\AgentVersionChanged;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**

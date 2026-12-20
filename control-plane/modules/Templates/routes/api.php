@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Templates\Http\Controllers\TemplateDeployController;
+use Forest\Templates\Http\Controllers\TemplateDeployController;
 use Illuminate\Support\Facades\Route;
 
 // Public API (token auth): deploy a template into a project environment — same body and response as the web route.

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Deployments\Infrastructure;
+namespace Forest\Deployments\Infrastructure;
 
-use Falak\Deployments\Contracts\RetainedImages;
-use Falak\Deployments\Domain\Enums\ReleaseStatus;
-use Falak\Deployments\Domain\Models\Release;
+use Forest\Deployments\Contracts\RetainedImages;
+use Forest\Deployments\Domain\Enums\ReleaseStatus;
+use Forest\Deployments\Domain\Models\Release;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 

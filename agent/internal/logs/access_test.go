@@ -5,8 +5,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/obs"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/obs"
 )
 
 type accessRecorder struct{ recs []obs.LogRecord }
@@ -20,7 +20,7 @@ func TestTailerFeedsAccessObserver(t *testing.T) {
 	os.MkdirAll(fs.P("/var/log/app"), 0o755)
 	sink := &memSink{}
 	obsv := &accessRecorder{}
-	tl := NewTailer(fs, "/var/lib/falak", sink, nil)
+	tl := NewTailer(fs, "/var/lib/forest", sink, nil)
 	tl.SetAccessObserver(obsv)
 	tl.SetSources([]Source{AccessSource(), {Path: "/var/log/app/*.log", Site: "shop"}})
 	tl.Poll()
@@ -36,7 +36,7 @@ func TestTailerFeedsAccessObserver(t *testing.T) {
 }
 
 func TestParseAccessLineHTTPAnalyticsFields(t *testing.T) {
-	line := `{"level":"info","ts":1760000000.5,"logger":"http.log.access.falak-access-shop","msg":"handled request",` +
+	line := `{"level":"info","ts":1760000000.5,"logger":"http.log.access.forest-access-shop","msg":"handled request",` +
 		`"request":{"remote_ip":"203.0.113.9","client_ip":"198.51.100.7","proto":"HTTP/2.0","method":"GET","host":"shop.test",` +
 		`"uri":"/orders/123?page=2","headers":{"User-Agent":["curl/8"],"X-Request-Id":["client-supplied-id"],` +
 		`"Traceparent":["00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"]},` +
@@ -69,7 +69,7 @@ func TestParseAccessLineHTTPAnalyticsFields(t *testing.T) {
 	if rec.SpanID != nil {
 		t.Errorf("span id = %x, want none (the client's span is the parent)", rec.SpanID)
 	}
-	if _, ok := rec.Attrs["falak.threat.category"]; ok {
+	if _, ok := rec.Attrs["forest.threat.category"]; ok {
 		t.Errorf("a normal request is no threat: %v", rec.Attrs)
 	}
 }
@@ -90,8 +90,8 @@ func TestParseAccessLineRequestIDFallbacksAndPlainHTTP(t *testing.T) {
 	if rec.TraceID != nil {
 		t.Error("an all-zero trace id is invalid")
 	}
-	if rec.Attrs["falak.threat.category"] != "probe" || rec.Attrs["falak.threat.rule"] != "env" {
-		t.Errorf("threat = %q / %q", rec.Attrs["falak.threat.category"], rec.Attrs["falak.threat.rule"])
+	if rec.Attrs["forest.threat.category"] != "probe" || rec.Attrs["forest.threat.rule"] != "env" {
+		t.Errorf("threat = %q / %q", rec.Attrs["forest.threat.category"], rec.Attrs["forest.threat.rule"])
 	}
 	// Malformed ids are never recorded.
 	for _, id := range []string{"short", "has space in it", "<script>alert(1)</script>", string(make([]byte, 200))} {

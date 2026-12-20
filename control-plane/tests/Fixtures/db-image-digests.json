@@ -1,5 +1,5 @@
 {
-  "_comment": "Test digests only (phpunit FALAK_DB_IMAGE_DIGESTS): never real images.",
+  "_comment": "Test digests only (phpunit FOREST_DB_IMAGE_DIGESTS): never real images.",
   "postgresql": {
     "17": "sha256:8fd7d9a0d08ad223950ed5e3f81fb4df6b8db23e686fa20fa967559d5df04506",
     "18": "sha256:ad69684a676661a5c8341842f96796c4268f68f4f7d16ff0292a5fb9a1499a30",

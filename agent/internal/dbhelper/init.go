@@ -16,13 +16,13 @@ import (
 	"strings"
 )
 
-// detectMemory finds the instance's memory limit: FALAK_DB_MEMORY_BYTES, else the container's cgroup limit (v2,
+// detectMemory finds the instance's memory limit: FOREST_DB_MEMORY_BYTES, else the container's cgroup limit (v2,
 // then v1), else the host's RAM. A restart after `docker update --memory` therefore re-tunes the config.
 func (h *Helper) detectMemory() (int64, string, error) {
-	if v := h.Env("FALAK_DB_MEMORY_BYTES"); v != "" {
+	if v := h.Env("FOREST_DB_MEMORY_BYTES"); v != "" {
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || n <= 0 {
-			return 0, "", usageErr("FALAK_DB_MEMORY_BYTES: not a positive integer")
+			return 0, "", usageErr("FOREST_DB_MEMORY_BYTES: not a positive integer")
 		}
 		return n, "env", nil
 	}
@@ -59,21 +59,21 @@ func (h *Helper) settings() (Settings, error) {
 	return ParseSettings([]byte(h.settingsJSON()))
 }
 
-// settingsJSON is the settings: FALAK_DB_SETTINGS_FILE (a file the agent rewrites, so a change only needs a restart)
-// when set, else FALAK_DB_SETTINGS.
+// settingsJSON is the settings: FOREST_DB_SETTINGS_FILE (a file the agent rewrites, so a change only needs a restart)
+// when set, else FOREST_DB_SETTINGS.
 func (h *Helper) settingsJSON() string {
-	if f := h.Env("FALAK_DB_SETTINGS_FILE"); f != "" {
+	if f := h.Env("FOREST_DB_SETTINGS_FILE"); f != "" {
 		if b, err := os.ReadFile(filepath.Clean(f)); err == nil && len(bytes.TrimSpace(b)) > 0 {
 			return string(b)
 		}
 	}
-	return h.Env("FALAK_DB_SETTINGS")
+	return h.Env("FOREST_DB_SETTINGS")
 }
 
 // queryInsights reports whether the agent asked for query insights: query-insights.json ({"enabled": true}) next to
-// FALAK_DB_SETTINGS_FILE, else FALAK_DB_QUERY_INSIGHTS (1 / true).
+// FOREST_DB_SETTINGS_FILE, else FOREST_DB_QUERY_INSIGHTS (1 / true).
 func (h *Helper) queryInsights() bool {
-	if f := h.Env("FALAK_DB_SETTINGS_FILE"); f != "" {
+	if f := h.Env("FOREST_DB_SETTINGS_FILE"); f != "" {
 		if b, err := os.ReadFile(filepath.Join(filepath.Dir(filepath.Clean(f)), queryInsightsFile)); err == nil {
 			var v struct {
 				Enabled bool `json:"enabled"`
@@ -81,7 +81,7 @@ func (h *Helper) queryInsights() bool {
 			return json.Unmarshal(b, &v) == nil && v.Enabled
 		}
 	}
-	switch strings.ToLower(h.Env("FALAK_DB_QUERY_INSIGHTS")) {
+	switch strings.ToLower(h.Env("FOREST_DB_QUERY_INSIGHTS")) {
 	case "1", "true", "on", "yes":
 		return true
 	}
@@ -91,7 +91,7 @@ func (h *Helper) queryInsights() bool {
 // queryInsightsFile is written by the agent next to the settings file (agent/internal/db).
 const queryInsightsFile = "query-insights.json"
 
-func (h *Helper) tlsSource() string { return h.Env.or("FALAK_DB_TLS_DIR", defaultTLS) }
+func (h *Helper) tlsSource() string { return h.Env.or("FOREST_DB_TLS_DIR", defaultTLS) }
 
 func fileExists(p string) bool {
 	st, err := os.Stat(p)
@@ -112,7 +112,7 @@ func (h *Helper) renderInput(mem int64, s Settings) (RenderInput, error) {
 		sum := sha256.Sum256([]byte(pw))
 		in.PasswordSHA256 = hex.EncodeToString(sum[:])
 		// A rotation in its overlap: the previous password stays valid across restarts until the agent retires it.
-		if f := h.Env("FALAK_DB_PREVIOUS_PASSWORD_FILE"); f != "" {
+		if f := h.Env("FOREST_DB_PREVIOUS_PASSWORD_FILE"); f != "" {
 			if prev, err := os.ReadFile(filepath.Clean(f)); err == nil && len(bytes.TrimRight(prev, "\r\n")) > 0 {
 				ps := sha256.Sum256(bytes.TrimRight(prev, "\r\n"))
 				in.PreviousPasswordSHA256 = hex.EncodeToString(ps[:])
@@ -209,7 +209,7 @@ func (h *Helper) renderAndWrite(mem int64, s Settings) (RenderResult, error) {
 	return res, nil
 }
 
-// ConfigRender is `falak-db config render`.
+// ConfigRender is `forest-db config render`.
 func (h *Helper) ConfigRender(mem int64, settingsJSON string) error {
 	s, err := ParseSettings([]byte(settingsJSON))
 	if err != nil {
@@ -235,7 +235,7 @@ func (h *Helper) Init(extra []string) error {
 		return usageErr("%v", err)
 	}
 	if !h.Engine.kv() && passwordFile(h.Engine, h.Env) == "" {
-		return usageErr("no superuser password file (%s or FALAK_DB_PASSWORD_FILE)", entrypointVar[h.Engine])
+		return usageErr("no superuser password file (%s or FOREST_DB_PASSWORD_FILE)", entrypointVar[h.Engine])
 	}
 	s, err := h.settings()
 	if err != nil {
@@ -308,7 +308,7 @@ func (h *Helper) Init(extra []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(h.Stderr, "falak-db: %s %s, memory %d MiB (%s), starting %s\n", h.Engine, strings.Join(res.Files, " "),
+	fmt.Fprintf(h.Stderr, "forest-db: %s %s, memory %d MiB (%s), starting %s\n", h.Engine, strings.Join(res.Files, " "),
 		mib(mem), source, h.Engine.server())
 	return h.Exec(path, argv, h.entrypointEnv(os.Environ()))
 }
@@ -318,20 +318,20 @@ var entrypointVar = map[Engine]string{
 	Postgres: "POSTGRES_PASSWORD_FILE", MySQL: "MYSQL_ROOT_PASSWORD_FILE", MariaDB: "MARIADB_ROOT_PASSWORD_FILE",
 }
 
-// entrypointEnv hands FALAK_DB_PASSWORD_FILE to the official entrypoint under its own name when only ours is set, so
+// entrypointEnv hands FOREST_DB_PASSWORD_FILE to the official entrypoint under its own name when only ours is set, so
 // first-time initialisation sets the superuser password from the same file.
 func (h *Helper) entrypointEnv(env []string) []string {
 	v, ok := entrypointVar[h.Engine]
-	if !ok || h.Env("FALAK_DB_PASSWORD_FILE") == "" {
+	if !ok || h.Env("FOREST_DB_PASSWORD_FILE") == "" {
 		return env
 	}
 	if h.Env(v) != "" || (h.Engine == MariaDB && h.Env("MYSQL_ROOT_PASSWORD_FILE") != "") {
 		return env
 	}
-	return append(env, v+"="+h.Env("FALAK_DB_PASSWORD_FILE"))
+	return append(env, v+"="+h.Env("FOREST_DB_PASSWORD_FILE"))
 }
 
-// pgDropFinishedRecovery removes falak-recovery.conf once recovery is over (no recovery.signal left: postgres
+// pgDropFinishedRecovery removes forest-recovery.conf once recovery is over (no recovery.signal left: postgres
 // promoted), so its restore_command and target do not linger.
 func (h *Helper) pgDropFinishedRecovery() error {
 	dir := h.path(dataDir(Postgres, h.Env))

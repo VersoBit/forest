@@ -1,29 +1,29 @@
 <?php
 
-use Falak\Deployments\Application\Actions\TriggerDeployment;
-use Falak\Deployments\Application\Jobs\EvaluateReleaseWatch;
-use Falak\Deployments\Application\Jobs\EvaluateReleaseWatches;
-use Falak\Deployments\Application\Watch\Migrations;
-use Falak\Deployments\Application\Watch\ReleaseWatcher;
-use Falak\Deployments\Contracts\DeploymentBadges;
-use Falak\Deployments\Domain\Enums\DeploymentStatus;
-use Falak\Deployments\Domain\Enums\Trigger;
-use Falak\Deployments\Domain\Enums\WatchStatus;
-use Falak\Deployments\Domain\Enums\WatchTrigger;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Deployments\Domain\Models\Release;
-use Falak\Deployments\Domain\Models\ReleaseWatch;
-use Falak\Deployments\Domain\Models\SiteSettings;
-use Falak\Deployments\Events\DeploymentRolledBack;
-use Falak\Deployments\Events\ReleaseWatchTriggered;
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Identity\Contracts\Role;
-use Falak\Insights\Events\IssueOpened;
-use Falak\Limits\Events\ServiceOomKilled;
-use Falak\Limits\Events\ServiceRestartLoop;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Telemetry\Contracts\AccessLogCounts;
-use Falak\Telemetry\Contracts\Data\RequestCounts;
+use Forest\Deployments\Application\Actions\TriggerDeployment;
+use Forest\Deployments\Application\Jobs\EvaluateReleaseWatch;
+use Forest\Deployments\Application\Jobs\EvaluateReleaseWatches;
+use Forest\Deployments\Application\Watch\Migrations;
+use Forest\Deployments\Application\Watch\ReleaseWatcher;
+use Forest\Deployments\Contracts\DeploymentBadges;
+use Forest\Deployments\Domain\Enums\DeploymentStatus;
+use Forest\Deployments\Domain\Enums\Trigger;
+use Forest\Deployments\Domain\Enums\WatchStatus;
+use Forest\Deployments\Domain\Enums\WatchTrigger;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Deployments\Domain\Models\Release;
+use Forest\Deployments\Domain\Models\ReleaseWatch;
+use Forest\Deployments\Domain\Models\SiteSettings;
+use Forest\Deployments\Events\DeploymentRolledBack;
+use Forest\Deployments\Events\ReleaseWatchTriggered;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Identity\Contracts\Role;
+use Forest\Insights\Events\IssueOpened;
+use Forest\Limits\Events\ServiceOomKilled;
+use Forest\Limits\Events\ServiceRestartLoop;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Telemetry\Contracts\AccessLogCounts;
+use Forest\Telemetry\Contracts\Data\RequestCounts;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
@@ -377,7 +377,7 @@ it('never rolls back while another deployment of the site is in progress, and a 
 it('detects migrations in deploy scripts', function (string $script, bool $migrates) {
     expect(Migrations::inScript($script))->toBe($migrates);
 })->with([
-    ['$FALAK_PHP artisan migrate --force', true],
+    ['$FOREST_PHP artisan migrate --force', true],
     ['php bin/console doctrine:migrations:migrate --no-interaction', true],
     ['bundle exec rails db:migrate', true],
     ['npx prisma migrate deploy', true],

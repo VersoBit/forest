@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Config\Application;
+namespace Forest\Config\Application;
 
-use Falak\Config\Contracts\Pointer;
+use Forest\Config\Contracts\Pointer;
 
 /**
  * **[decision]** Env values never leave Config unmasked for someone without `sites.env.view`: stored plans, plan and

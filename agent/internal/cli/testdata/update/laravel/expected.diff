@@ -1,5 +1,5 @@
---- falak.yaml
-+++ falak.yaml
+--- forest.yaml
++++ forest.yaml
 @@ -15,13 +15,45 @@
        # our own key, not in .env.example
        FEATURE_FLAGS: checkout-v2
@@ -28,12 +28,12 @@
 +      scheduler: true # detected: schedules in routes/console.php
 +    deploy:
 +      hooks:
-+        before_activate: | # detected: database/migrations (Falak's Laravel deploy steps, migrations on the leader)
-+          if [ "$FALAK_IS_LEADER" = "1" ]; then
-+            $FALAK_PHP artisan migrate --force
++        before_activate: | # detected: database/migrations (Forest's Laravel deploy steps, migrations on the leader)
++          if [ "$FOREST_IS_LEADER" = "1" ]; then
++            $FOREST_PHP artisan migrate --force
 +          fi
-+          $FALAK_PHP artisan optimize
-+          $FALAK_PHP artisan storage:link --force
++          $FOREST_PHP artisan optimize
++          $FOREST_PHP artisan storage:link --force
  
    main-db:
      type: database

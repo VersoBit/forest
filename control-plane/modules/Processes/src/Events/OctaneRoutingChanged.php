@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Processes\Events;
+namespace Forest\Processes\Events;
 
-use Falak\Processes\Contracts\OctaneRouting;
+use Forest\Processes\Contracts\OctaneRouting;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**

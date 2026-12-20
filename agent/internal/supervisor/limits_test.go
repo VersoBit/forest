@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/cgroup"
-	"github.com/OthmanHaba/falak/agent/internal/resources"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/cgroup"
+	"github.com/VersoBit/forest/agent/internal/resources"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 type fakeSlices struct {
@@ -113,30 +113,30 @@ func TestLaunchInSliceWrapsInScope(t *testing.T) {
 		t.Fatalf("%v %v", argv, fr.Lines())
 	}
 	argv, c, err = s.launch(Program{Name: "shop.worker", Command: []string{"php", "artisan", "queue:work"}, Slice: "worker_01j9z8y7x6w5v4t3s2r1q0p9na",
-		Cwd: "/srv/falak/sites/shop/current", OomScoreAdj: -500}, 2, cred)
-	want := "systemd-run --scope --quiet --collect --slice=falak-worker_01j9z8y7x6w5v4t3s2r1q0p9na.slice --unit=falak-proc-shop.worker-2.scope -- " +
+		Cwd: "/srv/forest/sites/shop/current", OomScoreAdj: -500}, 2, cred)
+	want := "systemd-run --scope --quiet --collect --slice=forest-worker_01j9z8y7x6w5v4t3s2r1q0p9na.slice --unit=forest-proc-shop.worker-2.scope -- " +
 		"choom -n -500 -- setpriv --reuid=1001 --regid=1002 --init-groups -- php artisan queue:work"
-	if err != nil || strings.Join(argv, " ") != want || c != nil || entered != "/srv/falak/sites/shop/current" {
+	if err != nil || strings.Join(argv, " ") != want || c != nil || entered != "/srv/forest/sites/shop/current" {
 		t.Fatalf("%s %v", strings.Join(argv, " "), err)
 	}
-	if l := fr.Lines(); len(l) != 2 || l[0] != "systemctl --version" || l[1] != "systemctl stop --quiet falak-proc-shop.worker-2.scope" {
+	if l := fr.Lines(); len(l) != 2 || l[0] != "systemctl --version" || l[1] != "systemctl stop --quiet forest-proc-shop.worker-2.scope" {
 		t.Fatalf("%v", l)
 	}
-	if !cgroup.ScopeUnitRe.MatchString("falak-proc-shop.worker-2") {
+	if !cgroup.ScopeUnitRe.MatchString("forest-proc-shop.worker-2") {
 		t.Fatal("scope name")
 	}
 
-	// The control-plane machine: a program without limits still runs capped, in falak.slice; one with limits in its
-	// own slice (a child of falak.slice).
-	s.opts.DefaultSlice = "falak.slice"
+	// The control-plane machine: a program without limits still runs capped, in forest.slice; one with limits in its
+	// own slice (a child of forest.slice).
+	s.opts.DefaultSlice = "forest.slice"
 	argv, c, err = s.launch(Program{Name: "shop.worker", Command: []string{"php", "artisan", "queue:work"}}, 0, cred)
-	want = "systemd-run --scope --quiet --collect --slice=falak.slice --unit=falak-proc-shop.worker-0.scope -- " +
+	want = "systemd-run --scope --quiet --collect --slice=forest.slice --unit=forest-proc-shop.worker-0.scope -- " +
 		"setpriv --reuid=1001 --regid=1002 --init-groups -- php artisan queue:work"
 	if err != nil || strings.Join(argv, " ") != want || c != nil {
 		t.Fatalf("%s %v", strings.Join(argv, " "), err)
 	}
 	argv, _, _ = s.launch(Program{Name: "shop.worker", Command: []string{"php"}, Slice: "site_shop"}, 0, nil)
-	if !strings.Contains(strings.Join(argv, " "), "--slice=falak-site_shop.slice ") {
+	if !strings.Contains(strings.Join(argv, " "), "--slice=forest-site_shop.slice ") {
 		t.Fatalf("%v", argv)
 	}
 }
@@ -164,7 +164,7 @@ func TestLaunchErrorsAreReported(t *testing.T) {
 func TestStartStopsOrphanedScopes(t *testing.T) {
 	dir := t.TempDir()
 	fr := (&runnertest.Fake{}).On("systemctl list-units", runner.Result{Stdout: []byte(
-		"falak-proc-shop.web-0.scope loaded active running Falak\nfalak-proc-gone-0.scope loaded active running x\nother.scope loaded active running y\n")})
+		"forest-proc-shop.web-0.scope loaded active running Forest\nforest-proc-gone-0.scope loaded active running x\nother.scope loaded active running y\n")})
 	state := `{"programs":[{"name":"shop.web","command":["/bin/sh","-c","exec sleep 30"],"numprocs":1}]}`
 	os.MkdirAll(filepath.Join(dir, "state"), 0o700)
 	os.WriteFile(filepath.Join(dir, "state", "proc.json"), []byte(state), 0o600)
@@ -179,7 +179,7 @@ func TestStartStopsOrphanedScopes(t *testing.T) {
 			stops = append(stops, l)
 		}
 	}
-	if strings.Join(stops, "|") != "systemctl stop --quiet falak-proc-gone-0.scope" {
+	if strings.Join(stops, "|") != "systemctl stop --quiet forest-proc-gone-0.scope" {
 		t.Fatal(fr.Lines())
 	}
 }

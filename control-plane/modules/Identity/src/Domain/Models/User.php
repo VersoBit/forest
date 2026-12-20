@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Identity\Domain\Models;
+namespace Forest\Identity\Domain\Models;
 
-use Falak\Identity\Application\Notifications\QueuedResetPassword;
-use Falak\Identity\Application\Notifications\QueuedVerifyEmail;
-use Falak\Identity\Database\Factories\UserFactory;
-use Falak\Kernel\Security\Casts\Sealed;
+use Forest\Identity\Application\Notifications\QueuedResetPassword;
+use Forest\Identity\Application\Notifications\QueuedVerifyEmail;
+use Forest\Identity\Database\Factories\UserFactory;
+use Forest\Kernel\Security\Casts\Sealed;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;

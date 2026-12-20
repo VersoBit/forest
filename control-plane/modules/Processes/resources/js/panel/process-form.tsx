@@ -1,4 +1,4 @@
-import { Button, Checkbox, Field, IconButton, Input, Select, Switch } from '@/components/falak';
+import { Button, Checkbox, Field, IconButton, Input, Select, Switch } from '@/components/forest';
 import { LimitsFields, cleanLimits, limitsSummary, type ResourceLimits } from '@/components/limits-fields';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { Plus, Trash2 } from 'lucide-react';

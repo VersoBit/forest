@@ -1,11 +1,11 @@
 {
   "admin": {
-    "listen": "unix//run/falak-edge/admin.sock|0600"
+    "listen": "unix//run/forest-edge/admin.sock|0600"
   },
   "apps": {
     "http": {
       "servers": {
-        "falak": {
+        "forest": {
           "client_ip_headers": [
             "CF-Connecting-IP"
           ],
@@ -15,13 +15,13 @@
           "logs": {
             "logger_names": {
               "api.test": [
-                "falak-access-api"
+                "forest-access-api"
               ],
               "shop.test": [
-                "falak-access-shop"
+                "forest-access-shop"
               ],
               "www.api.test": [
-                "falak-access-api"
+                "forest-access-api"
               ]
             },
             "skip_unmapped_hosts": true
@@ -49,7 +49,7 @@
               "terminal": true
             },
             {
-              "@id": "falak-site-api",
+              "@id": "forest-site-api",
               "handle": [
                 {
                   "handler": "subroute",
@@ -123,12 +123,12 @@
                     {
                       "handle": [
                         {
-                          "@id": "falak-upstreams-api",
+                          "@id": "forest-upstreams-api",
                           "handler": "reverse_proxy",
                           "headers": {
                             "request": {
                               "set": {
-                                "X-Falak-Function": [
+                                "X-Forest-Function": [
                                   "f"
                                 ]
                               }
@@ -168,7 +168,7 @@
               "terminal": true
             },
             {
-              "@id": "falak-site-go",
+              "@id": "forest-site-go",
               "handle": [
                 {
                   "handler": "subroute",
@@ -214,7 +214,7 @@
               "terminal": true
             },
             {
-              "@id": "falak-site-shop",
+              "@id": "forest-site-shop",
               "handle": [
                 {
                   "handler": "subroute",
@@ -402,7 +402,7 @@
             "source": "static"
           }
         },
-        "falak_http": {
+        "forest_http": {
           "client_ip_headers": [
             "CF-Connecting-IP"
           ],
@@ -411,7 +411,7 @@
           ],
           "routes": [
             {
-              "@id": "falak-site-web",
+              "@id": "forest-site-web",
               "handle": [
                 {
                   "handler": "subroute",
@@ -565,30 +565,30 @@
           "http.log.access"
         ]
       },
-      "falak-access-api": {
+      "forest-access-api": {
         "encoder": {
           "format": "json"
         },
         "include": [
-          "http.log.access.falak-access-api"
+          "http.log.access.forest-access-api"
         ],
         "writer": {
-          "filename": "/var/log/falak/access/api.log",
+          "filename": "/var/log/forest/access/api.log",
           "output": "file",
           "roll_keep": 3,
           "roll_keep_days": 7,
           "roll_size_mb": 10
         }
       },
-      "falak-access-shop": {
+      "forest-access-shop": {
         "encoder": {
           "format": "json"
         },
         "include": [
-          "http.log.access.falak-access-shop"
+          "http.log.access.forest-access-shop"
         ],
         "writer": {
-          "filename": "/var/log/falak/access/shop.log",
+          "filename": "/var/log/forest/access/shop.log",
           "output": "file",
           "roll_keep": 3,
           "roll_keep_days": 7,

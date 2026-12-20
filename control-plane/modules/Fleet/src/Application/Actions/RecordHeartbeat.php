@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Fleet\Application\Actions;
+namespace Forest\Fleet\Application\Actions;
 
-use Falak\Fleet\Application\CommandRedelivery;
-use Falak\Fleet\Contracts\AgentStatus;
-use Falak\Fleet\Contracts\CommandStatus;
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Fleet\Domain\Models\AgentMetric;
-use Falak\Fleet\Events\AgentCameOnline;
-use Falak\Fleet\Events\AgentDatabasesReported;
-use Falak\Fleet\Events\AgentFactsReported;
-use Falak\Fleet\Events\AgentSecretsMissing;
-use Falak\Fleet\Events\AgentServiceEventsReported;
-use Falak\Fleet\Events\AgentVersionChanged;
+use Forest\Fleet\Application\CommandRedelivery;
+use Forest\Fleet\Contracts\AgentStatus;
+use Forest\Fleet\Contracts\CommandStatus;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Fleet\Domain\Models\AgentMetric;
+use Forest\Fleet\Events\AgentCameOnline;
+use Forest\Fleet\Events\AgentDatabasesReported;
+use Forest\Fleet\Events\AgentFactsReported;
+use Forest\Fleet\Events\AgentSecretsMissing;
+use Forest\Fleet\Events\AgentServiceEventsReported;
+use Forest\Fleet\Events\AgentVersionChanged;
 use Illuminate\Support\Carbon;
 
 final class RecordHeartbeat
@@ -21,7 +21,7 @@ final class RecordHeartbeat
 
     /**
      * @param  array<string, mixed>  $heartbeat  validated heartbeat.schema.json document
-     * @param  ?string  $session  the reporting agent process (X-Falak-Agent-Session)
+     * @param  ?string  $session  the reporting agent process (X-Forest-Agent-Session)
      */
     public function __invoke(Agent $agent, array $heartbeat, ?string $ip = null, ?string $session = null): void
     {

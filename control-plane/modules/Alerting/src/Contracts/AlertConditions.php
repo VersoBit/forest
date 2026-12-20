@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Alerting\Contracts;
+namespace Forest\Alerting\Contracts;
 
 use Closure;
-use Falak\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Contracts\Data\AlertData;
 
 /**
  * Stateful conditions observed by periodic checks (a disk above 80%, a certificate close to expiry, a backup overdue):

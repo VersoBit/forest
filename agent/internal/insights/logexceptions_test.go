@@ -5,15 +5,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/otlp"
+	"github.com/VersoBit/forest/agent/internal/otlp"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 )
 
 // A Laravel "[stacktrace]" block as the log writes it (JSON escapes already undone by the tailer).
-const laravelStack = `#0 /srv/falak/sites/shop/releases/01JREL/vendor/laravel/framework/src/Illuminate/Routing/Controller.php(54): App\Http\Controllers\Cart->show(Object(Illuminate\Http\Request))
-#1 /srv/falak/sites/shop/releases/01JREL/app/Http/Middleware/Locale.php(20): Illuminate\Routing\Controller->callAction('show', Array)
+const laravelStack = `#0 /srv/forest/sites/shop/releases/01JREL/vendor/laravel/framework/src/Illuminate/Routing/Controller.php(54): App\Http\Controllers\Cart->show(Object(Illuminate\Http\Request))
+#1 /srv/forest/sites/shop/releases/01JREL/app/Http/Middleware/Locale.php(20): Illuminate\Routing\Controller->callAction('show', Array)
 #2 [internal function]: App\Http\Middleware\Locale->handle(Object(Illuminate\Http\Request), Object(Closure))
 #3 {main}`
 
@@ -38,7 +38,7 @@ func TestExceptionKey(t *testing.T) {
 	for _, tc := range []struct{ name, typ, stack, want string }{
 		{"first in-app frame", `\DivisionByZeroError`, laravelStack, "DivisionByZeroError\napp/Http/Middleware/Locale.php:Illuminate\\Routing\\Controller->callAction"},
 		{"line numbers and releases do not matter", "DivisionByZeroError",
-			"#0 /srv/falak/sites/shop/releases/01JOTHER/app/Http/Middleware/Locale.php(99): Illuminate\\Routing\\Controller->callAction('index')",
+			"#0 /srv/forest/sites/shop/releases/01JOTHER/app/Http/Middleware/Locale.php(99): Illuminate\\Routing\\Controller->callAction('index')",
 			"DivisionByZeroError\napp/Http/Middleware/Locale.php:Illuminate\\Routing\\Controller->callAction"},
 		{"vendor only: first frame with a file", "RuntimeException", "#0 /app/vendor/a/b.php(1): f()\n#1 /app/vendor/c/d.php(2): g()", "RuntimeException\n/app/vendor/a/b.php:f"},
 		{"no frames", "RuntimeException", "", "RuntimeException"},
@@ -57,7 +57,7 @@ func logException(at time.Time) LogException {
 
 func apmBatch(site string, sp *tracepb.Span) []*tracepb.ResourceSpans {
 	return []*tracepb.ResourceSpans{{
-		Resource:   &resourcepb.Resource{Attributes: []*commonpb.KeyValue{otlp.Str("falak.site.id", site)}},
+		Resource:   &resourcepb.Resource{Attributes: []*commonpb.KeyValue{otlp.Str("forest.site.id", site)}},
 		ScopeSpans: []*tracepb.ScopeSpans{{Spans: []*tracepb.Span{sp}}},
 	}}
 }
@@ -94,7 +94,7 @@ func TestLogExceptionSentWhenTheSiteRunsAPMButDidNotReportIt(t *testing.T) {
 	tee := New(p, func() time.Time { return now }, nil)
 	tee.ObserveLogException(logException(base))
 	now = base.Add(5 * time.Second)
-	tee.ObserveSpans(apmBatch("01SITE", span("GET /cart", 0, 10, otlp.Str("falak.event.type", "request"))))
+	tee.ObserveSpans(apmBatch("01SITE", span("GET /cart", 0, 10, otlp.Str("forest.event.type", "request"))))
 	now = base.Add(LogHold + time.Second)
 	tee.Flush(context.Background())
 	if got := p.byKind("exception"); len(got) != 1 || got[0]["event_type"] != "log" {
@@ -114,7 +114,7 @@ func TestLogExceptionMatchesAPMWhateverTheAppTimezone(t *testing.T) {
 	sp := span("handle", 0, 10)
 	sp.Events = []*tracepb.Span_Event{{Name: "exception", TimeUnixNano: uint64(base.Add(time.Second).UnixNano()), Attributes: []*commonpb.KeyValue{
 		otlp.Str("exception.type", "DivisionByZeroError"), otlp.Str("exception.message", "Division by zero"),
-		otlp.Str("exception.stacktrace", "#0 /srv/falak/sites/shop/releases/01JNEW/app/Http/Middleware/Locale.php(21): Illuminate\\Routing\\Controller->callAction('show', Array)"),
+		otlp.Str("exception.stacktrace", "#0 /srv/forest/sites/shop/releases/01JNEW/app/Http/Middleware/Locale.php(21): Illuminate\\Routing\\Controller->callAction('show', Array)"),
 	}}}
 	tee.ObserveSpans(apmBatch("01SITE", sp))
 	tee.ObserveLogException(logException(base.Add(3 * time.Hour))) // an app in UTC+3
@@ -128,7 +128,7 @@ func TestLogExceptionMatchesAPMWhateverTheAppTimezone(t *testing.T) {
 	}
 }
 
-// An exception span event without falak.event.type (an app traced by a plain OTel SDK) with the same key, close in
+// An exception span event without forest.event.type (an app traced by a plain OTel SDK) with the same key, close in
 // time, is the same exception; another exception of the same site is not.
 func TestLogExceptionDroppedWhenAnAPMExceptionMatches(t *testing.T) {
 	p := &fakePoster{}
@@ -137,7 +137,7 @@ func TestLogExceptionDroppedWhenAnAPMExceptionMatches(t *testing.T) {
 	sp := span("handle", 0, 10)
 	sp.Events = []*tracepb.Span_Event{{Name: "exception", TimeUnixNano: uint64(base.Add(2 * time.Second).UnixNano()), Attributes: []*commonpb.KeyValue{
 		otlp.Str("exception.type", "DivisionByZeroError"), otlp.Str("exception.message", "Division by zero"),
-		otlp.Str("exception.stacktrace", "#0 /srv/falak/sites/shop/releases/01JNEW/app/Http/Middleware/Locale.php(21): Illuminate\\Routing\\Controller->callAction('show', Array)"),
+		otlp.Str("exception.stacktrace", "#0 /srv/forest/sites/shop/releases/01JNEW/app/Http/Middleware/Locale.php(21): Illuminate\\Routing\\Controller->callAction('show', Array)"),
 	}}}
 	tee.ObserveSpans(apmBatch("01SITE", sp))
 	tee.ObserveLogException(logException(base))

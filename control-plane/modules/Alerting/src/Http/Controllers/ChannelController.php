@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Alerting\Http\Controllers;
+namespace Forest\Alerting\Http\Controllers;
 
-use Falak\Alerting\Application\Actions\DeleteChannel;
-use Falak\Alerting\Application\Actions\MakeDefaultChannel;
-use Falak\Alerting\Application\Actions\SaveChannel;
-use Falak\Alerting\Application\Actions\SendTestMessage;
-use Falak\Alerting\Domain\Enums\ChannelType;
-use Falak\Alerting\Domain\Models\Channel;
-use Falak\Alerting\Http\Requests\ChannelRequest;
-use Falak\Alerting\Infrastructure\Senders\SenderRegistry;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
+use Forest\Alerting\Application\Actions\DeleteChannel;
+use Forest\Alerting\Application\Actions\MakeDefaultChannel;
+use Forest\Alerting\Application\Actions\SaveChannel;
+use Forest\Alerting\Application\Actions\SendTestMessage;
+use Forest\Alerting\Domain\Enums\ChannelType;
+use Forest\Alerting\Domain\Models\Channel;
+use Forest\Alerting\Http\Requests\ChannelRequest;
+use Forest\Alerting\Infrastructure\Senders\SenderRegistry;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;

@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Config\Application\Reading;
+namespace Forest\Config\Application\Reading;
 
-use Falak\Config\Contracts\Pointer;
+use Forest\Config\Contracts\Pointer;
 
 /**
  * Line and column of the values of a JSON file by JSON Pointer (a small scanner over the text; the file has already

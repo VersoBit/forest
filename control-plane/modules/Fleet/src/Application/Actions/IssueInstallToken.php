@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Fleet\Application\Actions;
+namespace Forest\Fleet\Application\Actions;
 
 use DateTimeImmutable;
-use Falak\Fleet\Contracts\Data\InstallToken as InstallTokenData;
-use Falak\Fleet\Domain\Models\InstallToken;
-use Falak\Fleet\Infrastructure\PanelUrls;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Fleet\Contracts\Data\InstallToken as InstallTokenData;
+use Forest\Fleet\Domain\Models\InstallToken;
+use Forest\Fleet\Infrastructure\PanelUrls;
+use Forest\Identity\Contracts\AuditLog;
 use Illuminate\Support\Str;
 
 final class IssueInstallToken

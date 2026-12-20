@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Alerting\Application;
+namespace Forest\Alerting\Application;
 
 use DateTimeImmutable;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Alerting\Domain\Models\Alert;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Alerting\Domain\Models\Alert;
 
 /**
  * What a channel sender renders: an alert (or a test message).
@@ -26,7 +26,7 @@ final readonly class AlertMessage
         public bool $resolved,
         public DateTimeImmutable $createdAt,
         public bool $test = false,
-        // Label of the suggested fix at $url ("Grow volume"), shown instead of the generic "Open in Falak".
+        // Label of the suggested fix at $url ("Grow volume"), shown instead of the generic "Open in Forest".
         public ?string $action = null,
     ) {}
 
@@ -54,7 +54,7 @@ final readonly class AlertMessage
             $organizationId,
             'alerting.test',
             Severity::Info,
-            'Falak test alert',
+            'Forest test alert',
             "This is a test message for the \"{$channelName}\" channel. If you can read it, the channel works.",
             url('/settings/alert-channels'),
             [],
@@ -72,10 +72,10 @@ final readonly class AlertMessage
         return "[{$tag}] {$this->title}";
     }
 
-    /** What the link to $url says: the suggested fix, else "Open in Falak". */
+    /** What the link to $url says: the suggested fix, else "Open in Forest". */
     public function linkLabel(): string
     {
-        return $this->action ?? 'Open in Falak';
+        return $this->action ?? 'Open in Forest';
     }
 
     /**

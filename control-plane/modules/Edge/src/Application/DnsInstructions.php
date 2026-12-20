@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Edge\Application;
+namespace Forest\Edge\Application;
 
-use Falak\Edge\Contracts\Data\DnsTarget;
+use Forest\Edge\Contracts\Data\DnsTarget;
 
 /**
  * The DNS records a user adds at their DNS provider for a custom domain.
@@ -25,7 +25,7 @@ final class DnsInstructions
     /**
      * @param  list<DnsTarget>  $targets  {@see DnsTargets}
      * @param  ?string  $generated  the site's generated name, offered as a CNAME target for subdomains
-     * @param  ?string  $managedZone  the Cloudflare zone Falak manages the records in (nothing to add by hand)
+     * @param  ?string  $managedZone  the Cloudflare zone Forest manages the records in (nothing to add by hand)
      * @return array{name: string, zone: string, host: string, apex: bool, ttl: int, records: list<array{type: string, name: string, host: string, value: string, target: string}>, alternative: ?array{type: string, name: string, host: string, value: string}, notes: list<string>}
      */
     public static function for(string $name, array $targets, ?string $generated = null, ?string $managedZone = null): array
@@ -64,8 +64,8 @@ final class DnsInstructions
         }
 
         if ($managedZone !== null) {
-            // Falak creates these records itself; Let's Encrypt reaches the server through Cloudflare (HTTP-01).
-            $notes = ["Falak manages these records in Cloudflare ({$managedZone}): nothing to add by hand. The orange cloud is fine: Cloudflare passes Let's Encrypt's check through to the server."];
+            // Forest creates these records itself; Let's Encrypt reaches the server through Cloudflare (HTTP-01).
+            $notes = ["Forest manages these records in Cloudflare ({$managedZone}): nothing to add by hand. The orange cloud is fine: Cloudflare passes Let's Encrypt's check through to the server."];
         } else {
             $notes[] = 'Cloudflare: set the record to “DNS only” (grey cloud) until the certificate is issued, so Let\'s Encrypt reaches the server over HTTP on port 80.';
         }

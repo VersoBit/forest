@@ -1,30 +1,30 @@
 <?php
 
-use Falak\Alerting\Domain\Models\Alert;
-use Falak\Fleet\Domain\Models\Certificate;
-use Falak\Fleet\Events\AgentCameOnline;
-use Falak\Identity\Application\Actions\AssignRole;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Network\Application\ApplyProtection;
-use Falak\Network\Application\Jobs\ConvergeProtection;
-use Falak\Network\Application\ProtectionGuards;
-use Falak\Network\Domain\Models\IpBlock;
-use Falak\Network\Domain\Models\PrivateNetwork;
-use Falak\Network\Domain\Models\ProtectionState;
-use Falak\Network\Domain\Support\Cidr;
-use Falak\Network\Events\PrivateNetworkChanged;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Servers\Events\ServerProvisioned;
-use Falak\Sites\Contracts\BuildMode;
-use Falak\Sites\Contracts\Data\LaravelSettings;
-use Falak\Sites\Contracts\Framework;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetRole;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
+use Forest\Alerting\Domain\Models\Alert;
+use Forest\Fleet\Domain\Models\Certificate;
+use Forest\Fleet\Events\AgentCameOnline;
+use Forest\Identity\Application\Actions\AssignRole;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Network\Application\ApplyProtection;
+use Forest\Network\Application\Jobs\ConvergeProtection;
+use Forest\Network\Application\ProtectionGuards;
+use Forest\Network\Domain\Models\IpBlock;
+use Forest\Network\Domain\Models\PrivateNetwork;
+use Forest\Network\Domain\Models\ProtectionState;
+use Forest\Network\Domain\Support\Cidr;
+use Forest\Network\Events\PrivateNetworkChanged;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Servers\Events\ServerProvisioned;
+use Forest\Sites\Contracts\BuildMode;
+use Forest\Sites\Contracts\Data\LaravelSettings;
+use Forest\Sites\Contracts\Framework;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetRole;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
@@ -40,7 +40,7 @@ require_once __DIR__.'/../../../Fleet/tests/Support/helpers.php';
  */
 
 beforeEach(function () {
-    config(['fleet.ca_path' => sys_get_temp_dir().'/falak-ca-test', 'network.protection.control_plane_addresses' => ['198.51.100.200']]);
+    config(['fleet.ca_path' => sys_get_temp_dir().'/forest-ca-test', 'network.protection.control_plane_addresses' => ['198.51.100.200']]);
     $this->agents = FakeAgentGateway::install();
     [$this->user, $this->organization] = actingAsMember(Role::Admin);
     $this->server = network_server($this->organization, ['name' => 'web-1', 'ipv4' => '192.0.2.10', 'ipv6' => null, 'private_ipv4' => null]);
@@ -198,7 +198,7 @@ it('rate-limits unblocks and counts a site-wide block once', function () {
     $second = network_server($this->organization, ['name' => 'web-2', 'ipv4' => '192.0.2.11']);
     $site = Site::query()->create(['organization_id' => $this->organization->id, 'name' => 'Shop', 'slug' => 'shop', 'runtime' => SiteRuntime::FrankenPhp,
         'build_mode' => BuildMode::Native, 'framework' => Framework::Laravel, 'php_version' => '8.4', 'web_directory' => 'public', 'unix_user' => 'shop',
-        'isolated' => true, 'repository' => 'acme/shop', 'branch' => 'main', 'deploy_script' => '$FALAK_FETCH', 'laravel' => new LaravelSettings]);
+        'isolated' => true, 'repository' => 'acme/shop', 'branch' => 'main', 'deploy_script' => '$FOREST_FETCH', 'laravel' => new LaravelSettings]);
     foreach ([$this->server, $second] as $i => $server) {
         SiteTarget::query()->create(['site_id' => $site->id, 'server_id' => $server->id, 'role' => $i === 0 ? TargetRole::Leader : TargetRole::Member, 'status' => TargetStatus::Ready]);
     }

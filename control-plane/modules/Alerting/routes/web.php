@@ -1,10 +1,10 @@
 <?php
 
-use Falak\Alerting\Http\Controllers\ChannelController;
-use Falak\Alerting\Http\Controllers\HistoryController;
-use Falak\Alerting\Http\Controllers\NotificationController;
-use Falak\Alerting\Http\Controllers\RuleController;
-use Falak\Kernel\Http\LegacyRedirect;
+use Forest\Alerting\Http\Controllers\ChannelController;
+use Forest\Alerting\Http\Controllers\HistoryController;
+use Forest\Alerting\Http\Controllers\NotificationController;
+use Forest\Alerting\Http\Controllers\RuleController;
+use Forest\Kernel\Http\LegacyRedirect;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'org'])->group(function () {

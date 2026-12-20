@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Limits\Application;
+namespace Forest\Limits\Application;
 
-use Falak\Databases\Contracts\DatabaseDirectory;
-use Falak\Processes\Contracts\Data\ProcessOwner;
-use Falak\Processes\Contracts\ProcessOwners;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteRuntime;
+use Forest\Databases\Contracts\DatabaseDirectory;
+use Forest\Processes\Contracts\Data\ProcessOwner;
+use Forest\Processes\Contracts\ProcessOwners;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteRuntime;
 
 /**
- * Maps an agent's service event to the Falak service it is about, within the reporting server's organization only:
+ * Maps an agent's service event to the Forest service it is about, within the reporting server's organization only:
  *
- *  - a container by its labels: a database instance (falak.db.instance), a Docker site (falak.site, the slug), a
+ *  - a container by its labels: a database instance (forest.db.instance), a Docker site (forest.site, the slug), a
  *    compose service (the project is the site's slug);
  *  - a slice by its key: site_<slug with underscores>, worker_<id>, daemon_<id>;
  *  - a program by its proc.apply name (Processes' last applied state of the server).

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Limits\Infrastructure;
+namespace Forest\Limits\Infrastructure;
 
-use Falak\Databases\Contracts\DatabaseDirectory;
-use Falak\Limits\Contracts\CapacitySource;
-use Falak\Limits\Contracts\Data\CapacityItem;
+use Forest\Databases\Contracts\DatabaseDirectory;
+use Forest\Limits\Contracts\CapacitySource;
+use Forest\Limits\Contracts\Data\CapacityItem;
 
 /**
  * Database instances: one container each, with the memory (and CPU) limit set when it was created. The directory

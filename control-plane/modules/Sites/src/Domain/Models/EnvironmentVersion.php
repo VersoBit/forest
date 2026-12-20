@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Sites\Domain\Models;
+namespace Forest\Sites\Domain\Models;
 
-use Falak\Kernel\Security\Casts\SealedArray;
-use Falak\Sites\Contracts\Data\EnvironmentData;
+use Forest\Kernel\Security\Casts\SealedArray;
+use Forest\Sites\Contracts\Data\EnvironmentData;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

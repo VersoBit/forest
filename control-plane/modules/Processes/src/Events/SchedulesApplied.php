@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Processes\Events;
+namespace Forest\Processes\Events;
 
-use Falak\Processes\Contracts\Data\ScheduledJobData;
+use Forest\Processes\Contracts\Data\ScheduledJobData;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**

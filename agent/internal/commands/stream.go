@@ -6,7 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/OthmanHaba/falak/agent/internal/redact"
+	"github.com/VersoBit/forest/agent/internal/redact"
 )
 
 // maxChunk bounds the data of one output event.

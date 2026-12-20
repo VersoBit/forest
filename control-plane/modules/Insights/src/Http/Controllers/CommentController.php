@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Insights\Http\Controllers;
+namespace Forest\Insights\Http\Controllers;
 
-use Falak\Insights\Application\Actions\CommentOnIssue;
-use Falak\Insights\Domain\Models\Issue;
-use Falak\Insights\Domain\Models\IssueComment;
-use Falak\Kernel\Http\Controller;
+use Forest\Insights\Application\Actions\CommentOnIssue;
+use Forest\Insights\Domain\Models\Issue;
+use Forest\Insights\Domain\Models\IssueComment;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 

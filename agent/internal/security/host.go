@@ -11,7 +11,7 @@ import (
 // Update paths.
 const (
 	AutoUpgrades     = "/etc/apt/apt.conf.d/20auto-upgrades"
-	FalakUnattended  = "/etc/apt/apt.conf.d/52falak-unattended"
+	ForestUnattended = "/etc/apt/apt.conf.d/52forest-unattended"
 	RebootRequired   = "/var/run/reboot-required"
 	rebootPkgs       = "/var/run/reboot-required.pkgs"
 	aptSimulateLimit = 30 * time.Second

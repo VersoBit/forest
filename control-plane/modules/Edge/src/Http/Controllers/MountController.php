@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Edge\Http\Controllers;
+namespace Forest\Edge\Http\Controllers;
 
-use Falak\Edge\Application\ComposeServiceDomains;
-use Falak\Edge\Application\PathMounts;
-use Falak\Edge\Contracts\EdgeRoutes;
-use Falak\Edge\Domain\Models\Mount;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Edge\Application\ComposeServiceDomains;
+use Forest\Edge\Application\PathMounts;
+use Forest\Edge\Contracts\EdgeRoutes;
+use Forest\Edge\Domain\Models\Mount;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 

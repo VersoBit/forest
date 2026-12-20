@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Edge\Application\Actions;
+namespace Forest\Edge\Application\Actions;
 
-use Falak\Edge\Application\EdgeChanges;
-use Falak\Edge\Domain\Models\LoadBalancer;
-use Falak\Edge\Domain\Models\SiteSetting;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Network\Contracts\Tailnet;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Contracts\Data\SiteData;
+use Forest\Edge\Application\EdgeChanges;
+use Forest\Edge\Domain\Models\LoadBalancer;
+use Forest\Edge\Domain\Models\SiteSetting;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Network\Contracts\Tailnet;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\Data\SiteData;
 use Illuminate\Validation\ValidationException;
 
 final class UpdateSiteSettings

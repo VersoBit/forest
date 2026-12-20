@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Edge\Application\Actions;
+namespace Forest\Edge\Application\Actions;
 
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Edge\Domain\Enums\WwwRedirect;
-use Falak\Edge\Domain\Models\Certificate;
-use Falak\Edge\Domain\Models\DnsCredential;
-use Falak\Edge\Domain\Models\Domain;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Domain\Enums\WwwRedirect;
+use Forest\Edge\Domain\Models\Certificate;
+use Forest\Edge\Domain\Models\DnsCredential;
+use Forest\Edge\Domain\Models\Domain;
 use Illuminate\Validation\ValidationException;
 
 trait ValidatesDomainTls

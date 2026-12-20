@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Templates\Domain;
+namespace Forest\Templates\Domain;
 
 use InvalidArgumentException;
 use Ramsey\Uuid\Uuid;

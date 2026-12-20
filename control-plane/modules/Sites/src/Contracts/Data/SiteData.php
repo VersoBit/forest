@@ -1,23 +1,23 @@
 <?php
 
-namespace Falak\Sites\Contracts\Data;
+namespace Forest\Sites\Contracts\Data;
 
-use Falak\Limits\Contracts\LimitDefaults;
-use Falak\Limits\Contracts\ResourceLimits;
-use Falak\Sites\Contracts\BuildMode;
-use Falak\Sites\Contracts\ComposeSource;
-use Falak\Sites\Contracts\Framework;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetStatus;
+use Forest\Limits\Contracts\LimitDefaults;
+use Forest\Limits\Contracts\ResourceLimits;
+use Forest\Sites\Contracts\BuildMode;
+use Forest\Sites\Contracts\ComposeSource;
+use Forest\Sites\Contracts\Framework;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetStatus;
 
 final readonly class SiteData
 {
     /**
-     * @param  string  $slug  directory name under /srv/falak/sites and FPM pool name (^[a-z0-9][a-z0-9-]{0,62}$)
-     * @param  string  $rootPath  /srv/falak/sites/<slug>
+     * @param  string  $slug  directory name under /srv/forest/sites and FPM pool name (^[a-z0-9][a-z0-9-]{0,62}$)
+     * @param  string  $rootPath  /srv/forest/sites/<slug>
      * @param  string  $webDirectory  document root relative to the release ("public", "" for the release root)
      * @param  ?int  $appPort  loopback host port Caddy proxies to (node/bun/deno listen on it; docker/compose publish to it)
-     * @param  ?string  $testDomain  <slug>.<FALAK_TEST_DOMAIN> when enabled
+     * @param  ?string  $testDomain  <slug>.<FOREST_TEST_DOMAIN> when enabled
      * @param  list<SiteTargetData>  $targets
      * @param  ?ComposeConfig  $compose  compose runtime only
      * @param  ?int  $containerPort  docker runtime: the port the app listens on inside its container
@@ -104,7 +104,7 @@ final readonly class SiteData
     /** PHP-FPM pool socket on each target (php-fpm runtime only). */
     public function fpmSocket(): ?string
     {
-        return $this->runtime === SiteRuntime::PhpFpm && $this->phpVersion ? "/run/php/falak-{$this->slug}-{$this->phpVersion}.sock" : null;
+        return $this->runtime === SiteRuntime::PhpFpm && $this->phpVersion ? "/run/php/forest-{$this->slug}-{$this->phpVersion}.sock" : null;
     }
 
     /** PHP CLI binary on the site's servers (e.g. "php8.4"); plain "php" for non-PHP runtimes. */

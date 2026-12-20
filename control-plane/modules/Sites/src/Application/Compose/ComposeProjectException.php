@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Sites\Application\Compose;
+namespace Forest\Sites\Application\Compose;
 
 use RuntimeException;
 

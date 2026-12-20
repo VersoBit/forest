@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/proc.apply.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/proc.apply.schema.json",
   "title": "proc.apply — full desired set of supervised processes (built-in supervisor)",
-  "x-falak-redeliverable": true,
+  "x-forest-redeliverable": true,
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -141,7 +141,7 @@
           "site": {
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
-            "description": "Site slug (directory name under /srv/falak/sites)"
+            "description": "Site slug (directory name under /srv/forest/sites)"
           },
           "mask": {
             "type": "array",
@@ -155,7 +155,7 @@
           "slice": {
             "type": "string",
             "pattern": "^[a-z0-9_]{1,80}$",
-            "description": "Runs every instance in this slice of `slices` (a transient scope falak-proc-<name>-<i>.scope via systemd-run; setpriv drops to `user`); omitted = the agent's own cgroup"
+            "description": "Runs every instance in this slice of `slices` (a transient scope forest-proc-<name>-<i>.scope via systemd-run; setpriv drops to `user`); omitted = the agent's own cgroup"
           },
           "oom_score_adj": {
             "type": "integer",
@@ -176,7 +176,7 @@
     "slices": {
       "type": "array",
       "maxItems": 1000,
-      "description": "The full desired set of Falak slices (resource limits of programs and of sites' own PHP-FPM masters). Written to /etc/systemd/system/falak-<name>.slice and applied live (systemctl set-property --runtime) before the programs converge; managed slices not listed are removed afterwards (an active one only loses its limits). An invalid slice is skipped and reported in the result's slice_errors, never the whole set.",
+      "description": "The full desired set of Forest slices (resource limits of programs and of sites' own PHP-FPM masters). Written to /etc/systemd/system/forest-<name>.slice and applied live (systemctl set-property --runtime) before the programs converge; managed slices not listed are removed afterwards (an active one only loses its limits). An invalid slice is skipped and reported in the result's slice_errors, never the whole set.",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -187,7 +187,7 @@
           "name": {
             "type": "string",
             "pattern": "^[a-z0-9_]{1,80}$",
-            "description": "Slice key: the unit is falak-<name>.slice under falak.slice (no dashes: a dash nests a slice under another)"
+            "description": "Slice key: the unit is forest-<name>.slice under forest.slice (no dashes: a dash nests a slice under another)"
           },
           "memory_max_bytes": {
             "type": "integer",

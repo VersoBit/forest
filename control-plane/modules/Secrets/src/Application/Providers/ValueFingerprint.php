@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Secrets\Application\Providers;
+namespace Forest\Secrets\Application\Providers;
 
-use Falak\Kernel\Security\DataKey;
-use Falak\Kernel\Security\KeyRing;
-use Falak\Kernel\Security\KeyUnavailable;
+use Forest\Kernel\Security\DataKey;
+use Forest\Kernel\Security\KeyRing;
+use Forest\Kernel\Security\KeyUnavailable;
 
 /**
  * How the watch tells a value changed without storing it: an HMAC-SHA256 under a key derived (HKDF) from the
@@ -41,6 +41,6 @@ final class ValueFingerprint
 
     private function hmacKey(string $keyId, string $organizationId): string
     {
-        return hash_hkdf('sha256', $this->keys->material($keyId), 32, 'falak:secrets:linked-value:'.$organizationId);
+        return hash_hkdf('sha256', $this->keys->material($keyId), 32, 'forest:secrets:linked-value:'.$organizationId);
     }
 }

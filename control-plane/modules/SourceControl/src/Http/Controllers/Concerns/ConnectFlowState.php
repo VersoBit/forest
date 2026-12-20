@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\SourceControl\Http\Controllers\Concerns;
+namespace Forest\SourceControl\Http\Controllers\Concerns;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;

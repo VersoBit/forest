@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Telemetry\Application\Console;
+namespace Forest\Telemetry\Application\Console;
 
-use Falak\Telemetry\Application\Actions\ProvisionGrafana;
-use Falak\Telemetry\Domain\Models\GrafanaState;
-use Falak\Telemetry\Infrastructure\Grafana\GrafanaClient;
+use Forest\Telemetry\Application\Actions\ProvisionGrafana;
+use Forest\Telemetry\Domain\Models\GrafanaState;
+use Forest\Telemetry\Infrastructure\Grafana\GrafanaClient;
 use Illuminate\Console\Command;
 use Throwable;
 
@@ -16,12 +16,12 @@ final class ProvisionGrafanaCommand extends Command
 {
     protected $signature = 'telemetry:grafana:provision {--organization=* : Organization id(s); defaults to every previously provisioned organization}';
 
-    protected $description = 'Provision Grafana datasources, organization folders and Falak dashboards';
+    protected $description = 'Provision Grafana datasources, organization folders and Forest dashboards';
 
     public function handle(GrafanaClient $grafana, ProvisionGrafana $provision): int
     {
         if (! $grafana->configured()) {
-            $this->error('Grafana is not configured (FALAK_GRAFANA_URL / FALAK_GRAFANA_TOKEN).');
+            $this->error('Grafana is not configured (FOREST_GRAFANA_URL / FOREST_GRAFANA_TOKEN).');
 
             return self::FAILURE;
         }

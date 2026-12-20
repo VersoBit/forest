@@ -13,7 +13,7 @@ import {
     StatusBadge,
     Textarea,
     toast,
-} from '@/components/falak';
+} from '@/components/forest';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { Head, Link, router, usePoll } from '@inertiajs/react';
 import { Box, Plus, Skull } from 'lucide-react';
@@ -112,7 +112,7 @@ export default function Index({ sandboxes, snapshots, servers, limits, can }: Pr
                         description:
                             servers.length === 0
                                 ? 'Sandboxes need an active app server with sandboxes enabled and an up-to-date agent.'
-                                : 'Create one here, with `falak sandbox create`, or let an agent create its own through `falak mcp`.',
+                                : 'Create one here, with `forest sandbox create`, or let an agent create its own through `forest mcp`.',
                         action: newButton || undefined,
                     }}
                     rowActions={(sandbox) =>
@@ -196,7 +196,7 @@ export default function Index({ sandboxes, snapshots, servers, limits, can }: Pr
                         maxTtl={limits.max_ttl}
                         defaultTtl={limits.default_ttl}
                         maxForkCount={limits.max_fork_count}
-                        empty="Take one from a sandbox's Snapshots tab, or with falak sandbox snapshot."
+                        empty="Take one from a sandbox's Snapshots tab, or with forest sandbox snapshot."
                     />
                 </Section>
             </div>

@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Sites\Application;
+namespace Forest\Sites\Application;
 
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
-use Falak\Limits\Contracts\ResourceLimits;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\Sites\Events\SiteTargetFailed;
-use Falak\Sites\Events\SiteTargetReady;
-use Falak\Sites\Infrastructure\CommandPayloads;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Limits\Contracts\ResourceLimits;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\Sites\Events\SiteTargetFailed;
+use Forest\Sites\Events\SiteTargetReady;
+use Forest\Sites\Infrastructure\CommandPayloads;
 use Illuminate\Support\Str;
 
 /**
@@ -78,8 +78,8 @@ final class TargetProvisioner
     {
         $commands = match ($site->runtime) {
             SiteRuntime::Docker => [
-                ['docker.stop', ['name' => "falak-{$site->slug}-blue", 'remove' => true]],
-                ['docker.stop', ['name' => "falak-{$site->slug}-green", 'remove' => true]],
+                ['docker.stop', ['name' => "forest-{$site->slug}-blue", 'remove' => true]],
+                ['docker.stop', ['name' => "forest-{$site->slug}-green", 'remove' => true]],
             ],
             SiteRuntime::Compose => [
                 ['docker.compose.down', ['project' => $site->slug, 'directory' => $site->rootPath()]],

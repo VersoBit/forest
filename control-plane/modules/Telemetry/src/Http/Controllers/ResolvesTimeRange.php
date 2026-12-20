@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Telemetry\Http\Controllers;
+namespace Forest\Telemetry\Http\Controllers;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;

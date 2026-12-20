@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\SourceControl\Infrastructure\Webhooks;
+namespace Forest\SourceControl\Infrastructure\Webhooks;
 
-use Falak\SourceControl\Contracts\Data\CommitData;
+use Forest\SourceControl\Contracts\Data\CommitData;
 
 final readonly class ParsedPush
 {

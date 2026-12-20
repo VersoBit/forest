@@ -80,7 +80,7 @@ export interface AgentDetails {
     runtimes: Record<string, string[]>;
     docker: string | null;
     kernel: string | null;
-    /** The control plane's machine: the agent's edge runs behind the control plane's edge (falak-ctl local-server enable). */
+    /** The control plane's machine: the agent's edge runs behind the control plane's edge (forest-ctl local-server enable). */
     local_edge: boolean;
 }
 

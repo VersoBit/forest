@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Insights\Application\Jobs;
+namespace Forest\Insights\Application\Jobs;
 
-use Falak\Insights\Application\Actions\EvaluateThresholds;
+use Forest\Insights\Application\Actions\EvaluateThresholds;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;

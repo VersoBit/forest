@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Templates\Tests\Support;
+namespace Forest\Templates\Tests\Support;
 
-use Falak\Deployments\Contracts\DeploymentTrigger;
+use Forest\Deployments\Contracts\DeploymentTrigger;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 

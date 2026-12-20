@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Alerting\Domain\Enums;
+namespace Forest\Alerting\Domain\Enums;
 
 enum ChannelType: string
 {

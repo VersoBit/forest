@@ -1,19 +1,19 @@
 <?php
 
-namespace Falak\Fleet\Http\Controllers\Agent;
+namespace Forest\Fleet\Http\Controllers\Agent;
 
-use Falak\Fleet\Contracts\AgentUploadHandler;
-use Falak\Fleet\Contracts\AgentUploads;
-use Falak\Fleet\Contracts\Data\AgentCaller;
-use Falak\Fleet\Contracts\Exceptions\AgentRequestRefused;
-use Falak\Kernel\Http\Controller;
+use Forest\Fleet\Contracts\AgentUploadHandler;
+use Forest\Fleet\Contracts\AgentUploads;
+use Forest\Fleet\Contracts\Data\AgentCaller;
+use Forest\Fleet\Contracts\Exceptions\AgentRequestRefused;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
  * POST /agent/v1/uploads/{type}/{id}?offset=N — one raw chunk of an agent upload, handed to the module that registered
  * the type (AgentUploads). 404 `unknown_upload`, 411 without Content-Length, 413 above fleet.upload_chunk_bytes, 422
- * when X-Falak-Chunk-Sha256 is missing or doesn't match, 409 with a reason code when the handler refuses.
+ * when X-Forest-Chunk-Sha256 is missing or doesn't match, 409 with a reason code when the handler refuses.
  */
 final class UploadController extends Controller
 {
@@ -55,16 +55,16 @@ final class UploadController extends Controller
             return response()->json(['message' => "Chunks are at most {$max} bytes.", 'error' => 'chunk_too_large'], 413);
         }
 
-        $sum = strtolower((string) $request->headers->get('X-Falak-Chunk-Sha256', ''));
+        $sum = strtolower((string) $request->headers->get('X-Forest-Chunk-Sha256', ''));
 
         if (! hash_equals(hash('sha256', $chunk), $sum)) {
-            return response()->json(['message' => 'The chunk does not match X-Falak-Chunk-Sha256.', 'error' => 'chunk_checksum'], 422);
+            return response()->json(['message' => 'The chunk does not match X-Forest-Chunk-Sha256.', 'error' => 'chunk_checksum'], 422);
         }
 
         $headers = [];
 
         foreach ($request->headers->all() as $name => $values) {
-            if (str_starts_with($name, 'x-falak-upload-')) {
+            if (str_starts_with($name, 'x-forest-upload-')) {
                 $headers[$name] = (string) ($values[0] ?? '');
             }
         }

@@ -6,11 +6,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/localedge"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/system"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/localedge"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/system"
 )
 
 // FrankenPHPPayload is runtime.frankenphp.configure.
@@ -36,9 +36,9 @@ type BinaryResult struct {
 // Paths shared with the edge package.
 const (
 	FrankenPHPBinary = "/usr/local/bin/frankenphp"
-	EdgeUnitPath     = "/etc/systemd/system/falak-edge.service"
-	EdgeBootstrap    = "/etc/falak/caddy/bootstrap.json"
-	frankenMarker    = "/etc/falak/frankenphp.version"
+	EdgeUnitPath     = "/etc/systemd/system/forest-edge.service"
+	EdgeBootstrap    = "/etc/forest/caddy/bootstrap.json"
+	frankenMarker    = "/etc/forest/frankenphp.version"
 )
 
 func frankenArch(a string) (string, error) {
@@ -51,7 +51,7 @@ func frankenArch(a string) (string, error) {
 	return "", fmt.Errorf("unsupported arch %s", a)
 }
 
-// FrankenPHPConfigure installs the static FrankenPHP binary, php.ini and (optionally) falak-edge.service.
+// FrankenPHPConfigure installs the static FrankenPHP binary, php.ini and (optionally) forest-edge.service.
 func (rt *Runtime) FrankenPHPConfigure(ctx context.Context, p FrankenPHPPayload, st commands.Stream) (any, error) {
 	ver := strings.TrimPrefix(p.Version, "v")
 	if !semver.MatchString(ver) {
@@ -103,7 +103,7 @@ func (rt *Runtime) FrankenPHPConfigure(ctx context.Context, p FrankenPHPPayload,
 	return res, nil
 }
 
-// EdgeUnit describes falak-edge.service.
+// EdgeUnit describes forest-edge.service.
 type EdgeUnit struct {
 	Binary     string // /usr/bin/caddy or /usr/local/bin/frankenphp
 	User       string // default caddy
@@ -111,7 +111,7 @@ type EdgeUnit struct {
 	Groups     []string // SupplementaryGroups (site users' groups)
 	// SkipValidate switches the binary without validating the config with it (a rollback to the binary that ran it).
 	SkipValidate bool `json:"skip_validate,omitempty"`
-	// Slice is falak.slice on the control-plane machine (set by EnsureEdgeUnit from local-edge.env): the edge serves
+	// Slice is forest.slice on the control-plane machine (set by EnsureEdgeUnit from local-edge.env): the edge serves
 	// the sites' traffic (FrankenPHP runs their PHP), so it is capped with them, away from the panel.
 	Slice string `json:"-"`
 }
@@ -131,9 +131,9 @@ func RenderEdgeUnit(u EdgeUnit) string {
 	if u.Slice != "" {
 		env += "Slice=" + u.Slice + "\n"
 	}
-	return fmt.Sprintf(`# Managed by Falak
+	return fmt.Sprintf(`# Managed by Forest
 [Unit]
-Description=Falak edge (Caddy/FrankenPHP)
+Description=Forest edge (Caddy/FrankenPHP)
 Documentation=https://caddyserver.com/docs/
 After=network-online.target
 Wants=network-online.target
@@ -144,10 +144,10 @@ User=%[1]s
 Group=%[1]s
 Environment=XDG_DATA_HOME=/var/lib/caddy
 Environment=XDG_CONFIG_HOME=/var/lib/caddy/.config
-# DNS provider tokens (root only), referenced from the config as {env.FALAK_DNS_TOKEN_*}.
-EnvironmentFile=-/etc/falak/caddy/edge.env
+# DNS provider tokens (root only), referenced from the config as {env.FOREST_DNS_TOKEN_*}.
+EnvironmentFile=-/etc/forest/caddy/edge.env
 # The admin API's unix socket lives here (only the edge user and root can open it).
-RuntimeDirectory=falak-edge
+RuntimeDirectory=forest-edge
 RuntimeDirectoryMode=0700
 %[3]sExecStart=%[2]s run --environ --config %[4]s
 ExecReload=%[2]s reload --config %[4]s --force
@@ -190,9 +190,9 @@ func mergeGroups(fs hostfs.FS, want []string) []string {
 
 // BootstrapConfig is the admin-only Caddy config written when no config exists yet. The edge package
 // overwrites the file with the full applied config on every edge.caddy.apply.
-const BootstrapConfig = `{"admin":{"listen":"unix//run/falak-edge/admin.sock|0600"}}` + "\n"
+const BootstrapConfig = `{"admin":{"listen":"unix//run/forest-edge/admin.sock|0600"}}` + "\n"
 
-// EnsureEdgeUnit converges falak-edge.service (unit, service user, bootstrap config, running state).
+// EnsureEdgeUnit converges forest-edge.service (unit, service user, bootstrap config, running state).
 // restart forces a restart (e.g. new binary) when the unit itself is unchanged.
 func EnsureEdgeUnit(ctx context.Context, r runner.Runner, fs hostfs.FS, st commands.Stream, u EdgeUnit, restart bool) (bool, error) {
 	if u.User == "" {
@@ -215,9 +215,9 @@ func EnsureEdgeUnit(ctx context.Context, r runner.Runner, fs hostfs.FS, st comma
 		}
 		changed = true
 	}
-	// The edge runs as its own user and reads /etc/falak/caddy: /etc/falak must be traversable (o+x), whatever
+	// The edge runs as its own user and reads /etc/forest/caddy: /etc/forest must be traversable (o+x), whatever
 	// created it first (0700 on some installs).
-	if fixed, err := hostfs.EnsureTraversable(fs, "/etc/falak"); err != nil {
+	if fixed, err := hostfs.EnsureTraversable(fs, "/etc/forest"); err != nil {
 		return false, err
 	} else if fixed {
 		changed = true
@@ -235,7 +235,7 @@ func EnsureEdgeUnit(ctx context.Context, r runner.Runner, fs hostfs.FS, st comma
 		return false, err
 	}
 	u.Slice = local.Slice()
-	// Only the unit file is written: drop-ins (falak-edge.service.d/, falak-ctl's) stay as they are.
+	// Only the unit file is written: drop-ins (forest-edge.service.d/, forest-ctl's) stay as they are.
 	unitChanged, err := fs.WriteFile(EdgeUnitPath, []byte(RenderEdgeUnit(u)), 0o644)
 	if err != nil {
 		return false, err
@@ -251,20 +251,20 @@ func EnsureEdgeUnit(ctx context.Context, r runner.Runner, fs hostfs.FS, st comma
 		if err := run("systemctl", "daemon-reload"); err != nil {
 			return false, err
 		}
-		if err := run("systemctl", "enable", "falak-edge.service"); err != nil {
+		if err := run("systemctl", "enable", "forest-edge.service"); err != nil {
 			return false, err
 		}
-		return true, run("systemctl", "restart", "falak-edge.service")
+		return true, run("systemctl", "restart", "forest-edge.service")
 	}
-	res, err := r.Run(ctx, runner.Cmd{Name: "systemctl", Args: []string{"is-active", "--quiet", "falak-edge.service"}})
+	res, err := r.Run(ctx, runner.Cmd{Name: "systemctl", Args: []string{"is-active", "--quiet", "forest-edge.service"}})
 	if err != nil {
 		return false, err
 	}
 	if res.ExitCode != 0 {
-		return true, run("systemctl", "enable", "--now", "falak-edge.service")
+		return true, run("systemctl", "enable", "--now", "forest-edge.service")
 	}
 	if restart {
-		return true, run("systemctl", "restart", "falak-edge.service")
+		return true, run("systemctl", "restart", "forest-edge.service")
 	}
 	return changed, nil
 }

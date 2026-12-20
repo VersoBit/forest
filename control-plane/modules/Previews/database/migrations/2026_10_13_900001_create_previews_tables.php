@@ -50,7 +50,7 @@ return new class extends Migration
             $table->string('author', 250)->nullable();
             $table->string('head_branch', 250);
             $table->string('head_sha', 64);
-            // When Falak learned of the head: a `/falak preview` comment written before it approves nothing.
+            // When Forest learned of the head: a `/forest preview` comment written before it approves nothing.
             $table->timestamp('head_updated_at')->nullable();
             $table->string('base_branch', 250)->default('');
             $table->boolean('is_fork')->default(false);

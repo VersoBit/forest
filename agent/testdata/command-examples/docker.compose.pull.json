@@ -1,6 +1,6 @@
 {
   "project": "shop",
-  "directory": "/srv/falak/sites/shop/releases/01J9ZQ4N8V2M6R0T3W5Y7B9D1F",
+  "directory": "/srv/forest/sites/shop/releases/01J9ZQ4N8V2M6R0T3W5Y7B9D1F",
   "files": [
     {
       "name": "compose.yaml",
@@ -8,13 +8,13 @@
     },
     {
       "name": ".env",
-      "content": "FALAK_SITE_ID=01J9ZQ4N8V2M6R0T3W5Y7B9D1A\n"
+      "content": "FOREST_SITE_ID=01J9ZQ4N8V2M6R0T3W5Y7B9D1A\n"
     }
   ],
   "project_env_file": ".env",
   "registry_auth": {
-    "server": "registry.falak.local",
-    "username": "falak",
+    "server": "registry.forest.local",
+    "username": "forest",
     "password": "s3cret"
   },
   "mask": [

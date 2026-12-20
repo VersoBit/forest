@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\SourceControl\Contracts\Exceptions;
+namespace Forest\SourceControl\Contracts\Exceptions;
 
 /**
- * A complete file list was asked for and the provider (or Falak's limit) cut it short.
+ * A complete file list was asked for and the provider (or Forest's limit) cut it short.
  */
 final class TreeTruncated extends SourceControlException
 {

@@ -1,17 +1,17 @@
 <?php
 
-use Falak\Templates\Application\Compose\ComposeDocument;
-use Falak\Templates\Application\Compose\FalakPlaceholders;
-use Falak\Templates\Domain\InvalidTemplate;
+use Forest\Templates\Application\Compose\ComposeDocument;
+use Forest\Templates\Application\Compose\ForestPlaceholders;
+use Forest\Templates\Domain\InvalidTemplate;
 
 require_once __DIR__.'/../Support/helpers.php';
 
-it('finds Compose interpolation but not escapes, Falak placeholders or comments', function () {
+it('finds Compose interpolation but not escapes, Forest placeholders or comments', function () {
     $compose = ComposeDocument::parse(TEMPLATES_FIXTURE_COMPOSE."\n".'# ${IN_A_COMMENT}');
     $names = array_column($compose->variables(), 'optional', 'name');
 
     expect($names)->toBe([
-        'APP_SECRET' => false, 'TIMEZONE' => true, 'FALAK_DEPLOYMENT_ID' => false, 'ADMIN_EMAIL' => false, 'DB_PASSWORD' => false,
+        'APP_SECRET' => false, 'TIMEZONE' => true, 'FOREST_DEPLOYMENT_ID' => false, 'ADMIN_EMAIL' => false, 'DB_PASSWORD' => false,
         'SIGNUPS' => false, 'WORKERS' => false, 'PUBLIC_URL' => false, 'DATABASE_URL' => false,
     ]);
 });
@@ -26,7 +26,7 @@ it('scans interpolation forms', function (string $value, array $expected) {
     'required' => ['${D:?missing}', [['name' => 'D', 'optional' => false]]],
     'nested' => ['${E:-${F}}', [['name' => 'E', 'optional' => true], ['name' => 'F', 'optional' => false]]],
     'escaped' => ['$$G and $${H}', []],
-    'falak' => ['${{ falak.url(web) }}/x', []],
+    'forest' => ['${{ forest.url(web) }}/x', []],
 ]);
 
 it('reads container ports from ports and expose', function () {
@@ -45,9 +45,9 @@ it('rejects documents without services', function (string $yaml) {
     ComposeDocument::parse($yaml);
 })->throws(InvalidTemplate::class)->with(['', 'services: []', 'version: "3"', "services:\n  a: nope", 'services: [unclosed']);
 
-it('renders Falak placeholders and leaves variable references alone', function () {
-    $out = FalakPlaceholders::render('${{ falak.url(web) }} ${{falak.domain( admin )}} ${{ falak.site }} ${{ postgres.DATABASE_URL }} ${X}', ['web' => 'hello.falak.test', 'admin' => 'a.example.com'], 'hello');
+it('renders Forest placeholders and leaves variable references alone', function () {
+    $out = ForestPlaceholders::render('${{ forest.url(web) }} ${{forest.domain( admin )}} ${{ forest.site }} ${{ postgres.DATABASE_URL }} ${X}', ['web' => 'hello.forest.test', 'admin' => 'a.example.com'], 'hello');
 
-    expect($out)->toBe('https://hello.falak.test a.example.com hello ${{ postgres.DATABASE_URL }} ${X}');
-    expect(fn () => FalakPlaceholders::render('${{ falak.url(nope) }}', [], 's'))->toThrow(InvalidArgumentException::class);
+    expect($out)->toBe('https://hello.forest.test a.example.com hello ${{ postgres.DATABASE_URL }} ${X}');
+    expect(fn () => ForestPlaceholders::render('${{ forest.url(nope) }}', [], 's'))->toThrow(InvalidArgumentException::class);
 });

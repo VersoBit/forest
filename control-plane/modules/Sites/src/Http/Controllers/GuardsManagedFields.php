@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Sites\Http\Controllers;
+namespace Forest\Sites\Http\Controllers;
 
-use Falak\Config\Contracts\ManagedFields;
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Config\Contracts\Pointer;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Config\Contracts\ManagedFields;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Config\Contracts\Pointer;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Fields a project's falak.yaml manages are read-only here: edits that change them answer 422.
+ * Fields a project's forest.yaml manages are read-only here: edits that change them answer 422.
  */
 trait GuardsManagedFields
 {

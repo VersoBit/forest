@@ -1,6 +1,6 @@
-// Package db implements the db.* commands. Every managed database is a container (`falak-db-<instance>`) of a Falak
-// database image; the agent drives it through the Docker Engine API and `docker exec <ctr> falak-db <op>`
-// (docs/DB_IMAGES.md). Passwords reach the containers as files on the tmpfs (/run/falak/secrets/falak-db-<id>), never
+// Package db implements the db.* commands. Every managed database is a container (`forest-db-<instance>`) of a Forest
+// database image; the agent drives it through the Docker Engine API and `docker exec <ctr> forest-db <op>`
+// (docs/DB_IMAGES.md). Passwords reach the containers as files on the tmpfs (/run/forest/secrets/forest-db-<id>), never
 // in an environment value, an argument or a label.
 package db
 
@@ -19,10 +19,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // Docker is the subset of the Engine API the db commands use (*docker.Client; a fake in tests).
@@ -52,15 +52,15 @@ type Deps struct {
 	FS     hostfs.FS
 	Logger *slog.Logger
 	HTTP   *http.Client
-	// VolumesRoot holds sized volumes: <VolumesRoot>/<volume id> is the mountpoint (default /var/lib/falak/volumes).
+	// VolumesRoot holds sized volumes: <VolumesRoot>/<volume id> is the mountpoint (default /var/lib/forest/volumes).
 	VolumesRoot string
-	// SecretsDir holds the containers' secret files on the tmpfs (default /run/falak/secrets).
+	// SecretsDir holds the containers' secret files on the tmpfs (default /run/forest/secrets).
 	SecretsDir string
-	// EtcDir holds the instances' TLS files under db/<id>/tls (default /etc/falak).
+	// EtcDir holds the instances' TLS files under db/<id>/tls (default /etc/forest).
 	EtcDir string
 	// TempDir is the real path backups are staged in; default <VolumesRoot>/.staging (the volume store, not a tmpfs).
 	TempDir string
-	// DrillRoot holds restore drills' scratch data (default /var/lib/falak/drills).
+	// DrillRoot holds restore drills' scratch data (default /var/lib/forest/drills).
 	DrillRoot string
 	// MemAvailable and FreeBytes size up a drill (defaults: /proc/meminfo, statfs(2)).
 	MemAvailable func() (int64, error)
@@ -119,13 +119,13 @@ func New(d Deps) *DB {
 		d.HTTP = http.DefaultClient
 	}
 	if d.VolumesRoot == "" {
-		d.VolumesRoot = "/var/lib/falak/volumes"
+		d.VolumesRoot = "/var/lib/forest/volumes"
 	}
 	if d.SecretsDir == "" {
 		d.SecretsDir = docker.DefaultSecretsDir
 	}
 	if d.EtcDir == "" {
-		d.EtcDir = "/etc/falak"
+		d.EtcDir = "/etc/forest"
 	}
 	if d.TempDir == "" {
 		d.TempDir = d.FS.P(filepath.Join(d.VolumesRoot, ".staging"))
@@ -134,7 +134,7 @@ func New(d Deps) *DB {
 		d.Mounted = mounted
 	}
 	if d.DrillRoot == "" {
-		d.DrillRoot = "/var/lib/falak/drills"
+		d.DrillRoot = "/var/lib/forest/drills"
 	}
 	if d.MemAvailable == nil {
 		d.MemAvailable = memAvailable(d.FS)
@@ -183,14 +183,14 @@ func (db *DB) Register(reg *commands.Registry) {
 
 // Labels of database containers.
 const (
-	LabelInstance = "falak.db.instance"
-	LabelEngine   = "falak.db.engine"
+	LabelInstance = "forest.db.instance"
+	LabelEngine   = "forest.db.engine"
 )
 
 var (
 	idRe      = regexp.MustCompile(`^[0-9a-z]{26}$`)
 	identRe   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,62}$`)
-	envNetRe  = regexp.MustCompile(`^falak-env-[0-9a-z]{26}$`)
+	envNetRe  = regexp.MustCompile(`^forest-env-[0-9a-z]{26}$`)
 	aliasRe   = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{0,62}$`)
 	versionRe = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?$`)
 	digestRe  = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
@@ -201,7 +201,7 @@ func payloadErr(format string, a ...any) error {
 }
 
 // Container is an instance's container name (also its default DNS alias).
-func Container(id string) string { return "falak-db-" + id }
+func Container(id string) string { return "forest-db-" + id }
 
 func checkID(field, id string) error {
 	if !idRe.MatchString(id) {

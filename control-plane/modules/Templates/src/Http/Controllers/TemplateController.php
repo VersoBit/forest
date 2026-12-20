@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Templates\Http\Controllers;
+namespace Forest\Templates\Http\Controllers;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Templates\Application\Actions\DeployTemplate;
-use Falak\Templates\Application\Catalog\Catalog;
-use Falak\Templates\Application\Catalog\TemplateRepository;
-use Falak\Templates\Application\Inputs\InputResolver;
-use Falak\Templates\Domain\Template;
-use Falak\Templates\Domain\TemplateSource;
-use Falak\Templates\TemplatesServiceProvider;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Templates\Application\Actions\DeployTemplate;
+use Forest\Templates\Application\Catalog\Catalog;
+use Forest\Templates\Application\Catalog\TemplateRepository;
+use Forest\Templates\Application\Inputs\InputResolver;
+use Forest\Templates\Domain\Template;
+use Forest\Templates\Domain\TemplateSource;
+use Forest\Templates\TemplatesServiceProvider;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;

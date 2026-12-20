@@ -3,7 +3,7 @@ package db
 import (
 	"context"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/commands"
 )
 
 // sqlEngine checks an instance and SQL engine of a db.create / db.drop / db.user.apply payload.
@@ -30,7 +30,7 @@ type CreatePayload struct {
 	Owner     string `json:"owner"`
 }
 
-// Create creates a database in the instance if missing (falak-db database create).
+// Create creates a database in the instance if missing (forest-db database create).
 func (db *DB) Create(ctx context.Context, p CreatePayload, _ commands.Stream) (any, error) {
 	if err := sqlEngine(p.Instance, p.Engine); err != nil {
 		return nil, err
@@ -86,7 +86,7 @@ type Grant struct {
 	Privileges []string `json:"privileges"`
 }
 
-// UserSpec is a user's full desired state: the spec file of `falak-db user apply` (grants not listed are revoked).
+// UserSpec is a user's full desired state: the spec file of `forest-db user apply` (grants not listed are revoked).
 type UserSpec struct {
 	Username string  `json:"username"`
 	Password string  `json:"password,omitempty"`

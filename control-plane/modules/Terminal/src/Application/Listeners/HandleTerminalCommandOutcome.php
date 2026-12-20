@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Terminal\Application\Listeners;
+namespace Forest\Terminal\Application\Listeners;
 
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\SkipsSandboxCommands;
-use Falak\Fleet\Events\CommandFailed;
-use Falak\Fleet\Events\CommandFinished;
-use Falak\Terminal\Application\SessionTransitions;
-use Falak\Terminal\Domain\Models\TerminalSession;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\SkipsSandboxCommands;
+use Forest\Fleet\Events\CommandFailed;
+use Forest\Fleet\Events\CommandFinished;
+use Forest\Terminal\Application\SessionTransitions;
+use Forest\Terminal\Domain\Models\TerminalSession;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Volumes\Domain\Enums;
+namespace Forest\Volumes\Domain\Enums;
 
 enum VolumeStatus: string
 {

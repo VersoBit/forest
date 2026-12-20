@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Telemetry\Infrastructure;
+namespace Forest\Telemetry\Infrastructure;
 
-use Falak\Telemetry\Contracts\RequestIdLinking;
-use Falak\Telemetry\Domain\Models\TelemetrySettings;
+use Forest\Telemetry\Contracts\RequestIdLinking;
+use Forest\Telemetry\Domain\Models\TelemetrySettings;
 
 final class SettingsRequestIdLinking implements RequestIdLinking
 {

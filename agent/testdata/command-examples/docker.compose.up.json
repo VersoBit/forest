@@ -1,14 +1,14 @@
 {
   "project": "shop",
-  "directory": "/srv/falak/sites/shop/releases/01J9ZQ4N8V2M6R0T3W5Y7B9D1F",
+  "directory": "/srv/forest/sites/shop/releases/01J9ZQ4N8V2M6R0T3W5Y7B9D1F",
   "files": [
     {
       "name": "compose.yaml",
-      "content": "services:\n  app:\n    image: registry.falak.local/falak/shop/app@sha256:3f1c9a0e4b5d6c7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e\n    ports: [\"127.0.0.1:3001:8080\"]\n    labels: {falak.site: shop, falak.release: 01J9ZQ4N8V2M6R0T3W5Y7B9D1F, falak.service: app}\n"
+      "content": "services:\n  app:\n    image: registry.forest.local/forest/shop/app@sha256:3f1c9a0e4b5d6c7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e\n    ports: [\"127.0.0.1:3001:8080\"]\n    labels: {forest.site: shop, forest.release: 01J9ZQ4N8V2M6R0T3W5Y7B9D1F, forest.service: app}\n"
     },
     {
       "name": ".env",
-      "content": "APP_KEY=secret\nFALAK_SITE_ID=01J9ZQ4N8V2M6R0T3W5Y7B9D1A\n"
+      "content": "APP_KEY=secret\nFOREST_SITE_ID=01J9ZQ4N8V2M6R0T3W5Y7B9D1A\n"
     }
   ],
   "project_env_file": ".env",
@@ -17,12 +17,12 @@
   "wait": true,
   "wait_timeout_s": 120,
   "registry_auth": {
-    "server": "registry.falak.local",
-    "username": "falak",
+    "server": "registry.forest.local",
+    "username": "forest",
     "password": "s3cret"
   },
   "mask": [
     "DB_PASSWORD"
   ],
-  "join_networks": ["falak-env-01hzyenv000000000000000001"]
+  "join_networks": ["forest-env-01hzyenv000000000000000001"]
 }

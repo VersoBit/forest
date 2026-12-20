@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Fleet\Contracts;
+namespace Forest\Fleet\Contracts;
 
-use Falak\Fleet\Contracts\Data\AgentCaller;
-use Falak\Fleet\Contracts\Exceptions\AgentRequestRefused;
+use Forest\Fleet\Contracts\Data\AgentCaller;
+use Forest\Fleet\Contracts\Exceptions\AgentRequestRefused;
 use Illuminate\Validation\ValidationException;
 
 /**

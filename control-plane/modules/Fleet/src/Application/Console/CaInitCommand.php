@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Fleet\Application\Console;
+namespace Forest\Fleet\Application\Console;
 
-use Falak\Fleet\Infrastructure\Pki\CertificateAuthorityService;
+use Forest\Fleet\Infrastructure\Pki\CertificateAuthorityService;
 use Illuminate\Console\Command;
 
 final class CaInitCommand extends Command
 {
     protected $signature = 'fleet:ca:init';
 
-    protected $description = 'Create the Falak agent CA (if missing) and write ca.pem for the edge';
+    protected $description = 'Create the Forest agent CA (if missing) and write ca.pem for the edge';
 
     public function handle(CertificateAuthorityService $ca): int
     {

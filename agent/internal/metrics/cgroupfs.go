@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 )
 
-// CgroupStats are the values of one cgroup v2 directory (a container's scope, a falak slice). One file read per
+// CgroupStats are the values of one cgroup v2 directory (a container's scope, a forest slice). One file read per
 // group of values, never the Engine API. A controller not enabled for the directory has no files: its Has* flag stays
 // false and the collector emits no series for it (rather than a zero that reads as "idle").
 type CgroupStats struct {

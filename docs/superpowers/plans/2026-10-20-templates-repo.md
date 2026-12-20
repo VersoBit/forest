@@ -2,10 +2,10 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Ship catalog templates from `falak-sh/templates` to running panels without a Falak release, with a local
-`./test <slug>` that checks a template with Falak's own code and boots it on Docker.
+**Goal:** Ship catalog templates from `VersoBit/forest-templates` to running panels without a Forest release, with a local
+`./test <slug>` that checks a template with Forest's own code and boots it on Docker.
 
-**Architecture:** The panel gains `min_falak`, Cool Icons template icons, a catalog-only rule set, a path-capable
+**Architecture:** The panel gains `min_forest`, Cool Icons template icons, a catalog-only rule set, a path-capable
 `templates:render`, and an hourly `templates:sync` that downloads a published catalog tarball into shared storage;
 `FilesystemCatalog` reads whichever of the synced and baked copies is newer, re-checked per call. A new repo holds the
 templates, a bash test script that runs the control-plane image as the checker, and PR + release workflows. Last, the
@@ -18,12 +18,12 @@ Actions.
 
 ## Global Constraints
 
-- Repo `falak-sh/templates`; image `ghcr.io/falak-sh/falak-control-plane:<version>`.
-- Default `FALAK_TEMPLATES_URL` = `https://github.com/falak-sh/templates/releases/latest/download`; empty = remote off.
+- Repo `VersoBit/forest-templates`; image `ghcr.io/versobit/forest-control-plane:<version>`.
+- Default `FOREST_TEMPLATES_URL` = `https://github.com/VersoBit/forest-templates/releases/latest/download`; empty = remote off.
 - Release assets: `catalog.json` = `{"version": "...", "sha256": "...", "generated_at": "..."}` and `catalog.tar.gz`
   (template directories + a `VERSION` file at its root). Version = `YYYY.MM.DD.<run number>` (compares with
   `version_compare`).
-- `min_falak`: semver `X.Y.Z`; absent = no constraint. Panel version from `ReleaseCheck::currentVersion()`; a panel with
+- `min_forest`: semver `X.Y.Z`; absent = no constraint. Panel version from `ReleaseCheck::currentVersion()`; a panel with
   no version (dev) skips nothing.
 - Catalog rules never apply to custom/imported organization templates (`TemplateValidator::problems()` is unchanged).
 - A failed/bad download never replaces the last good catalog.
@@ -33,7 +33,7 @@ Actions.
 
 ## Order of shipping
 
-1. **PR A** (main repo, Tasks 1–6) keeps `templates/` baked → release **Falak v1.2.0** (the checker image the templates
+1. **PR A** (main repo, Tasks 1–6) keeps `templates/` baked → release **Forest v1.2.0** (the checker image the templates
    repo needs).
 2. **Templates repo** (Tasks 7–9): created only after the owner says yes (public repo = outward-facing); first release.
 3. **PR B** (main repo, Task 10): drop `templates/`, bake the pinned release, compatibility job.
@@ -44,38 +44,38 @@ Actions.
 - GitHub returns 404/HTML/garbage for `catalog.json` (no release yet, rate limit) → no change, error logged, gallery
   still shows the baked catalog (Task 4 test).
 - A synced catalog older than the baked one after an image upgrade → baked wins (Task 4 test).
-- A template using a key the running panel doesn't know, with `min_falak` above the panel → skipped quietly, no
+- A template using a key the running panel doesn't know, with `min_forest` above the panel → skipped quietly, no
   warning log (Task 1 test).
 - An organization's custom template whose slug later appears in the catalog → still editable and deployable with
   `source=custom` (Task 5 test).
 
 ---
 
-### Task 1: `min_falak` + skip on older panels
+### Task 1: `min_forest` + skip on older panels
 
 **Files:**
 - Modify: `control-plane/modules/Templates/src/Application/Catalog/TemplateParser.php` (KEYS, parse)
-- Modify: `control-plane/modules/Templates/src/Domain/Template.php` (new `public ?string $minFalak = null` after `$iconPath`)
+- Modify: `control-plane/modules/Templates/src/Domain/Template.php` (new `public ?string $minForest = null` after `$iconPath`)
 - Modify: `control-plane/modules/Templates/src/Infrastructure/FilesystemCatalog.php` (`load()`)
 - Test: `control-plane/modules/Templates/tests/Unit/TemplateParserTest.php`, `.../tests/Feature/TemplateGalleryTest.php`
 
 **Interfaces:**
-- Produces: `Template::$minFalak` (`?string`); `FilesystemCatalog::supported(string $templateYaml, ?string $panel): bool`
-  (public static — reads only `min_falak` with `Yaml::parse`, true when absent, unparsable, or panel is null).
+- Produces: `Template::$minForest` (`?string`); `FilesystemCatalog::supported(string $templateYaml, ?string $panel): bool`
+  (public static — reads only `min_forest` with `Yaml::parse`, true when absent, unparsable, or panel is null).
 
 - [ ] **Step 1: Failing tests**
-  - `it('reads min_falak')`: parse with `min_falak: 1.2.0` → `->minFalak === '1.2.0'`; `min_falak: 1.2` → `InvalidTemplate`
-    mentioning `min_falak`.
-  - `it('skips templates that need a newer Falak, quietly')`: `templates_fixture_catalog` with `hello` and `future`
-    (`min_falak: 9.0.0` plus an unknown key `brand_new: true`); `config(['controlplane.version' => 'v1.2.0'])`;
+  - `it('reads min_forest')`: parse with `min_forest: 1.2.0` → `->minForest === '1.2.0'`; `min_forest: 1.2` → `InvalidTemplate`
+    mentioning `min_forest`.
+  - `it('skips templates that need a newer Forest, quietly')`: `templates_fixture_catalog` with `hello` and `future`
+    (`min_forest: 9.0.0` plus an unknown key `brand_new: true`); `config(['controlplane.version' => 'v1.2.0'])`;
     `Log::spy()`; `app(Catalog::class)->all()` slugs = `['hello']`; `Log::shouldNotHaveReceived('warning')`.
-    Also `FilesystemCatalog::supported("min_falak: 9.0.0", null) === true` (dev panel without a version).
-- [ ] **Step 2:** `./vendor/bin/pest modules/Templates/tests --filter="min_falak|newer Falak"` → FAIL.
-- [ ] **Step 3:** Add `'min_falak'` to `KEYS`, validate `/^\d+\.\d+\.\d+$/`, pass to `Template`. In `load()`, before
+    Also `FilesystemCatalog::supported("min_forest: 9.0.0", null) === true` (dev panel without a version).
+- [ ] **Step 2:** `./vendor/bin/pest modules/Templates/tests --filter="min_forest|newer Forest"` → FAIL.
+- [ ] **Step 3:** Add `'min_forest'` to `KEYS`, validate `/^\d+\.\d+\.\d+$/`, pass to `Template`. In `load()`, before
   `$this->parser->parse(...)`, `continue` when `! self::supported($file['template'], app(ReleaseCheck::class)->currentVersion())`
   (compare with `version_compare(ltrim($panel, 'v'), $min, '>=')`).
 - [ ] **Step 4:** Same pest filter → PASS; whole `modules/Templates/tests` → PASS.
-- [ ] **Step 5:** Commit `Templates: min_falak — older panels skip templates they can't run`.
+- [ ] **Step 5:** Commit `Templates: min_forest — older panels skip templates they can't run`.
 
 ### Task 2: Cool Icons keys as template icons
 
@@ -85,12 +85,12 @@ Actions.
 - Test: `tests/Unit/TemplateParserTest.php`, `resources/js/components/template-icon.test.ts`
 
 **Interfaces:**
-- Consumes: `ServiceIcon` (`resources/js/components/falak/service-icon.tsx`, prop `fallback`), the Cool Icons key
+- Consumes: `ServiceIcon` (`resources/js/components/forest/service-icon.tsx`, prop `fallback`), the Cool Icons key
   pattern `^[a-z0-9][a-z0-9-]{0,63}(\/[a-z0-9][a-z0-9-]{0,47})?$` (copy it as `TemplateParser::ICON_PATTERN`).
 
 - [ ] **Step 1: Failing tests** — parser accepts `icon: docker/svgl-dark` and `icon: php-fpm`, rejects `Docker`,
   `../x`, `https://x/y.svg`; vitest: `TemplateIcon` with `{type:'brand', key:'astro'}` (not in `BRANDS`) renders an
-  `<img>` whose `src` is `https://coolicon.falak.sh/i/astro.svg` when `icons_url` is shared (mock `usePage`).
+  `<img>` whose `src` is `https://icons.example.com/i/astro.svg` when `icons_url` is shared (mock `usePage`).
 - [ ] **Step 2:** Run both → FAIL.
 - [ ] **Step 3:** Parser: allow `./icon.svg` or `ICON_PATTERN`; error text `must be a Cool Icons key (e.g. n8n,
   docker/svgl-dark) or ./icon.svg`. `TemplateIcon`: when no `BRANDS` hit and `icon?.type === 'brand'`, return
@@ -118,7 +118,7 @@ Actions.
   rules, written to stderr; exit 1 on any.
 
 - [ ] **Step 1: Failing tests** in `RenderTemplateCommandTest`: (a) a temp dir with the fixture template → exit 0,
-  stdout contains the rendered compose with `hello.falak.test`; `--env-file` written; (b) same dir with a service missing
+  stdout contains the rendered compose with `hello.forest.test`; `--env-file` written; (b) same dir with a service missing
   its healthcheck → exit 1, stderr contains `needs a healthcheck`; (c) a dir with no `template.yaml` → exit 1.
   `TemplateCatalogTest` now calls `app(CatalogRules::class)->problems(...)` and expects `[]` for each of the 46.
 - [ ] **Step 2:** pest filter → FAIL.
@@ -139,7 +139,7 @@ Actions.
 - Test: `control-plane/modules/Templates/tests/Feature/CatalogSyncTest.php`
 
 **Interfaces:**
-- Config: `'remote_url' => rtrim((string) env('FALAK_TEMPLATES_URL', 'https://github.com/falak-sh/templates/releases/latest/download'), '/')`,
+- Config: `'remote_url' => rtrim((string) env('FOREST_TEMPLATES_URL', 'https://github.com/VersoBit/forest-templates/releases/latest/download'), '/')`,
   `'synced_path' => storage_path('app/templates')`, `'max_archive_bytes' => 20 * 1024 * 1024`.
 - `CatalogLocation::current(): array{path: string, version: ?string, source: 'remote'|'built-in', synced_at: ?string}`
   — reads `{synced_path}/current.json` (`{version, url, synced_at}`); uses it only when its `url` equals `remote_url`
@@ -161,12 +161,12 @@ Actions.
 - [ ] **Step 1: Failing tests** (use `Http::fake` with a tarball built in the test from the fixture template):
   `it('downloads a new catalog and serves it')`, `it('keeps the last good catalog on a bad checksum / 404 / HTML body
   / oversize / path traversal / symlink entry')` (dataset), `it('prefers a newer baked catalog')`,
-  `it('drops the synced copy when FALAK_TEMPLATES_URL changes or is cleared')`, `it('reports unchanged')`,
+  `it('drops the synced copy when FOREST_TEMPLATES_URL changes or is cleared')`, `it('reports unchanged')`,
   `it('picks up a sync without rebuilding the catalog')` (same `Catalog` instance, `all()` before and after sync differ).
 - [ ] **Step 2:** `./vendor/bin/pest modules/Templates/tests/Feature/CatalogSyncTest.php` → FAIL.
 - [ ] **Step 3:** Implement as specified.
 - [ ] **Step 4:** Test file → PASS; whole suite (`./vendor/bin/pest --parallel`) → PASS.
-- [ ] **Step 5:** Commit `Templates: hourly catalog sync from falak-sh/templates releases (FALAK_TEMPLATES_URL)`.
+- [ ] **Step 5:** Commit `Templates: hourly catalog sync from VersoBit/forest-templates releases (FOREST_TEMPLATES_URL)`.
 
 ### Task 5: Settings line + slug collisions
 
@@ -193,14 +193,14 @@ Actions.
 
 ### Task 6: Docs + PR A
 
-**Files:** `docs/COMPOSE_TEMPLATES.md` (§2: catalog lives in falak-sh/templates, `min_falak`, icon keys),
-`docs/INSTALL.md` (`FALAK_TEMPLATES_URL`, next to "Canvas icons"), the spec + this plan.
+**Files:** `docs/COMPOSE_TEMPLATES.md` (§2: catalog lives in VersoBit/forest-templates, `min_forest`, icon keys),
+`docs/INSTALL.md` (`FOREST_TEMPLATES_URL`, next to "Canvas icons"), the spec + this plan.
 
 - [ ] **Step 1:** Write the docs. `./vendor/bin/pint --test`, `bun run format:check` clean.
 - [ ] **Step 2:** Commit, verify signatures, gitleaks, push branch `feat/templates-remote-catalog`, open PR A.
   Release v1.2.0 after the owner merges (same flow as v1.1.0).
 
-### Task 7: Create `falak-sh/templates` (owner approval first)
+### Task 7: Create `VersoBit/forest-templates` (owner approval first)
 
 - [ ] **Step 1:** Ask the owner to confirm creating the public repo.
 - [ ] **Step 2:** `git subtree split --prefix=templates -b templates-split` in the main repo; new repo with that
@@ -210,22 +210,22 @@ Actions.
 
 ### Task 8: `./test`
 
-**Files:** `test` (bash, executable) in falak-sh/templates.
+**Files:** `test` (bash, executable) in VersoBit/forest-templates.
 
-**Interface:** `./test <slug>... [--falak <version>] [--static] [--keep]`; exit 0 only if every slug passes.
+**Interface:** `./test <slug>... [--forest <version>] [--static] [--keep]`; exit 0 only if every slug passes.
 `--static` = steps 1–2 only (no boot); `--keep` = leave the stack up for poking.
 
 Per slug:
-1. `docker run --rm -v "$PWD/<slug>:/t:ro" -v "$tmp:/out" ghcr.io/falak-sh/falak-control-plane:${version}
+1. `docker run --rm -v "$PWD/<slug>:/t:ro" -v "$tmp:/out" ghcr.io/versobit/forest-control-plane:${version}
    php artisan templates:render /t --env-file=/out/.env > "$tmp/compose.yaml"` (default version: latest GitHub release
-   of falak-sh/falak; `--falak` overrides). Non-zero → print stderr, fail.
+   of VersoBit/forest; `--forest` overrides). Non-zero → print stderr, fail.
 2. Image check: `docker compose -f "$tmp/compose.yaml" --env-file "$tmp/.env" config --images` → each must not end in
    `:latest`/have no tag, and `docker buildx imagetools inspect` must list `linux/amd64` and `linux/arm64`.
 3. `docker compose -p "tpl-<slug>" … up -d --wait --wait-timeout ${TIMEOUT:-900}`.
 4. For each public service in `template.yaml` (read with `yq` if present, else from the rendered file's labels — pick
    one in the script): `docker run --rm --network tpl-<slug>_default curlimages/curl:8.11.1 -s -o /dev/null -w '%{http_code}'
    http://<service>:<port><health_check_path or />` → must be < 500. Check the rendered compose's network name first;
-   if Falak's render references an external environment network, the script creates it before `up`.
+   if Forest's render references an external environment network, the script creates it before `up`.
 5. The template's `slug` must equal its directory name (panels skip a mismatch; the render runs on `/t`, so it cannot
    see the name).
 6. Always `down -v` in a trap unless `--keep`. Print `PASS <slug>` / `FAIL <slug>: <reason>`.
@@ -239,17 +239,17 @@ Per slug:
 
 ### Task 9: Workflows
 
-**Files:** `.github/workflows/test.yml`, `.github/workflows/release.yml` in falak-sh/templates.
+**Files:** `.github/workflows/test.yml`, `.github/workflows/release.yml` in VersoBit/forest-templates.
 
 - [ ] **Step 1: `test.yml`** (pull_request): changed slugs = top-level dirs touched in the diff; job `test` runs
-  `./test <changed>` against latest Falak, then again with `--falak <min_falak>` for slugs that set it (skip when equal).
+  `./test <changed>` against latest Forest, then again with `--forest <min_forest>` for slugs that set it (skip when equal).
   No changed template → `./test --static` over all.
 - [ ] **Step 2: `release.yml`** (push to main): `./test --static` over all (fail = no release); version
   `$(date -u +%Y.%m.%d).${GITHUB_RUN_NUMBER}`; `echo $version > VERSION`; `tar czf catalog.tar.gz VERSION */`;
   `catalog.json` with version, `sha256sum` and UTC time; `gh release create "v$version" catalog.tar.gz catalog.json
   --latest`.
 - [ ] **Step 3:** Push; open a throwaway PR touching one template → `test` green; merge → a release with both assets;
-  `curl -sL https://github.com/falak-sh/templates/releases/latest/download/catalog.json` shows it.
+  `curl -sL https://github.com/VersoBit/forest-templates/releases/latest/download/catalog.json` shows it.
 - [ ] **Step 4:** On a local panel (v1.2.0 code): `php artisan templates:sync` → `updated:<version>`; Settings shows it.
 
 ### Task 10: PR B — main repo drops `templates/`
@@ -257,8 +257,8 @@ Per slug:
 **Files:**
 - Delete: `templates/`
 - Modify: `control-plane/Dockerfile` — `ARG TEMPLATES_VERSION=<first release>` + `ADD --checksum=sha256:<sha>
-  https://github.com/falak-sh/templates/releases/download/v${TEMPLATES_VERSION}/catalog.tar.gz /tmp/catalog.tar.gz`,
-  extract into `/opt/falak/templates` (replaces `COPY templates/`); remove `!templates/` from
+  https://github.com/VersoBit/forest-templates/releases/download/v${TEMPLATES_VERSION}/catalog.tar.gz /tmp/catalog.tar.gz`,
+  extract into `/opt/forest/templates` (replaces `COPY templates/`); remove `!templates/` from
   `Dockerfile.dockerignore`.
 - Modify: `.github/workflows/images.yml` (drop `templates/**` filters), `.github/workflows/control-plane.yml` (new
   step after Tests: download the latest catalog and the Dockerfile's pinned one, run `php artisan templates:render
@@ -271,5 +271,5 @@ Per slug:
   catalog).
 
 - [ ] **Step 1:** Make the changes; `./vendor/bin/pest --parallel` → PASS; `docker build` the control-plane image
-  locally and `docker run … php artisan tinker --execute 'echo count(app(\Falak\Templates\Application\Catalog\Catalog::class)->all());'` → 46.
-- [ ] **Step 2:** Commit, signatures, gitleaks, push, PR B. After merge it ships with the next Falak release.
+  locally and `docker run … php artisan tinker --execute 'echo count(app(\Forest\Templates\Application\Catalog\Catalog::class)->all());'` → 46.
+- [ ] **Step 2:** Commit, signatures, gitleaks, push, PR B. After merge it ships with the next Forest release.

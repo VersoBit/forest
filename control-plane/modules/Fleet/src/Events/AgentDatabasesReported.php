@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Fleet\Events;
+namespace Forest\Fleet\Events;
 
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**
- * A heartbeat reported the server's database containers (`databases`: every container labelled falak.db.instance).
+ * A heartbeat reported the server's database containers (`databases`: every container labelled forest.db.instance).
  * Sent with every heartbeat that carries the key, so listeners compare before they write and throttle what they send.
  */
 final class AgentDatabasesReported

@@ -10,7 +10,7 @@ import (
 )
 
 // Positions finds line and column (1-based) of the values of a file by JSON Pointer. yaml.v3 reads JSON too, so one
-// lookup serves falak.yaml and falak.json.
+// lookup serves forest.yaml and forest.json.
 type Positions struct {
 	root *yaml.Node
 }

@@ -1,12 +1,12 @@
 <?php
 
-use Falak\Deployments\Application\Actions\TriggerDeployment;
-use Falak\Deployments\Application\Health\SiteHealthProbe;
-use Falak\Deployments\Domain\Enums\Trigger;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Deployments\Domain\Models\SiteSettings;
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Deployments\Application\Actions\TriggerDeployment;
+use Forest\Deployments\Application\Health\SiteHealthProbe;
+use Forest\Deployments\Domain\Enums\Trigger;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Deployments\Domain\Models\SiteSettings;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Sites\Contracts\SiteDirectory;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -60,11 +60,11 @@ it('uses plain HTTP on port 80 when TLS is off', function () {
 it('follows the configured TLS of hosted test domains', function () {
     $world = deploy_world(site: ['test_domain_enabled' => true]);
     $world->edge->testDomainTlsMode = TlsMode::Internal;
-    config(['sites.test_domain' => 'sites.falak.test']);
+    config(['sites.test_domain' => 'sites.forest.test']);
 
     $r = health_request($world);
 
-    expect($r['url'])->toContain('.sites.falak.test/')->and($r['options']['verify'])->toBeFalse();
+    expect($r['url'])->toContain('.sites.forest.test/')->and($r['options']['verify'])->toBeFalse();
 });
 
 /**

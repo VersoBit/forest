@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Identity\Contracts;
+namespace Forest\Identity\Contracts;
 
-use Falak\Identity\Contracts\Data\OrganizationData;
-use Falak\Identity\Contracts\Exceptions\NoCurrentOrganization;
+use Forest\Identity\Contracts\Data\OrganizationData;
+use Forest\Identity\Contracts\Exceptions\NoCurrentOrganization;
 
 /**
  * The organization (tenant) the current request / job operates in.

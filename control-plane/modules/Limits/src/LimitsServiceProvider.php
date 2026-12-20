@@ -1,28 +1,28 @@
 <?php
 
-namespace Falak\Limits;
+namespace Forest\Limits;
 
-use Falak\Alerting\Contracts\AlertTypes;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Config\Contracts\Reconcilable;
-use Falak\Fleet\Events\AgentServiceEventsReported;
-use Falak\Identity\Events\OrganizationDeleted;
-use Falak\Kernel\Support\ModuleServiceProvider;
-use Falak\Limits\Application\Listeners\RecordServiceEvents;
-use Falak\Limits\Contracts\CapacitySources;
-use Falak\Limits\Contracts\LimitDefaults;
-use Falak\Limits\Contracts\LimitValidator;
-use Falak\Limits\Contracts\ServiceHealth;
-use Falak\Limits\Domain\Models\ServiceState;
-use Falak\Limits\Events\ServiceOomKilled;
-use Falak\Limits\Events\ServiceRestartLoop;
-use Falak\Limits\Infrastructure\Config\LimitsReconciler;
-use Falak\Limits\Infrastructure\DatabaseCapacity;
-use Falak\Limits\Infrastructure\EloquentServiceHealth;
-use Falak\Limits\Infrastructure\EnvironmentLimitDefaults;
-use Falak\Limits\Infrastructure\FactsLimitValidator;
-use Falak\Limits\Infrastructure\InMemoryCapacitySources;
-use Falak\Servers\Events\ServerDeleted;
+use Forest\Alerting\Contracts\AlertTypes;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Config\Contracts\Reconcilable;
+use Forest\Fleet\Events\AgentServiceEventsReported;
+use Forest\Identity\Events\OrganizationDeleted;
+use Forest\Kernel\Support\ModuleServiceProvider;
+use Forest\Limits\Application\Listeners\RecordServiceEvents;
+use Forest\Limits\Contracts\CapacitySources;
+use Forest\Limits\Contracts\LimitDefaults;
+use Forest\Limits\Contracts\LimitValidator;
+use Forest\Limits\Contracts\ServiceHealth;
+use Forest\Limits\Domain\Models\ServiceState;
+use Forest\Limits\Events\ServiceOomKilled;
+use Forest\Limits\Events\ServiceRestartLoop;
+use Forest\Limits\Infrastructure\Config\LimitsReconciler;
+use Forest\Limits\Infrastructure\DatabaseCapacity;
+use Forest\Limits\Infrastructure\EloquentServiceHealth;
+use Forest\Limits\Infrastructure\EnvironmentLimitDefaults;
+use Forest\Limits\Infrastructure\FactsLimitValidator;
+use Forest\Limits\Infrastructure\InMemoryCapacitySources;
+use Forest\Servers\Events\ServerDeleted;
 use Illuminate\Support\Facades\Event;
 
 /**
@@ -48,7 +48,7 @@ class LimitsServiceProvider extends ModuleServiceProvider
     {
         $this->mergeConfigFrom($this->modulePath().'/config/limits.php', 'limits');
 
-        // falak.yaml: units.<u>.limits.
+        // forest.yaml: units.<u>.limits.
         $this->app->tag([LimitsReconciler::class], Reconcilable::TAG);
     }
 

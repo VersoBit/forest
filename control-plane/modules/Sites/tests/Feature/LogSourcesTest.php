@@ -1,15 +1,15 @@
 <?php
 
-use Falak\Fleet\Events\AgentVersionChanged;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Sites\Application\SiteLogSources;
-use Falak\Sites\Contracts\SiteFactory;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\Sites\Events\SiteUpdated;
-use Falak\Sites\Infrastructure\EloquentServerSites;
-use Falak\Telemetry\Contracts\ServerSites;
+use Forest\Fleet\Events\AgentVersionChanged;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Sites\Application\SiteLogSources;
+use Forest\Sites\Contracts\SiteFactory;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\Sites\Events\SiteUpdated;
+use Forest\Sites\Infrastructure\EloquentServerSites;
+use Forest\Telemetry\Contracts\ServerSites;
 use Illuminate\Support\Facades\Event;
 
 require_once __DIR__.'/../Support/helpers.php';
@@ -20,7 +20,7 @@ beforeEach(function () {
     [$this->user, $this->organization] = actingAsMember(Role::Admin);
     $this->agents = sites_fake_agents();
     sites_fake_source_control();
-    config(['sites.test_domain' => 'falak.test']);
+    config(['sites.test_domain' => 'forest.test']);
     $this->server = sites_server($this->organization->id, ['name' => 'app-1'], ['8.4'], 'fpm', docker: true);
     $this->stack = Site::query()->findOrFail(app(SiteFactory::class)->create($this->organization->id, $this->user->id, [
         'name' => 'stack', 'runtime' => 'compose', 'server_ids' => [$this->server->id], 'compose_source' => 'inline', 'compose_content' => LOG_STACK,
@@ -154,8 +154,8 @@ it('gives PHP-FPM sites their error and slow logs, and re-sends the pool when th
 
     $sources = fn () => collect(app(EloquentServerSites::class)->forServer($this->server->id))->firstWhere('slug', 'shop')->logSources;
     expect(array_slice($sources(), -2))->toBe([
-        ['path' => '/var/log/falak/fpm-shop.log', 'kind' => 'app', 'origin' => 'php_fpm'],
-        ['path' => '/var/log/falak/php-fpm-slow/shop.log', 'kind' => 'app', 'origin' => 'php_fpm_slow', 'multiline_pattern' => SiteLogSources::FPM_SLOWLOG_PATTERN],
+        ['path' => '/var/log/forest/fpm-shop.log', 'kind' => 'app', 'origin' => 'php_fpm'],
+        ['path' => '/var/log/forest/php-fpm-slow/shop.log', 'kind' => 'app', 'origin' => 'php_fpm_slow', 'multiline_pattern' => SiteLogSources::FPM_SLOWLOG_PATTERN],
     ]);
 
     $before = count($this->agents->ofType('runtime.fpm.pool'));

@@ -1,4 +1,4 @@
-import { Button, toast } from '@/components/falak';
+import { Button, toast } from '@/components/forest';
 import ServerLayout, { type ServerHeader } from '@/layouts/server-layout';
 import { errorMessage, requestJson } from '@/lib/http';
 import { router, usePoll } from '@inertiajs/react';

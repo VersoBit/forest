@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Telemetry\Contracts;
+namespace Forest\Telemetry\Contracts;
 
-use Falak\Telemetry\Events\RequestIdLinkingChanged;
+use Forest\Telemetry\Events\RequestIdLinkingChanged;
 
 /**
  * Whether an organization links access lines to its apps' logs through an edge-stamped X-Request-Id (Observability

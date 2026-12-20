@@ -1,4 +1,4 @@
-import { Callout, IconButton, MetricChart, Segmented, SkeletonRows, type MetricSeries } from '@/components/falak';
+import { Callout, IconButton, MetricChart, Segmented, SkeletonRows, type MetricSeries } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { type ServiceTabProps } from '@/lib/registry';
 import { format } from 'date-fns';
@@ -30,7 +30,7 @@ const cores = (value: number) => (value >= 10 ? value.toFixed(0) : value >= 1 ? 
 const percent = (value: number) => `${value.toFixed(1)}%`;
 
 /**
- * Database panel → Metrics (docs/plans/OBSERVABILITY.md phase 3): the engine's own figures from `falak-db observe`
+ * Database panel → Metrics (docs/plans/OBSERVABILITY.md phase 3): the engine's own figures from `forest-db observe`
  * and the container's CPU and memory against the server and the instance's limits. Refreshes every 30s.
  */
 export function DatabaseMetricsTab({ ctx }: ServiceTabProps) {
@@ -50,10 +50,10 @@ export function DatabaseMetricsTab({ ctx }: ServiceTabProps) {
     const timeFormat = (value: number | string) => format(new Date(Number(value) * 1000), range === '7d' ? 'MMM d HH:mm' : 'HH:mm');
 
     const view = useMemo(() => {
-        const connections = splitBy(charts.connections, 'falak_db_connection_state', 5);
+        const connections = splitBy(charts.connections, 'forest_db_connection_state', 5);
         const memory = combine({
-            used: charts.memory?.filter((s) => s.labels.falak_memory_type === 'used'),
-            cache: charts.memory?.filter((s) => s.labels.falak_memory_type === 'cache'),
+            used: charts.memory?.filter((s) => s.labels.forest_memory_type === 'used'),
+            cache: charts.memory?.filter((s) => s.labels.forest_memory_type === 'cache'),
             rest: charts.memory_rest,
             limit: charts.memory_limit,
             server: charts.server_memory,
@@ -65,14 +65,14 @@ export function DatabaseMetricsTab({ ctx }: ServiceTabProps) {
             throughput: keyValue
                 ? combine({ ops: charts.ops })
                 : engine === 'postgresql'
-                  ? splitBy(charts.transactions, 'falak_db_transaction_outcome').points
+                  ? splitBy(charts.transactions, 'forest_db_transaction_outcome').points
                   : combine({ queries: charts.queries }),
             cacheHit: combine({ value: charts.cache_hit }),
             slow: combine({ value: charts.slow_queries }),
             cpu: combine({ db: charts.cpu, rest: charts.cpu_rest, limit: charts.cpu_limit, server: charts.server_cores }, { limit: 'max' }),
             memory,
-            sizes: splitBy(keyValue ? charts.keys : charts.sizes, 'falak_db_name', 5),
-            rows: splitBy(charts.rows, 'falak_db_row_operation', 5),
+            sizes: splitBy(keyValue ? charts.keys : charts.sizes, 'forest_db_name', 5),
+            rows: splitBy(charts.rows, 'forest_db_row_operation', 5),
             locks: combine({ deadlocks: charts.deadlocks, waiting: charts.locks_waiting ?? charts.lock_waits }),
             lag: combine({ value: charts.replication_lag }),
             kvMemory: combine({ used: charts.used_memory, max: charts.maxmemory }, { max: 'max' }),
@@ -107,7 +107,7 @@ export function DatabaseMetricsTab({ ctx }: ServiceTabProps) {
             )}
             {data && !hasValues(charts.up) && (
                 <Callout tone="info" title="No engine figures yet">
-                    The container's CPU and memory are shown below. Engine figures need Falak v0.16.0 on the server and an image built with it
+                    The container's CPU and memory are shown below. Engine figures need Forest v0.16.0 on the server and an image built with it
                     (Settings → Upgrade to the same version).
                 </Callout>
             )}

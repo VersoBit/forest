@@ -1,9 +1,9 @@
 import { CommandLog } from '@/components/command-log';
-import { AppShell } from '@/components/falak/app-shell';
-import { Button } from '@/components/falak/button';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { PageHeader, Section } from '@/components/falak/section';
-import { Tag } from '@/components/falak/tag';
+import { AppShell } from '@/components/forest/app-shell';
+import { Button } from '@/components/forest/button';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { PageHeader, Section } from '@/components/forest/section';
+import { Tag } from '@/components/forest/tag';
 import { useEchoChannel } from '@/hooks/use-echo-channel';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';

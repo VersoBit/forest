@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Databases\Domain\Models;
+namespace Forest\Databases\Domain\Models;
 
-use Falak\Kernel\Security\BackupKeys;
+use Forest\Kernel\Security\BackupKeys;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -29,7 +29,7 @@ use Illuminate\Support\Carbon;
  * @property ?int $plaintext_bytes
  * @property string $plaintext_sha256 the spool file's
  * @property int $epoch the instance's log epoch when it was asked for (binlogs are numbered again after a reset)
- * @property ?Carbon $end_time when falak-db spooled it (the server's clock)
+ * @property ?Carbon $end_time when forest-db spooled it (the server's clock)
  * @property ?Carbon $shipped_at
  * @property Carbon $created_at
  * @property-read ?StorageProvider $storageProvider

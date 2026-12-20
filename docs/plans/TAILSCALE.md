@@ -4,7 +4,7 @@ Goal: put chosen sites, and the control-plane panel, behind the organization's T
 
 ## How traffic gets in (the one idea)
 
-Every Falak server that joins the tailnet **advertises its own public IPs as subnet routes** (`<ipv4>/32`,
+Every Forest server that joins the tailnet **advertises its own public IPs as subnet routes** (`<ipv4>/32`,
 `<ipv6>/128`). A tailnet device that accepts routes then sends traffic for that server's public IP through the
 tunnel: it arrives on `tailscale0` with the device's tailnet source address (`100.64.0.0/10` /
 `fd7a:115c:a1e0::/48`). Servers run with `--snat-subnet-routes=false`, so the source stays the device's tailnet
@@ -19,13 +19,13 @@ So nothing about DNS or certificates changes:
 
 Requirements on the tailnet (shown in the panel as setup steps):
 
-1. A reusable, pre-approved auth key, ideally tagged `tag:falak`.
+1. A reusable, pre-approved auth key, ideally tagged `tag:forest`.
 2. Routes auto-approved for that tag, or approved by hand in the admin console:
-   `"autoApprovers": {"routes": {"0.0.0.0/0": ["tag:falak"], "::/0": ["tag:falak"]}}`
+   `"autoApprovers": {"routes": {"0.0.0.0/0": ["tag:forest"], "::/0": ["tag:forest"]}}`
    (the 0/0 key only means "any route this tag advertises"; servers advertise only their own /32 and /128).
 3. Devices accept routes (macOS / Windows / iOS / Android by default; Linux `tailscale set --accept-routes`).
 
-Falak servers themselves never accept routes (`--accept-routes=false`): server-to-server, WireGuard and agent traffic
+Forest servers themselves never accept routes (`--accept-routes=false`): server-to-server, WireGuard and agent traffic
 stays on the public path.
 
 ## Agent: `net.tailscale.apply` (feature `net.tailscale`)
@@ -39,7 +39,7 @@ Payload:
   "url": "https://pkgs.tailscale.com/stable/tailscale_1.104.1_amd64.tgz",
   "sha256": "<of the tarball>",
   "auth_key": "tskey-auth-...",
-  "hostname": "falak-main-1",
+  "hostname": "forest-main-1",
   "advertise_routes": ["62.171.130.153/32", "2a02:c207::1/128"]
 }
 ```
@@ -47,7 +47,7 @@ Payload:
 `{"state": "absent"}` logs the node out of the tailnet and removes everything.
 
 - Installs `tailscale` and `tailscaled` from the pinned, checksum-verified static tarball into `/usr/local/bin`
-  (marker `/etc/falak/tailscale.version`, like cloudflared), unit `falak-tailscaled.service`
+  (marker `/etc/forest/tailscale.version`, like cloudflared), unit `forest-tailscaled.service`
   (`tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641`).
 - Runs `tailscale up --auth-key=file:<0600 temp file> --hostname=<h> --advertise-routes=<csv> --accept-routes=false
   --accept-dns=false --reset`; the temp key file is removed afterwards (the key is never stored on the server).
@@ -76,12 +76,12 @@ Edge module:
 
 ## Panel (control plane machine)
 
-`falak-ctl panel-access tailnet|public|status`: sets `FALAK_PANEL_ALLOW` in `/opt/falak/.env` and recreates the
-edge. With `tailnet`, browser paths on `FALAK_DOMAIN` answer 403 outside the tailnet ranges; machine paths stay
+`forest-ctl panel-access tailnet|public|status`: sets `FOREST_PANEL_ALLOW` in `/opt/forest/.env` and recreates the
+edge. With `tailnet`, browser paths on `FOREST_DOMAIN` answer 403 outside the tailnet ranges; machine paths stay
 public: `/agent/*`, `/install/*`, `/api/internal/*`, `/api/v1/*`, `/otlp/*`, `/terminal/v1/*`, `/webhooks/*`, `/up`
 and public status pages. Refuses `tailnet` unless the host is on a tailnet (`tailscale ip -4`). The operator can
 always switch back over SSH.
 
 ## Not in this release
 
-Tailscale API (auto-approving routes, listing devices), MagicDNS names, `tailscale serve`, falak.yaml support.
+Tailscale API (auto-approving routes, listing devices), MagicDNS names, `tailscale serve`, forest.yaml support.

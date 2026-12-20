@@ -13,7 +13,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// `falak init --update`: detection runs again and what it finds that the file doesn't have yet is added, as text
+// `forest init --update`: detection runs again and what it finds that the file doesn't have yet is added, as text
 // inserted into the file, so every key, comment, blank line and the order the user wrote stay as they are. Nothing
 // is removed or rewritten; a value the code now says otherwise (a PHP version, an engine) is flagged with a comment
 // and a note, never changed.
@@ -35,7 +35,7 @@ type updater struct {
 
 func (a *App) initUpdate(dir string, o initOptions, d *detection, doc *omap) error {
 	name := ""
-	for _, n := range []string{"falak.yaml", "falak.yml"} {
+	for _, n := range []string{"forest.yaml", "forest.yml"} {
 		if st, err := os.Lstat(filepath.Join(dir, n)); err == nil {
 			if st.Mode()&os.ModeSymlink != 0 {
 				return fmt.Errorf("%s is a symlink: refusing to read or write through it", n)
@@ -45,10 +45,10 @@ func (a *App) initUpdate(dir string, o initOptions, d *detection, doc *omap) err
 		}
 	}
 	if name == "" {
-		if _, err := os.Lstat(filepath.Join(dir, "falak.json")); err == nil {
-			return errors.New("--update edits falak.yaml (YAML keeps comments); falak.json isn't supported")
+		if _, err := os.Lstat(filepath.Join(dir, "forest.json")); err == nil {
+			return errors.New("--update edits forest.yaml (YAML keeps comments); forest.json isn't supported")
 		}
-		return errors.New("no falak.yaml to update: run `falak init` first")
+		return errors.New("no forest.yaml to update: run `forest init` first")
 	}
 	raw, err := os.ReadFile(filepath.Join(dir, name))
 	if err != nil {
@@ -135,7 +135,7 @@ func (a *App) initUpdate(dir string, o initOptions, d *detection, doc *omap) err
 		fmt.Fprintf(a.Stdout, "+ %s (a starter Dockerfile)\n", df.Path)
 	}
 	if !written {
-		fmt.Fprintf(a.Stderr, "Not written: run `falak init --update --write` to apply this to %s.\n", name)
+		fmt.Fprintf(a.Stderr, "Not written: run `forest init --update --write` to apply this to %s.\n", name)
 		return nil
 	}
 	fmt.Fprintf(a.Stderr, "Updated %s.\n", name)
@@ -299,7 +299,7 @@ func (u *updater) merge(existing *yaml.Node, detected *omap, ptr string, anchor 
 			}
 			u.notes = append(u.notes, fmt.Sprintf("%s: the code now says %q (%s); the file says %q: kept", path, want, why, v.Value))
 			if v.LineComment == "" && v.Style&(yaml.LiteralStyle|yaml.FoldedStyle) == 0 && v.Line > 0 && v.Line <= len(u.lines) {
-				u.flags[v.Line] = fmt.Sprintf("falak init: the code now says %q", want)
+				u.flags[v.Line] = fmt.Sprintf("forest init: the code now says %q", want)
 			}
 		}
 	}

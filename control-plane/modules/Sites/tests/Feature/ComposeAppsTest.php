@@ -1,17 +1,17 @@
 <?php
 
-use Falak\Databases\Contracts\Data\DatabaseData;
-use Falak\Identity\Contracts\Role;
-use Falak\Sites\Application\Compose\RepoComposeInspection;
-use Falak\Sites\Contracts\ComposeServiceExtraction;
-use Falak\Sites\Contracts\ComposeSites;
-use Falak\Sites\Contracts\Data\ComposeRewrites;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\Exceptions\ComposeRenderException;
-use Falak\Sites\Contracts\SiteFactory;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Events\ComposeServicesUnpublished;
-use Falak\SourceControl\Contracts\ProviderType;
+use Forest\Databases\Contracts\Data\DatabaseData;
+use Forest\Identity\Contracts\Role;
+use Forest\Sites\Application\Compose\RepoComposeInspection;
+use Forest\Sites\Contracts\ComposeServiceExtraction;
+use Forest\Sites\Contracts\ComposeSites;
+use Forest\Sites\Contracts\Data\ComposeRewrites;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\Exceptions\ComposeRenderException;
+use Forest\Sites\Contracts\SiteFactory;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Events\ComposeServicesUnpublished;
+use Forest\SourceControl\Contracts\ProviderType;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\Yaml\Yaml;
@@ -19,7 +19,7 @@ use Symfony\Component\Yaml\Yaml;
 require_once __DIR__.'/../Support/helpers.php';
 
 /**
- * Compose apps from a repository (docs/plans/COMPOSE_APPS.md): the user names the compose files, Falak reads them
+ * Compose apps from a repository (docs/plans/COMPOSE_APPS.md): the user names the compose files, Forest reads them
  * through the provider API, lists services and variables, and adjusts the project at render time.
  */
 const SHOP_COMPOSE = <<<'YAML'
@@ -63,7 +63,7 @@ beforeEach(function () {
         'docker/compose.override.yml' => "services:\n  web:\n    image: nginx:1.28-alpine\n",
         'compose.yaml' => "services: {x: {image: busybox}}\n",
     ];
-    config(['sites.test_domain' => 'falak.test']);
+    config(['sites.test_domain' => 'forest.test']);
     $this->server = sites_server($this->organization->id, ['name' => 'app-1'], docker: true);
 });
 
@@ -118,7 +118,7 @@ it('inspects a repository compose project: services, variables and adjustments',
     expect($kinds)->toContain('container_name', 'bind_to_volume', 'env_file_missing', 'restart', 'repo_files')
         ->and(Yaml::parse($data['adjusted'])['services']['web']['volumes'])->toBe(['./repo/docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro'])
         ->and(Yaml::parse($data['adjusted'])['services']['app']['volumes'])->toBe(['app-docker-storage:/var/www/storage'])
-        ->and($data['warnings'])->toContain('Public service web has no healthcheck: Falak can only check it through its domain.');
+        ->and($data['warnings'])->toContain('Public service web has no healthcheck: Forest can only check it through its domain.');
 });
 
 it('reports plain git servers and unknown connections', function () {
@@ -214,11 +214,11 @@ it('extracts services through the extraction contract and drops them from the pu
         ->and(array_map(fn ($p) => $p->service, $created->site->compose->publicServices))->toBe(['web']);
 
     $project = Yaml::dump(Yaml::parse(SHOP_COMPOSE));
-    $rendered = Yaml::parse(app(ComposeSites::class)->render($created->site->id, $project, ['app' => 'registry.falak.test/falak/shop/app@sha256:'.str_repeat('a', 64)], '01j9zq4n8v2m6r0t3w5y7b9d1f')->yaml);
+    $rendered = Yaml::parse(app(ComposeSites::class)->render($created->site->id, $project, ['app' => 'registry.forest.test/forest/shop/app@sha256:'.str_repeat('a', 64)], '01j9zq4n8v2m6r0t3w5y7b9d1f')->yaml);
 
     expect($rendered['services'])->not->toHaveKey('db')
         ->and($rendered['services']['app']['depends_on'] ?? [])->toBe([])
-        ->and($rendered['services']['app']['environment']['DATABASE_URL'])->toBe('${FALAK_SVC_APP_DATABASE_URL}');
+        ->and($rendered['services']['app']['environment']['DATABASE_URL'])->toBe('${FOREST_SVC_APP_DATABASE_URL}');
 });
 
 it('requires only the variables of services that stay in the stack', function () {
@@ -254,7 +254,7 @@ it('requires only the variables of services that stay in the stack', function ()
 
     expect($site->compose->extracted())->toBe(['db']);
 
-    // Settings → Compose: the app reads the password too, but its DATABASE_URL now points at the Falak database.
+    // Settings → Compose: the app reads the password too, but its DATABASE_URL now points at the Forest database.
     $this->git->files['docker/compose.yml'] = "services:\n  app:\n    image: nginx\n    environment: {APP_KEY: \"\${APP_KEY:?set it}\", DATABASE_URL: \"postgres://shop:\${DB_PASSWORD:?set it}@db/shop\"}\n  db:\n    image: postgres:17\n    environment: {POSTGRES_PASSWORD: \"\${DB_PASSWORD:?set it}\"}\n";
     $save = ['compose_source' => 'repo', 'compose_files' => ['docker/compose.yml'], 'compose_profiles' => [], 'public_services' => [['service' => 'app', 'port' => 80]]];
 
@@ -356,7 +356,7 @@ it('reads the project under the site root directory, like the builder', function
         ->and($this->git->existsCalls)->toContain('apps/shop/conf');
 });
 
-it('keeps Falak release files bound by existing stacks and adds Falak variables only where an env file is missing', function () {
+it('keeps Forest release files bound by existing stacks and adds Forest variables only where an env file is missing', function () {
     $site = app(SiteFactory::class)->create($this->organization->id, $this->user->id, compose_app_input($this))->site;
     $project = <<<'YAML'
 services:
@@ -462,7 +462,7 @@ it('keeps the project read at creation for the canvas, before the first deploy',
         ->and(array_keys(Yaml::parse((string) $project)['services']))->toContain('web');
 });
 
-it('offers official Redis and Valkey images as Falak databases, not redis-stack, bitnami or built images', function () {
+it('offers official Redis and Valkey images as Forest databases, not redis-stack, bitnami or built images', function () {
     $this->git->files['caches/compose.yml'] = <<<'YAML'
 services:
   app: {image: nginx}

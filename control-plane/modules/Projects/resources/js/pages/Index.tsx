@@ -20,7 +20,7 @@ import {
     defaultSetupSteps,
     toast,
     type SetupProgress,
-} from '@/components/falak';
+} from '@/components/forest';
 import { errorMessage, requestJson } from '@/lib/http';
 import { shellContext } from '@/lib/registry';
 import { cn } from '@/lib/utils';
@@ -54,8 +54,8 @@ interface Props {
 type Sort = 'activity' | 'name' | 'created';
 type View = 'grid' | 'list';
 
-const SETUP_DISMISSED = 'falak:setup-dismissed';
-const PREFS = 'falak:projects-view';
+const SETUP_DISMISSED = 'forest:setup-dismissed';
+const PREFS = 'forest:projects-view';
 const SORTS: { id: Sort; label: string }[] = [
     { id: 'activity', label: 'Recent activity' },
     { id: 'name', label: 'Name' },
@@ -321,7 +321,7 @@ function Sidebar() {
             })}
             <span className="bg-border mx-2.5 my-2 h-px" aria-hidden />
             <a
-                href="https://falak.sh/docs/"
+                href="https://github.com/VersoBit/forest/tree/main/docs"
                 target="_blank"
                 rel="noreferrer"
                 className="text-fg-muted hover:bg-surface-2/60 hover:text-fg flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors duration-150"

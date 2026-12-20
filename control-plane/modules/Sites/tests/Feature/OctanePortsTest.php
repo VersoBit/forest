@@ -1,11 +1,11 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Sites\Application\OctanePorts;
-use Falak\Sites\Contracts\Data\LaravelSettings;
-use Falak\Sites\Contracts\OctaneServer;
-use Falak\Sites\Contracts\SiteFactory;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Identity\Contracts\Role;
+use Forest\Sites\Application\OctanePorts;
+use Forest\Sites\Contracts\Data\LaravelSettings;
+use Forest\Sites\Contracts\OctaneServer;
+use Forest\Sites\Contracts\SiteFactory;
+use Forest\Sites\Domain\Models\Site;
 
 require_once __DIR__.'/../Support/helpers.php';
 

@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Security\Domain\FixCatalogue;
-use Falak\Security\Domain\Score;
+use Forest\Security\Domain\FixCatalogue;
+use Forest\Security\Domain\Score;
 
 it('takes the weighted failures and warnings off 100', function (array $checks, int $score, bool $ready) {
     $result = Score::of(array_map(fn (string $c) => array_combine(['status', 'severity'], explode(':', $c)), $checks));

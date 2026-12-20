@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Deployments\Domain\Policies;
+namespace Forest\Deployments\Domain\Policies;
 
 /**
  * Permission names (also Sanctum token abilities).

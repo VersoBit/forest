@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Insights\Application\Listeners;
+namespace Forest\Insights\Application\Listeners;
 
-use Falak\Insights\Application\HeartbeatTracker;
-use Falak\Processes\Events\SchedulesApplied;
+use Forest\Insights\Application\HeartbeatTracker;
+use Forest\Processes\Events\SchedulesApplied;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**

@@ -20,8 +20,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/obs"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/obs"
 )
 
 // Source is one configured log source.
@@ -30,7 +30,7 @@ type Source struct {
 	Service string `json:"service,omitempty"`
 	Site    string `json:"site,omitempty"`
 	Format  string `json:"format,omitempty"` // plain | json
-	// Kind is the falak.log.kind of the records: "app" (default for site sources) or "access" (edge HTTP
+	// Kind is the forest.log.kind of the records: "app" (default for site sources) or "access" (edge HTTP
 	// access log in Caddy's JSON format, flattened into http.* / url.* / client.* attributes).
 	Kind string `json:"kind,omitempty"`
 	// Multiline merges continuation lines into the record they belong to. "laravel": a record starts
@@ -39,18 +39,18 @@ type Source struct {
 	// MultilinePattern is a start-of-record regular expression (RE2): a line it matches starts a record, every other
 	// line is appended to the record before it. Wins over Multiline.
 	MultilinePattern string `json:"multiline_pattern,omitempty"`
-	// Container: Path is inside the running containers of Site (label falak.site), read through their
-	// /proc/<pid>/root; ComposeService narrows them to one compose service (label falak.service).
+	// Container: Path is inside the running containers of Site (label forest.site), read through their
+	// /proc/<pid>/root; ComposeService narrows them to one compose service (label forest.service).
 	Container      bool   `json:"container,omitempty"`
 	ComposeService string `json:"compose_service,omitempty"`
-	// Origin is the falak.log.origin attribute of the records: "file" (default), "php_fpm", "php_fpm_slow"; container
+	// Origin is the forest.log.origin attribute of the records: "file" (default), "php_fpm", "php_fpm_slow"; container
 	// sources are always "container_file". The Logs tab filters on it (structured metadata, not a Loki label).
 	Origin string `json:"origin,omitempty"`
 	// SiteFromFile takes the site slug from the file name (<slug>.log); the edge access logs use it.
 	SiteFromFile bool `json:"-"`
 }
 
-// Values of falak.log.origin.
+// Values of forest.log.origin.
 const (
 	OriginFile          = "file"
 	OriginContainerFile = "container_file"
@@ -66,9 +66,9 @@ func (s Source) key() string {
 	return s.Path
 }
 
-// AccessLogDir holds the edge's per-site HTTP access logs (<slug>.log, Caddy JSON). falak-edge writes
+// AccessLogDir holds the edge's per-site HTTP access logs (<slug>.log, Caddy JSON). forest-edge writes
 // them (edge.caddy.apply sites[].access_log) and the telemetry service always tails them.
-const AccessLogDir = "/var/log/falak/access"
+const AccessLogDir = "/var/log/forest/access"
 
 // AccessSource is the built-in source for AccessLogDir.
 func AccessSource() Source {
@@ -698,7 +698,7 @@ func (t *Tailer) emitLine(st *fileState, line []byte) {
 		case origin == "":
 			origin = OriginFile
 		}
-		rec.Attrs["falak.log.origin"] = origin
+		rec.Attrs["forest.log.origin"] = origin
 		if origin == OriginPHPFPMSlow {
 			rec.Severity = "WARN" // a request over the pool's request_slowlog_timeout, with its backtrace
 		}

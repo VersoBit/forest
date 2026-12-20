@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Databases\Application;
+namespace Forest\Databases\Application;
 
 /**
  * A restore drill's check query: one SELECT (or WITH … SELECT), no statement separator, comment or backslash. The agent's
- * `falak-db query` applies the same rules and runs it as `SELECT count(*) FROM (<query>)` in a read-only transaction
+ * `forest-db query` applies the same rules and runs it as `SELECT count(*) FROM (<query>)` in a read-only transaction
  * on the throwaway instance; the drill fails when it returns no row.
  */
 final class DrillQuery

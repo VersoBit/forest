@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Sites\Contracts\Data;
+namespace Forest\Sites\Contracts\Data;
 
 /**
  * One version of a site's environment. Contains secrets: never log it or send it to the UI.

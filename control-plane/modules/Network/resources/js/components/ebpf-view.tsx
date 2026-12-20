@@ -1,4 +1,4 @@
-import { Button, Callout, DataTable, MetricChart, Section, Switch, toast, type DataTableColumn } from '@/components/falak';
+import { Button, Callout, DataTable, MetricChart, Section, Switch, toast, type DataTableColumn } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { errorMessage } from '@/lib/http';
 import { format } from 'date-fns';
@@ -36,14 +36,14 @@ export function EbpfView({ url, scope, range, service }: EbpfViewProps) {
     const view = useMemo(
         () => ({
             queries: pointsBy(charts.dns_queries),
-            failures: pointsBy(charts.dns_failures, 'falak_net_dns_error'),
+            failures: pointsBy(charts.dns_failures, 'forest_net_dns_error'),
             dnsLatency: mergeCharts({ p50: charts.dns_p50, p95: charts.dns_p95 }),
-            retransmits: pointsBy(charts.retransmits, 'falak_net_peer'),
-            resets: pointsBy(charts.resets, 'falak_net_reset_direction'),
+            retransmits: pointsBy(charts.retransmits, 'forest_net_peer'),
+            resets: pointsBy(charts.resets, 'forest_net_reset_direction'),
             tcpLatency: mergeCharts({ rtt50: charts.rtt_p50, rtt95: charts.rtt_p95, connect95: charts.connect_p95 }),
             connectFailed: pointsBy(charts.connect_failed),
             runq: mergeCharts({ p50: charts.runq_p50, p95: charts.runq_p95, p99: charts.runq_p99 }),
-            overhead: pointsBy(charts.overhead, 'falak_ebpf_component'),
+            overhead: pointsBy(charts.overhead, 'forest_ebpf_component'),
         }),
         [charts],
     );

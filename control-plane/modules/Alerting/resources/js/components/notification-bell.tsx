@@ -1,6 +1,6 @@
-import { Button } from '@/components/falak/button';
-import { MenuContent, MenuRoot, MenuTrigger } from '@/components/falak/menu';
-import { RelativeTime } from '@/components/falak/relative-time';
+import { Button } from '@/components/forest/button';
+import { MenuContent, MenuRoot, MenuTrigger } from '@/components/forest/menu';
+import { RelativeTime } from '@/components/forest/relative-time';
 import { useEchoChannel } from '@/hooks/use-echo-channel';
 import { cn } from '@/lib/utils';
 import { type SharedData } from '@/types';

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/net.tool.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/net.tool.schema.json",
   "title": "net.tool — run one network tool from the host or inside a container's network namespace (feature net.tools, docs/plans/network/tools.md)",
   "description": "Output streams as stdout events. A tool that exits non-zero fails the command with its exit code (124 timeout, 127 not installed). Each tool accepts only its own fields; the agent re-validates.",
   "type": "object",
@@ -111,7 +111,7 @@
         "name": {
           "type": "string",
           "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{1,127}$",
-          "description": "the container (must run), e.g. falak-db-<id>"
+          "description": "the container (must run), e.g. forest-db-<id>"
         },
         "labels": {
           "type": "object",
@@ -124,7 +124,7 @@
             "type": "string",
             "pattern": "^[A-Za-z0-9_.:/@+-]{1,255}$"
           },
-          "description": "the newest running container carrying all of them (falak.site, or the compose project and service labels)"
+          "description": "the newest running container carrying all of them (forest.site, or the compose project and service labels)"
         }
       }
     }

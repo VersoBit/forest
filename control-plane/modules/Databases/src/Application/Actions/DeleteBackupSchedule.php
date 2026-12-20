@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
-use Falak\Databases\Domain\Models\BackupSchedule;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Databases\Domain\Models\BackupSchedule;
+use Forest\Identity\Contracts\AuditLog;
 
 /**
  * Deletes a schedule. Its backups stay (history + restorable objects).

@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Network\Application\Actions;
+namespace Forest\Network\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Network\Application\ApplyFirewalls;
-use Falak\Network\Application\ConvergePrivateNetwork;
-use Falak\Network\Domain\Enums\ApplyStatus;
-use Falak\Network\Domain\Enums\KeyStatus;
-use Falak\Network\Domain\Models\PrivateNetwork;
-use Falak\Network\Domain\Models\PrivateNetworkMember;
-use Falak\Network\Events\PrivateNetworkChanged;
-use Falak\Network\Infrastructure\WireGuardKeys;
-use Falak\Servers\Contracts\Data\ServerData;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Network\Application\ApplyFirewalls;
+use Forest\Network\Application\ConvergePrivateNetwork;
+use Forest\Network\Domain\Enums\ApplyStatus;
+use Forest\Network\Domain\Enums\KeyStatus;
+use Forest\Network\Domain\Models\PrivateNetwork;
+use Forest\Network\Domain\Models\PrivateNetworkMember;
+use Forest\Network\Events\PrivateNetworkChanged;
+use Forest\Network\Infrastructure\WireGuardKeys;
+use Forest\Servers\Contracts\Data\ServerData;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 

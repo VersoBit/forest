@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Sites\Contracts;
+namespace Forest\Sites\Contracts;
 
 /**
  * Deploy-related site settings that Sites owns but the Deployments settings page edits.

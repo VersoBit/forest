@@ -1,48 +1,48 @@
 <?php
 
-namespace Falak\Config;
+namespace Forest\Config;
 
-use Falak\Alerting\Contracts\AlertTypes;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Config\Application\Jobs\CheckDrift;
-use Falak\Config\Application\Jobs\ExpireApprovals;
-use Falak\Config\Application\Listeners\FollowReleases;
-use Falak\Config\Application\Listeners\ForgetDeletedResources;
-use Falak\Config\Application\Listeners\PlanPullRequest;
-use Falak\Config\Application\Listeners\RunOnPush;
-use Falak\Config\Application\Planning\Reconcilers;
-use Falak\Config\Application\Planning\RiskRules;
-use Falak\Config\Application\Previews\FilePreviews;
-use Falak\Config\Application\Validation\SchemaValidator;
-use Falak\Config\Contracts\ConfigSources;
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Config\Contracts\PreviewConfig;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Config\Domain\Models\ConfigSource;
-use Falak\Config\Domain\Policies\ConfigPolicy;
-use Falak\Config\Events\ConfigDriftDetected;
-use Falak\Config\Events\ConfigRunAwaitingApproval;
-use Falak\Config\Events\ConfigRunFailed;
-use Falak\Config\Infrastructure\EloquentConfigSources;
-use Falak\Config\Infrastructure\EloquentManagedResources;
-use Falak\Databases\Events\DatabaseDeleted;
-use Falak\Deployments\Events\DeploymentFailed;
-use Falak\Deployments\Events\DeploymentUpdated;
-use Falak\Deployments\Events\ReleaseActivated;
-use Falak\Edge\Events\DomainRemoved;
-use Falak\Identity\Contracts\PermissionRegistry;
-use Falak\Identity\Contracts\Role;
-use Falak\Kernel\Support\ModuleServiceProvider;
-use Falak\Sites\Events\SiteDeleted;
-use Falak\SourceControl\Events\PullRequestOpened;
-use Falak\SourceControl\Events\PullRequestUpdated;
-use Falak\SourceControl\Events\PushReceived;
+use Forest\Alerting\Contracts\AlertTypes;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Config\Application\Jobs\CheckDrift;
+use Forest\Config\Application\Jobs\ExpireApprovals;
+use Forest\Config\Application\Listeners\FollowReleases;
+use Forest\Config\Application\Listeners\ForgetDeletedResources;
+use Forest\Config\Application\Listeners\PlanPullRequest;
+use Forest\Config\Application\Listeners\RunOnPush;
+use Forest\Config\Application\Planning\Reconcilers;
+use Forest\Config\Application\Planning\RiskRules;
+use Forest\Config\Application\Previews\FilePreviews;
+use Forest\Config\Application\Validation\SchemaValidator;
+use Forest\Config\Contracts\ConfigSources;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Config\Contracts\PreviewConfig;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Config\Domain\Models\ConfigSource;
+use Forest\Config\Domain\Policies\ConfigPolicy;
+use Forest\Config\Events\ConfigDriftDetected;
+use Forest\Config\Events\ConfigRunAwaitingApproval;
+use Forest\Config\Events\ConfigRunFailed;
+use Forest\Config\Infrastructure\EloquentConfigSources;
+use Forest\Config\Infrastructure\EloquentManagedResources;
+use Forest\Databases\Events\DatabaseDeleted;
+use Forest\Deployments\Events\DeploymentFailed;
+use Forest\Deployments\Events\DeploymentUpdated;
+use Forest\Deployments\Events\ReleaseActivated;
+use Forest\Edge\Events\DomainRemoved;
+use Forest\Identity\Contracts\PermissionRegistry;
+use Forest\Identity\Contracts\Role;
+use Forest\Kernel\Support\ModuleServiceProvider;
+use Forest\Sites\Events\SiteDeleted;
+use Forest\SourceControl\Events\PullRequestOpened;
+use Forest\SourceControl\Events\PullRequestUpdated;
+use Forest\SourceControl\Events\PushReceived;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Config as code (`falak.yaml`, docs/plans/CONFIG_AS_CODE.md): the schema (contracts/config/v1.schema.json), the
+ * Config as code (`forest.yaml`, docs/plans/CONFIG_AS_CODE.md): the schema (contracts/config/v1.schema.json), the
  * reader, the planner, the run history and the ownership of managed fields. Other modules take part by implementing
  * {@see Contracts\Reconcilable} for the sections of the file they own (tagged {@see Contracts\Reconcilable::TAG}).
  */
@@ -52,7 +52,7 @@ class ConfigServiceProvider extends ModuleServiceProvider
     public const SCHEMA = 'contracts/config/v1.schema.json';
 
     /** The schema's $id. */
-    public const SCHEMA_ID = 'https://falak.sh/schema/v1.json';
+    public const SCHEMA_ID = 'https://raw.githubusercontent.com/VersoBit/forest/main/contracts/config/v1.schema.json';
 
     /**
      * @var array<class-string, class-string>
@@ -109,7 +109,7 @@ class ConfigServiceProvider extends ModuleServiceProvider
         $types = $this->app->make(AlertTypes::class);
         $types->register(ConfigRunAwaitingApproval::TYPE, 'Config run waits for an approval', 'Config as code', Severity::Warning, 'Review the run');
         $types->register(ConfigRunFailed::TYPE, 'Config run failed', 'Config as code', Severity::Warning);
-        $types->register(ConfigDriftDetected::TYPE, 'Environment drifted from falak.yaml', 'Config as code', Severity::Warning, 'Review the drift');
+        $types->register(ConfigDriftDetected::TYPE, 'Environment drifted from forest.yaml', 'Config as code', Severity::Warning, 'Review the drift');
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
             $schedule->job(new ExpireApprovals)->hourly()->name('config:expire-approvals')->withoutOverlapping();
@@ -117,8 +117,8 @@ class ConfigServiceProvider extends ModuleServiceProvider
         });
 
         $registry = $this->app->make(PermissionRegistry::class);
-        $registry->register(ConfigPolicy::VIEW, [Role::Admin, Role::Developer, Role::Viewer], 'View config as code: validate and plan falak.yaml, export it, read config runs', 'config');
-        $registry->register(ConfigPolicy::APPLY, [Role::Admin, Role::Developer], 'Apply falak.yaml (config runs from the CLI or the dashboard), cancel runs, connect the config source', 'config');
+        $registry->register(ConfigPolicy::VIEW, [Role::Admin, Role::Developer, Role::Viewer], 'View config as code: validate and plan forest.yaml, export it, read config runs', 'config');
+        $registry->register(ConfigPolicy::APPLY, [Role::Admin, Role::Developer], 'Apply forest.yaml (config runs from the CLI or the dashboard), cancel runs, connect the config source', 'config');
         $registry->register(ConfigPolicy::APPROVE, [Role::Admin], 'Approve config runs with risky changes', 'config');
         $registry->register(ConfigPolicy::DESTROY, [Role::Admin], 'Apply config runs that delete databases and volumes removed from the file (--allow-destroy)', 'config');
 

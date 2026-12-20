@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Fleet\Application\Actions;
+namespace Forest\Fleet\Application\Actions;
 
-use Falak\Fleet\Application\CommandLifecycle;
-use Falak\Fleet\Domain\Models\Command;
-use Falak\Fleet\Events\CommandOutputReceived;
+use Forest\Fleet\Application\CommandLifecycle;
+use Forest\Fleet\Domain\Models\Command;
+use Forest\Fleet\Events\CommandOutputReceived;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 

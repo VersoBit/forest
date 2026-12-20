@@ -1,27 +1,27 @@
 <?php
 
-namespace Falak\Network\Http\Controllers;
+namespace Forest\Network\Http\Controllers;
 
 use Carbon\CarbonImmutable;
-use Falak\Databases\Contracts\DatabaseDirectory;
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Insights\Contracts\SecurityIssues;
-use Falak\Kernel\Http\Controller;
-use Falak\Network\Application\Actions\RecordNetworkObservation;
-use Falak\Network\Application\ConfigureConnections;
-use Falak\Network\Application\Queries\ConnectionQueries;
-use Falak\Network\Contracts\BlockableAddresses;
-use Falak\Network\Domain\Models\NetworkObservation;
-use Falak\Network\Domain\Models\TailscaleNode;
-use Falak\Network\Domain\Models\TailscaleSetting;
-use Falak\Servers\Contracts\ServerHeaders;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Telemetry\Contracts\Data\MetricSeries;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
-use Falak\Telemetry\Contracts\MetricsBackend;
+use Forest\Databases\Contracts\DatabaseDirectory;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Insights\Contracts\SecurityIssues;
+use Forest\Kernel\Http\Controller;
+use Forest\Network\Application\Actions\RecordNetworkObservation;
+use Forest\Network\Application\ConfigureConnections;
+use Forest\Network\Application\Queries\ConnectionQueries;
+use Forest\Network\Contracts\BlockableAddresses;
+use Forest\Network\Domain\Models\NetworkObservation;
+use Forest\Network\Domain\Models\TailscaleNode;
+use Forest\Network\Domain\Models\TailscaleSetting;
+use Forest\Servers\Contracts\ServerHeaders;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Telemetry\Contracts\Data\MetricSeries;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
+use Forest\Telemetry\Contracts\MetricsBackend;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -136,7 +136,7 @@ final class ConnectionsController extends Controller
             }
         }
 
-        $selector = ['falak_site_id' => strtoupper($data->id)] + ($service !== null ? ['falak_compose_service' => $service] : []);
+        $selector = ['forest_site_id' => strtoupper($data->id)] + ($service !== null ? ['forest_compose_service' => $service] : []);
 
         return response()->json([
             ...$this->frame($range, $step, $serverIds, $observations->sortByDesc('observed_at')->first()),
@@ -168,7 +168,7 @@ final class ConnectionsController extends Controller
             ...$this->frame($range, $step, [$data->serverId], $observation),
             'connections' => $workloads[0]['connections'] ?? null,
             'clients' => $this->peers($workloads, 'inbound'),
-            ...$this->charts(ConnectionQueries::workload(['falak_db_instance_id' => $data->id], [$data->serverId], $step), $range, $step),
+            ...$this->charts(ConnectionQueries::workload(['forest_db_instance_id' => $data->id], [$data->serverId], $step), $range, $step),
         ]);
     }
 

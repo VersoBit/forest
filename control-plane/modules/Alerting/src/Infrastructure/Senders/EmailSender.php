@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Alerting\Infrastructure\Senders;
+namespace Forest\Alerting\Infrastructure\Senders;
 
-use Falak\Alerting\Application\AlertMessage;
-use Falak\Alerting\Application\Mail\AlertMail;
-use Falak\Alerting\Domain\Enums\ChannelType;
+use Forest\Alerting\Application\AlertMessage;
+use Forest\Alerting\Application\Mail\AlertMail;
+use Forest\Alerting\Domain\Enums\ChannelType;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 

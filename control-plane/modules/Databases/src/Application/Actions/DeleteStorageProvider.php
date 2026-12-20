@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
-use Falak\Databases\Domain\Models\Backup;
-use Falak\Databases\Domain\Models\BackupSchedule;
-use Falak\Databases\Domain\Models\StorageProvider;
-use Falak\Databases\Events\StorageProviderDeleted;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Databases\Domain\Models\Backup;
+use Forest\Databases\Domain\Models\BackupSchedule;
+use Forest\Databases\Domain\Models\StorageProvider;
+use Forest\Databases\Events\StorageProviderDeleted;
+use Forest\Identity\Contracts\AuditLog;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Removes a provider (objects in the bucket are left untouched). Backups stored there become
- * unrestorable from Falak. Other modules' schedules that used it stop (StorageProviderDeleted).
+ * unrestorable from Forest. Other modules' schedules that used it stop (StorageProviderDeleted).
  */
 final class DeleteStorageProvider
 {

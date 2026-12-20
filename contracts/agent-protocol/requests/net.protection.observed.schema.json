@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/requests/net.protection.observed.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/requests/net.protection.observed.schema.json",
   "title": "POST /agent/v1/requests/net.protection.observed — once a minute: sshd authentication failures per source, the agent's auto-bans, firewall rule counters and block hits (docs/plans/network/protection.md). Feature net.protection.",
   "type": "object",
   "additionalProperties": false,

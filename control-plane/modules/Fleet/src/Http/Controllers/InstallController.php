@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Fleet\Http\Controllers;
+namespace Forest\Fleet\Http\Controllers;
 
-use Falak\Fleet\Domain\Models\InstallToken;
-use Falak\Fleet\Infrastructure\AgentBinaries;
-use Falak\Fleet\Infrastructure\InstallScript;
-use Falak\Kernel\Http\Controller;
+use Forest\Fleet\Domain\Models\InstallToken;
+use Forest\Fleet\Infrastructure\AgentBinaries;
+use Forest\Fleet\Infrastructure\InstallScript;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -19,7 +19,7 @@ final class InstallController extends Controller
         $valid = InstallToken::query()->usable()->where('token_hash', InstallToken::hash($token))->exists();
 
         if (! $valid) {
-            return response("echo 'falak: this install link is invalid, expired or already used' >&2; exit 1\n", 404)
+            return response("echo 'forest: this install link is invalid, expired or already used' >&2; exit 1\n", 404)
                 ->header('Content-Type', 'text/x-shellscript; charset=utf-8');
         }
 
@@ -32,9 +32,9 @@ final class InstallController extends Controller
 
     public function binary(string $arch, AgentBinaries $binaries): BinaryFileResponse
     {
-        $file = $binaries->file($arch) ?? abort(404, 'No falak-agent build for this architecture is published.');
+        $file = $binaries->file($arch) ?? abort(404, 'No forest-agent build for this architecture is published.');
 
-        return response()->download($file, "falak-agent-linux-{$arch}", [
+        return response()->download($file, "forest-agent-linux-{$arch}", [
             'Content-Type' => 'application/octet-stream',
             'X-Checksum-Sha256' => (string) $binaries->checksum($arch),
         ]);

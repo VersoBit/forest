@@ -1,4 +1,4 @@
-import { Button, Checkbox, Field, IconButton, Input, Select, SkeletonRows, Tag, toast } from '@/components/falak';
+import { Button, Checkbox, Field, IconButton, Input, Select, SkeletonRows, Tag, toast } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { type ServiceTabProps } from '@/lib/registry';

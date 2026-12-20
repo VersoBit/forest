@@ -14,10 +14,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/localedge"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/version"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/localedge"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/version"
 )
 
 // OS identifies the distribution.
@@ -141,7 +141,7 @@ func Collect(ctx context.Context, r runner.Runner, fs hostfs.FS, agentVersion st
 	if v := dirVersions(fs, "/etc/php", func(n string) bool { _, err := strconv.ParseFloat(n, 64); return err == nil }); len(v) > 0 {
 		f.Runtimes["php"] = v
 	}
-	if v := dirVersions(fs, "/opt/falak/node", func(n string) bool { return strings.Count(n, ".") == 2 }); len(v) > 0 {
+	if v := dirVersions(fs, "/opt/forest/node", func(n string) bool { return strings.Count(n, ".") == 2 }); len(v) > 0 {
 		f.Runtimes["node"] = v
 	}
 	return f, nil
@@ -222,7 +222,7 @@ func IsPrivate(ip net.IP) bool {
 }
 
 // virtualInterfaces are name prefixes of interfaces whose addresses are never the host's own: container bridges
-// and veths (Docker's docker0 172.17.0.1, br-*, CNI plugins), VPNs and overlays (WireGuard incl. Falak's wg-falak,
+// and veths (Docker's docker0 172.17.0.1, br-*, CNI plugins), VPNs and overlays (WireGuard incl. Forest's wg-forest,
 // Tailscale, ZeroTier), VM bridges and tunnels.
 var virtualInterfaces = []string{
 	"lo", "docker", "br-", "veth", "cni", "flannel", "cali", "vxlan", "tailscale", "wg", "virbr", "lxcbr", "lxdbr",

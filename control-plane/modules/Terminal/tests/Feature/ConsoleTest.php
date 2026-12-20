@@ -1,26 +1,26 @@
 <?php
 
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Identity\Domain\Models\User;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Sites\Contracts\BuildMode;
-use Falak\Sites\Contracts\ComposeSource;
-use Falak\Sites\Contracts\Data\LaravelSettings;
-use Falak\Sites\Contracts\Framework;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetRole;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\Terminal\Application\Actions\CloseSession;
-use Falak\Terminal\Domain\Models\TerminalSession;
-use Falak\Terminal\Events\TerminalSessionOpened;
-use Falak\Terminal\Infrastructure\RelayTokens;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Identity\Domain\Models\User;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Sites\Contracts\BuildMode;
+use Forest\Sites\Contracts\ComposeSource;
+use Forest\Sites\Contracts\Data\LaravelSettings;
+use Forest\Sites\Contracts\Framework;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetRole;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\Terminal\Application\Actions\CloseSession;
+use Forest\Terminal\Domain\Models\TerminalSession;
+use Forest\Terminal\Events\TerminalSessionOpened;
+use Forest\Terminal\Infrastructure\RelayTokens;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Spatie\Permission\PermissionRegistrar;
@@ -54,7 +54,7 @@ function console_site(Organization $organization, array $servers, array $attribu
         'web_directory' => 'public',
         'unix_user' => 'shop',
         'isolated' => true,
-        'deploy_script' => '$FALAK_FETCH',
+        'deploy_script' => '$FOREST_FETCH',
         'laravel' => new LaravelSettings,
         ...$attributes,
     ]);
@@ -140,10 +140,10 @@ it('opens a native site console as the site user in its current release with its
         'session_id' => $session->id,
         'user' => 'shop',
         'shell' => '/bin/bash',
-        'cwd' => '/srv/falak/sites/shop/current',
+        'cwd' => '/srv/forest/sites/shop/current',
     ])
         ->and($payload)->not->toHaveKeys(['container', 'relay_token'])
-        ->and($payload['env'])->toMatchArray(['FALAK_SITE' => 'shop', 'FALAK_CURRENT_DIR' => '/srv/falak/sites/shop/current', 'FALAK_SERVER_ID' => strtoupper($this->server->id), 'TERM' => 'xterm-256color'])
+        ->and($payload['env'])->toMatchArray(['FOREST_SITE' => 'shop', 'FOREST_CURRENT_DIR' => '/srv/forest/sites/shop/current', 'FOREST_SERVER_ID' => strtoupper($this->server->id), 'TERM' => 'xterm-256color'])
         ->and($session->only(['target_type', 'target_id', 'target_name', 'container', 'relayed', 'unix_user', 'server_id', 'server_name']))->toBe([
             'target_type' => 'site', 'target_id' => $site->id, 'target_name' => 'Shop', 'container' => null, 'relayed' => false,
             'unix_user' => 'shop', 'server_id' => $this->server->id, 'server_name' => 'main-1',
@@ -165,7 +165,7 @@ it('opens the console on a chosen site server, by id or name, and refuses others
 
     $this->post("/sites/{$site->id}/console", ['server_id' => $second->id])->assertRedirect();
     expect(console_session()->server_id)->toBe($second->id)
-        ->and(console_payload($this->agents)['env']['FALAK_ROLE'])->toBe('member');
+        ->and(console_payload($this->agents)['env']['FOREST_ROLE'])->toBe('member');
 
     $this->post("/sites/{$site->id}/console", ['server_id' => 'main-2'])->assertRedirect();
     expect(console_session()->server_id)->toBe($second->id);
@@ -173,14 +173,14 @@ it('opens the console on a chosen site server, by id or name, and refuses others
     $this->post("/sites/{$site->id}/console", ['server_id' => $stranger->id])->assertSessionHasErrors('server_id');
 });
 
-it('opens a docker site console in its container by the falak.site label', function () {
+it('opens a docker site console in its container by the forest.site label', function () {
     console_agent($this->server);
     $site = console_site($this->organization, [$this->server], ['runtime' => SiteRuntime::Docker, 'build_mode' => BuildMode::Docker, 'framework' => Framework::Docker, 'php_version' => null]);
 
     $this->post("/sites/{$site->id}/console")->assertRedirect();
 
     $payload = console_payload($this->agents);
-    expect($payload['container'])->toBe(['labels' => ['falak.site' => 'shop']])
+    expect($payload['container'])->toBe(['labels' => ['forest.site' => 'shop']])
         ->and($payload)->not->toHaveKeys(['user', 'shell', 'cwd', 'relay_token'])
         ->and($payload['env'])->toBe(['TERM' => 'xterm-256color'])
         ->and(console_session()->container)->toBe('docker:shop')
@@ -229,10 +229,10 @@ it('opens a database console in the instance container on its server', function 
 
     $this->post("/databases/instances/{$instance->id}/console")->assertRedirect(route('terminal.sessions.show', $session = console_session()));
 
-    expect(console_payload($this->agents)['container'])->toBe(['name' => "falak-db-{$instance->id}"])
+    expect(console_payload($this->agents)['container'])->toBe(['name' => "forest-db-{$instance->id}"])
         ->and($this->agents->last('terminal.open')['handle']->serverId)->toBe($this->server->id)
         ->and($session->only(['target_type', 'target_id', 'target_name', 'container']))->toBe([
-            'target_type' => 'database', 'target_id' => $instance->id, 'target_name' => 'main-db', 'container' => "docker:falak-db-{$instance->id}",
+            'target_type' => 'database', 'target_id' => $instance->id, 'target_name' => 'main-db', 'container' => "docker:forest-db-{$instance->id}",
         ]);
 
     $instance->forceFill(['status' => InstanceStatus::Pending])->save();
@@ -245,7 +245,7 @@ it('refuses container consoles on agents without terminal.v2 but opens native on
     $docker = console_site($this->organization, [$this->server], ['runtime' => SiteRuntime::Docker, 'build_mode' => BuildMode::Docker, 'framework' => Framework::Docker, 'php_version' => null]);
     $instance = databases_instance($this->organization, 'postgresql', $this->server);
 
-    $this->post("/sites/{$docker->id}/console")->assertSessionHasErrors(['server' => 'The Falak agent on this server is too old for consoles; update it first.']);
+    $this->post("/sites/{$docker->id}/console")->assertSessionHasErrors(['server' => 'The Forest agent on this server is too old for consoles; update it first.']);
     $this->post("/databases/instances/{$instance->id}/console")->assertSessionHasErrors('server');
     $this->agents->assertNothingDispatched('terminal.open');
 
@@ -360,13 +360,13 @@ it('opens consoles through the API and answers relay URLs', function () {
     $this->withToken($token)->postJson('/api/v1/databases/instances/main-db/console')->assertCreated()
         ->assertJsonPath('data.target_type', 'database')
         ->assertJsonPath('data.target_name', 'main-db')
-        ->assertJsonPath('data.container', "docker:falak-db-{$instance->id}");
+        ->assertJsonPath('data.container', "docker:forest-db-{$instance->id}");
 
-    $this->withToken($token)->postJson('/api/v1/servers/main-1/console', ['user' => 'falak'])->assertCreated()
+    $this->withToken($token)->postJson('/api/v1/servers/main-1/console', ['user' => 'forest'])->assertCreated()
         ->assertJsonPath('data.target_type', 'server')
         ->assertJsonPath('data.target_name', null)
         ->assertJsonPath('data.container', null);
-    expect(console_payload($this->agents)['user'])->toBe('falak');
+    expect(console_payload($this->agents)['user'])->toBe('forest');
 
     $server = console_session();
     $this->withToken($token)->postJson("/api/v1/terminal/sessions/{$server->id}/ticket")->assertOk()
@@ -401,7 +401,7 @@ it('refuses API consoles on agents without terminal.v2 and tokens without termin
     console_site($this->organization, [$this->server]);
 
     $this->withToken(console_api_token($this->user, $this->organization->id))->postJson('/api/v1/sites/shop/console')
-        ->assertUnprocessable()->assertJsonPath('errors.server.0', 'The Falak agent on this server is too old for consoles; update it first.');
+        ->assertUnprocessable()->assertJsonPath('errors.server.0', 'The Forest agent on this server is too old for consoles; update it first.');
 
     console_agent($this->server);
     $this->withToken(console_api_token($this->user, $this->organization->id, ['sites.view']))->postJson('/api/v1/sites/shop/console')->assertForbidden();

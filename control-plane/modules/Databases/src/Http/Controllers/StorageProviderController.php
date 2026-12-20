@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Databases\Http\Controllers;
+namespace Forest\Databases\Http\Controllers;
 
-use Falak\Databases\Application\Actions\DeleteStorageProvider;
-use Falak\Databases\Application\Actions\SaveStorageProvider;
-use Falak\Databases\Application\Actions\VerifyStorageProvider;
-use Falak\Databases\Domain\Enums\StorageDriver;
-use Falak\Databases\Domain\Models\StorageProvider;
-use Falak\Databases\Domain\Policies\DatabasesPolicy;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
+use Forest\Databases\Application\Actions\DeleteStorageProvider;
+use Forest\Databases\Application\Actions\SaveStorageProvider;
+use Forest\Databases\Application\Actions\VerifyStorageProvider;
+use Forest\Databases\Domain\Enums\StorageDriver;
+use Forest\Databases\Domain\Models\StorageProvider;
+use Forest\Databases\Domain\Policies\DatabasesPolicy;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -71,7 +71,7 @@ final class StorageProviderController extends Controller
 
         $verify($storageProvider);
 
-        return back()->with('success', "{$storageProvider->name} verified: Falak wrote and deleted a probe object.");
+        return back()->with('success', "{$storageProvider->name} verified: Forest wrote and deleted a probe object.");
     }
 
     public function destroy(StorageProvider $storageProvider, DeleteStorageProvider $delete): RedirectResponse

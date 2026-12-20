@@ -1,23 +1,23 @@
 <?php
 
-use Falak\Deployments\Domain\Models\Release;
-use Falak\Deployments\Tests\Support\FakeAnnotations;
-use Falak\Deployments\Tests\Support\FakeBuildService;
-use Falak\Deployments\Tests\Support\FakeEdgeRoutes;
-use Falak\Deployments\Tests\Support\FakeProcessControl;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Identity\Domain\Models\User;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Sites\Contracts\Data\SharedPath;
-use Falak\Sites\Contracts\TargetRole;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\Sites\Tests\Support\FakeSourceControlGateway;
-use Falak\SourceControl\Contracts\SourceControlGateway;
-use Falak\Volumes\Contracts\ServiceVolumes;
+use Forest\Deployments\Domain\Models\Release;
+use Forest\Deployments\Tests\Support\FakeAnnotations;
+use Forest\Deployments\Tests\Support\FakeBuildService;
+use Forest\Deployments\Tests\Support\FakeEdgeRoutes;
+use Forest\Deployments\Tests\Support\FakeProcessControl;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Identity\Domain\Models\User;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Sites\Contracts\Data\SharedPath;
+use Forest\Sites\Contracts\TargetRole;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\Sites\Tests\Support\FakeSourceControlGateway;
+use Forest\SourceControl\Contracts\SourceControlGateway;
+use Forest\Volumes\Contracts\ServiceVolumes;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -51,17 +51,17 @@ final class DeployWorld
 
 const DEPLOY_LARAVEL_SCRIPT = <<<'SH'
     echo "before fetch"
-    $FALAK_FETCH
+    $FOREST_FETCH
 
-    cd "$FALAK_RELEASE_DIR"
-    if [ "$FALAK_IS_LEADER" = "1" ]; then
-        $FALAK_PHP artisan migrate --force
+    cd "$FOREST_RELEASE_DIR"
+    if [ "$FOREST_IS_LEADER" = "1" ]; then
+        $FOREST_PHP artisan migrate --force
     fi
-    $FALAK_PHP artisan optimize
+    $FOREST_PHP artisan optimize
 
-    $FALAK_ACTIVATE
+    $FOREST_ACTIVATE
     echo "activated"
-    $FALAK_RESTART_PROCS
+    $FOREST_RESTART_PROCS
     echo "done"
     SH;
 
@@ -126,7 +126,7 @@ function deploy_world(int $servers = 1, array $site = [], Role $role = Role::Own
         'branch' => 'main',
         'push_to_deploy' => false,
         'web_directory' => 'public',
-        'unix_user' => 'falak',
+        'unix_user' => 'forest',
         'deploy_script' => DEPLOY_LARAVEL_SCRIPT,
         'laravel' => ['scheduler' => true],
         'health_check_path' => '/up',
@@ -148,7 +148,7 @@ function deploy_world(int $servers = 1, array $site = [], Role $role = Role::Own
     EnvironmentVersion::query()->create([
         'site_id' => $model->id,
         'version' => 1,
-        'variables' => ['APP_ENV' => 'production', 'APP_KEY' => 'base64:secret', 'FALAK_SITE_ID' => 'stale'],
+        'variables' => ['APP_ENV' => 'production', 'APP_KEY' => 'base64:secret', 'FOREST_SITE_ID' => 'stale'],
         'exposed' => ['APP_ENV'],
         'changed_keys' => [],
         'created_at' => now(),
@@ -178,7 +178,7 @@ function deploy_result(array $command): array
     $payload = $command['payload'];
 
     return match ($command['handle']->type) {
-        'deploy.fetch' => ['changed' => true, 'release_dir' => '/srv/falak/sites/x/releases/'.$payload['release_id']],
+        'deploy.fetch' => ['changed' => true, 'release_dir' => '/srv/forest/sites/x/releases/'.$payload['release_id']],
         'deploy.prepare' => ['changed' => true],
         'deploy.hook', 'system.exec' => ['exit_code' => 0, 'duration_ms' => 5],
         'deploy.activate' => array_filter(['changed' => true, 'release_id' => $payload['release_id'], 'previous_release_id' => deploy_current_release_upper($payload['site'])]),

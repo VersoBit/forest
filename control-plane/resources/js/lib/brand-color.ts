@@ -1,7 +1,7 @@
 import { type CSSProperties } from 'react';
 
 /** The surfaces a brand mark sits on (app.css): the lightest of the dark theme, the darkest of the light theme. */
-export const SURFACES = { dark: '#1d2a31', light: '#e4eef0' } as const;
+export const SURFACES = { dark: '#1c2d22', light: '#e1ede4' } as const;
 
 /** WCAG 2 non-text contrast: a mark below 3:1 against its background is hard to make out. */
 export const MIN_CONTRAST = 3;

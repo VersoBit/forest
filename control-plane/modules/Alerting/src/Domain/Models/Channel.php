@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Alerting\Domain\Models;
+namespace Forest\Alerting\Domain\Models;
 
-use Falak\Alerting\Domain\Enums\ChannelType;
-use Falak\Kernel\Security\Casts\SealedArray;
+use Forest\Alerting\Domain\Enums\ChannelType;
+use Forest\Kernel\Security\Casts\SealedArray;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;

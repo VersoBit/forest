@@ -1,24 +1,24 @@
 <?php
 
-namespace Falak\Projects\Http\Controllers;
+namespace Forest\Projects\Http\Controllers;
 
-use Falak\Config\Contracts\ManagedFields;
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Databases\Contracts\DatabaseDirectory;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Projects\Application\Actions\ArrangeCompose;
-use Falak\Projects\Application\Actions\CreateService;
-use Falak\Projects\Application\Actions\DeleteService;
-use Falak\Projects\Application\Actions\MoveService;
-use Falak\Projects\Application\Actions\RenameService;
-use Falak\Projects\Application\Canvas\CanvasReadModel;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Projects\Domain\Models\Group;
-use Falak\Projects\Domain\Models\Project;
-use Falak\Projects\Domain\Models\Service;
-use Falak\Projects\Http\Requests\ProjectRules;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Config\Contracts\ManagedFields;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Databases\Contracts\DatabaseDirectory;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Projects\Application\Actions\ArrangeCompose;
+use Forest\Projects\Application\Actions\CreateService;
+use Forest\Projects\Application\Actions\DeleteService;
+use Forest\Projects\Application\Actions\MoveService;
+use Forest\Projects\Application\Actions\RenameService;
+use Forest\Projects\Application\Canvas\CanvasReadModel;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Projects\Domain\Models\Group;
+use Forest\Projects\Domain\Models\Project;
+use Forest\Projects\Domain\Models\Service;
+use Forest\Projects\Http\Requests\ProjectRules;
+use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -84,7 +84,7 @@ final class ServiceController extends Controller
 
     /**
      * PATCH /projects/{project}/{environment}/services/{service} {name?, icon?} — rename the canvas service and/or set
-     * its icon (a Cool Icons slug; null brings back the derived one). The icon is canvas-only: falak.yaml ignores it.
+     * its icon (a Cool Icons slug; null brings back the derived one). The icon is canvas-only: forest.yaml ignores it.
      */
     public function update(Request $request, Project $project, string $environment, string $service, RenameService $rename): JsonResponse
     {
@@ -100,7 +100,7 @@ final class ServiceController extends Controller
         $record = Service::query()->where('environment_id', $model->id)->find(strtolower($service)) ?? throw new NotFoundHttpException('Service not found.');
 
         if (isset($data['name'])) {
-            // A service falak.yaml manages is named by its unit key: renaming it would make the file look for another one.
+            // A service forest.yaml manages is named by its unit key: renaming it would make the file look for another one.
             if (trim((string) $data['name']) !== $record->name && ($managed = $this->managedUnit($record))->any()) {
                 throw ValidationException::withMessages(['name' => $managed->badge().': the service is a unit of the file; rename it there.']);
             }
@@ -132,7 +132,7 @@ final class ServiceController extends Controller
             'delete_volumes.*' => ['string', 'size:26'],
         ], ['confirm.in' => 'Type the service name to confirm.']);
 
-        // A database container falak.yaml manages is never deleted from here: its unit would plan a new, empty one.
+        // A database container forest.yaml manages is never deleted from here: its unit would plan a new, empty one.
         if ($record->kind === ServiceKind::Database && ($managed = $this->managedUnit($record))->any()) {
             throw ValidationException::withMessages(['confirm' => $managed->badge().': remove the unit from the file first (it is detached, never deleted on its own).']);
         }
@@ -201,7 +201,7 @@ final class ServiceController extends Controller
     }
 
     /**
-     * What falak.yaml manages of the service's resource: the site, or the database container its database lives in.
+     * What forest.yaml manages of the service's resource: the site, or the database container its database lives in.
      */
     private function managedUnit(Service $record): ManagedFields
     {

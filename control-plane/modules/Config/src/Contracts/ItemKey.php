@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Config\Contracts;
+namespace Forest\Config\Contracts;
 
 use Illuminate\Support\Str;
 
 /**
- * The falak.yaml key of a named item made in the dashboard (a schedule, a daemon, a function's schedule), whose name
+ * The forest.yaml key of a named item made in the dashboard (a schedule, a daemon, a function's schedule), whose name
  * may hold characters a key can't (`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`): "Nightly report" reads as `Nightly-report`.
  * Reconcilers key today's items with {@see self::map()}, so an export writes keys that validate and applying it maps
  * each key back to the same row.

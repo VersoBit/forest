@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Network\Http\Controllers;
+namespace Forest\Network\Http\Controllers;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Network\Application\Tailscale;
-use Falak\Network\Domain\Models\TailscaleNode;
-use Falak\Network\Domain\Models\TailscaleSetting;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Network\Application\Tailscale;
+use Forest\Network\Domain\Models\TailscaleNode;
+use Forest\Network\Domain\Models\TailscaleSetting;
+use Forest\Servers\Contracts\ServerDirectory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;

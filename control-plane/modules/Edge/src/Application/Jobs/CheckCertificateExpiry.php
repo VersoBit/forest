@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Edge\Application\Jobs;
+namespace Forest\Edge\Application\Jobs;
 
 use Carbon\CarbonImmutable;
-use Falak\Alerting\Contracts\AlertConditions;
-use Falak\Alerting\Contracts\Data\AlertData;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Edge\Application\EdgeChanges;
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Edge\Domain\Models\Certificate;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Alerting\Contracts\AlertConditions;
+use Forest\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Edge\Application\EdgeChanges;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Domain\Models\Certificate;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Servers\Contracts\ServerDirectory;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -95,7 +95,7 @@ final class CheckCertificateExpiry implements ShouldBeUnique, ShouldQueue
                 "Certificate for {$names} {$left}",
                 $uploaded
                     ? "The uploaded certificate is valid until {$notAfter->format('Y-m-d H:i T')}. Upload a renewed one (or switch the domain to automatic TLS)."
-                    : "Valid until {$notAfter->format('Y-m-d H:i T')}. Falak renews certificates 30 days ahead, so renewal keeps failing: check that the domain's DNS still points at the server and that port 80/443 is reachable.",
+                    : "Valid until {$notAfter->format('Y-m-d H:i T')}. Forest renews certificates 30 days ahead, so renewal keeps failing: check that the domain's DNS still points at the server and that port 80/443 is reachable.",
                 $url,
                 context: array_filter(['site_id' => $siteId, 'not_after' => $notAfter->toIso8601String(), 'days_left' => (int) floor(max(0, $daysLeft))], fn ($v) => $v !== null),
                 action: $uploaded ? 'Upload renewed certificate' : 'Inspect certificate',

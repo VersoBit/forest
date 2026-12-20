@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Config\Contracts;
+namespace Forest\Config\Contracts;
 
 use Illuminate\Validation\ValidationException;
 
 /**
- * Previews of projects that follow a falak.yaml (the Previews module): **[decision]** a pull request's preview is built
+ * Previews of projects that follow a forest.yaml (the Previews module): **[decision]** a pull request's preview is built
  * from the pull request head's file (a fork's: the base branch's, the fork never supplies config), resolved for the
  * previews' base environment, so its units' settings, processes, schedules, limits and new units come from the file
  * instead of a copy of the base environment's.

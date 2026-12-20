@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/volume.delete.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/volume.delete.schema.json",
   "title": "volume.delete — remove a volume and its data: unmount and remove a sized volume's unit and image, docker volume rm; bind paths are only forgotten",
-  "x-falak-redeliverable": true,
+  "x-forest-redeliverable": true,
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -39,7 +39,7 @@
           "type": "string",
           "pattern": "^/[^\\x00]*$",
           "maxLength": 4096,
-          "description": "bind: the host path (within the agent's FALAK_VOLUME_BIND_ALLOW); shared_path: the site's shared path (under the sites root). sized volumes live at /var/lib/falak/volumes/<id>"
+          "description": "bind: the host path (within the agent's FOREST_VOLUME_BIND_ALLOW); shared_path: the site's shared path (under the sites root). sized volumes live at /var/lib/forest/volumes/<id>"
         }
       },
       "allOf": [

@@ -32,7 +32,7 @@ func withTLS(t *testing.T, th *testHelper, ca bool) {
 func TestInitPostgres(t *testing.T) {
 	entry := fakeEntrypoint(t)
 	th := newTestHelper(t, Postgres)
-	th.env["FALAK_DB_MEMORY_BYTES"] = "1073741824"
+	th.env["FOREST_DB_MEMORY_BYTES"] = "1073741824"
 	withTLS(t, th, true)
 	var argv0 string
 	var argv []string
@@ -47,7 +47,7 @@ func TestInitPostgres(t *testing.T) {
 	if argv0 != entry {
 		t.Errorf("exec %s", argv0)
 	}
-	if got := strings.Join(argv, " "); got != "docker-entrypoint.sh postgres -c config_file=/etc/falak/db/postgresql.conf -c log_statement=all" {
+	if got := strings.Join(argv, " "); got != "docker-entrypoint.sh postgres -c config_file=/etc/forest/db/postgresql.conf -c log_statement=all" {
 		t.Errorf("argv %s", got)
 	}
 	conf, err := os.ReadFile(filepath.Join(th.Root, pgConfPath))
@@ -85,8 +85,8 @@ func TestInitPostgres(t *testing.T) {
 func TestInitKV(t *testing.T) {
 	fakeEntrypoint(t)
 	th := newTestHelper(t, Redis)
-	th.env["FALAK_DB_MEMORY_BYTES"] = "536870912"
-	th.env["FALAK_DB_SETTINGS"] = `{"tls": false, "persistence": "aof"}`
+	th.env["FOREST_DB_MEMORY_BYTES"] = "536870912"
+	th.env["FOREST_DB_SETTINGS"] = `{"tls": false, "persistence": "aof"}`
 	var argv []string
 	th.Exec = func(_ string, a []string, _ []string) error { argv = a; return nil }
 	if err := th.Init(nil); err != nil {
@@ -128,14 +128,14 @@ func TestInitRefuses(t *testing.T) {
 
 	th = newTestHelper(t, MariaDB)
 	th.Exec = exec
-	th.env["FALAK_DB_MEMORY_BYTES"] = "1073741824"
+	th.env["FOREST_DB_MEMORY_BYTES"] = "1073741824"
 	if err := th.Init(nil); err == nil || !strings.Contains(err.Error(), "server.crt is missing") {
 		t.Errorf("tls without a certificate: %v", err)
 	}
 
 	th = newTestHelper(t, Valkey)
 	th.Exec = exec
-	th.env["FALAK_DB_SETTINGS"] = `{"tls": false, "nope": 1}`
+	th.env["FOREST_DB_SETTINGS"] = `{"tls": false, "nope": 1}`
 	if err := th.Init(nil); ExitCode(err) != ExitUsage {
 		t.Errorf("unknown setting: %v", err)
 	}
@@ -168,11 +168,11 @@ func TestDetectMemory(t *testing.T) {
 	if n, src, _ := th.detectMemory(); n != 512<<20 || src != "cgroup" {
 		t.Errorf("v2: %d %s", n, src)
 	}
-	th.env["FALAK_DB_MEMORY_BYTES"] = "1073741824"
+	th.env["FOREST_DB_MEMORY_BYTES"] = "1073741824"
 	if n, src, _ := th.detectMemory(); n != 1<<30 || src != "env" {
 		t.Errorf("env: %d %s", n, src)
 	}
-	th.env["FALAK_DB_MEMORY_BYTES"] = "lots"
+	th.env["FOREST_DB_MEMORY_BYTES"] = "lots"
 	if _, _, err := th.detectMemory(); ExitCode(err) != ExitUsage {
 		t.Errorf("bad env: %v", err)
 	}
@@ -207,7 +207,7 @@ func TestMain_CLI(t *testing.T) {
 	}
 
 	th := newTestHelper(t, "")
-	if code := Main(context.Background(), th.Helper, []string{"health"}); code != ExitUsage || !strings.Contains(th.errOut.String(), "FALAK_DB_ENGINE") {
+	if code := Main(context.Background(), th.Helper, []string{"health"}); code != ExitUsage || !strings.Contains(th.errOut.String(), "FOREST_DB_ENGINE") {
 		t.Errorf("no engine: %d %q", code, th.errOut)
 	}
 }

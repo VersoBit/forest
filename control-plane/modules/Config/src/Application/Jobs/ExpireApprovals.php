@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Config\Application\Jobs;
+namespace Forest\Config\Application\Jobs;
 
-use Falak\Config\Domain\Enums\RunStatus;
-use Falak\Config\Domain\Models\ConfigRun;
+use Forest\Config\Domain\Enums\RunStatus;
+use Forest\Config\Domain\Models\ConfigRun;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 

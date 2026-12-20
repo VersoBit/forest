@@ -15,7 +15,7 @@ import (
 )
 
 // DefaultEnvDir holds the env files of sites and compose projects (a tmpfs).
-const DefaultEnvDir = "/run/falak/env"
+const DefaultEnvDir = "/run/forest/env"
 
 // Entry is one link: Link (real path) points at Target (real path) and belongs to Site.
 type Entry struct {

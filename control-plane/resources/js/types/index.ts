@@ -49,7 +49,7 @@ export interface FlashMessages {
 }
 
 /** Shared by the Projects module on every authenticated page (docs/UI_DESIGN.md §9). Absent until it ships. */
-export interface FalakEnvironment {
+export interface ForestEnvironment {
     id: string;
     name: string;
     slug: string;
@@ -58,28 +58,28 @@ export interface FalakEnvironment {
     is_preview?: boolean;
 }
 
-export interface FalakProject {
+export interface ForestProject {
     id: string;
     name: string;
     icon: string | null;
-    environments: FalakEnvironment[];
+    environments: ForestEnvironment[];
 }
 
-export interface FalakShared {
-    projects: FalakProject[];
+export interface ForestShared {
+    projects: ForestProject[];
     current: { project_id: string | null; environment_id: string | null };
 }
 
 export interface SharedData {
     name: string;
-    falak?: FalakShared | null;
+    forest?: ForestShared | null;
     flash?: FlashMessages;
     quote: { message: string; author: string };
-    /** Cool Icons base URL (FALAK_ICONS_URL); null: picker off, bundled logos only. */
+    /** Optional icon server base URL (FOREST_ICONS_URL); empty/null: server off, bundled icons only. */
     icons_url?: string | null;
     auth: Auth;
     organization: OrganizationProps | null;
-    /** Guests only: who may sign up (FALAK_REGISTRATION). */
+    /** Guests only: who may sign up (FOREST_REGISTRATION). */
     registration?: 'open' | 'invite' | 'closed' | null;
     [key: string]: unknown;
 }

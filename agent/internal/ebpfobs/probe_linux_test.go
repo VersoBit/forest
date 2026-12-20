@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 )
 
 // TestLoadAttach loads and attaches every program against the running kernel, makes a TCP connection, a refused
@@ -163,10 +163,10 @@ func TestLoadAttach(t *testing.T) {
 }
 
 // TestOverheadUnderLoad measures the probe's in-kernel cost per event and per second under a synthetic load (context
-// switches, TCP connections with data, DNS queries). Opt-in: FALAK_EBPF_BENCH=1, root and BTF.
+// switches, TCP connections with data, DNS queries). Opt-in: FOREST_EBPF_BENCH=1, root and BTF.
 func TestOverheadUnderLoad(t *testing.T) {
-	if os.Getenv("FALAK_EBPF_BENCH") == "" || os.Geteuid() != 0 {
-		t.Skip("set FALAK_EBPF_BENCH=1 and run as root")
+	if os.Getenv("FOREST_EBPF_BENCH") == "" || os.Geteuid() != 0 {
+		t.Skip("set FOREST_EBPF_BENCH=1 and run as root")
 	}
 	src, _, err := openProbe(hostfs.FS{})
 	if err != nil {

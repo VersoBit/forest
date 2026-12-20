@@ -1,4 +1,4 @@
-// Package backupcrypt is Falak's backup file format, FKB1: the data is compressed with zstd, then encrypted with
+// Package backupcrypt is Forest's backup file format, FKB1: the data is compressed with zstd, then encrypted with
 // AES-256-GCM in 64 KiB segments (the STREAM construction), so a backup of any size streams through in constant memory
 // and any change, truncation or reordering is detected. Every backup has its own random 32-byte data key: held by the
 // control plane (wrapped under the organization's key) or, for customer-held keys, encrypted with age to the
@@ -13,7 +13,7 @@
 // endian), its first byte XOR 0x80 for the trailer, and AAD = SHA-256(header) | kind (0 data, 1 trailer). So the header
 // can't be changed (every segment fails), segments can't be dropped, repeated or reordered (counter), and the file
 // can't end early or grow (only the trailer may be last, and nothing may follow it). The encryption key is
-// HKDF-SHA256(data key, salt = base nonce, info "falak backup FKB1"). The trailer authenticates the uncompressed
+// HKDF-SHA256(data key, salt = base nonce, info "forest backup FKB1"). The trailer authenticates the uncompressed
 // length and SHA-256, which the reader checks at the end of the stream.
 package backupcrypt
 
@@ -43,7 +43,7 @@ const (
 	maxKeyID       = 255
 	maxWrapped     = 8 << 10
 	maxSegmentSize = 1 << 20
-	hkdfInfo       = "falak backup FKB1"
+	hkdfInfo       = "forest backup FKB1"
 )
 
 // Mode is who holds the data key.
@@ -70,7 +70,7 @@ func (m Mode) String() string {
 var ErrAuth = errors.New("backup is corrupt, truncated or encrypted with another key")
 
 // ErrFormat is a header that is not FKB1 (or not a version this build reads).
-var ErrFormat = errors.New("not a Falak backup (FKB1)")
+var ErrFormat = errors.New("not a Forest backup (FKB1)")
 
 // Header is a parsed FKB1 header.
 type Header struct {

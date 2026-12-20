@@ -1,16 +1,16 @@
 /**
  * Nuxt / Nitro plugin.
  *
- *   // server/plugins/falak.ts
- *   import falak from '@othmanhaba/apm-node/nitro';
- *   export default defineNitroPlugin(falak);
+ *   // server/plugins/forest.ts
+ *   import forest from '@versobit/forest-apm-node/nitro';
+ *   export default defineNitroPlugin(forest);
  *
  * Starts the SDK (if not started via --import), opens a SERVER span per request when no
  * instrumentation already did (Bun / Deno / edge presets), and records errors that reach
  * Nitro's error hook as unhandled.
  */
 import { context, propagation, SpanKind, SpanStatusCode, trace, type Span } from '@opentelemetry/api';
-import type { FalakOptions } from './config.js';
+import type { ForestOptions } from './config.js';
 import { recordException } from './exceptions.js';
 import { start } from './sdk.js';
 import { SCOPE } from './version.js';
@@ -26,10 +26,10 @@ interface NitroAppLike {
   hooks: { hook(name: string, fn: (...args: never[]) => unknown): unknown };
 }
 
-const SPAN_KEY = '__falakSpan';
+const SPAN_KEY = '__forestSpan';
 
-export function createFalakNitroPlugin(options: FalakOptions = {}) {
-  return function falakNitroPlugin(nitroApp: NitroAppLike): void {
+export function createForestNitroPlugin(options: ForestOptions = {}) {
+  return function forestNitroPlugin(nitroApp: NitroAppLike): void {
     start(options);
     const tracer = trace.getTracer(SCOPE);
 
@@ -44,7 +44,7 @@ export function createFalakNitroPlugin(options: FalakOptions = {}) {
           method,
           {
             kind: SpanKind.SERVER,
-            attributes: { 'falak.event.type': 'request', 'http.request.method': method, 'url.path': rawPath.split('?')[0] ?? '/' },
+            attributes: { 'forest.event.type': 'request', 'http.request.method': method, 'url.path': rawPath.split('?')[0] ?? '/' },
           },
           parent,
         );
@@ -79,4 +79,4 @@ export function createFalakNitroPlugin(options: FalakOptions = {}) {
   };
 }
 
-export default createFalakNitroPlugin();
+export default createForestNitroPlugin();

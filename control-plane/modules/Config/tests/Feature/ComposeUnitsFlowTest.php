@@ -1,12 +1,12 @@
 <?php
 
-use Falak\Config\Application\Exporter;
-use Falak\Config\Application\Runs\PlanFile;
-use Falak\Config\Domain\Enums\RunStatus;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Config\Application\Exporter;
+use Forest\Config\Application\Runs\PlanFile;
+use Forest\Config\Domain\Enums\RunStatus;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Sites\Domain\Models\Site;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -35,7 +35,7 @@ it('creates a compose unit on push, deploys it, and exporting then planning give
     $world->deploy->sourceControl->files['stack/compose.yaml'] = $compose;
     // What the build finds in the repository.
     $world->deploy->builds->composeContent = $compose;
-    $world->deploy->builds->composeImages = ['api' => 'registry.falak.local/falak/shop/api@sha256:'.str_repeat('a', 64)];
+    $world->deploy->builds->composeImages = ['api' => 'registry.forest.local/forest/shop/api@sha256:'.str_repeat('a', 64)];
     $world->file(CONFIG_COMPOSE_FILE);
 
     $world->push(config_sha('b'));

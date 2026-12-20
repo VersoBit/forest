@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Volumes\Domain\Models;
+namespace Forest\Volumes\Domain\Models;
 
-use Falak\Volumes\Domain\Enums\OperationKind;
-use Falak\Volumes\Domain\Enums\OperationStatus;
+use Forest\Volumes\Domain\Enums\OperationKind;
+use Forest\Volumes\Domain\Enums\OperationStatus;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

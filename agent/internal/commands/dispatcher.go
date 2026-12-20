@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/redact"
+	"github.com/VersoBit/forest/agent/internal/redact"
 )
 
 // EventSink receives events (implemented by the transport, which batches and retries).

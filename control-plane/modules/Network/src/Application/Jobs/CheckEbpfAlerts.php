@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Network\Application\Jobs;
+namespace Forest\Network\Application\Jobs;
 
-use Falak\Alerting\Contracts\AlertConditions;
-use Falak\Alerting\Contracts\Data\AlertData;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Network\Application\Queries\EbpfQueries;
-use Falak\Network\Domain\Models\EbpfSetting;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
-use Falak\Telemetry\Contracts\MetricsBackend;
+use Forest\Alerting\Contracts\AlertConditions;
+use Forest\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Network\Application\Queries\EbpfQueries;
+use Forest\Network\Domain\Models\EbpfSetting;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
+use Forest\Telemetry\Contracts\MetricsBackend;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
@@ -40,8 +40,8 @@ final class CheckEbpfAlerts implements ShouldQueue
 
             foreach (EbpfQueries::alerts() as $key => $promql) {
                 foreach ($metrics->query($promql) as $series) {
-                    $server = strtolower($series->labels['falak_server_id'] ?? '');
-                    $workload = ($series->labels['service_name'] ?? 'falak-host').'/'.($series->labels['falak_workload_name'] ?? 'host');
+                    $server = strtolower($series->labels['forest_server_id'] ?? '');
+                    $workload = ($series->labels['service_name'] ?? 'forest-host').'/'.($series->labels['forest_workload_name'] ?? 'host');
                     $rows[$server][$workload][$key] = (float) $series->last();
                 }
             }
@@ -60,7 +60,7 @@ final class CheckEbpfAlerts implements ShouldQueue
             $keys = ['dns' => [], 'tcp' => []];
 
             foreach ($server !== null ? ($rows[$serverId] ?? []) : [] as $workload => $v) {
-                $label = str_starts_with($workload, 'falak-host/') ? 'the server' : $workload;
+                $label = str_starts_with($workload, 'forest-host/') ? 'the server' : $workload;
                 $failures = $v['dns_failures'] ?? 0.0;
                 $queries = $v['dns_queries'] ?? 0.0;
 
@@ -81,7 +81,7 @@ final class CheckEbpfAlerts implements ShouldQueue
                     $key = self::ALERT_RETRANSMITS.":{$serverId}:{$workload}";
                     $keys['tcp'][] = $key;
                     $retransmits = (int) $v['retransmits'];
-                    $min = str_starts_with($workload, 'falak-host/') ? $retransmitsMinHost : $retransmitsMin;
+                    $min = str_starts_with($workload, 'forest-host/') ? $retransmitsMinHost : $retransmitsMin;
                     $conditions->observe($setting->organization_id, $key, $v['retransmits'] >= $min, fn () => new AlertData(
                         $setting->organization_id, self::ALERT_RETRANSMITS, Severity::Warning,
                         "{$server->name}: TCP retransmits spiking for {$label}",

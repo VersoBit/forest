@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Sites\Application\OctanePorts;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Sites\Application\OctanePorts;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Database\Migrations\Migration;
 
 /**

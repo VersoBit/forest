@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Config\Application\Reading;
+namespace Forest\Config\Application\Reading;
 
 /**
  * Positions inside a YAML flow collection (`{ a: 1, b: [x, y] }`), possibly joined from several lines: $origin maps

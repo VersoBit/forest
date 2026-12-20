@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Uptime\Domain;
+namespace Forest\Uptime\Domain;
 
-use Falak\Uptime\Domain\Enums\MonitorStatus;
+use Forest\Uptime\Domain\Enums\MonitorStatus;
 
 /**
  * A monitor's up / down state machine (pure). A check (already confirmed by a second attempt) moves it:

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Network\Infrastructure;
+namespace Forest\Network\Infrastructure;
 
 /**
  * Reverse DNS (PTR) with a hard timeout: one UDP query to the system's first nameserver (/etc/resolv.conf), no retries.

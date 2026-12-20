@@ -1,37 +1,37 @@
 <?php
 
-use Falak\Databases\Application\Actions\PrunePitr;
-use Falak\Databases\Application\Actions\SettlePitr;
-use Falak\Databases\Application\Actions\TakePitrBase;
-use Falak\Databases\Application\Jobs\MaintainPitr;
-use Falak\Databases\Application\PitrTimeline;
-use Falak\Databases\Contracts\DatabaseProvisioner;
-use Falak\Databases\Contracts\DatabaseRecovery;
-use Falak\Databases\Domain\Enums\BackupStatus;
-use Falak\Databases\Domain\Enums\Compression;
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Databases\Domain\Enums\RestoreStatus;
-use Falak\Databases\Domain\Models\Backup;
-use Falak\Databases\Domain\Models\BackupSchedule;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Domain\Models\DatabaseUser;
-use Falak\Databases\Domain\Models\PitrGap;
-use Falak\Databases\Domain\Models\PitrSegment;
-use Falak\Databases\Domain\Models\Restore;
-use Falak\Databases\Events\DatabaseCreated;
-use Falak\Databases\Events\PitrAlert;
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\CommandStatus;
-use Falak\Fleet\Domain\Models\Certificate;
-use Falak\Fleet\Events\AgentDatabasesReported;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Kernel\Security\BackupKeys;
-use Falak\Kernel\Security\DecryptionFailed;
-use Falak\Projects\Contracts\Data\EnvironmentData;
-use Falak\Projects\Contracts\ProjectDirectory;
+use Forest\Databases\Application\Actions\PrunePitr;
+use Forest\Databases\Application\Actions\SettlePitr;
+use Forest\Databases\Application\Actions\TakePitrBase;
+use Forest\Databases\Application\Jobs\MaintainPitr;
+use Forest\Databases\Application\PitrTimeline;
+use Forest\Databases\Contracts\DatabaseProvisioner;
+use Forest\Databases\Contracts\DatabaseRecovery;
+use Forest\Databases\Domain\Enums\BackupStatus;
+use Forest\Databases\Domain\Enums\Compression;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Databases\Domain\Enums\RestoreStatus;
+use Forest\Databases\Domain\Models\Backup;
+use Forest\Databases\Domain\Models\BackupSchedule;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Models\DatabaseUser;
+use Forest\Databases\Domain\Models\PitrGap;
+use Forest\Databases\Domain\Models\PitrSegment;
+use Forest\Databases\Domain\Models\Restore;
+use Forest\Databases\Events\DatabaseCreated;
+use Forest\Databases\Events\PitrAlert;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\CommandStatus;
+use Forest\Fleet\Domain\Models\Certificate;
+use Forest\Fleet\Events\AgentDatabasesReported;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Kernel\Security\BackupKeys;
+use Forest\Kernel\Security\DecryptionFailed;
+use Forest\Projects\Contracts\Data\EnvironmentData;
+use Forest\Projects\Contracts\ProjectDirectory;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -52,7 +52,7 @@ function pitr_identity(): string
 
 beforeEach(function () {
     databases_fake_dns();
-    config(['fleet.ca_path' => sys_get_temp_dir().'/falak-ca-test']);
+    config(['fleet.ca_path' => sys_get_temp_dir().'/forest-ca-test']);
     Carbon::setTestNow('2026-10-09 12:00:00');
     $this->agents = FakeAgentGateway::install();
     [$this->user, $this->organization] = actingAsMember(Role::Admin);
@@ -145,7 +145,7 @@ function pitr_base(object $test, string $started, string $finished, ?string $log
     return $backup;
 }
 
-it('turns PITR on with a storage provider and Falak-held keys, ships the spool and takes a base at once', function () {
+it('turns PITR on with a storage provider and Forest-held keys, ships the spool and takes a base at once', function () {
     $this->put("/databases/instances/{$this->engine->id}/pitr", ['enabled' => true])->assertSessionHasErrors('storage_provider_id');
     $this->put("/databases/instances/{$this->engine->id}/pitr", ['enabled' => true, 'storage_provider_id' => $this->provider->id, 'encryption_mode' => 'customer'])
         ->assertSessionHasErrors('age_recipient');
@@ -172,7 +172,7 @@ it('turns PITR on with a storage provider and Falak-held keys, ships the spool a
     $this->put("/databases/instances/{$this->engine->id}/pitr", ['enabled' => false])->assertSessionHasNoErrors();
     expect($this->agents->last('db.instance.update')['payload']['instance']['pitr'])->toBe(['enabled' => false]);
 
-    // Customer-held: the agent encrypts to the recipient; Falak keeps no key.
+    // Customer-held: the agent encrypts to the recipient; Forest keeps no key.
     $this->put("/databases/instances/{$this->engine->id}/pitr", ['enabled' => true, 'storage_provider_id' => $this->provider->id, 'encryption_mode' => 'customer', 'age_recipient' => PITR_RECIPIENT])
         ->assertSessionHasNoErrors();
     Backup::query()->update(['status' => BackupStatus::Failed]);
@@ -259,7 +259,7 @@ it('hands upload URLs only to the agent of the instance\'s own server and organi
     $this->engine->forceFill(['pitr_enabled' => false])->save();
     $this->postJson('/agent/v1/requests/pitr.upload_urls', $ask($this->engine->id), $this->headers)->assertStatus(409)->assertJson(['error' => 'pitr_disabled']);
 
-    // Customer-held without a valid recipient: refused, never Falak-held keys instead.
+    // Customer-held without a valid recipient: refused, never Forest-held keys instead.
     $this->engine->forceFill(['pitr_enabled' => true, 'pitr_encryption_mode' => 'customer', 'pitr_age_recipient' => null])->save();
     $this->postJson('/agent/v1/requests/pitr.upload_urls', $ask($this->engine->id), $this->headers)->assertStatus(409)->assertJson(['error' => 'bad_recipient']);
     $this->engine->forceFill(['pitr_age_recipient' => PITR_RECIPIENT])->save();
@@ -456,7 +456,7 @@ it('restores to a time into a new read-only instance, then swaps it in keeping t
     $old = ['name' => $this->engine->name, 'hostname' => $this->engine->hostname, 'host_port' => $this->engine->host_port];
     $this->postJson("/databases/pitr-restores/{$restore->id}/decision", ['decision' => 'swap'])->assertOk();
     $promote = $this->agents->last('db.pitr.promote');
-    expect($promote['payload'])->toBe(['instance' => $copy->id, 'engine' => 'postgres', 'stop' => $this->engine->id, 'inspection_user' => 'falak_inspect'])
+    expect($promote['payload'])->toBe(['instance' => $copy->id, 'engine' => 'postgres', 'stop' => $this->engine->id, 'inspection_user' => 'forest_inspect'])
         ->and($restore->refresh()->status)->toBe(RestoreStatus::Running);
     $this->agents->succeed($promote['handle'], ['changed' => true]);
 
@@ -492,7 +492,7 @@ it('keeps a restored copy as a new database on the canvas, or discards it', func
 
     $restore = $restoreTo();
     $this->postJson("/databases/pitr-restores/{$restore->id}/decision", ['decision' => 'keep'])->assertOk();
-    expect($this->agents->last('db.pitr.promote')['payload'])->toBe(['instance' => $restore->restored_instance_id, 'engine' => 'postgres', 'inspection_user' => 'falak_inspect']);
+    expect($this->agents->last('db.pitr.promote')['payload'])->toBe(['instance' => $restore->restored_instance_id, 'engine' => 'postgres', 'inspection_user' => 'forest_inspect']);
     $this->agents->succeed($this->agents->last('db.pitr.promote')['handle'], ['changed' => true]);
     $copy = DatabaseInstance::query()->findOrFail($restore->restored_instance_id);
     expect($copy->status)->toBe(InstanceStatus::Active)->and($copy->environment_id)->toBe($this->engine->environment_id)
@@ -658,10 +658,10 @@ it('restores to the latest point, and treats a target at the end of the log as t
         ->and(array_column($command['payload']['segments'], 'name'))->toBe(['000000010000000000000003', '000000010000000000000004'])
         ->and($restore->to_latest)->toBeTrue()->and($restore->target_time->toIso8601ZuluString())->toBe('2026-10-09T09:00:00Z')
         // The copy is read-only in its config; people inspect it through a read-only account. event_scheduler is
-        // MySQL / MariaDB only: falak-db refuses it for postgres (the copy would never start).
+        // MySQL / MariaDB only: forest-db refuses it for postgres (the copy would never start).
         ->and($command['payload']['instance']['settings'])->toMatchArray(['read_only' => true])
         ->and($command['payload']['instance']['settings'])->not->toHaveKey('event_scheduler')
-        ->and($command['payload']['inspection']['username'])->toBe('falak_inspect')
+        ->and($command['payload']['inspection']['username'])->toBe('forest_inspect')
         ->and(databases_schema_errors($command))->toBe([]);
     $this->agents->fail($command['handle'], 'x');
 
@@ -682,7 +682,7 @@ it('shows the copy\'s read-only account to whoever may restore, and never in the
 
     expect($this->agents->commands[$command['handle']->id]['payload']['inspection']['password'])->toBe('[forgotten]')
         ->and((string) DB::table('databases_restores')->value('inspection_password'))->not->toContain($password);
-    $this->postJson("/databases/pitr-restores/{$restore->id}/inspection")->assertOk()->assertJson(['data' => ['username' => 'falak_inspect', 'password' => $password]]);
+    $this->postJson("/databases/pitr-restores/{$restore->id}/inspection")->assertOk()->assertJson(['data' => ['username' => 'forest_inspect', 'password' => $password]]);
     $this->get("/databases/instances/{$this->engine->id}")->assertDontSee($password);
 
     actingAsMember(Role::Developer, $this->organization);

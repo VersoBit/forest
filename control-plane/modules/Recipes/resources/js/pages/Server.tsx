@@ -1,10 +1,10 @@
-import { Button } from '@/components/falak/button';
-import { DataTable } from '@/components/falak/data-table';
-import { EmptyState } from '@/components/falak/empty-state';
-import { Input } from '@/components/falak/input';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { Section } from '@/components/falak/section';
-import { Tag } from '@/components/falak/tag';
+import { Button } from '@/components/forest/button';
+import { DataTable } from '@/components/forest/data-table';
+import { EmptyState } from '@/components/forest/empty-state';
+import { Input } from '@/components/forest/input';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { Section } from '@/components/forest/section';
+import { Tag } from '@/components/forest/tag';
 import ServerLayout, { type ServerHeader } from '@/layouts/server-layout';
 import { Link, router, usePoll } from '@inertiajs/react';
 import { History, Play, ScrollText, Search } from 'lucide-react';

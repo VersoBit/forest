@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
 )
 
 type rpcReply struct {
@@ -14,7 +14,7 @@ type rpcReply struct {
 	Error  *rpcError       `json:"error"`
 }
 
-// mcpSession sends the lines to `falak mcp` and returns the replies (one per stdout line).
+// mcpSession sends the lines to `forest mcp` and returns the replies (one per stdout line).
 func mcpSession(t *testing.T, h *harness, lines ...string) []rpcReply {
 	t.Helper()
 	if code := h.runStdin(strings.Join(lines, "\n")+"\n", "mcp"); code != 0 {
@@ -76,7 +76,7 @@ func TestMCPHandshake(t *testing.T) {
 		Capabilities    map[string]json.RawMessage `json:"capabilities"`
 		ServerInfo      struct{ Name, Version string }
 	}
-	if err := json.Unmarshal(replies[0].Result, &init); err != nil || init.ProtocolVersion != "2025-06-18" || init.ServerInfo.Name != "falak" || init.ServerInfo.Version != "test" || string(init.Capabilities["tools"]) != "{}" {
+	if err := json.Unmarshal(replies[0].Result, &init); err != nil || init.ProtocolVersion != "2025-06-18" || init.ServerInfo.Name != "forest" || init.ServerInfo.Version != "test" || string(init.Capabilities["tools"]) != "{}" {
 		t.Fatalf("initialize: %s", replies[0].Result)
 	}
 	if string(replies[1].ID) != `"two"` || string(replies[1].Result) != "{}" {
@@ -123,7 +123,7 @@ func TestMCPHandshake(t *testing.T) {
 	}
 	var r toolResult
 	_ = json.Unmarshal(replies[6].Result, &r)
-	if !r.IsError || !strings.Contains(r.Content[0].Text, "falak login") {
+	if !r.IsError || !strings.Contains(r.Content[0].Text, "forest login") {
 		t.Fatalf("no login: %s", replies[6].Result)
 	}
 	if h.err.Len() != 0 {

@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Identity\Infrastructure;
+namespace Forest\Identity\Infrastructure;
 
 use DateTimeInterface;
-use Falak\Identity\Contracts\Data\OrganizationData;
-use Falak\Identity\Contracts\Data\UserData;
-use Falak\Identity\Contracts\OrganizationDirectory;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Identity\Domain\Models\User;
+use Forest\Identity\Contracts\Data\OrganizationData;
+use Forest\Identity\Contracts\Data\UserData;
+use Forest\Identity\Contracts\OrganizationDirectory;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Identity\Domain\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 

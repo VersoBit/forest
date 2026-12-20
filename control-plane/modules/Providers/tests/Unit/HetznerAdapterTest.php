@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Providers\Contracts\Data\Machine;
-use Falak\Providers\Contracts\Data\MachineSpec;
-use Falak\Providers\Contracts\Exceptions\ProviderException;
-use Falak\Providers\Infrastructure\Adapters\HetznerAdapter;
+use Forest\Providers\Contracts\Data\Machine;
+use Forest\Providers\Contracts\Data\MachineSpec;
+use Forest\Providers\Contracts\Exceptions\ProviderException;
+use Forest\Providers\Infrastructure\Adapters\HetznerAdapter;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -130,8 +130,8 @@ it('creates a server with user data, labels and ssh keys', function () {
         size: 'cx22',
         image: '161547269',
         sshKeyIds: ['7'],
-        userData: "#!/bin/sh\ncurl -fsSL https://falak.test/install/abc | sh",
-        labels: ['falak-server' => '01JABC', 'falak/org' => 'x y'],
+        userData: "#!/bin/sh\ncurl -fsSL https://forest.test/install/abc | sh",
+        labels: ['forest-server' => '01JABC', 'forest/org' => 'x y'],
     ));
 
     expect($machine->id)->toBe('42')
@@ -148,7 +148,7 @@ it('creates a server with user data, labels and ssh keys', function () {
         && $r['image'] === 161547269
         && $r['ssh_keys'] === [7]
         && str_contains($r['user_data'], '/install/abc')
-        && $r['labels'] === ['falak-server' => '01JABC', 'falak-org' => 'x-y']
+        && $r['labels'] === ['forest-server' => '01JABC', 'forest-org' => 'x-y']
         && $r['public_net'] === ['enable_ipv4' => true, 'enable_ipv6' => true]);
 });
 

@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Uptime\Domain\Models;
+namespace Forest\Uptime\Domain\Models;
 
 use Carbon\CarbonImmutable;
-use Falak\Uptime\Domain\Enums\MonitorSource;
-use Falak\Uptime\Domain\Enums\MonitorStatus;
-use Falak\Uptime\Domain\Enums\MonitorType;
-use Falak\Uptime\Domain\MonitorState;
-use Falak\Uptime\Domain\Probing\ProbeTarget;
+use Forest\Uptime\Domain\Enums\MonitorSource;
+use Forest\Uptime\Domain\Enums\MonitorStatus;
+use Forest\Uptime\Domain\Enums\MonitorType;
+use Forest\Uptime\Domain\MonitorState;
+use Forest\Uptime\Domain\Probing\ProbeTarget;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;

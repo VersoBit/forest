@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Network\Infrastructure;
+namespace Forest\Network\Infrastructure;
 
 /**
  * Stable JSON (object keys sorted recursively, lists kept in order) for desired-state hashing.

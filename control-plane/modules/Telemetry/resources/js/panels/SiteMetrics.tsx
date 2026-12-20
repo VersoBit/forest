@@ -1,10 +1,10 @@
-import { IconButton } from '@/components/falak/button';
-import { EmptyState } from '@/components/falak/empty-state';
-import { MetricChart, type MetricSeries } from '@/components/falak/metric-chart';
-import { Segmented } from '@/components/falak/segmented';
-import { Select } from '@/components/falak/select';
-import { Skeleton } from '@/components/falak/skeleton';
-import { Tag } from '@/components/falak/tag';
+import { IconButton } from '@/components/forest/button';
+import { EmptyState } from '@/components/forest/empty-state';
+import { MetricChart, type MetricSeries } from '@/components/forest/metric-chart';
+import { Segmented } from '@/components/forest/segmented';
+import { Select } from '@/components/forest/select';
+import { Skeleton } from '@/components/forest/skeleton';
+import { Tag } from '@/components/forest/tag';
 import { format } from 'date-fns';
 import { RotateCw, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -156,8 +156,8 @@ export default function SiteMetrics({ siteId }: SiteMetricsProps) {
         () =>
             combine(
                 {
-                    used: withLabel(data?.charts.site_memory, 'falak_memory_type', 'used'),
-                    cache: withLabel(data?.charts.site_memory, 'falak_memory_type', 'cache'),
+                    used: withLabel(data?.charts.site_memory, 'forest_memory_type', 'used'),
+                    cache: withLabel(data?.charts.site_memory, 'forest_memory_type', 'cache'),
                     rest: data?.charts.site_memory_rest,
                     limit: data?.charts.site_memory_limit,
                     capacity: data?.charts.server_memory,

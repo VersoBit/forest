@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Fleet\Http\Controllers\Agent;
+namespace Forest\Fleet\Http\Controllers\Agent;
 
-use Falak\Fleet\Application\Actions\IngestCommandEvents;
-use Falak\Fleet\Infrastructure\ProtocolSchemas;
-use Falak\Kernel\Http\Controller;
+use Forest\Fleet\Application\Actions\IngestCommandEvents;
+use Forest\Fleet\Infrastructure\ProtocolSchemas;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
@@ -33,7 +33,7 @@ final class CommandEventsController extends Controller
         // (decoding to PHP arrays would turn {} into []). A mismatch is logged, never rejected.
         foreach ($raw as $object) {
             if (($object->kind ?? null) === 'finished' && isset($object->result) && ($errors = $schemas->validateCommandResult($model->type, $object->result)) !== []) {
-                Log::warning('falak.fleet: command result does not match its schema', ['command_id' => $model->id, 'type' => $model->type, 'errors' => $errors]);
+                Log::warning('forest.fleet: command result does not match its schema', ['command_id' => $model->id, 'type' => $model->type, 'errors' => $errors]);
             }
         }
 

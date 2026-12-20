@@ -35,16 +35,16 @@ func unsupportedApp(r fsRepo, rel string, u *detectedUnit, lang, evidence string
 	case opt.dockerfile:
 		content, ok := starterDockerfile(lang, r)
 		if !ok {
-			return nil, fmt.Errorf("%s (%s): no starter Dockerfile for %s; write one and run `falak init` again", relOrRoot(rel), evidence, lang)
+			return nil, fmt.Errorf("%s (%s): no starter Dockerfile for %s; write one and run `forest init` again", relOrRoot(rel), evidence, lang)
 		}
 		d.Dockerfiles = append(d.Dockerfiles, &starterFile{Path: path.Join(rel, "Dockerfile"), Content: content})
-		f.set("runtime", "docker", fmt.Sprintf("detected: %s (%s); starter Dockerfile written by falak init", lang, evidence))
+		f.set("runtime", "docker", fmt.Sprintf("detected: %s (%s); starter Dockerfile written by forest init", lang, evidence))
 		f.set("port", port, "EXPOSE "+fmt.Sprint(port)+" in the starter Dockerfile")
 		f.sub("build", "").set("mode", "docker", "")
 		u.Reasons = append(u.Reasons, lang, "starter Dockerfile")
 	default:
 		if rel != "." {
-			d.Notes = append(d.Notes, fmt.Sprintf("%s: %s (%s) needs a Dockerfile; left out (`falak init --dockerfile` writes a starter one)", rel, lang, evidence))
+			d.Notes = append(d.Notes, fmt.Sprintf("%s: %s (%s) needs a Dockerfile; left out (`forest init --dockerfile` writes a starter one)", rel, lang, evidence))
 			return nil, nil
 		}
 		d.Unsupported = &unsupportedLang{Language: lang, Evidence: evidence, Root: rel}
@@ -64,7 +64,7 @@ func relOrRoot(rel string) string {
 
 var goVersionRe = regexp.MustCompile(`(?m)^go\s+([0-9]+\.[0-9]+)`)
 
-// starterDockerfile writes a first Dockerfile for a language Falak doesn't build natively. It is a starting point:
+// starterDockerfile writes a first Dockerfile for a language Forest doesn't build natively. It is a starting point:
 // the comments say what to check.
 func starterDockerfile(lang string, r fsRepo) (string, bool) {
 	var b strings.Builder
@@ -73,7 +73,7 @@ func starterDockerfile(lang string, r fsRepo) (string, bool) {
 			b.WriteString(l + "\n")
 		}
 	}
-	w("# Starter Dockerfile written by `falak init --dockerfile`: check the build and start commands.")
+	w("# Starter Dockerfile written by `forest init --dockerfile`: check the build and start commands.")
 	switch lang {
 	case "go":
 		ver := "1.25"

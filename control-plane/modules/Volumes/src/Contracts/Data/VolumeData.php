@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Volumes\Contracts\Data;
+namespace Forest\Volumes\Contracts\Data;
 
-use Falak\Volumes\Contracts\VolumeKind;
+use Forest\Volumes\Contracts\VolumeKind;
 
 final readonly class VolumeData
 {

@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Sandboxes\Infrastructure\AgentRequests;
+namespace Forest\Sandboxes\Infrastructure\AgentRequests;
 
-use Falak\Fleet\Contracts\AgentRequestHandler;
-use Falak\Fleet\Contracts\Data\AgentCaller;
-use Falak\Sandboxes\Application\Actions\KillSandbox;
-use Falak\Sandboxes\Domain\Models\Sandbox;
+use Forest\Fleet\Contracts\AgentRequestHandler;
+use Forest\Fleet\Contracts\Data\AgentCaller;
+use Forest\Sandboxes\Application\Actions\KillSandbox;
+use Forest\Sandboxes\Domain\Models\Sandbox;
 
 /**
  * sandbox.reaped: the agent removed a sandbox on its own (past expires_at, out of memory, its init exited). The sandbox

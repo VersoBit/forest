@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Secrets\Application\Actions;
+namespace Forest\Secrets\Application\Actions;
 
-use Falak\Projects\Contracts\Data\ServiceData;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Projects\Contracts\VariableReferences;
-use Falak\Secrets\Contracts\SecretScope;
-use Falak\Secrets\Domain\Models\Secret;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\Exceptions\EnvironmentChanged;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteEnvironments;
+use Forest\Projects\Contracts\Data\ServiceData;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Projects\Contracts\VariableReferences;
+use Forest\Secrets\Contracts\SecretScope;
+use Forest\Secrets\Domain\Models\Secret;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\Exceptions\EnvironmentChanged;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteEnvironments;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 

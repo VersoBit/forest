@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Config\Contracts;
+namespace Forest\Config\Contracts;
 
 /**
  * One planned change. `path` is a JSON Pointer (RFC 6901) into the resolved file: list items with an identity are

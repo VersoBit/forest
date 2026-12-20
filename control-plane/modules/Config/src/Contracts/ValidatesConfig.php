@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Config\Contracts;
+namespace Forest\Config\Contracts;
 
 /**
  * A {@see Reconcilable} that checks its sections against the organization (stage 4 of validation): bounds the schema

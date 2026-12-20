@@ -1,10 +1,10 @@
-import { AppShell } from '@/components/falak/app-shell';
-import { Button } from '@/components/falak/button';
-import { EmptyState } from '@/components/falak/empty-state';
-import { Pagination } from '@/components/falak/pagination';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { PageHeader } from '@/components/falak/section';
-import { Segmented } from '@/components/falak/segmented';
+import { AppShell } from '@/components/forest/app-shell';
+import { Button } from '@/components/forest/button';
+import { EmptyState } from '@/components/forest/empty-state';
+import { Pagination } from '@/components/forest/pagination';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { PageHeader } from '@/components/forest/section';
+import { Segmented } from '@/components/forest/segmented';
 import { useEchoChannel } from '@/hooks/use-echo-channel';
 import { cn } from '@/lib/utils';
 import { type Paginated, type SharedData } from '@/types';

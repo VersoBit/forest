@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Providers\Domain\Models\ProviderCredential;
+use Forest\Identity\Contracts\Role;
+use Forest\Providers\Domain\Models\ProviderCredential;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {

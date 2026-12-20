@@ -1,11 +1,11 @@
 <?php
 
-use Falak\Fleet\Domain\Models\Agent;
+use Forest\Fleet\Domain\Models\Agent;
 
 require_once __DIR__.'/helpers.php';
 
 /*
-| Phase 3 units: a falak.yaml with an app unit mounting a function unit whose code is in the repository.
+| Phase 3 units: a forest.yaml with an app unit mounting a function unit whose code is in the repository.
 */
 
 const CONFIG_FUNCTION_FILE = <<<'YAML'

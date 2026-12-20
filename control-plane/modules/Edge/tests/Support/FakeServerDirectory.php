@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Edge\Tests\Support;
+namespace Forest\Edge\Tests\Support;
 
-use Falak\Servers\Contracts\Data\PhpSettings;
-use Falak\Servers\Contracts\Data\ServerData;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Servers\Contracts\Data\PhpSettings;
+use Forest\Servers\Contracts\Data\ServerData;
+use Forest\Servers\Contracts\ServerDirectory;
 
 final class FakeServerDirectory implements ServerDirectory
 {

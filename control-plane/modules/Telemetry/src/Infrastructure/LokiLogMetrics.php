@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Telemetry\Infrastructure;
+namespace Forest\Telemetry\Infrastructure;
 
 use DateTimeInterface;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
-use Falak\Telemetry\Contracts\LogMetrics;
-use Falak\Telemetry\Infrastructure\Metrics\PrometheusHttpBackend;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
+use Forest\Telemetry\Contracts\LogMetrics;
+use Forest\Telemetry\Infrastructure\Metrics\PrometheusHttpBackend;
 
 /**
  * Loki query_range for metric queries: the result is a Prometheus-style matrix, parsed like the metrics backend's.

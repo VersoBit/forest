@@ -13,7 +13,7 @@ conntrack (netlink dump, /proc/sys/net/netfilter/nf_conntrack_*)          │   
 wg show (latest-handshakes, transfer, allowed-ips)                        │       listeners, long-lived, conntrack usage
 TCP connect probes (targets from net.connections.configure)              ─┘     every minute: peers, bytes, WireGuard,
                                                                                   probes, the report
-   ├─► OTLP metrics falak.net.*                 → VictoriaMetrics (30 d)
+   ├─► OTLP metrics forest.net.*                 → VictoriaMetrics (30 d)
    └─► POST /agent/v1/requests/net.observed     → Network: latest report per server (tables), exposed-ports
                                                    audit → security Issues (Insights), alerts (Alerting),
                                                    reverse DNS of external peers (cached)
@@ -33,7 +33,7 @@ Feature **`net.connections`** (`agent/internal/version.Features`):
 ### `net.connections.configure`
 
 What only the control plane knows: whom to probe and what to call the addresses the agent sees. Persisted in
-`/etc/falak/net.json` (0600), so a restarted agent keeps probing. Idempotent; sent by the Network module when a
+`/etc/forest/net.json` (0600), so a restarted agent keeps probing. Idempotent; sent by the Network module when a
 private network changes (`PrivateNetworkChanged`: every server of the organization), when an agent reports a new version
 (`AgentVersionChanged`, forced) and at most hourly from the agent's own reports (`NetworkObserved`, which picks up new
 databases); it is sent only when its hash differs from the one the agent last applied (`config_hash`, set when the
@@ -46,8 +46,8 @@ command succeeds) and from the one in flight (`config_pending_hash`, cleared whe
 | `wireguard[]` | `{public_key, name}`: the peers' keys → `server:<id>` | 128 |
 | `long_lived_after_s` | an inbound connection seen for this long counts as long-lived (default 60) | 15..3600 |
 
-`name` values are the labels the agent puts on metrics (`falak.net.peer`, `falak.net.probe.target`,
-`falak.net.wireguard.peer`): ids, not display names, so a rename never splits a series; the UI resolves them.
+`name` values are the labels the agent puts on metrics (`forest.net.peer`, `forest.net.probe.target`,
+`forest.net.wireguard.peer`): ids, not display names, so a rename never splits a series; the UI resolves them.
 
 ## What the collector reads
 
@@ -159,26 +159,26 @@ traffic is seen in the host's table (the bridge and NAT run there).
 
 ## Metrics (agent → OTLP → VictoriaMetrics)
 
-Resources as the workload metrics: `service.name` = the site slug (enriched to `falak.site.id`), `falak-db` with
-`falak.db.instance.id`, or `falak-host` for the host namespace. Data points carry `falak.workload.kind` (`container`
-| `processes` | `host`) and `falak.workload.name` (+ `container.id`, `falak.compose.service`). Scope
-`falak-agent/network`.
+Resources as the workload metrics: `service.name` = the site slug (enriched to `forest.site.id`), `forest-db` with
+`forest.db.instance.id`, or `forest-host` for the host namespace. Data points carry `forest.workload.kind` (`container`
+| `processes` | `host`) and `forest.workload.name` (+ `container.id`, `forest.compose.service`). Scope
+`forest-agent/network`.
 
 | Metric (OTLP) | Type | Unit | Attributes | Prometheus name | Cadence |
 |---|---|---|---|---|---|
-| `falak.net.connections` | gauge | {connection} | `falak.net.state`, `falak.net.direction` | `falak_net_connections` | interval |
-| `falak.net.connections.long_lived` | gauge | {connection} | | `falak_net_connections_long_lived` | interval |
-| `falak.net.listeners` | gauge | {socket} | `network.transport`, `falak.net.exposure` (`public` \| `private` \| `loopback`) | `falak_net_listeners` | interval |
-| `falak.net.peer.connections` | gauge | {connection} | `falak.net.peer`, `falak.net.direction` | `falak_net_peer_connections` | minute |
-| `falak.net.peer.io` | counter | By | `falak.net.peer`, `falak.net.direction`, `network.io.direction` | `falak_net_peer_io_bytes_total` | minute, accounting on |
-| `falak.net.conntrack.entries` | gauge | {entry} | | `falak_net_conntrack_entries` | interval (host) |
-| `falak.net.conntrack.limit` | gauge | {entry} | | `falak_net_conntrack_limit` | interval (host) |
-| `falak.net.probe.connect_time` | gauge | s | `falak.net.probe.target`, `falak.net.probe.kind` | `falak_net_probe_connect_time_seconds` | minute (host) |
-| `falak.net.probe.up` | gauge | (none) | same | `falak_net_probe_up` | minute (host) |
-| `falak.net.wireguard.handshake.age` | gauge | s | `falak.net.wireguard.peer`, `network.interface.name` | `falak_net_wireguard_handshake_age_seconds` | minute (host) |
-| `falak.net.wireguard.io` | counter | By | same + `network.io.direction` | `falak_net_wireguard_io_bytes_total` | minute (host) |
+| `forest.net.connections` | gauge | {connection} | `forest.net.state`, `forest.net.direction` | `forest_net_connections` | interval |
+| `forest.net.connections.long_lived` | gauge | {connection} | | `forest_net_connections_long_lived` | interval |
+| `forest.net.listeners` | gauge | {socket} | `network.transport`, `forest.net.exposure` (`public` \| `private` \| `loopback`) | `forest_net_listeners` | interval |
+| `forest.net.peer.connections` | gauge | {connection} | `forest.net.peer`, `forest.net.direction` | `forest_net_peer_connections` | minute |
+| `forest.net.peer.io` | counter | By | `forest.net.peer`, `forest.net.direction`, `network.io.direction` | `forest_net_peer_io_bytes_total` | minute, accounting on |
+| `forest.net.conntrack.entries` | gauge | {entry} | | `forest_net_conntrack_entries` | interval (host) |
+| `forest.net.conntrack.limit` | gauge | {entry} | | `forest_net_conntrack_limit` | interval (host) |
+| `forest.net.probe.connect_time` | gauge | s | `forest.net.probe.target`, `forest.net.probe.kind` | `forest_net_probe_connect_time_seconds` | minute (host) |
+| `forest.net.probe.up` | gauge | (none) | same | `forest_net_probe_up` | minute (host) |
+| `forest.net.wireguard.handshake.age` | gauge | s | `forest.net.wireguard.peer`, `network.interface.name` | `forest_net_wireguard_handshake_age_seconds` | minute (host) |
+| `forest.net.wireguard.io` | counter | By | same + `network.io.direction` | `forest_net_wireguard_io_bytes_total` | minute (host) |
 
-`falak.net.probe.up` has no unit on purpose: unit `1` would become `falak_net_probe_up_ratio`. Cardinality per
+`forest.net.probe.up` has no unit on purpose: unit `1` would become `forest_net_probe_up_ratio`. Cardinality per
 workload: ≤ 8 states × 2 directions, ≤ 2 × 21 peers; per server ≤ 64 probe targets and 128 WireGuard peers.
 
 Approximations, as the UI says them: long-lived connections are counted from when the agent first saw them (±15 s,
@@ -210,7 +210,7 @@ The control plane (Network module, `NetworkObserved` → `RecordNetworkObservati
 ## Exposed-ports audit → security Issues
 
 A **public** listener of the host namespace (the host's own sockets and the native sites', `kind` `host` and
-`processes`) is **exposed** when it is reachable from anywhere and Falak does not
+`processes`) is **exposed** when it is reachable from anywhere and Forest does not
 expose it on purpose:
 
 - reachable: the firewall is not applied (no ruleset, or its last apply failed), or the first firewall rule that
@@ -223,7 +223,7 @@ Each exposed port is an Insights Issue of the new kind **`security`**, through t
 `Insights\Contracts\SecurityIssues` (like `DatabaseIssues`): fingerprint `sha256(server | source | proto/port)`,
 source `network.exposed_port`, title "PostgreSQL 5432 reachable from the internet" (well-known ports named:
 PostgreSQL, MySQL, Redis, MongoDB, Memcached, Elasticsearch, Docker API, …; else "Port tcp/8080"), culprit the owner
-(`postgres`, `container falak-db-…`), `server_id`, `meta {source, proto, port, address, owner}`. An Issue is
+(`postgres`, `container forest-db-…`), `server_id`, `meta {source, proto, port, address, owner}`. An Issue is
 recorded once per report while the port stays exposed and resolved automatically (`SecurityIssues::resolveExcept`)
 when it is no longer (closed, rebound to a private address, or the firewall now drops it). Listeners are sent public
 first and capped at 64 per workload; a cut list (`listeners_truncated`) resolves nothing. Stream B (scanners) and C
@@ -270,7 +270,7 @@ Names: `server:<id>` → the server's name and link, `db:<id>` → the instance,
 addresses → their reverse DNS name when known. Every row with a remote IP renders the **`network.ip-actions`** slot
 (`registerIpActions` / `ipActionsFor` in `resources/js/lib/registry.ts`): empty here; stream C registers "Block IP"
 there (its own `IpBlocker` contract). The slot receives `{ip, serverId, siteId?, context: talks_to | clients}`; folded
-("other") rows, Falak peers (`server:`, `db:`, `site:`) and loopback, private (RFC 1918, ULA), CGNAT and link-local
+("other") rows, Forest peers (`server:`, `db:`, `site:`) and loopback, private (RFC 1918, ULA), CGNAT and link-local
 addresses get no actions, and the column is hidden while nothing is registered.
 
 Insights: kind `security` (label Security, filter in the Issues list); `SecurityIssues::record`, `resolveExcept` and

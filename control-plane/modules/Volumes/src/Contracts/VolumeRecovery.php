@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Volumes\Contracts;
+namespace Forest\Volumes\Contracts;
 
-use Falak\Volumes\Contracts\Data\VolumeRecoveryPoint;
+use Forest\Volumes\Contracts\Data\VolumeRecoveryPoint;
 use Illuminate\Validation\ValidationException;
 
 /**

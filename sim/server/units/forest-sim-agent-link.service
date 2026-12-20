@@ -1,0 +1,11 @@
+[Unit]
+Description=Forest sim: link mounted forest-agent binary
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/forest-sim-agent-link
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

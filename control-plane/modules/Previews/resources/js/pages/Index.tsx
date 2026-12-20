@@ -16,7 +16,7 @@ import {
     Switch,
     Tag,
     Textarea,
-} from '@/components/falak';
+} from '@/components/forest';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { ArrowLeft, Check, ExternalLink, GitFork, GitPullRequest, RotateCw, Trash2 } from 'lucide-react';
 import { useState, type FormEventHandler } from 'react';
@@ -65,7 +65,7 @@ export default function Index({ project, previews, settings, environments, servi
 
                 {!preview_domain && (
                     <Callout tone="warning" title="No preview domain">
-                        This Falak has no preview domain yet: its operator sets one in <Link href="/settings/previews">Settings → Previews</Link>.
+                        This Forest has no preview domain yet: its operator sets one in <Link href="/settings/previews">Settings → Previews</Link>.
                     </Callout>
                 )}
 
@@ -181,7 +181,7 @@ function PreviewCard({ preview, canManage, onDelete }: { preview: PreviewRow; ca
             {preview.is_fork && preview.status === 'waiting_approval' && (
                 <p className="text-fg-muted text-xs">
                     Pull requests from forks never deploy on their own and never get secrets. Approve each new commit here, or comment{' '}
-                    <code>/falak preview</code> on the pull request from a provider account connected in Falak.
+                    <code>/forest preview</code> on the pull request from a provider account connected in Forest.
                 </p>
             )}
 

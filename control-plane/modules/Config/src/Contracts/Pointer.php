@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Config\Contracts;
+namespace Forest\Config\Contracts;
 
 /**
  * RFC 6901 JSON Pointers, the paths of changes, issues and `config_ownership.path`.

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Processes\Contracts\Data;
+namespace Forest\Processes\Contracts\Data;
 
 final readonly class ScheduledJobData
 {

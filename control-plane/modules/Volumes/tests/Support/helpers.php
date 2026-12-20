@@ -1,21 +1,21 @@
 <?php
 
-use Falak\Databases\Domain\Enums\StorageDriver;
-use Falak\Databases\Domain\Models\StorageProvider;
-use Falak\Databases\Infrastructure\ObjectStorage\EndpointGuard;
-use Falak\Deployments\Contracts\DeploymentDirectory;
-use Falak\Deployments\Contracts\DeploymentTrigger;
-use Falak\Fleet\Infrastructure\ProtocolSchemas;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Domain\Stack\Stack;
-use Falak\Sites\Contracts\TargetRole;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\Volumes\Contracts\VolumeKind;
-use Falak\Volumes\Domain\Enums\VolumeStatus;
-use Falak\Volumes\Domain\Models\Volume;
+use Forest\Databases\Domain\Enums\StorageDriver;
+use Forest\Databases\Domain\Models\StorageProvider;
+use Forest\Databases\Infrastructure\ObjectStorage\EndpointGuard;
+use Forest\Deployments\Contracts\DeploymentDirectory;
+use Forest\Deployments\Contracts\DeploymentTrigger;
+use Forest\Fleet\Infrastructure\ProtocolSchemas;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Domain\Stack\Stack;
+use Forest\Sites\Contracts\TargetRole;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\Volumes\Contracts\VolumeKind;
+use Forest\Volumes\Domain\Enums\VolumeStatus;
+use Forest\Volumes\Domain\Models\Volume;
 use Illuminate\Support\Str;
 
 require_once __DIR__.'/../../../../tests/Support/FakeAgentGateway.php';
@@ -45,7 +45,7 @@ function volumes_docker_site(string $organizationId, array $servers, string $nam
         'runtime' => 'docker',
         'build_mode' => 'docker',
         'framework' => 'docker',
-        'unix_user' => 'falak',
+        'unix_user' => 'forest',
         'deploy_script' => '',
         'laravel' => [],
         'app_port' => 3100,
@@ -67,7 +67,7 @@ function volumes_volume(string $organizationId, Server $server, string $name = '
         'server_id' => $server->id,
         'name' => $name,
         'kind' => $kind,
-        'docker_name' => $kind === VolumeKind::Docker ? "falak-{$name}" : null,
+        'docker_name' => $kind === VolumeKind::Docker ? "forest-{$name}" : null,
         'size_limit_bytes' => $kind === VolumeKind::Sized ? 10 * 1024 ** 3 : null,
         'status' => VolumeStatus::Active,
         ...$attributes,
@@ -85,7 +85,7 @@ function volumes_provider(string $organizationId): StorageProvider
         'driver' => StorageDriver::S3,
         'endpoint' => 'https://s3.eu-central-1.amazonaws.com',
         'region' => 'eu-central-1',
-        'bucket' => 'falak-backups',
+        'bucket' => 'forest-backups',
         'prefix' => 'acme',
         'path_style' => false,
         'access_key_id' => 'AKIAEXAMPLEKEY123456',

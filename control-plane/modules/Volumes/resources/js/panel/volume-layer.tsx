@@ -1,4 +1,4 @@
-import { ManagedBadge, PanelHeader, SkeletonRows, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/falak';
+import { ManagedBadge, PanelHeader, SkeletonRows, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { type ServiceLayerProps } from '@/lib/registry';
 import { HardDrive, Lock } from 'lucide-react';

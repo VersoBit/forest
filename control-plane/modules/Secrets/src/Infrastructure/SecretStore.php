@@ -1,21 +1,21 @@
 <?php
 
-namespace Falak\Secrets\Infrastructure;
+namespace Forest\Secrets\Infrastructure;
 
-use Falak\Kernel\Security\DecryptionFailed;
-use Falak\Kernel\Security\KeyUnavailable;
-use Falak\Secrets\Application\AccessRecorder;
-use Falak\Secrets\Application\SecretCipher;
-use Falak\Secrets\Application\SecretLookup;
-use Falak\Secrets\Contracts\Data\ResolvedSecrets;
-use Falak\Secrets\Contracts\Data\ScopeChain;
-use Falak\Secrets\Contracts\Data\SecretAccessor;
-use Falak\Secrets\Contracts\Exceptions\SecretProviderUnavailable;
-use Falak\Secrets\Contracts\SecretProviders;
-use Falak\Secrets\Contracts\Secrets;
-use Falak\Secrets\Domain\Enums\SecretKind;
-use Falak\Secrets\Domain\Models\Secret;
-use Falak\Secrets\Domain\Models\SecretVersion;
+use Forest\Kernel\Security\DecryptionFailed;
+use Forest\Kernel\Security\KeyUnavailable;
+use Forest\Secrets\Application\AccessRecorder;
+use Forest\Secrets\Application\SecretCipher;
+use Forest\Secrets\Application\SecretLookup;
+use Forest\Secrets\Contracts\Data\ResolvedSecrets;
+use Forest\Secrets\Contracts\Data\ScopeChain;
+use Forest\Secrets\Contracts\Data\SecretAccessor;
+use Forest\Secrets\Contracts\Exceptions\SecretProviderUnavailable;
+use Forest\Secrets\Contracts\SecretProviders;
+use Forest\Secrets\Contracts\Secrets;
+use Forest\Secrets\Domain\Enums\SecretKind;
+use Forest\Secrets\Domain\Models\Secret;
+use Forest\Secrets\Domain\Models\SecretVersion;
 
 /**
  * Request-scoped (the accessor stack of {@see accessedAs()} never leaks into the next request or job).

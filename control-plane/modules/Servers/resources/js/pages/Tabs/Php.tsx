@@ -1,16 +1,16 @@
 import { CommandLog } from '@/components/command-log';
-import { Button, IconButton } from '@/components/falak/button';
-import { ChangesBar } from '@/components/falak/changes-bar';
-import { ConfirmDestructive } from '@/components/falak/confirm-destructive';
-import { EmptyState } from '@/components/falak/empty-state';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { Menu } from '@/components/falak/menu';
-import { Section } from '@/components/falak/section';
-import { Select } from '@/components/falak/select';
-import { StatusBadge } from '@/components/falak/status';
-import { Tag } from '@/components/falak/tag';
-import { toast } from '@/components/falak/toast';
+import { Button, IconButton } from '@/components/forest/button';
+import { ChangesBar } from '@/components/forest/changes-bar';
+import { ConfirmDestructive } from '@/components/forest/confirm-destructive';
+import { EmptyState } from '@/components/forest/empty-state';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { Menu } from '@/components/forest/menu';
+import { Section } from '@/components/forest/section';
+import { Select } from '@/components/forest/select';
+import { StatusBadge } from '@/components/forest/status';
+import { Tag } from '@/components/forest/tag';
+import { toast } from '@/components/forest/toast';
 import ServerLayout, { type ServerHeader } from '@/layouts/server-layout';
 import { cn } from '@/lib/utils';
 import { router, useForm, usePoll } from '@inertiajs/react';
@@ -155,7 +155,7 @@ function VersionSettings({ server, php, canUpdate }: { server: ServerHeader; php
                 {errorBag.ini && <p className="text-danger text-xs">{errorBag.ini}</p>}
             </Section>
 
-            <Section title="FPM pool defaults" description="Used when Falak creates a new site pool on this version.">
+            <Section title="FPM pool defaults" description="Used when Forest creates a new site pool on this version.">
                 <div className="grid gap-4 sm:grid-cols-3">
                     <Field label="Process manager" hint="How the pool scales workers.">
                         <Select

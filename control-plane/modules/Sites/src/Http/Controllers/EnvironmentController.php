@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Sites\Http\Controllers;
+namespace Forest\Sites\Http\Controllers;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\OrganizationDirectory;
-use Falak\Kernel\Http\Controller;
-use Falak\Projects\Contracts\VariableReferences;
-use Falak\Sites\Application\Actions\SaveEnvironment;
-use Falak\Sites\Domain\Dotenv;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\OrganizationDirectory;
+use Forest\Kernel\Http\Controller;
+use Forest\Projects\Contracts\VariableReferences;
+use Forest\Sites\Application\Actions\SaveEnvironment;
+use Forest\Sites\Domain\Dotenv;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -75,7 +75,7 @@ final class EnvironmentController extends Controller
                     'created_at' => $version->created_at->toIso8601String(),
                 ];
             })->values(),
-            // Variables the project's falak.yaml sets (/env/<KEY>, /expose), read-only here.
+            // Variables the project's forest.yaml sets (/env/<KEY>, /expose), read-only here.
             'config' => $this->managedFields($site)->toArray(),
             'can' => [
                 'reveal' => $request->user()?->can('revealEnvironment', $site) ?? false,

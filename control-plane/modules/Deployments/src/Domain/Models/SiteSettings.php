@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Deployments\Domain\Models;
+namespace Forest\Deployments\Domain\Models;
 
-use Falak\Deployments\Domain\Enums\Strategy;
-use Falak\Kernel\Security\Casts\Sealed;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteRuntime;
+use Forest\Deployments\Domain\Enums\Strategy;
+use Forest\Kernel\Security\Casts\Sealed;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteRuntime;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 

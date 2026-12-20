@@ -1,20 +1,20 @@
 <?php
 
-use Falak\Deployments\Application\Actions\TriggerDeployment;
-use Falak\Deployments\Domain\Enums\DeploymentStatus;
-use Falak\Deployments\Domain\Enums\Trigger;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Deployments\Domain\Models\OutputLine;
-use Falak\Deployments\Domain\Models\Release;
-use Falak\Deployments\Domain\Models\SiteSettings;
-use Falak\Fleet\Events\AgentSecretsMissing;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Deployments\Application\Actions\TriggerDeployment;
+use Forest\Deployments\Domain\Enums\DeploymentStatus;
+use Forest\Deployments\Domain\Enums\Trigger;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Deployments\Domain\Models\OutputLine;
+use Forest\Deployments\Domain\Models\Release;
+use Forest\Deployments\Domain\Models\SiteSettings;
+use Forest\Fleet\Events\AgentSecretsMissing;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
 use Illuminate\Support\Facades\Cache;
 
 require_once __DIR__.'/../Support/helpers.php';
 
-const SECRETS_DOCKER_SITE = ['runtime' => 'docker', 'build_mode' => 'docker', 'framework' => 'docker', 'php_version' => null, 'app_port' => 3100, 'deploy_script' => '$FALAK_FETCH'];
+const SECRETS_DOCKER_SITE = ['runtime' => 'docker', 'build_mode' => 'docker', 'framework' => 'docker', 'php_version' => null, 'app_port' => 3100, 'deploy_script' => '$FOREST_FETCH'];
 
 /**
  * @param  array<string, string>  $variables
@@ -99,23 +99,23 @@ it('sends a rebooted server the live release .env again, once per throttle windo
     expect($writes)->toHaveCount(1);
     $payload = $writes[0]['payload'];
     expect($payload['site'])->toBe($world->site->slug)
-        ->and($payload['owner'])->toBe(['user' => 'falak'])
+        ->and($payload['owner'])->toBe(['user' => 'forest'])
         ->and($payload['mask'])->toBe(['APP_KEY'])
         ->and($payload['env_file']['content'])->toContain('APP_KEY=base64:released')
         ->not->toContain('edited-later')
-        ->toContain('FALAK_RELEASE_ID='.strtoupper((string) $deployment->release_id))
-        ->toContain('FALAK_DEPLOYMENT_ID='.strtoupper($deployment->id))
-        ->toContain('FALAK_SERVER_ID='.strtoupper($world->servers[0]->id))
+        ->toContain('FOREST_RELEASE_ID='.strtoupper((string) $deployment->release_id))
+        ->toContain('FOREST_DEPLOYMENT_ID='.strtoupper($deployment->id))
+        ->toContain('FOREST_SERVER_ID='.strtoupper($world->servers[0]->id))
         // Laravel's config cache lives on the tmpfs too: recreated, rebuilt, then PHP and the programs reload.
-        ->toContain('APP_CONFIG_CACHE=.falak-cache/config.php')
+        ->toContain('APP_CONFIG_CACHE=.forest-cache/config.php')
         ->and($payload['release_id'])->toBe(strtoupper((string) $deployment->release_id))
         ->and($payload['config_cache'])->toBeTrue()
-        ->and($payload['after'])->toBe(['script' => 'php8.4 artisan config:cache', 'user' => 'falak'])
+        ->and($payload['after'])->toBe(['script' => 'php8.4 artisan config:cache', 'user' => 'forest'])
         ->and($payload['reload'])->toBe([['kind' => 'frankenphp'], ['kind' => 'site_procs', 'name' => $world->site->slug]]);
 
     $prepare = $world->agents->last('deploy.prepare')['payload'];
     expect($prepare['config_cache'])->toBeTrue()
-        ->and($prepare['env_file']['content'])->toContain('APP_CONFIG_CACHE=.falak-cache/config.php');
+        ->and($prepare['env_file']['content'])->toContain('APP_CONFIG_CACHE=.forest-cache/config.php');
 
     // Heartbeats repeat the report until the files are back.
     secrets_missing($world, [$world->site->slug]);
@@ -148,7 +148,7 @@ it('restores a container site secret files only in the files mode', function () 
         'mask' => ['API_TOKEN'],
     ])
         // The containers carry the release they run, which the agent matches.
-        ->and((array) $world->agents->last('deploy.container.swap')['payload']['labels'])->toMatchArray(['falak.release.id' => strtoupper($live->id)]);
+        ->and((array) $world->agents->last('deploy.container.swap')['payload']['labels'])->toMatchArray(['forest.release.id' => strtoupper($live->id)]);
 });
 
 it('masks secret values in the stored and broadcast deployment output', function () {
@@ -173,7 +173,7 @@ it('masks secret values in the stored and broadcast deployment output', function
 
 it('saves the secrets mode for container sites only', function () {
     $world = deploy_world(site: SECRETS_DOCKER_SITE);
-    $settings = fn () => $this->getJson("/sites/{$world->site->id}/deploy-settings", ['X-Falak-Panel' => '1'])->json('data');
+    $settings = fn () => $this->getJson("/sites/{$world->site->id}/deploy-settings", ['X-Forest-Panel' => '1'])->json('data');
     $form = [...$settings()['settings'], 'secrets_mode' => 'files'];
 
     expect($settings()['settings']['secrets_mode'])->toBe('env')
@@ -186,7 +186,7 @@ it('saves the secrets mode for container sites only', function () {
 
     $classic = deploy_world();
     SiteSettings::for(app(SiteDirectory::class)->find($classic->site->id))->forceFill(['secrets_mode' => 'files'])->save();
-    $json = $this->getJson("/sites/{$classic->site->id}/deploy-settings", ['X-Falak-Panel' => '1'])->json('data');
+    $json = $this->getJson("/sites/{$classic->site->id}/deploy-settings", ['X-Forest-Panel' => '1'])->json('data');
     expect($json['settings']['secrets_mode'])->toBe('env')
         ->and($json['secretFiles'])->toBeFalse();
 });
@@ -231,6 +231,6 @@ it('restores a compose project env file from the live release', function () {
     expect($payload['compose'])->toBeTrue()
         ->and($payload['release_id'])->toBe(strtoupper((string) $deployment->release_id))
         ->and($payload['env_file']['content'])->toContain('DB_PASSWORD=pw-123456')
-        ->toContain('FALAK_SERVER_ID='.strtoupper($world->servers[0]->id))
+        ->toContain('FOREST_SERVER_ID='.strtoupper($world->servers[0]->id))
         ->and($payload['mask'])->toBe(['DB_PASSWORD']);
 });

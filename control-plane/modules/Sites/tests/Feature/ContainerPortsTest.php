@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Events\SiteDeleted;
-use Falak\Sites\Events\SiteUpdated;
+use Forest\Identity\Contracts\Role;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Events\SiteDeleted;
+use Forest\Sites\Events\SiteUpdated;
 use Illuminate\Support\Facades\Event;
 
 require_once __DIR__.'/../Support/helpers.php';
@@ -64,7 +64,7 @@ it('stops a deleted docker site\'s blue and green containers on its servers', fu
 
     $stops = $this->agents->ofType('docker.stop');
     expect($stops)->toHaveCount(2)
-        ->and(array_column(array_column($stops, 'payload'), 'name'))->toBe(['falak-api-blue', 'falak-api-green'])
+        ->and(array_column(array_column($stops, 'payload'), 'name'))->toBe(['forest-api-blue', 'forest-api-green'])
         ->and(array_unique(array_column(array_column($stops, 'payload'), 'remove')))->toBe([true])
         ->and(array_unique(array_column($stops, 'server_id')))->toBe([$this->server->id]);
 });

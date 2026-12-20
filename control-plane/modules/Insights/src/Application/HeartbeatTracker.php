@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Insights\Application;
+namespace Forest\Insights\Application;
 
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
-use Falak\Insights\Contracts\IssueKind;
-use Falak\Insights\Contracts\IssueStatus;
-use Falak\Insights\Domain\Models\HeartbeatMonitor;
-use Falak\Insights\Domain\Models\Issue;
-use Falak\Insights\Events\HeartbeatMissed;
-use Falak\Processes\Contracts\Data\ScheduledJobData;
-use Falak\Processes\Contracts\ScheduleDirectory;
+use Forest\Insights\Contracts\IssueKind;
+use Forest\Insights\Contracts\IssueStatus;
+use Forest\Insights\Domain\Models\HeartbeatMonitor;
+use Forest\Insights\Domain\Models\Issue;
+use Forest\Insights\Events\HeartbeatMissed;
+use Forest\Processes\Contracts\Data\ScheduledJobData;
+use Forest\Processes\Contracts\ScheduleDirectory;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;

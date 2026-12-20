@@ -5,12 +5,12 @@ import (
 	"log/slog"
 	"path/filepath"
 
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/localedge"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/localedge"
 )
 
-// RunOptions of `falak-agent fn-gateway`.
+// RunOptions of `forest-agent fn-gateway`.
 type RunOptions struct {
 	Listen       string
 	AdminSocket  string

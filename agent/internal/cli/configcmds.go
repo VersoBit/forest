@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
 )
 
 func envFlag(fs *flag.FlagSet, p *string) {
@@ -20,7 +20,7 @@ func envFlag(fs *flag.FlagSet, p *string) {
 }
 
 func projectFlag(fs *flag.FlagSet, p *string) {
-	fs.StringVar(p, "p", "", "project id or name (default: FALAK_PROJECT, then .falak/project.json)")
+	fs.StringVar(p, "p", "", "project id or name (default: FOREST_PROJECT, then .forest/project.json)")
 	fs.StringVar(p, "project", "", "project id or name")
 }
 
@@ -90,7 +90,7 @@ func (a *App) validateOnline(ctx context.Context, f configFile, env, project str
 	}
 	id, err := resolveProject(ctx, c, ref)
 	if err != nil {
-		fmt.Fprintf(a.Stderr, "falak: names not checked: %v\n", err)
+		fmt.Fprintf(a.Stderr, "forest: names not checked: %v\n", err)
 		return
 	}
 	envs := v.Environments
@@ -101,7 +101,7 @@ func (a *App) validateOnline(ctx context.Context, f configFile, env, project str
 	for _, e := range envs {
 		res, err := c.ConfigValidate(ctx, id, api.ConfigRequest{File: string(f.Raw), Format: f.Format, Environment: e})
 		if err != nil {
-			fmt.Fprintf(a.Stderr, "falak: names not checked (%s): %v\n", e, err)
+			fmt.Fprintf(a.Stderr, "forest: names not checked (%s): %v\n", e, err)
 			return
 		}
 		for _, list := range []struct {
@@ -224,7 +224,7 @@ func cmdPlan(ctx context.Context, a *App, args []string) error {
 	}
 	printIssues(a.Stderr, f.Display, res.Warnings)
 	if res.EnvironmentExists != nil && !*res.EnvironmentExists {
-		fmt.Fprintf(a.Stdout, "%s doesn't exist yet: this plan is a preview. A push to the production environment's branch creates it (or `falak apply -e %s` by someone who may manage projects).\n\n", res.Environment, res.Environment)
+		fmt.Fprintf(a.Stdout, "%s doesn't exist yet: this plan is a preview. A push to the production environment's branch creates it (or `forest apply -e %s` by someone who may manage projects).\n\n", res.Environment, res.Environment)
 	}
 	printPlan(a.Stdout, res.Environment, res.Plan)
 	return nil
@@ -381,7 +381,7 @@ func (a *App) runOutcome(out io.Writer, file string, run api.ConfigRun, waited b
 	}
 	switch run.Status {
 	case api.RunAwaitingApproval:
-		where := "`falak approve " + run.ID + "` or the dashboard"
+		where := "`forest approve " + run.ID + "` or the dashboard"
 		if run.URL != "" {
 			where += ": " + run.URL
 		}
@@ -480,7 +480,7 @@ func (a *App) followRun(ctx context.Context, c api.API, run api.ConfigRun, out i
 			if errs++; errs > 5 {
 				return run, err
 			}
-			fmt.Fprintf(a.Stderr, "falak: %v (retrying)\n", err)
+			fmt.Fprintf(a.Stderr, "forest: %v (retrying)\n", err)
 			continue
 		}
 		errs = 0

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Network\Application\Listeners;
+namespace Forest\Network\Application\Listeners;
 
-use Falak\Identity\Events\OrganizationDeleted;
-use Falak\Network\Domain\Models\TailscaleNode;
-use Falak\Network\Domain\Models\TailscaleSetting;
+use Forest\Identity\Events\OrganizationDeleted;
+use Forest\Network\Domain\Models\TailscaleNode;
+use Forest\Network\Domain\Models\TailscaleSetting;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 /** Drops a deleted organization's Tailscale key and nodes. */

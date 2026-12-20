@@ -1,13 +1,13 @@
 <?php
 
-use Falak\ControlPlane\Contracts\Exceptions\HostRequestRefused;
-use Falak\ControlPlane\Contracts\HostChannel;
+use Forest\ControlPlane\Contracts\Exceptions\HostRequestRefused;
+use Forest\ControlPlane\Contracts\HostChannel;
 use Illuminate\Support\Carbon;
 
 require_once __DIR__.'/../Support/helpers.php';
 
 beforeEach(function () {
-    config(['app.url' => 'https://panel.falak.test', 'fleet.panel_url' => null]);
+    config(['app.url' => 'https://panel.forest.test', 'fleet.panel_url' => null]);
     $this->dir = host_channel();
     $this->host = app(HostChannel::class);
 });
@@ -35,9 +35,9 @@ it('writes request.json atomically, with nothing else left in the directory', fu
 });
 
 it('writes a local-server request with the install URL', function () {
-    $id = $this->host->requestLocalServer('https://panel.falak.test/install/'.str_repeat('a', 48), null);
+    $id = $this->host->requestLocalServer('https://panel.forest.test/install/'.str_repeat('a', 48), null);
 
-    expect(json_decode((string) file_get_contents("{$this->dir}/request.json"), true))->toMatchArray(['id' => $id, 'action' => 'local-server', 'install_url' => 'https://panel.falak.test/install/'.str_repeat('a', 48)]);
+    expect(json_decode((string) file_get_contents("{$this->dir}/request.json"), true))->toMatchArray(['id' => $id, 'action' => 'local-server', 'install_url' => 'https://panel.forest.test/install/'.str_repeat('a', 48)]);
 });
 
 it('refuses invalid input', function (Closure $call) {
@@ -48,9 +48,9 @@ it('refuses invalid input', function (Closure $call) {
     'pre-release' => [fn (HostChannel $h) => $h->requestUpdate('v0.24.0-rc1', null)],
     'not an install URL' => [fn (HostChannel $h) => $h->requestLocalServer('https://evil.test/x.sh', null)],
     'another host' => [fn (HostChannel $h) => $h->requestLocalServer('https://evil.test/install/abcdef', null)],
-    'look-alike host' => [fn (HostChannel $h) => $h->requestLocalServer('https://panel.falak.test.evil.test/install/abcdef', null)],
-    'shell in the token' => [fn (HostChannel $h) => $h->requestLocalServer('https://panel.falak.test/install/abc$(id)', null)],
-    'no token' => [fn (HostChannel $h) => $h->requestLocalServer('https://panel.falak.test/install/', null)],
+    'look-alike host' => [fn (HostChannel $h) => $h->requestLocalServer('https://panel.forest.test.evil.test/install/abcdef', null)],
+    'shell in the token' => [fn (HostChannel $h) => $h->requestLocalServer('https://panel.forest.test/install/abc$(id)', null)],
+    'no token' => [fn (HostChannel $h) => $h->requestLocalServer('https://panel.forest.test/install/', null)],
 ]);
 
 it('refuses a second request while one is pending, until it is stale', function () {
@@ -102,12 +102,12 @@ it('is off without the directory', function () {
         ->and(fn () => $host->requestUpdate('v0.24.0', null))->toThrow(HostRequestRefused::class, 'not installed');
 });
 
-it('waits for falak-ctl to install its units (channel.json) after an update by an older falak-ctl', function () {
+it('waits for forest-ctl to install its units (channel.json) after an update by an older forest-ctl', function () {
     unlink("{$this->dir}/channel.json");
 
     expect($this->host->available())->toBeFalse()
         ->and($this->host->state())->toMatchArray(['mounted' => true, 'available' => false])
-        ->and(fn () => $this->host->requestUpdate('v0.24.0', null))->toThrow(HostRequestRefused::class, 'Run sudo falak-ctl up once on the control-plane machine');
+        ->and(fn () => $this->host->requestUpdate('v0.24.0', null))->toThrow(HostRequestRefused::class, 'Run sudo forest-ctl up once on the control-plane machine');
 });
 
 it('reads why the host refused a request', function () {
@@ -118,13 +118,13 @@ it('reads why the host refused a request', function () {
 });
 
 it('only enrolls this machine once the operator allowed it (channel.json local_server_allowed)', function () {
-    $url = 'https://panel.falak.test/install/'.str_repeat('a', 48);
+    $url = 'https://panel.forest.test/install/'.str_repeat('a', 48);
     expect($this->host->localServerAllowed())->toBeTrue();
 
     file_put_contents("{$this->dir}/channel.json", json_encode(['version' => 'v0.23.0', 'units' => true]));
 
     expect($this->host->localServerAllowed())->toBeFalse()
-        ->and(fn () => $this->host->requestLocalServer($url, null))->toThrow(HostRequestRefused::class, 'sudo falak-ctl local-server allow')
+        ->and(fn () => $this->host->requestLocalServer($url, null))->toThrow(HostRequestRefused::class, 'sudo forest-ctl local-server allow')
         // Updates don't need it.
         ->and($this->host->requestUpdate('v0.24.0', null))->toBeString();
 });

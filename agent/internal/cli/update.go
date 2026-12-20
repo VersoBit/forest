@@ -20,20 +20,25 @@ import (
 	"time"
 )
 
-// defaultReleases is where install-cli.sh downloads from; FALAK_RELEASES_URL overrides it (mirrors, tests).
-const defaultReleases = "https://github.com/falak-sh/falak/releases"
+// defaultReleases is where install-cli.sh downloads from; FOREST_RELEASES_URL overrides it (mirrors, tests).
+const defaultReleases = "https://github.com/VersoBit/forest/releases"
 
 //go:embed release-signing.pub
 var releaseSigningPub []byte
 
-// releaseKey checks SHA256SUMS.sig. Nil while release-signing.pub holds no key: SHA256SUMS is then trusted unsigned
-// (release.yml publishes no release from such a build).
+const releaseSigningPlaceholder = "# Populate with VersoBit's Forest Ed25519 public key before tagging a production release."
+
+// releaseKey checks SHA256SUMS.sig. Nil while release-signing.pub holds the unpopulated placeholder: SHA256SUMS is then
+// trusted unsigned (release.yml publishes no release from such a build).
 var releaseKey, releaseKeyErr = parseReleaseKey(releaseSigningPub)
 
 func parseReleaseKey(p []byte) (ed25519.PublicKey, error) {
+	if strings.TrimSpace(string(p)) == releaseSigningPlaceholder {
+		return nil, nil
+	}
 	b, _ := pem.Decode(p)
 	if b == nil {
-		return nil, nil
+		return nil, errors.New("release signing key of this build: no PEM public key found")
 	}
 	k, err := x509.ParsePKIXPublicKey(b.Bytes)
 	if err != nil {
@@ -46,7 +51,7 @@ func parseReleaseKey(p []byte) (ed25519.PublicKey, error) {
 	return ek, nil
 }
 
-// cmdUpdate replaces the running falak binary with a release's, checked against the release's SHA256SUMS,
+// cmdUpdate replaces the running forest binary with a release's, checked against the release's SHA256SUMS,
 // the same way install-cli.sh installs it.
 func cmdUpdate(ctx context.Context, a *App, args []string) error {
 	fs := a.flagSet("update")
@@ -55,7 +60,7 @@ func cmdUpdate(ctx context.Context, a *App, args []string) error {
 	if _, err := a.parse(fs, args, 0, 0, "[--version vX.Y.Z] [--check]"); err != nil {
 		return err
 	}
-	releases := strings.TrimRight(a.Getenv("FALAK_RELEASES_URL"), "/")
+	releases := strings.TrimRight(a.Getenv("FOREST_RELEASES_URL"), "/")
 	if releases == "" {
 		releases = defaultReleases
 	}
@@ -72,15 +77,15 @@ func cmdUpdate(ctx context.Context, a *App, args []string) error {
 		tag = "v" + tag
 	}
 	if tag == a.Version {
-		fmt.Fprintf(a.Stdout, "falak %s is up to date\n", a.Version)
+		fmt.Fprintf(a.Stdout, "forest %s is up to date\n", a.Version)
 		return nil
 	}
 	if *check {
-		run := "falak update"
+		run := "forest update"
 		if *want != "" {
 			run += " --version " + tag
 		}
-		fmt.Fprintf(a.Stdout, "falak %s → %s available: run `%s`\n", a.Version, tag, run)
+		fmt.Fprintf(a.Stdout, "forest %s → %s available: run `%s`\n", a.Version, tag, run)
 		return nil
 	}
 
@@ -88,7 +93,7 @@ func cmdUpdate(ctx context.Context, a *App, args []string) error {
 	if err != nil {
 		return fmt.Errorf("find the running binary: %w", err)
 	}
-	asset := fmt.Sprintf("falak-%s-%s", runtime.GOOS, runtime.GOARCH)
+	asset := fmt.Sprintf("forest-%s-%s", runtime.GOOS, runtime.GOARCH)
 	base := releases + "/download/" + tag
 	sums, err := fetch(ctx, hc, base+"/SHA256SUMS")
 	if err != nil {
@@ -119,7 +124,7 @@ func cmdUpdate(ctx context.Context, a *App, args []string) error {
 	}
 
 	// Write next to the binary and rename over it: atomic, and the running process keeps its old inode.
-	tmp, err := os.CreateTemp(filepath.Dir(exe), ".falak-update-*")
+	tmp, err := os.CreateTemp(filepath.Dir(exe), ".forest-update-*")
 	if err != nil {
 		return fmt.Errorf("cannot write %s (re-run with sudo, or reinstall with install-cli.sh): %w", filepath.Dir(exe), err)
 	}
@@ -137,7 +142,7 @@ func cmdUpdate(ctx context.Context, a *App, args []string) error {
 	if err := os.Rename(tmp.Name(), exe); err != nil {
 		return fmt.Errorf("replace %s (re-run with sudo): %w", exe, err)
 	}
-	fmt.Fprintf(a.Stdout, "falak %s → %s (%s, checksum verified)\n", a.Version, tag, exe)
+	fmt.Fprintf(a.Stdout, "forest %s → %s (%s, checksum verified)\n", a.Version, tag, exe)
 	return nil
 }
 

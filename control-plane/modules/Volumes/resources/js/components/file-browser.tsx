@@ -1,4 +1,4 @@
-import { Button, Callout, DataTable, IconButton, Input, RelativeTime, Section, Select, toast } from '@/components/falak';
+import { Button, Callout, DataTable, IconButton, Input, RelativeTime, Section, Select, toast } from '@/components/forest';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { formatBytes } from '@/lib/utils';
 import { ChevronRight, Download, File, Folder, FolderOpen, Link2, Search } from 'lucide-react';

@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Insights\Application\Actions;
+namespace Forest\Insights\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Insights\Application\IssueTracker;
-use Falak\Insights\Contracts\IssueStatus;
-use Falak\Insights\Domain\Models\Issue;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Insights\Application\IssueTracker;
+use Forest\Insights\Contracts\IssueStatus;
+use Forest\Insights\Domain\Models\Issue;
 
 final class ChangeIssueStatus
 {

@@ -1,4 +1,4 @@
-// Package builder implements falak-builder: clone a repository, build it natively (release tarball) or
+// Package builder implements forest-builder: clone a repository, build it natively (release tarball) or
 // as an OCI image (BuildKit), and stream progress as agent-protocol events (event.schema.json).
 package builder
 
@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/redact"
+	"github.com/VersoBit/forest/agent/internal/redact"
 )
 
 var sprintf = fmt.Sprintf
@@ -71,7 +71,7 @@ type Upload struct {
 
 // DockerSpec configures image builds.
 type DockerSpec struct {
-	Image      string            `json:"image"`                // repo[:tag] to push, e.g. registry.falak.local/acme/app:01J...
+	Image      string            `json:"image"`                // repo[:tag] to push, e.g. registry.forest.local/acme/app:01J...
 	Tags       []string          `json:"tags,omitempty"`       // additional tags
 	Dockerfile string            `json:"dockerfile,omitempty"` // path relative to the app root; "" = Dockerfile if present, else generated
 	Context    string            `json:"context,omitempty"`    // relative to the app root; default "."

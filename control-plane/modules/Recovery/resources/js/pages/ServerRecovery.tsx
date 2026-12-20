@@ -1,4 +1,4 @@
-import { AppShell, Button, Callout, ConfirmDestructive, PageHeader, Section, Select, StatusBadge, Tag, toast } from '@/components/falak';
+import { AppShell, Button, Callout, ConfirmDestructive, PageHeader, Section, Select, StatusBadge, Tag, toast } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { errorMessage, requestJson } from '@/lib/http';
 import { Head, Link, router } from '@inertiajs/react';
@@ -232,7 +232,7 @@ function PlanView({ plan }: { plan: RecoveryPlan }) {
 
             <Section
                 title="5. Domains"
-                description="Domains in a Cloudflare zone Falak manages follow on their own; the others need their DNS record changed to the replacement's address."
+                description="Domains in a Cloudflare zone Forest manages follow on their own; the others need their DNS record changed to the replacement's address."
             >
                 {plan.domains.length === 0 ? (
                     <p className="text-fg-muted text-sm">No domains.</p>

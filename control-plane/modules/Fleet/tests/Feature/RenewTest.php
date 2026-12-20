@@ -1,13 +1,13 @@
 <?php
 
-use Falak\Fleet\Infrastructure\Pki\CertificateAuthorityService;
+use Forest\Fleet\Infrastructure\Pki\CertificateAuthorityService;
 use Illuminate\Support\Str;
 use phpseclib3\File\X509;
 
 require_once __DIR__.'/../Support/helpers.php';
 
 beforeEach(function () {
-    config(['fleet.ca_path' => sys_get_temp_dir().'/falak-ca-test']);
+    config(['fleet.ca_path' => sys_get_temp_dir().'/forest-ca-test']);
     [, $organization] = memberOf();
     $this->enrolled = fleet_enroll($organization->id, (string) Str::ulid());
 });

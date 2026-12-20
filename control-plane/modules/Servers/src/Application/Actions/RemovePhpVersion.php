@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Servers\Application\Actions;
+namespace Forest\Servers\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Servers\Domain\Enums\PhpVersionStatus;
-use Falak\Servers\Domain\Models\PhpVersion;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Servers\Domain\Enums\PhpVersionStatus;
+use Forest\Servers\Domain\Models\PhpVersion;
 use Illuminate\Validation\ValidationException;
 
 /**

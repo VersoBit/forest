@@ -1,27 +1,27 @@
 <?php
 
-namespace Falak\Previews;
+namespace Forest\Previews;
 
-use Falak\Config\Contracts\Reconcilable;
-use Falak\Databases\Events\DatabaseCreated;
-use Falak\Databases\Events\RestoreFinished;
-use Falak\Deployments\Events\DeploymentFailed;
-use Falak\Deployments\Events\DeploymentSucceeded;
-use Falak\Fleet\Events\CommandFailed;
-use Falak\Fleet\Events\CommandFinished;
-use Falak\Identity\Contracts\PermissionRegistry;
-use Falak\Identity\Contracts\Role;
-use Falak\Kernel\Support\ModuleServiceProvider;
-use Falak\Previews\Application\Jobs\CleanupIdlePreviews;
-use Falak\Previews\Application\Listeners\HandlePreviewEvents;
-use Falak\Previews\Domain\Models\Preview;
-use Falak\Previews\Domain\Models\PreviewSettings;
-use Falak\Previews\Domain\Policies\PreviewPolicy;
-use Falak\Previews\Infrastructure\Config\PreviewsReconciler;
-use Falak\SourceControl\Events\PullRequestClosed;
-use Falak\SourceControl\Events\PullRequestCommented;
-use Falak\SourceControl\Events\PullRequestOpened;
-use Falak\SourceControl\Events\PullRequestUpdated;
+use Forest\Config\Contracts\Reconcilable;
+use Forest\Databases\Events\DatabaseCreated;
+use Forest\Databases\Events\RestoreFinished;
+use Forest\Deployments\Events\DeploymentFailed;
+use Forest\Deployments\Events\DeploymentSucceeded;
+use Forest\Fleet\Events\CommandFailed;
+use Forest\Fleet\Events\CommandFinished;
+use Forest\Identity\Contracts\PermissionRegistry;
+use Forest\Identity\Contracts\Role;
+use Forest\Kernel\Support\ModuleServiceProvider;
+use Forest\Previews\Application\Jobs\CleanupIdlePreviews;
+use Forest\Previews\Application\Listeners\HandlePreviewEvents;
+use Forest\Previews\Domain\Models\Preview;
+use Forest\Previews\Domain\Models\PreviewSettings;
+use Forest\Previews\Domain\Policies\PreviewPolicy;
+use Forest\Previews\Infrastructure\Config\PreviewsReconciler;
+use Forest\SourceControl\Events\PullRequestClosed;
+use Forest\SourceControl\Events\PullRequestCommented;
+use Forest\SourceControl\Events\PullRequestOpened;
+use Forest\SourceControl\Events\PullRequestUpdated;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -42,7 +42,7 @@ class PreviewsServiceProvider extends ModuleServiceProvider
         $registry->register(PreviewPolicy::VIEW, [Role::Admin, Role::Developer, Role::Viewer], 'View pull request previews, their URLs and access credentials', 'previews');
         $registry->register(PreviewPolicy::MANAGE, [Role::Admin, Role::Developer], 'Configure previews, approve previews of forks, redeploy and delete previews', 'previews');
 
-        // falak.yaml's `previews` (Config, docs/plans/CONFIG_AS_CODE.md).
+        // forest.yaml's `previews` (Config, docs/plans/CONFIG_AS_CODE.md).
         $this->app->tag([PreviewsReconciler::class], Reconcilable::TAG);
 
         Event::listen(PullRequestOpened::class, [HandlePreviewEvents::class, 'opened']);

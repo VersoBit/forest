@@ -12,21 +12,21 @@ import (
 
 func TestSandboxTarget(t *testing.T) {
 	got := runscExecArgs("01j9z8y7x6w5v4t3s2r1q0p9na", "/tmp/x.pid", map[string]string{"B": "2", "A": "1 x", "TERM": "dumb"})
-	want := []string{"--root=/run/falak-sbx", "exec", "--internal-pid-file=/tmp/x.pid", "--env=TERM=xterm-256color", "--env=A=1 x", "--env=B=2",
-		"falak-sbx-01j9z8y7x6w5v4t3s2r1q0p9na", "/bin/sh", "-lc", "command -v bash >/dev/null 2>&1 && exec bash -l; exec sh -l"}
+	want := []string{"--root=/run/forest-sbx", "exec", "--internal-pid-file=/tmp/x.pid", "--env=TERM=xterm-256color", "--env=A=1 x", "--env=B=2",
+		"forest-sbx-01j9z8y7x6w5v4t3s2r1q0p9na", "/bin/sh", "-lc", "command -v bash >/dev/null 2>&1 && exec bash -l; exec sh -l"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("got  %q\nwant %q", got, want)
 	}
 	dir := filepath.Join(t.TempDir(), "terminals")
 	m := New(Options{Runsc: "/usr/bin/runsc", SandboxPIDDir: dir})
 	cmd, err := m.sandboxCmd(OpenPayload{SessionID: "sess-1234", Sandbox: &SandboxTarget{ID: "01j9z8y7x6w5v4t3s2r1q0p9na"}})
-	if err != nil || cmd.Path != "/usr/bin/runsc" || cmd.Args[1] != "--root=/run/falak-sbx" || cmd.Args[3] != "--internal-pid-file="+filepath.Join(dir, "sbx-sess-1234.pid") {
+	if err != nil || cmd.Path != "/usr/bin/runsc" || cmd.Args[1] != "--root=/run/forest-sbx" || cmd.Args[3] != "--internal-pid-file="+filepath.Join(dir, "sbx-sess-1234.pid") {
 		t.Fatal(cmd, err)
 	}
 	if fi, err := os.Stat(dir); err != nil || fi.Mode().Perm() != 0o700 {
 		t.Fatal("pid dir", fi, err)
 	}
-	if New(Options{}).sandboxPIDFile("s") != "/run/falak/terminals/sbx-s.pid" {
+	if New(Options{}).sandboxPIDFile("s") != "/run/forest/terminals/sbx-s.pid" {
 		t.Fatal(New(Options{}).sandboxPIDFile("s"))
 	}
 	if err := (OpenPayload{Sandbox: &SandboxTarget{ID: "01j9z8y7x6w5v4t3s2r1q0p9na"}}).validate(); err != nil {

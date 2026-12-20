@@ -17,15 +17,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/httpstats"
-	"github.com/OthmanHaba/falak/agent/internal/insights"
-	"github.com/OthmanHaba/falak/agent/internal/logs"
-	"github.com/OthmanHaba/falak/agent/internal/metrics"
-	"github.com/OthmanHaba/falak/agent/internal/obs"
-	"github.com/OthmanHaba/falak/agent/internal/otlp"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/httpstats"
+	"github.com/VersoBit/forest/agent/internal/insights"
+	"github.com/VersoBit/forest/agent/internal/logs"
+	"github.com/VersoBit/forest/agent/internal/metrics"
+	"github.com/VersoBit/forest/agent/internal/obs"
+	"github.com/VersoBit/forest/agent/internal/otlp"
 )
 
 // Payload mirrors contracts/agent-protocol/commands/telemetry.configure.schema.json.
@@ -141,7 +141,7 @@ func New(opts Options) (*Service, error) {
 	s.sampler = metrics.NewSampler(opts.FS)
 	s.collector = metrics.NewCollector(s.sampler, relay)
 	s.tailer = logs.NewTailer(opts.FS, opts.StateDir, relay, opts.Logger)
-	// The edge's access records also become per-site HTTP metrics (falak.net.http.*, docs/plans/network/http.md).
+	// The edge's access records also become per-site HTTP metrics (forest.net.http.*, docs/plans/network/http.md).
 	s.http = httpstats.New(relay)
 	s.tailer.SetAccessObserver(s.http)
 	// The socket may appear later (Docker installed by provisioning after the agent started): the log follower and

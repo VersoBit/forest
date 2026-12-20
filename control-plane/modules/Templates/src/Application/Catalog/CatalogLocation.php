@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Templates\Application\Catalog;
+namespace Forest\Templates\Application\Catalog;
 
 /**
- * Which catalog copy the panel serves: the one `templates:sync` downloaded from FALAK_TEMPLATES_URL, or the one baked
+ * Which catalog copy the panel serves: the one `templates:sync` downloaded from FOREST_TEMPLATES_URL, or the one baked
  * into the image — whichever is newer, so an upgraded image is never held back by an old sync. A synced copy from
  * another URL (a fork that was switched off) is never used. Read on every call (one small file): long-lived
  * FrankenPHP workers pick up a sync without a restart.

@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Servers\Domain\Models;
+namespace Forest\Servers\Domain\Models;
 
-use Falak\Kernel\Security\Casts\Sealed;
-use Falak\Servers\Contracts\Data\ServerData;
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Servers\Database\Factories\ServerFactory;
-use Falak\Servers\Domain\Enums\PhpVersionStatus;
-use Falak\Servers\Domain\Stack\Stack;
+use Forest\Kernel\Security\Casts\Sealed;
+use Forest\Servers\Contracts\Data\ServerData;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Servers\Database\Factories\ServerFactory;
+use Forest\Servers\Domain\Enums\PhpVersionStatus;
+use Forest\Servers\Domain\Stack\Stack;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -205,7 +205,7 @@ class Server extends Model
             nodeVersion: $this->stack->node,
             // Every server runs Docker (provisioning installs it).
             docker: true,
-            unixUser: (string) config('servers.unix_user', 'falak'),
+            unixUser: (string) config('servers.unix_user', 'forest'),
             providerCredentialId: $this->provider_credential_id,
             region: $this->region,
             sandboxesEnabled: (bool) ($this->sandboxes_enabled ?? true),

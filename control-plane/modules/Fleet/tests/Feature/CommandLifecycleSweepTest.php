@@ -1,18 +1,18 @@
 <?php
 
-use Falak\Fleet\Application\Jobs\SweepFleet;
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\CommandStatus;
-use Falak\Fleet\Contracts\Enrollment;
-use Falak\Fleet\Events\CommandFailed;
-use Falak\Fleet\Events\CommandFinished;
+use Forest\Fleet\Application\Jobs\SweepFleet;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\CommandStatus;
+use Forest\Fleet\Contracts\Enrollment;
+use Forest\Fleet\Events\CommandFailed;
+use Forest\Fleet\Events\CommandFinished;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 
 require_once __DIR__.'/../Support/helpers.php';
 
 beforeEach(function () {
-    config(['fleet.ca_path' => sys_get_temp_dir().'/falak-ca-test']);
+    config(['fleet.ca_path' => sys_get_temp_dir().'/forest-ca-test']);
     [, $organization] = memberOf();
     $this->serverId = (string) Str::ulid();
     $this->enrolled = fleet_enroll($organization->id, $this->serverId);

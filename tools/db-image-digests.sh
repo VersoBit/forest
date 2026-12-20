@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pins the database images the control plane ships: for every engine/version of images/db/versions.json, the digest of
-# the multi-arch index ghcr.io/<owner>/falak-<engine>:<version><suffix> (published and signed by the db-images
+# the multi-arch index ghcr.io/versobit/forest-<engine>:<version><suffix> (published and signed by the db-images
 # workflow), written sorted to control-plane/modules/Databases/config/db-image-digests.json. The agent runs nothing
 # else (docs/DB_IMAGES.md, "Trust").
 #
@@ -18,7 +18,7 @@ cd "$(git rev-parse --show-toplevel)"
 suffix=$1
 shift
 wait=0
-owner=falak-sh
+owner=versobit
 out=control-plane/modules/Databases/config/db-image-digests.json
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -42,7 +42,7 @@ deadline=$((SECONDS + wait))
 doc='{}'
 missing=()
 while IFS=$'\t' read -r engine version; do
-	ref="ghcr.io/$owner/falak-$engine:$version$suffix"
+	ref="ghcr.io/$owner/forest-$engine:$version$suffix"
 	while :; do
 		digest=$(resolve "$ref")
 		if [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then

@@ -93,7 +93,7 @@ func TestValidateAcceptsContainer(t *testing.T) {
 	if err := s.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	s = Spec{Tool: ToolDNS, Target: "1.1.1.1", RecordType: "PTR", Container: &Container{Name: "falak-db-01abc"}}
+	s = Spec{Tool: ToolDNS, Target: "1.1.1.1", RecordType: "PTR", Container: &Container{Name: "forest-db-01abc"}}
 	if err := s.Validate(); err != nil {
 		t.Fatal(err)
 	}

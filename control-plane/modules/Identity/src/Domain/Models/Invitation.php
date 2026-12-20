@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Identity\Domain\Models;
+namespace Forest\Identity\Domain\Models;
 
-use Falak\Identity\Contracts\Role;
+use Forest\Identity\Contracts\Role;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;

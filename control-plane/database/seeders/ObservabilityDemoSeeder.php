@@ -3,29 +3,29 @@
 namespace Database\Seeders;
 
 use Carbon\CarbonImmutable;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Alerting\Domain\Enums\AlertOutcome;
-use Falak\Alerting\Domain\Enums\ChannelType;
-use Falak\Alerting\Domain\Enums\DeliveryStatus;
-use Falak\Alerting\Domain\Models\Alert;
-use Falak\Alerting\Domain\Models\Channel;
-use Falak\Alerting\Domain\Models\Notification;
-use Falak\Insights\Application\Actions\AssignIssue;
-use Falak\Insights\Application\Actions\ChangeIssueStatus;
-use Falak\Insights\Application\Actions\CommentOnIssue;
-use Falak\Insights\Application\Actions\EvaluateThresholds;
-use Falak\Insights\Application\Actions\IngestInsights;
-use Falak\Insights\Application\Actions\SaveThreshold;
-use Falak\Insights\Application\Actions\SetIssuePriority;
-use Falak\Insights\Application\HeartbeatTracker;
-use Falak\Insights\Contracts\IssuePriority;
-use Falak\Insights\Contracts\IssueStatus;
-use Falak\Insights\Domain\Models\HeartbeatMonitor;
-use Falak\Insights\Domain\Models\Issue;
-use Falak\Processes\Domain\Models\Schedule;
-use Falak\Processes\Infrastructure\ProgramNames;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Alerting\Domain\Enums\AlertOutcome;
+use Forest\Alerting\Domain\Enums\ChannelType;
+use Forest\Alerting\Domain\Enums\DeliveryStatus;
+use Forest\Alerting\Domain\Models\Alert;
+use Forest\Alerting\Domain\Models\Channel;
+use Forest\Alerting\Domain\Models\Notification;
+use Forest\Insights\Application\Actions\AssignIssue;
+use Forest\Insights\Application\Actions\ChangeIssueStatus;
+use Forest\Insights\Application\Actions\CommentOnIssue;
+use Forest\Insights\Application\Actions\EvaluateThresholds;
+use Forest\Insights\Application\Actions\IngestInsights;
+use Forest\Insights\Application\Actions\SaveThreshold;
+use Forest\Insights\Application\Actions\SetIssuePriority;
+use Forest\Insights\Application\HeartbeatTracker;
+use Forest\Insights\Contracts\IssuePriority;
+use Forest\Insights\Contracts\IssueStatus;
+use Forest\Insights\Domain\Models\HeartbeatMonitor;
+use Forest\Insights\Domain\Models\Issue;
+use Forest\Processes\Domain\Models\Schedule;
+use Forest\Processes\Infrastructure\ProgramNames;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Database\Seeder;
 
 /**
@@ -168,7 +168,7 @@ class ObservabilityDemoSeeder extends Seeder
      */
     private function exceptions(string $storefront, string $marketing, CarbonImmutable $now): array
     {
-        $release = '/srv/falak/sites/storefront/releases/01J8REL0000000000000000000';
+        $release = '/srv/forest/sites/storefront/releases/01J8REL0000000000000000000';
         $vendor = [
             "{$release}/vendor/laravel/framework/src/Illuminate/Routing/Controller.php(54): Illuminate\\Routing\\Controller->callAction()",
             "{$release}/vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php(43): Illuminate\\Routing\\ControllerDispatcher->dispatch()",

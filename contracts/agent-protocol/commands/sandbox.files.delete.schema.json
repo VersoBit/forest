@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/sandbox.files.delete.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/sandbox.files.delete.schema.json",
   "title": "sandbox.files.delete — delete a file (or, with recursive, a directory) inside a sandbox. Errors: not_found. Feature sandbox.v1",
   "type": "object",
   "additionalProperties": false,
@@ -12,7 +12,7 @@
     "id": {
       "type": "string",
       "pattern": "^[0-9a-z]{26}$",
-      "description": "the sandbox's id (lower-case ULID); runsc container falak-sbx-<id>"
+      "description": "the sandbox's id (lower-case ULID); runsc container forest-sbx-<id>"
     },
     "path": {
       "type": "string",

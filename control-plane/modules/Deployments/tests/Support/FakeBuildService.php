@@ -1,19 +1,19 @@
 <?php
 
-namespace Falak\Deployments\Tests\Support;
+namespace Forest\Deployments\Tests\Support;
 
 use DateTimeImmutable;
-use Falak\Builds\Contracts\BuildService;
-use Falak\Builds\Contracts\BuildStatus;
-use Falak\Builds\Contracts\Data\ArtifactData;
-use Falak\Builds\Contracts\Data\BuildData;
-use Falak\Builds\Contracts\Data\BuildRequest;
-use Falak\Builds\Contracts\Data\ComposeBuildData;
-use Falak\Builds\Contracts\Data\ImageData;
-use Falak\Builds\Events\BuildCancelled;
-use Falak\Builds\Events\BuildFailed;
-use Falak\Builds\Events\BuildSucceeded;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Builds\Contracts\BuildService;
+use Forest\Builds\Contracts\BuildStatus;
+use Forest\Builds\Contracts\Data\ArtifactData;
+use Forest\Builds\Contracts\Data\BuildData;
+use Forest\Builds\Contracts\Data\BuildRequest;
+use Forest\Builds\Contracts\Data\ComposeBuildData;
+use Forest\Builds\Contracts\Data\ImageData;
+use Forest\Builds\Events\BuildCancelled;
+use Forest\Builds\Events\BuildFailed;
+use Forest\Builds\Events\BuildSucceeded;
+use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Support\Str;
 
 /**
@@ -37,7 +37,7 @@ final class FakeBuildService implements BuildService
     public ?array $composeAssets = null;
 
     /** @var array<string, string> */
-    public array $composeImages = ['app' => 'registry.falak.local/falak/shop/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'];
+    public array $composeImages = ['app' => 'registry.forest.local/forest/shop/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'];
 
     public string $sha256 = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
@@ -81,28 +81,28 @@ final class FakeBuildService implements BuildService
     public function artifactFor(string $buildId, int $ttlSeconds = 3600): ?ArtifactData
     {
         return ($this->builds[$buildId]['status'] ?? null) === BuildStatus::Succeeded
-            ? new ArtifactData("https://falak.test/api/internal/artifacts/{$buildId}.tar.gz?signature=x", $this->sha256, 1234)
+            ? new ArtifactData("https://forest.test/api/internal/artifacts/{$buildId}.tar.gz?signature=x", $this->sha256, 1234)
             : null;
     }
 
     public function imageFor(string $buildId): ?ImageData
     {
         return ($this->builds[$buildId]['status'] ?? null) === BuildStatus::Succeeded
-            ? new ImageData("registry.falak.local/falak/app@sha256:{$this->sha256}", ['server' => 'registry.falak.local', 'username' => 'falak-scoped', 'password' => 'scoped-pull'])
+            ? new ImageData("registry.forest.local/forest/app@sha256:{$this->sha256}", ['server' => 'registry.forest.local', 'username' => 'forest-scoped', 'password' => 'scoped-pull'])
             : null;
     }
 
     public function composeFor(string $buildId): ?ComposeBuildData
     {
         return ($this->builds[$buildId]['status'] ?? null) === BuildStatus::Succeeded
-            ? new ComposeBuildData('compose.yaml', $this->composeContent, $this->composeImages, ['server' => 'registry.falak.local', 'username' => 'falak-scoped', 'password' => 'scoped-pull'], $this->composeAssets)
+            ? new ComposeBuildData('compose.yaml', $this->composeContent, $this->composeImages, ['server' => 'registry.forest.local', 'username' => 'forest-scoped', 'password' => 'scoped-pull'], $this->composeAssets)
             : null;
     }
 
     public function registryAuth(string $organizationId, string $images): ?array
     {
-        return str_contains($images, 'registry.falak.local/')
-            ? ['server' => 'registry.falak.local', 'username' => 'falak-scoped', 'password' => "scoped-pull:{$organizationId}"]
+        return str_contains($images, 'registry.forest.local/')
+            ? ['server' => 'registry.forest.local', 'username' => 'forest-scoped', 'password' => "scoped-pull:{$organizationId}"]
             : null;
     }
 
@@ -152,6 +152,6 @@ final class FakeBuildService implements BuildService
 
         return new BuildData($id, $b['org'], $b['request']->siteId, 'native', $b['status'], $b['request']->branch, $b['commit'], $b['request']->deploymentId,
             false, $b['error'], 'local', new DateTimeImmutable, null, null,
-            $b['status'] === BuildStatus::Succeeded ? "registry.falak.local/falak/app@sha256:{$this->sha256}" : null);
+            $b['status'] === BuildStatus::Succeeded ? "registry.forest.local/forest/app@sha256:{$this->sha256}" : null);
     }
 }

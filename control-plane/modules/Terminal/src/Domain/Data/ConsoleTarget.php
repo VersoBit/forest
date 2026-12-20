@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Terminal\Domain\Data;
+namespace Forest\Terminal\Domain\Data;
 
-use Falak\Terminal\Domain\Models\TerminalSession;
+use Forest\Terminal\Domain\Models\TerminalSession;
 
 /**
  * Where a terminal session runs (docs/plans/CONSOLE.md "Opening a console"): a host shell as a unix user, or a

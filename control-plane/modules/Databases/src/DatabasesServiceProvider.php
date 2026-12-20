@@ -1,67 +1,67 @@
 <?php
 
-namespace Falak\Databases;
+namespace Forest\Databases;
 
-use Falak\Alerting\Contracts\AlertTypes;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Config\Contracts\Reconcilable;
-use Falak\Databases\Application\Actions\RecordObservation;
-use Falak\Databases\Application\Jobs\CheckBackupHealth;
-use Falak\Databases\Application\Jobs\MaintainInstances;
-use Falak\Databases\Application\Jobs\MaintainPitr;
-use Falak\Databases\Application\Jobs\PruneObservations;
-use Falak\Databases\Application\Jobs\RunDueBackups;
-use Falak\Databases\Application\Jobs\RunDueDrills;
-use Falak\Databases\Application\Listeners\ConvergeInstanceNetwork;
-use Falak\Databases\Application\Listeners\DeleteOrganizationData;
-use Falak\Databases\Application\Listeners\ForgetDeletedServer;
-use Falak\Databases\Application\Listeners\HandleCommandOutcome;
-use Falak\Databases\Application\Listeners\RecordInstanceHealth;
-use Falak\Databases\Contracts\BackupPosture;
-use Falak\Databases\Contracts\BackupStorage;
-use Falak\Databases\Contracts\DatabaseConnections;
-use Falak\Databases\Contracts\DatabaseDirectory;
-use Falak\Databases\Contracts\DatabaseProvisioner;
-use Falak\Databases\Contracts\DatabaseRecovery;
-use Falak\Databases\Domain\Models\Backup;
-use Falak\Databases\Domain\Models\BackupSchedule;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Domain\Models\DatabaseUser;
-use Falak\Databases\Domain\Models\Drill;
-use Falak\Databases\Domain\Models\PitrSegment;
-use Falak\Databases\Domain\Models\Restore;
-use Falak\Databases\Domain\Models\StorageProvider;
-use Falak\Databases\Domain\Policies\DatabasesPolicy;
-use Falak\Databases\Events\BackupFailed;
-use Falak\Databases\Events\BackupSucceeded;
-use Falak\Databases\Events\DrillFinished;
-use Falak\Databases\Events\PitrAlert;
-use Falak\Databases\Events\RestoreFinished;
-use Falak\Databases\Infrastructure\ActionDatabaseProvisioner;
-use Falak\Databases\Infrastructure\AgentRequests\DatabaseObserved;
-use Falak\Databases\Infrastructure\AgentRequests\PitrGapReported;
-use Falak\Databases\Infrastructure\AgentRequests\PitrShipped;
-use Falak\Databases\Infrastructure\AgentRequests\PitrUploadUrls;
-use Falak\Databases\Infrastructure\Config\DatabasesReconciler;
-use Falak\Databases\Infrastructure\EloquentBackupPosture;
-use Falak\Databases\Infrastructure\EloquentDatabaseConnections;
-use Falak\Databases\Infrastructure\EloquentDatabaseDirectory;
-use Falak\Databases\Infrastructure\EloquentDatabaseRecovery;
-use Falak\Databases\Infrastructure\ObjectStorageBackupStorage;
-use Falak\Fleet\Contracts\AgentRequests;
-use Falak\Fleet\Events\AgentDatabasesReported;
-use Falak\Fleet\Events\CommandFailed;
-use Falak\Fleet\Events\CommandFinished;
-use Falak\Identity\Contracts\PermissionRegistry;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Events\OrganizationDeleted;
-use Falak\Kernel\Support\ModuleServiceProvider;
-use Falak\Network\Events\PrivateNetworkChanged;
-use Falak\Projects\Events\ServiceLinked;
-use Falak\Projects\Events\ServiceUnlinked;
-use Falak\Servers\Events\ServerDeleted;
-use Falak\Sites\Events\SiteTargetsChanged;
+use Forest\Alerting\Contracts\AlertTypes;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Config\Contracts\Reconcilable;
+use Forest\Databases\Application\Actions\RecordObservation;
+use Forest\Databases\Application\Jobs\CheckBackupHealth;
+use Forest\Databases\Application\Jobs\MaintainInstances;
+use Forest\Databases\Application\Jobs\MaintainPitr;
+use Forest\Databases\Application\Jobs\PruneObservations;
+use Forest\Databases\Application\Jobs\RunDueBackups;
+use Forest\Databases\Application\Jobs\RunDueDrills;
+use Forest\Databases\Application\Listeners\ConvergeInstanceNetwork;
+use Forest\Databases\Application\Listeners\DeleteOrganizationData;
+use Forest\Databases\Application\Listeners\ForgetDeletedServer;
+use Forest\Databases\Application\Listeners\HandleCommandOutcome;
+use Forest\Databases\Application\Listeners\RecordInstanceHealth;
+use Forest\Databases\Contracts\BackupPosture;
+use Forest\Databases\Contracts\BackupStorage;
+use Forest\Databases\Contracts\DatabaseConnections;
+use Forest\Databases\Contracts\DatabaseDirectory;
+use Forest\Databases\Contracts\DatabaseProvisioner;
+use Forest\Databases\Contracts\DatabaseRecovery;
+use Forest\Databases\Domain\Models\Backup;
+use Forest\Databases\Domain\Models\BackupSchedule;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Models\DatabaseUser;
+use Forest\Databases\Domain\Models\Drill;
+use Forest\Databases\Domain\Models\PitrSegment;
+use Forest\Databases\Domain\Models\Restore;
+use Forest\Databases\Domain\Models\StorageProvider;
+use Forest\Databases\Domain\Policies\DatabasesPolicy;
+use Forest\Databases\Events\BackupFailed;
+use Forest\Databases\Events\BackupSucceeded;
+use Forest\Databases\Events\DrillFinished;
+use Forest\Databases\Events\PitrAlert;
+use Forest\Databases\Events\RestoreFinished;
+use Forest\Databases\Infrastructure\ActionDatabaseProvisioner;
+use Forest\Databases\Infrastructure\AgentRequests\DatabaseObserved;
+use Forest\Databases\Infrastructure\AgentRequests\PitrGapReported;
+use Forest\Databases\Infrastructure\AgentRequests\PitrShipped;
+use Forest\Databases\Infrastructure\AgentRequests\PitrUploadUrls;
+use Forest\Databases\Infrastructure\Config\DatabasesReconciler;
+use Forest\Databases\Infrastructure\EloquentBackupPosture;
+use Forest\Databases\Infrastructure\EloquentDatabaseConnections;
+use Forest\Databases\Infrastructure\EloquentDatabaseDirectory;
+use Forest\Databases\Infrastructure\EloquentDatabaseRecovery;
+use Forest\Databases\Infrastructure\ObjectStorageBackupStorage;
+use Forest\Fleet\Contracts\AgentRequests;
+use Forest\Fleet\Events\AgentDatabasesReported;
+use Forest\Fleet\Events\CommandFailed;
+use Forest\Fleet\Events\CommandFinished;
+use Forest\Identity\Contracts\PermissionRegistry;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Events\OrganizationDeleted;
+use Forest\Kernel\Support\ModuleServiceProvider;
+use Forest\Network\Events\PrivateNetworkChanged;
+use Forest\Projects\Events\ServiceLinked;
+use Forest\Projects\Events\ServiceUnlinked;
+use Forest\Servers\Events\ServerDeleted;
+use Forest\Sites\Events\SiteTargetsChanged;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -86,7 +86,7 @@ class DatabasesServiceProvider extends ModuleServiceProvider
     {
         $this->mergeConfigFrom($this->modulePath().'/config/databases.php', 'databases');
 
-        // falak.yaml: database and redis units.
+        // forest.yaml: database and redis units.
         $this->app->tag([DatabasesReconciler::class], Reconcilable::TAG);
     }
 
@@ -119,7 +119,7 @@ class DatabasesServiceProvider extends ModuleServiceProvider
         $types->register(PitrAlert::BASE_FAILED, 'Point-in-time recovery base backup failed', 'Databases', Severity::Critical);
         $types->register(PitrAlert::STOPPED, 'Point-in-time recovery stopped shipping', 'Databases', Severity::Critical);
         $types->register(PitrAlert::RECOVERED, 'Point-in-time recovery is fine again', 'Databases', Severity::Info);
-        // Engine observability (falak-db observe, docs/plans/OBSERVABILITY.md phase 3).
+        // Engine observability (forest-db observe, docs/plans/OBSERVABILITY.md phase 3).
         $types->register(RecordObservation::ALERT_SLOW, 'Slow queries spike on a database', 'Databases', Severity::Warning, 'Review slow queries');
         $types->register(RecordObservation::ALERT_LAG, 'Database replication lags', 'Databases', Severity::Warning, 'Check replication');
         $types->register(RecordObservation::ALERT_DEADLOCKS, 'Deadlocks on a database', 'Databases', Severity::Warning, 'Review database issues');
@@ -130,7 +130,7 @@ class DatabasesServiceProvider extends ModuleServiceProvider
         $requests->register('pitr.upload_urls', PitrUploadUrls::class);
         $requests->register('pitr.shipped', PitrShipped::class);
         $requests->register('pitr.gap', PitrGapReported::class);
-        // What falak-db observe found, once a minute per server.
+        // What forest-db observe found, once a minute per server.
         $requests->register('db.observed', DatabaseObserved::class);
 
         Event::listen(CommandFinished::class, [HandleCommandOutcome::class, 'handleFinished']);

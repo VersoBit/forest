@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('deployments_releases', function (Blueprint $table) {
-            // The unit's slice of the resolved falak.yaml it was released with (Config re-applies it on a rollback).
+            // The unit's slice of the resolved forest.yaml it was released with (Config re-applies it on a rollback).
             $table->json('config')->nullable();
         });
     }

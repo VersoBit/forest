@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Uptime\Http\Controllers;
+namespace Forest\Uptime\Http\Controllers;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Uptime\Application\StatusPageView;
-use Falak\Uptime\Domain\Models\Monitor;
-use Falak\Uptime\Domain\Models\StatusPage;
-use Falak\Uptime\Domain\Policies\UptimePolicy;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Uptime\Application\StatusPageView;
+use Forest\Uptime\Domain\Models\Monitor;
+use Forest\Uptime\Domain\Models\StatusPage;
+use Forest\Uptime\Domain\Policies\UptimePolicy;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Secrets\Application\Actions;
+namespace Forest\Secrets\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Secrets\Domain\Models\Secret;
-use Falak\Secrets\Domain\Models\SecretVersion;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Secrets\Domain\Models\Secret;
+use Forest\Secrets\Domain\Models\SecretVersion;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 

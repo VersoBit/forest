@@ -19,9 +19,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/metrics"
-	"github.com/OthmanHaba/falak/agent/internal/netcfg"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/metrics"
+	"github.com/VersoBit/forest/agent/internal/netcfg"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
@@ -202,7 +202,7 @@ func fixture(t *testing.T) (string, *Collector, *emitter, *requester) {
 		Containers: []metrics.NetContainer{
 			{ID: ctID, Name: "shop-web", Site: "shop", Service: "web", Pid: 200, IPs: []string{"172.18.0.2"}},
 			{ID: strings.Repeat("b", 64), Name: "shop-sidecar", Site: "shop", Service: "sidecar", Pid: 201, IPs: []string{"172.18.0.4"}},
-			{ID: strings.Repeat("c", 64), Name: "falak-db-01k", DBInstance: "01k", Pid: 300, IPs: []string{"172.18.0.3"}},
+			{ID: strings.Repeat("c", 64), Name: "forest-db-01k", DBInstance: "01k", Pid: 300, IPs: []string{"172.18.0.3"}},
 		},
 		Native: map[int]string{50: "blog"},
 	}
@@ -328,22 +328,22 @@ func TestCollectAttributesSocketsPeersAndReports(t *testing.T) {
 
 	// Metrics: bounded labels, no address.
 	h := resourceOf(rms, hostService)
-	if v, _ := value(h, "falak.net.connections", "falak.net.state", "established", "falak.net.direction", dirIn); v != 2 {
+	if v, _ := value(h, "forest.net.connections", "forest.net.state", "established", "forest.net.direction", dirIn); v != 2 {
 		t.Fatalf("host established inbound %v", v)
 	}
-	if v, _ := value(h, "falak.net.conntrack.entries"); v != 870 {
+	if v, _ := value(h, "forest.net.conntrack.entries"); v != 870 {
 		t.Fatal("conntrack entries")
 	}
-	if v, _ := value(h, "falak.net.listeners", "network.transport", "tcp", "falak.net.exposure", "public"); v != 3 {
+	if v, _ := value(h, "forest.net.listeners", "network.transport", "tcp", "forest.net.exposure", "public"); v != 3 {
 		t.Fatalf("public listeners %v", v)
 	}
-	if v, _ := value(h, "falak.net.peer.connections", "falak.net.peer", "external", "falak.net.direction", dirIn); v != 2 {
+	if v, _ := value(h, "forest.net.peer.connections", "forest.net.peer", "external", "forest.net.direction", dirIn); v != 2 {
 		t.Fatal("an unnamed client is the external bucket")
 	}
-	if v, _ := value(h, "falak.net.wireguard.handshake.age", "falak.net.wireguard.peer", "server:01peer"); v != 90 {
+	if v, _ := value(h, "forest.net.wireguard.handshake.age", "forest.net.wireguard.peer", "server:01peer"); v != 90 {
 		t.Fatal("handshake age")
 	}
-	if v, ok := value(h, "falak.net.probe.up", "falak.net.probe.target", "server:01peer"); !ok || v != 1 {
+	if v, ok := value(h, "forest.net.probe.up", "forest.net.probe.target", "server:01peer"); !ok || v != 1 {
 		t.Fatal("a refused probe is up")
 	}
 	for _, rm := range rms {
@@ -358,7 +358,7 @@ func TestCollectAttributesSocketsPeersAndReports(t *testing.T) {
 		}
 	}
 	b := resourceOf(rms, "blog")
-	if v, _ := value(b, "falak.net.peer.connections", "falak.net.peer", "db:01peer", "falak.workload.kind", "processes"); v != 1 {
+	if v, _ := value(b, "forest.net.peer.connections", "forest.net.peer", "db:01peer", "forest.workload.kind", "processes"); v != 1 {
 		t.Fatal("blog peer")
 	}
 
@@ -378,11 +378,11 @@ func TestCollectAttributesSocketsPeersAndReports(t *testing.T) {
 			t.Fatalf("blog bytes %+v", w.Peers[0])
 		}
 	}
-	if v, _ := value(resourceOf(rms, "blog"), "falak.net.peer.io", "falak.net.peer", "db:01peer", "network.io.direction", "receive"); v != 3000 {
+	if v, _ := value(resourceOf(rms, "blog"), "forest.net.peer.io", "forest.net.peer", "db:01peer", "network.io.direction", "receive"); v != 3000 {
 		t.Fatalf("peer io %v", v)
 	}
 	// The edge's clients were open for a minute: long-lived.
-	if v, _ := value(resourceOf(rms, hostService), "falak.net.connections.long_lived"); v != 2 {
+	if v, _ := value(resourceOf(rms, hostService), "forest.net.connections.long_lived"); v != 2 {
 		t.Fatalf("long-lived %v", v)
 	}
 }
@@ -520,10 +520,10 @@ func TestPeersFoldIntoOther(t *testing.T) {
 	if len(w.Peers) != maxPeers || w.Other[dirOut].Peers != 10 || w.Peers[0].Connections != 3 {
 		t.Fatalf("peers %d other %+v first %+v", len(w.Peers), w.Other, w.Peers[0])
 	}
-	if v, _ := value(resourceOf(rms, hostService), "falak.net.peer.connections", "falak.net.peer", "other"); v == 0 {
+	if v, _ := value(resourceOf(rms, hostService), "forest.net.peer.connections", "forest.net.peer", "other"); v == 0 {
 		t.Fatal("other series")
 	}
-	if v, _ := value(resourceOf(rms, hostService), "falak.net.peer.connections", "falak.net.peer", "external:443"); v == 0 {
+	if v, _ := value(resourceOf(rms, hostService), "forest.net.peer.connections", "forest.net.peer", "external:443"); v == 0 {
 		t.Fatal("bucket series")
 	}
 }
@@ -650,7 +650,7 @@ func TestFlowDeltasOverTruncatedDumps(t *testing.T) {
 
 func TestConfigureValidatesAndPersists(t *testing.T) {
 	root := t.TempDir()
-	c := New(Options{FS: hostfs.FS{Root: root}, EtcDir: "/etc/falak", Out: &emitter{}})
+	c := New(Options{FS: hostfs.FS{Root: root}, EtcDir: "/etc/forest", Out: &emitter{}})
 	good := Config{Probes: []ProbeTarget{{Name: "server:01k", Kind: "server", Host: "10.90.0.2", Port: 1}},
 		Names: []PeerName{{Address: "10.90.0.2", Name: "server:01a"}}, WireGuard: []WGName{}}
 	res, err := c.configure(context.Background(), good, nil)
@@ -660,12 +660,12 @@ func TestConfigureValidatesAndPersists(t *testing.T) {
 	if res, _ := c.configure(context.Background(), good, nil); res.(Result).Changed {
 		t.Fatal("unchanged")
 	}
-	fi, err := os.Stat(filepath.Join(root, "etc/falak/net.json"))
+	fi, err := os.Stat(filepath.Join(root, "etc/forest/net.json"))
 	if err != nil || fi.Mode().Perm() != 0o600 {
 		t.Fatalf("%v %v", fi, err)
 	}
 	// A restarted agent loads it.
-	c2 := New(Options{FS: hostfs.FS{Root: root}, EtcDir: "/etc/falak", Out: &emitter{}})
+	c2 := New(Options{FS: hostfs.FS{Root: root}, EtcDir: "/etc/forest", Out: &emitter{}})
 	if len(c2.cfg.Probes) != 1 || c2.cfg.Probes[0].Port != 1 {
 		t.Fatalf("%+v", c2.cfg)
 	}

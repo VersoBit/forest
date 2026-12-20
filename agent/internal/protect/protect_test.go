@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 var st = commands.NewTestStream("c", &commands.Collector{})
@@ -31,7 +31,7 @@ type fakeNft struct {
 	elems       map[string]int64
 	packets     map[string]uint64
 	refuse      map[string]bool // elements whose add fails
-	fwRules     string          // `nft -j list table inet falak` output
+	fwRules     string          // `nft -j list table inet forest` output
 	createCalls int
 }
 
@@ -41,7 +41,7 @@ func newFakeNft() *fakeNft {
 
 func (n *fakeNft) runner(root string) *runnertest.Fake {
 	f := &runnertest.Fake{}
-	f.OnFunc("nft -j list table inet falak_protect", func(runnertest.Call) (runner.Result, error) {
+	f.OnFunc("nft -j list table inet forest_protect", func(runnertest.Call) (runner.Result, error) {
 		n.mu.Lock()
 		defer n.mu.Unlock()
 		if !n.table {
@@ -49,7 +49,7 @@ func (n *fakeNft) runner(root string) *runnertest.Fake {
 		}
 		return runner.Result{Stdout: n.listing()}, nil
 	})
-	f.OnFunc("nft -j list table inet falak", func(runnertest.Call) (runner.Result, error) {
+	f.OnFunc("nft -j list table inet forest", func(runnertest.Call) (runner.Result, error) {
 		if n.fwRules == "" {
 			return runner.Result{ExitCode: 1}, nil
 		}
@@ -78,7 +78,7 @@ func (n *fakeNft) runner(root string) *runnertest.Fake {
 	return f
 }
 
-// change applies `add|delete element inet falak_protect <set> { a [timeout Ns] , b }` atomically.
+// change applies `add|delete element inet forest_protect <set> { a [timeout Ns] , b }` atomically.
 func (n *fakeNft) change(args []string, add bool) (runner.Result, error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -168,8 +168,8 @@ func (n *fakeNft) listing() []byte {
 		map[string]any{"set": map[string]any{"family": "inet", "name": Set4, "table": Table, "type": "ipv4_addr", "flags": []string{"interval", "timeout"}, "elem": sets[Set4]}},
 		map[string]any{"set": map[string]any{"family": "inet", "name": Set6, "table": Table, "type": "ipv6_addr", "flags": []string{"interval", "timeout"}, "elem": sets[Set6]}},
 		map[string]any{"chain": map[string]any{"family": "inet", "table": Table, "name": Chain, "type": "filter", "hook": "prerouting", "prio": -300, "policy": "accept"}},
-		map[string]any{"rule": map[string]any{"chain": Chain, "comment": "falak:block4", "expr": []any{map[string]any{"match": map[string]any{}}, map[string]any{"counter": map[string]any{"packets": 42, "bytes": 2520}}, map[string]any{"drop": nil}}}},
-		map[string]any{"rule": map[string]any{"chain": Chain, "comment": "falak:block6", "expr": []any{map[string]any{"counter": map[string]any{"packets": 3, "bytes": 180}}, map[string]any{"drop": nil}}}},
+		map[string]any{"rule": map[string]any{"chain": Chain, "comment": "forest:block4", "expr": []any{map[string]any{"match": map[string]any{}}, map[string]any{"counter": map[string]any{"packets": 42, "bytes": 2520}}, map[string]any{"drop": nil}}}},
+		map[string]any{"rule": map[string]any{"chain": Chain, "comment": "forest:block6", "expr": []any{map[string]any{"counter": map[string]any{"packets": 3, "bytes": 180}}, map[string]any{"drop": nil}}}},
 	}}
 	b, _ := json.Marshal(doc)
 	return b
@@ -193,7 +193,7 @@ func newProtection(t *testing.T, n *fakeNft) (*Protection, *runnertest.Fake, str
 	root := t.TempDir()
 	clock := now0
 	f := n.runner(root)
-	p := New(Deps{Runner: f, FS: hostfs.FS{Root: root}, StateDir: "/var/lib/falak", Now: func() time.Time { return clock },
+	p := New(Deps{Runner: f, FS: hostfs.FS{Root: root}, StateDir: "/var/lib/forest", Now: func() time.Time { return clock },
 		LocalAddrs: func() []netip.Addr {
 			return []netip.Addr{netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("2001:db8::1")}
 		},
@@ -228,9 +228,9 @@ func TestParsePrefix(t *testing.T) {
 
 func TestTableDefinition(t *testing.T) {
 	def := TableDefinition(true)
-	for _, w := range []string{"table inet falak_protect {", "set falak_block4 {\n\t\ttype ipv4_addr\n\t\tflags interval, timeout\n\t\tcounter\n\t}",
-		"type filter hook prerouting priority raw; policy accept;", `ip saddr @falak_block4 counter drop comment "falak:block4"`,
-		`ip6 saddr @falak_block6 counter drop comment "falak:block6"`} {
+	for _, w := range []string{"table inet forest_protect {", "set forest_block4 {\n\t\ttype ipv4_addr\n\t\tflags interval, timeout\n\t\tcounter\n\t}",
+		"type filter hook prerouting priority raw; policy accept;", `ip saddr @forest_block4 counter drop comment "forest:block4"`,
+		`ip6 saddr @forest_block6 counter drop comment "forest:block6"`} {
 		if !strings.Contains(def, w) {
 			t.Fatalf("missing %q in\n%s", w, def)
 		}
@@ -245,18 +245,18 @@ func TestTableDefinition(t *testing.T) {
 
 func TestParseListing(t *testing.T) {
 	raw := `{"nftables":[{"metainfo":{"version":"1.0.2"}},
-{"set":{"family":"inet","name":"falak_block4","table":"falak_protect","type":"ipv4_addr","flags":["interval","timeout"],"elem":[
+{"set":{"family":"inet","name":"forest_block4","table":"forest_protect","type":"ipv4_addr","flags":["interval","timeout"],"elem":[
  "203.0.113.9",
  {"prefix":{"addr":"198.51.100.0","len":24}},
  {"range":["192.0.2.128","192.0.2.255"]},
  {"range":["192.0.2.3","192.0.2.9"]},
  {"elem":{"val":"203.0.113.7","timeout":3600,"expires":3500,"counter":{"packets":12,"bytes":720}}},
  {"elem":{"val":{"prefix":{"addr":"100.64.0.0","len":10}},"counter":{"packets":0,"bytes":0}}}]}},
-{"set":{"family":"inet","name":"falak_block6","table":"falak_protect","type":"ipv6_addr","flags":["interval","timeout"]}},
-{"chain":{"family":"inet","table":"falak_protect","name":"prerouting"}},
-{"rule":{"chain":"input","comment":"falak:01jabc web","expr":[{"match":{}},{"counter":{"packets":5,"bytes":300}},{"accept":null}]}},
-{"rule":{"chain":"input","comment":"falak:01jabc web","expr":[{"counter":{"packets":1,"bytes":80}},{"accept":null}]}},
-{"rule":{"chain":"input","comment":"falak:ssh","expr":[{"counter":{"packets":7,"bytes":420}}]}},
+{"set":{"family":"inet","name":"forest_block6","table":"forest_protect","type":"ipv6_addr","flags":["interval","timeout"]}},
+{"chain":{"family":"inet","table":"forest_protect","name":"prerouting"}},
+{"rule":{"chain":"input","comment":"forest:01jabc web","expr":[{"match":{}},{"counter":{"packets":5,"bytes":300}},{"accept":null}]}},
+{"rule":{"chain":"input","comment":"forest:01jabc web","expr":[{"counter":{"packets":1,"bytes":80}},{"accept":null}]}},
+{"rule":{"chain":"input","comment":"forest:ssh","expr":[{"counter":{"packets":7,"bytes":420}}]}},
 {"rule":{"chain":"input","comment":"something else","expr":[{"counter":{"packets":9,"bytes":9}}]}},
 {"rule":{"chain":"input","expr":[{"counter":{"packets":9,"bytes":9}}]}}]}`
 	l, err := ParseListing([]byte(raw))
@@ -306,7 +306,7 @@ func TestApplyCreatesTableAndElements(t *testing.T) {
 	if got := n.has(); strings.Join(got, " ") != "198.51.100.0/25@-1 2001:db8:1::/48@604800 203.0.113.7/32@3600" {
 		t.Fatal(got)
 	}
-	def, _ := os.ReadFile(filepath.Join(root, "etc/falak/protection.nft"))
+	def, _ := os.ReadFile(filepath.Join(root, "etc/forest/protection.nft"))
 	if string(def) != TableDefinition(true) {
 		t.Fatal("definition not written")
 	}
@@ -316,11 +316,11 @@ func TestApplyCreatesTableAndElements(t *testing.T) {
 			t.Fatalf("unexpected %s", c.Line)
 		}
 	}
-	if !f.Ran("nft add element inet falak_protect falak_block4 { 198.51.100.0/25 , 203.0.113.7 timeout 3600s }") {
+	if !f.Ran("nft add element inet forest_protect forest_block4 { 198.51.100.0/25 , 203.0.113.7 timeout 3600s }") {
 		t.Fatal(f.Lines())
 	}
 	// State persisted with absolute expiry times.
-	raw, _ := os.ReadFile(filepath.Join(root, "var/lib/falak/protection.json"))
+	raw, _ := os.ReadFile(filepath.Join(root, "var/lib/forest/protection.json"))
 	if !strings.Contains(string(raw), `"until": "2026-10-15T11:00:00Z"`) || !strings.Contains(string(raw), `"configured": true`) {
 		t.Fatal(string(raw))
 	}
@@ -463,7 +463,7 @@ func TestRestoreAfterRebootUsesRemainingTime(t *testing.T) {
 	n2 := newFakeNft()
 	*clock = now0.Add(30 * time.Minute)
 	f2 := n2.runner(root)
-	p2 := New(Deps{Runner: f2, FS: hostfs.FS{Root: root}, StateDir: "/var/lib/falak", Now: func() time.Time { return *clock },
+	p2 := New(Deps{Runner: f2, FS: hostfs.FS{Root: root}, StateDir: "/var/lib/forest", Now: func() time.Time { return *clock },
 		LocalAddrs: func() []netip.Addr { return nil }})
 	p2.Restore(context.Background())
 	if got := n2.has(); strings.Join(got, " ") != "203.0.113.7/32@1800" {
@@ -471,7 +471,7 @@ func TestRestoreAfterRebootUsesRemainingTime(t *testing.T) {
 	}
 	// Never configured: nothing is created.
 	n3 := newFakeNft()
-	p3 := New(Deps{Runner: n3.runner(t.TempDir()), FS: hostfs.FS{Root: t.TempDir()}, StateDir: "/var/lib/falak"})
+	p3 := New(Deps{Runner: n3.runner(t.TempDir()), FS: hostfs.FS{Root: t.TempDir()}, StateDir: "/var/lib/forest"})
 	p3.Restore(context.Background())
 	if n3.table {
 		t.Fatal("table created without a net.protection.apply")
@@ -483,18 +483,18 @@ func TestApplyRebuildsIncompleteTable(t *testing.T) {
 	root := t.TempDir()
 	base := n.runner(root)
 	fr := &runnertest.Fake{}
-	fr.OnFunc("nft -j list table inet falak_protect", func(c runnertest.Call) (runner.Result, error) {
+	fr.OnFunc("nft -j list table inet forest_protect", func(c runnertest.Call) (runner.Result, error) {
 		n.mu.Lock()
 		created := n.createCalls > 0
 		n.mu.Unlock()
 		if !created {
 			// An older layout: the sets without the chain.
-			return runner.Result{Stdout: []byte(`{"nftables":[{"set":{"name":"falak_block4","elem":[]}},{"set":{"name":"falak_block6"}}]}`)}, nil
+			return runner.Result{Stdout: []byte(`{"nftables":[{"set":{"name":"forest_block4","elem":[]}},{"set":{"name":"forest_block6"}}]}`)}, nil
 		}
 		return base.Run(context.Background(), c.Cmd)
 	})
 	fr.OnFunc("", func(c runnertest.Call) (runner.Result, error) { return base.Run(context.Background(), c.Cmd) })
-	p := New(Deps{Runner: fr, FS: hostfs.FS{Root: root}, StateDir: "/var/lib/falak", LocalAddrs: func() []netip.Addr { return nil }})
+	p := New(Deps{Runner: fr, FS: hostfs.FS{Root: root}, StateDir: "/var/lib/forest", LocalAddrs: func() []netip.Addr { return nil }})
 	if _, err := p.Apply(context.Background(), ApplyPayload{Blocks: []Block{{CIDR: "203.0.113.7"}}}, st); err != nil {
 		t.Fatal(err)
 	}
@@ -510,8 +510,8 @@ func TestApplyNeverTouchesATableItCannotRead(t *testing.T) {
 		"listing refused":    {ExitCode: 1, Stderr: []byte("Error: Operation not permitted")},
 	} {
 		t.Run(name, func(t *testing.T) {
-			fr := (&runnertest.Fake{}).On("nft -j list table inet falak_protect", res)
-			p := New(Deps{Runner: fr, FS: hostfs.FS{Root: t.TempDir()}, StateDir: "/var/lib/falak", LocalAddrs: func() []netip.Addr { return nil }})
+			fr := (&runnertest.Fake{}).On("nft -j list table inet forest_protect", res)
+			p := New(Deps{Runner: fr, FS: hostfs.FS{Root: t.TempDir()}, StateDir: "/var/lib/forest", LocalAddrs: func() []netip.Addr { return nil }})
 			if _, err := p.Apply(context.Background(), ApplyPayload{Blocks: []Block{{CIDR: "203.0.113.7"}}}, st); err == nil {
 				t.Fatal("no error")
 			}
@@ -543,7 +543,7 @@ func TestUpstreamsAreGuarded(t *testing.T) {
 	}
 	n := newFakeNft()
 	f := n.runner(root)
-	p := New(Deps{Runner: f, FS: hostfs.FS{Root: root}, StateDir: "/var/lib/falak", LocalAddrs: func() []netip.Addr { return nil }})
+	p := New(Deps{Runner: f, FS: hostfs.FS{Root: root}, StateDir: "/var/lib/forest", LocalAddrs: func() []netip.Addr { return nil }})
 	r, err := p.Apply(context.Background(), ApplyPayload{Blocks: []Block{{CIDR: "203.0.113.0/24"}, {CIDR: "2001:db8::/48"}, {CIDR: "198.51.100.9"}}}, st)
 	if err != nil {
 		t.Fatal(err)

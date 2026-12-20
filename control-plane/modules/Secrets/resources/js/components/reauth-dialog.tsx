@@ -1,4 +1,4 @@
-import { Button, Dialog, Field, Input } from '@/components/falak';
+import { Button, Dialog, Field, Input } from '@/components/forest';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { useEffect, useState, type FormEvent } from 'react';
 

@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Servers\Application\Actions;
+namespace Forest\Servers\Application\Actions;
 
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Domain\Models\SshKey;
-use Falak\Servers\Infrastructure\CommandPayloads;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Domain\Models\SshKey;
+use Forest\Servers\Infrastructure\CommandPayloads;
 use Illuminate\Support\Str;
 
 /**

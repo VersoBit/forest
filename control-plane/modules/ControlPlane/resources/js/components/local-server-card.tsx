@@ -1,4 +1,4 @@
-import { Section } from '@/components/falak';
+import { Section } from '@/components/forest';
 import { type ServerSectionProps } from '@/lib/registry';
 import { type SharedData } from '@/types';
 import { usePage } from '@inertiajs/react';
@@ -11,7 +11,7 @@ interface ServerPageProps {
 }
 
 /**
- * Server page of the control plane's own machine, until its agent enrolls: falak-ctl installing the agent on the host
+ * Server page of the control plane's own machine, until its agent enrolls: forest-ctl installing the agent on the host
  * (the `local-server` host request), live.
  */
 export function LocalServerCard({ serverId }: ServerSectionProps) {
@@ -26,12 +26,12 @@ export function LocalServerCard({ serverId }: ServerSectionProps) {
     return (
         <Section
             title="Installing the agent on this machine"
-            description="falak-ctl on the control plane's host runs the install command; provisioning starts once the agent enrolls."
+            description="forest-ctl on the control plane's host runs the install command; provisioning starts once the agent enrolls."
         >
             {request && request.action !== 'local-server' ? (
                 <p className="text-fg-muted text-sm">The host is busy with another request; this one follows.</p>
             ) : (
-                <HostLog data={data} down={down} label="falak-ctl local-server" />
+                <HostLog data={data} down={down} label="forest-ctl local-server" />
             )}
         </Section>
     );

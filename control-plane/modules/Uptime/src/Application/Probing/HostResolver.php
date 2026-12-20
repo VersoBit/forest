@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Uptime\Application\Probing;
+namespace Forest\Uptime\Application\Probing;
 
 /**
  * Resolves a host name once per check (A and AAAA). Faked in tests.

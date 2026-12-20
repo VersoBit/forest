@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Identity\Http\Requests\Auth;
+namespace Forest\Identity\Http\Requests\Auth;
 
-use Falak\Identity\Domain\Models\User;
+use Forest\Identity\Domain\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;

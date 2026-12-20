@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/runtime.node.install.schema.json",
-  "title": "runtime.node.install — install Node.js from nodejs.org official tarballs into /opt/falak/node/<version>",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/runtime.node.install.schema.json",
+  "title": "runtime.node.install — install Node.js from nodejs.org official tarballs into /opt/forest/node/<version>",
   "type": "object",
   "additionalProperties": false,
   "required": [

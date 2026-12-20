@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Secrets\Application\Listeners;
+namespace Forest\Secrets\Application\Listeners;
 
-use Falak\Identity\Events\OrganizationDeleted;
-use Falak\Kernel\Security\DataKey;
-use Falak\Kernel\Security\KeyRing;
-use Falak\Secrets\Domain\Models\AccessLogEntry;
-use Falak\Secrets\Domain\Models\ProviderValue;
-use Falak\Secrets\Domain\Models\Secret;
-use Falak\Secrets\Domain\Models\SecretProvider;
-use Falak\Secrets\Domain\Models\SecretVersion;
+use Forest\Identity\Events\OrganizationDeleted;
+use Forest\Kernel\Security\DataKey;
+use Forest\Kernel\Security\KeyRing;
+use Forest\Secrets\Domain\Models\AccessLogEntry;
+use Forest\Secrets\Domain\Models\ProviderValue;
+use Forest\Secrets\Domain\Models\Secret;
+use Forest\Secrets\Domain\Models\SecretProvider;
+use Forest\Secrets\Domain\Models\SecretVersion;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\DB;
 

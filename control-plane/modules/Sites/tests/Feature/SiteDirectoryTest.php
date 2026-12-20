@@ -1,11 +1,11 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Events\OrganizationDeleted;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteHeaders;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Volumes\Contracts\VolumeMounts;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Events\OrganizationDeleted;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteHeaders;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Volumes\Contracts\VolumeMounts;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -13,7 +13,7 @@ beforeEach(function () {
     [$this->user, $this->organization] = actingAsMember(Role::Developer);
     sites_fake_agents();
     $this->git = sites_fake_source_control();
-    config(['sites.test_domain' => 'preview.falak.sh']);
+    config(['sites.test_domain' => 'preview.forest.example']);
 });
 
 it('looks sites up by organization, server, repository and leader', function () {
@@ -37,17 +37,17 @@ it('looks sites up by organization, server, repository and leader', function () 
         ->and(array_map(fn ($p) => $p->path, app(VolumeMounts::class)->sharedPaths($shop->id)))->toBe(['storage', '.env']);
 
     $data = $directory->find($shop->id);
-    expect($data->testDomain)->toBe('shop.preview.falak.sh')
-        ->and($data->documentRoot())->toBe('/srv/falak/sites/shop/current/public')
+    expect($data->testDomain)->toBe('shop.preview.forest.example')
+        ->and($data->documentRoot())->toBe('/srv/forest/sites/shop/current/public')
         ->and($data->serverIds())->toBe([$b->id, $a->id])
         ->and($data->leader()->serverId)->toBe($b->id);
 
     $blog = $directory->forServer($b->id)[0];
-    expect($blog->documentRoot())->toBe('/srv/falak/sites/blog/current')->and($blog->fpmSocket())->toBeNull();
+    expect($blog->documentRoot())->toBe('/srv/forest/sites/blog/current')->and($blog->fpmSocket())->toBeNull();
 
     $header = app(SiteHeaders::class)->for($shop->id);
     expect($header['servers'][0])->toBe(['id' => $b->id, 'name' => 'web-2', 'role' => 'leader'])
-        ->and($header['test_domain'])->toBe('shop.preview.falak.sh');
+        ->and($header['test_domain'])->toBe('shop.preview.forest.example');
 });
 
 it('deletes sites of a deleted organization', function () {

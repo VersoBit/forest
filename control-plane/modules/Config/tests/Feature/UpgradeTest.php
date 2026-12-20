@@ -1,18 +1,18 @@
 <?php
 
-use Falak\Config\Application\Exporter;
-use Falak\Config\Domain\Enums\RunStatus;
-use Falak\Config\Domain\Models\ConfigDetached;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Edge\Domain\Enums\WwwRedirect;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Previews\Domain\Models\PreviewSettings;
-use Falak\Processes\Domain\Models\Schedule;
-use Falak\Processes\Domain\Models\Worker;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Config\Application\Exporter;
+use Forest\Config\Domain\Enums\RunStatus;
+use Forest\Config\Domain\Models\ConfigDetached;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Domain\Enums\WwwRedirect;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Previews\Domain\Models\PreviewSettings;
+use Forest\Processes\Domain\Models\Schedule;
+use Forest\Processes\Domain\Models\Worker;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Sites\Domain\Models\Site;
 use Spatie\Permission\Models\Role as SpatieRole;
 
 require_once __DIR__.'/../Support/helpers.php';
@@ -42,7 +42,7 @@ function upgrade_world(): ConfigWorld
 function upgrade_toggle(ConfigWorld $world, bool $enabled): void
 {
     test()->putJson("/projects/{$world->environment->project_id}/settings/config", [
-        'connection_id' => $world->source->source_connection_id, 'repository' => 'acme/shop', 'path' => 'falak.yaml', 'enabled' => $enabled,
+        'connection_id' => $world->source->source_connection_id, 'repository' => 'acme/shop', 'path' => 'forest.yaml', 'enabled' => $enabled,
     ])->assertOk();
 }
 
@@ -69,7 +69,7 @@ it('enabling the source and pushing the export applies an empty plan: no extra d
         ->toContain('worker-1')->toContain('report')->toContain('shop.example.com');
 
     $world->file($file);
-    $world->push(config_sha('b'), paths: ['falak.yaml']);
+    $world->push(config_sha('b'), paths: ['forest.yaml']);
     $world->settle();
     $run = ConfigRun::query()->sole();
 
@@ -86,7 +86,7 @@ it('disabling keeps everything, unlocks every field and gives the site back to p
     $site = $world->deploy->site;
     upgrade_toggle($world, true);
     $world->file(upgrade_export($world));
-    $world->push(config_sha('b'), paths: ['falak.yaml']);
+    $world->push(config_sha('b'), paths: ['forest.yaml']);
     $world->settle();
     $before = upgrade_inventory();
     $worker = Worker::query()->sole();
@@ -133,7 +133,7 @@ it('keeps a project\'s preview settings through export and apply, and leaves the
     expect($file)->toContain('previews:')->toContain('max_concurrent: 3')->toContain('idle_ttl: 2d');
 
     $world->file($file);
-    $world->push(config_sha('b'), paths: ['falak.yaml']);
+    $world->push(config_sha('b'), paths: ['forest.yaml']);
     $world->settle();
     $run = ConfigRun::query()->sole();
 
@@ -143,7 +143,7 @@ it('keeps a project\'s preview settings through export and apply, and leaves the
 
     // A file without `previews` neither changes nor turns off what the dashboard set.
     $world->file(preg_replace('/^previews:.*?(?=^\S|\z)/ms', '', $file));
-    $world->push(config_sha('c'), paths: ['falak.yaml']);
+    $world->push(config_sha('c'), paths: ['forest.yaml']);
     $world->settle();
 
     expect(ConfigRun::query()->where('commit', config_sha('c'))->sole()->status)->toBe(RunStatus::Applied)

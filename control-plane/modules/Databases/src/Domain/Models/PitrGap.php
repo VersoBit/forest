@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Databases\Domain\Models;
+namespace Forest\Databases\Domain\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 /**
- * A break in an instance's log chain (`falak-db binlog-rotate` exit 4): binlogs purged before they were spooled
+ * A break in an instance's log chain (`forest-db binlog-rotate` exit 4): binlogs purged before they were spooled
  * (missing) or the numbering started over (reset). Recovery can't cross it; the next base backup resolves it.
  *
  * @property string $id

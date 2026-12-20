@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Network\Application\Actions;
+namespace Forest\Network\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Network\Application\ApplyProtection;
-use Falak\Network\Application\ProtectionGuards;
-use Falak\Network\Application\ProtectionRateLimit;
-use Falak\Network\Domain\Models\IpBlock;
-use Falak\Network\Domain\Models\ProtectionState;
-use Falak\Network\Domain\Support\Cidr;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Network\Application\ApplyProtection;
+use Forest\Network\Application\ProtectionGuards;
+use Forest\Network\Application\ProtectionRateLimit;
+use Forest\Network\Domain\Models\IpBlock;
+use Forest\Network\Domain\Models\ProtectionState;
+use Forest\Network\Domain\Support\Cidr;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;

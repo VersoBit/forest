@@ -3,10 +3,10 @@ package netobs
 import (
 	"net/netip"
 
-	"github.com/OthmanHaba/falak/agent/internal/metrics"
+	"github.com/VersoBit/forest/agent/internal/metrics"
 )
 
-// Namer returns a function naming remote endpoints the way falak.net.peer does, for the eBPF collector
+// Namer returns a function naming remote endpoints the way forest.net.peer does, for the eBPF collector
 // (docs/plans/network/ebpf.md): the control plane's names, then the containers on this server by IP, else the bucket
 // (external:<port>, private:<port>, local:<port> outbound; external, private, local inbound). Never an address. The
 // host's listener owners (host:<comm>) are not known outside a full pass and are not used.

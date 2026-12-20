@@ -2,7 +2,7 @@
 # Smoke test of a restore drill's container hardening (agent/internal/db/drill.go drillBody): the image starts healthy
 # and restores a logical backup with every capability dropped but the ones its entrypoint needs, no-new-privileges, a
 # PID limit, one CPU and no network.
-#   IMAGE=falak-postgres:17-local images/db/drill-test.sh postgres 17
+#   IMAGE=forest-postgres:17-local images/db/drill-test.sh postgres 17
 #   images/db/drill-test.sh mysql 8.4          # builds the image first (images/db/build.sh)
 set -euo pipefail
 engine=${1:?engine (postgres|mysql|mariadb|redis|valkey)}
@@ -37,7 +37,7 @@ postgres)
 	;;
 mysql) data=/var/lib/mysql pwenv=MYSQL_ROOT_PASSWORD_FILE ;;
 mariadb) data=/var/lib/mysql pwenv=MARIADB_ROOT_PASSWORD_FILE ;;
-*) data=/data pwenv=FALAK_DB_PASSWORD_FILE ;;
+*) data=/data pwenv=FOREST_DB_PASSWORD_FILE ;;
 esac
 mkdir -p "$work/secrets" "$work/conf"
 printf 'drill-%s' "$RANDOM$RANDOM" >"$work/secrets/password"
@@ -49,8 +49,8 @@ for c in "${caps[@]}"; do args+=(--cap-add "$c"); done
 
 docker volume create "$name-data" >/dev/null
 docker run -d --name "$name" "${args[@]}" \
-	-v "$name-data:$data" -v "$work/secrets:/run/secrets:ro" -v "$work/conf:/run/falak/db/conf:ro" \
-	-e FALAK_DB_SETTINGS_FILE=/run/falak/db/conf/settings.json -e "$pwenv=/run/secrets/password" "$IMAGE" >/dev/null
+	-v "$name-data:$data" -v "$work/secrets:/run/secrets:ro" -v "$work/conf:/run/forest/db/conf:ro" \
+	-e FOREST_DB_SETTINGS_FILE=/run/forest/db/conf/settings.json -e "$pwenv=/run/secrets/password" "$IMAGE" >/dev/null
 
 for _ in $(seq 1 90); do
 	state=$(docker inspect -f '{{.State.Health.Status}}' "$name" 2>/dev/null || echo gone)
@@ -63,15 +63,15 @@ echo "ok: healthy with cap-drop ALL + ${caps[*]}, no-new-privileges, pids 512"
 
 case "$engine" in
 redis | valkey)
-	docker exec "$name" falak-db table-counts | grep -q tables
+	docker exec "$name" forest-db table-counts | grep -q tables
 	;;
 *)
-	docker exec "$name" falak-db database create --name app >/dev/null
-	docker exec "$name" falak-db backup logical --database app --out - >"$work/app.dump" 2>/dev/null
-	docker exec "$name" falak-db database create --name app_copy >/dev/null
-	docker exec -i "$name" falak-db restore logical --database app_copy --in - <"$work/app.dump" >/dev/null
-	docker exec "$name" falak-db table-counts --database app_copy | grep -q tables
-	printf 'SELECT 1' | docker exec -i "$name" falak-db query --database app_copy | grep -q '"rows":1'
+	docker exec "$name" forest-db database create --name app >/dev/null
+	docker exec "$name" forest-db backup logical --database app --out - >"$work/app.dump" 2>/dev/null
+	docker exec "$name" forest-db database create --name app_copy >/dev/null
+	docker exec -i "$name" forest-db restore logical --database app_copy --in - <"$work/app.dump" >/dev/null
+	docker exec "$name" forest-db table-counts --database app_copy | grep -q tables
+	printf 'SELECT 1' | docker exec -i "$name" forest-db query --database app_copy | grep -q '"rows":1'
 	;;
 esac
 echo "PASS drill hardening $engine $version"

@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Databases\Contracts;
+namespace Forest\Databases\Contracts;
 
-use Falak\Databases\Contracts\Data\StorageProviderData;
-use Falak\Databases\Contracts\Exceptions\StorageUnavailable;
+use Forest\Databases\Contracts\Data\StorageProviderData;
+use Forest\Databases\Contracts\Exceptions\StorageUnavailable;
 
 /**
  * The organization's backup storage providers (Settings → Backup storage) for other modules' backups (Volumes): object
@@ -20,7 +20,7 @@ interface BackupStorage
     public function find(string $organizationId, string $providerId): ?StorageProviderData;
 
     /**
-     * Names of the providers a project's falak.yaml may name (`backups.storage`, `pitr.storage`, volume backups): those
+     * Names of the providers a project's forest.yaml may name (`backups.storage`, `pitr.storage`, volume backups): those
      * the project's databases and volumes (any environment) already back up to, plus $allowed (the names an admin listed
      * on the project's config source). Never the rest of the organization's.
      *

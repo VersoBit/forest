@@ -13,7 +13,7 @@ import (
 const DrillMaxAge = 3 * time.Hour
 
 // SweepDrills removes what interrupted restore drills left behind (an agent restart or a crash mid-drill): containers
-// labelled falak.db.drill, their scratch directories and their secret directories, older than maxAge. It returns how
+// labelled forest.db.drill, their scratch directories and their secret directories, older than maxAge. It returns how
 // many it removed.
 func (db *DB) SweepDrills(ctx context.Context, maxAge time.Duration) int {
 	cutoff := time.Now().Add(-maxAge)
@@ -33,7 +33,7 @@ func (db *DB) SweepDrills(ctx context.Context, maxAge time.Duration) int {
 		db.d.Logger.Warn("listing drill containers", "err", err)
 	}
 	removed += removeOld(db.d.FS.P(db.d.DrillRoot), "", cutoff)
-	removed += removeOld(db.d.FS.P(db.d.SecretsDir), "falak-db-drill-", cutoff)
+	removed += removeOld(db.d.FS.P(db.d.SecretsDir), "forest-db-drill-", cutoff)
 	return removed
 }
 

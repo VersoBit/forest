@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Builds\Application\Console;
+namespace Forest\Builds\Application\Console;
 
-use Falak\Builds\Contracts\BuildStatus;
-use Falak\Builds\Domain\Models\Build;
+use Forest\Builds\Contracts\BuildStatus;
+use Forest\Builds\Domain\Models\Build;
 use Illuminate\Console\Command;
 
 /**
- * Whether the built-in registry may be stopped for garbage collection (`falak-ctl registry gc` asks first): exit 0 when
+ * Whether the built-in registry may be stopped for garbage collection (`forest-ctl registry gc` asks first): exit 0 when
  * no image build is queued or running, 1 when one is (a push during garbage collection could lose layers).
  */
 final class RegistryIdleCommand extends Command
 {
-    protected $signature = 'falak:registry-idle';
+    protected $signature = 'forest:registry-idle';
 
     protected $description = 'Exit 0 when no image build (docker / compose) is queued or running, 1 otherwise';
 

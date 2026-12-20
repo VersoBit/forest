@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Identity\Application\Actions;
+namespace Forest\Identity\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Identity\Domain\Models\User;
-use Falak\Identity\Events\MemberRoleChanged;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Identity\Domain\Models\User;
+use Forest\Identity\Events\MemberRoleChanged;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 

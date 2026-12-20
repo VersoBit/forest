@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Recipes\Http\Controllers;
+namespace Forest\Recipes\Http\Controllers;
 
-use Falak\Recipes\Application\RunProgress;
-use Falak\Recipes\Domain\Models\Recipe;
-use Falak\Recipes\Domain\Models\Run;
-use Falak\Recipes\Domain\Models\RunTarget;
+use Forest\Recipes\Application\RunProgress;
+use Forest\Recipes\Domain\Models\Recipe;
+use Forest\Recipes\Domain\Models\Run;
+use Forest\Recipes\Domain\Models\RunTarget;
 
 trait PresentsRecipes
 {

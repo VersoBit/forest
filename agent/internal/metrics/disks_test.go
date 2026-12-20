@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 )
 
 var procMounts = `sysfs /sys sysfs rw,nosuid 0 0
@@ -20,7 +20,7 @@ overlay /var/lib/docker/overlay2/abc/merged overlay rw 0 0
 /dev/sda1 /var/lib/docker ext4 rw 0 0
 /dev/sdb /mnt/data\040disk xfs rw 0 0
 /dev/sdb /srv/bind xfs rw 0 0
-/dev/loop3 /var/lib/falak/volumes/01hzyvol xfs rw 0 0
+/dev/loop3 /var/lib/forest/volumes/01hzyvol xfs rw 0 0
 /dev/loop4 /snap/core/1 squashfs ro 0 0
 tank/data /tank/data zfs rw 0 0
 /dev/sdc /mnt/` + strings.Repeat("x", 200) + ` ext4 rw 0 0

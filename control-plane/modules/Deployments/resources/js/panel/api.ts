@@ -1,4 +1,4 @@
-import { toast } from '@/components/falak';
+import { toast } from '@/components/forest';
 import { errorMessage, requestJson } from '@/lib/http';
 import { type ServicePanelContext } from '@/lib/registry';
 import { type Deployment, type OutputLine, type Release, type Step, type Target } from '../types';

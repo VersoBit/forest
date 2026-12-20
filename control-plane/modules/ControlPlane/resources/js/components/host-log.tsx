@@ -1,4 +1,4 @@
-import { Callout, LogViewer, StatusBadge } from '@/components/falak';
+import { Callout, LogViewer, StatusBadge } from '@/components/forest';
 import { requestJson } from '@/lib/http';
 import { useEffect, useState } from 'react';
 import { currentRequest, type HostStatusResponse } from '../types';
@@ -29,7 +29,7 @@ export function useHostStatus(active: boolean): { data: HostStatusResponse | nul
                     setDown(false);
                 }
 
-                const body = await requestJson<HostStatusResponse>('/settings/falak-updates/status');
+                const body = await requestJson<HostStatusResponse>('/settings/forest-updates/status');
                 if (!stopped) setData(body);
             } catch {
                 panelDown = true;
@@ -83,12 +83,12 @@ export function HostLog({ data, down, label }: { data: HostStatusResponse | null
             )}
             {data?.channel.status?.stale && (
                 <Callout tone="warning" title="The last host request looks stuck">
-                    It has been running for more than 2 hours. Check it on the host (journalctl -u falak-host.service); a new request can be started.
+                    It has been running for more than 2 hours. Check it on the host (journalctl -u forest-host.service); a new request can be started.
                 </Callout>
             )}
             {data?.channel.pending?.stale && (
                 <Callout tone="warning" title="The host has not picked up the last request">
-                    It has waited more than 15 minutes. Check falak-host.path on the host (systemctl status falak-host.path); a new request replaces
+                    It has waited more than 15 minutes. Check forest-host.path on the host (systemctl status forest-host.path); a new request replaces
                     it.
                 </Callout>
             )}

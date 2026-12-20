@@ -6,7 +6,7 @@ import (
 )
 
 func TestPGLogFilter(t *testing.T) {
-	f := dbLineFilter(map[string]string{"falak.db.instance": "01hzyinst00000000000000001", "falak.db.engine": "postgres"})
+	f := dbLineFilter(map[string]string{"forest.db.instance": "01hzyinst00000000000000001", "forest.db.engine": "postgres"})
 	if f == nil {
 		t.Fatal("no filter for a postgres instance")
 	}
@@ -49,7 +49,7 @@ func TestPGLogFilter(t *testing.T) {
 	}
 
 	// Other engines and site containers are shipped as they are.
-	if dbLineFilter(map[string]string{"falak.db.instance": "x", "falak.db.engine": "mysql"}) != nil || dbLineFilter(map[string]string{"falak.site": "shop"}) != nil {
+	if dbLineFilter(map[string]string{"forest.db.instance": "x", "forest.db.engine": "mysql"}) != nil || dbLineFilter(map[string]string{"forest.site": "shop"}) != nil {
 		t.Error("a filter for a container that is not a postgres instance")
 	}
 }

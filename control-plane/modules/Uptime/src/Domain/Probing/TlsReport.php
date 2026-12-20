@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Uptime\Domain\Probing;
+namespace Forest\Uptime\Domain\Probing;
 
 use DateTimeImmutable;
 

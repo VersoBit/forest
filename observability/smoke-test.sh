@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Falak observability smoke test.
+# Forest observability smoke test.
 #
 # Sends one OTLP/JSON trace, log and metric through the gateway (:4318) and verifies each
 # is queryable from its backend (Tempo search API, Loki query_range, Prometheus query API),
@@ -12,20 +12,20 @@
 #   ./smoke-test.sh --stack all            # both backends, one after the other
 #
 # Host ports honour the same env vars as compose.yml:
-#   FALAK_OTLP_PORT (4318) FALAK_LOKI_PORT (3100) FALAK_TEMPO_PORT (3200) FALAK_METRICS_QUERY_PORT (9090)
-# Set FALAK_OTLP_TOKEN if the gateway requires a bearer token.
+#   FOREST_OTLP_PORT (4318) FOREST_LOKI_PORT (3100) FOREST_TEMPO_PORT (3200) FOREST_METRICS_QUERY_PORT (9090)
+# Set FOREST_OTLP_TOKEN if the gateway requires a bearer token.
 set -euo pipefail
 
 cd "$(dirname "$0")"
 
-OTLP_URL="${OTLP_URL:-http://127.0.0.1:${FALAK_OTLP_PORT:-4318}}"
-LOKI_URL="${LOKI_URL:-http://127.0.0.1:${FALAK_LOKI_PORT:-3100}}"
-TEMPO_URL="${TEMPO_URL:-http://127.0.0.1:${FALAK_TEMPO_PORT:-3200}}"
-METRICS_URL="${METRICS_URL:-http://127.0.0.1:${FALAK_METRICS_QUERY_PORT:-9090}/prometheus}"
+OTLP_URL="${OTLP_URL:-http://127.0.0.1:${FOREST_OTLP_PORT:-4318}}"
+LOKI_URL="${LOKI_URL:-http://127.0.0.1:${FOREST_LOKI_PORT:-3100}}"
+TEMPO_URL="${TEMPO_URL:-http://127.0.0.1:${FOREST_TEMPO_PORT:-3200}}"
+METRICS_URL="${METRICS_URL:-http://127.0.0.1:${FOREST_METRICS_QUERY_PORT:-9090}/prometheus}"
 TIMEOUT="${SMOKE_TIMEOUT:-120}"
 COMPOSE="${COMPOSE:-docker compose}"
 if [[ "${1:-}" == "--stack" ]]; then # a throwaway stack gets throwaway credentials unless they are set
-  export FALAK_OTLP_TOKEN="${FALAK_OTLP_TOKEN:-$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')}"
+  export FOREST_OTLP_TOKEN="${FOREST_OTLP_TOKEN:-$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')}"
   export GRAFANA_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')}"
 fi
 
@@ -36,7 +36,7 @@ info() { printf '==> %s\n' "$*"; }
 skip() { printf '  \033[33mSKIP\033[0m %s\n' "$*"; }
 
 # otlp_metric_pb <run-id> <time-ns>: ExportMetricsServiceRequest (protobuf) with one gauge
-# falak.smoke.value=42{run=<run-id>}; hand-encoded with the python3 stdlib (no deps).
+# forest.smoke.value=42{run=<run-id>}; hand-encoded with the python3 stdlib (no deps).
 otlp_metric_pb() {
   python3 - "$1" "$2" <<'PY'
 import struct, sys
@@ -52,18 +52,18 @@ def ld(field, payload):  # length-delimited
 def s(field, text): return ld(field, text.encode())
 def attr(field, k, v): return ld(field, s(1, k) + ld(2, s(1, v)))
 resource = b"".join(attr(1, k, v) for k, v in [
-    ("service.name", "falak-smoke"), ("host.name", "smoke-host"),
-    ("falak.site.id", "01SMOKESITE0000000000000000"), ("falak.server.id", "01SMOKESERVER00000000000000")])
+    ("service.name", "forest-smoke"), ("host.name", "smoke-host"),
+    ("forest.site.id", "01SMOKESITE0000000000000000"), ("forest.server.id", "01SMOKESERVER00000000000000")])
 point = attr(7, "run", run) + varint(3 << 3 | 1) + struct.pack("<Q", ts) + varint(4 << 3 | 1) + struct.pack("<d", 42.0)
-metric = s(1, "falak.smoke.value") + s(2, "smoke test gauge") + ld(5, ld(1, point))
-scope = ld(1, s(1, "falak-smoke")) + ld(2, metric)
+metric = s(1, "forest.smoke.value") + s(2, "smoke test gauge") + ld(5, ld(1, point))
+scope = ld(1, s(1, "forest-smoke")) + ld(2, metric)
 rm = ld(1, resource) + ld(2, scope)
 sys.stdout.buffer.write(ld(1, rm))
 PY
 }
 
 auth=()
-[[ -n "${FALAK_OTLP_TOKEN:-}" ]] && auth=(-H "Authorization: Bearer ${FALAK_OTLP_TOKEN}")
+[[ -n "${FOREST_OTLP_TOKEN:-}" ]] && auth=(-H "Authorization: Bearer ${FOREST_OTLP_TOKEN}")
 
 # poll <seconds> <cmd...>: retry until cmd succeeds
 poll() {
@@ -95,25 +95,25 @@ run_checks() {
 
   local resource
   resource='{"attributes":[
-    {"key":"service.name","value":{"stringValue":"falak-smoke"}},
+    {"key":"service.name","value":{"stringValue":"forest-smoke"}},
     {"key":"host.name","value":{"stringValue":"smoke-host"}},
-    {"key":"falak.site.id","value":{"stringValue":"01SMOKESITE0000000000000000"}},
-    {"key":"falak.server.id","value":{"stringValue":"01SMOKESERVER00000000000000"}}]}'
+    {"key":"forest.site.id","value":{"stringValue":"01SMOKESITE0000000000000000"}},
+    {"key":"forest.server.id","value":{"stringValue":"01SMOKESERVER00000000000000"}}]}'
 
   # --- send -----------------------------------------------------------------------------
   local code
   code=$(curl -sS -o /dev/null -w '%{http_code}' ${auth[@]+"${auth[@]}"} -H 'Content-Type: application/json' \
     -X POST "${OTLP_URL}/v1/traces" --data @- <<JSON
-{"resourceSpans":[{"resource":${resource},"scopeSpans":[{"scope":{"name":"falak-smoke"},"spans":[{
+{"resourceSpans":[{"resource":${resource},"scopeSpans":[{"scope":{"name":"forest-smoke"},"spans":[{
   "traceId":"${trace_id}","spanId":"${span_id}","name":"GET /smoke/{id}","kind":2,
   "startTimeUnixNano":"${now_ns}","endTimeUnixNano":"${end_ns}",
   "attributes":[
-    {"key":"falak.event.type","value":{"stringValue":"request"}},
+    {"key":"forest.event.type","value":{"stringValue":"request"}},
     {"key":"http.request.method","value":{"stringValue":"GET"}},
     {"key":"http.route","value":{"stringValue":"/smoke/{id}"}},
     {"key":"http.response.status_code","value":{"intValue":"200"}},
     {"key":"url.path","value":{"stringValue":"/smoke/${rid}"}},
-    {"key":"falak.smoke.run","value":{"stringValue":"${rid}"}}],
+    {"key":"forest.smoke.run","value":{"stringValue":"${rid}"}}],
   "status":{"code":1}}]}]}]}
 JSON
 )
@@ -121,17 +121,17 @@ JSON
 
   code=$(curl -sS -o /dev/null -w '%{http_code}' ${auth[@]+"${auth[@]}"} -H 'Content-Type: application/json' \
     -X POST "${OTLP_URL}/v1/logs" --data @- <<JSON
-{"resourceLogs":[{"resource":${resource},"scopeLogs":[{"scope":{"name":"falak-smoke"},"logRecords":[{
+{"resourceLogs":[{"resource":${resource},"scopeLogs":[{"scope":{"name":"forest-smoke"},"logRecords":[{
   "timeUnixNano":"${now_ns}","observedTimeUnixNano":"${now_ns}",
   "severityNumber":9,"severityText":"INFO",
-  "body":{"stringValue":"falak smoke log ${rid}"},
+  "body":{"stringValue":"forest smoke log ${rid}"},
   "traceId":"${trace_id}","spanId":"${span_id}",
-  "attributes":[{"key":"falak.smoke.run","value":{"stringValue":"${rid}"}}]}]}]}]}
+  "attributes":[{"key":"forest.smoke.run","value":{"stringValue":"${rid}"}}]}]}]}]}
 JSON
 )
   [[ "$code" =~ ^2 ]] && ok "POST /v1/logs -> ${code}" || bad "POST /v1/logs -> ${code}"
 
-  # Metrics are sent twice: OTLP/protobuf (what falak-agent exports; must work on every
+  # Metrics are sent twice: OTLP/protobuf (what forest-agent exports; must work on every
   # backend) and OTLP/JSON (VictoriaMetrics only accepts protobuf, so JSON is informational).
   code=$(otlp_metric_pb "$rid" "$now_ns" | curl -sS -o /dev/null -w '%{http_code}' ${auth[@]+"${auth[@]}"} \
     -H 'Content-Type: application/x-protobuf' -X POST "${OTLP_URL}/v1/metrics" --data-binary @-)
@@ -140,8 +140,8 @@ JSON
   local json_body
   json_body=$(curl -sS -w '\n%{http_code}' ${auth[@]+"${auth[@]}"} -H 'Content-Type: application/json' \
     -X POST "${OTLP_URL}/v1/metrics" --data @- <<JSON
-{"resourceMetrics":[{"resource":${resource},"scopeMetrics":[{"scope":{"name":"falak-smoke"},"metrics":[{
-  "name":"falak.smoke.json","description":"smoke test gauge (json)",
+{"resourceMetrics":[{"resource":${resource},"scopeMetrics":[{"scope":{"name":"forest-smoke"},"metrics":[{
+  "name":"forest.smoke.json","description":"smoke test gauge (json)",
   "gauge":{"dataPoints":[{"timeUnixNano":"${now_ns}","asDouble":7,
     "attributes":[{"key":"run","value":{"stringValue":"${rid}"}}]}]}}]}]}]}
 JSON
@@ -155,7 +155,7 @@ JSON
 
   # --- query ----------------------------------------------------------------------------
   local q out
-  q="{ resource.service.name = \"falak-smoke\" && span.falak.smoke.run = \"${rid}\" }"
+  q="{ resource.service.name = \"forest-smoke\" && span.forest.smoke.run = \"${rid}\" }"
   tempo_found() {
     out=$(curl -fsS -G "${TEMPO_URL}/api/search" --data-urlencode "q=${q}" \
       --data-urlencode "start=$(( $(date +%s) - 600 ))" --data-urlencode "end=$(( $(date +%s) + 60 ))" 2>/dev/null) || return 1
@@ -166,9 +166,9 @@ JSON
 
   loki_found() {
     out=$(curl -fsS -G "${LOKI_URL}/loki/api/v1/query_range" \
-      --data-urlencode "query={service_name=\"falak-smoke\"} |= \"${rid}\"" \
+      --data-urlencode "query={service_name=\"forest-smoke\"} |= \"${rid}\"" \
       --data-urlencode "start=$(( $(date +%s) - 600 ))000000000" --data-urlencode "limit=10" 2>/dev/null) || return 1
-    grep -q "falak smoke log ${rid}" <<<"$out"
+    grep -q "forest smoke log ${rid}" <<<"$out"
   }
   if poll "$TIMEOUT" loki_found; then
     ok "Loki query_range finds log line"
@@ -177,29 +177,29 @@ JSON
   else bad "Loki query_range returned nothing (last: ${out:-<none>})"; fi
 
   metric_found() {
-    out=$(curl -fsS -G "${METRICS_URL}/api/v1/query" --data-urlencode "query=falak_smoke_value{run=\"${rid}\"}" 2>/dev/null) || return 1
+    out=$(curl -fsS -G "${METRICS_URL}/api/v1/query" --data-urlencode "query=forest_smoke_value{run=\"${rid}\"}" 2>/dev/null) || return 1
     grep -q '"value":\[[^]]*"42"\]' <<<"$out"
   }
   if poll "$TIMEOUT" metric_found; then
-    ok "Prometheus API returns falak_smoke_value{run=\"${rid}\"} = 42"
+    ok "Prometheus API returns forest_smoke_value{run=\"${rid}\"} = 42"
     grep -q '"host_name":"smoke-host"' <<<"$out" && ok "metric carries host_name label" || bad "metric missing host_name label: $out"
-    grep -q '"falak_site_id":"01SMOKESITE0000000000000000"' <<<"$out" && ok "metric carries falak_site_id label" || bad "metric missing falak_site_id label: $out"
+    grep -q '"forest_site_id":"01SMOKESITE0000000000000000"' <<<"$out" && ok "metric carries forest_site_id label" || bad "metric missing forest_site_id label: $out"
   else bad "Prometheus API did not return metric (last: ${out:-<none>})"; fi
 
   if (( json_ok )); then
     json_metric_found() {
-      out=$(curl -fsS -G "${METRICS_URL}/api/v1/query" --data-urlencode "query=falak_smoke_json{run=\"${rid}\"}" 2>/dev/null) || return 1
+      out=$(curl -fsS -G "${METRICS_URL}/api/v1/query" --data-urlencode "query=forest_smoke_json{run=\"${rid}\"}" 2>/dev/null) || return 1
       grep -q '"value":\[[^]]*"7"\]' <<<"$out"
     }
-    if poll "$TIMEOUT" json_metric_found; then ok "Prometheus API returns JSON-ingested falak_smoke_json = 7"; else bad "JSON-ingested metric not queryable (last: ${out:-<none>})"; fi
+    if poll "$TIMEOUT" json_metric_found; then ok "Prometheus API returns JSON-ingested forest_smoke_json = 7"; else bad "JSON-ingested metric not queryable (last: ${out:-<none>})"; fi
   fi
 
   spanmetrics_found() {
     out=$(curl -fsS -G "${METRICS_URL}/api/v1/query" \
-      --data-urlencode 'query=traces_spanmetrics_calls_total{service="falak-smoke",falak_event_type="request",http_route="/smoke/{id}"}' 2>/dev/null) || return 1
-    grep -q '"falak_site_id":"01SMOKESITE0000000000000000"' <<<"$out"
+      --data-urlencode 'query=traces_spanmetrics_calls_total{service="forest-smoke",forest_event_type="request",http_route="/smoke/{id}"}' 2>/dev/null) || return 1
+    grep -q '"forest_site_id":"01SMOKESITE0000000000000000"' <<<"$out"
   }
-  if poll "$TIMEOUT" spanmetrics_found; then ok "Tempo span-metrics remote-written (traces_spanmetrics_calls_total by falak_event_type/http_route/falak_site_id)"
+  if poll "$TIMEOUT" spanmetrics_found; then ok "Tempo span-metrics remote-written (traces_spanmetrics_calls_total by forest_event_type/http_route/forest_site_id)"
   else bad "span-metrics not found in metrics backend (last: ${out:-<none>})"; fi
 }
 

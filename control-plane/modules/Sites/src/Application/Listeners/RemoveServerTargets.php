@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Sites\Application\Listeners;
+namespace Forest\Sites\Application\Listeners;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Servers\Events\ServerDeleted;
-use Falak\Sites\Contracts\TargetRole;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\Sites\Events\SiteTargetsChanged;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Servers\Events\ServerDeleted;
+use Forest\Sites\Contracts\TargetRole;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\Sites\Events\SiteTargetsChanged;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**

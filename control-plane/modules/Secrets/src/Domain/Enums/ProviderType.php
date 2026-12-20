@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Secrets\Domain\Enums;
+namespace Forest\Secrets\Domain\Enums;
 
 /**
  * The kinds of external secret provider, each with the reference scheme its linked secrets use.

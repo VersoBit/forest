@@ -1,10 +1,10 @@
-import { type MetricMarker, type MetricPoint, type MetricSeries } from '@/components/falak/metric-chart';
+import { type MetricMarker, type MetricPoint, type MetricSeries } from '@/components/forest/metric-chart';
 import { type MetricSeriesDto } from './types';
 
 /** How the series of one chart key fold into one value per timestamp (several servers, workloads or limits). */
 export type Reduce = 'sum' | 'max';
 
-/** Keeps the series whose `label` equals `value` (e.g. `falak_memory_type="cache"`). */
+/** Keeps the series whose `label` equals `value` (e.g. `forest_memory_type="cache"`). */
 export function withLabel(series: MetricSeriesDto[] | undefined, label: string, value: string): MetricSeriesDto[] {
     return (series ?? []).filter((item) => item.labels[label] === value);
 }
@@ -146,10 +146,10 @@ export function serviceRows(charts: {
 
     fields.forEach(([field, series]) => {
         (series ?? []).forEach((item) => {
-            const serverId = item.labels.falak_server_id?.toLowerCase() ?? null;
-            const workload = item.labels.falak_workload_name || null;
-            const name = item.labels.falak_compose_service || item.labels.service_name || workload || 'site';
-            const key = `${serverId ?? ''}/${item.labels.falak_compose_service ?? ''}/${item.labels.falak_workload_name ?? ''}`;
+            const serverId = item.labels.forest_server_id?.toLowerCase() ?? null;
+            const workload = item.labels.forest_workload_name || null;
+            const name = item.labels.forest_compose_service || item.labels.service_name || workload || 'site';
+            const key = `${serverId ?? ''}/${item.labels.forest_compose_service ?? ''}/${item.labels.forest_workload_name ?? ''}`;
             const container = workload !== name ? workload : null;
             const row = rows.get(key) ?? { key, name, container, serverId, cpu: null, cpuLimit: null, memory: null, memoryLimit: null };
             row[field] = latest(item.points.map(([t, value]) => ({ t, value })));

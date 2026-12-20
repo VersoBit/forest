@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Functions\Domain\Models;
+namespace Forest\Functions\Domain\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property float $cpus
  * @property int $request_timeout_s
  * @property ?list<string> $allow_cidrs
- * @property ?string $root a falak.yaml unit's `root`: the repository folder its code comes from (null: the repository root, or code written in the editor)
+ * @property ?string $root a forest.yaml unit's `root`: the repository folder its code comes from (null: the repository root, or code written in the editor)
  */
 class CloudFunction extends Model
 {

@@ -1,44 +1,44 @@
 <?php
 
-namespace Falak\Sites\Infrastructure\Config;
+namespace Forest\Sites\Infrastructure\Config;
 
-use Falak\Config\Contracts\ApplyContext;
-use Falak\Config\Contracts\ApplyPhase;
-use Falak\Config\Contracts\Change;
-use Falak\Config\Contracts\ChangeOp;
-use Falak\Config\Contracts\ChangeSet;
-use Falak\Config\Contracts\ConfigIssue;
-use Falak\Config\Contracts\ConfigScope;
-use Falak\Config\Contracts\Diff;
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Config\Contracts\Pointer;
-use Falak\Config\Contracts\Reconcilable;
-use Falak\Config\Contracts\ValidatesConfig;
-use Falak\Databases\Contracts\DatabaseDirectory;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Application\Actions\SaveEnvironment;
-use Falak\Sites\Application\Actions\SetSiteTargets;
-use Falak\Sites\Application\Actions\UpdateComposeSettings;
-use Falak\Sites\Application\Actions\UpdateDeployScript;
-use Falak\Sites\Application\Actions\UpdateSite;
-use Falak\Sites\Application\SiteRules;
-use Falak\Sites\Contracts\BuildMode;
-use Falak\Sites\Contracts\ComposeSource;
-use Falak\Sites\Contracts\Data\ComposeConfig;
-use Falak\Sites\Contracts\Data\SitePlacement;
-use Falak\Sites\Contracts\DeployScriptSections;
-use Falak\Sites\Contracts\Framework;
-use Falak\Sites\Contracts\OctaneServer;
-use Falak\Sites\Contracts\SecretVariables;
-use Falak\Sites\Contracts\SiteFactory;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Config\Contracts\ApplyContext;
+use Forest\Config\Contracts\ApplyPhase;
+use Forest\Config\Contracts\Change;
+use Forest\Config\Contracts\ChangeOp;
+use Forest\Config\Contracts\ChangeSet;
+use Forest\Config\Contracts\ConfigIssue;
+use Forest\Config\Contracts\ConfigScope;
+use Forest\Config\Contracts\Diff;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Config\Contracts\Pointer;
+use Forest\Config\Contracts\Reconcilable;
+use Forest\Config\Contracts\ValidatesConfig;
+use Forest\Databases\Contracts\DatabaseDirectory;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Application\Actions\SaveEnvironment;
+use Forest\Sites\Application\Actions\SetSiteTargets;
+use Forest\Sites\Application\Actions\UpdateComposeSettings;
+use Forest\Sites\Application\Actions\UpdateDeployScript;
+use Forest\Sites\Application\Actions\UpdateSite;
+use Forest\Sites\Application\SiteRules;
+use Forest\Sites\Contracts\BuildMode;
+use Forest\Sites\Contracts\ComposeSource;
+use Forest\Sites\Contracts\Data\ComposeConfig;
+use Forest\Sites\Contracts\Data\SitePlacement;
+use Forest\Sites\Contracts\DeployScriptSections;
+use Forest\Sites\Contracts\Framework;
+use Forest\Sites\Contracts\OctaneServer;
+use Forest\Sites\Contracts\SecretVariables;
+use Forest\Sites\Contracts\SiteFactory;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 /**
- * falak.yaml's app, compose and function units (phase A): the site itself (created from the file when it doesn't
+ * forest.yaml's app, compose and function units (phase A): the site itself (created from the file when it doesn't
  * exist), its runtime, versions, directories, build, servers, env variables and deploy hooks; a compose unit's files,
  * profiles and services (public port and health path, or replaced by a database unit). A function unit's code and
  * settings belong to Functions.
@@ -519,7 +519,7 @@ final class SitesReconciler implements Reconcilable, ValidatesConfig
     /**
      * **[decision]** A docker site that builds stops when the file sets or changes its image without a `build`: it
      * loses its repository, like an image unit the file creates. One whose image stays the same keeps building, so
-     * upgrading Falak or adopting a file never swaps what a site runs.
+     * upgrading Forest or adopting a file never swaps what a site runs.
      *
      * @param  array<string, mixed>  $attributes  what is saved (unchanged values too when nothing changes)
      * @param  array<string, mixed>  $desired  every field the file sets: pointer relative to the unit => value

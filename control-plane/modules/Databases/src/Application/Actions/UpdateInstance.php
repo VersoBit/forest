@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
-use Falak\Databases\Domain\Enums\Engine;
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Databases\Domain\Enums\Engine;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Identity\Contracts\AuditLog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -110,7 +110,7 @@ final class UpdateInstance
     }
 
     /**
-     * falak-db settings an instance accepts (docs/DB_IMAGES.md "Settings"); `tls` stays on, `require_tls` follows the
+     * forest-db settings an instance accepts (docs/DB_IMAGES.md "Settings"); `tls` stays on, `require_tls` follows the
      * instance's flag.
      *
      * @param  array<string, mixed>  $settings

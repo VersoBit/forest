@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Volumes\Contracts;
+namespace Forest\Volumes\Contracts;
 
 /**
  * What a volume is attached to.

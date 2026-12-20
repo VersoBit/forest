@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Servers\Infrastructure;
+namespace Forest\Servers\Infrastructure;
 
-use Falak\Servers\Domain\Models\PhpVersion;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Domain\Models\SshKey;
+use Forest\Servers\Domain\Models\PhpVersion;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Domain\Models\SshKey;
 
 /**
  * Payload builders for single-purpose agent commands owned by Servers.
@@ -45,7 +45,7 @@ final class CommandPayloads
             $entries[] = ['id' => $key->id, 'name' => $key->name, 'public_key' => $key->public_key];
         }
 
-        // Non-exclusive: only the "# falak-managed" block is converged, so provider-installed keys survive.
+        // Non-exclusive: only the "# forest-managed" block is converged, so provider-installed keys survive.
         return ['user' => $unixUser, 'keys' => $entries, 'exclusive' => false];
     }
 }

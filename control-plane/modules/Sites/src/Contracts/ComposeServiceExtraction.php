@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Sites\Contracts;
+namespace Forest\Sites\Contracts;
 
-use Falak\Databases\Contracts\Data\DatabaseData;
-use Falak\Sites\Contracts\Data\ComposeRewrites;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\SourceControl\Contracts\Exceptions\SourceControlException;
+use Forest\Databases\Contracts\Data\DatabaseData;
+use Forest\Sites\Contracts\Data\ComposeRewrites;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\SourceControl\Contracts\Exceptions\SourceControlException;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Takes a service out of a compose stack and runs it as a Falak service instead (docs/plans/COMPOSE_APPS.md, phase 3):
- * a database engine service becomes a Falak-managed database, an app service its own Falak site. The decision is recorded
+ * Takes a service out of a compose stack and runs it as a Forest service instead (docs/plans/COMPOSE_APPS.md, phase 3):
+ * a database engine service becomes a Forest-managed database, an app service its own Forest site. The decision is recorded
  * in the stack's `compose_services`; rendering drops the service and applies {@see rewrites()} to the stack's
- * variables so the rest of the stack points at the Falak service.
+ * variables so the rest of the stack points at the Forest service.
  *
  * Callers check the actor's permissions (database creation for a database, site creation for a site). The service is
  * claimed under the stack's row lock before anything is created, so concurrent requests can't extract it twice, and a
@@ -26,8 +26,8 @@ use Illuminate\Validation\ValidationException;
 interface ComposeServiceExtraction
 {
     /**
-     * Replace $service with a Falak database on the stack's leader server: a new database container <slug>-<service>
-     * (the image tag's major when Falak offers it) joined to the stack's environment network, whose default database is
+     * Replace $service with a Forest database on the stack's leader server: a new database container <slug>-<service>
+     * (the image tag's major when Forest offers it) joined to the stack's environment network, whose default database is
      * named after the service's POSTGRES_DB / MYSQL_DATABASE / MARIADB_DATABASE (else after the service) with its own
      * user, or the existing $databaseId of the same engine. Placed next to the stack in its environment.
      *
@@ -44,7 +44,7 @@ interface ComposeServiceExtraction
     public function toDatabase(string $siteId, string $service, ?string $databaseId, string $engine, ?string $compose = null): DatabaseData;
 
     /**
-     * Run $service as its own Falak site, created in the stack's environment from the same repository and branch:
+     * Run $service as its own Forest site, created in the stack's environment from the same repository and branch:
      * `root_directory` = the service's build context (relative to the stack's root directory in the merged project), its `environment:` as the site's
      * variables, the stack's servers. $site are SiteFactory fields chosen by the user (framework, runtime, name,
      * domain, server_ids, …; they win over the derived ones).

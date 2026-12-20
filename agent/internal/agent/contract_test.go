@@ -12,18 +12,18 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/db"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/facts"
-	"github.com/OthmanHaba/falak/agent/internal/fngateway"
-	"github.com/OthmanHaba/falak/agent/internal/functions"
-	"github.com/OthmanHaba/falak/agent/internal/metrics"
-	"github.com/OthmanHaba/falak/agent/internal/resources"
-	"github.com/OthmanHaba/falak/agent/internal/sandbox"
-	"github.com/OthmanHaba/falak/agent/internal/security"
-	"github.com/OthmanHaba/falak/agent/internal/transport"
-	"github.com/OthmanHaba/falak/agent/internal/volumes"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/db"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/facts"
+	"github.com/VersoBit/forest/agent/internal/fngateway"
+	"github.com/VersoBit/forest/agent/internal/functions"
+	"github.com/VersoBit/forest/agent/internal/metrics"
+	"github.com/VersoBit/forest/agent/internal/resources"
+	"github.com/VersoBit/forest/agent/internal/sandbox"
+	"github.com/VersoBit/forest/agent/internal/security"
+	"github.com/VersoBit/forest/agent/internal/transport"
+	"github.com/VersoBit/forest/agent/internal/volumes"
 )
 
 // Catalogue is the v1 command catalogue from ARCHITECTURE.md §3.
@@ -52,7 +52,7 @@ var Catalogue = []string{
 const (
 	contractsDir = "../../../contracts/agent-protocol"
 	examplesDir  = "../../testdata/command-examples"
-	idBase       = "https://falak.sh/agent-protocol/"
+	idBase       = "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/"
 )
 
 func compiler(t *testing.T) *jsonschema.Compiler {
@@ -221,7 +221,7 @@ func TestTerminalOpenV2Payloads(t *testing.T) {
 	tok := `"relay_token":"eyJ2IjoxfQ.c2lnbmF0dXJlLXNpZ25hdHVyZQ"` // gitleaks:allow (fake token)
 	for _, p := range []string{
 		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W",` + tok + `}`,
-		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W",` + tok + `,"container":{"name":"falak-db-01jdb000000000000000000000"}}`,
+		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W",` + tok + `,"container":{"name":"forest-db-01jdb000000000000000000000"}}`,
 		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W","env":{"APP_ENV":"production"},"container":{"labels":{"com.docker.compose.project":"shop","com.docker.compose.service":"web"},"user":"www-data:www-data","workdir":"/app"}}`,
 		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W",` + tok + `,"sandbox":{"id":"01j9z8y7x6w5v4t3s2r1q0p9na"}}`,
 	} {
@@ -236,9 +236,9 @@ func TestTerminalOpenV2Payloads(t *testing.T) {
 	for _, p := range []string{
 		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W","relay_token":"short"}`,
 		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W","container":{}}`,
-		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W","container":{"name":"web","labels":{"falak.site":"shop"}}}`,
+		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W","container":{"name":"web","labels":{"forest.site":"shop"}}}`,
 		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W","container":{"name":"-web"}}`,
-		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W","container":{"labels":{"falak.site":"a b"}}}`,
+		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W","container":{"labels":{"forest.site":"a b"}}}`,
 		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W","container":{"name":"web","user":"root -v"}}`,
 		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W","container":{"name":"web","workdir":"app"}}`,
 		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W","container":{"name":"web","image":"x"}}`,
@@ -257,7 +257,7 @@ func TestComposeResultsValidate(t *testing.T) {
 	cpu, mem := 12.5, int64(64<<20)
 	code := 137
 	svc := docker.ServiceStatus{Service: "app", ContainerID: "abc", ContainerName: "shop-app-1", State: "exited", ExitCode: &code, Health: "unhealthy",
-		Image: "registry.falak.local/falak/shop/app@sha256:" + strings.Repeat("a", 64), ImageDigest: "sha256:" + strings.Repeat("a", 64),
+		Image: "registry.forest.local/forest/shop/app@sha256:" + strings.Repeat("a", 64), ImageDigest: "sha256:" + strings.Repeat("a", 64),
 		Ports: []docker.PortStatus{{HostIP: "127.0.0.1", HostPort: 3001, ContainerPort: 8080, Protocol: "tcp"}}, Restarts: 3,
 		StartedAt: "2026-09-27T10:00:00Z", CPUPercent: &cpu, MemoryBytes: &mem, MemoryLimit: &mem}
 	for typ, res := range map[string]any{
@@ -265,7 +265,7 @@ func TestComposeResultsValidate(t *testing.T) {
 		"docker.compose.ps":      docker.ComposePsResult{Services: []docker.ServiceStatus{svc}},
 		"docker.compose.restart": docker.ComposeRestartResult{Restarted: []string{"app"}},
 		"docker.compose.pull":    docker.ExitResult{ExitCode: 0},
-		"docker.update":          docker.UpdateResult{Changed: true, Containers: []string{"falak-shop-blue"}},
+		"docker.update":          docker.UpdateResult{Changed: true, Containers: []string{"forest-shop-blue"}},
 	} {
 		sch, err := c.Compile(idBase + "commands/" + typ + ".schema.json#/$defs/result")
 		if err != nil {
@@ -304,11 +304,11 @@ func TestProtocolDocumentsValidate(t *testing.T) {
 	}
 	// With OOM kills and restarts.
 	var q resources.Queue
-	q.Add(resources.Event{Kind: resources.KindOOMKill, Source: resources.SourceContainer, Name: "falak-shop-blue", Site: "shop", Count: 1})
+	q.Add(resources.Event{Kind: resources.KindOOMKill, Source: resources.SourceContainer, Name: "forest-shop-blue", Site: "shop", Count: 1})
 	q.Add(resources.Event{Kind: resources.KindRestart, Source: resources.SourceContainer, Name: "stack-db-1", Project: "stack", Service: "db", Count: 3})
 	q.Add(resources.Event{Kind: resources.KindOOMKill, Source: resources.SourceSlice, Name: "worker_01j9z8y7x6w5v4t3s2r1q0p9na", Count: 2})
 	q.Add(resources.Event{Kind: resources.KindRestart, Source: resources.SourceProgram, Name: "shop.worker-01j9z8y7x6w5v4t3s2r1q0p9na", Site: "shop", Count: 1})
-	q.Add(resources.Event{Kind: resources.KindOOMKill, Source: resources.SourceContainer, Name: "falak-db-01hzyinst00000000000000001", Instance: "01hzyinst00000000000000001", Count: 1})
+	q.Add(resources.Event{Kind: resources.KindOOMKill, Source: resources.SourceContainer, Name: "forest-db-01hzyinst00000000000000001", Instance: "01hzyinst00000000000000001", Count: 1})
 	ev, _ := q.Pending()
 	b, _ = json.Marshal(transport.Heartbeat{At: time.Now(), UptimeS: 5, Load: [3]float64{0.1, 0.2, 0.3}, RunningCommands: []string{}, ServiceEvents: ev})
 	v, _ = jsonschema.UnmarshalJSON(bytes.NewReader(b))
@@ -373,9 +373,9 @@ func TestDatabaseSchemas(t *testing.T) {
 		{"db.create", `{` + inst + `,"engine":"redis","name":"x"}`, false},
 		{"db.create", `{"instance":"../x","engine":"postgres","name":"x"}`, false},
 		{"db.user.apply", `{` + inst + `,"engine":"postgres","username":"app","remote":true}`, false},
-		{"db.instance.create", `{"instance":{"id":"01hzyinst00000000000000001","engine":"postgres","version":"17","image":"ghcr.io/falak-sh/falak-postgres:17","volume_id":"01hzyvol000000000000000001","memory_bytes":1024},"password":"x"}`, false},
-		{"db.instance.create", `{"instance":{"id":"01hzyinst00000000000000001","engine":"postgres","version":"17","image":"ghcr.io/falak-sh/falak-postgres:17","volume_id":"01hzyvol000000000000000001","memory_bytes":536870912,"network":"bridge"},"password":"x"}`, false},
-		{"db.instance.create", `{"instance":{"id":"01hzyinst00000000000000001","engine":"postgres","version":"17","image":"ghcr.io/falak-sh/falak-postgres:17","volume_id":"01hzyvol000000000000000001","memory_bytes":536870912},"password":""}`, false},
+		{"db.instance.create", `{"instance":{"id":"01hzyinst00000000000000001","engine":"postgres","version":"17","image":"ghcr.io/versobit/forest-postgres:17","volume_id":"01hzyvol000000000000000001","memory_bytes":1024},"password":"x"}`, false},
+		{"db.instance.create", `{"instance":{"id":"01hzyinst00000000000000001","engine":"postgres","version":"17","image":"ghcr.io/versobit/forest-postgres:17","volume_id":"01hzyvol000000000000000001","memory_bytes":536870912,"network":"bridge"},"password":"x"}`, false},
+		{"db.instance.create", `{"instance":{"id":"01hzyinst00000000000000001","engine":"postgres","version":"17","image":"ghcr.io/versobit/forest-postgres:17","volume_id":"01hzyvol000000000000000001","memory_bytes":536870912},"password":""}`, false},
 		{"db.instance.upgrade", `{"mode":"minor","source":{"id":"01hzyinst00000000000000001","engine":"postgres"},"target":{"id":"01hzyinst00000000000000002","engine":"postgres"},"databases":[],"alias":"a"}`, false},
 		{"db.instance.upgrade", `{"mode":"major","source":{"id":"01hzyinst00000000000000001","engine":"redis"},"target":{"id":"01hzyinst00000000000000002","engine":"redis"},"databases":[],"alias":"a"}`, false},
 	} {
@@ -505,11 +505,11 @@ func TestVolumeResultsValidate(t *testing.T) {
 	used, size, avail, yes := int64(10), int64(100), int64(90), true
 	sha := strings.Repeat("a", 64)
 	for typ, res := range map[string]any{
-		"volume.create": volumes.CreateResult{Path: "/var/lib/falak/volumes/x", SizeBytes: 1 << 30, Created: true},
+		"volume.create": volumes.CreateResult{Path: "/var/lib/forest/volumes/x", SizeBytes: 1 << 30, Created: true},
 		"volume.resize": volumes.ResizeResult{SizeBytes: 2 << 30, PreviousBytes: 1 << 30, Grown: true},
 		"volume.delete": volumes.DeleteResult{Deleted: true, Existed: true},
 		"volume.inventory": volumes.InventoryResult{Volumes: []volumes.VolumeUsage{
-			{ID: "01j9z8y7x6w5v4t3s2r1q0p9na", Kind: "sized", Exists: true, UsedBytes: &used, SizeBytes: &size, AvailableBytes: &avail, Mounted: &yes, Containers: []string{"falak-shop-blue"}},
+			{ID: "01j9z8y7x6w5v4t3s2r1q0p9na", Kind: "sized", Exists: true, UsedBytes: &used, SizeBytes: &size, AvailableBytes: &avail, Mounted: &yes, Containers: []string{"forest-shop-blue"}},
 			{ID: "01j9z8y7x6w5v4t3s2r1q0p9nb", Kind: "docker", Exists: false},
 		}, Docker: []volumes.DockerVolume{{Name: "shop_pgdata", Driver: "local", Labels: map[string]string{"a": "b"}, Containers: []string{"shop-db-1"}}}, DurationMS: 3},
 		"volume.archive": volumes.ArchiveResult{SizeBytes: 10, SHA256: sha, Location: "https://s3.example.com/k", UncompressedBytes: 20, Files: 2, DurationMS: 1, Containers: []string{"c"},

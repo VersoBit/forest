@@ -2,15 +2,15 @@ import { SpanKind, type Attributes } from '@opentelemetry/api';
 import { BasicTracerProvider, InMemorySpanExporter, SimpleSpanProcessor, type ReadableSpan } from '@opentelemetry/sdk-trace-base';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { FalakSpanProcessor } from '../src/mapping.js';
+import { ForestSpanProcessor } from '../src/mapping.js';
 import { Redactor } from '../src/redact.js';
 import { DEFAULT_REDACT_KEYS, type RedactCallback } from '../src/config.js';
 
-/** A local (non-global) provider whose spans go through the Falak processor into memory. */
+/** A local (non-global) provider whose spans go through the Forest processor into memory. */
 export function localProvider(redact?: RedactCallback) {
   const exporter = new InMemorySpanExporter();
   const provider = new BasicTracerProvider({
-    spanProcessors: [new FalakSpanProcessor(new SimpleSpanProcessor(exporter), new Redactor(DEFAULT_REDACT_KEYS), redact)],
+    spanProcessors: [new ForestSpanProcessor(new SimpleSpanProcessor(exporter), new Redactor(DEFAULT_REDACT_KEYS), redact)],
   });
   const tracer = provider.getTracer('test');
 
@@ -34,10 +34,8 @@ export interface Received {
   body: any;
 }
 
-/** Fake OTLP/HTTP receiver (JSON). */
-export async function fakeOtlpServer(): Promise<{ url: string; received: Received[]; close(): Promise<void>; waitFor(pred: (r: Received[]) => boolean, ms?: number): Promise<void> }> {
-  const received: Received[] = [];
-  const server: Server = createServer((req: IncomingMessage, res) => {
+function otlpReceiver(received: Received[]): Server {
+  return createServer((req: IncomingMessage, res) => {
     const chunks: Buffer[] = [];
     req.on('data', (c: Buffer) => chunks.push(c));
     req.on('end', () => {
@@ -53,6 +51,20 @@ export async function fakeOtlpServer(): Promise<{ url: string; received: Receive
       res.end('{}');
     });
   });
+}
+
+async function waitForReceived(received: Received[], pred: (r: Received[]) => boolean, ms = 5000): Promise<void> {
+  const until = Date.now() + ms;
+  while (!pred(received)) {
+    if (Date.now() > until) throw new Error(`timed out; received: ${received.map((r) => r.path).join(', ')}`);
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
+
+/** Fake OTLP/HTTP receiver (JSON). */
+export async function fakeOtlpServer(): Promise<{ url: string; received: Received[]; close(): Promise<void>; waitFor(pred: (r: Received[]) => boolean, ms?: number): Promise<void> }> {
+  const received: Received[] = [];
+  const server = otlpReceiver(received);
 
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
@@ -61,13 +73,28 @@ export async function fakeOtlpServer(): Promise<{ url: string; received: Receive
     url: `http://127.0.0.1:${port}`,
     received,
     close: () => new Promise((resolve) => server.close(() => resolve())),
-    async waitFor(pred, ms = 5000) {
-      const until = Date.now() + ms;
-      while (!pred(received)) {
-        if (Date.now() > until) throw new Error(`timed out; received: ${received.map((r) => r.path).join(', ')}`);
-        await new Promise((r) => setTimeout(r, 20));
-      }
-    },
+    waitFor: (pred, ms) => waitForReceived(received, pred, ms),
+  };
+}
+
+/** Fake OTLP/HTTP receiver on a Unix socket (JSON). */
+export async function fakeOtlpUnixServer(socketPath: string): Promise<{ socketPath: string; received: Received[]; close(): Promise<void>; waitFor(pred: (r: Received[]) => boolean, ms?: number): Promise<void> }> {
+  const received: Received[] = [];
+  const server = otlpReceiver(received);
+
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(socketPath, () => {
+      server.off('error', reject);
+      resolve();
+    });
+  });
+
+  return {
+    socketPath,
+    received,
+    close: () => new Promise((resolve) => server.close(() => resolve())),
+    waitFor: (pred, ms) => waitForReceived(received, pred, ms),
   };
 }
 

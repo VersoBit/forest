@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Secrets\Application\Actions;
+namespace Forest\Secrets\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Secrets\Application\Providers\LinkedReferences;
-use Falak\Secrets\Application\Scopes;
-use Falak\Secrets\Application\SecretCipher;
-use Falak\Secrets\Contracts\SecretScope;
-use Falak\Secrets\Domain\Enums\OnChange;
-use Falak\Secrets\Domain\Enums\SecretKind;
-use Falak\Secrets\Domain\Models\Secret;
-use Falak\Secrets\Domain\Models\SecretVersion;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Secrets\Application\Providers\LinkedReferences;
+use Forest\Secrets\Application\Scopes;
+use Forest\Secrets\Application\SecretCipher;
+use Forest\Secrets\Contracts\SecretScope;
+use Forest\Secrets\Domain\Enums\OnChange;
+use Forest\Secrets\Domain\Enums\SecretKind;
+use Forest\Secrets\Domain\Models\Secret;
+use Forest\Secrets\Domain\Models\SecretVersion;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;

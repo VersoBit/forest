@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/sandbox.inventory.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/sandbox.inventory.schema.json",
   "title": "sandbox.inventory — the sandboxes the agent runs (from runsc list and its state directory), for the control plane's reconciliation. sandbox.v2 agents add their snapshots. Feature sandbox.v1",
   "type": "object",
   "additionalProperties": false,

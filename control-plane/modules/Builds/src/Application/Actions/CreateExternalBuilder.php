@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Builds\Application\Actions;
+namespace Forest\Builds\Application\Actions;
 
-use Falak\Builds\Domain\Models\Builder;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Builds\Domain\Models\Builder;
+use Forest\Identity\Contracts\AuditLog;
 
 /**
- * A builder the organization runs itself (`falak-builder serve --url … --token …`). Returns the plain
+ * A builder the organization runs itself (`forest-builder serve --url … --token …`). Returns the plain
  * token, which is shown once.
  */
 final class CreateExternalBuilder

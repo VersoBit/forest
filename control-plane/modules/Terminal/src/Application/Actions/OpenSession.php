@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Terminal\Application\Actions;
+namespace Forest\Terminal\Application\Actions;
 
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sandboxes\Contracts\SandboxDirectory;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Terminal\Domain\Data\ConsoleTarget;
-use Falak\Terminal\Domain\Enums\SessionStatus;
-use Falak\Terminal\Domain\Models\TerminalSession;
-use Falak\Terminal\Events\TerminalSessionOpened;
-use Falak\Terminal\Infrastructure\RelayTokens;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sandboxes\Contracts\SandboxDirectory;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Terminal\Domain\Data\ConsoleTarget;
+use Forest\Terminal\Domain\Enums\SessionStatus;
+use Forest\Terminal\Domain\Models\TerminalSession;
+use Forest\Terminal\Events\TerminalSessionOpened;
+use Forest\Terminal\Infrastructure\RelayTokens;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -25,7 +25,7 @@ final class OpenSession
 {
     public const FEATURE = 'terminal.v2';
 
-    public const AGENT_TOO_OLD = 'The Falak agent on this server is too old for consoles; update it first.';
+    public const AGENT_TOO_OLD = 'The Forest agent on this server is too old for consoles; update it first.';
 
     public function __construct(
         private readonly ServerDirectory $servers,
@@ -48,7 +48,7 @@ final class OpenSession
     }
 
     /**
-     * @param  bool  $requireRelay  the caller only speaks the relay (the API / `falak console`): refuse agents without it
+     * @param  bool  $requireRelay  the caller only speaks the relay (the API / `forest console`): refuse agents without it
      */
     public function open(string $organizationId, string $userId, ConsoleTarget $target, int $cols = 80, int $rows = 24, bool $requireRelay = false): TerminalSession
     {
@@ -70,7 +70,7 @@ final class OpenSession
         }
 
         if ($target->sandbox !== null && ! $agent?->supports(SandboxDirectory::FEATURE)) {
-            throw ValidationException::withMessages(['server' => 'The Falak agent on this server is too old for sandboxes; update it first.']);
+            throw ValidationException::withMessages(['server' => 'The Forest agent on this server is too old for sandboxes; update it first.']);
         }
 
         $relayed = $v2 && RelayTokens::enabled();

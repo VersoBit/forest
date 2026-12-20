@@ -13,21 +13,21 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/backupcrypt"
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/backupcrypt"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
-func TestCreateDropAndUserApplyRunFalakDB(t *testing.T) {
+func TestCreateDropAndUserApplyRunForestDB(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
 	if _, err := h.db.InstanceCreate(ctx, createPayload(), stream()); err != nil {
 		t.Fatal(err)
 	}
 	var spec string
-	h.run.OnFunc("docker exec falak-db-"+instID+" falak-db user apply", func(c runnertest.Call) (runner.Result, error) {
-		b, _ := os.ReadFile(h.path("/run/falak/secrets/falak-db-" + instID + strings.TrimPrefix(c.Args[len(c.Args)-1], "/run/secrets")))
+	h.run.OnFunc("docker exec forest-db-"+instID+" forest-db user apply", func(c runnertest.Call) (runner.Result, error) {
+		b, _ := os.ReadFile(h.path("/run/forest/secrets/forest-db-" + instID + strings.TrimPrefix(c.Args[len(c.Args)-1], "/run/secrets")))
 		spec = string(b)
 		return runner.Result{Stdout: []byte(`{"changed":true}`)}, nil
 	})
@@ -48,10 +48,10 @@ func TestCreateDropAndUserApplyRunFalakDB(t *testing.T) {
 	}
 	lines := h.run.Lines()
 	want := []string{
-		"docker exec falak-db-" + instID + " falak-db database create --name shop --charset utf8mb4 --collation utf8mb4_0900_ai_ci",
-		"docker exec falak-db-" + instID + " falak-db database drop --name shop",
+		"docker exec forest-db-" + instID + " forest-db database create --name shop --charset utf8mb4 --collation utf8mb4_0900_ai_ci",
+		"docker exec forest-db-" + instID + " forest-db database drop --name shop",
 	}
-	if lines[0] != want[0] || lines[1] != want[1] || !strings.HasPrefix(lines[2], "docker exec falak-db-"+instID+" falak-db user apply --spec /run/secrets/.spec-") {
+	if lines[0] != want[0] || lines[1] != want[1] || !strings.HasPrefix(lines[2], "docker exec forest-db-"+instID+" forest-db user apply --spec /run/secrets/.spec-") {
 		t.Errorf("lines %q", lines)
 	}
 	if strings.Contains(strings.Join(lines, " "), "u-pw") {
@@ -60,7 +60,7 @@ func TestCreateDropAndUserApplyRunFalakDB(t *testing.T) {
 	if !strings.Contains(spec, `"password":"u-pw"`) || !strings.Contains(spec, `"state":"present"`) || !strings.Contains(spec, `"host":"%"`) {
 		t.Errorf("spec %q", spec)
 	}
-	entries, _ := os.ReadDir(h.path("/run/falak/secrets/falak-db-" + instID))
+	entries, _ := os.ReadDir(h.path("/run/forest/secrets/forest-db-" + instID))
 	if len(entries) != 1 || entries[0].Name() != "password" {
 		t.Errorf("spec file left behind: %v", entries)
 	}
@@ -128,16 +128,16 @@ func opened(t *testing.T, b []byte) string {
 	return string(plain)
 }
 
-func TestBackupStreamsFalakDBToThePresignedURL(t *testing.T) {
+func TestBackupStreamsForestDBToThePresignedURL(t *testing.T) {
 	h := newHarness(t)
 	var ps putServer
 	srv := httptest.NewTLSServer(http.HandlerFunc(ps.handler))
 	defer srv.Close()
 	h.db.d.HTTP = srv.Client()
-	h.run.On("docker exec falak-db-"+instID+" falak-db backup logical --database app --out -", runner.Result{
-		Stdout: []byte("PGDMP-custom-format"), Stderr: []byte("pg_dump: done\n" + `falak-db-result: {"kind":"logical","bytes":19}` + "\n"),
+	h.run.On("docker exec forest-db-"+instID+" forest-db backup logical --database app --out -", runner.Result{
+		Stdout: []byte("PGDMP-custom-format"), Stderr: []byte("pg_dump: done\n" + `forest-db-result: {"kind":"logical","bytes":19}` + "\n"),
 	})
-	h.run.On("docker exec falak-db-"+instID+" falak-db table-counts --database app", runner.Result{Stdout: []byte(`{"tables":{"public.users":42}}`)})
+	h.run.On("docker exec forest-db-"+instID+" forest-db table-counts --database app", runner.Result{Stdout: []byte(`{"tables":{"public.users":42}}`)})
 	res, err := h.db.Backup(context.Background(), BackupPayload{Instance: instID, Engine: "postgres", Database: "app", Encryption: testEnc, TableCounts: true,
 		Destination: Location{Kind: "presigned_url", URL: srv.URL + "/b/k?X-Amz-Signature=abc"}}, stream())
 	if err != nil {
@@ -158,8 +158,8 @@ func TestBackupStreamsFalakDBToThePresignedURL(t *testing.T) {
 		t.Errorf("counts %v", r.TableCounts)
 	}
 
-	// No result line (falak-db died mid-stream): failed.
-	h.run.On("docker exec falak-db-"+instID+" falak-db backup logical --out -", runner.Result{Stdout: []byte("REDIS0012xyz")})
+	// No result line (forest-db died mid-stream): failed.
+	h.run.On("docker exec forest-db-"+instID+" forest-db backup logical --out -", runner.Result{Stdout: []byte("REDIS0012xyz")})
 	if _, err := h.db.Backup(context.Background(), BackupPayload{Instance: instID, Engine: "redis", Database: "cache", Encryption: testEnc,
 		Destination: Location{Kind: "presigned_url", URL: srv.URL + "/b/k"}}, stream()); err == nil || !strings.Contains(err.Error(), "no result") {
 		t.Errorf("missing result: %v", err)
@@ -173,7 +173,7 @@ func TestBackupStreamsFalakDBToThePresignedURL(t *testing.T) {
 
 func TestBackupRecordsTheRDBHeader(t *testing.T) {
 	h := newHarness(t)
-	h.run.On("docker exec", runner.Result{Stdout: []byte("VALKEY080\x00\x01data"), Stderr: []byte(`falak-db-result: {"bytes":15}` + "\n")})
+	h.run.On("docker exec", runner.Result{Stdout: []byte("VALKEY080\x00\x01data"), Stderr: []byte(`forest-db-result: {"bytes":15}` + "\n")})
 	dest := t.TempDir() + "/out.rdb"
 	res, err := h.db.Backup(context.Background(), BackupPayload{Instance: instID, Engine: "valkey", Database: "cache", Encryption: testEnc,
 		Destination: Location{Kind: "local", Path: dest}}, stream())
@@ -201,10 +201,10 @@ func sealedFile(t *testing.T, h *harness, content string) (string, string) {
 	return "/srv/dump.fkb", hex.EncodeToString(sum[:])
 }
 
-func TestRestoreSQLPipesIntoFalakDB(t *testing.T) {
+func TestRestoreSQLPipesIntoForestDB(t *testing.T) {
 	h := newHarness(t)
 	var in string
-	h.run.OnFunc("docker exec -i falak-db-"+instID+" falak-db restore logical", func(c runnertest.Call) (runner.Result, error) {
+	h.run.OnFunc("docker exec -i forest-db-"+instID+" forest-db restore logical", func(c runnertest.Call) (runner.Result, error) {
 		in = c.Stdin
 		return runner.Result{Stdout: []byte(`{}`)}, nil
 	})
@@ -216,7 +216,7 @@ func TestRestoreSQLPipesIntoFalakDB(t *testing.T) {
 	}
 	lines := h.run.Lines()
 	// PostgreSQL: swapped in from a scratch database, ownership to the app user.
-	if len(lines) != 1 || lines[0] != "docker exec -i falak-db-"+instID+" falak-db restore logical --database app --in - --swap --owner app" || in != "PGDMP" || res.(RestoreResult).Bytes != 5 {
+	if len(lines) != 1 || lines[0] != "docker exec -i forest-db-"+instID+" forest-db restore logical --database app --in - --swap --owner app" || in != "PGDMP" || res.(RestoreResult).Bytes != 5 {
 		t.Errorf("lines %q stdin %q res %+v", lines, in, res)
 	}
 }
@@ -225,14 +225,14 @@ func TestRestoreKeyValueStopsTheInstance(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
 	p := createPayload()
-	p.Instance.Engine, p.Instance.Version, p.Instance.Image, p.Instance.TLS = "redis", "8", "ghcr.io/falak-sh/falak-redis:8", nil
+	p.Instance.Engine, p.Instance.Version, p.Instance.Image, p.Instance.TLS = "redis", "8", "ghcr.io/versobit/forest-redis:8", nil
 	if _, err := h.db.InstanceCreate(ctx, p, stream()); err != nil {
 		t.Fatal(err)
 	}
 	var in string
 	h.run.OnFunc("docker run", func(c runnertest.Call) (runner.Result, error) {
 		in = c.Stdin
-		if h.dock.containers["falak-db-"+instID].State.Running {
+		if h.dock.containers["forest-db-"+instID].State.Running {
 			t.Error("restored into a running instance")
 		}
 		return runner.Result{}, nil
@@ -244,12 +244,12 @@ func TestRestoreKeyValueStopsTheInstance(t *testing.T) {
 		t.Fatal(err)
 	}
 	line := h.run.Lines()[0]
-	want := "docker run --rm -i --name falak-db-" + instID + "-restore --network none --entrypoint falak-db --mount type=bind,source=" +
-		h.path("/var/lib/falak/volumes/"+volID+"/data") + ",target=/data sha256:img1 restore logical --in -"
+	want := "docker run --rm -i --name forest-db-" + instID + "-restore --network none --entrypoint forest-db --mount type=bind,source=" +
+		h.path("/var/lib/forest/volumes/"+volID+"/data") + ",target=/data sha256:img1 restore logical --in -"
 	if line != want || in != "REDIS0012..." {
 		t.Errorf("line %q\nwant %q\nstdin %q", line, want, in)
 	}
-	if !h.dock.containers["falak-db-"+instID].State.Running || !h.dock.called("start falak-db-"+instID) {
+	if !h.dock.containers["forest-db-"+instID].State.Running || !h.dock.called("start forest-db-"+instID) {
 		t.Errorf("instance not started again: %v", h.dock.calls)
 	}
 
@@ -257,12 +257,12 @@ func TestRestoreKeyValueStopsTheInstance(t *testing.T) {
 	h.run.Reset()
 	h2 := newHarness(t)
 	h2.db.InstanceCreate(ctx, p, stream())
-	h2.run.On("docker run", runner.Result{ExitCode: 4, Stderr: []byte("falak-db: conflict")})
+	h2.run.On("docker run", runner.Result{ExitCode: 4, Stderr: []byte("forest-db: conflict")})
 	file, sha = sealedFile(t, h2, "REDIS0012...")
 	if _, err := h2.db.Restore(ctx, RestorePayload{Instance: instID, Engine: "redis", Database: "cache", Encryption: testEnc, Source: Location{Kind: "local", Path: file}, SHA256: sha}, stream()); err == nil {
 		t.Fatal("failed restore succeeded")
 	}
-	if !h2.dock.containers["falak-db-"+instID].State.Running {
+	if !h2.dock.containers["forest-db-"+instID].State.Running {
 		t.Error("instance left stopped")
 	}
 }

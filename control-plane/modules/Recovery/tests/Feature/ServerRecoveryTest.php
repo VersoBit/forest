@@ -1,25 +1,25 @@
 <?php
 
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Databases\Domain\Enums\ResourceStatus;
-use Falak\Databases\Domain\Models\Backup;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Deployments\Contracts\DeploymentTrigger;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Fleet\Contracts\AgentStatus;
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Identity\Contracts\Role;
-use Falak\Recovery\Application\Jobs\AdvanceServerRecoveries;
-use Falak\Recovery\Domain\Models\ServerRecovery;
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Domain\Enums\PhpVersionStatus;
-use Falak\Servers\Domain\Models\PhpVersion;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\Volumes\Contracts\VolumeKind;
-use Falak\Volumes\Domain\Models\Volume;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Databases\Domain\Enums\ResourceStatus;
+use Forest\Databases\Domain\Models\Backup;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Deployments\Contracts\DeploymentTrigger;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Fleet\Contracts\AgentStatus;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Identity\Contracts\Role;
+use Forest\Recovery\Application\Jobs\AdvanceServerRecoveries;
+use Forest\Recovery\Domain\Models\ServerRecovery;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Domain\Enums\PhpVersionStatus;
+use Forest\Servers\Domain\Models\PhpVersion;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\Volumes\Contracts\VolumeKind;
+use Forest\Volumes\Domain\Models\Volume;
 use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\FakeAgentGateway;
@@ -58,7 +58,7 @@ beforeEach(function () {
     $this->provider = databases_provider($this->organization);
     $this->post("/databases/databases/{$this->db->id}/backups", ['storage_provider_id' => $this->provider->id])->assertSessionHasNoErrors();
     $command = $this->agents->last('db.backup');
-    $this->agents->succeed($command['handle'], ['size_bytes' => 4000, 'sha256' => hash('sha256', 'dump'), 'location' => 's3://falak-backups/x', 'duration_ms' => 4200,
+    $this->agents->succeed($command['handle'], ['size_bytes' => 4000, 'sha256' => hash('sha256', 'dump'), 'location' => 's3://forest-backups/x', 'duration_ms' => 4200,
         'plaintext_sha256' => hash('sha256', 'plain dump'), 'encryption' => $command['payload']['encryption']['mode'], 'key_id' => $command['payload']['encryption']['key_id'],
         'cipher' => 'aes-256-gcm', 'compression' => 'zstd']);
     Backup::query()->update(['finished_at' => now()->subHours(3)]);
@@ -137,7 +137,7 @@ it('moves the services, relocates and restores the databases, redeploys, and lis
         ->and(recovery_step($recovery, 'databases')['status'])->toBe('running');
     $instance = $this->instance->refresh();
     expect($instance->server_id)->toBe($this->target->id)->and($instance->status)->toBe(InstanceStatus::Pending)
-        ->and($instance->hostname)->toBe("falak-db-{$instance->id}")
+        ->and($instance->hostname)->toBe("forest-db-{$instance->id}")
         ->and(Volume::query()->find($instance->volume_id)?->server_id)->toBe($this->target->id)
         ->and(Database::query()->find($this->db->id)?->server_id)->toBe($this->target->id);
 

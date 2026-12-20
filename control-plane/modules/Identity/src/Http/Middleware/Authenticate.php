@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Identity\Http\Middleware;
+namespace Forest\Identity\Http\Middleware;
 
 use Closure;
 use Illuminate\Auth\Middleware\Authenticate as BaseAuthenticate;

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Edge\Infrastructure\Dns;
+namespace Forest\Edge\Infrastructure\Dns;
 
 final readonly class DnsAnswer
 {

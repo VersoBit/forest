@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Servers\Http\Requests;
+namespace Forest\Servers\Http\Requests;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Providers\Contracts\ProviderType;
-use Falak\Servers\Contracts\ServerType;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Providers\Contracts\ProviderType;
+use Forest\Servers\Contracts\ServerType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 

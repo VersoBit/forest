@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Kernel\Http\HostCookies;
+use Forest\Identity\Contracts\Role;
+use Forest\Kernel\Http\HostCookies;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
@@ -100,13 +100,13 @@ it('prefixes the remember-me cookie too', function () {
 });
 
 it('keeps unprefixed, non-Secure names on a plain-HTTP install (the prefix needs Secure)', function () {
-    config(['app.url' => 'http://falak.test']);
+    config(['app.url' => 'http://forest.test']);
 
     expect(HostCookies::secure())->toBeFalse()
-        ->and(HostCookies::sessionName())->toBe('falak_session')
+        ->and(HostCookies::sessionName())->toBe('forest_session')
         ->and(HostCookies::xsrfName())->toBe('XSRF-TOKEN')
         ->and(HostCookies::name('remember_web'))->toBe('remember_web');
 
-    config(['app.url' => 'https://falak.test']);
+    config(['app.url' => 'https://forest.test']);
     expect(HostCookies::sessionName())->toBe(HostCookies::SESSION)->and(HostCookies::xsrfName())->toBe(HostCookies::XSRF);
 });

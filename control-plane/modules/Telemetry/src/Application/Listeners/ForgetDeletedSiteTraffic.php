@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Telemetry\Application\Listeners;
+namespace Forest\Telemetry\Application\Listeners;
 
-use Falak\Sites\Events\SiteDeleted;
-use Falak\Telemetry\Domain\Models\HttpSettings;
+use Forest\Sites\Events\SiteDeleted;
+use Forest\Telemetry\Domain\Models\HttpSettings;
 use Illuminate\Support\Facades\DB;
 
 /**

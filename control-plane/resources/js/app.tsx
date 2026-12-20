@@ -12,7 +12,7 @@ declare global {
     const route: typeof routeFn;
 }
 
-const appName = import.meta.env.VITE_APP_NAME || 'Falak';
+const appName = import.meta.env.VITE_APP_NAME || 'Forest';
 
 // Inertia's requests go through axios, which echoes the CSRF cookie in X-XSRF-TOKEN: the cookie is `__Host-` prefixed.
 axios.defaults.xsrfCookieName = xsrfCookieName();

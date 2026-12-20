@@ -1,15 +1,15 @@
 import { type SharedData } from '@/types';
 
-/** The `falakUpdate` shared prop: only the install's operators (owners / admins of its operator organization) get it. */
-export interface FalakUpdateShared {
+/** The `forestUpdate` shared prop: only the install's operators (owners / admins of its operator organization) get it. */
+export interface ForestUpdateShared {
     current: string | null;
     latest: string | null;
     update_available: boolean;
     settings_url: string;
 }
 
-export function falakUpdateOf(props: SharedData): FalakUpdateShared | null {
-    return (props.falakUpdate as FalakUpdateShared | null | undefined) ?? null;
+export function forestUpdateOf(props: SharedData): ForestUpdateShared | null {
+    return (props.forestUpdate as ForestUpdateShared | null | undefined) ?? null;
 }
 
 /** The cached GitHub release (ReleaseCheck). `notes` is plain text: render it as text, never as HTML. */
@@ -26,7 +26,7 @@ export type HostAction = 'update' | 'local-server';
 
 /** HostChannel::state(): request.json not picked up yet (`pending`) and the host's status.json (`status`). */
 export interface HostChannelState {
-    /** The directory is mounted; `available` also needs falak-ctl's channel.json (sudo falak-ctl up once). */
+    /** The directory is mounted; `available` also needs forest-ctl's channel.json (sudo forest-ctl up once). */
     mounted: boolean;
     available: boolean;
     busy: boolean;
@@ -45,7 +45,7 @@ export interface HostChannelState {
     } | null;
 }
 
-/** GET /settings/falak-updates/status. */
+/** GET /settings/forest-updates/status. */
 export interface HostStatusResponse {
     current: string | null;
     channel: HostChannelState;

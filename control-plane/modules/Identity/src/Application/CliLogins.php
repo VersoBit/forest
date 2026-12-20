@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Identity\Application;
+namespace Forest\Identity\Application;
 
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Domain\Models\CliLogin;
-use Falak\Identity\Domain\Models\User;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Domain\Models\CliLogin;
+use Forest\Identity\Domain\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * `falak login` in the browser: RFC 8628 device authorization on top of the panel's own sign-in.
+ * `forest login` in the browser: RFC 8628 device authorization on top of the panel's own sign-in.
  *
  * The CLI starts a login and gets a device code (secret, kept by the CLI) and a user code (shown to the person).
  * The person opens /cli/authorize/{user code}, signs in as usual and approves with a fresh password (+ 2FA) check,
@@ -83,7 +83,7 @@ final class CliLogins
         $updated = CliLogin::query()->whereKey($login->id)->where('status', 'pending')->where('expires_at', '>', Carbon::now())
             ->update(['status' => 'approved', 'user_id' => $user->id, 'organization_id' => $organizationId, 'updated_at' => Carbon::now()]);
         if ($updated !== 1) {
-            throw ValidationException::withMessages(['code' => 'This login request has expired or was already answered. Run `falak login` again.']);
+            throw ValidationException::withMessages(['code' => 'This login request has expired or was already answered. Run `forest login` again.']);
         }
         $this->audit->record('cli_login.approved', 'cli_login', $login->id, ['client' => $login->client_name, 'ip' => $login->ip_address], $organizationId, $user->id);
     }

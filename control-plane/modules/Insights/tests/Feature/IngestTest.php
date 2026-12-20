@@ -1,14 +1,14 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Insights\Contracts\IssueDirectory;
-use Falak\Insights\Contracts\IssueKind;
-use Falak\Insights\Contracts\IssueStatus;
-use Falak\Insights\Domain\Models\ExceptionOccurrence;
-use Falak\Insights\Domain\Models\Issue;
-use Falak\Insights\Events\IssueOpened;
-use Falak\Insights\Events\IssueRegressed;
-use Falak\Insights\Events\IssueResolved;
+use Forest\Identity\Contracts\Role;
+use Forest\Insights\Contracts\IssueDirectory;
+use Forest\Insights\Contracts\IssueKind;
+use Forest\Insights\Contracts\IssueStatus;
+use Forest\Insights\Domain\Models\ExceptionOccurrence;
+use Forest\Insights\Domain\Models\Issue;
+use Forest\Insights\Events\IssueOpened;
+use Forest\Insights\Events\IssueRegressed;
+use Forest\Insights\Events\IssueResolved;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
@@ -16,7 +16,7 @@ require_once __DIR__.'/../Support/helpers.php';
 require_once __DIR__.'/../../../Fleet/tests/Support/helpers.php';
 
 beforeEach(function () {
-    config(['fleet.ca_path' => sys_get_temp_dir().'/falak-ca-test']);
+    config(['fleet.ca_path' => sys_get_temp_dir().'/forest-ca-test']);
     [$this->user, $this->organization] = actingAsMember(Role::Developer);
 });
 

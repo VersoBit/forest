@@ -2,7 +2,7 @@
 
 return [
     // Debounce window for proc.apply / cron.apply after a change (bursts converge once).
-    'apply_delay_seconds' => (int) env('FALAK_PROCESSES_APPLY_DELAY', 2),
+    'apply_delay_seconds' => (int) env('FOREST_PROCESSES_APPLY_DELAY', 2),
     'apply_timeout_seconds' => 120,
     'restart_timeout_seconds' => 300,
 
@@ -23,7 +23,7 @@ return [
     'scheduler_timeout' => 3600,
 
     // Periodic proc.status for crash-loop detection (minutes; 0 disables).
-    'status_poll_minutes' => (int) env('FALAK_PROCESSES_STATUS_POLL', 5),
+    'status_poll_minutes' => (int) env('FOREST_PROCESSES_STATUS_POLL', 5),
     // A program in backoff with at least this many restarts (or fatal) is crash-looping.
     'crash_loop_restarts' => 5,
 ];

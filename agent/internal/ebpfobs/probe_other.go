@@ -5,7 +5,7 @@ package ebpfobs
 import (
 	"errors"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 )
 
 const platformSupported = false

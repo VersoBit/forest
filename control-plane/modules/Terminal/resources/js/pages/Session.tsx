@@ -1,9 +1,9 @@
-import { AppShell } from '@/components/falak/app-shell';
-import { Avatar } from '@/components/falak/avatar';
-import { Button } from '@/components/falak/button';
-import { Tag } from '@/components/falak/tag';
-import { toast } from '@/components/falak/toast';
-import { Tooltip } from '@/components/falak/tooltip';
+import { AppShell } from '@/components/forest/app-shell';
+import { Avatar } from '@/components/forest/avatar';
+import { Button } from '@/components/forest/button';
+import { Tag } from '@/components/forest/tag';
+import { toast } from '@/components/forest/toast';
+import { Tooltip } from '@/components/forest/tooltip';
 import { echo } from '@/lib/echo';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';

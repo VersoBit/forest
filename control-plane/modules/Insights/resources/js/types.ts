@@ -101,7 +101,7 @@ export interface TopIssue {
     last_seen_at: string;
 }
 
-/** Falak\Insights\Application\Queries\SiteOverview output. */
+/** Forest\Insights\Application\Queries\SiteOverview output. */
 export interface OverviewData {
     range: string;
     from: string;

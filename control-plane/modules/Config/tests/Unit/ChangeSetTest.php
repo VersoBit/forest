@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Config\Contracts\Change;
-use Falak\Config\Contracts\ChangeOp;
-use Falak\Config\Contracts\ChangeSet;
-use Falak\Config\Contracts\ConfigScope;
+use Forest\Config\Contracts\Change;
+use Forest\Config\Contracts\ChangeOp;
+use Forest\Config\Contracts\ChangeSet;
+use Forest\Config\Contracts\ConfigScope;
 
 test('a change set summarizes, filters and round-trips its changes', function () {
     $set = ChangeSet::of(

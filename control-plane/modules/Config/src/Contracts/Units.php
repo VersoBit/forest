@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Config\Contracts;
+namespace Forest\Config\Contracts;
 
 /**
  * The file's units of measure ("Units of measure" in the phase 0 contract): durations (`1h30m`) and sizes (`512m`,

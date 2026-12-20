@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Terminal\Application\Listeners;
+namespace Forest\Terminal\Application\Listeners;
 
-use Falak\Fleet\Events\CommandOutputReceived;
-use Falak\Terminal\Application\SessionTransitions;
-use Falak\Terminal\Domain\Models\TerminalFrame;
-use Falak\Terminal\Domain\Models\TerminalSession;
-use Falak\Terminal\Events\TerminalOutput;
+use Forest\Fleet\Events\CommandOutputReceived;
+use Forest\Terminal\Application\SessionTransitions;
+use Forest\Terminal\Domain\Models\TerminalFrame;
+use Forest\Terminal\Domain\Models\TerminalSession;
+use Forest\Terminal\Events\TerminalOutput;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 

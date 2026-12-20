@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Deployments\Application\Listeners;
+namespace Forest\Deployments\Application\Listeners;
 
-use Falak\Deployments\Application\Orchestration\DeploymentQueue;
-use Falak\Sites\Events\SiteTargetFailed;
-use Falak\Sites\Events\SiteTargetReady;
-use Falak\Sites\Events\SiteTargetsChanged;
+use Forest\Deployments\Application\Orchestration\DeploymentQueue;
+use Forest\Sites\Events\SiteTargetFailed;
+use Forest\Sites\Events\SiteTargetReady;
+use Forest\Sites\Events\SiteTargetsChanged;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**

@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Projects\Contracts\Data;
+namespace Forest\Projects\Contracts\Data;
 
-use Falak\Projects\Contracts\ServiceKind;
+use Forest\Projects\Contracts\ServiceKind;
 use Illuminate\Support\Str;
 
 /**
@@ -27,7 +27,7 @@ final readonly class ServiceData
 
     /**
      * Normalised form of a service name, unique in an environment: references match it ("Shop API", "shop-api" and
-     * "shop_api" are the same service) and falak.yaml uses it as the service's unit key.
+     * "shop_api" are the same service) and forest.yaml uses it as the service's unit key.
      */
     public static function handle(string $name): string
     {

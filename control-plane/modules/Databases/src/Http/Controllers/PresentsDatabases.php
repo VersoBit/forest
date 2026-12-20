@@ -1,24 +1,24 @@
 <?php
 
-namespace Falak\Databases\Http\Controllers;
+namespace Forest\Databases\Http\Controllers;
 
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Databases\Application\Actions\RestoreBackup;
-use Falak\Databases\Application\Actions\RestoreToTime;
-use Falak\Databases\Application\PitrTimeline;
-use Falak\Databases\Domain\Enums\Engine;
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Databases\Domain\Models\Backup;
-use Falak\Databases\Domain\Models\BackupSchedule;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Domain\Models\DatabaseUser;
-use Falak\Databases\Domain\Models\Drill;
-use Falak\Databases\Domain\Models\Grant;
-use Falak\Databases\Domain\Models\Restore;
-use Falak\Databases\Domain\Models\StorageProvider;
-use Falak\Servers\Contracts\Data\ServerData;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Databases\Application\Actions\RestoreBackup;
+use Forest\Databases\Application\Actions\RestoreToTime;
+use Forest\Databases\Application\PitrTimeline;
+use Forest\Databases\Domain\Enums\Engine;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Databases\Domain\Models\Backup;
+use Forest\Databases\Domain\Models\BackupSchedule;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Models\DatabaseUser;
+use Forest\Databases\Domain\Models\Drill;
+use Forest\Databases\Domain\Models\Grant;
+use Forest\Databases\Domain\Models\Restore;
+use Forest\Databases\Domain\Models\StorageProvider;
+use Forest\Servers\Contracts\Data\ServerData;
+use Forest\Servers\Contracts\ServerDirectory;
 
 /**
  * Array shapes sent to the Inertia pages (never secrets).
@@ -70,7 +70,7 @@ trait PresentsDatabases
             'databases_count' => $instance->databases_count ?? null,
             'users_count' => $instance->users_count ?? null,
             'created_at' => $instance->created_at->toIso8601String(),
-            // What falak.yaml manages (read-only here, with its badge), null when nothing.
+            // What forest.yaml manages (read-only here, with its badge), null when nothing.
             'managed' => app(ManagedResources::class)->managed('database_instance', $instance->id)->toArray(),
         ];
     }

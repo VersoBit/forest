@@ -24,8 +24,8 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/transport"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/transport"
 )
 
 // CaptureControlPlane is what a capture needs from the control plane (*transport.Client): the progress request (its
@@ -80,7 +80,7 @@ func (m *Manager) RegisterCapture(reg *commands.Registry) {
 func (m *Manager) captureDefaults() {
 	o := &m.opts
 	if o.CaptureDir == "" {
-		o.CaptureDir = "/var/lib/falak/captures"
+		o.CaptureDir = "/var/lib/forest/captures"
 	}
 	if o.SysClassNet == "" {
 		o.SysClassNet = "/sys/class/net"
@@ -314,9 +314,9 @@ func (m *Manager) uploadCapture(ctx context.Context, id, path string, size int64
 		chunk := buf[:n]
 		cs := sha256.Sum256(chunk)
 		headers := map[string]string{
-			"X-Falak-Chunk-Sha256":  hex.EncodeToString(cs[:]),
-			"X-Falak-Upload-Size":   strconv.FormatInt(size, 10),
-			"X-Falak-Upload-Sha256": sum,
+			"X-Forest-Chunk-Sha256":  hex.EncodeToString(cs[:]),
+			"X-Forest-Upload-Size":   strconv.FormatInt(size, 10),
+			"X-Forest-Upload-Sha256": sum,
 		}
 		urlPath := "/uploads/net.capture/" + id + "?offset=" + strconv.FormatInt(off, 10)
 		var uerr error

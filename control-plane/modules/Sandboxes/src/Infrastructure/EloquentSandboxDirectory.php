@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Sandboxes\Infrastructure;
+namespace Forest\Sandboxes\Infrastructure;
 
-use Falak\Sandboxes\Application\Actions\PauseSandbox;
-use Falak\Sandboxes\Contracts\Data\SandboxData;
-use Falak\Sandboxes\Contracts\SandboxDirectory;
-use Falak\Sandboxes\Domain\Models\Sandbox;
+use Forest\Sandboxes\Application\Actions\PauseSandbox;
+use Forest\Sandboxes\Contracts\Data\SandboxData;
+use Forest\Sandboxes\Contracts\SandboxDirectory;
+use Forest\Sandboxes\Domain\Models\Sandbox;
 
 final class EloquentSandboxDirectory implements SandboxDirectory
 {

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Servers\Domain\MachineCheck;
+namespace Forest\Servers\Domain\MachineCheck;
 
 enum Severity: string
 {

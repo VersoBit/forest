@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Edge\Application;
+namespace Forest\Edge\Application;
 
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Edge\Domain\Enums\WwwRedirect;
-use Falak\Edge\Domain\Models\DnsRecord;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Edge\Domain\Models\SiteSetting;
-use Falak\Edge\Events\DomainAdded;
-use Falak\Sites\Contracts\ComposeSites;
-use Falak\Sites\Contracts\Data\PublicService;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteRuntime;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Domain\Enums\WwwRedirect;
+use Forest\Edge\Domain\Models\DnsRecord;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Edge\Domain\Models\SiteSetting;
+use Forest\Edge\Events\DomainAdded;
+use Forest\Sites\Contracts\ComposeSites;
+use Forest\Sites\Contracts\Data\PublicService;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteRuntime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -186,7 +186,7 @@ final class ComposeServiceDomains
                 ]);
             });
 
-            // Records Falak created for the name while it belonged to the site (tag falak:site:<id>) now belong to the
+            // Records Forest created for the name while it belonged to the site (tag forest:site:<id>) now belong to the
             // row: the next sync updates them in place (comment included) instead of re-creating them.
             DnsRecord::query()->where('site_id', $site->id)->whereNull('domain_id')->whereIn('name', $domain->hosts())
                 ->update(['domain_id' => $domain->id, 'site_id' => null, 'status' => DnsRecord::PENDING]);

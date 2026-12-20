@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Fleet\Infrastructure;
+namespace Forest\Fleet\Infrastructure;
 
-use Falak\Fleet\Application\AgentUpgradeRollout;
-use Falak\Fleet\Application\ShippedAgent;
-use Falak\Fleet\Contracts\AgentStatus;
-use Falak\Fleet\Contracts\AgentUpgrades;
-use Falak\Fleet\Contracts\AgentUpgradeStatus;
-use Falak\Fleet\Contracts\Data\AgentUpgradeData;
-use Falak\Fleet\Contracts\Data\AgentVersionInfo;
-use Falak\Fleet\Contracts\Exceptions\AgentUpgradeUnavailable;
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Fleet\Domain\Models\AgentUpgrade;
+use Forest\Fleet\Application\AgentUpgradeRollout;
+use Forest\Fleet\Application\ShippedAgent;
+use Forest\Fleet\Contracts\AgentStatus;
+use Forest\Fleet\Contracts\AgentUpgrades;
+use Forest\Fleet\Contracts\AgentUpgradeStatus;
+use Forest\Fleet\Contracts\Data\AgentUpgradeData;
+use Forest\Fleet\Contracts\Data\AgentVersionInfo;
+use Forest\Fleet\Contracts\Exceptions\AgentUpgradeUnavailable;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Fleet\Domain\Models\AgentUpgrade;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -98,7 +98,7 @@ final class EloquentAgentUpgrades implements AgentUpgrades
         }
 
         $shipped = $this->shipped->for($agent->arch)
-            ?? throw new AgentUpgradeUnavailable('This control plane publishes no verifiable falak-agent build for '.($agent->arch ?? 'this architecture').' (see FALAK_AGENT_BINARIES_PATH / FALAK_AGENT_DOWNLOAD_URL + FALAK_AGENT_SHA256_*).');
+            ?? throw new AgentUpgradeUnavailable('This control plane publishes no verifiable forest-agent build for '.($agent->arch ?? 'this architecture').' (see FOREST_AGENT_BINARIES_PATH / FOREST_AGENT_DOWNLOAD_URL + FOREST_AGENT_SHA256_*).');
 
         if ($explicit && $this->sha($agent) === $shipped['sha256']) {
             throw new AgentUpgradeUnavailable("The agent already runs {$shipped['version']}.");

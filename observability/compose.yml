@@ -1,4 +1,4 @@
-# Falak observability stack: Grafana + Loki + Tempo + (VictoriaMetrics | Mimir) behind a
+# Forest observability stack: Grafana + Loki + Tempo + (VictoriaMetrics | Mimir) behind a
 # single OTLP/HTTP ingress on :4318.
 #
 #   docker compose --profile victoriametrics up -d    # default metrics backend
@@ -11,7 +11,7 @@
 # Sizing target: 2-4 GB host. Memory limits below sum to ~2.4 GB (VM profile) /
 # ~2.9 GB (Mimir profile) worst case; measured steady state is ~0.6-0.7 GB.
 
-name: falak-observability
+name: forest-observability
 
 x-logging: &logging
   driver: json-file
@@ -27,13 +27,13 @@ services:
     volumes:
       - ./gateway/Caddyfile:/etc/caddy/Caddyfile:ro
     environment:
-      # /v1/* needs "Authorization: Bearer $FALAK_OTLP_TOKEN"; no token = 401, unless FALAK_OTLP_ALLOW_ANONYMOUS=1.
-      FALAK_OTLP_TOKEN: ${FALAK_OTLP_TOKEN:-}
-      FALAK_OTLP_ALLOW_ANONYMOUS: ${FALAK_OTLP_ALLOW_ANONYMOUS:-0}
+      # /v1/* needs "Authorization: Bearer $FOREST_OTLP_TOKEN"; no token = 401, unless FOREST_OTLP_ALLOW_ANONYMOUS=1.
+      FOREST_OTLP_TOKEN: ${FOREST_OTLP_TOKEN:-}
+      FOREST_OTLP_ALLOW_ANONYMOUS: ${FOREST_OTLP_ALLOW_ANONYMOUS:-0}
     ports:
-      # Loopback by default; FALAK_OTLP_BIND=0.0.0.0 to take OTLP from other hosts.
-      - "${FALAK_OTLP_BIND:-127.0.0.1}:${FALAK_OTLP_PORT:-4318}:4318"
-      - "127.0.0.1:${FALAK_METRICS_QUERY_PORT:-9090}:9090"
+      # Loopback by default; FOREST_OTLP_BIND=0.0.0.0 to take OTLP from other hosts.
+      - "${FOREST_OTLP_BIND:-127.0.0.1}:${FOREST_OTLP_PORT:-4318}:4318"
+      - "127.0.0.1:${FOREST_METRICS_QUERY_PORT:-9090}:9090"
     healthcheck:
       # Aggregate readiness: Loki, Tempo and the active metrics backend must all be ready
       # (Loki/Tempo/Mimir images are distroless and cannot run their own healthcheck).
@@ -53,12 +53,12 @@ services:
     logging: *logging
     command: ["-config.file=/etc/loki/loki.yaml", "-config.expand-env=true"]
     environment:
-      FALAK_LOGS_RETENTION: ${FALAK_LOGS_RETENTION:-360h}
+      FOREST_LOGS_RETENTION: ${FOREST_LOGS_RETENTION:-360h}
     volumes:
       - ./loki/loki.yaml:/etc/loki/loki.yaml:ro
       - loki-data:/loki
     ports:
-      - "127.0.0.1:${FALAK_LOKI_PORT:-3100}:3100"
+      - "127.0.0.1:${FOREST_LOKI_PORT:-3100}:3100"
     # distroless image: readiness is probed by the gateway healthcheck
     deploy:
       resources:
@@ -85,12 +85,12 @@ services:
       tempo-init: { condition: service_completed_successfully }
     command: ["-config.file=/etc/tempo/tempo.yaml", "-config.expand-env=true"]
     environment:
-      FALAK_TRACES_RETENTION: ${FALAK_TRACES_RETENTION:-360h}
+      FOREST_TRACES_RETENTION: ${FOREST_TRACES_RETENTION:-360h}
     volumes:
       - ./tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
       - tempo-data:/var/tempo
     ports:
-      - "127.0.0.1:${FALAK_TEMPO_PORT:-3200}:3200"
+      - "127.0.0.1:${FOREST_TEMPO_PORT:-3200}:3200"
     # distroless image: readiness is probed by the gateway healthcheck
     deploy:
       resources:
@@ -104,7 +104,7 @@ services:
     logging: *logging
     command:
       - -storageDataPath=/storage
-      - -retentionPeriod=${FALAK_METRICS_RETENTION:-30d}
+      - -retentionPeriod=${FOREST_METRICS_RETENTION:-30d}
       - -httpListenAddr=:8428
       # Same series names as Mimir's OTLP translation (unit suffixes, _total, dots -> _).
       - -opentelemetry.usePrometheusNaming=true
@@ -131,7 +131,7 @@ services:
     user: "0"
     command: ["-config.file=/etc/mimir/mimir.yaml", "-config.expand-env=true"]
     environment:
-      FALAK_METRICS_RETENTION: ${FALAK_METRICS_RETENTION:-30d}
+      FOREST_METRICS_RETENTION: ${FOREST_METRICS_RETENTION:-30d}
     volumes:
       - ./mimir/mimir.yaml:/etc/mimir/mimir.yaml:ro
       - mimir-data:/data
@@ -157,14 +157,14 @@ services:
       # Metrics datasource: the gateway auto-routes to whichever backend profile is up.
       # Override to hit a backend directly, e.g. http://victoriametrics:8428 or
       # http://mimir:9009/prometheus (see README).
-      FALAK_METRICS_QUERY_URL: ${FALAK_METRICS_QUERY_URL:-http://gateway:9090/prometheus}
-      FALAK_METRICS_PROMETHEUS_TYPE: ${FALAK_METRICS_PROMETHEUS_TYPE:-Prometheus}
+      FOREST_METRICS_QUERY_URL: ${FOREST_METRICS_QUERY_URL:-http://gateway:9090/prometheus}
+      FOREST_METRICS_PROMETHEUS_TYPE: ${FOREST_METRICS_PROMETHEUS_TYPE:-Prometheus}
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./grafana/dashboards:/var/lib/grafana/dashboards/falak:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards/forest:ro
       - grafana-data:/var/lib/grafana
     ports:
-      - "${FALAK_GRAFANA_BIND:-127.0.0.1}:${FALAK_GRAFANA_PORT:-3000}:3000"
+      - "${FOREST_GRAFANA_BIND:-127.0.0.1}:${FOREST_GRAFANA_PORT:-3000}:3000"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
       interval: 10s
@@ -188,4 +188,4 @@ volumes:
 
 networks:
   observability:
-    name: ${FALAK_OBSERVABILITY_NETWORK:-falak-observability}
+    name: ${FOREST_OBSERVABILITY_NETWORK:-forest-observability}

@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Sites\Application;
+namespace Forest\Sites\Application;
 
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -22,15 +22,15 @@ final class SiteLogSources
 
     public const MAX_PATTERN_BYTES = 256;
 
-    /** Start of a PHP-FPM slow log entry: "[14-Oct-2026 10:11:12]  [pool falak-shop] pid 123" (RE2). */
+    /** Start of a PHP-FPM slow log entry: "[14-Oct-2026 10:11:12]  [pool forest-shop] pid 123" (RE2). */
     public const FPM_SLOWLOG_PATTERN = '^\[\d{2}-[A-Za-z]{3}-\d{4} \d{2}:\d{2}:\d{2}\]';
 
     /** The agent's paths (agent/internal/runtime/fpm.go). */
-    public const FPM_ERROR_LOG = '/var/log/falak/fpm-%s.log';
+    public const FPM_ERROR_LOG = '/var/log/forest/fpm-%s.log';
 
-    public const FPM_SLOW_LOG = '/var/log/falak/php-fpm-slow/%s.log';
+    public const FPM_SLOW_LOG = '/var/log/forest/php-fpm-slow/%s.log';
 
-    /** Docker and compose sites have containers to read files in (functions are Falak's own). */
+    /** Docker and compose sites have containers to read files in (functions are Forest's own). */
     public static function supportsContainerSources(Site $site): bool
     {
         return $site->runtime === SiteRuntime::Docker || $site->runtime === SiteRuntime::Compose;

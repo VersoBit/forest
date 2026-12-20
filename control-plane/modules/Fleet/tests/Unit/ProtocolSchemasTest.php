@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Fleet\Infrastructure\ProtocolSchemas;
+use Forest\Fleet\Infrastructure\ProtocolSchemas;
 
 beforeEach(fn () => $this->schemas = app(ProtocolSchemas::class));
 

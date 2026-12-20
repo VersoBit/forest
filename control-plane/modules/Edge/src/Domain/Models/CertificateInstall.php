@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Edge\Domain\Models;
+namespace Forest\Edge\Domain\Models;
 
-use Falak\Edge\Domain\Enums\InstallStatus;
+use Forest\Edge\Domain\Enums\InstallStatus;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

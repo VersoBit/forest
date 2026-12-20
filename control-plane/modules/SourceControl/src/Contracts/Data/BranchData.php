@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\SourceControl\Contracts\Data;
+namespace Forest\SourceControl\Contracts\Data;
 
 final readonly class BranchData
 {

@@ -1,23 +1,23 @@
 <?php
 
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Sites\Contracts\BuildMode;
-use Falak\Sites\Contracts\ComposeSource;
-use Falak\Sites\Contracts\Data\LaravelSettings;
-use Falak\Sites\Contracts\Framework;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetRole;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\Terminal\Application\Actions\RunNetTool;
-use Falak\Terminal\Application\Jobs\SweepTerminalSessions;
-use Falak\Terminal\Domain\Data\NetToolSpec;
-use Falak\Terminal\Domain\Models\NetToolRun;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Sites\Contracts\BuildMode;
+use Forest\Sites\Contracts\ComposeSource;
+use Forest\Sites\Contracts\Data\LaravelSettings;
+use Forest\Sites\Contracts\Framework;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetRole;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\Terminal\Application\Actions\RunNetTool;
+use Forest\Terminal\Application\Jobs\SweepTerminalSessions;
+use Forest\Terminal\Domain\Data\NetToolSpec;
+use Forest\Terminal\Domain\Models\NetToolRun;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 use Tests\Support\FakeAgentGateway;
@@ -46,7 +46,7 @@ function nettool_site(Organization $organization, Server $server, array $attribu
     $site = Site::query()->create([
         'organization_id' => $organization->id, 'name' => 'Shop', 'slug' => 'shop', 'runtime' => SiteRuntime::FrankenPhp, 'build_mode' => BuildMode::Native,
         'framework' => Framework::Laravel, 'php_version' => '8.4', 'web_directory' => 'public', 'unix_user' => 'shop', 'isolated' => true,
-        'deploy_script' => '$FALAK_FETCH', 'laravel' => new LaravelSettings, ...$attributes,
+        'deploy_script' => '$FOREST_FETCH', 'laravel' => new LaravelSettings, ...$attributes,
     ]);
     SiteTarget::query()->create(['site_id' => $site->id, 'server_id' => $server->id, 'role' => TargetRole::Leader, 'status' => TargetStatus::Ready]);
 
@@ -86,7 +86,7 @@ it('runs on the host for a native site and in the container for docker, compose 
     $docker = nettool_site($this->organization, $this->server, ['slug' => 'api', 'name' => 'API', 'runtime' => SiteRuntime::Docker, 'build_mode' => BuildMode::Docker, 'framework' => Framework::Docker, 'php_version' => null]);
     $this->postJson("/sites/{$docker->id}/net-tools", ['tool' => 'http', 'url' => 'https://example.com/health'])->assertCreated();
     NetToolRun::query()->update(['status' => NetToolRun::SUCCEEDED]); // at most two running per user
-    expect(nettool_payload($this->agents)['container'])->toBe(['labels' => ['falak.site' => 'api']]);
+    expect(nettool_payload($this->agents)['container'])->toBe(['labels' => ['forest.site' => 'api']]);
 
     $compose = nettool_site($this->organization, $this->server, [
         'slug' => 'stack', 'name' => 'Stack', 'runtime' => SiteRuntime::Compose, 'build_mode' => BuildMode::Docker, 'framework' => Framework::Docker, 'php_version' => null,
@@ -100,8 +100,8 @@ it('runs on the host for a native site and in the container for docker, compose 
 
     $instance = databases_instance($this->organization, 'postgresql', $this->server, ['name' => 'main-db']);
     $this->postJson("/databases/instances/{$instance->id}/net-tools", ['tool' => 'traceroute', 'target' => '1.1.1.1'])->assertCreated();
-    expect(nettool_payload($this->agents)['container'])->toBe(['name' => "falak-db-{$instance->id}"])
-        ->and(NetToolRun::query()->latest('id')->first()->container)->toBe("docker:falak-db-{$instance->id}");
+    expect(nettool_payload($this->agents)['container'])->toBe(['name' => "forest-db-{$instance->id}"])
+        ->and(NetToolRun::query()->latest('id')->first()->container)->toBe("docker:forest-db-{$instance->id}");
 });
 
 it('refuses functions, old agents and other organizations', function () {

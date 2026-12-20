@@ -1,33 +1,33 @@
 <?php
 
-namespace Falak\Recovery;
+namespace Forest\Recovery;
 
-use Falak\Alerting\Contracts\AlertTypes;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\PermissionRegistry;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Events\MemberRemoved;
-use Falak\Identity\Events\OrganizationDeleted;
-use Falak\Kernel\Support\ModuleServiceProvider;
-use Falak\Kernel\Support\SharedProps;
-use Falak\Recovery\Application\ControlPlaneNotice;
-use Falak\Recovery\Application\ControlPlaneStatus;
-use Falak\Recovery\Application\Jobs\AdvanceServerRecoveries;
-use Falak\Recovery\Application\Jobs\AdvanceSiteMoves;
-use Falak\Recovery\Application\Jobs\CheckControlPlaneRecovery;
-use Falak\Recovery\Contracts\OperatorOrganization;
-use Falak\Recovery\Domain\Models\Dismissal;
-use Falak\Recovery\Domain\Models\ServerRecovery;
-use Falak\Recovery\Domain\Models\SiteMove;
-use Falak\Recovery\Http\Controllers\ReadinessController;
-use Falak\Recovery\Http\Controllers\ServerRecoveryController;
+use Forest\Alerting\Contracts\AlertTypes;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\PermissionRegistry;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Events\MemberRemoved;
+use Forest\Identity\Events\OrganizationDeleted;
+use Forest\Kernel\Support\ModuleServiceProvider;
+use Forest\Kernel\Support\SharedProps;
+use Forest\Recovery\Application\ControlPlaneNotice;
+use Forest\Recovery\Application\ControlPlaneStatus;
+use Forest\Recovery\Application\Jobs\AdvanceServerRecoveries;
+use Forest\Recovery\Application\Jobs\AdvanceSiteMoves;
+use Forest\Recovery\Application\Jobs\CheckControlPlaneRecovery;
+use Forest\Recovery\Contracts\OperatorOrganization;
+use Forest\Recovery\Domain\Models\Dismissal;
+use Forest\Recovery\Domain\Models\ServerRecovery;
+use Forest\Recovery\Domain\Models\SiteMove;
+use Forest\Recovery\Http\Controllers\ReadinessController;
+use Forest\Recovery\Http\Controllers\ServerRecoveryController;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 
 /**
- * Disaster recovery: the control plane's own (status from falak-ctl, the setup prompt and dr.* alerts), "This server
+ * Disaster recovery: the control plane's own (status from forest-ctl, the setup prompt and dr.* alerts), "This server
  * is gone" (moving a lost server's databases, volumes, services and domains to another one), "Move to another server"
  * (a live site, or all of a server's, moved with its databases and volumes) and DR readiness per project. It only uses other modules' contracts (DatabaseRecovery, VolumeRecovery, SiteRelocation, DomainRecords …).
  */
@@ -36,7 +36,7 @@ class RecoveryServiceProvider extends ModuleServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom($this->modulePath().'/config/recovery.php', 'recovery');
-        // Read fresh each time it is resolved: falak-ctl rewrites the file while workers run.
+        // Read fresh each time it is resolved: forest-ctl rewrites the file while workers run.
         $this->app->bind(ControlPlaneStatus::class, fn () => new ControlPlaneStatus);
         $this->app->bind(OperatorOrganization::class, ControlPlaneNotice::class);
     }

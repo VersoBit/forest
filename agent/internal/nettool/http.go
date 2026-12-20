@@ -132,7 +132,7 @@ func runHTTP(ctx context.Context, s HelperSpec, n *names, w io.Writer, roots *x5
 		say("* %s", err)
 		return 2
 	}
-	req.Header.Set("User-Agent", "falak-nettool/1")
+	req.Header.Set("User-Agent", "forest-nettool/1")
 	req.Header.Set("Accept", "*/*")
 	say("> %s %s", s.Method, u.RequestURI())
 

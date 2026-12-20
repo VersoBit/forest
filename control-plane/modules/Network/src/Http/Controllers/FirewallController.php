@@ -1,20 +1,20 @@
 <?php
 
-namespace Falak\Network\Http\Controllers;
+namespace Forest\Network\Http\Controllers;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Network\Application\Actions\DeleteFirewallRule;
-use Falak\Network\Application\Actions\EnsureDefaultFirewallRules;
-use Falak\Network\Application\Actions\SaveFirewallRule;
-use Falak\Network\Application\ApplyFirewall;
-use Falak\Network\Domain\Enums\RuleAction;
-use Falak\Network\Domain\Models\FirewallRule;
-use Falak\Network\Domain\Models\FirewallState;
-use Falak\Network\Http\Requests\FirewallRuleRequest;
-use Falak\Network\Infrastructure\FirewallCompiler;
-use Falak\Servers\Contracts\ServerHeaders;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Network\Application\Actions\DeleteFirewallRule;
+use Forest\Network\Application\Actions\EnsureDefaultFirewallRules;
+use Forest\Network\Application\Actions\SaveFirewallRule;
+use Forest\Network\Application\ApplyFirewall;
+use Forest\Network\Domain\Enums\RuleAction;
+use Forest\Network\Domain\Models\FirewallRule;
+use Forest\Network\Domain\Models\FirewallState;
+use Forest\Network\Http\Requests\FirewallRuleRequest;
+use Forest\Network\Infrastructure\FirewallCompiler;
+use Forest\Servers\Contracts\ServerHeaders;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;

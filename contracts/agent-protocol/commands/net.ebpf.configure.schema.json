@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/net.ebpf.configure.schema.json",
-  "title": "net.ebpf.configure — turns the eBPF probe on or off (docs/plans/network/ebpf.md): TCP health, DNS and run-queue delay per workload. Persisted in /etc/falak/ebpf.json; feature net.ebpf. A kernel that cannot run the probe is a status in the result, not a failed command.",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/net.ebpf.configure.schema.json",
+  "title": "net.ebpf.configure — turns the eBPF probe on or off (docs/plans/network/ebpf.md): TCP health, DNS and run-queue delay per workload. Persisted in /etc/forest/ebpf.json; feature net.ebpf. A kernel that cannot run the probe is a status in the result, not a failed command.",
   "type": "object",
   "additionalProperties": false,
   "required": ["enabled"],

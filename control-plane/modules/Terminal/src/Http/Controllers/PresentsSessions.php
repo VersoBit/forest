@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Terminal\Http\Controllers;
+namespace Forest\Terminal\Http\Controllers;
 
-use Falak\Identity\Contracts\OrganizationDirectory;
-use Falak\Terminal\Domain\Models\TerminalSession;
+use Forest\Identity\Contracts\OrganizationDirectory;
+use Forest\Terminal\Domain\Models\TerminalSession;
 
 trait PresentsSessions
 {

@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Config\Contracts\ConfigScope;
-use Falak\Deployments\Infrastructure\Config\DeploymentsReconciler;
+use Forest\Config\Contracts\ConfigScope;
+use Forest\Deployments\Infrastructure\Config\DeploymentsReconciler;
 
 // The plan is pure: today's deploy block → the file's → changes (no database).
 

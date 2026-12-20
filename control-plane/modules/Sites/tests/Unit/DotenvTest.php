@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Sites\Contracts\Data\EnvironmentData;
-use Falak\Sites\Contracts\DeployScript;
-use Falak\Sites\Domain\Dotenv;
+use Forest\Sites\Contracts\Data\EnvironmentData;
+use Forest\Sites\Contracts\DeployScript;
+use Forest\Sites\Domain\Dotenv;
 
 it('parses dotenv files', function () {
     expect(Dotenv::parse("A=1\n\n# comment\nexport B = two words # note\nC='single \$x'\nD=\"a\\\"b\\nc\"\nE=\nA=override"))
@@ -21,5 +21,5 @@ it('renders values so they parse back identically', function () {
 });
 
 it('finds macros in deploy scripts', function () {
-    expect(DeployScript::macrosIn("\$FALAK_FETCH\n\${FALAK_ACTIVATE}\necho \$FALAK_RESTART_PROCSX"))->toBe(['FALAK_FETCH', 'FALAK_ACTIVATE']);
+    expect(DeployScript::macrosIn("\$FOREST_FETCH\n\${FOREST_ACTIVATE}\necho \$FOREST_RESTART_PROCSX"))->toBe(['FOREST_FETCH', 'FOREST_ACTIVATE']);
 });

@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Edge\Tests\Support;
+namespace Forest\Edge\Tests\Support;
 
-use Falak\Sites\Contracts\Data\EnvironmentData;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\Data\SiteTargetData;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteHeaders;
+use Forest\Sites\Contracts\Data\EnvironmentData;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\Data\SiteTargetData;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteHeaders;
 
 /**
  * In-memory SiteDirectory + SiteHeaders implementing only the public Sites contracts.

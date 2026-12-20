@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Network\Domain\Models;
+namespace Forest\Network\Domain\Models;
 
-use Falak\Network\Domain\Enums\ApplyStatus;
+use Forest\Network\Domain\Enums\ApplyStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 

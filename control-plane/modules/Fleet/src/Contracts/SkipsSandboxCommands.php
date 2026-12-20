@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Fleet\Contracts;
+namespace Forest\Fleet\Contracts;
 
-use Falak\Fleet\Events\CommandFailed;
-use Falak\Fleet\Events\CommandFinished;
+use Forest\Fleet\Events\CommandFailed;
+use Forest\Fleet\Events\CommandFinished;
 
 /**
  * For queued listeners of CommandFinished / CommandFailed that never handle sandbox.* commands: those events aren't

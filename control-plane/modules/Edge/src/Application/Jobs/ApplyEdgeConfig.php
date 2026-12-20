@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Edge\Application\Jobs;
+namespace Forest\Edge\Application\Jobs;
 
-use Falak\Edge\Application\CloudflareTunnels;
-use Falak\Edge\Contracts\EdgeRoutes;
+use Forest\Edge\Application\CloudflareTunnels;
+use Forest\Edge\Contracts\EdgeRoutes;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;

@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Secrets\Infrastructure\Providers;
+namespace Forest\Secrets\Infrastructure\Providers;
 
-use Falak\Secrets\Domain\Enums\ProviderType;
+use Forest\Secrets\Domain\Enums\ProviderType;
 use InvalidArgumentException;
 
 /**

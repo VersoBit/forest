@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Config\Application\Actions;
+namespace Forest\Config\Application\Actions;
 
-use Falak\Config\Domain\Enums\RunStatus;
-use Falak\Config\Domain\Models\ConfigRun;
+use Forest\Config\Domain\Enums\RunStatus;
+use Forest\Config\Domain\Models\ConfigRun;
 use Illuminate\Support\Facades\DB;
 
 /**

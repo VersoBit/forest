@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Terminal\Events;
+namespace Forest\Terminal\Events;
 
 use Illuminate\Broadcasting\PresenceChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;

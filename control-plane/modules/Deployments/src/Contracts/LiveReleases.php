@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Deployments\Contracts;
+namespace Forest\Deployments\Contracts;
 
-use Falak\Deployments\Contracts\Data\LiveRelease;
+use Forest\Deployments\Contracts\Data\LiveRelease;
 
 /**
  * Which release every site runs on a server. Processes supervises a site's programs on a server only once it has a

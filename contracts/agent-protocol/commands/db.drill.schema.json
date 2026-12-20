@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/db.drill.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/db.drill.schema.json",
   "title": "db.drill — restore drill: a throwaway container of the instance's image digest (small: 1 CPU, 512 processes, every capability but the entrypoint's dropped, no-new-privileges, no network, a scratch directory) gets the backup restored and checked (tables or keys, the 10 largest tables' row counts against those recorded at backup time, an optional read-only check query); the container and its data are then removed",
-  "x-falak-forget-secrets": [
+  "x-forest-forget-secrets": [
     "encryption.key",
     "encryption.identity"
   ],
@@ -133,7 +133,7 @@
         "query": {
           "type": "string",
           "maxLength": 4000,
-          "description": "SQL engines: one SELECT, run as a count in a read-only transaction (falak-db query); it must return at least one row"
+          "description": "SQL engines: one SELECT, run as a count in a read-only transaction (forest-db query); it must return at least one row"
         }
       }
     },

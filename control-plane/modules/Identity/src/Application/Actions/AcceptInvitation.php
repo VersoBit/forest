@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Identity\Application\Actions;
+namespace Forest\Identity\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Domain\Models\Invitation;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Identity\Domain\Models\User;
-use Falak\Identity\Events\MemberJoined;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Domain\Models\Invitation;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Identity\Domain\Models\User;
+use Forest\Identity\Events\MemberJoined;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 

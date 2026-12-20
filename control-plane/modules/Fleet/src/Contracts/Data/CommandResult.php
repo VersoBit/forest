@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Fleet\Contracts\Data;
+namespace Forest\Fleet\Contracts\Data;
 
 use DateTimeImmutable;
-use Falak\Fleet\Contracts\CommandStatus;
+use Forest\Fleet\Contracts\CommandStatus;
 
 final readonly class CommandResult
 {

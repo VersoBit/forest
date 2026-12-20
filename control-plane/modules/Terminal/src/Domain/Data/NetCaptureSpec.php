@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Terminal\Domain\Data;
+namespace Forest\Terminal\Domain\Data;
 
 use Illuminate\Validation\ValidationException;
 

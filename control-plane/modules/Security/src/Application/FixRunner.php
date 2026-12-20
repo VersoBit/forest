@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Security\Application;
+namespace Forest\Security\Application;
 
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Network\Contracts\Firewalls;
-use Falak\Security\Application\Actions\StartAudit;
-use Falak\Security\Domain\Enums\FixStatus;
-use Falak\Security\Domain\FixCatalogue;
-use Falak\Security\Domain\Models\FixRun;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Servers\Contracts\ServerSshKeys;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Network\Contracts\Firewalls;
+use Forest\Security\Application\Actions\StartAudit;
+use Forest\Security\Domain\Enums\FixStatus;
+use Forest\Security\Domain\FixCatalogue;
+use Forest\Security\Domain\Models\FixRun;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Servers\Contracts\ServerSshKeys;
 use Throwable;
 
 /**
@@ -48,7 +48,7 @@ final class FixRunner
         }
 
         if ($run->fix_id === 'ssh.harden') {
-            // The agent doesn't count the keys Falak installs for its own falak user as a way in for people.
+            // The agent doesn't count the keys Forest installs for its own forest user as a way in for people.
             $options['managed_keys'] = (object) $this->keys->authorizedKeys($run->server_id);
         }
 

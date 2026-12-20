@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Identity\Domain\Models\User;
+use Forest\Identity\Domain\Models\User;
 
 return [
 
@@ -39,7 +39,7 @@ return [
 
     'guards' => [
         'web' => [
-            'driver' => 'falak-session',
+            'driver' => 'forest-session',
             'provider' => 'users',
         ],
     ],

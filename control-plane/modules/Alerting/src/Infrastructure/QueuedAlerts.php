@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Alerting\Infrastructure;
+namespace Forest\Alerting\Infrastructure;
 
-use Falak\Alerting\Application\Jobs\RouteAlert;
-use Falak\Alerting\Contracts\Alerts;
-use Falak\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Application\Jobs\RouteAlert;
+use Forest\Alerting\Contracts\Alerts;
+use Forest\Alerting\Contracts\Data\AlertData;
 
 final class QueuedAlerts implements Alerts
 {

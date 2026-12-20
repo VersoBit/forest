@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/commands"
 )
 
 // Fix is one entry of the allowlist. The control plane names a fix by id; what it does is compiled in here.
@@ -75,7 +75,7 @@ type FixPayload struct {
 	FixID string `json:"fix_id"`
 	// RebootAt is when updates.reboot reboots ("HH:MM", server time, the next occurrence); default 04:00.
 	RebootAt string `json:"reboot_at"`
-	// ManagedKeys (ssh.harden) are the keys Falak installs per unix user: the ones of its falak user don't count as a
+	// ManagedKeys (ssh.harden) are the keys Forest installs per unix user: the ones of its forest user don't count as a
 	// way in for people when password logins go.
 	ManagedKeys map[string][]string `json:"managed_keys"`
 }

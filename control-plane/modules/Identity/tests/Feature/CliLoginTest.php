@@ -1,12 +1,12 @@
 <?php
 
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Identity\Application\Actions\CreateOrganization;
-use Falak\Identity\Application\CliLogins;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Identity\Domain\Models\CliLogin;
-use Falak\Identity\Domain\Models\PersonalAccessToken;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Identity\Application\Actions\CreateOrganization;
+use Forest\Identity\Application\CliLogins;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Identity\Domain\Models\CliLogin;
+use Forest\Identity\Domain\Models\PersonalAccessToken;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;

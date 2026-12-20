@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Kernel\Http;
+namespace Forest\Kernel\Http;
 
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
@@ -8,13 +8,13 @@ use Symfony\Component\HttpFoundation\Cookie;
 
 /**
  * The panel's session, CSRF and remember-me cookies are `__Host-` prefixed: host-only (no Domain), Secure and
- * Path=/. Preview environments are served from a sibling of the panel's host (e.g. `*.prv.falak.sh` next to
- * `cloud.falak.sh`), and a page there could otherwise set a cookie for the shared registrable domain that the panel
+ * Path=/. Preview environments are served from a sibling of the panel's host (e.g. `*.prv.forest.example` next to
+ * `cloud.forest.example`), and a page there could otherwise set a cookie for the shared registrable domain that the panel
  * would read (session fixation, a planted CSRF token, a remember-me cookie). Browsers refuse to let any other host set
  * a `__Host-` cookie.
  *
  * The prefix needs Secure, so it applies when APP_URL is https (every install); a plain-HTTP dev install keeps the
- * unprefixed names and `falak-ctl doctor` warns about it.
+ * unprefixed names and `forest-ctl doctor` warns about it.
  *
  * The CSRF cookie keeps Laravel's semantics (encrypted token, echoed in X-XSRF-TOKEN by axios / fetch) under the
  * prefixed name; config/session.php names the session cookie and HostSessionGuard the remember-me cookie.
@@ -23,7 +23,7 @@ class HostCookies extends ValidateCsrfToken
 {
     public const PREFIX = '__Host-';
 
-    public const SESSION = '__Host-falak_session';
+    public const SESSION = '__Host-forest_session';
 
     public const XSRF = '__Host-XSRF-TOKEN';
 
@@ -43,7 +43,7 @@ class HostCookies extends ValidateCsrfToken
 
     public static function sessionName(): string
     {
-        return self::name('falak_session');
+        return self::name('forest_session');
     }
 
     public static function xsrfName(): string

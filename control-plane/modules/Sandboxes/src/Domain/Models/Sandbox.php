@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Sandboxes\Domain\Models;
+namespace Forest\Sandboxes\Domain\Models;
 
-use Falak\Kernel\Security\Casts\SealedArray;
+use Forest\Kernel\Security\Casts\SealedArray;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * A disposable gVisor sandbox on one server (docs/plans/SANDBOXES.md). runsc container `falak-sbx-<id>`.
+ * A disposable gVisor sandbox on one server (docs/plans/SANDBOXES.md). runsc container `forest-sbx-<id>`.
  *
  * @property string $id
  * @property string $organization_id

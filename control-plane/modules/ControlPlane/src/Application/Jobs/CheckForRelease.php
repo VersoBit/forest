@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\ControlPlane\Application\Jobs;
+namespace Forest\ControlPlane\Application\Jobs;
 
-use Falak\ControlPlane\Application\ReleaseCheck;
+use Forest\ControlPlane\Application\ReleaseCheck;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
-/** Every 6 h: is a newer Falak released? (FALAK_UPDATE_CHECK=false turns it off.) */
+/** Every 6 h: is a newer Forest released? (FOREST_UPDATE_CHECK=false turns it off.) */
 final class CheckForRelease implements ShouldQueue
 {
     use Queueable;

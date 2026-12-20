@@ -12,10 +12,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runtime"
-	"github.com/OthmanHaba/falak/agent/internal/system"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runtime"
+	"github.com/VersoBit/forest/agent/internal/system"
 )
 
 // net.tailscale.apply — joins the server to the organization's tailnet, advertising its own public IPs as host routes
@@ -24,12 +24,12 @@ import (
 const (
 	TailscaleBinary    = "/usr/local/bin/tailscale"
 	TailscaledBinary   = "/usr/local/bin/tailscaled"
-	TailscaleUnitPath  = "/etc/systemd/system/falak-tailscaled.service"
+	TailscaleUnitPath  = "/etc/systemd/system/forest-tailscaled.service"
 	TailscaleSocket    = "/run/tailscale/tailscaled.sock"
 	tailscaleState     = "/var/lib/tailscale"
 	tailscaleCache     = "/var/cache/tailscale"
-	tailscaleMarker    = "/etc/falak/tailscale.version"
-	tailscaleUnit      = "falak-tailscaled.service"
+	tailscaleMarker    = "/etc/forest/tailscale.version"
+	tailscaleUnit      = "forest-tailscaled.service"
 	maxTailscaleRoutes = 4
 )
 
@@ -64,10 +64,10 @@ type TailscaleResult struct {
 	RoutesApproved bool   `json:"routes_approved"`
 }
 
-// RenderTailscaleUnit is falak-tailscaled.service (upstream's tailscaled.service, on Falak's paths).
+// RenderTailscaleUnit is forest-tailscaled.service (upstream's tailscaled.service, on Forest's paths).
 func RenderTailscaleUnit() string {
 	return `[Unit]
-Description=Falak: Tailscale (tailscaled)
+Description=Forest: Tailscale (tailscaled)
 After=network-online.target
 Wants=network-online.target
 
@@ -138,7 +138,7 @@ func tailscaleResult(out []byte, routes []string, r *TailscaleResult) error {
 		r.RoutesApproved = len(routes) == 0
 		return nil
 	}
-	// The tailnet's device name (deduplicated by Tailscale, e.g. falak-main-1-1), else the hostname sent.
+	// The tailnet's device name (deduplicated by Tailscale, e.g. forest-main-1-1), else the hostname sent.
 	r.Hostname = s.Self.HostName
 	if name, _, _ := strings.Cut(s.Self.DNSName, "."); name != "" {
 		r.Hostname = name
@@ -219,7 +219,7 @@ func (n *Net) TailscaleApply(ctx context.Context, p TailscalePayload, st command
 		return nil, &commands.PayloadError{Err: err}
 	}
 	// Key files a crash left behind (the defer below never ran).
-	stale, _ := filepath.Glob(n.d.FS.P("/etc/falak/.tailscale-key-*"))
+	stale, _ := filepath.Glob(n.d.FS.P("/etc/forest/.tailscale-key-*"))
 	for _, f := range stale {
 		_ = os.Remove(f)
 	}
@@ -267,10 +267,10 @@ func (n *Net) TailscaleApply(ctx context.Context, p TailscalePayload, st command
 	changed = changed || !before.Active
 
 	// The key goes to tailscale as a 0600 file, never on the command line; removed as soon as up returns.
-	if err := n.d.FS.MkdirAll("/etc/falak", 0o755); err != nil {
+	if err := n.d.FS.MkdirAll("/etc/forest", 0o755); err != nil {
 		return nil, err
 	}
-	kf, err := os.CreateTemp(n.d.FS.P("/etc/falak"), ".tailscale-key-")
+	kf, err := os.CreateTemp(n.d.FS.P("/etc/forest"), ".tailscale-key-")
 	if err != nil {
 		return nil, err
 	}
@@ -319,7 +319,7 @@ func (n *Net) installTailscale(ctx context.Context, p TailscalePayload) error {
 	if err := n.d.FS.MkdirAll(bin, 0o755); err != nil {
 		return err
 	}
-	tmp, err := os.MkdirTemp(n.d.FS.P(bin), ".falak-tailscale-")
+	tmp, err := os.MkdirTemp(n.d.FS.P(bin), ".forest-tailscale-")
 	if err != nil {
 		return err
 	}

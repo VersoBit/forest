@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/enroll-request.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/enroll-request.schema.json",
   "title": "POST /agent/v1/enroll — sent once by a freshly installed agent (plain TLS, no client cert yet)",
   "type": "object",
   "required": ["token", "csr_pem", "facts"],

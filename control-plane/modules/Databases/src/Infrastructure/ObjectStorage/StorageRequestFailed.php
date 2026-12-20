@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Databases\Infrastructure\ObjectStorage;
+namespace Forest\Databases\Infrastructure\ObjectStorage;
 
 use RuntimeException;
 

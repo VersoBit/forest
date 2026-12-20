@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Domain\Models\StorageProvider;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Kernel\Security\BackupKeys;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Models\StorageProvider;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Kernel\Security\BackupKeys;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Point-in-time recovery settings of an instance: on or off, where bases and segments go (a storage provider), who
- * holds their keys (cp: Falak, sealed per segment; customer: an age recipient), how many days of recovery points to keep
+ * holds their keys (cp: Forest, sealed per segment; customer: an age recipient), how many days of recovery points to keep
  * and how often to take a base. The agent learns whether to ship the spool from db.instance.update (`pitr`); turning
  * it on takes a base at once.
  */
@@ -92,7 +92,7 @@ final class ConfigurePitr
         }
 
         if (! in_array($mode, [BackupKeys::CP, BackupKeys::CUSTOMER], true)) {
-            throw ValidationException::withMessages(['encryption_mode' => 'Choose who holds the keys: Falak (cp) or you (customer).']);
+            throw ValidationException::withMessages(['encryption_mode' => 'Choose who holds the keys: Forest (cp) or you (customer).']);
         }
 
         if ($mode === BackupKeys::CUSTOMER && ! BackupKeys::validRecipient($recipient)) {

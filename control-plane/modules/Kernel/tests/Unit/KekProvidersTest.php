@@ -1,17 +1,17 @@
 <?php
 
-use Falak\Kernel\Security\Aead;
-use Falak\Kernel\Security\DecryptionFailed;
-use Falak\Kernel\Security\Kek\AwsKmsKek;
-use Falak\Kernel\Security\Kek\LocalKek;
-use Falak\Kernel\Security\Kek\VaultTransitKek;
-use Falak\Kernel\Security\KeyUnavailable;
+use Forest\Kernel\Security\Aead;
+use Forest\Kernel\Security\DecryptionFailed;
+use Forest\Kernel\Security\Kek\AwsKmsKek;
+use Forest\Kernel\Security\Kek\LocalKek;
+use Forest\Kernel\Security\Kek\VaultTransitKek;
+use Forest\Kernel\Security\KeyUnavailable;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
 function kekFile(?string $bytes = null, int $mode = 0400): string
 {
-    $path = sys_get_temp_dir().'/falak-kek-test-'.bin2hex(random_bytes(6));
+    $path = sys_get_temp_dir().'/forest-kek-test-'.bin2hex(random_bytes(6));
     file_put_contents($path, $bytes ?? random_bytes(32));
     chmod($path, $mode);
 
@@ -43,21 +43,21 @@ describe('local KEK', function () {
     it('wraps and unwraps bound to the context, with a stable fingerprint id', function () {
         $bytes = random_bytes(32);
         $kek = new LocalKek($path = kekFile($bytes));
-        $wrapped = $kek->wrap($dataKey = random_bytes(32), ['falak:data-key' => 'a', 'falak:purpose' => 'platform']);
+        $wrapped = $kek->wrap($dataKey = random_bytes(32), ['forest:data-key' => 'a', 'forest:purpose' => 'platform']);
 
         expect($wrapped)->toStartWith('lk1:')->not->toContain(base64_encode($dataKey))
-            ->and($kek->unwrap($wrapped, ['falak:purpose' => 'platform', 'falak:data-key' => 'a']))->toBe($dataKey)
-            ->and(fn () => $kek->unwrap($wrapped, ['falak:data-key' => 'b', 'falak:purpose' => 'platform']))->toThrow(DecryptionFailed::class)
+            ->and($kek->unwrap($wrapped, ['forest:purpose' => 'platform', 'forest:data-key' => 'a']))->toBe($dataKey)
+            ->and(fn () => $kek->unwrap($wrapped, ['forest:data-key' => 'b', 'forest:purpose' => 'platform']))->toThrow(DecryptionFailed::class)
             ->and($kek->provider())->toBe('local')
             ->and($kek->id())->toBe(LocalKek::fingerprint($bytes))->toHaveLength(16)
-            // falak-ctl computes the same id: sha256("falak-kek-id:" || key), first 16 hex digits
-            ->and($kek->id())->toBe(substr(hash('sha256', 'falak-kek-id:'.$bytes), 0, 16));
+            // forest-ctl computes the same id: sha256("forest-kek-id:" || key), first 16 hex digits
+            ->and($kek->id())->toBe(substr(hash('sha256', 'forest-kek-id:'.$bytes), 0, 16));
 
         unlink($path);
     });
 
     it('refuses a missing file, a wrong size or loose permissions', function (?string $bytes, int $mode, string $message) {
-        $path = $bytes === null ? sys_get_temp_dir().'/falak-kek-missing-'.bin2hex(random_bytes(4)) : kekFile($bytes, $mode);
+        $path = $bytes === null ? sys_get_temp_dir().'/forest-kek-missing-'.bin2hex(random_bytes(4)) : kekFile($bytes, $mode);
 
         expect(fn () => (new LocalKek($path))->id())->toThrow(KeyUnavailable::class, $message);
 
@@ -82,7 +82,7 @@ describe('AWS KMS KEK', function () {
     it('wraps with a SigV4-signed KMS Encrypt that carries the context', function () {
         Http::fake(['https://kms.eu-central-1.amazonaws.com/' => Http::response(['CiphertextBlob' => 'YmxvYg==', 'KeyId' => 'arn:aws:kms:eu-central-1:1:key/x'])]);
 
-        expect($this->kek->wrap('0123456789abcdef0123456789abcdef', ['falak:purpose' => 'platform']))->toBe('kms1:YmxvYg==');
+        expect($this->kek->wrap('0123456789abcdef0123456789abcdef', ['forest:purpose' => 'platform']))->toBe('kms1:YmxvYg==');
 
         Http::assertSent(function (Request $request) {
             $body = json_decode($request->body(), true);
@@ -94,14 +94,14 @@ describe('AWS KMS KEK', function () {
                 && str_contains($request->header('Authorization')[0], '/eu-central-1/kms/aws4_request')
                 && $body['KeyId'] === 'arn:aws:kms:eu-central-1:111122223333:key/k-1'
                 && base64_decode($body['Plaintext']) === '0123456789abcdef0123456789abcdef'
-                && $body['EncryptionContext'] === ['falak:purpose' => 'platform'];
+                && $body['EncryptionContext'] === ['forest:purpose' => 'platform'];
         });
     });
 
     it('unwraps with KMS Decrypt', function () {
         Http::fake(['*' => Http::response(['Plaintext' => base64_encode('k'), 'KeyId' => 'arn'])]);
 
-        expect($this->kek->unwrap('kms1:YmxvYg==', ['falak:purpose' => 'platform']))->toBe('k');
+        expect($this->kek->unwrap('kms1:YmxvYg==', ['forest:purpose' => 'platform']))->toBe('k');
 
         Http::assertSent(fn (Request $request) => $request->header('X-Amz-Target')[0] === 'TrentService.Decrypt'
             && json_decode($request->body(), true)['CiphertextBlob'] === 'YmxvYg==');
@@ -123,38 +123,38 @@ describe('AWS KMS KEK', function () {
             ->push(['KeyMetadata' => ['Arn' => 'arn:aws:kms:eu-central-1:111122223333:key/k-2']]),
         ]);
 
-        $kek = new AwsKmsKek('alias/falak', 'eu-central-1', 'AKID', 'secret');
+        $kek = new AwsKmsKek('alias/forest', 'eu-central-1', 'AKID', 'secret');
         expect($kek->id())->toBe('arn:aws:kms:eu-central-1:111122223333:key/k-1')
             ->and($kek->wrap('k', []))->toBe('kms1:YmxvYg==')
             ->and($kek->id())->toBe('arn:aws:kms:eu-central-1:111122223333:key/k-1') // resolved once
-            ->and((new AwsKmsKek('alias/falak', 'eu-central-1', 'AKID', 'secret'))->id())->toBe('arn:aws:kms:eu-central-1:111122223333:key/k-2');
+            ->and((new AwsKmsKek('alias/forest', 'eu-central-1', 'AKID', 'secret'))->id())->toBe('arn:aws:kms:eu-central-1:111122223333:key/k-2');
 
         Http::assertSentCount(3);
-        Http::assertSent(fn (Request $r) => $r->header('X-Amz-Target')[0] === 'TrentService.DescribeKey' && json_decode($r->body(), true)['KeyId'] === 'alias/falak');
+        Http::assertSent(fn (Request $r) => $r->header('X-Amz-Target')[0] === 'TrentService.DescribeKey' && json_decode($r->body(), true)['KeyId'] === 'alias/forest');
         Http::assertSent(fn (Request $r) => $r->header('X-Amz-Target')[0] === 'TrentService.Encrypt' && json_decode($r->body(), true)['KeyId'] === 'arn:aws:kms:eu-central-1:111122223333:key/k-1');
     });
 
     it('needs its settings', function () {
-        expect(fn () => new AwsKmsKek('', 'eu-central-1', 'a', 'b'))->toThrow(KeyUnavailable::class, 'FALAK_KEK_AWS_KMS_KEY_ID');
+        expect(fn () => new AwsKmsKek('', 'eu-central-1', 'a', 'b'))->toThrow(KeyUnavailable::class, 'FOREST_KEK_AWS_KMS_KEY_ID');
     });
 });
 
 describe('Vault transit KEK', function () {
-    beforeEach(fn () => $this->kek = new VaultTransitKek('https://vault.example.com:8200', 'hvs.token', 'falak', 'transit', 'ops'));
+    beforeEach(fn () => $this->kek = new VaultTransitKek('https://vault.example.com:8200', 'hvs.token', 'forest', 'transit', 'ops'));
 
     it('wraps and unwraps through transit/encrypt and transit/decrypt', function () {
         Http::fake([
-            'https://vault.example.com:8200/v1/transit/encrypt/falak' => Http::response(['data' => ['ciphertext' => 'vault:v1:abc']]),
-            'https://vault.example.com:8200/v1/transit/decrypt/falak' => Http::response(['data' => ['plaintext' => base64_encode('key')]]),
+            'https://vault.example.com:8200/v1/transit/encrypt/forest' => Http::response(['data' => ['ciphertext' => 'vault:v1:abc']]),
+            'https://vault.example.com:8200/v1/transit/decrypt/forest' => Http::response(['data' => ['plaintext' => base64_encode('key')]]),
         ]);
 
         expect($wrapped = $this->kek->wrap('key', []))->toBe('vt1:vault:v1:abc')
             ->and($this->kek->unwrap($wrapped, []))->toBe('key')
-            ->and($this->kek->id())->toBe('transit/falak');
+            ->and($this->kek->id())->toBe('transit/forest');
 
         Http::assertSent(fn (Request $request) => $request->header('X-Vault-Token')[0] === 'hvs.token'
             && $request->header('X-Vault-Namespace')[0] === 'ops'
-            && str_ends_with($request->url(), '/decrypt/falak') && $request['ciphertext'] === 'vault:v1:abc');
+            && str_ends_with($request->url(), '/decrypt/forest') && $request['ciphertext'] === 'vault:v1:abc');
     });
 
     it('maps a refused decrypt to a decryption failure and other errors to an unavailable key', function () {

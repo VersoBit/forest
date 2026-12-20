@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// Helper runs falak-db operations for one engine. Its fields are the process's environment, injected so tests can
+// Helper runs forest-db operations for one engine. Its fields are the process's environment, injected so tests can
 // replace them.
 type Helper struct {
 	Engine Engine
@@ -23,7 +23,7 @@ type Helper struct {
 	Stdin  io.Reader
 	Stdout io.Writer
 	Stderr io.Writer
-	// Root prefixes every absolute path falak-db writes or reads in the image (tests); "" in production.
+	// Root prefixes every absolute path forest-db writes or reads in the image (tests); "" in production.
 	Root string
 	// Exec replaces the process (syscall.Exec in production).
 	Exec  func(argv0 string, argv, env []string) error
@@ -53,7 +53,7 @@ func (h *Helper) result(v any) error {
 }
 
 // ResultPrefix starts the line on stderr carrying the JSON result of a command whose stdout is a data stream.
-const ResultPrefix = "falak-db-result: "
+const ResultPrefix = "forest-db-result: "
 
 func (h *Helper) streamResult(v any) error {
 	b, err := json.Marshal(v)
@@ -122,7 +122,7 @@ func (h *Helper) psql(ctx context.Context, sql string) (string, error) {
 	return strings.TrimSpace(out), err
 }
 
-// pgAdminEnv: falak-db's own superuser sessions are not held back by a read-only config (settings read_only) or by
+// pgAdminEnv: forest-db's own superuser sessions are not held back by a read-only config (settings read_only) or by
 // `readonly on`: they make the inspection account, end read-only mode, count rows.
 var pgAdminEnv = []string{"PGOPTIONS=-c default_transaction_read_only=off"}
 
@@ -210,7 +210,7 @@ func backupToolCmd(creds []byte, name string, args ...string) (Cmd, func(), erro
 	if st, err := os.Stat(base); err != nil || !st.IsDir() {
 		base = ""
 	}
-	dir, err := os.MkdirTemp(base, "falak-db-")
+	dir, err := os.MkdirTemp(base, "forest-db-")
 	if err != nil {
 		return Cmd{}, nil, err
 	}

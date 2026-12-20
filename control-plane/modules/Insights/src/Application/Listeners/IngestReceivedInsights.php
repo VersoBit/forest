@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Insights\Application\Listeners;
+namespace Forest\Insights\Application\Listeners;
 
-use Falak\Fleet\Events\InsightsReceived;
-use Falak\Insights\Application\Actions\IngestInsights;
+use Forest\Fleet\Events\InsightsReceived;
+use Forest\Insights\Application\Actions\IngestInsights;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 final class IngestReceivedInsights implements ShouldQueue

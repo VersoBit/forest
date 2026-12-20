@@ -1,22 +1,22 @@
-# Config as code (`falak.yaml`)
+# Config as code (`forest.yaml`)
 
-A project can describe how it runs in **one file at the root of its repository**: `falak.yaml` (or `falak.yml`, or
-`falak.json` with the same content). The file lists the project's **units** (apps, Docker Compose stacks, functions,
-databases, Redis/Valkey) and the **environments** they deploy to. On every push, Falak reads the file at the pushed
+A project can describe how it runs in **one file at the root of its repository**: `forest.yaml` (or `forest.yml`, or
+`forest.json` with the same content). The file lists the project's **units** (apps, Docker Compose stacks, functions,
+databases, Redis/Valkey) and the **environments** they deploy to. On every push, Forest reads the file at the pushed
 commit, plans what changes, applies it, and deploys the units that changed.
 
 - The file says **how** things run: build, deploy strategy, health checks, env vars, workers, schedules, domains,
   limits, databases, volumes, backups, previews.
-- It never holds **secrets** or **credentials**: secret values stay in Falak's secret store and the file references them
+- It never holds **secrets** or **credentials**: secret values stay in Forest's secret store and the file references them
   (`${{ secrets.STRIPE_SECRET }}`); servers, storage providers, DNS credentials and certificates are **named**, never
   defined.
-- What the file sets is **read-only in the dashboard** ("Managed by falak.yaml @ abc1234"); everything else stays
+- What the file sets is **read-only in the dashboard** ("Managed by forest.yaml @ abc1234"); everything else stays
   editable.
 - **Risky changes wait for an approval** (a database major upgrade, removing a production domain, changing production's
   servers…). Everything else applies on push.
 - It is **opt-in per project**. A project without a file works exactly as before.
 
-The schema is `https://falak.sh/schema/v1.json` (also in the repository: `contracts/config/v1.schema.json`). Put
+The schema is `https://raw.githubusercontent.com/VersoBit/forest/main/contracts/config/v1.schema.json` (also in the repository: `contracts/config/v1.schema.json`). Put
 `$schema` at the top of the file and editors with YAML/JSON schema support complete and check it as you type.
 
 ## Quick start
@@ -24,38 +24,38 @@ The schema is `https://falak.sh/schema/v1.json` (also in the repository: `contra
 1. **Write the file.** In your repository, on your machine:
 
    ```bash
-   falak init            # detects the code and writes falak.yaml, each value with the reason it was chosen
-   falak validate        # offline: schema, environments, references (exit 5 if invalid)
+   forest init            # detects the code and writes forest.yaml, each value with the reason it was chosen
+   forest validate        # offline: schema, environments, references (exit 5 if invalid)
    ```
 
-   `falak init` reads the repository the way Falak's builder does (Laravel, Symfony, Next, Nuxt, Vite, Astro, Bun,
+   `forest init` reads the repository the way Forest's builder does (Laravel, Symfony, Next, Nuxt, Vite, Astro, Bun,
    Deno, static sites, a `Dockerfile`, a `compose.yaml`, `.env.example`, monorepo workspaces). Already running on
-   Falak? `falak config export -p shop -e production -o falak.yaml` writes the project's **current state** as a file
+   Forest? `forest config export -p shop -e production -o forest.yaml` writes the project's **current state** as a file
    instead: pushing it as is changes nothing.
 2. **Commit it** to the branch your production environment deploys from (usually `main`). Nothing happens yet.
 3. **Turn it on**: Project settings → **Config as code**: pick the source control connection, the repository and the
-   path (`falak.yaml` by default; a file in a folder works too), and enable it. Falak registers the repository's
+   path (`forest.yaml` by default; a file in a folder works too), and enable it. Forest registers the repository's
    webhook. GitHub, GitLab and Bitbucket work; plain git servers can't be a config source yet. From the terminal:
-   `falak config source set --repo acme/shop --connection <id> --enable` (the connection ids:
+   `forest config source set --repo acme/shop --connection <id> --enable` (the connection ids:
    `GET /api/v1/source-control/connections`).
 
    **A new project** hosts nothing yet, so no server is attached to it and the file can't place a unit anywhere
    (`name.server`). An admin lists the servers the file may use under **Servers the file may place units on** (or
-   `falak config source set --allow-server app-1`). A project that already runs services can use their servers
+   `forest config source set --allow-server app-1`). A project that already runs services can use their servers
    without this.
 4. **Push.** The push creates a **config run** per environment bound to the pushed branch. Follow it in Project
    settings → Config as code, or from the terminal:
 
    ```bash
-   falak plan            # what applying would change: + create, ~ update, - delete, ! risky (with the reason)
-   falak apply --wait    # apply the local file now and stream the deployments
-   falak runs            # the project's runs, newest first
+   forest plan            # what applying would change: + create, ~ update, - delete, ! risky (with the reason)
+   forest apply --wait    # apply the local file now and stream the deployments
+   forest runs            # the project's runs, newest first
    ```
 
 A minimal file:
 
 ```yaml
-$schema: https://falak.sh/schema/v1.json
+$schema: https://raw.githubusercontent.com/VersoBit/forest/main/contracts/config/v1.schema.json
 version: 1
 
 units:
@@ -100,14 +100,14 @@ push ─▶ environments bound to the branch ─▶ read the file at the commit 
 ```
 
 1. **Which environments.** Those whose `branch` is the pushed branch, read from the file **at the pushed commit**. An
-   environment without `branch` is applied only from the CLI (`falak apply -e staging`) or the dashboard ("Apply
+   environment without `branch` is applied only from the CLI (`forest apply -e staging`) or the dashboard ("Apply
    now"). A file without `environments` binds the project's production environment to the repository's default
    branch.
 2. **Validate.** Four stages, each stopping the next on an error: reading (YAML/JSON), the schema, the merge of the
    environment's overrides and the references, and the organization checks (servers, secrets, storage, names,
    bounds). Errors point at the line and column.
 3. **Plan.** Every change with its operation (`create`, `update`, `delete`, `detach`, `noop`) and, when risky, the
-   rule and the reason. The plan is shown on the run, in `falak plan`, and on pull requests.
+   rule and the reason. The plan is shown on the run, in `forest plan`, and on pull requests.
 4. **Phase A**, before any build: environments, databases and Redis, sites and their build settings, env vars, deploy
    settings, limits, function settings, volumes, previews. A failure here stops the run and touches no running
    release.
@@ -122,13 +122,13 @@ push ─▶ environments bound to the branch ─▶ read the file at the commit 
 One push makes one run per environment, never one per site: a repository with 30 units plans once per environment.
 Runs of an environment apply one at a time, and a newer run supersedes the older ones not finished yet.
 
-A **pull request** gets the plan for its target environment as a comment and a `falak/config` commit status. Nothing is
+A **pull request** gets the plan for its target environment as a comment and a `forest/config` commit status. Nothing is
 applied until it is merged.
 
 ## The file
 
 ```yaml
-$schema: https://falak.sh/schema/v1.json   # optional, for editors
+$schema: https://raw.githubusercontent.com/VersoBit/forest/main/contracts/config/v1.schema.json   # optional, for editors
 version: 1                                  # required, always 1
 units: { … }                                # required: the deployable units, by key
 environments: { … }                         # the environments the file deploys to, by slug
@@ -161,7 +161,7 @@ listed below.
 | `type` | What it is | Notes |
 |---|---|---|
 | `app` | A site: PHP (FrankenPHP, PHP-FPM), Node, Bun, Deno, static, or a Docker image | Workers, daemons, schedules, volumes |
-| `compose` | A Docker Compose stack from the repository | Falak settings per compose service |
+| `compose` | A Docker Compose stack from the repository | Forest settings per compose service |
 | `function` | A cloud function, code from the repository under `root` | Scales to zero ([FUNCTIONS.md](FUNCTIONS.md)) |
 | `database` | A PostgreSQL, MySQL or MariaDB container | Never deleted by the file |
 | `redis` | A Redis or Valkey container | Never deleted by the file |
@@ -223,7 +223,7 @@ units:
 | `volumes` | `docker` runtime only ([below](#volumes)) | — |
 
 A unit the file adds is created as the dashboard would create it: a Laravel unit (framework `laravel`; not a docker or
-compose unit, whose image is opaque to Falak: give those `APP_KEY: ${{ secrets.APP_KEY }}`) gets a generated `APP_KEY`, `APP_NAME`
+compose unit, whose image is opaque to Forest: give those `APP_KEY: ${{ secrets.APP_KEY }}`) gets a generated `APP_KEY`, `APP_NAME`
 and `APP_URL` unless the file sets them.
 
 #### Image units
@@ -240,7 +240,7 @@ units:
   pull it again, so release a new tag (or a digest) rather than pushing the same tag again.
 - **An existing unit** that builds stops building when a run sets or changes its `image` and the file gives it no
   `build`: the site loses its repository and the deploy key that went with it. While its image stays the same it
-  keeps building (also one an older Falak created from `image` alone): upgrading Falak never swaps what a site runs.
+  keeps building (also one an older Forest created from `image` alone): upgrading Forest never swaps what a site runs.
   To switch such a site without changing the image, set Settings → Source to "No repository".
 - **`build` beside `image`** (an empty `build: {}` doesn't count) means the unit builds from the repository, and the
   image is not deployed. An environment's override can drop a build with `build: null`. Adding `build` to a unit that
@@ -276,12 +276,12 @@ units:
 | `services.<name>.health_path` | Path checked before it goes live | — |
 | `services.<name>.domains` / `redirects` / `headers` | That service's routes (needs `port`) | — |
 | `services.<name>.limits` | That service's limits, over its own compose limits | — |
-| `services.<name>.replace_with` | Run the service as a Falak database instead: the key of a `database` or `redis` unit; its references are rewritten to that unit | — |
+| `services.<name>.replace_with` | Run the service as a Forest database instead: the key of a `database` or `redis` unit; its references are rewritten to that unit | — |
 
 The unit's own `domains`, `redirects` and `headers` go to its first public service. Public services keep their order once
 created; a service the file makes public is added last, and removing its `port` stops managing it (it stays public).
 Host bind mounts are an administrator's choice in the dashboard and can't be set from the file. Compose units can't
-mount Falak volumes yet (their compose file declares what each service mounts).
+mount Forest volumes yet (their compose file declares what each service mounts).
 
 ### `function` units
 
@@ -355,7 +355,7 @@ units:
 | Field | What | Default |
 |---|---|---|
 | `engine` | `postgresql`, `mysql`, `mariadb` / `redis`, `valkey`. A run never changes it: a new engine is a new unit | `redis` for redis units |
-| `version` | The major version (`"17"`, `"8.4"`, `"11.4"`, `"8"`, `"8.1"`). A change is a major upgrade: **risky**; a downgrade is refused | the newest Falak supports |
+| `version` | The major version (`"17"`, `"8.4"`, `"11.4"`, `"8"`, `"8.1"`). A change is a major upgrade: **risky**; a downgrade is refused | the newest Forest supports |
 | `server` | The server it runs on. A run never moves a database (the Databases page does, from backups) | the environment's first server |
 | `memory` | Memory limit; the engine is tuned to it (whole MiB) | — |
 | `cpus` | CPU cores (0.1–256) | — |
@@ -369,14 +369,14 @@ units:
 | `backups.storage` | The name of a storage provider the project already uses, or one an admin allowed | — |
 | `backups.keep` / `backups.keep_days` | Keep at most N successful backups per database / delete those older than N days | — |
 | `backups.databases` | Databases backed up | all of the unit's |
-| `backups.encryption.mode` / `.recipient` | `cp` (Falak's key) or `customer` (your `age1…` recipient) | — |
+| `backups.encryption.mode` / `.recipient` | `cp` (Forest's key) or `customer` (your `age1…` recipient) | — |
 | `backups.drill` / `drill_query` / `drill_server` | Restore drills (`off`, `weekly`, `monthly`), a read-only `SELECT` that must return rows, another server to run them on | `off` |
 | `backups.enabled` | | `true` |
 | `pitr.enabled` / `storage` | Point-in-time recovery (PostgreSQL, MySQL, MariaDB): continuous archiving | on when the block is present |
 | `pitr.window_days` / `base_interval_days` | Recovery window (1–35) / a new base backup every N days (1–35) | `7` / `1` |
 | `pitr.encryption` | As `backups.encryption` | — |
 
-Passwords are Falak's: generated when the container is created and never in the file, a plan, a run, an export or a
+Passwords are Forest's: generated when the container is created and never in the file, a plan, a run, an export or a
 pull request comment. The container's first user gets every database the file adds. A change of `memory`, `cpus`,
 `settings`, `require_tls` or `public` restarts the container (the plan says so); `allowed_sources` applies live and
 `disk` grows online. A major `version` upgrade must be the only change to that unit in its push.
@@ -492,7 +492,7 @@ mounts:
 | `www` | `none`, `to_www` (apex → www) or `to_apex` (www → apex) | `none` |
 | `tls` | `auto` (ACME HTTP), `dns` (ACME DNS challenge, needs `dns_credential`; required for wildcards), `custom` (needs `certificate`), `internal` (Caddy's internal CA), `off` (plain HTTP) | `auto` |
 | `dns_credential` / `certificate` | The **name** of an existing DNS credential / uploaded certificate | — |
-| `cloudflare.proxied` / `cloudflare.cache` | For a domain in a Cloudflare zone Falak manages ([CLOUDFLARE.md](CLOUDFLARE.md)) | the zone's |
+| `cloudflare.proxied` / `cloudflare.cache` | For a domain in a Cloudflare zone Forest manages ([CLOUDFLARE.md](CLOUDFLARE.md)) | the zone's |
 | `redirects[]` | `from` (a path matcher: `/old`, `/blog/*`), `to` (an absolute URL or a path), `status` | `status: 301` |
 | `headers.<Name>` | A response header added to every response | — |
 | `mounts[]` | `path` (a prefix, no trailing slash), `function` (the key of a `function` unit), `strip_prefix` | `strip_prefix: true` |
@@ -521,7 +521,7 @@ shared edge (no `memory`, `memory_reservation`, `cpus` or `pids`: use Octane wor
 
 ### Volumes
 
-`app` units with the `docker` runtime can mount Falak volumes:
+`app` units with the `docker` runtime can mount Forest volumes:
 
 ```yaml
 volumes:
@@ -574,7 +574,7 @@ environments:
 
 | Field | What |
 |---|---|
-| `branch` | A push to this branch applies the file to this environment. Without it, only `falak apply` or the dashboard apply it |
+| `branch` | A push to this branch applies the file to this environment. Without it, only `forest apply` or the dashboard apply it |
 | `production` | A production environment: its risky changes need an approval. Changing it is itself risky |
 | `servers` | The default `servers` of every unit of the environment; a database unit's default `server` is the first |
 | `units` | Overrides of units in this environment, by unit key |
@@ -589,7 +589,7 @@ volumes, headers and compose services are maps precisely so an environment can c
 
 **New environments.** A push to production's branch creates every environment the file declares and the project
 doesn't have yet (empty, named after the key, not production). A push to another branch naming an unknown environment
-fails its run. `falak apply -e <new>` also creates it, for someone who may manage projects. `falak plan -e <new>` shows
+fails its run. `forest apply -e <new>` also creates it, for someone who may manage projects. `forest plan -e <new>` shows
 the plan as a preview of its creation.
 
 **Removing an environment from the file releases it**: its sites deploy the old way again (push to deploy), its fields
@@ -631,7 +631,7 @@ previews:
 
 The block is applied by the run of its `base` environment (production's when it names none) and is the stored copy of
 the dashboard's preview settings. A preview is built from the **pull request's** file, so a config change can be tried
-before merging; a pull request **from a fork** always uses the base branch's file (after the usual `/falak preview`
+before merging; a pull request **from a fork** always uses the base branch's file (after the usual `/forest preview`
 approval), and never creates new units. Data strategies, sharing, the server and access always come from the base
 branch's settings, so a pull request can't widen what data reaches its preview. Copying production data into
 previews (`clone_backup`/`clone_sanitize` from production, or a script run on such a copy) and sharing a database are
@@ -651,7 +651,7 @@ env:
 
 - `${{ secrets.NAME }}`: a secret of the store, the nearest scope of the unit's service (service, environment,
   project, organization). `NAME` is upper case letters, digits and `_`. It must exist when the file is planned:
-  `falak secret set NAME` sets a project secret before the first push (`-e ENV` for one environment).
+  `forest secret set NAME` sets a project secret before the first push (`-e ENV` for one environment).
 - `${{ <unit>.<KEY> }}`: another unit's variable. A `database` unit exposes `DATABASE_URL`, `DB_CONNECTION`, `DB_HOST`,
   `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`; a `redis` unit `REDIS_URL`, `REDIS_CLIENT`, `REDIS_HOST`,
   `REDIS_PORT`, `REDIS_PASSWORD`; an app, compose or function unit the keys of its `env`. A name that isn't a unit of
@@ -682,14 +682,14 @@ deployed) until someone with `config.approve` approves it. The rules (`contracts
 | `previews.production_data`, `previews.shared_database` | Previews get production data, or share a database |
 
 **Approving.** In Project settings → Config as code, the waiting run shows its risky changes with their rule and
-reason; Approve or Reject, with an optional comment. From the terminal: `falak approve <run>` / `falak reject <run>`,
-or `falak apply --wait --approve`. An approval covers exactly the risky changes shown: when you approve, the run plans
+reason; Approve or Reject, with an optional comment. From the terminal: `forest approve <run>` / `forest reject <run>`,
+or `forest apply --wait --approve`. An approval covers exactly the risky changes shown: when you approve, the run plans
 again, and if a risky change appeared that you didn't see, nothing is applied and the run waits again ("The plan
 changed since it was shown; review it again.").
 
 - Admins have `config.approve` by default. A project can require **a different approver** than the person who
   requested the run (Project settings → Config as code; a push run has no requester, so it never blocks those).
-- A waiting run **expires** after 7 days (`FALAK_CONFIG_APPROVAL_DAYS`), and a newer run of the environment supersedes
+- A waiting run **expires** after 7 days (`FOREST_CONFIG_APPROVAL_DAYS`), and a newer run of the environment supersedes
   it. Disabling the source cancels it.
 - A waiting run alerts `config.run.awaiting_approval` through the organization's alert rules, and the pull request it
   merged gets a note with the run's link.
@@ -701,7 +701,7 @@ action to use instead.
 ## Ownership, read-only fields and unmanaged resources
 
 - Every field and resource a run applies is recorded as **managed** by the file. The dashboard shows it read-only with
-  the badge "Managed by falak.yaml @ abc1234" and a link to the file at that commit; the server refuses (422) an edit
+  the badge "Managed by forest.yaml @ abc1234" and a link to the file at that commit; the server refuses (422) an edit
   that changes a managed value. Fields the file doesn't set stay editable.
 - A managed service can't be renamed or deleted in the dashboard: rename or remove the unit in the file.
 
@@ -712,24 +712,24 @@ action to use instead.
 | A field | It is no longer managed: editable again, value kept |
 | An env key | It stays with its value, no longer managed |
 | A worker, daemon, schedule, domain, redirect, header, mount, function schedule | Deleted if the file created it and its unit is still managed; otherwise detached (kept, unmanaged). Removing a production domain is risky |
-| An app, compose or function unit | **Detached**: the service keeps running, unmanaged. Deleted only by `falak apply --allow-destroy` (`config.destroy`) and only if the file created it |
-| A database or Redis unit, a database, a volume, a backup schedule | **Detached**, never deleted by a push. `falak apply --allow-destroy` deletes one the file created; a volume another site or service still mounts is never deleted; a database container's data volume is kept |
+| An app, compose or function unit | **Detached**: the service keeps running, unmanaged. Deleted only by `forest apply --allow-destroy` (`config.destroy`) and only if the file created it |
+| A database or Redis unit, a database, a volume, a backup schedule | **Detached**, never deleted by a push. `forest apply --allow-destroy` deletes one the file created; a volume another site or service still mounts is never deleted; a database container's data volume is kept |
 
-What a run detached is listed in Project settings → Config as code → **Unmanaged resources** (and `falak config
+What a run detached is listed in Project settings → Config as code → **Unmanaged resources** (and `forest config
 unmanaged`): delete it there through its own module's page and permissions, or add it back to the file to manage it
 again.
 
 ## Drift
 
-Falak compares each environment with the file last applied to it every 30 minutes (`FALAK_CONFIG_DRIFT_MINUTES`):
+Forest compares each environment with the file last applied to it every 30 minutes (`FOREST_CONFIG_DRIFT_MINUTES`):
 changes made outside the file's locks (another API, a module, a server) show as **drift**. A drifted environment gets a
-banner on the canvas, an alert `config.drift` (once per distinct drift), and `falak drift` lists the changes a run would
+banner on the canvas, an alert `config.drift` (once per distinct drift), and `forest drift` lists the changes a run would
 make to put the file back. Push the file again (or "Apply now") to restore it. `unknown` means nothing was applied yet,
 or a run is applying: it is not drift.
 
 ## Rollbacks
 
-Each release keeps the config of its unit. Rolling back a unit (dashboard, `falak rollback`, or the release watch)
+Each release keeps the config of its unit. Rolling back a unit (dashboard, `forest rollback`, or the release watch)
 re-applies the config saved on the release it returns to, as a `rollback` run, without a new deployment. A rollback has
 no approval, so it **skips every risky change** (each listed as a warning `rollback.risky_skipped`) and never creates
 data resources (a database, Redis, a volume): adding them back takes a push. Rolling back to a release made before the
@@ -741,33 +741,33 @@ file existed restores the code only (warning `rollback.no_config`).
   cancels runs that wait for an approval, and gives the sites back to push to deploy. Nothing is deleted.
 - **Re-enabling** it: the next push plans the file against today's state; the file wins for the fields it sets
   (changes made while it was off show in that plan).
-- **Adopting** a running project: `falak config export -e production -o falak.yaml`, commit, enable, push. The export
+- **Adopting** a running project: `forest config export -e production -o forest.yaml`, commit, enable, push. The export
   holds today's state (units, the environment with its branch, previews), so the first run's plan is empty: nothing is
   redeployed beyond the push's own deployment, nothing is deleted. An image unit is exported without `build`. Exports
   without the `sites.env.view` permission leave literal env values out (references are kept), which also plans empty.
 
 ## The CLI
 
-Install and log in: see the README ("CLI"). The project comes from `-p` (id or name), then `FALAK_PROJECT`, then
-`.falak/project.json` (written by `falak init` when you pick a project). The environment comes from `-e`, else the one
+Install and log in: see the README ("CLI"). The project comes from `-p` (id or name), then `FOREST_PROJECT`, then
+`.forest/project.json` (written by `forest init` when you pick a project). The environment comes from `-e`, else the one
 whose `branch` is the current git branch (production for a file without environments). The file defaults to
-`falak.yaml`, then `falak.yml`, then `falak.json`.
+`forest.yaml`, then `forest.yml`, then `forest.json`.
 
 | Command | What |
 |---|---|
-| `falak init [dir]` | Write `falak.yaml` from the code. `--yes` (ask nothing), `--stdout`, `--json` (the detection report), `--full` (write defaults too), `--force` (replace a file), `--dockerfile` (a starter Dockerfile for Go, Python, Ruby, Rust, Java), `--update` (a diff of what the code adds; `--write` applies it) |
-| `falak validate [file]` | Check the file offline (schema, environments, references); logged in with a linked project, also the organization checks. `-e`, `--format yaml\|json`, `--offline` |
-| `falak plan [file]` | What applying the local file would change. `-e`, `-p`, `--json` |
-| `falak apply [file]` | Apply the local file now. `--wait` (stream the deployments; `--timeout`, default 30m), `--approve [--yes] [--comment]`, `--allow-destroy` |
-| `falak runs list` / `falak runs show <run>` | Runs newest first (`--limit`); one run's plan, approval and deployments |
-| `falak approve <run>` / `falak reject <run>` | Decide a waiting run. `--comment`, `--yes` |
-| `falak drift` | The environment against its last applied file. `--check` checks now |
-| `falak config export [project]` | Today's state as a file. `-e` (default: the production environment), `-o FILE`, `--format yaml\|json` |
-| `falak config unmanaged` | What runs detached |
-| `falak secret set NAME` / `list` / `delete NAME` | The project's secrets (`-e ENV`: one environment's). `set` reads the value from a hidden prompt or stdin, never an argument, and adds a version when the secret exists; `--from-env FILE` imports every `KEY=VALUE` line. `list` shows names, never values; `delete` needs `--yes` without a terminal |
-| `falak config source show` / `falak config source set` | The file the project follows. `set` changes only what its flags name: `--repo owner/name`, `--connection <id>`, `--path falak.yaml`, `--enable` / `--disable` (a new source is enabled), `--allow-server NAME` (repeatable; replaces the list, `""` clears it; admins only) |
+| `forest init [dir]` | Write `forest.yaml` from the code. `--yes` (ask nothing), `--stdout`, `--json` (the detection report), `--full` (write defaults too), `--force` (replace a file), `--dockerfile` (a starter Dockerfile for Go, Python, Ruby, Rust, Java), `--update` (a diff of what the code adds; `--write` applies it) |
+| `forest validate [file]` | Check the file offline (schema, environments, references); logged in with a linked project, also the organization checks. `-e`, `--format yaml\|json`, `--offline` |
+| `forest plan [file]` | What applying the local file would change. `-e`, `-p`, `--json` |
+| `forest apply [file]` | Apply the local file now. `--wait` (stream the deployments; `--timeout`, default 30m), `--approve [--yes] [--comment]`, `--allow-destroy` |
+| `forest runs list` / `forest runs show <run>` | Runs newest first (`--limit`); one run's plan, approval and deployments |
+| `forest approve <run>` / `forest reject <run>` | Decide a waiting run. `--comment`, `--yes` |
+| `forest drift` | The environment against its last applied file. `--check` checks now |
+| `forest config export [project]` | Today's state as a file. `-e` (default: the production environment), `-o FILE`, `--format yaml\|json` |
+| `forest config unmanaged` | What runs detached |
+| `forest secret set NAME` / `list` / `delete NAME` | The project's secrets (`-e ENV`: one environment's). `set` reads the value from a hidden prompt or stdin, never an argument, and adds a version when the secret exists; `--from-env FILE` imports every `KEY=VALUE` line. `list` shows names, never values; `delete` needs `--yes` without a terminal |
+| `forest config source show` / `forest config source set` | The file the project follows. `set` changes only what its flags name: `--repo owner/name`, `--connection <id>`, `--path forest.yaml`, `--enable` / `--disable` (a new source is enabled), `--allow-server NAME` (repeatable; replaces the list, `""` clears it; admins only) |
 
-`--json` prints the API's data as is. Issues print as `falak.yaml:12:17: schema: /units/web/deploy/strategy: value must
+`--json` prints the API's data as is. Issues print as `forest.yaml:12:17: schema: /units/web/deploy/strategy: value must
 be one of …`.
 
 **Exit codes**
@@ -801,7 +801,7 @@ doesn't already have:
 - Pull requests only get a plan comment; a fork's pull request never supplies config (its preview uses the base
   branch's file).
 - Env values are masked (`••••`) in stored plans, in pull request comments, and in API answers for callers without
-  `sites.env.view`; database passwords never leave Falak.
+  `sites.env.view`; database passwords never leave Forest.
 - Deploy hooks already ran the repository's commands before config as code; the file doesn't widen that.
 
 **Permissions** (organization roles; Owner has all):
@@ -809,7 +809,7 @@ doesn't already have:
 | Permission | What | Default roles |
 |---|---|---|
 | `config.view` | Validate, plan, export, read runs, drift and unmanaged resources | Admin, Developer, Viewer |
-| `config.apply` | Create runs (`falak apply`, "Apply now"), cancel them, connect / enable / disable the source | Admin, Developer |
+| `config.apply` | Create runs (`forest apply`, "Apply now"), cancel them, connect / enable / disable the source | Admin, Developer |
 | `config.approve` | Approve or reject runs with risky changes; change who may approve and the allowed credentials | Admin |
 | `config.destroy` | Runs with `allow_destroy` (delete what the file removed, data included) | Admin |
 
@@ -818,10 +818,10 @@ API tokens need these abilities too: a token made with a list of abilities befor
 ## Schema versions
 
 - Every file says `version: 1`. **Version 1 only gains optional fields**: a file valid today stays valid in every later
-  Falak release, and a new field never changes what an existing file means.
+  Forest release, and a new field never changes what an existing file means.
 - A breaking change (a field removed or renamed, a type narrowed, a value no longer accepted, a new required field) is
-  a **new version**: `version: 2`, with its own schema `https://falak.sh/schema/v2.json`.
-- Falak accepts **every published version it knows**, so upgrading Falak never breaks your file; you move a file to a
+  a **new version**: `version: 2`, with its own schema `https://raw.githubusercontent.com/VersoBit/forest/main/contracts/config/v2.schema.json`.
+- Forest accepts **every published version it knows**, so upgrading Forest never breaks your file; you move a file to a
   new version when you choose to.
 - The released v1 schema is frozen in `contracts/config/v1.baseline.json`; a contract test fails when
   `v1.schema.json` would narrow it.
@@ -830,7 +830,7 @@ API tokens need these abilities too: a token made with a list of abilities befor
 
 - At most 100 units, 20 environments, 500 env vars per unit, 50 workers per unit; function code 50 files / 1 MB.
 - Plain git servers (no provider API) can't be a config source yet.
-- Compose units can't mount Falak volumes; volumes need the `docker` runtime.
+- Compose units can't mount Forest volumes; volumes need the `docker` runtime.
 - The file never manages database users, function API keys, firewall rules, private networks, alert channels or
   teams; servers, storage providers, DNS credentials and certificates are named only.
 - A run never changes a database engine, moves a database or volume, shrinks a disk or changes a volume's kind (the

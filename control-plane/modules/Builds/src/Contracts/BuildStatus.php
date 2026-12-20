@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Builds\Contracts;
+namespace Forest\Builds\Contracts;
 
 enum BuildStatus: string
 {

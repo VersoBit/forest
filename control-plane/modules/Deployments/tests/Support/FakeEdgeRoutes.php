@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Deployments\Tests\Support;
+namespace Forest\Deployments\Tests\Support;
 
-use Falak\Edge\Contracts\Data\DomainData;
-use Falak\Edge\Contracts\EdgeRoutes;
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Fleet\Contracts\Data\CommandHandle;
+use Forest\Edge\Contracts\Data\DomainData;
+use Forest\Edge\Contracts\EdgeRoutes;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Fleet\Contracts\Data\CommandHandle;
 
 final class FakeEdgeRoutes implements EdgeRoutes
 {

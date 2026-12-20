@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Network\Infrastructure\PtrResolver;
+use Forest\Network\Infrastructure\PtrResolver;
 
 it('builds reverse names and PTR queries', function () {
     expect(PtrResolver::reverseName('8.8.4.4'))->toBe('4.4.8.8.in-addr.arpa')

@@ -6,13 +6,13 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-work="$(mktemp -d "${TMPDIR:-/tmp}/falak-install-os.XXXXXX")"
+work="$(mktemp -d "${TMPDIR:-/tmp}/forest-install-os.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 pass() { printf 'ok - %s\n' "$*"; }
 
-export FALAK_DIR="$work/falak" FALAK_INSTALL_SOURCED=1 FALAK_DOMAIN=falak.example.com FALAK_EMAIL=ops@example.com
-export FALAK_OS_RELEASE="$work/os-release"
+export FOREST_DIR="$work/forest" FOREST_INSTALL_SOURCED=1 FOREST_DOMAIN=forest.example.com FOREST_EMAIL=ops@example.com
+export FOREST_OS_RELEASE="$work/os-release"
 
 # shellcheck source=/dev/null
 . "$here/../install.sh"
@@ -27,7 +27,7 @@ for os in ubuntu:20.04 ubuntu:25.10 debian:11 debian:13 fedora:42 :; do
 done
 pass "other releases need --force"
 
-printf 'PRETTY_NAME="Ubuntu Resolute Raccoon"\nID=ubuntu\nVERSION_ID="26.04"\nVERSION_CODENAME=resolute\n' > "$FALAK_OS_RELEASE"
+printf 'PRETTY_NAME="Ubuntu Resolute Raccoon"\nID=ubuntu\nVERSION_ID="26.04"\nVERSION_CODENAME=resolute\n' > "$FOREST_OS_RELEASE"
 [ "$(os_field ID) $(os_field VERSION_ID) $(os_field VERSION_CODENAME)" = "ubuntu 26.04 resolute" ] || fail "os_field: $(os_field VERSION_ID)"
 pass "reads ID, VERSION_ID and VERSION_CODENAME from os-release"
 

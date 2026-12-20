@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Uptime\Tests\Support;
+namespace Forest\Uptime\Tests\Support;
 
-use Falak\Alerting\Contracts\Alerts;
-use Falak\Alerting\Contracts\Data\AlertData;
-use Falak\Edge\Contracts\DomainRecords;
-use Falak\Uptime\Application\Probing\ConnectOutcome;
-use Falak\Uptime\Application\Probing\HostResolver;
-use Falak\Uptime\Application\Probing\HttpExchange;
-use Falak\Uptime\Application\Probing\Prober;
-use Falak\Uptime\Application\Probing\TlsHandshake;
-use Falak\Uptime\Application\Probing\Transport;
-use Falak\Uptime\Domain\Probing\ProbeResult;
-use Falak\Uptime\Domain\Probing\ProbeTarget;
+use Forest\Alerting\Contracts\Alerts;
+use Forest\Alerting\Contracts\Data\AlertData;
+use Forest\Edge\Contracts\DomainRecords;
+use Forest\Uptime\Application\Probing\ConnectOutcome;
+use Forest\Uptime\Application\Probing\HostResolver;
+use Forest\Uptime\Application\Probing\HttpExchange;
+use Forest\Uptime\Application\Probing\Prober;
+use Forest\Uptime\Application\Probing\TlsHandshake;
+use Forest\Uptime\Application\Probing\Transport;
+use Forest\Uptime\Domain\Probing\ProbeResult;
+use Forest\Uptime\Domain\Probing\ProbeTarget;
 
 /** Resolves from a map; records every lookup. A list of answers per host is consumed in order (rebinding). */
 final class FakeResolver implements HostResolver

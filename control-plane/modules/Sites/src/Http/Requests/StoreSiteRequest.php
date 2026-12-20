@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Sites\Http\Requests;
+namespace Forest\Sites\Http\Requests;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Sites\Application\Actions\CreateSite;
-use Falak\Sites\Contracts\BuildMode;
-use Falak\Sites\Contracts\ComposeSource;
-use Falak\Sites\Contracts\Data\ComposeConfig;
-use Falak\Sites\Contracts\Data\DomainChoice;
-use Falak\Sites\Contracts\Data\SitePlacement;
-use Falak\Sites\Contracts\Framework;
-use Falak\Sites\Contracts\SiteFactory;
-use Falak\Sites\Contracts\SiteRuntime;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Sites\Application\Actions\CreateSite;
+use Forest\Sites\Contracts\BuildMode;
+use Forest\Sites\Contracts\ComposeSource;
+use Forest\Sites\Contracts\Data\ComposeConfig;
+use Forest\Sites\Contracts\Data\DomainChoice;
+use Forest\Sites\Contracts\Data\SitePlacement;
+use Forest\Sites\Contracts\Framework;
+use Forest\Sites\Contracts\SiteFactory;
+use Forest\Sites\Contracts\SiteRuntime;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -80,7 +80,7 @@ final class StoreSiteRequest extends FormRequest
             'public_services.*.port' => ['required', 'integer', 'between:1,65535'],
             'public_services.*.domain' => ['nullable', DomainChoice::rule()],
             // Repository sources (docs/plans/COMPOSE_APPS.md): compose files in -f order, active profiles, a
-            // decision per service and the user's choices about Falak's adjustments.
+            // decision per service and the user's choices about Forest's adjustments.
             'compose_files' => ['nullable', 'array', 'max:10'],
             'compose_files.*' => ['string', 'max:255', 'distinct', 'regex:#^[A-Za-z0-9_.\-/]+$#', 'not_regex:#(^/|(^|/)\.\.(/|$))#'],
             'compose_profiles' => ['nullable', 'array', 'max:20'],
@@ -196,7 +196,7 @@ final class StoreSiteRequest extends FormRequest
         return [
             'name.regex' => 'Use letters, numbers, spaces, dots, dashes and underscores.',
             'slug.regex' => 'Use lowercase letters, numbers and dashes.',
-            'slug.not_regex' => 'Names starting with "falak" are reserved for Falak\'s own control plane.',
+            'slug.not_regex' => 'Names starting with "forest" are reserved for Forest\'s own control plane.',
             'branch.regex' => 'Not a valid branch name.',
             'branch.not_regex' => 'Not a valid branch name.',
         ];

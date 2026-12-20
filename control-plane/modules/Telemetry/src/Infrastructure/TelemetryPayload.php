@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Telemetry\Infrastructure;
+namespace Forest\Telemetry\Infrastructure;
 
-use Falak\Telemetry\Contracts\Data\SiteTelemetryTarget;
-use Falak\Telemetry\Domain\Models\TelemetrySettings;
+use Forest\Telemetry\Contracts\Data\SiteTelemetryTarget;
+use Forest\Telemetry\Domain\Models\TelemetrySettings;
 
 /**
  * Builds the telemetry.configure payload. Ids are sent as canonical upper-case ULIDs, so every
- * signal carries upper-case falak.* resource attributes (queries normalize the same way).
+ * signal carries upper-case forest.* resource attributes (queries normalize the same way).
  * (contracts/agent-protocol/commands/telemetry.configure.schema.json).
  */
 final class TelemetryPayload
@@ -29,7 +29,7 @@ final class TelemetryPayload
             'insights' => ['enabled' => true],
         ];
 
-        // No endpoint configured (an install without the observability stack sets FALAK_OTLP_ENDPOINT empty): the
+        // No endpoint configured (an install without the observability stack sets FOREST_OTLP_ENDPOINT empty): the
         // agent keeps the one it got at enrollment. An empty string is not a URI, so the whole payload was refused.
         if (($endpoint = $settings->endpoint()) !== '') {
             $payload = ['endpoint' => $endpoint, ...$payload];
@@ -65,7 +65,7 @@ final class TelemetryPayload
                     'kind' => $source['kind'] ?? null,
                     'multiline' => $source['multiline'] ?? null,
                     // Feature logs.container_files: a path inside the site's containers (agents without it never get
-                    // the entry), a start-of-record pattern, the falak.log.origin the Logs tab filters on.
+                    // the entry), a start-of-record pattern, the forest.log.origin the Logs tab filters on.
                     'multiline_pattern' => $source['multiline_pattern'] ?? null,
                     'container' => ($source['container'] ?? false) === true ? true : null,
                     'compose_service' => $source['compose_service'] ?? null,

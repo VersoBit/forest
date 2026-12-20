@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/db.pitr.restore.schema.json",
-  "title": "db.pitr.restore — point-in-time recovery into a NEW instance (its own volume; the running one is never touched): the base is downloaded onto the new volume, its SHA-256 checked and the whole file authenticated before `falak-db restore physical`; every segment is checked and decrypted into <volume>/spool/replay; postgres `falak-db recover --wal-dir --target-time` then start, mysql/mariadb start then `falak-db recover --binlog-dir --target-time`; the instance ends read-only (`falak-db readonly on`) and its tables are counted",
-  "x-falak-forget-secrets": [
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/db.pitr.restore.schema.json",
+  "title": "db.pitr.restore — point-in-time recovery into a NEW instance (its own volume; the running one is never touched): the base is downloaded onto the new volume, its SHA-256 checked and the whole file authenticated before `forest-db restore physical`; every segment is checked and decrypted into <volume>/spool/replay; postgres `forest-db recover --wal-dir --target-time` then start, mysql/mariadb start then `forest-db recover --binlog-dir --target-time`; the instance ends read-only (`forest-db readonly on`) and its tables are counted",
+  "x-forest-forget-secrets": [
     "password",
     "identity",
     "base.encryption.key",
@@ -59,7 +59,7 @@
         "image": {
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9./_-]*(:[A-Za-z0-9_.-]+)?$",
-          "description": "tag reference, e.g. ghcr.io/falak-sh/falak-postgres:17"
+          "description": "tag reference, e.g. ghcr.io/versobit/forest-postgres:17"
         },
         "digest": {
           "type": "string",
@@ -69,7 +69,7 @@
         "volume_id": {
           "type": "string",
           "pattern": "^[0-9a-z]{26}$",
-          "description": "the sized volume holding data/ and spool/ (/var/lib/falak/volumes/<id>; the agent waits up to 120 s for it to be mounted)"
+          "description": "the sized volume holding data/ and spool/ (/var/lib/forest/volumes/<id>; the agent waits up to 120 s for it to be mounted)"
         },
         "host_port": {
           "type": "integer",
@@ -80,7 +80,7 @@
         "memory_bytes": {
           "type": "integer",
           "minimum": 33554432,
-          "description": "the container's memory limit; falak-db tunes the engine to it"
+          "description": "the container's memory limit; forest-db tunes the engine to it"
         },
         "cpus": {
           "type": "number",
@@ -88,11 +88,11 @@
         },
         "settings": {
           "type": "object",
-          "description": "falak-db settings (docs/DB_IMAGES.md), FALAK_DB_SETTINGS. Without an installed certificate the agent sets tls: false."
+          "description": "forest-db settings (docs/DB_IMAGES.md), FOREST_DB_SETTINGS. Without an installed certificate the agent sets tls: false."
         },
         "network": {
           "type": "string",
-          "pattern": "^falak-env-[0-9a-z]{26}$",
+          "pattern": "^forest-env-[0-9a-z]{26}$",
           "description": "the environment's network, created when missing; the container joins it under aliases"
         },
         "aliases": {
@@ -102,7 +102,7 @@
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9.-]{0,62}$"
           },
-          "description": "DNS names on the network (default [falak-db-<id>]); after a major upgrade the new instance keeps the old one's name"
+          "description": "DNS names on the network (default [forest-db-<id>]); after a major upgrade the new instance keeps the old one's name"
         },
         "publish": {
           "type": "object",
@@ -140,7 +140,7 @@
             "certificate",
             "private_key"
           ],
-          "description": "db.instance.create only: the certificate from the Falak CA, written to /etc/falak/db/<id>/tls (root, 0600) and mounted read-only at /run/falak/db/tls. Updates keep the installed one.",
+          "description": "db.instance.create only: the certificate from the Forest CA, written to /etc/forest/db/<id>/tls (root, 0600) and mounted read-only at /run/forest/db/tls. Updates keep the installed one.",
           "properties": {
             "certificate": {
               "type": "string"

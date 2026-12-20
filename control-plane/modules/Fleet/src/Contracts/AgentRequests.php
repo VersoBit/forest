@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Fleet\Contracts;
+namespace Forest\Fleet\Contracts;
 
 /**
  * Requests agents send to the control plane (POST /agent/v1/requests/<type>; contracts/agent-protocol/requests): Fleet

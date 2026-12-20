@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Projects\Contracts;
+namespace Forest\Projects\Contracts;
 
-use Falak\Projects\Contracts\Data\EnvironmentData;
+use Forest\Projects\Contracts\Data\EnvironmentData;
 use Illuminate\Validation\ValidationException;
 
 /**

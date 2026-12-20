@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Telemetry\Infrastructure;
+namespace Forest\Telemetry\Infrastructure;
 
 use DateTimeInterface;
-use Falak\Telemetry\Contracts\Data\LogLine;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
-use Falak\Telemetry\Contracts\LogsQuery;
+use Forest\Telemetry\Contracts\Data\LogLine;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
+use Forest\Telemetry\Contracts\LogsQuery;
 
 /**
  * Loki query_range client. Structured metadata (OTLP attributes such as trace_id) arrives as the

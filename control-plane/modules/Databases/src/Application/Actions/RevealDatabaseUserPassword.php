@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
-use Falak\Databases\Domain\Models\DatabaseUser;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Databases\Domain\Models\DatabaseUser;
+use Forest\Identity\Contracts\AuditLog;
 
 /**
  * Returns the decrypted password (the caller has checked databases.credentials.reveal). Always audited.

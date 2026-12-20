@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Deployments\Application\Jobs;
+namespace Forest\Deployments\Application\Jobs;
 
-use Falak\Deployments\Domain\Enums\WatchStatus;
-use Falak\Deployments\Domain\Models\ReleaseWatch;
+use Forest\Deployments\Domain\Enums\WatchStatus;
+use Forest\Deployments\Domain\Models\ReleaseWatch;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;

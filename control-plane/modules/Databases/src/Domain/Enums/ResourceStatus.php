@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Databases\Domain\Enums;
+namespace Forest\Databases\Domain\Enums;
 
 /**
  * Convergence state of a database or database user on its server.

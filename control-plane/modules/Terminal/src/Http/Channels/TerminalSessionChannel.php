@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Terminal\Http\Channels;
+namespace Forest\Terminal\Http\Channels;
 
-use Falak\Identity\Contracts\OrganizationDirectory;
-use Falak\Terminal\Domain\Models\TerminalSession;
-use Falak\Terminal\Domain\Policies\TerminalSessionPolicy;
+use Forest\Identity\Contracts\OrganizationDirectory;
+use Forest\Terminal\Domain\Models\TerminalSession;
+use Forest\Terminal\Domain\Policies\TerminalSessionPolicy;
 use Illuminate\Contracts\Auth\Authenticatable;
 
 /**

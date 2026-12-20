@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\ControlPlane\Http\Controllers;
+namespace Forest\ControlPlane\Http\Controllers;
 
-use Falak\ControlPlane\Application\Operators;
-use Falak\ControlPlane\Application\ReleaseCheck;
-use Falak\ControlPlane\Contracts\Exceptions\HostRequestRefused;
-use Falak\ControlPlane\Contracts\HostChannel;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Kernel\Http\Controller;
+use Forest\ControlPlane\Application\Operators;
+use Forest\ControlPlane\Application\ReleaseCheck;
+use Forest\ControlPlane\Contracts\Exceptions\HostRequestRefused;
+use Forest\ControlPlane\Contracts\HostChannel;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,8 +17,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Settings → Falak updates: the running and the latest release, "Check now", and "Update now" (a host request:
- * falak-ctl update takes a backup, pulls the release, restarts the stack and rolls back on failure).
+ * Settings → Forest updates: the running and the latest release, "Check now", and "Update now" (a host request:
+ * forest-ctl update takes a backup, pulls the release, restarts the stack and rolls back on failure).
  */
 final class UpdateController extends Controller
 {
@@ -39,7 +39,7 @@ final class UpdateController extends Controller
             'update_available' => $this->releases->updateAvailable(),
             'check_enabled' => $this->releases->enabled(),
             'channel' => $this->host->state(),
-            'commands' => ['update' => 'sudo falak-ctl update', 'up' => 'sudo falak-ctl up'],
+            'commands' => ['update' => 'sudo forest-ctl update', 'up' => 'sudo forest-ctl up'],
         ]);
     }
 
@@ -48,14 +48,14 @@ final class UpdateController extends Controller
         $this->authorizeOperator($request);
 
         if (! $this->releases->enabled()) {
-            throw ValidationException::withMessages(['check' => 'The release check is turned off (FALAK_UPDATE_CHECK=false).']);
+            throw ValidationException::withMessages(['check' => 'The release check is turned off (FOREST_UPDATE_CHECK=false).']);
         }
 
         $result = $this->releases->check();
 
         return $result['error'] !== null
             ? back()->with('error', $result['error'])
-            : back()->with('success', $this->releases->updateAvailable() ? "Falak {$result['tag']} is available." : 'Falak is up to date.');
+            : back()->with('success', $this->releases->updateAvailable() ? "Forest {$result['tag']} is available." : 'Forest is up to date.');
     }
 
     public function update(Request $request, AuditLog $audit): RedirectResponse

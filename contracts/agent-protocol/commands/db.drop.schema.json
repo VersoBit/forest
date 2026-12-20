@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/db.drop.schema.json",
-  "title": "db.drop — drop a database of an instance if present (falak-db database drop)",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/db.drop.schema.json",
+  "title": "db.drop — drop a database of an instance if present (forest-db database drop)",
   "type": "object",
   "additionalProperties": false,
   "required": [

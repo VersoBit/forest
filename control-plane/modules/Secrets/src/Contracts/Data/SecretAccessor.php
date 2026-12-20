@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Secrets\Contracts\Data;
+namespace Forest\Secrets\Contracts\Data;
 
-use Falak\Secrets\Contracts\AccessorType;
+use Forest\Secrets\Contracts\AccessorType;
 
 /**
  * Who or what reads a secret, and why: written to the secret access log with every read.

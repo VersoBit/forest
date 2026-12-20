@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Secrets\Contracts;
+namespace Forest\Secrets\Contracts;
 
 /**
  * Where a secret is defined. A service sees the secrets of its own scope chain; the nearest scope wins.

@@ -6,7 +6,7 @@
 | keep working.
 */
 
-use Falak\Identity\Contracts\Role;
+use Forest\Identity\Contracts\Role;
 use Inertia\Testing\AssertableInertia as Assert;
 
 dataset('settings sections', [

@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Alerting\Http\Controllers;
+namespace Forest\Alerting\Http\Controllers;
 
-use Falak\Alerting\Application\Actions\MarkNotificationsRead;
-use Falak\Alerting\Domain\Models\Notification;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Kernel\Http\Controller;
+use Forest\Alerting\Application\Actions\MarkNotificationsRead;
+use Forest\Alerting\Domain\Models\Notification;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;

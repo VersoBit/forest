@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Databases\Domain\Enums;
+namespace Forest\Databases\Domain\Enums;
 
 /**
  * Backups are always zstd-compressed, then encrypted (FKB1, docs/BACKUPS.md).

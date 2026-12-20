@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/requests/net.capture.progress.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/requests/net.capture.progress.schema.json",
   "title": "POST /agent/v1/requests/net.capture.progress — a running packet capture's counters, every 5 s (docs/plans/network/capture.md). Feature net.capture.",
   "type": "object",
   "additionalProperties": false,

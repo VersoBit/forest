@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Volumes\Application;
+namespace Forest\Volumes\Application;
 
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\Data\CommandHandle;
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
-use Falak\Volumes\Domain\Models\Volume;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\Data\CommandHandle;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Volumes\Domain\Models\Volume;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -89,15 +89,15 @@ final class AgentCommands
     }
 
     /**
-     * Docker labels of a volume Falak creates (Docker volumes only take them; the agent ignores them otherwise).
+     * Docker labels of a volume Forest creates (Docker volumes only take them; the agent ignores them otherwise).
      *
      * @return array<string, string>
      */
     public static function labels(Volume $volume): array
     {
-        return array_slice(['falak.volume.id' => $volume->id, 'falak.volume.name' => $volume->name, ...array_filter(
+        return array_slice(['forest.volume.id' => $volume->id, 'forest.volume.name' => $volume->name, ...array_filter(
             (array) $volume->labels,
-            fn ($value, $key) => is_string($key) && preg_match('/^[a-z0-9][a-z0-9_.-]{0,62}$/', $key) === 1 && ! str_starts_with($key, 'falak.'),
+            fn ($value, $key) => is_string($key) && preg_match('/^[a-z0-9][a-z0-9_.-]{0,62}$/', $key) === 1 && ! str_starts_with($key, 'forest.'),
             ARRAY_FILTER_USE_BOTH,
         )], 0, 32, true);
     }

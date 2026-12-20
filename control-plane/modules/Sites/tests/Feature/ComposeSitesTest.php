@@ -1,18 +1,18 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Projects\Domain\Models\Environment;
-use Falak\Projects\Domain\Models\Project;
-use Falak\Projects\Domain\Models\Service;
-use Falak\Sites\Contracts\ComposeInspector;
-use Falak\Sites\Contracts\ComposeSites;
-use Falak\Sites\Contracts\ComposeSource;
-use Falak\Sites\Contracts\Exceptions\ComposeRenderException;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteFactory;
-use Falak\Sites\Domain\Models\ComposeVersion;
-use Falak\Sites\Domain\Models\OrganizationSettings;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Identity\Contracts\Role;
+use Forest\Projects\Domain\Models\Environment;
+use Forest\Projects\Domain\Models\Project;
+use Forest\Projects\Domain\Models\Service;
+use Forest\Sites\Contracts\ComposeInspector;
+use Forest\Sites\Contracts\ComposeSites;
+use Forest\Sites\Contracts\ComposeSource;
+use Forest\Sites\Contracts\Exceptions\ComposeRenderException;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteFactory;
+use Forest\Sites\Domain\Models\ComposeVersion;
+use Forest\Sites\Domain\Models\OrganizationSettings;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\Yaml\Yaml;
 
@@ -28,7 +28,7 @@ services:
       WEBHOOK_URL: ${WEBHOOK_URL}
     volumes: [n8n-data:/home/node/.n8n]
     labels:
-      falak.deploy.leader_command: "n8n migrate --flag 'two words'"
+      forest.deploy.leader_command: "n8n migrate --flag 'two words'"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:5678/healthz"]
   postgres:
@@ -46,7 +46,7 @@ beforeEach(function () {
     [$this->user, $this->organization] = actingAsMember(Role::Developer);
     $this->agents = sites_fake_agents();
     sites_fake_source_control();
-    config(['sites.test_domain' => 'falak.test']);
+    config(['sites.test_domain' => 'forest.test']);
     $this->server = sites_server($this->organization->id, ['name' => 'app-1'], docker: true);
 });
 
@@ -123,7 +123,7 @@ it('creates compose sites through the SiteFactory contract (§5)', function () {
         ->and($compose->template)->toBe(['slug' => 'n8n', 'version' => '1.0.0', 'source' => 'catalog'])
         ->and($compose->primary()->service)->toBe('n8n')
         ->and($compose->primary()->hostPort)->toBe(3000)
-        ->and($compose->primary()->testDomain)->toBe('n8n.falak.test')
+        ->and($compose->primary()->testDomain)->toBe('n8n.forest.test')
         ->and($created->site->appPort)->toBe(3000)
         ->and($site->latestEnvironment->variables)->toMatchArray(['N8N_ENCRYPTION_KEY' => 's3cret', 'WEBHOOK_URL' => '${{ n8n.APP_URL }}'])
         ->and($site->latestEnvironment->variables)->not->toHaveKey('PORT')
@@ -191,15 +191,15 @@ it('renders a fork preview under the strict policy, whatever the organization al
 
 it('renders releases: loopback public ports, labels, built images, no other host ports', function () {
     $site = app(SiteFactory::class)->create($this->organization->id, $this->user->id, compose_input([$this->server->id]))->site;
-    $rendered = app(ComposeSites::class)->render($site->id, N8N_COMPOSE, ['postgres' => 'registry.falak.test/falak/n8n/postgres@sha256:'.str_repeat('a', 64)], '01j9zq4n8v2m6r0t3w5y7b9d1f');
+    $rendered = app(ComposeSites::class)->render($site->id, N8N_COMPOSE, ['postgres' => 'registry.forest.test/forest/n8n/postgres@sha256:'.str_repeat('a', 64)], '01j9zq4n8v2m6r0t3w5y7b9d1f');
     $doc = Yaml::parse($rendered->yaml);
 
     expect($doc['services']['n8n']['ports'])->toBe(['127.0.0.1:3000:5678'])
         ->and($doc['services']['postgres'])->not->toHaveKey('ports')
-        ->and($doc['services']['postgres']['image'])->toStartWith('registry.falak.test/falak/n8n/postgres@sha256:')
+        ->and($doc['services']['postgres']['image'])->toStartWith('registry.forest.test/forest/n8n/postgres@sha256:')
         ->and($doc['services']['n8n']['labels'])->toMatchArray([
-            'falak.site' => 'n8n', 'falak.release' => '01J9ZQ4N8V2M6R0T3W5Y7B9D1F', 'falak.service' => 'n8n',
-            'falak.deploy.leader_command' => "n8n migrate --flag 'two words'",
+            'forest.site' => 'n8n', 'forest.release' => '01J9ZQ4N8V2M6R0T3W5Y7B9D1F', 'forest.service' => 'n8n',
+            'forest.deploy.leader_command' => "n8n migrate --flag 'two words'",
         ])
         ->and($doc['services']['n8n']['environment']['N8N_ENCRYPTION_KEY'])->toBe('${N8N_ENCRYPTION_KEY}')
         ->and($doc['volumes'])->toHaveKeys(['n8n-data', 'pg-data'])

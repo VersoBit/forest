@@ -7,15 +7,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/localedge"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/localedge"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
-const localEdgeEnv = "FALAK_LOCAL_EDGE=1\nFALAK_LOCAL_EDGE_ADDR=172.17.0.1\nFALAK_LOCAL_EDGE_TRUST=172.30.0.2/32\nFALAK_WORKLOAD_SLICE=falak.slice\n"
+const localEdgeEnv = "FOREST_LOCAL_EDGE=1\nFOREST_LOCAL_EDGE_ADDR=172.17.0.1\nFOREST_LOCAL_EDGE_TRUST=172.30.0.2/32\nFOREST_WORKLOAD_SLICE=forest.slice\n"
 
-// On the control-plane machine a pool without limits still gets its own master, in falak.slice: never the distro's
+// On the control-plane machine a pool without limits still gets its own master, in forest.slice: never the distro's
 // shared master (system.slice, uncapped); a failed start is not rolled back into it.
 func TestFPMPoolOnTheControlPlaneHost(t *testing.T) {
 	f := &runnertest.Fake{}
@@ -29,27 +29,27 @@ func TestFPMPoolOnTheControlPlaneHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	read := func(rel string) string { b, _ := os.ReadFile(filepath.Join(root, rel)); return string(b) }
-	if read("etc/php/8.4/fpm/pool.d/falak-shop.conf") != "" || !strings.Contains(read("etc/systemd/system/falak-fpm-shop.service"), "\nSlice=falak.slice\n") {
-		t.Fatalf("pool not in its own master in falak.slice:\n%s", read("etc/systemd/system/falak-fpm-shop.service"))
+	if read("etc/php/8.4/fpm/pool.d/forest-shop.conf") != "" || !strings.Contains(read("etc/systemd/system/forest-fpm-shop.service"), "\nSlice=forest.slice\n") {
+		t.Fatalf("pool not in its own master in forest.slice:\n%s", read("etc/systemd/system/forest-fpm-shop.service"))
 	}
-	// With limits: its own slice (falak-site_shop.slice, a child of falak.slice).
+	// With limits: its own slice (forest-site_shop.slice, a child of forest.slice).
 	p.Slice = "site_shop"
 	rt.FPMPool(context.Background(), p, st)
-	if !strings.Contains(read("etc/systemd/system/falak-fpm-shop.service"), "\nSlice=falak-site_shop.slice\n") {
-		t.Fatal(read("etc/systemd/system/falak-fpm-shop.service"))
+	if !strings.Contains(read("etc/systemd/system/forest-fpm-shop.service"), "\nSlice=forest-site_shop.slice\n") {
+		t.Fatal(read("etc/systemd/system/forest-fpm-shop.service"))
 	}
 
-	f2 := (&runnertest.Fake{}).On("systemctl restart falak-fpm-blog.service", runner.Result{ExitCode: 1})
+	f2 := (&runnertest.Fake{}).On("systemctl restart forest-fpm-blog.service", runner.Result{ExitCode: 1})
 	rt.d.Runner = f2
 	if _, err := rt.FPMPool(context.Background(), FPMPoolPayload{PHPVersion: "8.4", Pool: "blog", User: "blog"}, st); err == nil {
 		t.Fatal("a failed own master was accepted")
 	}
-	if read("etc/php/8.4/fpm/pool.d/falak-blog.conf") != "" || f2.Ran("systemctl reload php8.4-fpm") {
+	if read("etc/php/8.4/fpm/pool.d/forest-blog.conf") != "" || f2.Ran("systemctl reload php8.4-fpm") {
 		t.Fatal("rolled back into the shared master")
 	}
 }
 
-// The edge runs in falak.slice on the control-plane machine; RefreshEdgeUnit moves an existing one there at agent start.
+// The edge runs in forest.slice on the control-plane machine; RefreshEdgeUnit moves an existing one there at agent start.
 func TestEdgeUnitOnTheControlPlaneHost(t *testing.T) {
 	if strings.Contains(RenderEdgeUnit(EdgeUnit{Binary: StockCaddy}), "Slice=") {
 		t.Fatal("slice on a regular server")
@@ -60,7 +60,7 @@ func TestEdgeUnitOnTheControlPlaneHost(t *testing.T) {
 	if _, err := EnsureEdgeUnit(context.Background(), f, fs, discardStream{}, EdgeUnit{Binary: StockCaddy}, false); err != nil {
 		t.Fatal(err)
 	}
-	// A drop-in of falak-ctl's is never touched.
+	// A drop-in of forest-ctl's is never touched.
 	dropIn := EdgeUnitPath + ".d/50-after-docker.conf"
 	fs.WriteFile(dropIn, []byte("[Unit]\nAfter=docker.service\n"), 0o644)
 	f.Reset()
@@ -70,7 +70,7 @@ func TestEdgeUnitOnTheControlPlaneHost(t *testing.T) {
 	fs.WriteFile(localedge.Path, []byte(localEdgeEnv), 0o644)
 	changed, err := RefreshEdgeUnit(context.Background(), f, fs)
 	b, _ := fs.ReadFile(EdgeUnitPath)
-	if err != nil || !changed || !strings.Contains(string(b), "\nSlice=falak.slice\n") || !f.Ran("systemctl restart falak-edge.service") {
+	if err != nil || !changed || !strings.Contains(string(b), "\nSlice=forest.slice\n") || !f.Ran("systemctl restart forest-edge.service") {
 		t.Fatalf("changed=%v err=%v\n%s", changed, err, b)
 	}
 	if d, _ := fs.ReadFile(dropIn); string(d) != "[Unit]\nAfter=docker.service\n" {

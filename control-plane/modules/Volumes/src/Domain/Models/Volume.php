@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Volumes\Domain\Models;
+namespace Forest\Volumes\Domain\Models;
 
-use Falak\Volumes\Contracts\AttachableType;
-use Falak\Volumes\Contracts\VolumeKind;
-use Falak\Volumes\Domain\Enums\VolumeStatus;
+use Forest\Volumes\Contracts\AttachableType;
+use Forest\Volumes\Contracts\VolumeKind;
+use Forest\Volumes\Domain\Enums\VolumeStatus;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -38,7 +38,7 @@ class Volume extends Model
     use HasUlids;
 
     /** Where sized volumes are mounted on their server (agent volumes.Root). */
-    public const SIZED_ROOT = '/var/lib/falak/volumes';
+    public const SIZED_ROOT = '/var/lib/forest/volumes';
 
     /** Docker volume names (agent and schema rule). */
     public const DOCKER_NAME = '/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/';
@@ -99,7 +99,7 @@ class Volume extends Model
         return is_string($site) ? $site : null;
     }
 
-    /** `external: true` in a compose file: Docker's volume is not the stack's, Falak never deletes it. */
+    /** `external: true` in a compose file: Docker's volume is not the stack's, Forest never deletes it. */
     public function external(): bool
     {
         return ($this->options['external'] ?? false) === true;

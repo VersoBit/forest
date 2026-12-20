@@ -1,19 +1,19 @@
 <?php
 
-use Falak\Databases\Application\Actions\RunBackupSchedule;
-use Falak\Databases\Application\Jobs\RunDueBackups;
-use Falak\Databases\Domain\Enums\BackupStatus;
-use Falak\Databases\Domain\Enums\ResourceStatus;
-use Falak\Databases\Domain\Enums\RestoreStatus;
-use Falak\Databases\Domain\Models\Backup;
-use Falak\Databases\Domain\Models\BackupSchedule;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Domain\Models\Restore;
-use Falak\Databases\Events\BackupFailed;
-use Falak\Databases\Events\BackupSucceeded;
-use Falak\Databases\Events\RestoreFinished;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\Role;
+use Forest\Databases\Application\Actions\RunBackupSchedule;
+use Forest\Databases\Application\Jobs\RunDueBackups;
+use Forest\Databases\Domain\Enums\BackupStatus;
+use Forest\Databases\Domain\Enums\ResourceStatus;
+use Forest\Databases\Domain\Enums\RestoreStatus;
+use Forest\Databases\Domain\Models\Backup;
+use Forest\Databases\Domain\Models\BackupSchedule;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Domain\Models\Restore;
+use Forest\Databases\Events\BackupFailed;
+use Forest\Databases\Events\BackupSucceeded;
+use Forest\Databases\Events\RestoreFinished;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\Role;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
@@ -41,7 +41,7 @@ afterEach(fn () => Carbon::setTestNow());
  */
 function backups_result(array $command, string $content = 'dump'): array
 {
-    return ['size_bytes' => strlen($content) * 1000, 'sha256' => hash('sha256', $content), 'location' => 's3://falak-backups/x', 'duration_ms' => 4200,
+    return ['size_bytes' => strlen($content) * 1000, 'sha256' => hash('sha256', $content), 'location' => 's3://forest-backups/x', 'duration_ms' => 4200,
         'plaintext_sha256' => hash('sha256', "plain {$content}"), 'encryption' => $command['payload']['encryption']['mode'],
         'key_id' => $command['payload']['encryption']['key_id'], 'cipher' => 'aes-256-gcm', 'compression' => 'zstd'];
 }
@@ -68,7 +68,7 @@ it('dispatches db.backup with a presigned PUT URL and never the credentials', fu
         ->and($command['payload']['destination']['kind'])->toBe('presigned_url')
         ->and($command['handle']->idempotencyKey)->toBe("db.backup:{$backup->id}")
         ->and($backup->object_key)->toMatch('#^acme/'.preg_quote(Str::slug($this->engine->name), '#').'-[a-z0-9]{6}/shop/2026/09/20260927T025930Z-'.$backup->id.'\.sql\.zst\.fkb$#')
-        ->and($url)->toStartWith('https://falak-backups.s3.eu-central-1.amazonaws.com/'.$backup->object_key.'?')
+        ->and($url)->toStartWith('https://forest-backups.s3.eu-central-1.amazonaws.com/'.$backup->object_key.'?')
         ->and($query)->toMatchArray(['X-Amz-Algorithm' => 'AWS4-HMAC-SHA256', 'X-Amz-Expires' => '43200', 'X-Amz-SignedHeaders' => 'host'])
         ->and($query['X-Amz-Signature'])->toMatch('/^[a-f0-9]{64}$/')
         ->and(json_encode($command['payload']))->not->toContain('super-secret-access-key-value')
@@ -207,7 +207,7 @@ it('prunes by retention count and age with signed DELETEs, always keeping the ne
         ->and(Backup::query()->where('status', BackupStatus::Succeeded)->count())->toBe(2);
 
     Http::assertSentCount(3);
-    Http::assertSent(fn (Request $r) => $r->method() === 'DELETE' && $r->url() === 'https://falak-backups.s3.eu-central-1.amazonaws.com/acme/k1.sql.gz'
+    Http::assertSent(fn (Request $r) => $r->method() === 'DELETE' && $r->url() === 'https://forest-backups.s3.eu-central-1.amazonaws.com/acme/k1.sql.gz'
         && str_starts_with($r->header('Authorization')[0], 'AWS4-HMAC-SHA256'));
 });
 
@@ -249,7 +249,7 @@ it('restores with confirmation through a presigned GET and checksum', function (
         ->and($command['payload'])->toMatchArray(['instance' => $this->engine->id, 'engine' => 'mysql', 'database' => 'shop_restored', 'sha256' => hash('sha256', 'dump'), 'plaintext_sha256' => hash('sha256', 'plain dump')])
         ->and($command['payload']['encryption'])->toMatchArray(['mode' => 'cp', 'key_id' => $backup->id])
         ->and($command['payload']['source']['kind'])->toBe('url')
-        ->and($command['payload']['source']['url'])->toStartWith("https://falak-backups.s3.eu-central-1.amazonaws.com/{$backup->object_key}?")
+        ->and($command['payload']['source']['url'])->toStartWith("https://forest-backups.s3.eu-central-1.amazonaws.com/{$backup->object_key}?")
         ->and($command['payload']['source']['url'])->toContain('X-Amz-Expires=21600')
         ->and($command['handle']->idempotencyKey)->toBe("db.restore:{$restore->id}");
 

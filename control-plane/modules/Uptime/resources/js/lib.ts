@@ -1,4 +1,4 @@
-import { type StatusTone } from '@/components/falak/status';
+import { type StatusTone } from '@/components/forest/status';
 
 export type MonitorType = 'http' | 'tcp' | 'tls';
 export type UptimeWindow = '24h' | '7d' | '30d' | '90d';

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Databases\Domain\Models;
+namespace Forest\Databases\Domain\Models;
 
-use Falak\Databases\Domain\Enums\Engine;
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Kernel\Security\Casts\Sealed;
+use Forest\Databases\Domain\Enums\Engine;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Kernel\Security\Casts\Sealed;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * One database container (`falak-db-<id>`) on a server: a Falak image of the engine, its data on a sized volume, its
+ * One database container (`forest-db-<id>`) on a server: a Forest image of the engine, its data on a sized volume, its
  * config tuned to the memory limit (docs/DB_IMAGES.md). SQL instances hold databases and users; a Redis / Valkey
  * instance has one keyspace (one Database row) and its `default` user.
  *
@@ -43,7 +43,7 @@ use Illuminate\Support\Carbon;
  * @property ?string $volume_id
  * @property int $memory_bytes
  * @property ?float $cpus
- * @property ?array<string, mixed> $settings falak-db settings (docs/DB_IMAGES.md "Settings")
+ * @property ?array<string, mixed> $settings forest-db settings (docs/DB_IMAGES.md "Settings")
  * @property bool $pitr_enabled
  * @property ?string $pitr_storage_provider_id where bases and segments go
  * @property string $pitr_encryption_mode cp|customer
@@ -168,13 +168,13 @@ class DatabaseInstance extends Model
 
     public function container(): string
     {
-        return "falak-db-{$this->id}";
+        return "forest-db-{$this->id}";
     }
 
     /** The environment's Docker network, or null. */
     public function network(): ?string
     {
-        return $this->environment_id !== null ? 'falak-env-'.strtolower($this->environment_id) : null;
+        return $this->environment_id !== null ? 'forest-env-'.strtolower($this->environment_id) : null;
     }
 
     public function label(): string

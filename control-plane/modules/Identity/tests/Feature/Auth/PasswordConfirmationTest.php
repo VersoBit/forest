@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Identity\Tests\Feature\Auth;
+namespace Forest\Identity\Tests\Feature\Auth;
 
-use Falak\Identity\Domain\Models\User;
+use Forest\Identity\Domain\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 

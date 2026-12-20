@@ -1,4 +1,4 @@
-import { Button, Callout, DataTable, Dialog, Section, Segmented, SkeletonRows, Tag, type DataTableColumn } from '@/components/falak';
+import { Button, Callout, DataTable, Dialog, Section, Segmented, SkeletonRows, Tag, type DataTableColumn } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { type ServiceTabProps } from '@/lib/registry';
 import { Link } from '@inertiajs/react';

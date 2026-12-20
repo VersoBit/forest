@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Identity\Http\Controllers\Organizations;
+namespace Forest\Identity\Http\Controllers\Organizations;
 
-use Falak\Identity\Application\Actions\CreateTeam;
-use Falak\Identity\Application\Actions\DeleteTeam;
-use Falak\Identity\Application\Actions\SyncTeamMembers;
-use Falak\Identity\Application\Actions\UpdateTeam;
-use Falak\Identity\Domain\Models\Team;
-use Falak\Identity\Domain\Models\User;
-use Falak\Kernel\Http\Controller;
+use Forest\Identity\Application\Actions\CreateTeam;
+use Forest\Identity\Application\Actions\DeleteTeam;
+use Forest\Identity\Application\Actions\SyncTeamMembers;
+use Forest\Identity\Application\Actions\UpdateTeam;
+use Forest\Identity\Domain\Models\Team;
+use Forest\Identity\Domain\Models\User;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;

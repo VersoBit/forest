@@ -1,23 +1,23 @@
 <?php
 
-namespace Falak\Recovery\Application;
+namespace Forest\Recovery\Application;
 
-use Falak\Databases\Contracts\DatabaseRecovery;
-use Falak\Deployments\Contracts\DeploymentDirectory;
-use Falak\Deployments\Contracts\DeploymentTrigger;
-use Falak\Edge\Contracts\DnsCheck;
-use Falak\Edge\Contracts\DomainRecords;
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Recovery\Domain\Models\SiteMove;
-use Falak\Servers\Contracts\Data\ServerData;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteRelocation;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Volumes\Contracts\VolumeRecovery;
+use Forest\Databases\Contracts\DatabaseRecovery;
+use Forest\Deployments\Contracts\DeploymentDirectory;
+use Forest\Deployments\Contracts\DeploymentTrigger;
+use Forest\Edge\Contracts\DnsCheck;
+use Forest\Edge\Contracts\DomainRecords;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Recovery\Domain\Models\SiteMove;
+use Forest\Servers\Contracts\Data\ServerData;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteRelocation;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Volumes\Contracts\VolumeRecovery;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -477,7 +477,7 @@ final class SiteMoveRunner
 
     /**
      * The switch: the new server becomes the leader. The old one leaves right away when data moved (it no longer has
-     * it); a stateless site whose DNS is not Falak's keeps it as a member until its DNS points at the new server (the
+     * it); a stateless site whose DNS is not Forest's keeps it as a member until its DNS points at the new server (the
      * cleanup removes it). Generated names follow the IP; then a redeploy when data moved.
      *
      * @param  array<string, mixed>  $item
@@ -535,11 +535,11 @@ final class SiteMoveRunner
 
         return match (true) {
             $record === null => [...$item, 'state' => 'skipped', 'message' => 'The domain was removed.'],
-            $record['status'] === 'synced' => [...$item, 'state' => 'succeeded', 'message' => 'Falak moved its DNS record to the new server.'],
+            $record['status'] === 'synced' => [...$item, 'state' => 'succeeded', 'message' => 'Forest moved its DNS record to the new server.'],
             in_array($record['status'], ['conflict', 'error'], true) => [...$item, 'state' => 'failed', 'message' => "Its Cloudflare record is in {$record['status']}: see the domain's settings."],
             $record['status'] === 'pending' => [...$item, 'state' => 'running', 'message' => 'Updating its DNS record at Cloudflare.'],
             // In a managed zone but no record (yet): the user's turn, like any other domain.
-            default => [...$item, 'state' => 'manual', 'message' => 'Falak keeps no DNS record for it: point it at the new server.'],
+            default => [...$item, 'state' => 'manual', 'message' => 'Forest keeps no DNS record for it: point it at the new server.'],
         };
     }
 
@@ -656,7 +656,7 @@ final class SiteMoveRunner
     }
 
     /**
-     * The site's domains after the switch: Falak-managed records follow on their own (verified here), generated names
+     * The site's domains after the switch: Forest-managed records follow on their own (verified here), generated names
      * were renamed for the new IP, the others need their DNS record changed by hand.
      *
      * @param  array<string, string>  $renamed  old name => new name
@@ -679,7 +679,7 @@ final class SiteMoveRunner
             }
 
             $items[] = match (true) {
-                $record['managed'] && $record['status'] === 'synced' => ['id' => $record['name'], 'label' => $record['name'], 'kind' => 'managed', 'state' => 'succeeded', 'message' => 'Falak moved its DNS record to the new server.'],
+                $record['managed'] && $record['status'] === 'synced' => ['id' => $record['name'], 'label' => $record['name'], 'kind' => 'managed', 'state' => 'succeeded', 'message' => 'Forest moved its DNS record to the new server.'],
                 $record['managed'] && in_array($record['status'], ['conflict', 'error'], true) => ['id' => $record['name'], 'label' => $record['name'], 'kind' => 'managed', 'state' => 'failed', 'message' => "Its Cloudflare record is in {$record['status']}: see the domain's settings."],
                 $record['managed'] && $record['status'] === 'pending' => ['id' => $record['name'], 'label' => $record['name'], 'kind' => 'managed', 'state' => 'running', 'message' => 'Updating its DNS record at Cloudflare.'],
                 default => ['id' => $record['name'], 'label' => $record['name'], 'kind' => 'manual', 'state' => 'manual', 'message' => $keepOld

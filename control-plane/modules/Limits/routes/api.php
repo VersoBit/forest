@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Limits\Http\Controllers\CapacityController;
+use Forest\Limits\Http\Controllers\CapacityController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'org'])->prefix('v1')->name('api.v1.')->group(function () {

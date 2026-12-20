@@ -1,10 +1,10 @@
 <?php
 
-use Falak\Providers\Contracts\Data\Machine;
-use Falak\Providers\Contracts\Data\MachineSpec;
-use Falak\Providers\Contracts\Exceptions\ProviderException;
-use Falak\Providers\Infrastructure\Adapters\LightsailAdapter;
-use Falak\Providers\Infrastructure\Aws\SigV4Signer;
+use Forest\Providers\Contracts\Data\Machine;
+use Forest\Providers\Contracts\Data\MachineSpec;
+use Forest\Providers\Contracts\Exceptions\ProviderException;
+use Forest\Providers\Infrastructure\Adapters\LightsailAdapter;
+use Forest\Providers\Infrastructure\Aws\SigV4Signer;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -122,7 +122,7 @@ it('creates instances in the target region with user data, same-region key pair 
         image: 'ubuntu_24_04',
         sshKeyIds: ['us-east-1:other-key', 'eu-central-1:dev-abc123'],
         userData: "#!/bin/sh\necho hi",
-        labels: ['falak-server' => '01J'],
+        labels: ['forest-server' => '01J'],
     ));
 
     expect($machine->id)->toBe('eu-central-1:web-1')
@@ -136,7 +136,7 @@ it('creates instances in the target region with user data, same-region key pair 
         'userData' => "#!/bin/sh\necho hi",
         'keyPairName' => 'dev-abc123',
         'ipAddressType' => 'dualstack',
-        'tags' => [['key' => 'falak-server', 'value' => '01J']],
+        'tags' => [['key' => 'forest-server', 'value' => '01J']],
     ]);
 });
 

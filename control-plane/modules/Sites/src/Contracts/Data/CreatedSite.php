@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Sites\Contracts\Data;
+namespace Forest\Sites\Contracts\Data;
 
 final readonly class CreatedSite
 {

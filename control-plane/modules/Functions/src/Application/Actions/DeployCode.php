@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Functions\Application\Actions;
+namespace Forest\Functions\Application\Actions;
 
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Deployments\Contracts\DeploymentTrigger;
-use Falak\Functions\Application\AgentSupport;
-use Falak\Functions\Application\Code;
-use Falak\Functions\Application\FunctionStore;
-use Falak\Functions\Application\StaleVersion;
-use Falak\Functions\Domain\Models\CloudFunction;
-use Falak\Functions\Domain\Models\FunctionDraft;
-use Falak\Functions\Domain\Models\FunctionVersion;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sites\Contracts\Data\SiteData;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Deployments\Contracts\DeploymentTrigger;
+use Forest\Functions\Application\AgentSupport;
+use Forest\Functions\Application\Code;
+use Forest\Functions\Application\FunctionStore;
+use Forest\Functions\Application\StaleVersion;
+use Forest\Functions\Domain\Models\CloudFunction;
+use Forest\Functions\Domain\Models\FunctionDraft;
+use Forest\Functions\Domain\Models\FunctionVersion;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sites\Contracts\Data\SiteData;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -37,7 +37,7 @@ final class DeployCode
      */
     public function __invoke(SiteData $site, CloudFunction $function, mixed $files, ?string $message, ?string $baseVersionId, ?string $userId, ?string $userName, bool $deploy = true, bool $force = false): array
     {
-        // [decision] A function of a falak.yaml runs the repository's code: the editor doesn't replace it.
+        // [decision] A function of a forest.yaml runs the repository's code: the editor doesn't replace it.
         $this->managed->managed('site', $site->id)->guardWhole('files', '/code');
 
         $files = Code::files($files, $function->entrypoint);

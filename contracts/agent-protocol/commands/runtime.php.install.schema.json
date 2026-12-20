@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/runtime.php.install.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/runtime.php.install.schema.json",
   "title": "runtime.php.install — install PHP from ppa:ondrej/php",
   "type": "object",
   "additionalProperties": false,

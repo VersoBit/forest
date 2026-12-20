@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Terminal\Http\Controllers;
+namespace Forest\Terminal\Http\Controllers;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Terminal\Application\Actions\OpenSession;
-use Falak\Terminal\Application\ConsoleTargets;
-use Falak\Terminal\Domain\Models\TerminalSession;
-use Falak\Terminal\Domain\Policies\TerminalSessionPolicy;
-use Falak\Terminal\Infrastructure\RelayTokens;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Terminal\Application\Actions\OpenSession;
+use Forest\Terminal\Application\ConsoleTargets;
+use Forest\Terminal\Domain\Models\TerminalSession;
+use Forest\Terminal\Domain\Policies\TerminalSessionPolicy;
+use Forest\Terminal\Infrastructure\RelayTokens;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;

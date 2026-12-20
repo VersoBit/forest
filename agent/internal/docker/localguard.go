@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/commands"
 )
 
 // ---- the control-plane machine (Local.Enabled): what tenant workloads may not do there ----
@@ -19,20 +19,20 @@ import (
 // Docker itself. Compose projects are checked on their resolved config (checkResolved), Docker sites on their payload
 // (checkSite). Regular servers are never checked.
 
-// cpProject is the control plane's compose project: local-edge.env, then the agent's environment, then falak.
+// cpProject is the control plane's compose project: local-edge.env, then the agent's environment, then forest.
 func cpProject() string {
 	if Local.ProjectName != "" {
 		return Local.ProjectName
 	}
-	if p := os.Getenv("FALAK_PROJECT_NAME"); p != "" {
+	if p := os.Getenv("FOREST_PROJECT_NAME"); p != "" {
 		return p
 	}
-	return "falak"
+	return "forest"
 }
 
 // forbiddenBinds may not be bind-mounted, nor any directory above or below them (/run holds docker.sock, / all of
 // them).
-var forbiddenBinds = []string{"/var/run/docker.sock", "/run/docker.sock", "/etc", "/opt/falak", "/var/lib/docker", "/proc", "/sys"}
+var forbiddenBinds = []string{"/var/run/docker.sock", "/run/docker.sock", "/etc", "/opt/forest", "/var/lib/docker", "/proc", "/sys"}
 
 // safeCaps are the capabilities a workload may add.
 var safeCaps = map[string]bool{"NET_BIND_SERVICE": true, "CHOWN": true, "SETUID": true, "SETGID": true, "DAC_OVERRIDE": true,

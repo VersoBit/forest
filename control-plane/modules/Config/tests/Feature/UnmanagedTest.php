@@ -1,13 +1,13 @@
 <?php
 
-use Falak\Config\Contracts\ApplyContext;
-use Falak\Config\Contracts\ApplyPhase;
-use Falak\Config\Contracts\ConfigScope;
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Config\Domain\Models\ConfigDetached;
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Identity\Contracts\Role;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Config\Contracts\ApplyContext;
+use Forest\Config\Contracts\ApplyPhase;
+use Forest\Config\Contracts\ConfigScope;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Config\Domain\Models\ConfigDetached;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Identity\Contracts\Role;
+use Forest\Sites\Domain\Models\Site;
 
 require_once __DIR__.'/../Support/helpers.php';
 

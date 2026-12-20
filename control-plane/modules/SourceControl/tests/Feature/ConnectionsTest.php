@@ -1,13 +1,13 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Events\OrganizationDeleted;
-use Falak\SourceControl\Contracts\ProviderType;
-use Falak\SourceControl\Contracts\SourceControlGateway;
-use Falak\SourceControl\Domain\Models\Connection;
-use Falak\SourceControl\Domain\Models\DeployKey;
-use Falak\SourceControl\Domain\Models\Push;
-use Falak\SourceControl\Events\ConnectionDeleted;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Events\OrganizationDeleted;
+use Forest\SourceControl\Contracts\ProviderType;
+use Forest\SourceControl\Contracts\SourceControlGateway;
+use Forest\SourceControl\Domain\Models\Connection;
+use Forest\SourceControl\Domain\Models\DeployKey;
+use Forest\SourceControl\Domain\Models\Push;
+use Forest\SourceControl\Events\ConnectionDeleted;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -96,7 +96,7 @@ it('disconnects after confirmation, cleaning up the provider', function () {
         'api.github.com/*' => Http::response(null, 204),
     ]);
     $connection = sc_connection($organization->id);
-    app(SourceControlGateway::class)->installDeployKey($connection->id, 'acme/shop', 'Falak');
+    app(SourceControlGateway::class)->installDeployKey($connection->id, 'acme/shop', 'Forest');
     app(SourceControlGateway::class)->ensureWebhook($connection->id, 'acme/shop');
 
     $this->delete("/source-control/connections/{$connection->id}", ['name' => 'wrong'])->assertSessionHasErrors('name');

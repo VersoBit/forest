@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Fleet\Application\Actions;
+namespace Forest\Fleet\Application\Actions;
 
-use Falak\Fleet\Application\CommandLifecycle;
-use Falak\Fleet\Contracts\AgentStatus;
-use Falak\Fleet\Contracts\CommandStatus;
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Fleet\Events\AgentRevoked;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Fleet\Application\CommandLifecycle;
+use Forest\Fleet\Contracts\AgentStatus;
+use Forest\Fleet\Contracts\CommandStatus;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Fleet\Events\AgentRevoked;
+use Forest\Identity\Contracts\AuditLog;
 use Illuminate\Support\Facades\DB;
 
 final class RevokeAgent

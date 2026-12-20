@@ -1,15 +1,15 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Servers\Events\ServerDeleted;
-use Falak\Sites\Contracts\TargetRole;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteCommand;
-use Falak\Sites\Events\SiteDeleted;
-use Falak\Sites\Events\SiteTargetsChanged;
-use Falak\Sites\Events\SiteUpdated;
-use Falak\SourceControl\Events\ConnectionDeleted;
-use Falak\Volumes\Contracts\VolumeMounts;
+use Forest\Identity\Contracts\Role;
+use Forest\Servers\Events\ServerDeleted;
+use Forest\Sites\Contracts\TargetRole;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteCommand;
+use Forest\Sites\Events\SiteDeleted;
+use Forest\Sites\Events\SiteTargetsChanged;
+use Forest\Sites\Events\SiteUpdated;
+use Forest\SourceControl\Events\ConnectionDeleted;
+use Forest\Volumes\Contracts\VolumeMounts;
 use Illuminate\Support\Facades\Event;
 
 require_once __DIR__.'/../Support/helpers.php';
@@ -48,7 +48,7 @@ it('updates general settings and announces what changed', function () {
 
     $site = $this->site->refresh();
     expect($site->name)->toBe('Shop EU')->and($site->web_directory)->toBe('web')
-        ->and($site->toData()->documentRoot())->toBe('/srv/falak/sites/shop/current/web');
+        ->and($site->toData()->documentRoot())->toBe('/srv/forest/sites/shop/current/web');
 
     Event::assertDispatched(SiteUpdated::class, fn (SiteUpdated $e) => $e->changed(['name', 'web_directory', 'health_check_path'][0]) && $e->changed('web_directory') && ! $e->changed('runtime'));
 
@@ -62,9 +62,9 @@ it('moves the FPM pool when the PHP version changes', function () {
 
     $pools = $this->agents->ofType('runtime.fpm.pool');
     expect($pools)->toHaveCount(3)
-        ->and($pools[1]['payload'])->toBe(['php_version' => '8.4', 'pool' => 'shop', 'user' => 'falak', 'state' => 'absent'])
+        ->and($pools[1]['payload'])->toBe(['php_version' => '8.4', 'pool' => 'shop', 'user' => 'forest', 'state' => 'absent'])
         ->and($pools[2]['payload']['php_version'])->toBe('8.3')
-        ->and($pools[2]['payload']['listen'])->toBe('/run/php/falak-shop-8.3.sock');
+        ->and($pools[2]['payload']['listen'])->toBe('/run/php/forest-shop-8.3.sock');
 });
 
 it('switches between php runtimes but not to containers', function () {
@@ -155,9 +155,9 @@ it('toggles maintenance mode with artisan on every ready server', function () {
     $this->put("/sites/{$this->site->id}/laravel", ['scheduler' => true, 'horizon' => true, 'octane' => false, 'maintenance' => true])->assertSessionHasNoErrors();
 
     $exec = $this->agents->last('system.exec');
-    expect($exec['payload']['script'])->toContain('php8.4 artisan down --retry=60')->toContain("cd '/srv/falak/sites/shop/current'")
-        ->and($exec['payload']['user'])->toBe('falak')
-        ->and($exec['payload']['env']['FALAK_IS_LEADER'])->toBe('1')
+    expect($exec['payload']['script'])->toContain('php8.4 artisan down --retry=60')->toContain("cd '/srv/forest/sites/shop/current'")
+        ->and($exec['payload']['user'])->toBe('forest')
+        ->and($exec['payload']['env']['FOREST_IS_LEADER'])->toBe('1')
         ->and($this->site->refresh()->laravel->horizon)->toBeTrue()
         ->and(SiteCommand::query()->count())->toBe(1);
 

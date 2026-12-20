@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Databases\Contracts;
+namespace Forest\Databases\Contracts;
 
-use Falak\Databases\Contracts\Data\DatabaseRecoveryPoint;
-use Falak\Databases\Contracts\Data\InstanceRecoveryPoint;
+use Forest\Databases\Contracts\Data\DatabaseRecoveryPoint;
+use Forest\Databases\Contracts\Data\InstanceRecoveryPoint;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -77,7 +77,7 @@ interface DatabaseRecovery
 
     /**
      * Moving a site (Recovery's "Move to another server"): a fresh backup of each database of a running instance into
-     * $storageProviderId (Falak-held key), so restoreLatest() after relocate() carries everything up to now.
+     * $storageProviderId (Forest-held key), so restoreLatest() after relocate() carries everything up to now.
      *
      * @return list<string> backup ids
      *

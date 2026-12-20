@@ -1,7 +1,7 @@
-import { AppShell } from '@/components/falak/app-shell';
-import { Button } from '@/components/falak/button';
-import { EmptyState } from '@/components/falak/empty-state';
-import { Skeleton } from '@/components/falak/skeleton';
+import { AppShell } from '@/components/forest/app-shell';
+import { Button } from '@/components/forest/button';
+import { EmptyState } from '@/components/forest/empty-state';
+import { Skeleton } from '@/components/forest/skeleton';
 import { type BreadcrumbItem } from '@/types';
 import { Head } from '@inertiajs/react';
 import { Terminal } from '@xterm/xterm';

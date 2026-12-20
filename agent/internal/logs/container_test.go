@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 )
 
 func mkfile(t *testing.T, p, s string) {
@@ -127,7 +127,7 @@ func (f *fakeEngine) ContainerList(_ context.Context, _ bool, labels []string) (
 	if f.failed {
 		return nil, fmt.Errorf("engine down")
 	}
-	if len(labels) != 1 || labels[0] != "falak.site" {
+	if len(labels) != 1 || labels[0] != "forest.site" {
 		return nil, fmt.Errorf("unexpected filter %v", labels)
 	}
 	return append([]docker.ContainerSummary(nil), f.list...), nil
@@ -204,12 +204,12 @@ func TestContainerSourceRestartRotationAndOffsets(t *testing.T) {
 	old := time.Now().Add(-time.Hour).Unix()
 	engine := &fakeEngine{}
 	engine.set([]docker.ContainerSummary{
-		{ID: "c1", Names: []string{"/shop-app-1"}, Created: old, Labels: map[string]string{"falak.site": "shop", "falak.service": "app", "falak.release": "01REL"}},
-		{ID: "other", Names: []string{"/blog-app-1"}, Created: old, Labels: map[string]string{"falak.site": "blog", "falak.service": "app"}},
+		{ID: "c1", Names: []string{"/shop-app-1"}, Created: old, Labels: map[string]string{"forest.site": "shop", "forest.service": "app", "forest.release": "01REL"}},
+		{ID: "other", Names: []string{"/blog-app-1"}, Created: old, Labels: map[string]string{"forest.site": "blog", "forest.service": "app"}},
 	}, map[string]int{"c1": 42, "other": 50})
 
 	sink := &memSink{}
-	tl := NewTailer(fs, "/var/lib/falak", sink, nil)
+	tl := NewTailer(fs, "/var/lib/forest", sink, nil)
 	tl.SetContainerEngine(engine, "")
 	tl.containers.every = 0 // list on every poll
 	tl.SetSources([]Source{{Path: "/var/www/html/storage/logs/*.log", Site: "shop", Container: true, ComposeService: "app"}})
@@ -224,8 +224,8 @@ func TestContainerSourceRestartRotationAndOffsets(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 	rec := sink.recs[0]
-	for k, v := range map[string]string{"container.id": "c1", "container.name": "shop-app-1", "falak.compose.service": "app", "falak.release.id": "01REL",
-		"log.file.path": "/var/www/html/storage/logs/laravel.log", "log.file.name": "laravel.log", "falak.log.origin": "container_file"} {
+	for k, v := range map[string]string{"container.id": "c1", "container.name": "shop-app-1", "forest.compose.service": "app", "forest.release.id": "01REL",
+		"log.file.path": "/var/www/html/storage/logs/laravel.log", "log.file.name": "laravel.log", "forest.log.origin": "container_file"} {
 		if rec.Attrs[k] != v {
 			t.Fatalf("%s = %q, want %q (%v)", k, rec.Attrs[k], v, rec.Attrs)
 		}
@@ -266,8 +266,8 @@ func TestContainerSourceRestartRotationAndOffsets(t *testing.T) {
 	writeStat(t, fs, 60, 4000)
 	containerRoot(t, fs, 60, c2Dir, "c2")
 	engine.set([]docker.ContainerSummary{
-		{ID: "c2", Names: []string{"/shop-app-2"}, Created: time.Now().Unix(), Labels: map[string]string{"falak.site": "shop", "falak.service": "app"}},
-		{ID: "other", Names: []string{"/blog-app-1"}, Created: old, Labels: map[string]string{"falak.site": "blog", "falak.service": "app"}},
+		{ID: "c2", Names: []string{"/shop-app-2"}, Created: time.Now().Unix(), Labels: map[string]string{"forest.site": "shop", "forest.service": "app"}},
+		{ID: "other", Names: []string{"/blog-app-1"}, Created: old, Labels: map[string]string{"forest.site": "blog", "forest.service": "app"}},
 	}, map[string]int{"c2": 60, "other": 50})
 	tl.Poll()
 	want = append(want, "booted")
@@ -277,7 +277,7 @@ func TestContainerSourceRestartRotationAndOffsets(t *testing.T) {
 	if last := sink.recs[len(sink.recs)-1]; last.Attrs["container.id"] != "c2" {
 		t.Fatalf("attributed to %q", last.Attrs["container.id"])
 	}
-	b, err := os.ReadFile(fs.P("/var/lib/falak/log-offsets.json"))
+	b, err := os.ReadFile(fs.P("/var/lib/forest/log-offsets.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +305,7 @@ func TestContainerSourceRestartRotationAndOffsets(t *testing.T) {
 func TestContainerOpenRefusesAReusedPid(t *testing.T) {
 	fs := hostfs.FS{Root: t.TempDir()}
 	engine := &fakeEngine{}
-	engine.set([]docker.ContainerSummary{{ID: "c1", Labels: map[string]string{"falak.site": "shop"}}}, map[string]int{"c1": 42})
+	engine.set([]docker.ContainerSummary{{ID: "c1", Labels: map[string]string{"forest.site": "shop"}}}, map[string]int{"c1": 42})
 	s := newContainerSet(engine, "", fs, slog.Default())
 	// No /proc/42/stat: the pid is gone.
 	s.refresh(context.Background())
@@ -327,33 +327,33 @@ func TestContainerOpenRefusesAReusedPid(t *testing.T) {
 // A custom start-of-record pattern merges a PHP-FPM slow log entry with its backtrace, at WARN, origin php_fpm_slow.
 func TestMultilinePatternAndOrigin(t *testing.T) {
 	fs := hostfs.FS{Root: t.TempDir()}
-	p := fs.P("/var/log/falak/php-fpm-slow/shop.log")
+	p := fs.P("/var/log/forest/php-fpm-slow/shop.log")
 	mkfile(t, p, "")
 	sink := &memSink{}
-	tl := NewTailer(fs, "/var/lib/falak", sink, nil)
+	tl := NewTailer(fs, "/var/lib/forest", sink, nil)
 	tl.SetSources([]Source{
-		{Path: "/var/log/falak/php-fpm-slow/shop.log", Site: "shop", Origin: OriginPHPFPMSlow, MultilinePattern: `^\[\d{2}-[A-Za-z]{3}-\d{4} \d{2}:\d{2}:\d{2}\]`},
-		{Path: "/var/log/falak/fpm-shop.log", Site: "shop", Origin: OriginPHPFPM},
+		{Path: "/var/log/forest/php-fpm-slow/shop.log", Site: "shop", Origin: OriginPHPFPMSlow, MultilinePattern: `^\[\d{2}-[A-Za-z]{3}-\d{4} \d{2}:\d{2}:\d{2}\]`},
+		{Path: "/var/log/forest/fpm-shop.log", Site: "shop", Origin: OriginPHPFPM},
 	})
 	tl.Poll()
-	appendFile(t, p, "\n[14-Oct-2026 10:11:12]  [pool falak-shop] pid 4321\nscript_filename = /srv/falak/sites/shop/current/public/index.php\n"+
-		"[0x00007f8b1c013f40] sleep() /srv/falak/sites/shop/current/app/Http/Controllers/Home.php:12\n\n"+
-		"[14-Oct-2026 10:11:20]  [pool falak-shop] pid 4322\n")
-	appendFile(t, fs.P("/var/log/falak/fpm-shop.log"), "")
+	appendFile(t, p, "\n[14-Oct-2026 10:11:12]  [pool forest-shop] pid 4321\nscript_filename = /srv/forest/sites/shop/current/public/index.php\n"+
+		"[0x00007f8b1c013f40] sleep() /srv/forest/sites/shop/current/app/Http/Controllers/Home.php:12\n\n"+
+		"[14-Oct-2026 10:11:20]  [pool forest-shop] pid 4322\n")
+	appendFile(t, fs.P("/var/log/forest/fpm-shop.log"), "")
 	tl.Poll()
 	tl.Poll()
 	if len(sink.recs) != 2 {
 		t.Fatalf("got %q", sink.bodies())
 	}
 	first := sink.recs[0]
-	if !strings.HasPrefix(first.Body, "[14-Oct-2026 10:11:12]") || !strings.HasSuffix(first.Body, "Home.php:12") || first.Severity != "WARN" || first.Attrs["falak.log.origin"] != "php_fpm_slow" {
+	if !strings.HasPrefix(first.Body, "[14-Oct-2026 10:11:12]") || !strings.HasSuffix(first.Body, "Home.php:12") || first.Severity != "WARN" || first.Attrs["forest.log.origin"] != "php_fpm_slow" {
 		t.Fatalf("record = %q %s %v", first.Body, first.Severity, first.Attrs)
 	}
 
-	appendFile(t, fs.P("/var/log/falak/fpm-shop.log"), "[14-Oct-2026 10:12:00] WARNING: [pool falak-shop] server reached pm.max_children setting (5)\n")
+	appendFile(t, fs.P("/var/log/forest/fpm-shop.log"), "[14-Oct-2026 10:12:00] WARNING: [pool forest-shop] server reached pm.max_children setting (5)\n")
 	tl.Poll()
 	last := sink.recs[len(sink.recs)-1]
-	if last.Attrs["falak.log.origin"] != "php_fpm" || last.Severity != "WARN" {
+	if last.Attrs["forest.log.origin"] != "php_fpm" || last.Severity != "WARN" {
 		t.Fatalf("record = %+v", last)
 	}
 }

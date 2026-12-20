@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Fleet\Events;
+namespace Forest\Fleet\Events;
 
 use DateTimeImmutable;
 use Illuminate\Foundation\Events\Dispatchable;

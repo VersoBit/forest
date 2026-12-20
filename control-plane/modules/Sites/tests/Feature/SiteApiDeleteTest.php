@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Identity\Contracts\Role;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Events\SiteDeleted;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Identity\Contracts\Role;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Events\SiteDeleted;
 use Illuminate\Support\Facades\Event;
 
 require_once __DIR__.'/../Support/helpers.php';
@@ -35,7 +35,7 @@ it('deletes a site by slug and stops its containers on the servers (202, async l
 
     expect(Site::query()->find($this->site->id))->toBeNull();
     $stops = $this->agents->ofType('docker.stop');
-    expect(array_column(array_column($stops, 'payload'), 'name'))->toBe(['falak-api-blue', 'falak-api-green'])
+    expect(array_column(array_column($stops, 'payload'), 'name'))->toBe(['forest-api-blue', 'forest-api-green'])
         ->and(array_unique(array_column($stops, 'server_id')))->toBe([$this->server->id]);
     Event::assertDispatched(SiteDeleted::class, fn (SiteDeleted $event) => $event->siteId === $this->site->id);
 });

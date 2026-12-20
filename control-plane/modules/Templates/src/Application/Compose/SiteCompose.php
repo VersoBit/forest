@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Templates\Application\Compose;
+namespace Forest\Templates\Application\Compose;
 
-use Falak\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\Data\SiteData;
 
 /**
  * Reads the compose fields of a site (docs/COMPOSE_TEMPLATES.md §5) for "Save as template".

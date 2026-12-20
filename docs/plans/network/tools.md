@@ -25,7 +25,7 @@ idle timeouts, replay or recordings. It goes through the plain command path inst
   `/fleet/commands/{id}`, live updates arrive on `private-fleet.commands.{id}` (Reverb), and it polls when Echo is
   down.
 - The CLI polls `GET /api/v1/net-tools/runs/{run}?after=<seq>` every 500 ms until the run settles. That is the same
-  polling `falak deploy --wait` does.
+  polling `forest deploy --wait` does.
 
 So the feature adds nothing to the relay, the edge or the compose stack, and it works on installs without the relay.
 The output stays in Fleet's command output like any other command's (not `terminal.*`, so it isn't private output).
@@ -59,16 +59,16 @@ The output stays in Fleet's command output like any other command's (not `termin
 
 | Target | Namespace | How |
 |---|---|---|
-| Server | host | `falak-agent nettool` (the spec on stdin) |
+| Server | host | `forest-agent nettool` (the spec on stdin) |
 | Native site (PHP, Node, Bun, Deno, static) | host (native sites use the host network) | same; the run is recorded with the site as its target |
-| Docker site | its newest running container (`falak.site=<slug>`) | `nsenter --net=/proc/self/fd/3 -- falak-agent nettool`, fd 3 the container's network namespace |
+| Docker site | its newest running container (`forest.site=<slug>`) | `nsenter --net=/proc/self/fd/3 -- forest-agent nettool`, fd 3 the container's network namespace |
 | Compose site | a service's container (`com.docker.compose.project` + `.service`; the service is required when the stack has several) | same |
-| Database instance | `falak-db-<id>` | same |
+| Database instance | `forest-db-<id>` | same |
 | Function | refused (422, "Functions run on demand; they have no network of their own to test from.") | |
 
 **How the namespace is entered:**
 
-- **The agent re-execs itself** (`/usr/local/bin/falak-agent`, falling back to `os.Executable()`) as a short-lived
+- **The agent re-execs itself** (`/usr/local/bin/forest-agent`, falling back to `os.Executable()`) as a short-lived
   helper. In a container it runs under util-linux `nsenter`, which every supported distribution ships. Only the
   network namespace changes, so the container image needs none of the tools.
 - **Why not `setns` from Go:**
@@ -95,7 +95,7 @@ The output stays in Fleet's command output like any other command's (not `termin
 ### Agent
 
 - **Feature `net.tools`.** It gates the whole command: the control plane only queues `net.tool` for agents that list
-  it. For any other agent the run is refused with "The Falak agent on this server is too old for network tools;
+  it. For any other agent the run is refused with "The Forest agent on this server is too old for network tools;
   update it first."
 - **`net.tool` payload** (`contracts/agent-protocol/commands/net.tool.schema.json`):
 
@@ -113,7 +113,7 @@ The output stays in Fleet's command output like any other command's (not `termin
   "connect_to": "203.0.113.10",
   "insecure": false,
   "timeout_s": 30,
-  "container": { "name": "falak-db-01…" }
+  "container": { "name": "forest-db-01…" }
 }
 ```
 
@@ -132,7 +132,7 @@ The output stays in Fleet's command output like any other command's (not `termin
 - **The PTY.** The helper's stdout and stderr are a PTY of 160×50 (its controlling terminal), so the system tools
   line-buffer. `\r\n` becomes `\n`, and the output goes to the command's stdout stream. What servers send (reason
   phrases, header values, certificate names) is printed `%q`-quoted when it holds non-printable characters, and
-  `falak net` drops C0/C1 control characters (except newline and tab) before printing.
+  `forest net` drops C0/C1 control characters (except newline and tab) before printing.
 - **Limits.**
   - The agent runs at most 4 tools at once; a fifth fails with "too many network tools running".
   - The output is capped at 256 KiB: beyond that, the run says `… output truncated` and the tool is stopped; the
@@ -164,7 +164,7 @@ server and a container selector for consoles (`ConsoleTargets`). Tools reuse tha
     2 minutes don't count). The count and the insert run under one cache lock per user, so concurrent requests can't
     both pass.
 - **Audit:** `network.tool_run` on the run, with `tool`, `target_type`, `target_name`, `server_name` and the
-  arguments (a URL's query string included: it's what the user typed, and it's never a credential Falak holds).
+  arguments (a URL's query string included: it's what the user typed, and it's never a credential Forest holds).
 - **Routes** (the web routes use `auth, org`; the API routes use `auth:sanctum, org`, with prefix `v1`):
 
 | Route | Answer |
@@ -188,7 +188,7 @@ exit_code, error, created_at, finished_at}`.
   - Run;
   - the live `CommandLog`;
   - the last runs, which can be opened again.
-- **Database containers:** the API and `falak net --db` for now. The canvas database service points at a database,
+- **Database containers:** the API and `forest net --db` for now. The canvas database service points at a database,
   not its instance, so a panel entry needs the Databases module's instance page (follow-up).
 
 The panel is hidden without `network.tools`. A 422 from validation appears next to the field.
@@ -196,11 +196,11 @@ The panel is hidden without `network.tools`. A 422 from validation appears next 
 ### CLI
 
 ```
-falak net ping <host> [--count N]                                 on --server/--site/--db (one is required)
-falak net traceroute <host> [--max-hops N]
-falak net dns <name> [--type A|AAAA|CNAME|MX|TXT|NS|SRV|PTR] [--nameserver IP]
-falak net http <url> [--method GET|HEAD] [--connect-to IP] [--insecure]
-falak net tcp <host> <port> [--count N]
+forest net ping <host> [--count N]                                 on --server/--site/--db (one is required)
+forest net traceroute <host> [--max-hops N]
+forest net dns <name> [--type A|AAAA|CNAME|MX|TXT|NS|SRV|PTR] [--nameserver IP]
+forest net http <url> [--method GET|HEAD] [--connect-to IP] [--insecure]
+forest net tcp <host> <port> [--count N]
   common: --server NAME|ID | --site SITE [--on SERVER] [--service NAME] | --db INSTANCE, --timeout SECONDS
 ```
 

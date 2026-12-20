@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Builds\Http\Controllers\Internal;
+namespace Forest\Builds\Http\Controllers\Internal;
 
-use Falak\Builds\Application\Registry;
-use Falak\Builds\Contracts\BuildStatus;
-use Falak\Builds\Domain\Models\Build;
-use Falak\Kernel\Http\Controller;
+use Forest\Builds\Application\Registry;
+use Forest\Builds\Contracts\BuildStatus;
+use Forest\Builds\Domain\Models\Build;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -15,7 +15,7 @@ use Illuminate\Http\Request;
  *
  * Clients (dockerd, docker compose, BuildKit) log in with HTTP basic auth and get a short-lived RS256 JWT whose
  * `access` is the intersection of the requested scopes and what the credential allows:
- *  - the operator credential (FALAK_REGISTRY_USERNAME / _PASSWORD): everything requested (falak-ctl, the prune job);
+ *  - the operator credential (FOREST_REGISTRY_USERNAME / _PASSWORD): everything requested (forest-ctl, the prune job);
  *  - a scoped credential from Registry::credentials(): only its repositories (and their sub-repositories) and
  *    actions, until it expires — pull for the repositories of the deploying organization's sites in a deploy
  *    command, pull+push for the site of a build handed to a builder (and only while that build is assigned/running).
@@ -34,7 +34,7 @@ final class RegistryTokenController extends Controller
 
         if ($grant === null) {
             return response()->json(['errors' => [['code' => 'UNAUTHORIZED', 'message' => 'authentication required']]], 401)
-                ->header('WWW-Authenticate', 'Basic realm="falak-registry"');
+                ->header('WWW-Authenticate', 'Basic realm="forest-registry"');
         }
 
         $access = [];

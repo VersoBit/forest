@@ -6,7 +6,7 @@ changes, no agent feature, no new protocol request. Index and shared rules: `doc
 
 ## Module
 
-A new module `Uptime` (`control-plane/modules/Uptime`, namespace `Falak\Uptime`), registered after `Alerting` in
+A new module `Uptime` (`control-plane/modules/Uptime`, namespace `Forest\Uptime`), registered after `Alerting` in
 `Kernel\Modules::ALL` (it reads Sites, Edge, Projects through their contracts and writes Insights issues and alerts).
 It owns its tables (`uptime_*`), its routes, the Uptime tab of site panels, the Uptime tab of `/observability` and the
 public status pages. It talks to other modules only through their `Contracts` and `Events` (architecture test).
@@ -43,7 +43,7 @@ public status pages. It talks to other modules only through their `Contracts` an
   makes the monitor due again when the lease runs out. `RunCheck` is unique per monitor (`ShouldBeUnique`).
 - **Fairness between organizations:** each organization has at most `uptime.max_in_flight_per_org` (2) checks queued
   or running; every run serves every organization (oldest due first) up to its free slots, at most
-  `uptime.dispatch_batch` (500) in total. A dedicated Horizon supervisor (`FALAK_UPTIME_WORKERS`, 4 processes, at
+  `uptime.dispatch_batch` (500) in total. A dedicated Horizon supervisor (`FOREST_UPTIME_WORKERS`, 4 processes, at
   least twice the per-organization cap) runs the checks so they never delay deploys on `default`: an organization
   whose targets all time out holds two workers and only delays its own checks.
 - **Load budget:** a monitor's worst-case cost is `2 × timeout / interval` workers (two attempts per interval, every
@@ -164,7 +164,7 @@ pause, delete monitors. `uptime.publish` (Admin): status pages (they make names 
   14 days (display name, start, duration, resolved or not — no cause). `Cache-Control: public, max-age=60`, the
   rendered data cached 60 s, `throttle:uptime-status` (60 / minute per IP), `X-Robots-Tag` configurable. A disabled
   or unknown slug is a 404. The footer says how often the shown monitors are checked (their shortest interval).
-- Addresses: reserved words (falak, admin, api, status, login, www, support, help, billing, …) and brand names a page
+- Addresses: reserved words (forest, admin, api, status, login, www, support, help, billing, …) and brand names a page
   could impersonate (stripe, google, github, paypal, apple, microsoft, amazon, cloudflare, …, also as `<word>-…` /
   `…-<word>`) are refused. A reserved, taken or concurrently taken address gets the same "This address is not
   available." (whether another organization uses it is not revealed).
@@ -181,10 +181,10 @@ pause, delete monitors. `uptime.publish` (Admin): status pages (they make names 
   checked address. Always refused, even with private targets allowed: link-local and the metadata services
   (169.254.169.254, `fd00:ec2::254`, Alibaba's 100.100.100.200, Oracle's 192.0.0.192), SIIT `::ffff:0:0:0/96` and
   local-use NAT64 `64:ff9b:1::/48`. The control plane's own public addresses (what `APP_URL`'s host resolves to, plus
-  `FALAK_UPTIME_SELF_IPS`) are refused for user monitors; site domain monitors may reach them (on a single-host
+  `FOREST_UPTIME_SELF_IPS`) are refused for user monitors; site domain monitors may reach them (on a single-host
   install the sites run next to the control plane). Only `http`/`https` schemes; credentials in URLs are refused. Hosts in `.internal`, `.local`,
   `localhost` are refused before resolution.
-- Private targets can only be enabled by whoever runs the control plane (`FALAK_UPTIME_ALLOW_PRIVATE_TARGETS`), not by
+- Private targets can only be enabled by whoever runs the control plane (`FOREST_UPTIME_ALLOW_PRIVATE_TARGETS`), not by
   an organization: on a shared install an organization admin must not be able to probe the control plane's network.
 - Response bodies are read up to `body_bytes`; headers capped by curl; redirects capped.
 - Status pages expose only user-chosen names and computed percentages.
@@ -208,9 +208,9 @@ pause, delete monitors. `uptime.publish` (Admin): status pages (they make names 
 `blocked_cidrs` [], `self_ips` [] (+ `APP_URL`'s addresses), `ca_file` null, `max_in_flight_per_org` 2, `org_budget` 20,
 `lag_alert_seconds` 120, `retry_interval` 30, `pending_backoff_max` 3600, `canaries` [1.1.1.1:443, 8.8.8.8:443], `flapping` {incidents 3, window_minutes 60, hold_minutes 15},
 `retention` {checks_days 7, hourly_days 30, daily_days 90, incidents_days 90}, `status_page` {cache_seconds 60,
-rate_per_minute 60, incident_days 14, noindex true}. Environment: `FALAK_UPTIME_WORKERS` (4),
-`FALAK_UPTIME_MAX_IN_FLIGHT_PER_ORG`, `FALAK_UPTIME_ORG_BUDGET`, `FALAK_UPTIME_CANARIES`, `FALAK_UPTIME_SELF_IPS`,
-`FALAK_UPTIME_ALLOW_PRIVATE_TARGETS`, `FALAK_UPTIME_BLOCKED_CIDRS`.
+rate_per_minute 60, incident_days 14, noindex true}. Environment: `FOREST_UPTIME_WORKERS` (4),
+`FOREST_UPTIME_MAX_IN_FLIGHT_PER_ORG`, `FOREST_UPTIME_ORG_BUDGET`, `FOREST_UPTIME_CANARIES`, `FOREST_UPTIME_SELF_IPS`,
+`FOREST_UPTIME_ALLOW_PRIVATE_TARGETS`, `FOREST_UPTIME_BLOCKED_CIDRS`.
 
 ## Tests
 

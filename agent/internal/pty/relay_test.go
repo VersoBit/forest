@@ -11,8 +11,8 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/relay"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/relay"
 )
 
 func TestRelayURL(t *testing.T) {
@@ -39,7 +39,7 @@ func newRelayFixture(t *testing.T) *relayFixture {
 	h := rs.Handler()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/agent/") {
-			r.Header.Set("X-Falak-Client-Cert-Fingerprint", "ab12")
+			r.Header.Set("X-Forest-Client-Cert-Fingerprint", "ab12")
 		}
 		h.ServeHTTP(w, r)
 	}))

@@ -5,7 +5,7 @@ import (
 	"net/http"
 )
 
-// Console endpoints (`falak console …`, docs/plans/CONSOLE.md). A console is a terminal session reached through the
+// Console endpoints (`forest console …`, docs/plans/CONSOLE.md). A console is a terminal session reached through the
 // terminal relay: the answer carries the relay's WebSocket URL with a single-use ticket.
 const (
 	PathSiteConsole           = "/api/v1/sites/{site}/console"                   // GET → {data:ConsoleOptions}; POST ConsoleRequest → 201 {data:ConsoleSession}

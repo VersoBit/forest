@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Terminal\Application\Listeners;
+namespace Forest\Terminal\Application\Listeners;
 
-use Falak\Fleet\Events\CommandFailed;
-use Falak\Fleet\Events\CommandFinished;
-use Falak\Terminal\Domain\Models\NetToolRun;
+use Forest\Fleet\Events\CommandFailed;
+use Forest\Fleet\Events\CommandFinished;
+use Forest\Terminal\Domain\Models\NetToolRun;
 
 /** Settles a network tool run when its net.tool command ends. */
 final class SettleNetToolRun

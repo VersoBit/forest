@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a494322d394a618453ce20c9b0f01dec",
+    "content-hash": "29f6631d591d69f2dd2567b781e2e0e8",
     "packages": [
         {
             "name": "brick/math",
@@ -512,39 +512,39 @@
             "time": "2025-03-06T22:45:56+00:00"
         },
         {
-            "name": "falak/apm-laravel",
+            "name": "versobit/forest-apm-laravel",
             "version": "1.0.0",
             "dist": {
                 "type": "path",
-                "url": "packages/falak-apm-laravel",
-                "reference": "ed0268d14f042a5352a5acc200c3bb183acc6883"
+                "url": "packages/forest-apm-laravel",
+                "reference": "8a5f8687725af2b88e46a7234b7286df6e235b28"
             },
             "require": {
-                "illuminate/contracts": "^11.0|^12.0|^13.0",
-                "illuminate/support": "^11.0|^12.0|^13.0",
+                "illuminate/contracts": "^12.0|^13.0",
+                "illuminate/support": "^12.0|^13.0",
                 "php": "^8.2"
             },
             "require-dev": {
-                "guzzlehttp/guzzle": "^7.8",
-                "orchestra/testbench": "^9.0|^10.0|^11.0",
-                "pestphp/pest": "^3.0"
+                "guzzlehttp/guzzle": "^7.8|^8.0",
+                "orchestra/testbench": "^10.0|^11.0",
+                "pestphp/pest": "^3.0|^4.0|^5.0"
             },
             "type": "library",
             "extra": {
                 "laravel": {
                     "providers": [
-                        "Falak\\Apm\\ApmServiceProvider"
+                        "Forest\\Apm\\ApmServiceProvider"
                     ]
                 }
             },
             "autoload": {
                 "psr-4": {
-                    "Falak\\Apm\\": "src/"
+                    "Forest\\Apm\\": "src/"
                 }
             },
             "autoload-dev": {
                 "psr-4": {
-                    "Falak\\Apm\\Tests\\": "tests/"
+                    "Forest\\Apm\\Tests\\": "tests/"
                 }
             },
             "scripts": {
@@ -555,10 +555,10 @@
             "license": [
                 "Apache-2.0"
             ],
-            "description": "Falak APM for Laravel: Nightwatch-style request, query, job, cache, mail, notification, command, schedule, exception and log telemetry exported as OTLP/HTTP JSON to the local falak-agent.",
+            "description": "Forest APM for Laravel: Nightwatch-style request, query, job, cache, mail, notification, command, schedule, exception and log telemetry exported as OTLP/HTTP JSON to the local forest-agent.",
             "keywords": [
                 "apm",
-                "falak",
+                "forest",
                 "laravel",
                 "observability",
                 "opentelemetry",

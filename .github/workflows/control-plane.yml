@@ -40,18 +40,31 @@ jobs:
       - name: Tests (unit, feature, architecture)
         run: ./vendor/bin/pest
 
-      # A panel change must not reject a template already published (github.com/falak-sh/templates): the catalog
-      # pinned in templates.lock (baked into the image) and the latest release both pass this code's checks.
+      # A panel change must not reject a template already published (github.com/VersoBit/forest-templates): the catalog
+      # pinned in templates.lock (baked into the image) and the latest release both pass this code's checks. While
+      # templates.lock pins `bootstrap none` no catalog release is published yet, so only the pinned check runs (and the
+      # latest is checked if it appears); once pinned, both checks are required.
       - name: Published template catalogs pass this panel's checks
         env:
           CACHE_STORE: array
-          FALAK_TEMPLATES_URL: ''
+          FOREST_TEMPLATES_URL: ''
         run: |
+          read -r version _ < ../templates.lock
           ../tools/fetch-templates.sh /tmp/catalog-pinned
           mkdir -p /tmp/catalog-latest
-          curl -fsSL https://github.com/falak-sh/templates/releases/latest/download/catalog.tar.gz | tar -xz -C /tmp/catalog-latest
+          if [ "$version" = bootstrap ]; then
+            if curl -fsSL https://github.com/VersoBit/forest-templates/releases/latest/download/catalog.tar.gz -o /tmp/catalog-latest.tar.gz; then
+              tar -xzf /tmp/catalog-latest.tar.gz -C /tmp/catalog-latest
+            else
+              echo "::warning::templates.lock pins bootstrap and no catalog release is published yet; checking only the pinned catalog"
+            fi
+          else
+            curl -fsSL https://github.com/VersoBit/forest-templates/releases/latest/download/catalog.tar.gz | tar -xz -C /tmp/catalog-latest
+          fi
           failed=0
-          for dir in /tmp/catalog-pinned/*/ /tmp/catalog-latest/*/; do
+          shopt -s nullglob
+          dirs=(/tmp/catalog-pinned/*/ /tmp/catalog-latest/*/)
+          for dir in "${dirs[@]}"; do
             php artisan templates:render "$dir" > /dev/null || { echo "::error::${dir} fails this panel's template checks"; failed=1; }
           done
           exit "$failed"

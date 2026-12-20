@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Providers\Domain\Models;
+namespace Forest\Providers\Domain\Models;
 
-use Falak\Kernel\Security\Casts\SealedArray;
-use Falak\Providers\Contracts\Data\CredentialSummary;
-use Falak\Providers\Contracts\ProviderType;
-use Falak\Providers\Database\Factories\ProviderCredentialFactory;
-use Falak\Providers\Domain\CredentialStatus;
+use Forest\Kernel\Security\Casts\SealedArray;
+use Forest\Providers\Contracts\Data\CredentialSummary;
+use Forest\Providers\Contracts\ProviderType;
+use Forest\Providers\Database\Factories\ProviderCredentialFactory;
+use Forest\Providers\Domain\CredentialStatus;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;

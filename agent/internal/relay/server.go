@@ -28,7 +28,7 @@ const (
 	writeTimeout    = 10 * time.Second
 	pingTimeout     = 15 * time.Second
 	defaultSweep    = 10 * time.Second
-	fingerprintHdr  = "X-Falak-Client-Cert-Fingerprint"
+	fingerprintHdr  = "X-Forest-Client-Cert-Fingerprint"
 	msgNoAgent      = "The server did not attach to this session."
 	msgAgentLost    = "The server lost its connection to this session."
 	msgShuttingDown = "The terminal relay is restarting."
@@ -312,7 +312,7 @@ func (s *Server) serveKick(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// clientAccept: browsers reach the relay through the panel host (same origin). With no FALAK_RELAY_ORIGINS the
+// clientAccept: browsers reach the relay through the panel host (same origin). With no FOREST_RELAY_ORIGINS the
 // Origin isn't checked: a client is authenticated by its single-use ticket, which only the panel hands out (an
 // authenticated, CSRF-protected POST whose answer a cross-origin page can't read), so an origin check would add
 // nothing, and it would break a relay URL on another host.

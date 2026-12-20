@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
 )
 
 // browserCP fakes the device flow: `pending` polls answer authorization_pending, then `final` (a token or an error).

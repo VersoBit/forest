@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Terminal\Domain\Enums;
+namespace Forest\Terminal\Domain\Enums;
 
 enum SessionStatus: string
 {

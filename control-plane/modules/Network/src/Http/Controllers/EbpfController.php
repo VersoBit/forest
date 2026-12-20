@@ -1,24 +1,24 @@
 <?php
 
-namespace Falak\Network\Http\Controllers;
+namespace Forest\Network\Http\Controllers;
 
 use Carbon\CarbonImmutable;
-use Falak\Databases\Contracts\DatabaseDirectory;
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Network\Application\ConfigureEbpf;
-use Falak\Network\Application\Queries\ConnectionQueries;
-use Falak\Network\Application\Queries\EbpfQueries;
-use Falak\Network\Domain\Models\EbpfSetting;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Telemetry\Contracts\Data\MetricSeries;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
-use Falak\Telemetry\Contracts\MetricsBackend;
+use Forest\Databases\Contracts\DatabaseDirectory;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Network\Application\ConfigureEbpf;
+use Forest\Network\Application\Queries\ConnectionQueries;
+use Forest\Network\Application\Queries\EbpfQueries;
+use Forest\Network\Domain\Models\EbpfSetting;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Telemetry\Contracts\Data\MetricSeries;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
+use Forest\Telemetry\Contracts\MetricsBackend;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -94,7 +94,7 @@ final class EbpfController extends Controller
             $serverIds = [strtolower($input['server'])];
         }
 
-        $workload = ['falak_site_id' => strtoupper($data->id)] + (isset($input['service']) ? ['falak_compose_service' => $input['service']] : []);
+        $workload = ['forest_site_id' => strtoupper($data->id)] + (isset($input['service']) ? ['forest_compose_service' => $input['service']] : []);
 
         return $this->respond($request, $workload, $serverIds);
     }
@@ -108,7 +108,7 @@ final class EbpfController extends Controller
         abort_if($data === null || $data->organizationId !== $organizationId, 404);
         $this->access->authorize($request->user(), $organizationId, 'databases.view');
 
-        return $this->respond($request, ['falak_db_instance_id' => $data->id], [$data->serverId]);
+        return $this->respond($request, ['forest_db_instance_id' => $data->id], [$data->serverId]);
     }
 
     /**
@@ -142,7 +142,7 @@ final class EbpfController extends Controller
                     }
 
                     foreach ($this->metrics->query(EbpfQueries::topNames($workload, $serverIds, $seconds, $hostNames)['names'], $end) as $s) {
-                        $names[] = ['name' => $s->labels['falak_net_dns_name'] ?? '', 'queries' => (int) round($s->last() ?? 0)];
+                        $names[] = ['name' => $s->labels['forest_net_dns_name'] ?? '', 'queries' => (int) round($s->last() ?? 0)];
                     }
 
                     usort($names, fn ($a, $b) => [$b['queries'], $a['name']] <=> [$a['queries'], $b['name']]);

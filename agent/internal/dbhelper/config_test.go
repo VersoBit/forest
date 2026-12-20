@@ -185,8 +185,8 @@ func TestPostgresArchiveCommandIsFixed(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"archive_mode = on\n", "archive_command = 'falak-db wal-push %p'\n", "archive_timeout = 60\n", "wal_level = replica\n",
-		"include_if_exists = '/var/lib/postgresql/data/falak-recovery.conf'\n",
+		"archive_mode = on\n", "archive_command = 'forest-db wal-push %p'\n", "archive_timeout = 60\n", "wal_level = replica\n",
+		"include_if_exists = '/var/lib/postgresql/data/forest-recovery.conf'\n",
 	} {
 		if !strings.Contains(files[0].Content, want) {
 			t.Errorf("postgresql.conf lacks %q", want)

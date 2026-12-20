@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Edge\Infrastructure\Cloudflare;
+namespace Forest\Edge\Infrastructure\Cloudflare;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;

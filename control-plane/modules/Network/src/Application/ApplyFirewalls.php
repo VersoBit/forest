@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Network\Application;
+namespace Forest\Network\Application;
 
 /**
  * Re-converges the firewalls of several servers (private-network membership changes open or close

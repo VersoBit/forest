@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Kernel\Security\Casts;
+namespace Forest\Kernel\Security\Casts;
 
-use Falak\Kernel\Security\Sealer;
+use Forest\Kernel\Security\Sealer;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;

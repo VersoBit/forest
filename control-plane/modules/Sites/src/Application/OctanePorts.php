@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Sites\Application;
+namespace Forest\Sites\Application;
 
-use Falak\Sites\Contracts\Data\LaravelSettings;
-use Falak\Sites\Contracts\OctaneServer;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Sites\Contracts\Data\LaravelSettings;
+use Forest\Sites\Contracts\OctaneServer;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Validation\ValidationException;
 
 /**

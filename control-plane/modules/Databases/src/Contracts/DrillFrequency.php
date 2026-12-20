@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Databases\Contracts;
+namespace Forest\Databases\Contracts;
 
 use Illuminate\Support\Carbon;
 

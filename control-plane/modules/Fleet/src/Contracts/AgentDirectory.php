@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Fleet\Contracts;
+namespace Forest\Fleet\Contracts;
 
 use DateTimeInterface;
-use Falak\Fleet\Contracts\Data\AgentInfo;
-use Falak\Fleet\Contracts\Data\MetricSample;
+use Forest\Fleet\Contracts\Data\AgentInfo;
+use Forest\Fleet\Contracts\Data\MetricSample;
 
 /**
  * Read-only view of agents for other modules.

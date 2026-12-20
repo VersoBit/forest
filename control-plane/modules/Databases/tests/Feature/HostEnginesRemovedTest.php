@@ -1,19 +1,19 @@
 <?php
 
-use Falak\Databases\Application\Listeners\ConvergeInstanceNetwork;
-use Falak\Databases\Domain\Enums\Engine;
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Identity\Contracts\Role;
-use Falak\Network\Contracts\Data\PrivateNetworkMembership;
-use Falak\Network\Contracts\PrivateNetwork;
-use Falak\Projects\Contracts\Data\EnvironmentData;
-use Falak\Projects\Contracts\Data\ServiceData;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Sites\Contracts\TargetRole;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
+use Forest\Databases\Application\Listeners\ConvergeInstanceNetwork;
+use Forest\Databases\Domain\Enums\Engine;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Identity\Contracts\Role;
+use Forest\Network\Contracts\Data\PrivateNetworkMembership;
+use Forest\Network\Contracts\PrivateNetwork;
+use Forest\Projects\Contracts\Data\EnvironmentData;
+use Forest\Projects\Contracts\Data\ServiceData;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Sites\Contracts\TargetRole;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\Support\FakeAgentGateway;
@@ -38,9 +38,9 @@ it('has no host-engine commands, features or config left', function () {
 
     expect(config('databases'))->not->toHaveKeys(['distro_versions', 'container_networks', 'docker_bridge_host', 'key_value'])
         ->and(config('servers'))->not->toHaveKeys(['databases', 'caches', 'caches_by_os'])
-        ->and(class_exists('Falak\Databases\Application\EngineInventory'))->toBeFalse()
-        ->and(class_exists('Falak\Servers\Application\Actions\InstallDatabaseEngine'))->toBeFalse()
-        ->and(class_exists('Falak\Databases\Application\Actions\EnableContainerAccess'))->toBeFalse();
+        ->and(class_exists('Forest\Databases\Application\EngineInventory'))->toBeFalse()
+        ->and(class_exists('Forest\Servers\Application\Actions\InstallDatabaseEngine'))->toBeFalse()
+        ->and(class_exists('Forest\Databases\Application\Actions\EnableContainerAccess'))->toBeFalse();
 });
 
 it('maps compose images and tags to engines and supported majors', function () {
@@ -53,7 +53,7 @@ it('maps compose images and tags to engines and supported majors', function () {
         ->and(Engine::PostgreSql->versionFromTag('12'))->toBe('17')
         ->and(Engine::MySql->versionFromTag('8.0.39'))->toBe('8.0')
         ->and(Engine::Redis->versionFromTag(null))->toBe('8')
-        ->and(Engine::PostgreSql->image('17'))->toBe('ghcr.io/falak-sh/falak-postgres:17');
+        ->and(Engine::PostgreSql->image('17'))->toBe('ghcr.io/versobit/forest-postgres:17');
 });
 
 it('publishes the port on the private address other servers of the environment reach it on, and only then', function () {
@@ -62,7 +62,7 @@ it('publishes the port on the private address other servers of the environment r
     [$database, , $instance] = databases_service($this->organization, 'postgresql', 'shop', $dbServer);
     $environment = strtolower((string) Str::ulid());
 
-    app()->instance(PrivateNetwork::class, new class([$dbServer->id => [new PrivateNetworkMembership('n', 'mesh', 'wg-falak0', '10.90.0.1', '10.90.0.0/24', true)], $web->id => [new PrivateNetworkMembership('n', 'mesh', 'wg-falak0', '10.90.0.2', '10.90.0.0/24', true)]]) implements PrivateNetwork
+    app()->instance(PrivateNetwork::class, new class([$dbServer->id => [new PrivateNetworkMembership('n', 'mesh', 'wg-forest0', '10.90.0.1', '10.90.0.0/24', true)], $web->id => [new PrivateNetworkMembership('n', 'mesh', 'wg-forest0', '10.90.0.2', '10.90.0.0/24', true)]]) implements PrivateNetwork
     {
         public function __construct(private array $memberships) {}
 
@@ -79,7 +79,7 @@ it('publishes the port on the private address other servers of the environment r
 
     $site = Site::query()->forceCreate([
         'id' => strtolower((string) Str::ulid()), 'organization_id' => $this->organization->id, 'name' => 'Shop', 'slug' => 'shop',
-        'runtime' => 'docker', 'build_mode' => 'docker', 'framework' => 'docker', 'unix_user' => 'falak', 'deploy_script' => '',
+        'runtime' => 'docker', 'build_mode' => 'docker', 'framework' => 'docker', 'unix_user' => 'forest', 'deploy_script' => '',
         'laravel' => [], 'app_port' => 3100, 'docker_image' => 'ghcr.io/acme/shop:1', 'test_domain_enabled' => false,
     ]);
     SiteTarget::query()->create(['site_id' => $site->id, 'server_id' => $web->id, 'role' => TargetRole::Leader, 'status' => TargetStatus::Ready]);
@@ -114,15 +114,15 @@ it('refuses to drop the host databases of an earlier version unless the operator
     Schema::create('databases_servers', fn ($table) => $table->string('id'));
     DB::table('databases_servers')->insert(['id' => 'legacy']);
 
-    expect(fn () => $migration->up())->toThrow(RuntimeException::class, 'FALAK_DROP_LEGACY_DATABASES=1')
+    expect(fn () => $migration->up())->toThrow(RuntimeException::class, 'FOREST_DROP_LEGACY_DATABASES=1')
         ->and(Schema::hasTable('databases_servers'))->toBeTrue();
 
-    putenv('FALAK_DROP_LEGACY_DATABASES=1');
+    putenv('FOREST_DROP_LEGACY_DATABASES=1');
 
     try {
         $migration->up();
     } finally {
-        putenv('FALAK_DROP_LEGACY_DATABASES');
+        putenv('FOREST_DROP_LEGACY_DATABASES');
     }
 
     expect(Schema::hasTable('databases_servers'))->toBeFalse()->and(Schema::hasTable('databases_instances'))->toBeTrue();

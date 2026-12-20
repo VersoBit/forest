@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Identity\Http\Middleware;
+namespace Forest\Identity\Http\Middleware;
 
 use Closure;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 

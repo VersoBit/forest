@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Build one Falak database image from images/db/versions.json and load it into the local Docker.
+# Build one Forest database image from images/db/versions.json and load it into the local Docker.
 #
 #   images/db/build.sh <engine> <version> [docker buildx build flags...]
-#   images/db/build.sh postgres 17                         # -> falak-postgres:17-local
+#   images/db/build.sh postgres 17                         # -> forest-postgres:17-local
 #   images/db/build.sh mysql 8.4 --platform linux/amd64
 #   images/db/build.sh --args mysql 8.4                    # print the --build-arg flags only (CI)
 #
-# Environment: IMAGE_TAG (default falak-<engine>:<version>-local), FALAK_VERSION (default dev).
+# Environment: IMAGE_TAG (default forest-<engine>:<version>-local), FOREST_VERSION (default dev).
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -31,7 +31,7 @@ build_args=(
 	--build-arg "GO_IMAGE=$(jq -r .go_image "$versions")"
 	--build-arg "BASE_IMAGE=$(jq -r .base <<<"$entry")"
 	--build-arg "ENGINE_VERSION=$version"
-	--build-arg "FALAK_VERSION=${FALAK_VERSION:-dev}"
+	--build-arg "FOREST_VERSION=${FOREST_VERSION:-dev}"
 )
 while IFS= read -r kv; do
 	[ -n "$kv" ] && build_args+=(--build-arg "$kv")
@@ -42,7 +42,7 @@ if [ -n "$args_only" ]; then
 	exit 0
 fi
 
-tag=${IMAGE_TAG:-falak-$engine:$version-local}
+tag=${IMAGE_TAG:-forest-$engine:$version-local}
 docker buildx build \
 	-f "$here/$engine/Dockerfile" \
 	"${build_args[@]}" \

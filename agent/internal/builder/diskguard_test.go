@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // stuckRunner blocks every command until its context ends (a build that runs until it is stopped).
@@ -71,10 +71,10 @@ func buildServer(t *testing.T) (*httptest.Server, *atomic.Int32, func() []byte) 
 	return srv, polls, func() []byte { mu.Lock(); defer mu.Unlock(); return append([]byte(nil), events.Bytes()...) }
 }
 
-// No job is claimed while free space is under max(FALAK_BUILD_MIN_FREE_GB, 10 %); the state change is logged once.
+// No job is claimed while free space is under max(FOREST_BUILD_MIN_FREE_GB, 10 %); the state change is logged once.
 func TestDiskGuardPausesPolling(t *testing.T) {
 	shortDiskPolls(t)
-	t.Setenv("FALAK_BUILD_MIN_FREE_GB", "8")
+	t.Setenv("FOREST_BUILD_MIN_FREE_GB", "8")
 	srv, polls, _ := buildServer(t)
 	var free atomic.Uint64
 	free.Store(7 << 30) // 7 GiB of 50: above 10 %, below the 8 GiB floor
@@ -113,7 +113,7 @@ func TestDiskGuardPausesPolling(t *testing.T) {
 	}
 }
 
-// A running build is stopped with a clear error once free space drops under FALAK_BUILD_ABORT_FREE_GB.
+// A running build is stopped with a clear error once free space drops under FOREST_BUILD_ABORT_FREE_GB.
 func TestDiskGuardStopsTheBuild(t *testing.T) {
 	shortDiskPolls(t)
 	srv, _, events := buildServer(t)

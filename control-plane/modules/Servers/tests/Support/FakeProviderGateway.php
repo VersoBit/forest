@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Servers\Tests\Support;
+namespace Forest\Servers\Tests\Support;
 
-use Falak\Providers\Contracts\Data\CredentialSummary;
-use Falak\Providers\Contracts\Data\MachineSpec;
-use Falak\Providers\Contracts\Exceptions\ProviderException;
-use Falak\Providers\Contracts\ProviderAdapter;
-use Falak\Providers\Contracts\ProviderGateway;
-use Falak\Providers\Contracts\ProviderType;
+use Forest\Providers\Contracts\Data\CredentialSummary;
+use Forest\Providers\Contracts\Data\MachineSpec;
+use Forest\Providers\Contracts\Exceptions\ProviderException;
+use Forest\Providers\Contracts\ProviderAdapter;
+use Forest\Providers\Contracts\ProviderGateway;
+use Forest\Providers\Contracts\ProviderType;
 
 /**
  * In-memory ProviderGateway + adapter implementing only the public Providers contracts.

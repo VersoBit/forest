@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Uptime\Domain\Probing;
+namespace Forest\Uptime\Domain\Probing;
 
-use Falak\Uptime\Domain\Enums\MonitorType;
+use Forest\Uptime\Domain\Enums\MonitorType;
 
 /**
  * What one check probes (built from a monitor).

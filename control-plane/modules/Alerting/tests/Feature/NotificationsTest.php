@@ -1,14 +1,14 @@
 <?php
 
-use Falak\Alerting\Application\Jobs\PruneAlerting;
-use Falak\Alerting\Domain\Models\Alert;
-use Falak\Alerting\Domain\Models\Channel;
-use Falak\Alerting\Domain\Models\Notification;
-use Falak\Alerting\Domain\Models\Rule;
-use Falak\Alerting\Http\Channels\UserNotificationsChannel;
-use Falak\Identity\Application\Actions\AssignRole;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Events\OrganizationDeleted;
+use Forest\Alerting\Application\Jobs\PruneAlerting;
+use Forest\Alerting\Domain\Models\Alert;
+use Forest\Alerting\Domain\Models\Channel;
+use Forest\Alerting\Domain\Models\Notification;
+use Forest\Alerting\Domain\Models\Rule;
+use Forest\Alerting\Http\Channels\UserNotificationsChannel;
+use Forest\Identity\Application\Actions\AssignRole;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Events\OrganizationDeleted;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Http;
 

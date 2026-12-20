@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Limits\Application;
+namespace Forest\Limits\Application;
 
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Limits\Contracts\CapacitySources;
-use Falak\Limits\Contracts\Data\CapacityItem;
-use Falak\Limits\Contracts\ResourceLimits;
-use Falak\Servers\Contracts\Data\ServerData;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Limits\Contracts\CapacitySources;
+use Forest\Limits\Contracts\Data\CapacityItem;
+use Forest\Limits\Contracts\ResourceLimits;
+use Forest\Servers\Contracts\Data\ServerData;
 
 /**
  * A server's capacity: what every service on it may use (memory limits and reservations, CPU limits) against what

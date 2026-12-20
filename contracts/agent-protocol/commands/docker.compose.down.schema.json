@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/docker.compose.down.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/docker.compose.down.schema.json",
   "title": "docker.compose.down — docker compose down for a project",
   "type": "object",
   "additionalProperties": false,

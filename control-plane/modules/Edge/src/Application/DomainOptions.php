@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Edge\Application;
+namespace Forest\Edge\Application;
 
-use Falak\Edge\Contracts\Data\DnsTarget;
-use Falak\Edge\Infrastructure\EloquentSiteDomains;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\TargetRole;
+use Forest\Edge\Contracts\Data\DnsTarget;
+use Forest\Edge\Infrastructure\EloquentSiteDomains;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\TargetRole;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -38,7 +38,7 @@ final class DomainOptions
             'generated' => [
                 'suffix' => $suffix,
                 'provider' => $zone !== null ? 'cloudflare' : $suffix,
-                // A Cloudflare zone: <name>.<zone>, with its DNS record created by Falak (proxied per the zone).
+                // A Cloudflare zone: <name>.<zone>, with its DNS record created by Forest (proxied per the zone).
                 'zone' => $zone !== null ? ['name' => $zone->name, 'proxied' => $zone->proxied] : null,
                 'ipv4' => $pointsAt?->ipv4,
                 'target' => $pointsAt?->toArray(),

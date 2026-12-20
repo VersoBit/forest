@@ -5,7 +5,7 @@ return [
     'timeouts' => [
         'fetch' => 900,
         'prepare' => 300,
-        'hook' => (int) env('FALAK_DEPLOY_HOOK_TIMEOUT', 1800),
+        'hook' => (int) env('FOREST_DEPLOY_HOOK_TIMEOUT', 1800),
         'activate' => 120,
         // docker compose up --wait (added to compose.wait_timeout).
         'compose_up' => 600,
@@ -41,7 +41,7 @@ return [
     // window's health checks run every 30 s; the 5xx trigger fires above max(baseline × factor, error_rate) once the
     // release served at least min_requests; at most one automatic rollback per site per cooldown_minutes.
     'watch' => [
-        'min_requests' => (int) env('FALAK_WATCH_MIN_REQUESTS', 20),
+        'min_requests' => (int) env('FOREST_WATCH_MIN_REQUESTS', 20),
         // …and at least this many 5xx answers (a rate over a handful of errors is noise).
         'min_errors' => 5,
         'error_rate' => 0.05,
@@ -53,7 +53,7 @@ return [
     // A deployment triggered while some of the site's servers are still being prepared waits for them (status
     // `waiting`), and fails if they are not ready after this many minutes.
     'waiting' => [
-        'timeout_minutes' => (int) env('FALAK_DEPLOY_WAIT_TIMEOUT_MINUTES', 30),
+        'timeout_minutes' => (int) env('FOREST_DEPLOY_WAIT_TIMEOUT_MINUTES', 30),
     ],
 
     // A deployment step still running after its timeout + this grace is reconciled from the agent.
@@ -61,7 +61,7 @@ return [
 
     // Docker Compose sites: `docker compose up --wait --wait-timeout` (seconds; healthchecks with long start periods need more).
     'compose' => [
-        'wait_timeout' => (int) env('FALAK_COMPOSE_WAIT_TIMEOUT', 300),
+        'wait_timeout' => (int) env('FOREST_COMPOSE_WAIT_TIMEOUT', 300),
     ],
 
     // Blue/green: the "green" host port is the site's app port + this offset.

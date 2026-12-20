@@ -14,10 +14,10 @@ import (
 
 	"filippo.io/age"
 
-	"github.com/OthmanHaba/falak/agent/internal/backupcrypt"
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/backupcrypt"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 // bucket is a presigned-URL object store: PUT stores, GET serves.
@@ -55,10 +55,10 @@ func (b *bucket) url(key string) string { return b.srv.URL + "/" + key + "?X-Amz
 // backedUp runs db.backup of "app" (postgres) into the bucket and returns the result.
 func backedUp(t *testing.T, h *harness, b *bucket, enc backupcrypt.Encryption, dump string) BackupResult {
 	t.Helper()
-	h.run.On("docker exec falak-db-"+instID+" falak-db backup logical --database app --out -", runner.Result{
-		Stdout: []byte(dump), Stderr: []byte(`falak-db-result: {"kind":"logical","bytes":1}` + "\n"),
+	h.run.On("docker exec forest-db-"+instID+" forest-db backup logical --database app --out -", runner.Result{
+		Stdout: []byte(dump), Stderr: []byte(`forest-db-result: {"kind":"logical","bytes":1}` + "\n"),
 	})
-	h.run.On("docker exec falak-db-"+instID+" falak-db table-counts", runner.Result{Stdout: []byte(`{"tables":{"public.users":100,"public.orders":1000,"public.tiny":0}}`)})
+	h.run.On("docker exec forest-db-"+instID+" forest-db table-counts", runner.Result{Stdout: []byte(`{"tables":{"public.users":100,"public.orders":1000,"public.tiny":0}}`)})
 	res, err := h.db.Backup(context.Background(), BackupPayload{Instance: instID, Engine: "postgres", Database: "app", Encryption: enc, TableCounts: true,
 		Destination: Location{Kind: "presigned_url", URL: b.url("app.fkb")}}, stream())
 	if err != nil {
@@ -75,7 +75,7 @@ func TestBackupRestoreThroughPresignedURLs(t *testing.T) {
 	br := backedUp(t, h, b, testEnc, dump)
 
 	var restored string
-	h.run.OnFunc("docker exec -i falak-db-"+instID+" falak-db restore logical", func(c runnertest.Call) (runner.Result, error) {
+	h.run.OnFunc("docker exec -i forest-db-"+instID+" forest-db restore logical", func(c runnertest.Call) (runner.Result, error) {
 		restored = c.Stdin
 		return runner.Result{Stdout: []byte(`{}`)}, nil
 	})
@@ -89,7 +89,7 @@ func TestBackupRestoreThroughPresignedURLs(t *testing.T) {
 	}
 
 	// Tampered in the bucket, the record's sha256 updated too (say, a compromised record): the cipher still refuses,
-	// and falak-db is never fed a byte.
+	// and forest-db is never fed a byte.
 	obj := bytes.Clone(b.objects["/app.fkb"])
 	obj[len(obj)/2] ^= 1
 	b.objects["/app.fkb"] = obj
@@ -101,9 +101,9 @@ func TestBackupRestoreThroughPresignedURLs(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "corrupt") {
 		t.Fatalf("tampered: %v", err)
 	}
-	// Verified before anything runs: falak-db never started.
+	// Verified before anything runs: forest-db never started.
 	if restored != "" || len(h.run.Lines()) != 0 {
-		t.Fatalf("falak-db ran for a tampered backup: %q", h.run.Lines())
+		t.Fatalf("forest-db ran for a tampered backup: %q", h.run.Lines())
 	}
 	// A restore without the stored file's sha256 is refused, and so is one the staging directory has no room for.
 	if _, err := h.db.Restore(context.Background(), RestorePayload{Instance: instID, Engine: "postgres", Database: "app", Encryption: testEnc,
@@ -149,7 +149,7 @@ func TestCustomerHeldBackupRestores(t *testing.T) {
 	if br.Encryption != "age" {
 		t.Fatalf("%+v", br)
 	}
-	h.run.On("docker exec -i falak-db-"+instID+" falak-db restore logical", runner.Result{Stdout: []byte(`{}`)})
+	h.run.On("docker exec -i forest-db-"+instID+" forest-db restore logical", runner.Result{Stdout: []byte(`{}`)})
 	open := backupcrypt.Encryption{Mode: "age", KeyID: enc.KeyID, Identity: id.String()}
 	if _, err := h.db.Restore(context.Background(), RestorePayload{Instance: instID, Engine: "postgres", Database: "app", Encryption: open,
 		Source: Location{Kind: "url", URL: b.url("app.fkb")}, SHA256: br.SHA256}, stream()); err != nil {
@@ -166,7 +166,7 @@ func TestCustomerHeldBackupRestores(t *testing.T) {
 func drillPayload(b *bucket, br BackupResult) DrillPayload {
 	return DrillPayload{
 		Drill:    "01hzydrill0000000000000001",
-		Instance: DrillInstance{Engine: "postgres", Version: "17", Image: "ghcr.io/falak-sh/falak-postgres:17", Digest: "sha256:" + strings.Repeat("a", 64), MemoryBytes: 256 << 20},
+		Instance: DrillInstance{Engine: "postgres", Version: "17", Image: "ghcr.io/versobit/forest-postgres:17", Digest: "sha256:" + strings.Repeat("a", 64), MemoryBytes: 256 << 20},
 		Database: "app", Source: Location{Kind: "url", URL: b.url("app.fkb")}, SHA256: br.SHA256, PlaintextSHA256: br.PlaintextSHA256,
 		ArchiveBytes: br.SizeBytes, UncompressedBytes: br.UncompressedBytes, Encryption: testEnc,
 		Checks: DrillChecks{TableCounts: br.TableCounts, Query: "SELECT 1 FROM users"},
@@ -180,23 +180,23 @@ func TestDrillRestoresIntoAThrowawayContainer(t *testing.T) {
 	h.db.d.MemAvailable = func() (int64, error) { return 4 << 30, nil }
 	h.db.d.FreeBytes = func(string) (int64, error) { return 100 << 30, nil }
 	br := backedUp(t, h, b, testEnc, "PGDMP drill")
-	name := "falak-db-drill-01hzydrill0000000000000001"
+	name := "forest-db-drill-01hzydrill0000000000000001"
 	var restored string
-	h.run.OnFunc("docker exec -i "+name+" falak-db restore logical --database app --in -", func(c runnertest.Call) (runner.Result, error) {
+	h.run.OnFunc("docker exec -i "+name+" forest-db restore logical --database app --in -", func(c runnertest.Call) (runner.Result, error) {
 		if !h.dock.containers[name].State.Running {
 			t.Error("restored into a stopped drill container")
 		}
 		restored = c.Stdin
 		return runner.Result{Stdout: []byte(`{}`)}, nil
 	})
-	h.run.On("docker exec "+name+" falak-db database create --name app", runner.Result{Stdout: []byte(`{"changed":true}`)})
+	h.run.On("docker exec "+name+" forest-db database create --name app", runner.Result{Stdout: []byte(`{"changed":true}`)})
 	counts := `{"tables":{"public.users":104,"public.orders":950,"public.tiny":0}}`
-	h.run.OnFunc("docker exec "+name+" falak-db table-counts --database app", func(runnertest.Call) (runner.Result, error) {
+	h.run.OnFunc("docker exec "+name+" forest-db table-counts --database app", func(runnertest.Call) (runner.Result, error) {
 		return runner.Result{Stdout: []byte(counts)}, nil
 	})
 	var query string
 	rows := `{"rows":3}`
-	h.run.OnFunc("docker exec -i "+name+" falak-db query --database app", func(c runnertest.Call) (runner.Result, error) {
+	h.run.OnFunc("docker exec -i "+name+" forest-db query --database app", func(c runnertest.Call) (runner.Result, error) {
 		query = c.Stdin
 		return runner.Result{Stdout: []byte(rows)}, nil
 	})
@@ -220,7 +220,7 @@ func TestDrillRestoresIntoAThrowawayContainer(t *testing.T) {
 	if _, ok := h.dock.containers[name]; ok {
 		t.Fatal("the drill container was left behind")
 	}
-	for _, p := range []string{"/var/lib/falak/drills/" + p.Drill, "/run/falak/secrets/" + name} {
+	for _, p := range []string{"/var/lib/forest/drills/" + p.Drill, "/run/forest/secrets/" + name} {
 		if _, err := os.Stat(h.path(p)); !os.IsNotExist(err) {
 			t.Fatalf("%s left behind", p)
 		}
@@ -247,13 +247,13 @@ func TestDrillRestoresIntoAThrowawayContainer(t *testing.T) {
 		t.Fatal("the drill container was left behind after a failure")
 	}
 
-	// A restore that fails (falak-db exits 1): failed with the restore check.
+	// A restore that fails (forest-db exits 1): failed with the restore check.
 	h2 := newHarness(t)
 	h2.db.d = h.db.d
 	h2.db.d.Runner = &runnertest.Fake{}
 	h2.run = h2.db.d.Runner.(*runnertest.Fake)
-	h2.run.On("docker exec "+name+" falak-db database create", runner.Result{Stdout: []byte(`{}`)})
-	h2.run.On("docker exec -i "+name+" falak-db restore logical", runner.Result{ExitCode: 1, Stderr: []byte("pg_restore: error")})
+	h2.run.On("docker exec "+name+" forest-db database create", runner.Result{Stdout: []byte(`{}`)})
+	h2.run.On("docker exec -i "+name+" forest-db restore logical", runner.Result{ExitCode: 1, Stderr: []byte("pg_restore: error")})
 	h = h2
 	res, err = h.db.Drill(context.Background(), p, stream())
 	if r := res.(DrillResult); err != nil || r.Status != "failed" || r.Checks[0].Name != "restore" {

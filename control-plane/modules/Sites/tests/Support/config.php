@@ -1,14 +1,14 @@
 <?php
 
-use Falak\Config\Application\ScopeFactory;
-use Falak\Config\Contracts\ApplyContext;
-use Falak\Config\Contracts\ApplyPhase;
-use Falak\Config\Contracts\ConfigScope;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Config\Domain\Models\ConfigSource;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Domain\Models\Environment;
+use Forest\Config\Application\ScopeFactory;
+use Forest\Config\Contracts\ApplyContext;
+use Forest\Config\Contracts\ApplyPhase;
+use Forest\Config\Contracts\ConfigScope;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Config\Domain\Models\ConfigSource;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Domain\Models\Environment;
 use Illuminate\Support\Str;
 
 require_once __DIR__.'/helpers.php';
@@ -26,7 +26,7 @@ function config_source(Organization $organization, Environment $environment, boo
         'project_id' => $environment->project_id,
         'source_connection_id' => $connectionId ?? strtolower((string) Str::ulid()),
         'repository' => 'acme/shop',
-        'path' => 'falak.yaml',
+        'path' => 'forest.yaml',
         'enabled' => $enabled,
     ]);
 }

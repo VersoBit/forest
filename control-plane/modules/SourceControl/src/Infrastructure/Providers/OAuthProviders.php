@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\SourceControl\Infrastructure\Providers;
+namespace Forest\SourceControl\Infrastructure\Providers;
 
-use Falak\SourceControl\Contracts\Exceptions\SourceControlException;
-use Falak\SourceControl\Contracts\ProviderType;
+use Forest\SourceControl\Contracts\Exceptions\SourceControlException;
+use Forest\SourceControl\Contracts\ProviderType;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;

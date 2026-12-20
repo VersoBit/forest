@@ -16,10 +16,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 func setup(t *testing.T, f *runnertest.Fake, client *http.Client) (*Runtime, string, commands.Stream) {
@@ -214,12 +214,12 @@ func TestPHPInstallOnTheIncidentMachine(t *testing.T) {
 	if _, err := rt.PHPInstall(context.Background(), PHPInstallPayload{Version: "8.5"}, st); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(src + ".disabled-by-falak"); err != nil || !installed["php8.5-fpm"] || f.Ran("add-apt-repository") {
+	if _, err := os.Stat(src + ".disabled-by-forest"); err != nil || !installed["php8.5-fpm"] || f.Ran("add-apt-repository") {
 		t.Fatalf("%v %v", err, f.Lines())
 	}
 	// Next time the disabled file does not count as the PPA: the release is probed and the PPA not re-added.
 	if OndrejPPAPresent(hostfs.FS{Root: root}) {
-		t.Fatal("a .disabled-by-falak file is not a source")
+		t.Fatal("a .disabled-by-forest file is not a source")
 	}
 	f.Reset()
 	if _, err := rt.PHPInstall(context.Background(), PHPInstallPayload{Version: "8.5", Extensions: []string{"intl"}}, st); err != nil {
@@ -254,8 +254,8 @@ func TestPHPConfigure(t *testing.T) {
 	if err != nil || !r.(FilesResult).Changed || len(r.(FilesResult).Files) != 2 {
 		t.Fatal(r, err)
 	}
-	b, _ := os.ReadFile(filepath.Join(root, "etc/php/8.4/fpm/conf.d/99-falak.ini"))
-	want := "; Managed by Falak — do not edit\ndate.timezone = Europe/Amsterdam\nerror_log = \"a b\"\nmax_execution_time = 60\nmemory_limit = 512M\nopcache.enable = On\n"
+	b, _ := os.ReadFile(filepath.Join(root, "etc/php/8.4/fpm/conf.d/99-forest.ini"))
+	want := "; Managed by Forest — do not edit\ndate.timezone = Europe/Amsterdam\nerror_log = \"a b\"\nmax_execution_time = 60\nmemory_limit = 512M\nopcache.enable = On\n"
 	if string(b) != want {
 		t.Fatalf("%q", b)
 	}
@@ -273,7 +273,7 @@ func TestPHPConfigure(t *testing.T) {
 	if _, err := rt.PHPConfigure(context.Background(), PHPConfigurePayload{Version: "8.4", SAPI: "fpm", INI: p.INI}, st); err == nil {
 		t.Fatal("expected failure")
 	}
-	b, _ = os.ReadFile(filepath.Join(root, "etc/php/8.4/fpm/conf.d/99-falak.ini"))
+	b, _ = os.ReadFile(filepath.Join(root, "etc/php/8.4/fpm/conf.d/99-forest.ini"))
 	if string(b) != want {
 		t.Fatal("not reverted")
 	}
@@ -332,13 +332,13 @@ func TestNodeInstall(t *testing.T) {
 	if err != nil || !r.(NodeResult).Changed {
 		t.Fatal(r, err)
 	}
-	if b, _ := os.ReadFile(filepath.Join(root, "opt/falak/node/22.11.0/bin/node")); string(b) != "ELF" {
+	if b, _ := os.ReadFile(filepath.Join(root, "opt/forest/node/22.11.0/bin/node")); string(b) != "ELF" {
 		t.Fatal("not extracted")
 	}
-	if l, _ := os.Readlink(filepath.Join(root, "usr/local/bin/node")); l != "/opt/falak/node/22.11.0/bin/node" {
+	if l, _ := os.Readlink(filepath.Join(root, "usr/local/bin/node")); l != "/opt/forest/node/22.11.0/bin/node" {
 		t.Fatal(l)
 	}
-	if b, err := os.ReadFile(filepath.Join(root, "opt/falak/node/22.11.0/bin/npm")); err != nil || string(b) != "js" {
+	if b, err := os.ReadFile(filepath.Join(root, "opt/forest/node/22.11.0/bin/npm")); err != nil || string(b) != "js" {
 		t.Fatal("npm symlink", err)
 	}
 	h := hits
@@ -352,7 +352,7 @@ func TestNodeInstall(t *testing.T) {
 	if _, err := rt2.NodeInstall(context.Background(), p2, st); err == nil || !strings.Contains(err.Error(), "sha256 mismatch") {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(root2, "opt/falak/node/22.11.0")); err == nil {
+	if _, err := os.Stat(filepath.Join(root2, "opt/forest/node/22.11.0")); err == nil {
 		t.Fatal("partial install left behind")
 	}
 }
@@ -397,28 +397,28 @@ func TestFrankenPHP(t *testing.T) {
 	if fi == nil || fi.Mode().Perm() != 0o755 {
 		t.Fatal("binary")
 	}
-	unit, _ := os.ReadFile(filepath.Join(root, "etc/systemd/system/falak-edge.service"))
-	if !strings.Contains(string(unit), "ExecStart=/usr/local/bin/frankenphp run --environ --config /etc/falak/caddy/bootstrap.json") ||
-		!strings.Contains(string(unit), "ExecReload=/usr/local/bin/frankenphp reload --config /etc/falak/caddy/bootstrap.json --force") ||
+	unit, _ := os.ReadFile(filepath.Join(root, "etc/systemd/system/forest-edge.service"))
+	if !strings.Contains(string(unit), "ExecStart=/usr/local/bin/frankenphp run --environ --config /etc/forest/caddy/bootstrap.json") ||
+		!strings.Contains(string(unit), "ExecReload=/usr/local/bin/frankenphp reload --config /etc/forest/caddy/bootstrap.json --force") ||
 		!strings.Contains(string(unit), "PHPRC=/etc/frankenphp") {
 		t.Fatal(string(unit))
 	}
-	if b, _ := os.ReadFile(filepath.Join(root, "etc/falak/caddy/bootstrap.json")); !strings.Contains(string(b), `"unix//run/falak-edge/admin.sock|0600"`) || !strings.Contains(string(unit), "EnvironmentFile=-/etc/falak/caddy/edge.env") || !strings.Contains(string(unit), "RuntimeDirectory=falak-edge") {
+	if b, _ := os.ReadFile(filepath.Join(root, "etc/forest/caddy/bootstrap.json")); !strings.Contains(string(b), `"unix//run/forest-edge/admin.sock|0600"`) || !strings.Contains(string(unit), "EnvironmentFile=-/etc/forest/caddy/edge.env") || !strings.Contains(string(unit), "RuntimeDirectory=forest-edge") {
 		t.Fatal(string(b))
 	}
-	for _, w := range []string{"systemctl daemon-reload", "systemctl enable falak-edge.service", "systemctl restart falak-edge.service"} {
+	for _, w := range []string{"systemctl daemon-reload", "systemctl enable forest-edge.service", "systemctl restart forest-edge.service"} {
 		if !f.Ran(w) {
 			t.Fatal(w, f.Lines())
 		}
 	}
 	// existing bootstrap (full config from edge) is never overwritten
-	os.WriteFile(filepath.Join(root, "etc/falak/caddy/bootstrap.json"), []byte(`{"full":true}`), 0o644)
+	os.WriteFile(filepath.Join(root, "etc/forest/caddy/bootstrap.json"), []byte(`{"full":true}`), 0o644)
 	f.Reset()
 	r, err = rt.FrankenPHPConfigure(context.Background(), p, st)
 	if err != nil || r.(BinaryResult).Changed || f.Ran("systemctl restart") || f.Ran("systemctl daemon-reload") {
 		t.Fatal(r, err, f.Lines())
 	}
-	if b, _ := os.ReadFile(filepath.Join(root, "etc/falak/caddy/bootstrap.json")); string(b) != `{"full":true}` {
+	if b, _ := os.ReadFile(filepath.Join(root, "etc/forest/caddy/bootstrap.json")); string(b) != `{"full":true}` {
 		t.Fatal("bootstrap overwritten")
 	}
 	// sha mismatch
@@ -466,13 +466,13 @@ func TestFPMPool(t *testing.T) {
 	rt, root, st := setup(t, f, nil)
 	mk(t, root, "/etc/php/8.4/fpm/pool.d")
 	mr := 0
-	p := FPMPoolPayload{PHPVersion: "8.4", Pool: "shop", User: "shop", MaxRequests: &mr, PHPAdminValues: map[string]string{"open_basedir": "/srv/falak/sites/shop"}, Env: map[string]string{"APP_ENV": "production"}}
+	p := FPMPoolPayload{PHPVersion: "8.4", Pool: "shop", User: "shop", MaxRequests: &mr, PHPAdminValues: map[string]string{"open_basedir": "/srv/forest/sites/shop"}, Env: map[string]string{"APP_ENV": "production"}}
 	r, err := rt.FPMPool(context.Background(), p, st)
-	if err != nil || !r.(ListenResult).Changed || r.(ListenResult).Listen != "/run/php/falak-shop-8.4.sock" {
+	if err != nil || !r.(ListenResult).Changed || r.(ListenResult).Listen != "/run/php/forest-shop-8.4.sock" {
 		t.Fatal(r, err)
 	}
-	b, _ := os.ReadFile(filepath.Join(root, "etc/php/8.4/fpm/pool.d/falak-shop.conf"))
-	for _, w := range []string{"[falak-shop]", "listen = /run/php/falak-shop-8.4.sock", "listen.group = caddy", "pm.max_requests = 0", "php_admin_value[open_basedir] = /srv/falak/sites/shop", `env[APP_ENV] = "production"`} {
+	b, _ := os.ReadFile(filepath.Join(root, "etc/php/8.4/fpm/pool.d/forest-shop.conf"))
+	for _, w := range []string{"[forest-shop]", "listen = /run/php/forest-shop-8.4.sock", "listen.group = caddy", "pm.max_requests = 0", "php_admin_value[open_basedir] = /srv/forest/sites/shop", `env[APP_ENV] = "production"`} {
 		if !strings.Contains(string(b), w) {
 			t.Fatalf("missing %q in\n%s", w, b)
 		}
@@ -505,23 +505,23 @@ func TestFPMPoolSlowlog(t *testing.T) {
 	// A pool an older agent wrote: the payload without slowlog_timeout (a site that predates the slow log) rewrites
 	// nothing and reloads no master.
 	written := p
-	written.Listen = "/run/php/falak-shop-8.4.sock"
+	written.Listen = "/run/php/forest-shop-8.4.sock"
 	old := RenderPool(written, "caddy")
-	mkfile := filepath.Join(root, "etc/php/8.4/fpm/pool.d/falak-shop.conf")
+	mkfile := filepath.Join(root, "etc/php/8.4/fpm/pool.d/forest-shop.conf")
 	if err := os.WriteFile(mkfile, []byte(old), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if r, err := rt.FPMPool(ctx, p, st); err != nil || r.(ListenResult).Changed || len(f.Lines()) != 0 {
 		t.Fatalf("an unchanged pool was rewritten: %v %v %v", r, err, f.Lines())
 	}
-	if read("etc/php/8.4/fpm/pool.d/falak-shop.conf") != old || strings.Contains(old, "slowlog") {
+	if read("etc/php/8.4/fpm/pool.d/forest-shop.conf") != old || strings.Contains(old, "slowlog") {
 		t.Fatal("slow log without slowlog_timeout")
 	}
-	if strings.Contains(read("etc/php/8.4/fpm/pool.d/falak-shop.conf"), "slowlog") {
+	if strings.Contains(read("etc/php/8.4/fpm/pool.d/forest-shop.conf"), "slowlog") {
 		t.Fatal("slow log without slowlog_timeout")
 	}
-	if !strings.Contains(read("etc/logrotate.d/falak-php-fpm"), "/var/log/falak/fpm-*.log /var/log/falak/php-fpm-slow/*.log {") {
-		t.Fatal(read("etc/logrotate.d/falak-php-fpm"))
+	if !strings.Contains(read("etc/logrotate.d/forest-php-fpm"), "/var/log/forest/fpm-*.log /var/log/forest/php-fpm-slow/*.log {") {
+		t.Fatal(read("etc/logrotate.d/forest-php-fpm"))
 	}
 
 	p.SlowlogTimeout = 5
@@ -529,11 +529,11 @@ func TestFPMPoolSlowlog(t *testing.T) {
 	if r, err := rt.FPMPool(ctx, p, st); err != nil || !r.(ListenResult).Changed {
 		t.Fatal(r, err)
 	}
-	want := "request_slowlog_timeout = 5s\nrequest_slowlog_trace_depth = 20\nslowlog = /var/log/falak/php-fpm-slow/shop.log\n"
-	if !strings.Contains(read("etc/php/8.4/fpm/pool.d/falak-shop.conf"), want) {
-		t.Fatal(read("etc/php/8.4/fpm/pool.d/falak-shop.conf"))
+	want := "request_slowlog_timeout = 5s\nrequest_slowlog_trace_depth = 20\nslowlog = /var/log/forest/php-fpm-slow/shop.log\n"
+	if !strings.Contains(read("etc/php/8.4/fpm/pool.d/forest-shop.conf"), want) {
+		t.Fatal(read("etc/php/8.4/fpm/pool.d/forest-shop.conf"))
 	}
-	if fi, err := os.Stat(filepath.Join(root, "var/log/falak/php-fpm-slow")); err != nil || !fi.IsDir() {
+	if fi, err := os.Stat(filepath.Join(root, "var/log/forest/php-fpm-slow")); err != nil || !fi.IsDir() {
 		t.Fatal("slow log directory missing", err)
 	}
 	if strings.Join(f.Lines(), "|") != "php-fpm8.4 -t|systemctl reload php8.4-fpm" {
@@ -544,8 +544,8 @@ func TestFPMPoolSlowlog(t *testing.T) {
 	if _, err := rt.FPMPool(ctx, p, st); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(read("etc/falak/fpm/shop.conf"), want) {
-		t.Fatal(read("etc/falak/fpm/shop.conf"))
+	if !strings.Contains(read("etc/forest/fpm/shop.conf"), want) {
+		t.Fatal(read("etc/forest/fpm/shop.conf"))
 	}
 
 	for _, bad := range []int{-1, 3601} {
@@ -556,13 +556,13 @@ func TestFPMPoolSlowlog(t *testing.T) {
 	}
 
 	// The pool removed: its slow log goes with it.
-	mk(t, root, "/var/log/falak/php-fpm-slow")
-	os.WriteFile(filepath.Join(root, "var/log/falak/php-fpm-slow/shop.log"), []byte("x\n"), 0o644)
+	mk(t, root, "/var/log/forest/php-fpm-slow")
+	os.WriteFile(filepath.Join(root, "var/log/forest/php-fpm-slow/shop.log"), []byte("x\n"), 0o644)
 	p.SlowlogTimeout, p.State = 0, "absent"
 	if _, err := rt.FPMPool(ctx, p, st); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "var/log/falak/php-fpm-slow/shop.log")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, "var/log/forest/php-fpm-slow/shop.log")); !os.IsNotExist(err) {
 		t.Fatal("slow log left behind", err)
 	}
 }
@@ -581,29 +581,29 @@ func TestFPMPoolOwnMasterInSlice(t *testing.T) {
 
 	p.Slice, p.OomScoreAdj = "site_shop", -500
 	r, err := rt.FPMPool(ctx, p, st)
-	if err != nil || !r.(ListenResult).Changed || r.(ListenResult).Listen != "/run/php/falak-shop-8.4.sock" {
+	if err != nil || !r.(ListenResult).Changed || r.(ListenResult).Listen != "/run/php/forest-shop-8.4.sock" {
 		t.Fatal(r, err)
 	}
 	read := func(rel string) string { b, _ := os.ReadFile(filepath.Join(root, rel)); return string(b) }
-	if read("etc/php/8.4/fpm/pool.d/falak-shop.conf") != "" {
+	if read("etc/php/8.4/fpm/pool.d/forest-shop.conf") != "" {
 		t.Fatal("pool still in the shared master")
 	}
-	conf := read("etc/falak/fpm/shop.conf")
-	for _, w := range []string{"[global]\npid = /run/php/falak-fpm-shop.pid\n", "daemonize = no\n", "[falak-shop]\nuser = shop\n", "listen = /run/php/falak-shop-8.4.sock\n"} {
+	conf := read("etc/forest/fpm/shop.conf")
+	for _, w := range []string{"[global]\npid = /run/php/forest-fpm-shop.pid\n", "daemonize = no\n", "[forest-shop]\nuser = shop\n", "listen = /run/php/forest-shop-8.4.sock\n"} {
 		if !strings.Contains(conf, w) {
 			t.Fatalf("missing %q in\n%s", w, conf)
 		}
 	}
-	if strings.Count(conf, "Managed by Falak") != 1 {
+	if strings.Count(conf, "Managed by Forest") != 1 {
 		t.Fatal(conf)
 	}
-	unit := read("etc/systemd/system/falak-fpm-shop.service")
-	for _, w := range []string{"Slice=falak-site_shop.slice\n", "ExecStart=/usr/sbin/php-fpm8.4 --nodaemonize --fpm-config /etc/falak/fpm/shop.conf\n", "OOMPolicy=continue\n", "OOMScoreAdjust=-500\n", "Type=notify\n"} {
+	unit := read("etc/systemd/system/forest-fpm-shop.service")
+	for _, w := range []string{"Slice=forest-site_shop.slice\n", "ExecStart=/usr/sbin/php-fpm8.4 --nodaemonize --fpm-config /etc/forest/fpm/shop.conf\n", "OOMPolicy=continue\n", "OOMScoreAdjust=-500\n", "Type=notify\n"} {
 		if !strings.Contains(unit, w) {
 			t.Fatalf("missing %q in\n%s", w, unit)
 		}
 	}
-	want := "php-fpm8.4 -t --fpm-config /etc/falak/fpm/shop.conf|systemctl reload php8.4-fpm|systemctl daemon-reload|systemctl enable falak-fpm-shop.service|systemctl restart falak-fpm-shop.service"
+	want := "php-fpm8.4 -t --fpm-config /etc/forest/fpm/shop.conf|systemctl reload php8.4-fpm|systemctl daemon-reload|systemctl enable forest-fpm-shop.service|systemctl restart forest-fpm-shop.service"
 	if strings.Join(f.Lines(), "|") != want {
 		t.Fatal(f.Lines())
 	}
@@ -615,7 +615,7 @@ func TestFPMPoolOwnMasterInSlice(t *testing.T) {
 	}
 	p.MaxChildren = 9
 	rt.FPMPool(ctx, p, st)
-	if strings.Join(f.Lines(), "|") != "php-fpm8.4 -t --fpm-config /etc/falak/fpm/shop.conf|systemctl reload-or-restart falak-fpm-shop.service" {
+	if strings.Join(f.Lines(), "|") != "php-fpm8.4 -t --fpm-config /etc/forest/fpm/shop.conf|systemctl reload-or-restart forest-fpm-shop.service" {
 		t.Fatal(f.Lines())
 	}
 
@@ -625,10 +625,10 @@ func TestFPMPoolOwnMasterInSlice(t *testing.T) {
 	if r, _ := rt.FPMPool(ctx, p, st); !r.(ListenResult).Changed {
 		t.Fatal("not moved back")
 	}
-	if read("etc/systemd/system/falak-fpm-shop.service") != "" || read("etc/falak/fpm/shop.conf") != "" || !strings.Contains(read("etc/php/8.4/fpm/pool.d/falak-shop.conf"), "[falak-shop]") {
+	if read("etc/systemd/system/forest-fpm-shop.service") != "" || read("etc/forest/fpm/shop.conf") != "" || !strings.Contains(read("etc/php/8.4/fpm/pool.d/forest-shop.conf"), "[forest-shop]") {
 		t.Fatal("own master left behind")
 	}
-	if strings.Join(f.Lines(), "|") != "systemctl disable --now falak-fpm-shop.service|systemctl daemon-reload|php-fpm8.4 -t|systemctl reload php8.4-fpm" {
+	if strings.Join(f.Lines(), "|") != "systemctl disable --now forest-fpm-shop.service|systemctl daemon-reload|php-fpm8.4 -t|systemctl reload php8.4-fpm" {
 		t.Fatal(f.Lines())
 	}
 
@@ -641,7 +641,7 @@ func TestFPMPoolOwnMasterInSlice(t *testing.T) {
 
 // An own master that fails to start is rolled back: the pool is served by the shared master again.
 func TestFPMPoolOwnMasterRollsBackWhenItFailsToStart(t *testing.T) {
-	f := (&runnertest.Fake{}).On("systemctl restart falak-fpm-shop.service", runner.Result{ExitCode: 1, Stderr: []byte("Job failed")})
+	f := (&runnertest.Fake{}).On("systemctl restart forest-fpm-shop.service", runner.Result{ExitCode: 1, Stderr: []byte("Job failed")})
 	rt, root, st := setup(t, f, nil)
 	mk(t, root, "/etc/php/8.4/fpm/pool.d")
 	ctx := context.Background()
@@ -655,10 +655,10 @@ func TestFPMPoolOwnMasterRollsBackWhenItFailsToStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	read := func(rel string) string { b, _ := os.ReadFile(filepath.Join(root, rel)); return string(b) }
-	if !strings.Contains(read("etc/php/8.4/fpm/pool.d/falak-shop.conf"), "[falak-shop]") || read("etc/systemd/system/falak-fpm-shop.service") != "" || read("etc/falak/fpm/shop.conf") != "" {
+	if !strings.Contains(read("etc/php/8.4/fpm/pool.d/forest-shop.conf"), "[forest-shop]") || read("etc/systemd/system/forest-fpm-shop.service") != "" || read("etc/forest/fpm/shop.conf") != "" {
 		t.Fatal("not rolled back")
 	}
-	if !f.Ran("systemctl disable --now falak-fpm-shop.service") || f.Lines()[len(f.Lines())-1] != "systemctl reload php8.4-fpm" {
+	if !f.Ran("systemctl disable --now forest-fpm-shop.service") || f.Lines()[len(f.Lines())-1] != "systemctl reload php8.4-fpm" {
 		t.Fatal(f.Lines())
 	}
 }
@@ -667,7 +667,7 @@ func TestEdgeUnitJoinsSiteGroupsAndNeverDropsThem(t *testing.T) {
 	fs := hostfs.FS{Root: t.TempDir()}
 	f := (&runnertest.Fake{}).On("getent passwd caddy", runner.Result{Stdout: []byte("caddy:x:998:998::/var/lib/caddy:/usr/sbin/nologin\n")})
 	st := commands.NewTestStream("x", &commands.Collector{})
-	if _, err := EnsureEdgeUnit(context.Background(), f, fs, st, EdgeUnit{Binary: FrankenPHPBinary, FrankenPHP: true, Groups: []string{"falak"}}, false); err != nil {
+	if _, err := EnsureEdgeUnit(context.Background(), f, fs, st, EdgeUnit{Binary: FrankenPHPBinary, FrankenPHP: true, Groups: []string{"forest"}}, false); err != nil {
 		t.Fatal(err)
 	}
 	// A later call that doesn't know the site groups (standalone runtime.frankenphp.configure).
@@ -675,7 +675,7 @@ func TestEdgeUnitJoinsSiteGroupsAndNeverDropsThem(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := fs.ReadFile(EdgeUnitPath)
-	if !strings.Contains(string(b), "SupplementaryGroups=falak shop\n") {
+	if !strings.Contains(string(b), "SupplementaryGroups=forest shop\n") {
 		t.Fatalf("unit:\n%s", b)
 	}
 }
@@ -701,7 +701,7 @@ func TestCaddyBinaryAndValidatedSwitches(t *testing.T) {
 	// Switching binaries validates the boot config as the edge user, with the edge's environment.
 	os.MkdirAll(filepath.Dir(fs.P(EdgeBootstrap)), 0o755)
 	os.WriteFile(fs.P(EdgeBootstrap), []byte(`{}`), 0o644)
-	os.WriteFile(fs.P(EdgeEnvPath), []byte("# tokens\nFALAK_DNS_TOKEN_ABC=secret\n"), 0o600)
+	os.WriteFile(fs.P(EdgeEnvPath), []byte("# tokens\nFOREST_DNS_TOKEN_ABC=secret\n"), 0o600)
 	var call *runnertest.Call
 	f := (&runnertest.Fake{}).On("getent passwd caddy", runner.Result{Stdout: []byte("caddy:x:998:998::/var/lib/caddy:/usr/sbin/nologin\n")})
 	f.OnFunc(build+" validate", func(c runnertest.Call) (runner.Result, error) {
@@ -712,7 +712,7 @@ func TestCaddyBinaryAndValidatedSwitches(t *testing.T) {
 	if _, err := EnsureEdgeUnit(context.Background(), f, fs, st, EdgeUnit{Binary: build}, false); err == nil || !strings.Contains(err.Error(), "refusing to switch") {
 		t.Fatal(err)
 	}
-	if call == nil || call.User != "caddy" || !call.ClearEnv || !slices.Contains(call.Env, "FALAK_DNS_TOKEN_ABC=secret") {
+	if call == nil || call.User != "caddy" || !call.ClearEnv || !slices.Contains(call.Env, "FOREST_DNS_TOKEN_ABC=secret") {
 		t.Fatalf("%+v", call)
 	}
 	if f.Ran("systemctl restart") {

@@ -5,7 +5,7 @@ import (
 	"net/http"
 )
 
-// Database container endpoints (`falak db …`). {instance} is the instance id.
+// Database container endpoints (`forest db …`). {instance} is the instance id.
 const (
 	PathDatabaseInstances = "/api/v1/databases/instances"            // GET → {data:[DatabaseInstance]}
 	PathDatabaseInstance  = "/api/v1/databases/instances/{instance}" // GET → {data:DatabaseInstance}; DELETE {confirm, delete_volume?} → 202 {data:DatabaseInstance}

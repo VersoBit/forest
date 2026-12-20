@@ -1,26 +1,26 @@
 <?php
 
-namespace Falak\Config\Application\Previews;
+namespace Forest\Config\Application\Previews;
 
-use Falak\Config\Application\EnvMask;
-use Falak\Config\Application\Planning\Planner;
-use Falak\Config\Application\Runs\Applier;
-use Falak\Config\Application\Runs\FileFetcher;
-use Falak\Config\Application\Runs\ImplicitEnvironment;
-use Falak\Config\Application\ScopeFactory;
-use Falak\Config\Application\Validation\FileCheck;
-use Falak\Config\Contracts\ApplyContext;
-use Falak\Config\Contracts\ApplyPhase;
-use Falak\Config\Contracts\ConfigScope;
-use Falak\Config\Contracts\PreviewConfig;
-use Falak\Config\Contracts\PreviewFile;
-use Falak\Config\Domain\Enums\RunStatus;
-use Falak\Config\Domain\Enums\RunTrigger;
-use Falak\Config\Domain\Models\ConfigOwnership;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Config\Domain\Models\ConfigSource;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\VariableReferences;
+use Forest\Config\Application\EnvMask;
+use Forest\Config\Application\Planning\Planner;
+use Forest\Config\Application\Runs\Applier;
+use Forest\Config\Application\Runs\FileFetcher;
+use Forest\Config\Application\Runs\ImplicitEnvironment;
+use Forest\Config\Application\ScopeFactory;
+use Forest\Config\Application\Validation\FileCheck;
+use Forest\Config\Contracts\ApplyContext;
+use Forest\Config\Contracts\ApplyPhase;
+use Forest\Config\Contracts\ConfigScope;
+use Forest\Config\Contracts\PreviewConfig;
+use Forest\Config\Contracts\PreviewFile;
+use Forest\Config\Domain\Enums\RunStatus;
+use Forest\Config\Domain\Enums\RunTrigger;
+use Forest\Config\Domain\Models\ConfigOwnership;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Config\Domain\Models\ConfigSource;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\VariableReferences;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -149,7 +149,7 @@ final class FilePreviews implements PreviewConfig
             $message = $e instanceof ValidationException ? implode(' ', collect($e->errors())->flatten()->all()) : $e->getMessage();
             $run->forceFill(['status' => RunStatus::Failed, 'error' => $message, 'finished_at' => now()])->save();
 
-            throw ValidationException::withMessages(['config' => "falak.yaml couldn't be applied to the preview: {$message}"]);
+            throw ValidationException::withMessages(['config' => "forest.yaml couldn't be applied to the preview: {$message}"]);
         }
 
         $run->forceFill(['status' => RunStatus::Applied, 'finished_at' => now()])->save();

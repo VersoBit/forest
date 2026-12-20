@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/logs"
-	"github.com/OthmanHaba/falak/agent/internal/obs"
-	"github.com/OthmanHaba/falak/agent/internal/otlp"
+	"github.com/VersoBit/forest/agent/internal/logs"
+	"github.com/VersoBit/forest/agent/internal/obs"
+	"github.com/VersoBit/forest/agent/internal/otlp"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 )
 
@@ -51,7 +51,7 @@ func TestAggregatorCountsPerSite(t *testing.T) {
 		`{"msg":"handled request","request":{"proto":"HTTP/1.1","method":"GET","uri":"/.env","headers":{}},"size":0,"duration":0.001,"status":404}`,
 		`{"msg":"handled request","request":{"proto":"HTTP/3.0","tls":{"version":771},"method":"GET","uri":"/x","headers":{}},"size":5,"duration":12,"status":502}`,
 		// The control plane's health checks never count.
-		`{"msg":"handled request","request":{"proto":"HTTP/1.1","method":"GET","uri":"/up","headers":{"User-Agent":["Falak-HealthCheck/1"]}},"size":2,"duration":0.001,"status":200}`,
+		`{"msg":"handled request","request":{"proto":"HTTP/1.1","method":"GET","uri":"/up","headers":{"User-Agent":["Forest-HealthCheck/1"]}},"size":2,"duration":0.001,"status":200}`,
 	}
 	for _, l := range lines {
 		a.ObserveAccess(access("shop", l))
@@ -82,15 +82,15 @@ func TestAggregatorCountsPerSite(t *testing.T) {
 			}
 		}
 	}
-	expect("falak.net.http.requests", map[string]int64{"2xx": 2, "4xx": 1, "5xx": 1})
-	expect("falak.net.http.io", map[string]int64{"receive": 510, "transmit": 1025})
-	expect("falak.net.http.protocol", map[string]int64{"1.1": 1, "2": 2, "3": 1})
-	expect("falak.net.http.tls", map[string]int64{"1.2": 1, "1.3": 2, "none": 1})
-	expect("falak.net.http.threats", map[string]int64{"probe": 1})
+	expect("forest.net.http.requests", map[string]int64{"2xx": 2, "4xx": 1, "5xx": 1})
+	expect("forest.net.http.io", map[string]int64{"receive": 510, "transmit": 1025})
+	expect("forest.net.http.protocol", map[string]int64{"1.1": 1, "2": 2, "3": 1})
+	expect("forest.net.http.tls", map[string]int64{"1.2": 1, "1.3": 2, "none": 1})
+	expect("forest.net.http.threats", map[string]int64{"probe": 1})
 
 	var hist *metricspb.HistogramDataPoint
 	for _, m := range shop.ScopeMetrics[0].Metrics {
-		if m.Name == "falak.net.http.server.duration" {
+		if m.Name == "forest.net.http.server.duration" {
 			if m.Unit != "ms" {
 				t.Errorf("unit = %q", m.Unit)
 			}
@@ -115,7 +115,7 @@ func TestAggregatorCountsPerSite(t *testing.T) {
 	// Counters are cumulative across collections.
 	a.ObserveAccess(access("shop", lines[0]))
 	shop = a.Collect()[1]
-	expect("falak.net.http.requests", map[string]int64{"2xx": 3, "4xx": 1, "5xx": 1})
+	expect("forest.net.http.requests", map[string]int64{"2xx": 3, "4xx": 1, "5xx": 1})
 
 	// A site idle for an hour is forgotten (its series end).
 	now = now.Add(IdleAfter + time.Minute)
@@ -138,12 +138,12 @@ func TestAggregatorMetricNames(t *testing.T) {
 		got = append(got, m.Name+" "+m.Unit+" "+kind)
 	}
 	want := []string{
-		"falak.net.http.requests {request} counter",
-		"falak.net.http.io By counter",
-		"falak.net.http.server.duration ms histogram",
-		"falak.net.http.protocol {request} counter",
-		"falak.net.http.tls {request} counter",
-		"falak.net.http.threats {request} counter",
+		"forest.net.http.requests {request} counter",
+		"forest.net.http.io By counter",
+		"forest.net.http.server.duration ms histogram",
+		"forest.net.http.protocol {request} counter",
+		"forest.net.http.tls {request} counter",
+		"forest.net.http.threats {request} counter",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("metrics:\n%s", strings.Join(got, "\n"))

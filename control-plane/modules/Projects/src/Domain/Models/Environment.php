@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Projects\Domain\Models;
+namespace Forest\Projects\Domain\Models;
 
-use Falak\Projects\Contracts\Data\EnvironmentData;
+use Forest\Projects\Contracts\Data\EnvironmentData;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;

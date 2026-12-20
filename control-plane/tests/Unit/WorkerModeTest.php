@@ -6,8 +6,8 @@
  * consecutive requests through it, asserting nothing from one request leaks into the next.
  */
 
-use Falak\Identity\Application\Actions\CreateOrganization;
-use Falak\Identity\Application\Actions\RegisterUser;
+use Forest\Identity\Application\Actions\CreateOrganization;
+use Forest\Identity\Application\Actions\RegisterUser;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Foundation\Application;
@@ -27,7 +27,7 @@ use Symfony\Component\HttpFoundation\Response;
 const WORKER_ENV = ['DB_CONNECTION' => 'sqlite', 'SESSION_DRIVER' => 'cookie', 'CACHE_STORE' => 'array', 'APP_RUNNING_IN_CONSOLE' => false];
 
 beforeEach(function () {
-    $this->database = tempnam(sys_get_temp_dir(), 'falak-worker-').'.sqlite';
+    $this->database = tempnam(sys_get_temp_dir(), 'forest-worker-').'.sqlite';
     touch($this->database);
     $this->savedEnv = [];
 
@@ -179,7 +179,7 @@ it('keeps module shared props and the Ziggy route() function on every full page 
         $response = through($this, 'alice', 'GET', '/settings/profile');
         $props = page($response)['props'];
 
-        expect($props)->toHaveKeys(['organization', 'falak', 'auth', 'flash'])
+        expect($props)->toHaveKeys(['organization', 'forest', 'auth', 'flash'])
             ->and((string) $response->getContent())->toContain('const Ziggy=');
     }
 });

@@ -14,18 +14,18 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/dbhelper"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/obs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/sqlnorm"
-	"github.com/OthmanHaba/falak/agent/internal/transport"
+	"github.com/VersoBit/forest/agent/internal/dbhelper"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/obs"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/sqlnorm"
+	"github.com/VersoBit/forest/agent/internal/transport"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 )
 
-// Database observability (docs/plans/OBSERVABILITY.md phase 3): once a minute the Observer runs `falak-db observe` in
+// Database observability (docs/plans/OBSERVABILITY.md phase 3): once a minute the Observer runs `forest-db observe` in
 // every running database container, reads the engine's stderr since the last pass, and turns both into OTLP metrics
-// (falak.db.*), slow-query log records (kind db.slow) and one db.observed request to the control plane.
+// (forest.db.*), slow-query log records (kind db.slow) and one db.observed request to the control plane.
 
 // ObserveEvery is the pass interval; every ObserveDetailEvery-th pass of an instance adds the detail sections
 // (statements, sizes, tables, indexes).
@@ -41,7 +41,7 @@ const (
 	maxReportStmts    = 100
 	observeExecWait   = 45 * time.Second
 	logKindSlow       = "db.slow"
-	databasesScope    = "falak-agent/databases"
+	databasesScope    = "forest-agent/databases"
 	unknownCommandRef = "unknown command"
 )
 
@@ -68,7 +68,7 @@ type Observer struct {
 type observed struct {
 	container   string
 	engine      string
-	unsupported bool // the image's falak-db predates `observe`
+	unsupported bool // the image's forest-db predates `observe`
 	cursor      json.RawMessage
 	passes      int
 	prev        map[string]float64 // counters of the last pass
@@ -136,7 +136,7 @@ type ObservedStatement struct {
 	Source      string  `json:"source"`
 }
 
-// NewObserver builds the Observer: cp gets db.observed, logs the slow-query records, metrics the falak.db.* metrics.
+// NewObserver builds the Observer: cp gets db.observed, logs the slow-query records, metrics the forest.db.* metrics.
 func (db *DB) NewObserver(cp Requester, logs obs.Sink, metrics MetricsEmitter) *Observer {
 	o := &Observer{db: db, cp: cp, logs: logs, metrics: metrics, log: db.d.Logger.With("component", "db-observer"), now: time.Now,
 		instances: map[string]*observed{}}
@@ -175,7 +175,7 @@ func (o *Observer) Pass(ctx context.Context) {
 		}
 		live[id] = true
 		if healthFromStatus(c.Status) != "healthy" {
-			// Starting, unhealthy: not asked anything, but down on the charts and for alerts on falak_db_up.
+			// Starting, unhealthy: not asked anything, but down on the charts and for alerts on forest_db_up.
 			if st := o.state(id, c); checkEngine(st.engine) == nil && !st.unsupported {
 				o.emitMetrics(id, st.engine, o.now().UTC(), nil, st)
 			}
@@ -249,7 +249,7 @@ func (o *Observer) observe(ctx context.Context, id string, c docker.ContainerSum
 	}
 	now := o.now().UTC()
 	detail := st.passes%max(ObserveDetailEvery, 1) == 0
-	args := []string{"exec", Container(id), "falak-db", "observe"}
+	args := []string{"exec", Container(id), "forest-db", "observe"}
 	if detail {
 		args = append(args, "--detail")
 	}
@@ -265,13 +265,13 @@ func (o *Observer) observe(ctx context.Context, id string, c docker.ContainerSum
 		return nil
 	}
 	if err != nil || res.ExitCode != 0 {
-		o.log.Debug("falak-db observe failed", "instance", id, "exit", res.ExitCode, "err", err, "stderr", lastLines(string(res.Stderr), 2))
+		o.log.Debug("forest-db observe failed", "instance", id, "exit", res.ExitCode, "err", err, "stderr", lastLines(string(res.Stderr), 2))
 		o.emitMetrics(id, st.engine, now, nil, st)
 		return nil
 	}
 	var ob dbhelper.Observation
 	if err := json.Unmarshal(bytes.TrimSpace(res.Stdout), &ob); err != nil {
-		o.log.Debug("falak-db observe printed no observation", "instance", id, "err", err)
+		o.log.Debug("forest-db observe printed no observation", "instance", id, "err", err)
 		o.emitMetrics(id, st.engine, now, nil, st)
 		return nil
 	}
@@ -569,11 +569,11 @@ func (o *Observer) emitSlow(id, engine string, entries []dbhelper.SlowEntry) {
 			break
 		}
 		attrs := map[string]string{
-			"falak.db.instance.id":       id,
-			"db.system.name":             systemName(engine),
-			"db.query.text":              e.Query,
-			"falak.db.query.fingerprint": sqlnorm.Fingerprint(e.Database + "\x00" + e.Query),
-			"falak.db.duration_ms":       strconv.FormatFloat(round3(e.DurationMS), 'f', -1, 64),
+			"forest.db.instance.id":       id,
+			"db.system.name":              systemName(engine),
+			"db.query.text":               e.Query,
+			"forest.db.query.fingerprint": sqlnorm.Fingerprint(e.Database + "\x00" + e.Query),
+			"forest.db.duration_ms":       strconv.FormatFloat(round3(e.DurationMS), 'f', -1, 64),
 		}
 		if e.Database != "" {
 			attrs["db.namespace"] = e.Database
@@ -733,9 +733,9 @@ func (o *Observer) emitMetrics(id, engine string, now time.Time, ob *dbhelper.Ob
 	ts := uint64(now.UnixNano())
 	m := &metricBuilder{ts: ts}
 	if ob == nil {
-		m.gauge("falak.db.up", "", 0) // no unit: "1" would make it falak_db_up_ratio
+		m.gauge("forest.db.up", "", 0) // no unit: "1" would make it forest_db_up_ratio
 	} else {
-		m.gauge("falak.db.up", "", 1)
+		m.gauge("forest.db.up", "", 1)
 		buildMetrics(m, engine, ob, st)
 	}
 	o.metrics.EmitMetrics(&metricspb.ResourceMetrics{
@@ -747,7 +747,7 @@ func (o *Observer) emitMetrics(id, engine string, now time.Time, ob *dbhelper.Ob
 	})
 }
 
-// buildMetrics maps an observation to the falak.db.* metrics (docs/plans/OBSERVABILITY.md phase 3, "Metrics").
+// buildMetrics maps an observation to the forest.db.* metrics (docs/plans/OBSERVABILITY.md phase 3, "Metrics").
 func buildMetrics(m *metricBuilder, engine string, ob *dbhelper.Observation, st *observed) {
 	c, g := ob.Counters, ob.Gauges
 	has := func(mp map[string]float64, k string) bool { _, ok := mp[k]; return ok }
@@ -763,78 +763,78 @@ func buildMetrics(m *metricBuilder, engine string, ob *dbhelper.Observation, st 
 	}
 	var pts []point
 	for _, s := range states {
-		pts = append(pts, point{g["connections_"+s], [][2]string{{"falak.db.connection.state", s}}})
+		pts = append(pts, point{g["connections_"+s], [][2]string{{"forest.db.connection.state", s}}})
 	}
-	m.gaugeN("falak.db.connections", "{connection}", pts...)
+	m.gaugeN("forest.db.connections", "{connection}", pts...)
 	if has(g, "max_connections") {
-		m.gauge("falak.db.connections.max", "{connection}", g["max_connections"])
+		m.gauge("forest.db.connections.max", "{connection}", g["max_connections"])
 	}
 	if has(c, "aborted_connects") || has(c, "rejected_connections") {
-		m.counter("falak.db.connections.aborted", "{connection}", c["aborted_connects"]+c["rejected_connections"])
+		m.counter("forest.db.connections.aborted", "{connection}", c["aborted_connects"]+c["rejected_connections"])
 	}
 	if has(c, "queries") {
-		m.counter("falak.db.queries", "{query}", c["queries"])
+		m.counter("forest.db.queries", "{query}", c["queries"])
 	}
 	if isMySQLFamily(engine) {
 		var ops []point
 		for _, op := range []string{"select", "insert", "update", "delete"} {
-			ops = append(ops, point{c["op_"+op], [][2]string{{"falak.db.operation", op}}})
+			ops = append(ops, point{c["op_"+op], [][2]string{{"forest.db.operation", op}}})
 		}
-		m.counterN("falak.db.operations", "{operation}", ops...)
+		m.counterN("forest.db.operations", "{operation}", ops...)
 	}
 	if has(c, "xact_commit") {
-		m.counterN("falak.db.transactions", "{transaction}",
-			point{c["xact_commit"], [][2]string{{"falak.db.transaction.outcome", "commit"}}},
-			point{c["xact_rollback"], [][2]string{{"falak.db.transaction.outcome", "rollback"}}})
+		m.counterN("forest.db.transactions", "{transaction}",
+			point{c["xact_commit"], [][2]string{{"forest.db.transaction.outcome", "commit"}}},
+			point{c["xact_rollback"], [][2]string{{"forest.db.transaction.outcome", "rollback"}}})
 	}
 	var rows []point
 	for _, op := range []string{"returned", "fetched", "read", "inserted", "updated", "deleted"} {
 		if has(c, "rows_"+op) {
-			rows = append(rows, point{c["rows_"+op], [][2]string{{"falak.db.row.operation", op}}})
+			rows = append(rows, point{c["rows_"+op], [][2]string{{"forest.db.row.operation", op}}})
 		}
 	}
-	m.counterN("falak.db.rows", "{row}", rows...)
+	m.counterN("forest.db.rows", "{row}", rows...)
 	if has(c, "cache_hits") {
-		m.counterN("falak.db.cache.requests", "{request}",
-			point{c["cache_hits"], [][2]string{{"falak.db.cache.result", "hit"}}},
-			point{c["cache_misses"], [][2]string{{"falak.db.cache.result", "miss"}}})
+		m.counterN("forest.db.cache.requests", "{request}",
+			point{c["cache_hits"], [][2]string{{"forest.db.cache.result", "hit"}}},
+			point{c["cache_misses"], [][2]string{{"forest.db.cache.result", "miss"}}})
 	}
 	if has(g, "locks_waiting") {
-		m.gauge("falak.db.locks.waiting", "{lock}", g["locks_waiting"])
+		m.gauge("forest.db.locks.waiting", "{lock}", g["locks_waiting"])
 	}
 	if has(c, "lock_waits") {
-		m.counter("falak.db.lock.waits", "{wait}", c["lock_waits"])
-		m.counter("falak.db.lock.wait.time", "s", c["lock_wait_ms"]/1000)
+		m.counter("forest.db.lock.waits", "{wait}", c["lock_waits"])
+		m.counter("forest.db.lock.wait.time", "s", c["lock_wait_ms"]/1000)
 	}
 	if has(c, "deadlocks") {
-		m.counter("falak.db.deadlocks", "{deadlock}", c["deadlocks"])
+		m.counter("forest.db.deadlocks", "{deadlock}", c["deadlocks"])
 	}
 	if has(c, "slow_queries") {
-		m.counter("falak.db.slow_queries", "{query}", c["slow_queries"])
+		m.counter("forest.db.slow_queries", "{query}", c["slow_queries"])
 	}
 	if has(c, "temp_bytes") {
-		m.counter("falak.db.temp.io", "By", c["temp_bytes"])
+		m.counter("forest.db.temp.io", "By", c["temp_bytes"])
 	}
 	if has(c, "bytes_received") {
-		m.counterN("falak.db.network.io", "By",
+		m.counterN("forest.db.network.io", "By",
 			point{c["bytes_received"], [][2]string{{"network.io.direction", "receive"}}},
 			point{c["bytes_sent"], [][2]string{{"network.io.direction", "transmit"}}})
 	}
 	if has(g, "replication_lag_s") {
-		m.gauge("falak.db.replication.lag", "s", g["replication_lag_s"])
+		m.gauge("forest.db.replication.lag", "s", g["replication_lag_s"])
 	}
 	if isKeyValue(engine) {
-		m.gauge("falak.db.memory.usage", "By", g["used_memory"])
+		m.gauge("forest.db.memory.usage", "By", g["used_memory"])
 		if g["maxmemory"] > 0 {
-			m.gaugeN("falak.db.memory.limit", "By", point{g["maxmemory"], [][2]string{{"falak.db.maxmemory_policy", ob.Labels["maxmemory_policy"]}}})
+			m.gaugeN("forest.db.memory.limit", "By", point{g["maxmemory"], [][2]string{{"forest.db.maxmemory_policy", ob.Labels["maxmemory_policy"]}}})
 		}
-		m.counter("falak.db.keys.evicted", "{key}", c["evicted_keys"])
-		m.counter("falak.db.keys.expired", "{key}", c["expired_keys"])
+		m.counter("forest.db.keys.evicted", "{key}", c["evicted_keys"])
+		m.counter("forest.db.keys.expired", "{key}", c["expired_keys"])
 		var keys []point
 		for _, d := range ob.Databases {
-			keys = append(keys, point{float64(d.Keys), [][2]string{{"falak.db.name", d.Name}}})
+			keys = append(keys, point{float64(d.Keys), [][2]string{{"forest.db.name", d.Name}}})
 		}
-		m.gaugeN("falak.db.keys", "{key}", keys...)
+		m.gaugeN("forest.db.keys", "{key}", keys...)
 		return
 	}
 	var sizes []point
@@ -842,9 +842,9 @@ func buildMetrics(m *metricBuilder, engine string, ob *dbhelper.Observation, st 
 		if i >= 20 {
 			break
 		}
-		sizes = append(sizes, point{float64(d.SizeBytes), [][2]string{{"falak.db.name", d.Name}}})
+		sizes = append(sizes, point{float64(d.SizeBytes), [][2]string{{"forest.db.name", d.Name}}})
 	}
-	m.gaugeN("falak.db.size", "By", sizes...)
+	m.gaugeN("forest.db.size", "By", sizes...)
 	tables := append([]dbhelper.TableStat(nil), st.tables...)
 	sort.SliceStable(tables, func(i, j int) bool { return tables[i].SizeBytes > tables[j].SizeBytes })
 	var tpts []point
@@ -856,7 +856,7 @@ func buildMetrics(m *metricBuilder, engine string, ob *dbhelper.Observation, st 
 		if t.Schema != "" && t.Schema != "public" {
 			name = t.Schema + "." + t.Name
 		}
-		tpts = append(tpts, point{float64(t.SizeBytes), [][2]string{{"falak.db.name", t.Database}, {"falak.db.table", name}}})
+		tpts = append(tpts, point{float64(t.SizeBytes), [][2]string{{"forest.db.name", t.Database}, {"forest.db.table", name}}})
 	}
-	m.gaugeN("falak.db.table.size", "By", tpts...)
+	m.gaugeN("forest.db.table.size", "By", tpts...)
 }

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Sites\Application\Actions;
+namespace Forest\Sites\Application\Actions;
 
-use Falak\Sites\Application\TargetProvisioner;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\SiteTarget;
+use Forest\Sites\Application\TargetProvisioner;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\SiteTarget;
 use Illuminate\Validation\ValidationException;
 
 final class RetryTarget

@@ -12,7 +12,7 @@ import {
     Tag,
     toast,
     type MetricSeries,
-} from '@/components/falak';
+} from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { errorMessage, requestJson } from '@/lib/http';
 import { ipActionsFor, type IpAction, type IpActionProps } from '@/lib/registry';

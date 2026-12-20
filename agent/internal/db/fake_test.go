@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 // fakeDocker is an in-memory Engine: containers by name, images by reference.
@@ -303,6 +303,6 @@ const (
 )
 
 func spec() InstanceSpec {
-	return InstanceSpec{ID: instID, Engine: "postgres", Version: "17", Image: "ghcr.io/falak-sh/falak-postgres:17", VolumeID: volID,
-		Digest: "sha256:" + strings.Repeat("a", 64), HostPort: 20001, MemoryBytes: 512 << 20, Settings: []byte(`{"max_connections": 200}`), Network: "falak-env-01hzyenv000000000000000001"}
+	return InstanceSpec{ID: instID, Engine: "postgres", Version: "17", Image: "ghcr.io/versobit/forest-postgres:17", VolumeID: volID,
+		Digest: "sha256:" + strings.Repeat("a", 64), HostPort: 20001, MemoryBytes: 512 << 20, Settings: []byte(`{"max_connections": 200}`), Network: "forest-env-01hzyenv000000000000000001"}
 }

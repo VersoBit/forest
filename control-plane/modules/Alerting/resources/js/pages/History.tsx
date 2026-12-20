@@ -1,10 +1,10 @@
-import { Button } from '@/components/falak/button';
-import { EmptyState } from '@/components/falak/empty-state';
-import { Pagination } from '@/components/falak/pagination';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { Select } from '@/components/falak/select';
-import { StatusBadge } from '@/components/falak/status';
-import { Tag } from '@/components/falak/tag';
+import { Button } from '@/components/forest/button';
+import { EmptyState } from '@/components/forest/empty-state';
+import { Pagination } from '@/components/forest/pagination';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { Select } from '@/components/forest/select';
+import { StatusBadge } from '@/components/forest/status';
+import { Tag } from '@/components/forest/tag';
 import ObservabilityLayout from '@/layouts/observability-layout';
 import { type Paginated } from '@/types';
 import { Link, router } from '@inertiajs/react';

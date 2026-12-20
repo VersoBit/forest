@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Insights\Application\Actions;
+namespace Forest\Insights\Application\Actions;
 
 use Illuminate\Support\Facades\DB;
 

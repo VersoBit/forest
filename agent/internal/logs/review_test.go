@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 )
 
 // pollWithin fails the test when one poll takes longer than d (an open or read that blocked).
@@ -74,7 +74,7 @@ func TestTailerSkipsFIFOs(t *testing.T) {
 		t.Skip("mkfifo:", err)
 	}
 	sink := &memSink{}
-	tl := NewTailer(fs, "/var/lib/falak", sink, nil)
+	tl := NewTailer(fs, "/var/lib/forest", sink, nil)
 	tl.SetSources([]Source{{Path: "/srv/logs/*.log", Site: "shop"}})
 	pollWithin(t, tl, 2*time.Second)
 	if len(tl.files) != 0 || len(sink.recs) != 0 {
@@ -118,7 +118,7 @@ func TestContainerOpenRefusesPidReuseAndTheHostRoot(t *testing.T) {
 	writeStat(t, fs, 42, 1)
 	containerRoot(t, fs, 42, t.TempDir(), "c1")
 	engine := &fakeEngine{}
-	engine.set([]docker.ContainerSummary{{ID: "c1", Labels: map[string]string{"falak.site": "shop"}}}, map[string]int{"c1": 42})
+	engine.set([]docker.ContainerSummary{{ID: "c1", Labels: map[string]string{"forest.site": "shop"}}}, map[string]int{"c1": 42})
 	s := newContainerSet(engine, "", fs, slog.Default())
 	open := func() bool {
 		s.listed = time.Time{}
@@ -154,7 +154,7 @@ func TestContainerOpenRefusesPidReuseAndTheHostRoot(t *testing.T) {
 	writeStat(t, fs, 50, 1)
 	symlink(t, fs.P("/"), fs.P("/proc/50/root"))
 	writeCgroup(t, fs, 50, "c1")
-	engine.set([]docker.ContainerSummary{{ID: "c1", Labels: map[string]string{"falak.site": "shop"}}}, map[string]int{"c1": 50})
+	engine.set([]docker.ContainerSummary{{ID: "c1", Labels: map[string]string{"forest.site": "shop"}}}, map[string]int{"c1": 50})
 	if open() {
 		t.Fatal("opened the host's root")
 	}
@@ -164,7 +164,7 @@ func TestContainerOpenRefusesPidReuseAndTheHostRoot(t *testing.T) {
 	containerRoot(t, fs, 51, t.TempDir(), "c1")
 	symlink(t, "mnt:[4026531841]", fs.P("/proc/51/ns/mnt"))
 	symlink(t, "mnt:[4026531841]", fs.P("/proc/1/ns/mnt"))
-	engine.set([]docker.ContainerSummary{{ID: "c1", Labels: map[string]string{"falak.site": "shop"}}}, map[string]int{"c1": 51})
+	engine.set([]docker.ContainerSummary{{ID: "c1", Labels: map[string]string{"forest.site": "shop"}}}, map[string]int{"c1": 51})
 	if open() {
 		t.Fatal("opened a root in the host's mount namespace")
 	}
@@ -181,9 +181,9 @@ func TestContainerFreshnessIsCheckedWhenAFileIsFirstSeen(t *testing.T) {
 	containerRoot(t, fs, 42, dir, "c1")
 	now := time.Now()
 	engine := &fakeEngine{}
-	engine.set([]docker.ContainerSummary{{ID: "c1", Created: now.Unix(), Labels: map[string]string{"falak.site": "shop"}}}, map[string]int{"c1": 42})
+	engine.set([]docker.ContainerSummary{{ID: "c1", Created: now.Unix(), Labels: map[string]string{"forest.site": "shop"}}}, map[string]int{"c1": 42})
 	sink := &memSink{}
-	tl := NewTailer(fs, "/var/lib/falak", sink, nil)
+	tl := NewTailer(fs, "/var/lib/forest", sink, nil)
 	tl.SetContainerEngine(engine, "")
 	tl.containers.now = func() time.Time { return now }
 	tl.SetSources([]Source{{Path: "/app/*.log", Site: "shop", Container: true}})
@@ -229,7 +229,7 @@ func TestReadAvailableStopsAtTheFileSize(t *testing.T) {
 	p := fs.P("/srv/logs/app.log")
 	mkfile(t, p, "")
 	sink := &memSink{}
-	tl := NewTailer(fs, "/var/lib/falak", sink, nil)
+	tl := NewTailer(fs, "/var/lib/forest", sink, nil)
 	tl.SetSources([]Source{{Path: "/srv/logs/*.log", Site: "shop"}})
 	tl.Poll()
 	appendFile(t, p, "one\ntwo\n")

@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Uptime\Infrastructure;
+namespace Forest\Uptime\Infrastructure;
 
-use Falak\Uptime\Application\Probing\HostResolver;
+use Forest\Uptime\Application\Probing\HostResolver;
 
 /**
  * The control plane's resolver: A records through getaddrinfo (follows CNAMEs, /etc/hosts included — the guard judges

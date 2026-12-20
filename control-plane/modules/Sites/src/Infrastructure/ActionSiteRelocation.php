@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Sites\Infrastructure;
+namespace Forest\Sites\Infrastructure;
 
-use Falak\Sites\Application\Actions\SetSiteTargets;
-use Falak\Sites\Application\SiteRules;
-use Falak\Sites\Contracts\SiteRelocation;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Sites\Application\Actions\SetSiteTargets;
+use Forest\Sites\Application\SiteRules;
+use Forest\Sites\Contracts\SiteRelocation;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Validation\ValidationException;
 
 final class ActionSiteRelocation implements SiteRelocation

@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // Size limits of sized volumes (the schemas' bounds).
@@ -52,8 +52,8 @@ func (s *Service) Create(ctx context.Context, p CreatePayload, st commands.Strea
 	return s.create(ctx, p.Volume, p.SizeBytes, p.Labels, p.Adopt, st)
 }
 
-// idLabel ties a Docker volume to the Falak volume that created it.
-const idLabel = "falak.volume.id"
+// idLabel ties a Docker volume to the Forest volume that created it.
+const idLabel = "forest.volume.id"
 
 // create makes a volume if it is missing. An existing Docker volume is only this volume when it carries its id
 // label (a retried create); anyone else's is refused unless adopt, so a name never silently takes over another
@@ -102,7 +102,7 @@ func (s *Service) create(ctx context.Context, r Ref, size int64, labels map[stri
 }
 
 // unitName is the systemd mount unit for a mountpoint: systemd requires a .mount unit to be named after its
-// Where= path (systemd-escape --path), e.g. var-lib-falak-volumes-<id>.mount.
+// Where= path (systemd-escape --path), e.g. var-lib-forest-volumes-<id>.mount.
 func unitName(mountpoint string) string {
 	var b strings.Builder
 	for i, part := range strings.Split(strings.Trim(mountpoint, "/"), "/") {
@@ -130,9 +130,9 @@ func (s *Service) unitPath(id string) string {
 // that use it. Should the mount fail anyway, the mountpoint itself is immutable (createSized), so a container bound
 // to it cannot fill the host's disk instead of the volume.
 func (s *Service) unit(id string) string {
-	return fmt.Sprintf(`# Managed by falak-agent (volume.create): sized volume %s.
+	return fmt.Sprintf(`# Managed by forest-agent (volume.create): sized volume %s.
 [Unit]
-Description=Falak volume %s
+Description=Forest volume %s
 Before=docker.service
 
 [Mount]
@@ -166,7 +166,7 @@ func (s *Service) createSized(ctx context.Context, id string, size int64, st com
 		if _, err := s.run(ctx, st, "fallocate", "-l", strconv.FormatInt(size, 10), s.d.FS.P(tmp)); err != nil {
 			return CreateResult{}, err
 		}
-		if _, err := s.run(ctx, st, "mkfs.ext4", "-F", "-q", "-m", "0", "-L", "falak-"+id[len(id)-10:], s.d.FS.P(tmp)); err != nil {
+		if _, err := s.run(ctx, st, "mkfs.ext4", "-F", "-q", "-m", "0", "-L", "forest-"+id[len(id)-10:], s.d.FS.P(tmp)); err != nil {
 			_, _ = s.d.FS.Remove(tmp)
 			return CreateResult{}, err
 		}
@@ -289,7 +289,7 @@ type DeleteResult struct {
 }
 
 // Delete removes a volume and its data. Running containers that mount it block the delete (after waiting up to
-// wait_s for them to go away) unless force. Bind paths are host data Falak doesn't own: they are only forgotten.
+// wait_s for them to go away) unless force. Bind paths are host data Forest doesn't own: they are only forgotten.
 func (s *Service) Delete(ctx context.Context, p DeletePayload, st commands.Stream) (any, error) {
 	r := p.Volume
 	if err := s.check(r); err != nil {
@@ -342,7 +342,7 @@ func (s *Service) Delete(ctx context.Context, p DeletePayload, st commands.Strea
 		return DeleteResult{Deleted: existed, Existed: existed}, nil
 	case KindSized:
 		return s.deleteSized(ctx, r.ID, p.Force, st)
-	default: // shared_path: Falak's own directory under the site, removed through its parent's handle (no symlink is
+	default: // shared_path: Forest's own directory under the site, removed through its parent's handle (no symlink is
 		// followed, even one swapped in while delete waited)
 		parent, base, err := s.openParent(r)
 		if err != nil {

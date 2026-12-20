@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Uptime\Application\Probing;
+namespace Forest\Uptime\Application\Probing;
 
-use Falak\Uptime\Domain\Probing\CertificateInspector;
+use Forest\Uptime\Domain\Probing\CertificateInspector;
 
 /**
  * The network I/O of a check, always to an address the caller already resolved and checked (never a host name: the

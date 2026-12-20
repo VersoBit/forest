@@ -1,11 +1,11 @@
 <?php
 
-use Falak\Config\Domain\Enums\RunStatus;
-use Falak\Config\Domain\Enums\RunTrigger;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Config\Domain\Models\ConfigSource;
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Identity\Contracts\Role;
+use Forest\Config\Domain\Enums\RunStatus;
+use Forest\Config\Domain\Enums\RunTrigger;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Config\Domain\Models\ConfigSource;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Identity\Contracts\Role;
 use Illuminate\Support\Str;
 
 require_once __DIR__.'/../Support/helpers.php';
@@ -30,7 +30,7 @@ it('shows the source over the API; 404 when none, 401 without a token', function
         ->assertJsonPath('data.id', $world->source->id)
         ->assertJsonPath('data.connection_id', $world->source->source_connection_id)
         ->assertJsonPath('data.repository', 'acme/shop')
-        ->assertJsonPath('data.path', 'falak.yaml')
+        ->assertJsonPath('data.path', 'forest.yaml')
         ->assertJsonPath('data.enabled', true)
         ->assertJsonPath('data.experimental', true)
         ->assertJsonPath('data.separate_approver', false)
@@ -48,14 +48,14 @@ it('connects a project over the API like the dashboard does', function () {
     $world->source->delete();
 
     $this->withToken(config_source_token($world))->putJson("/api/v1/projects/{$project}/config/source", [
-        'connection_id' => $connection, 'repository' => 'acme/shop', 'path' => 'deploy/falak.yml', 'enabled' => true, 'allowed_credentials' => ['cf-acme'],
+        'connection_id' => $connection, 'repository' => 'acme/shop', 'path' => 'deploy/forest.yml', 'enabled' => true, 'allowed_credentials' => ['cf-acme'],
     ])->assertOk()
         ->assertJsonPath('data.repository', 'acme/shop')
-        ->assertJsonPath('data.path', 'deploy/falak.yml')
+        ->assertJsonPath('data.path', 'deploy/forest.yml')
         ->assertJsonPath('data.enabled', true)
         ->assertJsonPath('data.allowed_credentials', ['cf-acme']);
 
-    expect(ConfigSource::enabledFor($project)?->path)->toBe('deploy/falak.yml');
+    expect(ConfigSource::enabledFor($project)?->path)->toBe('deploy/forest.yml');
 });
 
 it('validates the source like the dashboard does', function () {

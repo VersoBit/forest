@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/sandbox.snapshot.schema.json",
-  "title": "sandbox.snapshot — `runsc checkpoint [--leave-running]` of a sandbox (memory, processes and written files) into /var/lib/falak/sandboxes/snapshots/<snapshot_id> (root-only; it outlives the sandbox and keeps its base image from the image GC); idempotent by snapshot_id. With leave_running false the sandbox is stopped and removed after the checkpoint (as sandbox.kill). Errors: `sandbox <id> not found`. Feature sandbox.v2",
-  "x-falak-redeliverable": true,
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/sandbox.snapshot.schema.json",
+  "title": "sandbox.snapshot — `runsc checkpoint [--leave-running]` of a sandbox (memory, processes and written files) into /var/lib/forest/sandboxes/snapshots/<snapshot_id> (root-only; it outlives the sandbox and keeps its base image from the image GC); idempotent by snapshot_id. With leave_running false the sandbox is stopped and removed after the checkpoint (as sandbox.kill). Errors: `sandbox <id> not found`. Feature sandbox.v2",
+  "x-forest-redeliverable": true,
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -13,12 +13,12 @@
     "id": {
       "type": "string",
       "pattern": "^[0-9a-z]{26}$",
-      "description": "the sandbox's id (lower-case ULID); runsc container falak-sbx-<id>"
+      "description": "the sandbox's id (lower-case ULID); runsc container forest-sbx-<id>"
     },
     "snapshot_id": {
       "type": "string",
       "pattern": "^[0-9a-z]{26}$",
-      "description": "the snapshot's id (lower-case ULID); stored under /var/lib/falak/sandboxes/snapshots/<snapshot_id>"
+      "description": "the snapshot's id (lower-case ULID); stored under /var/lib/forest/sandboxes/snapshots/<snapshot_id>"
     },
     "leave_running": {
       "type": "boolean",

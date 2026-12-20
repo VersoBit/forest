@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Templates\Application\Import;
+namespace Forest\Templates\Application\Import;
 
 use RuntimeException;
 

@@ -1,24 +1,24 @@
 <?php
 
-use Falak\Edge\Application\Jobs\ApplyEdgeConfig;
-use Falak\Edge\Application\Listeners\ReactToSiteChanges;
-use Falak\Edge\Contracts\EdgeRoutes;
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Edge\Domain\Enums\LbPolicy;
-use Falak\Edge\Domain\Enums\WwwRedirect;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Edge\Domain\Models\Header;
-use Falak\Edge\Domain\Models\LoadBalancer;
-use Falak\Edge\Domain\Models\Redirect;
-use Falak\Edge\Domain\Models\SecurityRule;
-use Falak\Edge\Infrastructure\RouteCompiler;
-use Falak\Fleet\Events\CommandFinished;
-use Falak\Processes\Contracts\OctaneRouting;
-use Falak\Processes\Events\OctaneRoutingChanged;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Sites\Contracts\Data\LaravelSettings;
-use Falak\Sites\Contracts\OctaneServer;
-use Falak\Sites\Contracts\SiteRuntime;
+use Forest\Edge\Application\Jobs\ApplyEdgeConfig;
+use Forest\Edge\Application\Listeners\ReactToSiteChanges;
+use Forest\Edge\Contracts\EdgeRoutes;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Domain\Enums\LbPolicy;
+use Forest\Edge\Domain\Enums\WwwRedirect;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Edge\Domain\Models\Header;
+use Forest\Edge\Domain\Models\LoadBalancer;
+use Forest\Edge\Domain\Models\Redirect;
+use Forest\Edge\Domain\Models\SecurityRule;
+use Forest\Edge\Infrastructure\RouteCompiler;
+use Forest\Fleet\Events\CommandFinished;
+use Forest\Processes\Contracts\OctaneRouting;
+use Forest\Processes\Events\OctaneRoutingChanged;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Sites\Contracts\Data\LaravelSettings;
+use Forest\Sites\Contracts\OctaneServer;
+use Forest\Sites\Contracts\SiteRuntime;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -48,7 +48,7 @@ beforeEach(function () {
 
 function edge_octane_site(object $test, array $overrides = [])
 {
-    $site = edge_site($test->sites, $test->org, [$test->web->id], ['slug' => 'shop', 'laravel' => $test->laravel, 'testDomain' => 'shop.falak.test', ...$overrides]);
+    $site = edge_site($test->sites, $test->org, [$test->web->id], ['slug' => 'shop', 'laravel' => $test->laravel, 'testDomain' => 'shop.forest.test', ...$overrides]);
     Domain::query()->create(['organization_id' => $test->org, 'site_id' => $site->id, 'name' => ($overrides['slug'] ?? 'shop').'.com', 'is_primary' => true, 'www_redirect' => WwwRedirect::ToApex, 'tls_mode' => TlsMode::Auto]);
 
     return $site;
@@ -59,17 +59,17 @@ it('serves an Octane site directly until Processes verified Octane listening, th
     $id = strtolower($site->id);
 
     // Never deployed / starting: FrankenPHP keeps serving (the placeholder release) directly.
-    expect(edge_entry(edge_compile($this->web->id), $id))->toMatchArray(['kind' => 'frankenphp', 'root' => '/srv/falak/sites/shop/current/public']);
+    expect(edge_entry(edge_compile($this->web->id), $id))->toMatchArray(['kind' => 'frankenphp', 'root' => '/srv/forest/sites/shop/current/public']);
 
     $this->octane->listening[strtolower("{$site->id}:{$this->web->id}")] = 8123;
     $entry = edge_entry(edge_compile($this->web->id), $id);
 
     expect($entry)->toMatchArray([
         'kind' => 'reverse_proxy',
-        'root' => '/srv/falak/sites/shop/current/public',
+        'root' => '/srv/forest/sites/shop/current/public',
         'upstreams' => [['dial' => '127.0.0.1:8123']],
         'try_duration_s' => 30,
-        'domains' => ['shop.com', 'shop.falak.test'],
+        'domains' => ['shop.com', 'shop.forest.test'],
         'redirect_domains' => ['www.shop.com'],
     ])->and($entry)->not->toHaveKeys(['php_fpm_socket', 'health_uri'])
         ->and(RouteCompiler::octaneSites(edge_compile($this->web->id)))->toBe([$id]);
@@ -81,7 +81,7 @@ it('never proxies to a port Octane is not verified on (port moved) and ignores O
 
     expect(edge_entry(edge_compile($this->web->id), strtolower($site->id))['kind'])->toBe('frankenphp');
 
-    $off = edge_octane_site($this, ['slug' => 'off', 'laravel' => new LaravelSettings(octane: false, octaneServer: OctaneServer::FrankenPhp, octanePort: 8124), 'testDomain' => 'off.falak.test']);
+    $off = edge_octane_site($this, ['slug' => 'off', 'laravel' => new LaravelSettings(octane: false, octaneServer: OctaneServer::FrankenPhp, octanePort: 8124), 'testDomain' => 'off.forest.test']);
     $this->octane->listening[strtolower("{$off->id}:{$this->web->id}")] = 8124;
 
     expect(edge_entry(edge_compile($this->web->id), strtolower($off->id))['kind'])->toBe('frankenphp');

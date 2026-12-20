@@ -1,56 +1,56 @@
 <?php
 
-namespace Falak\Databases\Infrastructure\Config;
+namespace Forest\Databases\Infrastructure\Config;
 
-use Falak\Config\Contracts\ApplyContext;
-use Falak\Config\Contracts\ApplyPhase;
-use Falak\Config\Contracts\Change;
-use Falak\Config\Contracts\ChangeOp;
-use Falak\Config\Contracts\ChangeSet;
-use Falak\Config\Contracts\ConfigIssue;
-use Falak\Config\Contracts\ConfigScope;
-use Falak\Config\Contracts\Diff;
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Config\Contracts\Pointer;
-use Falak\Config\Contracts\Reconcilable;
-use Falak\Config\Contracts\Units;
-use Falak\Config\Contracts\ValidatesConfig;
-use Falak\Databases\Application\Actions\ConfigurePitr;
-use Falak\Databases\Application\Actions\CreateDatabase;
-use Falak\Databases\Application\Actions\CreateInstance;
-use Falak\Databases\Application\Actions\DeleteBackupSchedule;
-use Falak\Databases\Application\Actions\DeleteDatabase;
-use Falak\Databases\Application\Actions\InstanceLifecycle;
-use Falak\Databases\Application\Actions\SaveBackupSchedule;
-use Falak\Databases\Application\Actions\UpdateInstance;
-use Falak\Databases\Application\Actions\UpgradeInstance;
-use Falak\Databases\Application\DrillQuery;
-use Falak\Databases\Application\Identifiers;
-use Falak\Databases\Contracts\BackupStorage;
-use Falak\Databases\Domain\Enums\Engine;
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Databases\Domain\Enums\ResourceStatus;
-use Falak\Databases\Domain\Models\BackupSchedule;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Domain\Models\StorageProvider;
-use Falak\Kernel\Security\BackupKeys;
-use Falak\Projects\Contracts\PreviewEnvironments;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Volumes\Contracts\ServiceVolumes;
-use Falak\Volumes\Contracts\VolumeKind;
+use Forest\Config\Contracts\ApplyContext;
+use Forest\Config\Contracts\ApplyPhase;
+use Forest\Config\Contracts\Change;
+use Forest\Config\Contracts\ChangeOp;
+use Forest\Config\Contracts\ChangeSet;
+use Forest\Config\Contracts\ConfigIssue;
+use Forest\Config\Contracts\ConfigScope;
+use Forest\Config\Contracts\Diff;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Config\Contracts\Pointer;
+use Forest\Config\Contracts\Reconcilable;
+use Forest\Config\Contracts\Units;
+use Forest\Config\Contracts\ValidatesConfig;
+use Forest\Databases\Application\Actions\ConfigurePitr;
+use Forest\Databases\Application\Actions\CreateDatabase;
+use Forest\Databases\Application\Actions\CreateInstance;
+use Forest\Databases\Application\Actions\DeleteBackupSchedule;
+use Forest\Databases\Application\Actions\DeleteDatabase;
+use Forest\Databases\Application\Actions\InstanceLifecycle;
+use Forest\Databases\Application\Actions\SaveBackupSchedule;
+use Forest\Databases\Application\Actions\UpdateInstance;
+use Forest\Databases\Application\Actions\UpgradeInstance;
+use Forest\Databases\Application\DrillQuery;
+use Forest\Databases\Application\Identifiers;
+use Forest\Databases\Contracts\BackupStorage;
+use Forest\Databases\Domain\Enums\Engine;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Databases\Domain\Enums\ResourceStatus;
+use Forest\Databases\Domain\Models\BackupSchedule;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Models\StorageProvider;
+use Forest\Kernel\Security\BackupKeys;
+use Forest\Projects\Contracts\PreviewEnvironments;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Volumes\Contracts\ServiceVolumes;
+use Forest\Volumes\Contracts\VolumeKind;
 use Illuminate\Validation\ValidationException;
 
 /**
- * falak.yaml's `database` and `redis` units (phase A, before any build): the database container (engine, version,
+ * forest.yaml's `database` and `redis` units (phase A, before any build): the database container (engine, version,
  * server, limits, data volume size, settings, access), the databases in it, its backup schedule (the one named
- * `falak.yaml`) and point-in-time recovery.
+ * `forest.yaml`) and point-in-time recovery.
  *
  * A unit is the environment's canvas service of that name (kind database); the file manages the container that
  * service's database lives in. A unit the file adds is created through CreateInstance (as the canvas does) and placed
- * on the canvas under the unit's key, so `${{ <unit>.DATABASE_URL }}` resolves to it. Passwords are Falak's: generated
+ * on the canvas under the unit's key, so `${{ <unit>.DATABASE_URL }}` resolves to it. Passwords are Forest's: generated
  * at creation, never read, planned or exported here.
  *
  * Safety: the file never deletes a container, a database, a user or a data volume on its own. A unit removed from the
@@ -63,7 +63,7 @@ final class DatabasesReconciler implements Reconcilable, ValidatesConfig
     public const SECTION = 'units.*(database|redis)';
 
     /** The backup schedule a unit's `backups` is ([decision] of the phase 0 contract). */
-    public const SCHEDULE = 'falak.yaml';
+    public const SCHEDULE = 'forest.yaml';
 
     public const RESTART_NOTE = 'Restarts the database container to apply it (a few seconds without connections).';
 
@@ -140,7 +140,7 @@ final class DatabasesReconciler implements Reconcilable, ValidatesConfig
 
     /**
      * A container in the file's shape. Defaults are left out where the file would leave them out (`public: false`,
-     * `backups.enabled: true`, Falak-held keys, `databases` of a schedule covering all); diffs fill them back in.
+     * `backups.enabled: true`, Forest-held keys, `databases` of a schedule covering all); diffs fill them back in.
      *
      * @return array<string, mixed>
      */
@@ -782,7 +782,7 @@ final class DatabasesReconciler implements Reconcilable, ValidatesConfig
                 if (! in_array($version, $engine->versions(), true)) {
                     $issues[] = ConfigIssue::error('value.unsupported', "{$base}/version", "{$engine->label()} {$version} is not available; use one of ".implode(', ', $engine->versions()).'.');
                 } elseif ($engine->pinnedDigest($version) === null) {
-                    $issues[] = ConfigIssue::error('value.unsupported', "{$base}/version", "This Falak release ships no image of {$engine->label()} {$version}.");
+                    $issues[] = ConfigIssue::error('value.unsupported', "{$base}/version", "This Forest release ships no image of {$engine->label()} {$version}.");
                 } elseif ($instance !== null && $instance->engine === $engine && version_compare($version, (string) $instance->version, '<')) {
                     $issues[] = ConfigIssue::error('value.unsupported', "{$base}/version", "{$unit} runs {$engine->label()} {$instance->version}: databases are never downgraded (restore a backup into a new unit instead).");
                 } elseif ($instance !== null && $instance->engine === $engine && $version !== (string) $instance->version) {
@@ -1167,7 +1167,7 @@ final class DatabasesReconciler implements Reconcilable, ValidatesConfig
 
     private function fileName(): string
     {
-        return 'falak.yaml';
+        return 'forest.yaml';
     }
 
     private static function server(string $pointer, string $name): ConfigIssue

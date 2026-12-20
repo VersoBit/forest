@@ -1,9 +1,9 @@
-import { Button } from '@/components/falak/button';
-import { Dialog } from '@/components/falak/dialog';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { Select } from '@/components/falak/select';
-import { toast } from '@/components/falak/toast';
+import { Button } from '@/components/forest/button';
+import { Dialog } from '@/components/forest/dialog';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { Select } from '@/components/forest/select';
+import { toast } from '@/components/forest/toast';
 import { errorMessage, HttpError } from '@/lib/http';
 import { Ban } from 'lucide-react';
 import { useState, type FormEventHandler } from 'react';

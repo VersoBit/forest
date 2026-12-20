@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Templates\Application\Actions;
+namespace Forest\Templates\Application\Actions;
 
-use Falak\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\Data\SiteData;
 
 final readonly class DeployedTemplate
 {

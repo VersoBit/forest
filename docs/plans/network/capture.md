@@ -13,7 +13,7 @@ second, entered as `/proc/self/fd/3` by `nsenter`).
 
 | Field | Values | Default |
 |---|---|---|
-| target | a server (its host network), a site (its container; native sites: the host), a database instance (`falak-db-<id>`) | |
+| target | a server (its host network), a site (its container; native sites: the host), a database instance (`forest-db-<id>`) | |
 | `interface` | servers and native sites: `default` (the default route's interface), `wireguard` (the first WireGuard interface), `docker` (`docker0`). Containers always capture on `any` (every interface of the container's namespace, loopback included) | `default` |
 | `duration_s` | 1–60 | 30 |
 | `max_bytes` | 1 MiB–100 MiB (pcap file size) | 20 MiB |
@@ -44,7 +44,7 @@ own warning.
 {
   "capture_id": "01JA…",
   "interface": "default",
-  "container": { "labels": { "falak.site": "shop" } },
+  "container": { "labels": { "forest.site": "shop" } },
   "filter": { "host": "10.0.0.5", "port": 443, "protocol": "tcp", "direction": "both" },
   "snaplen": 96,
   "duration_s": 30,
@@ -81,7 +81,7 @@ nsenter --net=/proc/self/fd/3 -- tcpdump …          (containers; fd 3 the pinn
 
 ### Files on the server
 
-- `/var/lib/falak/captures/` (root, 0700) holds one `cap-<random>` directory per capture (`os.MkdirTemp`, 0700, owned
+- `/var/lib/forest/captures/` (root, 0700) holds one `cap-<random>` directory per capture (`os.MkdirTemp`, 0700, owned
   by root), with `capture.pcap` created `O_CREAT|O_EXCL|O_NOFOLLOW`, 0600. Nothing in the path comes from the payload
   (the capture id is only used in URLs), so there is no path traversal, and no other user can plant a symlink in a
   root-owned 0700 directory.
@@ -106,8 +106,8 @@ After the capture, the agent uploads the file in chunks of 4 MiB over its mTLS i
 route, see below), with headers:
 
 - `Content-Type: application/octet-stream`, `Content-Length` (required),
-- `X-Falak-Chunk-Sha256`: the chunk's SHA-256 (Fleet refuses a mismatch, 422),
-- `X-Falak-Upload-Size` / `X-Falak-Upload-Sha256`: the whole file's size and SHA-256 (known before the upload starts).
+- `X-Forest-Chunk-Sha256`: the chunk's SHA-256 (Fleet refuses a mismatch, 422),
+- `X-Forest-Upload-Size` / `X-Forest-Upload-Sha256`: the whole file's size and SHA-256 (known before the upload starts).
 
 The control plane accepts a chunk only when:
 
@@ -120,7 +120,7 @@ The control plane accepts a chunk only when:
   as the last one) answers 200 again, so a lost reply is harmless.
 
 The last chunk (`received == size`) is verified: the stored file is decrypted and hashed, and must match
-`X-Falak-Upload-Sha256`; otherwise the chunks are deleted and the capture fails ("checksum mismatch"). Then the
+`X-Forest-Upload-Sha256`; otherwise the chunks are deleted and the capture fails ("checksum mismatch"). Then the
 capture is `ready`. The command's result (`bytes`, `packets`, `sha256`, `ended`, `interface`, `namespace`,
 `expression`) is recorded when the command finishes; a command that finished without a verified upload marks the
 capture failed.
@@ -131,13 +131,13 @@ Retries: the agent retries a chunk 3 times (1 s, 2 s, 4 s) on network errors, 5x
 
 ### Fleet: generic agent uploads
 
-`Falak\Fleet\Contracts\AgentUploads` (`register(type, handler)`) and `AgentUploadHandler`
+`Forest\Fleet\Contracts\AgentUploads` (`register(type, handler)`) and `AgentUploadHandler`
 (`receive(AgentCaller, id, offset, chunk, headers): array`), like `AgentRequests`. Route
 `POST /agent/v1/uploads/{type}/{id}` (`AuthenticateAgent`, `throttle:fleet-agent-uploads`, 300 a minute per agent):
 
 - 404 for an unregistered type, 411 without `Content-Length`, 413 above `fleet.upload_chunk_bytes` (8 MiB), the body
   read with that limit;
-- 422 when `X-Falak-Chunk-Sha256` is missing or doesn't match the body;
+- 422 when `X-Forest-Chunk-Sha256` is missing or doesn't match the body;
 - the handler's `AgentRequestRefused` becomes 409 with its reason.
 
 ### Table `terminal_net_captures`
@@ -168,7 +168,7 @@ Laravel's APP_KEY encryption isn't used (the architecture test forbids it).
   15 minutes), at most 10 started in the last hour; both counted and inserted under one cache lock per
   organization. Over the limit: 429 "Wait for the organization's other captures to finish." / "At most 10 captures an
   hour per organization."
-- **Feature:** only agents listing `net.capture` get the command; others: 422 "The Falak agent on this server is too
+- **Feature:** only agents listing `net.capture` get the command; others: 422 "The Forest agent on this server is too
   old for packet capture; update it first."
 - **Functions** are refused (no network of their own), as for tools.
 - **Audit:** `network.capture_started` (target, server, container, interface, filter, duration, size cap, snap
@@ -191,7 +191,7 @@ and marks them `expired` (the row stays for the history), and deletes rows after
 | `GET net-captures?target_type=&target_id=` · API same | the organization's last 10 captures of the target |
 | `GET net-captures/{capture}` · API same | `{data: Capture}` |
 | `POST net-captures/{capture}/cancel` · API same | `{data: Capture}` |
-| `GET net-captures/{capture}/download` · API same | the pcap (`application/vnd.tcpdump.pcap`, `falak-<target>-<date>.pcap`), streamed and decrypted chunk by chunk; 410 once expired |
+| `GET net-captures/{capture}/download` · API same | the pcap (`application/vnd.tcpdump.pcap`, `forest-<target>-<date>.pcap`), streamed and decrypted chunk by chunk; 410 once expired |
 
 `Capture` is `{id, target_type, target_id, target_name, server_id, server_name, container, interface, filter,
 snaplen, duration_s, max_bytes, status, bytes_captured, packets_captured, size_bytes, sha256, error, user_name?,
@@ -212,13 +212,13 @@ created_at, started_at, finished_at, expires_at, download_url}`.
 ## CLI
 
 ```
-falak net capture (--server NAME|ID | --site SITE [--on SERVER] [--service NAME] | --db INSTANCE)
+forest net capture (--server NAME|ID | --site SITE [--on SERVER] [--service NAME] | --db INSTANCE)
     [--interface default|wireguard|docker] [--duration 30] [--max-size 20] (MiB) [--full]
     [--host IP|CIDR] [--port N] [--protocol tcp|udp|icmp] [--direction in|out|both] [-o FILE] --yes
 ```
 
 It starts the capture, prints progress, waits for `ready` and downloads to `-o` (default
-`falak-capture-<id>.pcap`, created exclusively: an existing file is never overwritten). Ctrl-C cancels the capture.
+`forest-capture-<id>.pcap`, created exclusively: an existing file is never overwritten). Ctrl-C cancels the capture.
 
 ## Security review
 
@@ -227,7 +227,7 @@ It starts the capture, prints progress, waits for `ready` and downloads to `-o` 
 | argv injection | fixed template; interface resolved by the agent (or a fixed kind); filter values are `netip` addresses/prefixes, integers and enums, joined with fixed keywords into one argv element after `--`; validated by the JSON schema, `NetCaptureSpec` (PHP) and `CaptureSpec` (Go) |
 | shell | none: `exec` with argv |
 | path traversal | file and directory names never come from the payload (`MkdirTemp` + a fixed name); the capture id only appears in URLs, validated as a ULID |
-| symlink attacks | parent `/var/lib/falak/captures` created 0700 and checked to be a root-owned directory (not a symlink, `Lstat`); file opened `O_EXCL\|O_NOFOLLOW`; tcpdump writes no file |
+| symlink attacks | parent `/var/lib/forest/captures` created 0700 and checked to be a root-owned directory (not a symlink, `Lstat`); file opened `O_EXCL\|O_NOFOLLOW`; tcpdump writes no file |
 | namespace pinning | stream E's: the namespace fd is opened before the pid is checked (cgroup + second inspect), entered via `/proc/self/fd/3` |
 | disk exhaustion | `max_bytes` ≤ 100 MiB enforced by the agent record by record, free-space check before starting, 2 captures per agent, removal on every exit path and of crash leftovers |
 | upload authentication | mTLS agent identity; the capture must belong to the agent's server; bound to the capture id; per-chunk and whole-file SHA-256; only while `capturing`/`uploading`; strict offsets; declared size ≤ `max_bytes`; chunk ≤ 8 MiB |

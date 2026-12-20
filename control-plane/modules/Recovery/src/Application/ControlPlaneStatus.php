@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Recovery\Application;
+namespace Forest\Recovery\Application;
 
 use Illuminate\Support\Carbon;
 
 /**
- * The control plane's disaster recovery as falak-ctl last wrote it (state/dr.json, read-only in the container): whether
+ * The control plane's disaster recovery as forest-ctl last wrote it (state/dr.json, read-only in the container): whether
  * backups go to a bucket on a schedule, encrypted; the last backup, failure and drill. The file holds no secrets.
- * Missing or unreadable: falak-ctl never ran on this host (a development checkout), or it predates DR.
+ * Missing or unreadable: forest-ctl never ran on this host (a development checkout), or it predates DR.
  */
 final class ControlPlaneStatus
 {
@@ -23,14 +23,14 @@ final class ControlPlaneStatus
         return $this->data() !== null;
     }
 
-    /** DR is configured: a bucket, the passphrase and the backup timer (falak-ctl dr setup). */
+    /** DR is configured: a bucket, the passphrase and the backup timer (forest-ctl dr setup). */
     public function configured(): bool
     {
         return ($this->data()['configured'] ?? false) === true;
     }
 
     /**
-     * Configured or not as far as the panel can tell. Without the file (falak-ctl never wrote it), a production
+     * Configured or not as far as the panel can tell. Without the file (forest-ctl never wrote it), a production
      * install counts as not configured; elsewhere (development) nothing is asked.
      */
     public function needsSetup(): bool
@@ -108,7 +108,7 @@ final class ControlPlaneStatus
             'configured' => $this->configured(),
             'needs_setup' => $this->needsSetup(),
             'updated_at' => self::time($data['updated_at'] ?? null)?->toIso8601String(),
-            'falak_version' => is_string($data['falak_version'] ?? null) ? $data['falak_version'] : null,
+            'forest_version' => is_string($data['forest_version'] ?? null) ? $data['forest_version'] : null,
             'encrypted' => ($data['encrypted'] ?? false) === true,
             'target' => is_string($data['target'] ?? null) ? $data['target'] : null,
             'endpoint' => is_string($data['endpoint'] ?? null) ? $data['endpoint'] : null,

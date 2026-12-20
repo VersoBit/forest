@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Config\Contracts;
+namespace Forest\Config\Contracts;
 
 /**
- * Whether a project follows a falak.yaml. Deployments asks it so push-to-deploy leaves those sites to Config.
+ * Whether a project follows a forest.yaml. Deployments asks it so push-to-deploy leaves those sites to Config.
  */
 interface ConfigSources
 {

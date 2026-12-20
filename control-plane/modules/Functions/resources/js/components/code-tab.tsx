@@ -1,4 +1,4 @@
-import { Button, Callout, Input, ManagedBadge, RelativeTime, Skeleton, Tag, managedCovers, toast } from '@/components/falak';
+import { Button, Callout, Input, ManagedBadge, RelativeTime, Skeleton, Tag, managedCovers, toast } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { type ServiceTabProps } from '@/lib/registry';

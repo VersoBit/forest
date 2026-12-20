@@ -30,23 +30,23 @@ tables (30 days), alerts → Alerting events. No new service runs.
 
 | Workload | How the agent finds it | Limits it reads |
 |---|---|---|
-| Site container (`falak.site` label, every compose service) | Engine API list, then the container's cgroup directory | `cpu.max`, `memory.max`, `pids.max` of that cgroup |
-| Database container (`falak.db.instance` label) | Same | Same |
-| Native site with limits (`falak-site_<slug>.slice`) | `/sys/fs/cgroup/falak.slice/falak-site_<slug>.slice`: its own PHP-FPM master, web process, Octane, Horizon | The slice's `cpu.max`, `memory.max`, `pids.max` |
+| Site container (`forest.site` label, every compose service) | Engine API list, then the container's cgroup directory | `cpu.max`, `memory.max`, `pids.max` of that cgroup |
+| Database container (`forest.db.instance` label) | Same | Same |
+| Native site with limits (`forest-site_<slug>.slice`) | `/sys/fs/cgroup/forest.slice/forest-site_<slug>.slice`: its own PHP-FPM master, web process, Octane, Horizon | The slice's `cpu.max`, `memory.max`, `pids.max` |
 | Native isolated site without limits | Every process owned by the site's unix user (`/proc/<pid>/status` Uid): its pool in the shared PHP-FPM master, its programs, schedules, consoles | None (the chart shows the server's capacity instead) |
-| Native site sharing a unix user, without limits | The shared user's processes attributed to the site: its PHP-FPM pool workers by title (`php-fpm: pool falak-<slug>` in `/proc/<pid>/cmdline`), else its processes by working directory (`/proc/<pid>/cwd` under `<sites root>/<slug>/`): Horizon, workers, daemons, schedules, consoles | None |
-| Worker / daemon slice (`falak-worker_<id>.slice`, `falak-daemon_<id>.slice`) | Their slice directories | The slice's |
+| Native site sharing a unix user, without limits | The shared user's processes attributed to the site: its PHP-FPM pool workers by title (`php-fpm: pool forest-<slug>` in `/proc/<pid>/cmdline`), else its processes by working directory (`/proc/<pid>/cwd` under `<sites root>/<slug>/`): Horizon, workers, daemons, schedules, consoles | None |
+| Worker / daemon slice (`forest-worker_<id>.slice`, `forest-daemon_<id>.slice`) | Their slice directories | The slice's |
 
 Native sites are **not** moved into a slice to be measured: that would restart the PHP-FPM master of every unlimited
 site. The per-user sum covers the same processes. When a site has a slice, the slice wins (exact, and it carries the
 limits), unless the slice has no process yet (`pids.current` 0: the site still runs outside it), then its user does.
 
-Only an isolated site has a unix user of its own: every non-isolated site runs as the shared `falak` user, which is
+Only an isolated site has a unix user of its own: every non-isolated site runs as the shared `forest` user, which is
 also the servers' login user (admin SSH sessions, tmux, the deploy hooks of Docker sites run as it). The control plane
 sends `unix_user` for every native site (not for Docker, compose and function sites) and `isolated: true` for an
-isolated one. Only an isolated site whose user no other site claims is measured whole (`falak.workload.kind` `user`);
+isolated one. Only an isolated site whose user no other site claims is measured whole (`forest.workload.kind` `user`);
 every other user, including the user of a non-isolated site that is the only site on its server, is attributed
-process by process (`processes`, `falak.workload.name` = the slug). Only that user's processes are read further:
+process by process (`processes`, `forest.workload.name` = the slug). Only that user's processes are read further:
 argv[0] of `cmdline` names the PHP-FPM pool (`runtime.FPMPoolName` of the slug, as in the pool file; the shared master
 runs as root and is never counted), else `cwd` is matched against the agent's sites root by whole path segment (`shop`
 does not take `shop2`'s processes; a removed release's `(deleted)` suffix is ignored), both as configured and as its
@@ -100,34 +100,34 @@ user → uid map (and the counters).
 
 ### Metric names (agent → OTLP → VictoriaMetrics)
 
-One resource per workload, `service.name` = the site slug (enriched to `falak.site.id` by the relay as today), or
-`falak-db` with `falak.db.instance.id` for databases, or `falak-agent` with `falak.slice` for worker / daemon slices.
-Data point attributes: `falak.workload.kind` (`container` | `slice` | `user` | `processes`), `falak.workload.name`
-(container name, slice key, unix user or, for `processes`, the site slug), `falak.compose.service` (compose),
+One resource per workload, `service.name` = the site slug (enriched to `forest.site.id` by the relay as today), or
+`forest-db` with `forest.db.instance.id` for databases, or `forest-agent` with `forest.slice` for worker / daemon slices.
+Data point attributes: `forest.workload.kind` (`container` | `slice` | `user` | `processes`), `forest.workload.name`
+(container name, slice key, unix user or, for `processes`, the site slug), `forest.compose.service` (compose),
 `container.id` (containers). Workload resources
-(scope `falak-agent/workloads`) get no `falak.deployment.id` / `falak.release.id`: they describe the site's processes,
+(scope `forest-agent/workloads`) get no `forest.deployment.id` / `forest.release.id`: they describe the site's processes,
 not a release, and a deployment must not split every workload series (which would double `sum(rate())` while the old
 and new series are both in the window).
 
 | Metric (OTLP) | Type | Unit | Prometheus name |
 |---|---|---|---|
-| `falak.workload.cpu.time` | counter | s | `falak_workload_cpu_time_seconds_total` |
-| `falak.workload.cpu.limit` | gauge | {cpu} | `falak_workload_cpu_limit` |
-| `falak.workload.cpu.throttled.time` | counter | s | `falak_workload_cpu_throttled_time_seconds_total` |
-| `falak.workload.cpu.throttled.periods` | counter | {period} | `falak_workload_cpu_throttled_periods_total` |
-| `falak.workload.cpu.periods` | counter | {period} | `falak_workload_cpu_periods_total` |
-| `falak.workload.memory.usage` | gauge | By | `falak_workload_memory_usage_bytes` (attribute `falak.memory.type` = `used` \| `cache`) |
-| `falak.workload.memory.limit` | gauge | By | `falak_workload_memory_limit_bytes` |
-| `falak.workload.memory.oom_kills` | counter | {kill} | `falak_workload_memory_oom_kills_total` |
-| `falak.workload.disk.io` | counter | By | `falak_workload_disk_io_bytes_total` (`disk.io.direction` = `read` \| `write`) |
-| `falak.workload.network.io` | counter | By | `falak_workload_network_io_bytes_total` (`network.io.direction`) |
-| `falak.workload.pids` | gauge | {process} | `falak_workload_pids` |
-| `falak.workload.pids.limit` | gauge | {process} | `falak_workload_pids_limit` |
+| `forest.workload.cpu.time` | counter | s | `forest_workload_cpu_time_seconds_total` |
+| `forest.workload.cpu.limit` | gauge | {cpu} | `forest_workload_cpu_limit` |
+| `forest.workload.cpu.throttled.time` | counter | s | `forest_workload_cpu_throttled_time_seconds_total` |
+| `forest.workload.cpu.throttled.periods` | counter | {period} | `forest_workload_cpu_throttled_periods_total` |
+| `forest.workload.cpu.periods` | counter | {period} | `forest_workload_cpu_periods_total` |
+| `forest.workload.memory.usage` | gauge | By | `forest_workload_memory_usage_bytes` (attribute `forest.memory.type` = `used` \| `cache`) |
+| `forest.workload.memory.limit` | gauge | By | `forest_workload_memory_limit_bytes` |
+| `forest.workload.memory.oom_kills` | counter | {kill} | `forest_workload_memory_oom_kills_total` |
+| `forest.workload.disk.io` | counter | By | `forest_workload_disk_io_bytes_total` (`disk.io.direction` = `read` \| `write`) |
+| `forest.workload.network.io` | counter | By | `forest_workload_network_io_bytes_total` (`network.io.direction`) |
+| `forest.workload.pids` | gauge | {process} | `forest_workload_pids` |
+| `forest.workload.pids.limit` | gauge | {process} | `forest_workload_pids_limit` |
 
 A limit series exists only while a limit is set. CPU time replaces the old utilisation gauge: `rate(cpu_time[w])` is
 cores used (the panel's rate windows are `max(5m, step)`, so a 7d chart's 30 minute points miss nothing; OOM kills are
 counted per step over windows that do not overlap, adding up to the range's total), comparable to the limit (cores) and to the host (`system.cpu.logical.count`, new on the host resource).
-The old `falak.container.*` metrics are removed (nothing in the panel reads them; the dashboard is rewritten).
+The old `forest.container.*` metrics are removed (nothing in the panel reads them; the dashboard is rewritten).
 
 Network for native sites is not attributable without eBPF or socket tracking (phase 4), so native workloads have no
 network series; the panel shows the server's.
@@ -143,10 +143,10 @@ compose site needs neither: its containers are labelled.
 
 The edge access logs give every site its traffic. In Loki the line is plain text (`GET /cart 503 4.0ms`); the
 fields travel as structured metadata (`http_response_status_code`, `http_server_duration_ms`, `user_agent_original`).
-The selector is `LogQueryBuilder::access`'s (by slug, so load balancers count too), minus Falak's health checks:
+The selector is `LogQueryBuilder::access`'s (by slug, so load balancers count too), minus Forest's health checks:
 
 ```
-sel        = <access selector> | user_agent_original !~ "Falak-HealthCheck/.*"
+sel        = <access selector> | user_agent_original !~ "Forest-HealthCheck/.*"
 requests:  sum(count_over_time(sel [<step>s])) / <step>
 5xx:       sum(count_over_time(sel | http_response_status_code >= 500 | __error__="" [<step>s])) / <step>
 p95 (ms):  quantile_over_time(0.95, sel | unwrap http_server_duration_ms | __error__="" [<max(60, step)>s]) by ()
@@ -178,7 +178,7 @@ Several servers: a server picker (default: all, summed; the limit lines then sho
 
 ### Grafana
 
-`observability/grafana/dashboards/falak-containers.json` is rewritten as **Falak workloads** on the new names
+`observability/grafana/dashboards/forest-containers.json` is rewritten as **Forest workloads** on the new names
 (containers, slices, users; per server, per site).
 
 ---
@@ -208,13 +208,13 @@ the site's servers (`SiteUpdated` with `log_sources`). The same endpoint carries
 
 | Field | Meaning |
 |---|---|
-| `container: true` | `path` is inside the running containers labelled `falak.site=<site>` (required with it) |
-| `compose_service` | …and `falak.service=<name>` |
+| `container: true` | `path` is inside the running containers labelled `forest.site=<site>` (required with it) |
+| `compose_service` | …and `forest.service=<name>` |
 | `multiline_pattern` | RE2 start-of-record pattern (any source; wins over `multiline`) |
-| `origin` | `file` \| `php_fpm` \| `php_fpm_slow`: the record attribute `falak.log.origin` (container sources are always `container_file`) |
+| `origin` | `file` \| `php_fpm` \| `php_fpm_slow`: the record attribute `forest.log.origin` (container sources are always `container_file`) |
 
 **How the agent reads them.** No `docker exec`, nothing in the image. The tailer lists the running containers labelled
-`falak.site` (Engine API, at most every 10 s, shared by every container source; a failed list keeps what is open) and
+`forest.site` (Engine API, at most every 10 s, shared by every container source; a failed list keeps what is open) and
 inspects a container once for its init pid, kept with the pid's start time (`/proc/<pid>/stat`, as the workload
 collector does). A container restarted in place (same id, new pid) or whose pid is gone is inspected again and its open
 files are closed (offsets kept, a partial last line left out of them) and reopened through the new root; a replaced
@@ -267,27 +267,27 @@ container (deploy: new id) is a new container. The files are read through `/proc
 - A source the agent refuses (a pattern RE2 does not compile, a container path under `/proc`) is skipped and logged;
   the rest of telemetry.configure applies.
 
-Records are the site's (`service.name` = slug, `falak.log.kind` `app`), with the attributes of its container's stdout
-(`container.id`, `container.name`, `falak.compose.service`, `falak.release.id`) plus `log.file.path` (the path inside the
-container), `log.file.name` and `falak.log.origin=container_file`.
+Records are the site's (`service.name` = slug, `forest.log.kind` `app`), with the attributes of its container's stdout
+(`container.id`, `container.name`, `forest.compose.service`, `forest.release.id`) plus `log.file.path` (the path inside the
+container), `log.file.name` and `forest.log.origin=container_file`.
 
 ### Native sites: PHP-FPM error and slow logs
 
-- **Error log.** A pool with its own master (a site with limits) writes `/var/log/falak/fpm-<pool>.log` (its
+- **Error log.** A pool with its own master (a site with limits) writes `/var/log/forest/fpm-<pool>.log` (its
   `[global] error_log`): worker crashes, `max_children` reached, "child said into stderr". The control plane adds it
   as a source of every PHP-FPM site (`origin: php_fpm`; the file only exists while the site has its own master). The
   shared master's log (`/var/log/php<version>-fpm.log`) mixes every pool and is not shipped per site.
 - **Slow log.** `runtime.fpm.pool` gains `slowlog_timeout` (seconds, 0 = off; feature `runtime.fpm.slowlog`). The pool
   gets `request_slowlog_timeout = <n>s`, `request_slowlog_trace_depth = 20` and `slowlog =
-  /var/log/falak/php-fpm-slow/<pool>.log`, in the shared master and in an own master alike (the slow log is a pool
+  /var/log/forest/php-fpm-slow/<pool>.log`, in the shared master and in an own master alike (the slow log is a pool
   setting). New PHP-FPM sites start at 5 s; **sites that existed before stay off** (`sites_sites.fpm_slowlog_timeout`
   null = off), so the agent upgrade rewrites none of their pool files and reloads no master (a reload per site, with
   in-flight requests, is not worth a log nobody asked for). Site → Logs → Sources turns it on or changes it (1–600 s,
   0 = off). Saving re-sends the pool to the site's ready servers; an agent reporting a new version with the feature gets
   the pools whose slow log is on again (sites created while it ran an older agent, which stripped it), besides the
   isolated ones it always gets (`ReapplyFpmPools`). Removing a pool removes its slow log. The source is sent as `origin: php_fpm_slow` with a `multiline_pattern` matching the entry
-  header (`[14-Oct-2026 10:11:12]  [pool falak-shop] pid 123`), so an entry and its backtrace are one record (WARN).
-- The agent writes `/etc/logrotate.d/falak-php-fpm` (daily, 7 files, 50 MB) for both, since neither log is rotated
+  header (`[14-Oct-2026 10:11:12]  [pool forest-shop] pid 123`), so an entry and its backtrace are one record (WARN).
+- The agent writes `/etc/logrotate.d/forest-php-fpm` (daily, 7 files, 50 MB) for both, since neither log is rotated
   today. `copytruncate`: a master reopens its logs on `SIGUSR1`, but the slow logs of one directory belong to several
   masters (the shared one of each PHP version, each site's own), which a `postrotate` would have to find and signal;
   the tailer handles truncation (lines written between the copy and the truncation can be lost).
@@ -303,9 +303,9 @@ sources alike). For an entry at `ERROR`, `CRITICAL`, `ALERT` or `EMERGENCY` whos
 trace:
 
 ```
-[2026-10-14 10:11:12] production.ERROR: Division by zero {"userId":1,"exception":"[object] (DivisionByZeroError(code: 0): Division by zero at /srv/falak/sites/shop/releases/01J…/app/Http/Controllers/Cart.php:12)
+[2026-10-14 10:11:12] production.ERROR: Division by zero {"userId":1,"exception":"[object] (DivisionByZeroError(code: 0): Division by zero at /srv/forest/sites/shop/releases/01J…/app/Http/Controllers/Cart.php:12)
 [stacktrace]
-#0 /srv/falak/sites/shop/releases/01J…/vendor/laravel/framework/src/Illuminate/Routing/Controller.php(54): App\\Http\\Controllers\\Cart->show()
+#0 /srv/forest/sites/shop/releases/01J…/vendor/laravel/framework/src/Illuminate/Routing/Controller.php(54): App\\Http\\Controllers\\Cart->show()
 …
 #38 {main}
 "}
@@ -328,7 +328,7 @@ are counted as dropped); at most 240 error entries per site and minute are parse
 message is cut at 4 KiB.
 
 Only a matching APM exception drops a log-derived one. v0.15.0 also dropped every log exception of a site whose APM
-sent any span in the last 15 minutes; on cloud.falak.sh that lost a Horizon supervisor's `RedisException`, which the
+sent any span in the last 15 minutes; on a live managed Cloud install that lost a Horizon supervisor's `RedisException`, which the
 APM package never sees (queue supervisors, artisan commands, a `Log::error($e)`), so v0.16.1 removed that rule. An
 exception the APM reports under another key (a different first in-app frame) can be reported twice; the control plane's
 fingerprinter usually still files both in the same Issue.
@@ -343,17 +343,17 @@ the app's own log formatter does.
 
 ### The Logs tab
 
-A **source** filter next to level and server, as structured metadata (no new Loki index label: `falak_log_kind`
+A **source** filter next to level and server, as structured metadata (no new Loki index label: `forest_log_kind`
 keeps its two values, so stream cardinality does not change):
 
 | Filter | LogQL (after the stream selector) |
 |---|---|
 | Output (stdout / stderr) | `\| log_iostream=~"stdout\|stderr"` (containers, programs, cron) |
-| App log files | `\| log_file_path!="" \| falak_log_origin=~"file\|"` (records of older agents have no origin) |
-| Container files | `\| falak_log_origin="container_file"` |
-| PHP-FPM | `\| falak_log_origin="php_fpm"` |
-| Slow requests | `\| falak_log_origin="php_fpm_slow"` |
-| Access | the `falak_log_kind="access"` selector (the edge's requests, otherwise left to Network Logs) |
+| App log files | `\| log_file_path!="" \| forest_log_origin=~"file\|"` (records of older agents have no origin) |
+| Container files | `\| forest_log_origin="container_file"` |
+| PHP-FPM | `\| forest_log_origin="php_fpm"` |
+| Slow requests | `\| forest_log_origin="php_fpm_slow"` |
+| Access | the `forest_log_kind="access"` selector (the edge's requests, otherwise left to Network Logs) |
 
 The panel shows the options that apply to the site's runtime. Its **Sources** button opens the editor (container
 sources; the slow log threshold for PHP-FPM sites), read-only without `update` on the site.
@@ -369,7 +369,7 @@ Laravel log exceptions need no feature: the agent derives them from records it a
 
 ### Not in this phase
 
-- Sources in `falak.yaml` (config as code): the UI and API only for now.
+- Sources in `forest.yaml` (config as code): the UI and API only for now.
 - Exceptions from Laravel's JSON log format (`Monolog\Formatter\JsonFormatter`: no `#0 …` frames, only `file:line`).
 - Log-derived exceptions still in their 15 s hold when the agent stops are not sent.
 - Host files of native sites other than the shared log directory and the PHP-FPM logs (a free path on the host would
@@ -397,21 +397,21 @@ Laravel log exceptions need no feature: the agent derives them from records it a
 
 ## Phase 3: databases (v0.16.0)
 
-Every managed database runs `falak-db` inside its container (docs/DB_IMAGES.md); the agent already runs
-`falak-db stats` once a minute for the heartbeat's connection figures. Phase 3 adds one helper command, `observe`,
+Every managed database runs `forest-db` inside its container (docs/DB_IMAGES.md); the agent already runs
+`forest-db stats` once a minute for the heartbeat's connection figures. Phase 3 adds one helper command, `observe`,
 that reads everything the engine knows about itself in one `docker exec`, and an agent loop that turns its answer into
 metrics, slow-query logs and a per-minute report to the control plane, which keeps top queries, raises database Issues
 and alerts, and computes recommendations.
 
 ```
-falak-db observe ──► agent (db.Observer, every 60 s per running instance)
-                       ├─► OTLP metrics falak.db.*            → VictoriaMetrics (30 d)
+forest-db observe ──► agent (db.Observer, every 60 s per running instance)
+                       ├─► OTLP metrics forest.db.*            → VictoriaMetrics (30 d)
                        ├─► OTLP logs kind db.slow             → Loki (15 d)
                        └─► POST /agent/v1/requests/db.observed → Databases: snapshot on the instance,
                                                                    top queries (hourly, 30 d), size samples,
                                                                    Issues (Insights, kind database), alerts,
                                                                    recommendations (computed on read)
-docker logs (engine stderr) ──► agent log follower (kind db.engine, falak.db.instance.id) → Loki
+docker logs (engine stderr) ──► agent log follower (kind db.engine, forest.db.instance.id) → Loki
                            └──► db.Observer scans the same lines once a minute: Postgres slow statements, engine errors
 ```
 
@@ -429,7 +429,7 @@ changes, so an old image costs one failed exec per container start, not one a mi
 Agent feature: **`db.observability`** (`db.instance.create|update` `instance.query_insights`, the `db.observed`
 request). Older agents get no `query_insights` (PayloadCompatibility) and send no report; nothing else changes for them.
 
-### `falak-db observe [--detail] [--cursor JSON]`
+### `forest-db observe [--detail] [--cursor JSON]`
 
 One JSON object. Every section is best effort: a failing query is reported in `warnings` and the rest still comes back.
 `--detail` (every fifth call: five minutes) adds the heavier sections (`statements`, `tables`, `indexes`, `databases`).
@@ -439,15 +439,15 @@ older is replayed.
 | Section | PostgreSQL | MySQL / MariaDB | Redis / Valkey |
 |---|---|---|---|
 | `counters` (cumulative) | `pg_stat_database` summed: `xact_commit`, `xact_rollback`, `blks_hit`, `blks_read`, `tup_returned/fetched/inserted/updated/deleted`, `deadlocks`, `temp_bytes` | `SHOW GLOBAL STATUS`: `Questions`, `Com_select/insert/update/delete/commit/rollback`, `Innodb_buffer_pool_read_requests`, `Innodb_buffer_pool_reads`, `Innodb_rows_read/inserted/updated/deleted`, `Innodb_row_lock_waits`, `Innodb_row_lock_time`, `Slow_queries`, `Aborted_connects`, `Connection_errors_max_connections`, `Bytes_received/sent`; deadlocks from `Innodb_deadlocks` (MariaDB) or `information_schema.INNODB_METRICS` `lock_deadlocks` (MySQL) | `INFO`: `total_commands_processed`, `keyspace_hits/misses`, `evicted_keys`, `expired_keys`, `rejected_connections`, `total_net_input/output_bytes`, `errorstat_OOM`, `errorstat_NOAUTH` + `errorstat_WRONGPASS` |
-| `gauges` | connections by state (`pg_stat_activity` client backends: active, idle, idle_in_transaction, other), `max_connections`, locks waiting (`pg_locks` not granted), replication lag (only on a streaming replica: a WAL receiver exists) | `Threads_connected`, `Threads_running`, `max_connections` (no replication: Falak runs no MySQL replicas) | `connected_clients`, `blocked_clients`, `maxclients`, `used_memory`, `maxmemory`, keys; on a replica `master_last_io_seconds_ago` as the lag and a broken link (`master_link_status` not up) |
+| `gauges` | connections by state (`pg_stat_activity` client backends: active, idle, idle_in_transaction, other), `max_connections`, locks waiting (`pg_locks` not granted), replication lag (only on a streaming replica: a WAL receiver exists) | `Threads_connected`, `Threads_running`, `max_connections` (no replication: Forest runs no MySQL replicas) | `connected_clients`, `blocked_clients`, `maxclients`, `used_memory`, `maxmemory`, keys; on a replica `master_last_io_seconds_ago` as the lag and a broken link (`master_link_status` not up) |
 | `labels` | `role` primary / replica | `role` | `maxmemory_policy`, `role` |
 | `settings` | `shared_buffers`, `max_connections`, `log_min_duration_statement`, `shared_preload_libraries` | `innodb_buffer_pool_size`, `max_connections`, `long_query_time`, `performance_schema` | `maxmemory`, `maxmemory_policy` |
 | `memory` | the container's cgroup as seen from inside: `memory.current`, `memory.max`, `memory.events` `oom_kill` | same | same |
 | `databases` (detail) | `pg_database_size` of the 20 largest | `information_schema.TABLES` summed per schema, 20 largest | keys per logical database (`INFO keyspace`) |
 | `tables` (detail) | `pg_stat_user_tables` of the 10 largest databases: 20 largest tables each with `n_live_tup`, `seq_scan`, `seq_tup_read`, `idx_scan`, size | `information_schema.TABLES`, 20 largest | — |
 | `indexes` (detail) | `pg_stat_user_indexes` with `idx_scan = 0`, not unique / primary, 20 largest, and `stats_since` (the later of the statistics reset and the server start) | `performance_schema.table_io_waits_summary_by_index_usage` `COUNT_STAR = 0` (performance_schema on) | — |
-| `statements` (detail) | `pg_stat_statements`, 100 by total time (falak-db's own left out: they start with `/* falak-db observe */`; apps using the superuser count) | `events_statements_summary_by_digest`, 100 by total time (statements without a default schema, falak-db's own, left out) | — |
-| `slow` | — (Postgres writes its slow log to stderr, read by the agent) | the slow log file `/var/log/falak-db/slow.log` from the cursor's offset (inode + offset; 4 MiB per call); truncated by the helper once read past 64 MiB, so it no longer grows forever | `SLOWLOG GET 128` newer than the cursor's id (an id lower than the cursor: the server restarted, everything is new) |
+| `statements` (detail) | `pg_stat_statements`, 100 by total time (forest-db's own left out: they start with `/* forest-db observe */`; apps using the superuser count) | `events_statements_summary_by_digest`, 100 by total time (statements without a default schema, forest-db's own, left out) | — |
+| `slow` | — (Postgres writes its slow log to stderr, read by the agent) | the slow log file `/var/log/forest-db/slow.log` from the cursor's offset (inode + offset; 4 MiB per call); truncated by the helper once read past 64 MiB, so it no longer grows forever | `SLOWLOG GET 128` newer than the cursor's id (an id lower than the cursor: the server restarted, everything is new) |
 | `query_insights` | `on` when `pg_stat_statements` is preloaded (the helper creates the extension in `postgres` when missing), else `off` | `on` with `performance_schema`, else `off` (MySQL turns it off below 1 GiB of memory; MariaDB has it off by default) | always `on` (SLOWLOG) |
 
 Query text is normalized in the helper and again in the agent (`agent/internal/sqlnorm`), never shipped raw: string,
@@ -465,7 +465,7 @@ Both need a restart, and these are users' production databases: **nothing restar
 - **New instances** get `instance.query_insights: true` when their server's agent has `db.observability` (PostgreSQL;
   MariaDB from 1 GiB of memory: `performance_schema` takes a few hundred MiB, and the helper never renders it below
   1 GiB either). The agent writes `query-insights.json` next to the settings file
-  (`/run/falak/db/conf`); a v0.16.0 helper renders `shared_preload_libraries = 'pg_stat_statements'`,
+  (`/run/forest/db/conf`); a v0.16.0 helper renders `shared_preload_libraries = 'pg_stat_statements'`,
   `pg_stat_statements.max = 1000`, `pg_stat_statements.track = top`, `pg_stat_statements.track_utility = off`
   (PostgreSQL) or `performance_schema = ON` (MariaDB). An older helper never reads the file (the settings file stays as
   it was: an older helper rejects unknown settings).
@@ -477,63 +477,63 @@ Both need a restart, and these are users' production databases: **nothing restar
   action still restarts an engine started before the file was written (its mtime against the container's start).
 - MySQL has `performance_schema` on from 1 GiB of memory (below, it is off to save memory): instances below get top
   queries from the slow log instead.
-- `pg_stat_statements` ships with the official PostgreSQL images (contrib): no image change beyond the new `falak-db`.
+- `pg_stat_statements` ships with the official PostgreSQL images (contrib): no image change beyond the new `forest-db`.
 
 Without query insights, top queries come from slow-log entries grouped by their normalized text (`source: slowlog`).
 
 ### Settings changes without a restart
 
 `slow_query_ms` is reloaded in place: when it is the only setting that changed, the agent rewrites the settings file
-and runs `falak-db reload` (renders the config again; PostgreSQL `pg_reload_conf()`, MySQL / MariaDB
+and runs `forest-db reload` (renders the config again; PostgreSQL `pg_reload_conf()`, MySQL / MariaDB
 `SET GLOBAL slow_query_log` / `long_query_time`) instead of restarting. Redis / Valkey can't: `CONFIG` is denied to the
 `default` user, so their threshold applies at the next restart, and so does every other setting, as before. An older
 helper without `reload` (exit 2) gets the restart.
 
 ### Metrics (agent → OTLP → VictoriaMetrics)
 
-Resource: `service.name` `falak-db`, `falak.db.instance.id` (the instance id **in lowercase**, as phase 1's container
-metrics: `falak_db_instance_id="01k…"`, while `falak_server_id` is uppercase), `db.system.name` (`postgresql`,
-`mysql`, `mariadb`, `redis`, `valkey`). Scope `falak-agent/databases`. Emitted every minute (detail-only gauges from the
+Resource: `service.name` `forest-db`, `forest.db.instance.id` (the instance id **in lowercase**, as phase 1's container
+metrics: `forest_db_instance_id="01k…"`, while `forest_server_id` is uppercase), `db.system.name` (`postgresql`,
+`mysql`, `mariadb`, `redis`, `valkey`). Scope `forest-agent/databases`. Emitted every minute (detail-only gauges from the
 last detail call).
 
 | Metric (OTLP) | Type | Unit | Attributes | Prometheus name | Engines |
 |---|---|---|---|---|---|
-| `falak.db.up` | gauge | (none: `1` would become `falak_db_up_ratio`) | | `falak_db_up` | all (0: `observe` failed, or the container is starting / unhealthy) |
-| `falak.db.connections` | gauge | {connection} | `falak.db.connection.state` | `falak_db_connections` | pg: active, idle, idle_in_transaction, other; my: running, idle; kv: blocked, normal |
-| `falak.db.connections.max` | gauge | {connection} | | `falak_db_connections_max` | all |
-| `falak.db.connections.aborted` | counter | {connection} | | `falak_db_connections_aborted_total` | my (`Aborted_connects`), kv (`rejected_connections`) |
-| `falak.db.queries` | counter | {query} | | `falak_db_queries_total` | my (`Questions`), kv (commands) |
-| `falak.db.operations` | counter | {operation} | `falak.db.operation` select / insert / update / delete | `falak_db_operations_total` | my |
-| `falak.db.transactions` | counter | {transaction} | `falak.db.transaction.outcome` commit / rollback | `falak_db_transactions_total` | pg, my |
-| `falak.db.rows` | counter | {row} | `falak.db.row.operation` returned / fetched / read / inserted / updated / deleted | `falak_db_rows_total` | pg, my |
-| `falak.db.cache.requests` | counter | {request} | `falak.db.cache.result` hit / miss | `falak_db_cache_requests_total` | pg (blocks), my (buffer pool), kv (keyspace) |
-| `falak.db.locks.waiting` | gauge | {lock} | | `falak_db_locks_waiting` | pg |
-| `falak.db.lock.waits` | counter | {wait} | | `falak_db_lock_waits_total` | my |
-| `falak.db.lock.wait.time` | counter | s | | `falak_db_lock_wait_time_seconds_total` | my |
-| `falak.db.deadlocks` | counter | {deadlock} | | `falak_db_deadlocks_total` | pg, my |
-| `falak.db.slow_queries` | counter | {query} | | `falak_db_slow_queries_total` | all (pg and kv: counted by the agent from the log / SLOWLOG, from 0 at agent start) |
-| `falak.db.temp.io` | counter | By | | `falak_db_temp_io_bytes_total` | pg |
-| `falak.db.network.io` | counter | By | `network.io.direction` | `falak_db_network_io_bytes_total` | my, kv |
-| `falak.db.replication.lag` | gauge | s | | `falak_db_replication_lag_seconds` | replicas only |
-| `falak.db.memory.usage` | gauge | By | | `falak_db_memory_usage_bytes` | kv (`used_memory`) |
-| `falak.db.memory.limit` | gauge | By | `falak.db.maxmemory_policy` | `falak_db_memory_limit_bytes` | kv (`maxmemory`, when set) |
-| `falak.db.keys` | gauge | {key} | `falak.db.name` (db0 …) | `falak_db_keys` | kv |
-| `falak.db.keys.evicted` / `.expired` | counter | {key} | | `falak_db_keys_evicted_total`, `falak_db_keys_expired_total` | kv |
-| `falak.db.size` | gauge | By | `falak.db.name` (20 largest) | `falak_db_size_bytes` | pg, my |
-| `falak.db.table.size` | gauge | By | `falak.db.name`, `falak.db.table` (10 largest) | `falak_db_table_size_bytes` | pg, my |
+| `forest.db.up` | gauge | (none: `1` would become `forest_db_up_ratio`) | | `forest_db_up` | all (0: `observe` failed, or the container is starting / unhealthy) |
+| `forest.db.connections` | gauge | {connection} | `forest.db.connection.state` | `forest_db_connections` | pg: active, idle, idle_in_transaction, other; my: running, idle; kv: blocked, normal |
+| `forest.db.connections.max` | gauge | {connection} | | `forest_db_connections_max` | all |
+| `forest.db.connections.aborted` | counter | {connection} | | `forest_db_connections_aborted_total` | my (`Aborted_connects`), kv (`rejected_connections`) |
+| `forest.db.queries` | counter | {query} | | `forest_db_queries_total` | my (`Questions`), kv (commands) |
+| `forest.db.operations` | counter | {operation} | `forest.db.operation` select / insert / update / delete | `forest_db_operations_total` | my |
+| `forest.db.transactions` | counter | {transaction} | `forest.db.transaction.outcome` commit / rollback | `forest_db_transactions_total` | pg, my |
+| `forest.db.rows` | counter | {row} | `forest.db.row.operation` returned / fetched / read / inserted / updated / deleted | `forest_db_rows_total` | pg, my |
+| `forest.db.cache.requests` | counter | {request} | `forest.db.cache.result` hit / miss | `forest_db_cache_requests_total` | pg (blocks), my (buffer pool), kv (keyspace) |
+| `forest.db.locks.waiting` | gauge | {lock} | | `forest_db_locks_waiting` | pg |
+| `forest.db.lock.waits` | counter | {wait} | | `forest_db_lock_waits_total` | my |
+| `forest.db.lock.wait.time` | counter | s | | `forest_db_lock_wait_time_seconds_total` | my |
+| `forest.db.deadlocks` | counter | {deadlock} | | `forest_db_deadlocks_total` | pg, my |
+| `forest.db.slow_queries` | counter | {query} | | `forest_db_slow_queries_total` | all (pg and kv: counted by the agent from the log / SLOWLOG, from 0 at agent start) |
+| `forest.db.temp.io` | counter | By | | `forest_db_temp_io_bytes_total` | pg |
+| `forest.db.network.io` | counter | By | `network.io.direction` | `forest_db_network_io_bytes_total` | my, kv |
+| `forest.db.replication.lag` | gauge | s | | `forest_db_replication_lag_seconds` | replicas only |
+| `forest.db.memory.usage` | gauge | By | | `forest_db_memory_usage_bytes` | kv (`used_memory`) |
+| `forest.db.memory.limit` | gauge | By | `forest.db.maxmemory_policy` | `forest_db_memory_limit_bytes` | kv (`maxmemory`, when set) |
+| `forest.db.keys` | gauge | {key} | `forest.db.name` (db0 …) | `forest_db_keys` | kv |
+| `forest.db.keys.evicted` / `.expired` | counter | {key} | | `forest_db_keys_evicted_total`, `forest_db_keys_expired_total` | kv |
+| `forest.db.size` | gauge | By | `forest.db.name` (20 largest) | `forest_db_size_bytes` | pg, my |
+| `forest.db.table.size` | gauge | By | `forest.db.name`, `forest.db.table` (10 largest) | `forest_db_table_size_bytes` | pg, my |
 
 Cardinality per instance is bounded: ≤ 20 database names, ≤ 10 tables, fixed state / operation sets.
 
 ### Logs (Loki)
 
-| Records | `service.name` | `falak.log.kind` | Record attributes |
+| Records | `service.name` | `forest.log.kind` | Record attributes |
 |---|---|---|---|
-| Engine stderr (docker logs follower, unchanged path) | `falak-db-<id>` (the container name, as before) | `db.engine` | `falak.db.instance.id`, `container.*` |
-| Slow queries (the observer) | `falak-db-<id>` | `db.slow` | `falak.db.instance.id`, `db.system.name`, `db.namespace`, `db.query.text` (normalized), `falak.db.query.fingerprint`, `falak.db.duration_ms` |
+| Engine stderr (docker logs follower, unchanged path) | `forest-db-<id>` (the container name, as before) | `db.engine` | `forest.db.instance.id`, `container.*` |
+| Slow queries (the observer) | `forest-db-<id>` | `db.slow` | `forest.db.instance.id`, `db.system.name`, `db.namespace`, `db.query.text` (normalized), `forest.db.query.fingerprint`, `forest.db.duration_ms` |
 
-An instance's logs are `{falak_org_id="…", service_name="falak-db-<id>"}` (+ `falak_log_kind="db.slow"` for the slow
+An instance's logs are `{forest_org_id="…", service_name="forest-db-<id>"}` (+ `forest_log_kind="db.slow"` for the slow
 ones). The changes to the shared follower (`agent/internal/logs/docker.go`) are tagging containers labelled
-`falak.db.instance` with the kind and the instance id, and a line filter hook for PostgreSQL (`logs/dbredact.go`). At most 100 slow records per instance a minute are written
+`forest.db.instance` with the kind and the instance id, and a line filter hook for PostgreSQL (`logs/dbredact.go`). At most 100 slow records per instance a minute are written
 (the rest are counted).
 
 **No SQL text or values from PostgreSQL's stderr.** PostgreSQL writes slow statements, failing statements and bind
@@ -630,7 +630,7 @@ From the latest report (and the size samples), shown as a card in the Insights t
 - **Metrics** (`GET /databases/instances/{id}/metrics/data?range=`): per engine — throughput (transactions / queries /
   ops per second), cache hit %, connections by state against the limit, rows, lock waits and deadlocks, slow queries,
   replication lag, database sizes; Redis memory against `maxmemory`, evictions; and the phase 1 container CPU and
-  memory against the server and the instance's limits (`falak_workload_*{falak_db_instance_id="<id>"}`).
+  memory against the server and the instance's limits (`forest_workload_*{forest_db_instance_id="<id>"}`).
 - **Logs** (`GET /databases/instances/{id}/logs/data?kind=all|slow|engine&search=`): engine and slow-query records.
 - **Insights** (`GET /databases/instances/{id}/insights?range=`): query insights status (and the enable action,
   `POST /databases/instances/{id}/query-insights`, `databases.manage`), open Issues, top queries by total time (calls,
@@ -646,7 +646,7 @@ Config (`databases.observability`): `retention_days` 30, `slow_spike_per_minute`
 ### Images
 
 No Dockerfile changes: `pg_stat_statements` is in the official PostgreSQL images (contrib). The images must be rebuilt
-for the new `falak-db` (`observe`, `reload`, `query-insights.json`); `.github/workflows/db-images.yml` does on `main`,
+for the new `forest-db` (`observe`, `reload`, `query-insights.json`); `.github/workflows/db-images.yml` does on `main`,
 weekly and on release tags, and running instances pick it up through a minor upgrade. `images/db/test.sh` checks
 `observe` (and `reload`) on every engine: a slow MySQL / MariaDB query and a slow Redis / Valkey `EVAL` read back
 normalized through the cursor, PostgreSQL started with query insights.
@@ -656,19 +656,19 @@ normalized through the cursor, PostgreSQL started with query insights.
 Everything about traffic: what reaches a site, what it talks to, who attacks it, whether it is up, and tools to debug
 it. Five workstreams, built in parallel on their own branches and released as each is ready (v0.17.0, v0.17.1, …).
 Each stream writes its detailed design in its own file under `docs/plans/network/` (this section is only the index and
-the shared rules), gets its own independent review, and is checked live on cloud.falak.sh.
+the shared rules), gets its own independent review, and is checked live on a managed Cloud install.
 
 | Stream | Plan | Scope |
 |---|---|---|
-| A. Connections | [`network/connections.md`](network/connections.md) (feature `net.connections`; `falak.net.*`, `net.observed`, Insights kind `security`, slot `network.ip-actions`) | Agent network collector: TCP/UDP connections by state, listening ports, "talks to" peers with bytes and counts (per container, native site, server), WebSocket / long-lived connection counts, conntrack table usage, exposed-ports audit (public listeners vs firewall → security Issue), server-to-server and app-to-database latency over WireGuard and WireGuard peer health. Network tab on sites, containers and servers. |
+| A. Connections | [`network/connections.md`](network/connections.md) (feature `net.connections`; `forest.net.*`, `net.observed`, Insights kind `security`, slot `network.ip-actions`) | Agent network collector: TCP/UDP connections by state, listening ports, "talks to" peers with bytes and counts (per container, native site, server), WebSocket / long-lived connection counts, conntrack table usage, exposed-ports audit (public listeners vs firewall → security Issue), server-to-server and app-to-database latency over WireGuard and WireGuard peer health. Network tab on sites, containers and servers. |
 | B. HTTP analytics | `network/http.md` | From the edge access logs: requests / status / bytes / top paths / top clients, slow endpoints → performance Issues without the APM package, bandwidth per site per month with an alert, countries and ASN map (DB-IP lite, downloaded by the control plane), bot and scanner detection (probes of `/.env`, `/wp-admin`, `/.git`, injection patterns, 404 storms → a "Threats" view and Issues), TLS versions and HTTP protocol of clients, request ID linking (`X-Request-Id` stamped by the edge, access line → app logs and trace). |
-| C. Protection | `network/protection.md` | Act on what A and B find: block an IP or CIDR (nftables sets with timeouts, dropped at raw prerouting so published container ports are covered) or rate-limit a path at the edge (Falak's Caddy build with caddy-ratelimit, installed on first use; FrankenPHP edges refused) from the panel, with expiry and audit; guards that never block the requester, members' recent addresses, the control plane, servers, networks, DNS servers or gateways; SSH brute-force from the auth log (anchored patterns, one failure per connection) with optional auto-ban (fail2ban-like, built into the agent); per-rule firewall hit and drop counters. Registers "Block" in the `network.ip-actions` slot A and B render on their rows. |
+| C. Protection | `network/protection.md` | Act on what A and B find: block an IP or CIDR (nftables sets with timeouts, dropped at raw prerouting so published container ports are covered) or rate-limit a path at the edge (Forest's Caddy build with caddy-ratelimit, installed on first use; FrankenPHP edges refused) from the panel, with expiry and audit; guards that never block the requester, members' recent addresses, the control plane, servers, networks, DNS servers or gateways; SSH brute-force from the auth log (anchored patterns, one failure per connection) with optional auto-ban (fail2ban-like, built into the agent); per-rule firewall hit and drop counters. Registers "Block" in the `network.ip-actions` slot A and B render on their rows. |
 | D. Uptime | `network/uptime.md` | Control-plane checks of every site domain (HTTP status and body match, TCP, TLS handshake and chain validity) every minute from the control plane, uptime %, incident history, alerts on down / recovered / certificate chain problems, optional public status page per project. |
 | E. Tools + Cloudflare | `network/tools.md` | Network tools in the panel through the terminal relay: `ping`, `traceroute`/`mtr`, `dig`, `curl -v` and "test connection to host:port" from a server or inside a container, streamed live, audited, own permission. Cloudflare analytics for proxied zones (cached vs origin, threats blocked, countries) through the existing Cloudflare connection. |
 
 **Shared rules (all streams):**
 
-- **Metrics:** `falak.net.*`, bounded labels only (top 20 peers or paths per workload per minute, the rest `other`;
+- **Metrics:** `forest.net.*`, bounded labels only (top 20 peers or paths per workload per minute, the rest `other`;
   no raw client IPs as metric labels: IPs live in Loki records or control-plane tables).
 - **Agent features:** one per stream (`net.connections`, `net.protection`, `net.tools`; B and D are control-plane
   only unless they need the edge: `edge.request_id`). PayloadCompatibility strips the new fields for older agents.
@@ -688,7 +688,7 @@ shared rules (bounded labels, one agent feature per stream, additive shared file
 
 | Stream | Plan | Scope |
 |---|---|---|
-| F. eBPF | [`network/ebpf.md`](network/ebpf.md) (feature `net.ebpf`; command `net.ebpf.configure`, `facts.ebpf`; `falak.net.tcp.*`, `falak.net.dns.*`, `falak.workload.runqueue.delay`, `falak.ebpf.*`) | Opt-in per server (default off) CO-RE probe (cilium/ebpf, bpf2go objects committed): TCP retransmits, resets, connect latency and RTT per workload and peer; DNS queries, latency, failures and top names per workload; run-queue delay; in-kernel aggregation in bounded LRU maps, attributed by cgroup id / pid / uid; self-measured, auto-disabled over 1 % of CPU; TCP & DNS section on the Network tabs; DNS failure and retransmit alerts |
+| F. eBPF | [`network/ebpf.md`](network/ebpf.md) (feature `net.ebpf`; command `net.ebpf.configure`, `facts.ebpf`; `forest.net.tcp.*`, `forest.net.dns.*`, `forest.workload.runqueue.delay`, `forest.ebpf.*`) | Opt-in per server (default off) CO-RE probe (cilium/ebpf, bpf2go objects committed): TCP retransmits, resets, connect latency and RTT per workload and peer; DNS queries, latency, failures and top names per workload; run-queue delay; in-kernel aggregation in bounded LRU maps, attributed by cgroup id / pid / uid; self-measured, auto-disabled over 1 % of CPU; TCP & DNS section on the Network tabs; DNS failure and retransmit alerts |
 | G. Packet capture | [`network/capture.md`](network/capture.md) | On-demand capture: a short `tcpdump` on one container or port, downloaded as pcap; its own permission, audited |
 
 ## Agent overhead budget

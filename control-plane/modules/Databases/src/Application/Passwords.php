@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Databases\Application;
+namespace Forest\Databases\Application;
 
 /**
  * Database passwords: long, random and safe to paste into DSNs, .env files and shell commands

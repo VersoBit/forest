@@ -1,20 +1,20 @@
 <?php
 
-namespace Falak\Fleet\Application;
+namespace Forest\Fleet\Application;
 
-use Falak\Fleet\Contracts\CommandStatus;
-use Falak\Fleet\Domain\Models\Command;
-use Falak\Fleet\Events\CommandFailed;
-use Falak\Fleet\Events\CommandFinished;
-use Falak\Fleet\Events\CommandOutputReceived;
-use Falak\Fleet\Infrastructure\ProtocolSchemas;
+use Forest\Fleet\Contracts\CommandStatus;
+use Forest\Fleet\Domain\Models\Command;
+use Forest\Fleet\Events\CommandFailed;
+use Forest\Fleet\Events\CommandFinished;
+use Forest\Fleet\Events\CommandOutputReceived;
+use Forest\Fleet\Infrastructure\ProtocolSchemas;
 use Illuminate\Support\Carbon;
 
 /**
  * State transitions of a command. Terminal transitions announce CommandFinished / CommandFailed exactly once
  * per transition, and broadcast the new status to live viewers.
  *
- * The events carry the result, except for types whose result is forgotten once read (x-falak-forget-result: sandbox
+ * The events carry the result, except for types whose result is forgotten once read (x-forest-forget-result: sandbox
  * exec output, file contents): queued listeners serialize their event into the queue, so a 5 MB file read would be
  * copied into Redis once per listener and kept there (Horizon) after the control plane forgot it. Their listeners load
  * the command by id when they need more.

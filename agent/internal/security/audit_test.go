@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 type stream struct {
@@ -91,16 +91,16 @@ const (
 )
 
 func passwd(root string, t *testing.T) {
-	put(t, root, "/etc/passwd", "root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1::/usr/sbin:/usr/sbin/nologin\nubuntu:x:1000:1000::/home/ubuntu:/bin/bash\nfalak:x:1001:1001::/home/falak:/bin/bash\n", 0o644)
+	put(t, root, "/etc/passwd", "root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1::/usr/sbin:/usr/sbin/nologin\nubuntu:x:1000:1000::/home/ubuntu:/bin/bash\nforest:x:1001:1001::/home/forest:/bin/bash\n", 0o644)
 }
 
 func TestSSHChecksReadTheFilesTheWaySSHDDoes(t *testing.T) {
 	s, f, root := newSec(t)
 	catchAll(f) // sshd -T fails: no /run/sshd
 	put(t, root, SSHDConfig, "Include /etc/ssh/sshd_config.d/*.conf\nPermitRootLogin yes\n#PasswordAuthentication no\nMatch User x\n  PermitEmptyPasswords yes\n", 0o644)
-	// 50-cloud-init.conf sorts before 50-falak.conf: its value wins.
+	// 50-cloud-init.conf sorts before 50-forest.conf: its value wins.
 	put(t, root, SSHDDir+"/50-cloud-init.conf", "PasswordAuthentication yes\n", 0o600)
-	put(t, root, SSHDDropIn, "# Managed by Falak\nPasswordAuthentication no\n", 0o644)
+	put(t, root, SSHDDropIn, "# Managed by Forest\nPasswordAuthentication no\n", 0o644)
 	cs := s.sshChecks(context.Background(), AuditPayload{})
 	for id, want := range map[string]string{"ssh.permit_root_login": Fail, "ssh.password_authentication": Fail, "ssh.kbd_interactive": Fail, "ssh.permit_empty_passwords": Pass} {
 		c := byID(t, cs, id)
@@ -137,21 +137,21 @@ func TestUnknownAuthorizedKeys(t *testing.T) {
 	put(t, root, "/home/ubuntu/.ssh/authorized_keys2", keyC+"\n", 0o600)
 	// A symlink in place of the file is never followed.
 	put(t, root, "/etc/secret-keys", keyB+"\n", 0o600)
-	if err := os.MkdirAll(filepath.Join(root, "/home/falak/.ssh"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "/home/forest/.ssh"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(filepath.Join(root, "/etc/secret-keys"), filepath.Join(root, "/home/falak/.ssh/authorized_keys")); err != nil {
+	if err := os.Symlink(filepath.Join(root, "/etc/secret-keys"), filepath.Join(root, "/home/forest/.ssh/authorized_keys")); err != nil {
 		t.Fatal(err)
 	}
-	c := byID(t, s.sshChecks(context.Background(), AuditPayload{ManagedKeys: map[string][]string{"root": {keyA}, "falak": {}}}), "ssh.authorized_keys")
-	if c.Status != Warn || !strings.Contains(c.Evidence, "root: 1 unknown key ("+Fingerprint(KeyBlob(keyB))+")") || !strings.Contains(c.Evidence, "ubuntu: 1 unknown key") || strings.Contains(c.Evidence, "falak") {
+	c := byID(t, s.sshChecks(context.Background(), AuditPayload{ManagedKeys: map[string][]string{"root": {keyA}, "forest": {}}}), "ssh.authorized_keys")
+	if c.Status != Warn || !strings.Contains(c.Evidence, "root: 1 unknown key ("+Fingerprint(KeyBlob(keyB))+")") || !strings.Contains(c.Evidence, "ubuntu: 1 unknown key") || strings.Contains(c.Evidence, "forest") {
 		t.Fatalf("%+v", c)
 	}
 	if strings.Contains(c.Evidence, "AAAA") {
 		t.Errorf("evidence carries key material: %s", c.Evidence)
 	}
 	c = byID(t, s.sshChecks(context.Background(), AuditPayload{ManagedKeys: map[string][]string{"root": {keyA, keyB}, "ubuntu": {keyC}}}), "ssh.authorized_keys")
-	if c.Status != Pass || c.Evidence != "3 authorized keys, all managed by Falak" {
+	if c.Status != Pass || c.Evidence != "3 authorized keys, all managed by Forest" {
 		t.Fatalf("%+v", c)
 	}
 }
@@ -213,7 +213,7 @@ const ssUDP = `UNCONN 0 0 0.0.0.0:68 0.0.0.0:* users:(("dhclient",pid=8,fd=6))
 UNCONN 0 0 127.0.0.53%lo:53 0.0.0.0:* users:(("systemd-resolve",pid=9,fd=13))
 UNCONN 0 0 0.0.0.0:51820 0.0.0.0:*
 `
-const nftDrop = `table inet falak {
+const nftDrop = `table inet forest {
 	chain input {
 		type filter hook input priority filter; policy drop;
 		ct state established,related accept
@@ -224,7 +224,7 @@ const nftDrop = `table inet falak {
 
 func TestFirewallChecks(t *testing.T) {
 	s, f, _ := newSec(t)
-	onOut(f, "nft list table inet falak", nftDrop)
+	onOut(f, "nft list table inet forest", nftDrop)
 	onOut(f, "ss -H -ltnp", ssTCP)
 	onOut(f, "ss -H -lunp", ssUDP)
 	p := AuditPayload{ExpectedPorts: []string{"tcp/80", "tcp/443", "udp/51820"}, SSHPort: 22}
@@ -253,7 +253,7 @@ func TestFirewallChecks(t *testing.T) {
 
 	// Without a default deny the same ports are reachable: high failures, and the firewall fix.
 	s, f, _ = newSec(t)
-	onOut(f, "nft list table inet falak", strings.Replace(nftDrop, "policy drop", "policy accept", 1))
+	onOut(f, "nft list table inet forest", strings.Replace(nftDrop, "policy drop", "policy accept", 1))
 	onOut(f, "ss -H -ltnp", ssTCP)
 	cs = s.firewallChecks(context.Background(), p)
 	if c := byID(t, cs, "firewall.default_deny"); c.Status != Fail || c.FixID != "firewall.apply" || !strings.Contains(c.Evidence, "policy accept") {
@@ -266,7 +266,7 @@ func TestFirewallChecks(t *testing.T) {
 	s, f, _ = newSec(t)
 	catchAll(f)
 	cs = s.firewallChecks(context.Background(), AuditPayload{})
-	if c := byID(t, cs, "firewall.default_deny"); c.Status != Fail || c.Evidence != "table inet falak is not loaded" {
+	if c := byID(t, cs, "firewall.default_deny"); c.Status != Fail || c.Evidence != "table inet forest is not loaded" {
 		t.Errorf("%+v", c)
 	}
 	if c := byID(t, cs, "firewall.ports"); c.Status != Info {
@@ -288,7 +288,7 @@ func TestPublicAddresses(t *testing.T) {
 }
 
 const inspectJSON = `[
- {"Name": "/shop-app", "HostConfig": {"Privileged": false}, "Mounts": [{"Source": "/srv/falak/sites/shop", "Destination": "/app"}],
+ {"Name": "/shop-app", "HostConfig": {"Privileged": false}, "Mounts": [{"Source": "/srv/forest/sites/shop", "Destination": "/app"}],
   "NetworkSettings": {"Ports": {"8080/tcp": [{"HostIp": "127.0.0.1", "HostPort": "3001"}]}}},
  {"Name": "/portainer", "HostConfig": {"Privileged": true}, "Mounts": [{"Source": "/var/run/docker.sock", "Destination": "/var/run/docker.sock"}],
   "NetworkSettings": {"Ports": {"9000/tcp": [{"HostIp": "0.0.0.0", "HostPort": "9000"}, {"HostIp": "::", "HostPort": "9000"}]}}},
@@ -335,45 +335,45 @@ func TestDockerChecks(t *testing.T) {
 
 func TestFileChecks(t *testing.T) {
 	s, _, root := newSec(t)
-	s.d.RootUID = os.Getuid() // Falak's own directories belong to "root"
-	put(t, root, "/srv/falak/sites/shop/current/.env", "APP_KEY=secret\n", 0o644)
-	put(t, root, "/srv/falak/sites/shop/current/.env.example", "APP_KEY=\n", 0o644)
-	put(t, root, "/srv/falak/sites/blog/shared/.env", "APP_KEY=secret\n", 0o640)
-	put(t, root, "/srv/falak/sites/blog/shared/node_modules/x/.env", "X=1\n", 0o644) // skipped
-	put(t, root, "/run/falak/env/shop.env", "pw", 0o604)
-	put(t, root, "/run/falak/env/blog.env", "A=1", 0o600)
+	s.d.RootUID = os.Getuid() // Forest's own directories belong to "root"
+	put(t, root, "/srv/forest/sites/shop/current/.env", "APP_KEY=secret\n", 0o644)
+	put(t, root, "/srv/forest/sites/shop/current/.env.example", "APP_KEY=\n", 0o644)
+	put(t, root, "/srv/forest/sites/blog/shared/.env", "APP_KEY=secret\n", 0o640)
+	put(t, root, "/srv/forest/sites/blog/shared/node_modules/x/.env", "X=1\n", 0o644) // skipped
+	put(t, root, "/run/forest/env/shop.env", "pw", 0o604)
+	put(t, root, "/run/forest/env/blog.env", "A=1", 0o600)
 	// Container secrets are world-readable inside a private directory, by design.
-	put(t, root, "/run/falak/secrets/shop-app/db_password", "pw", 0o444)
-	_ = os.Chmod(filepath.Join(root, "/run/falak/secrets/shop-app"), 0o555)
-	t.Cleanup(func() { _ = os.Chmod(filepath.Join(root, "/run/falak/secrets/shop-app"), 0o755) })
-	_ = os.Chmod(filepath.Join(root, "/run/falak/secrets"), 0o700)
-	put(t, root, "/srv/falak/sites/shop/current/public/up.php", "<?php", 0o666)
-	if err := os.MkdirAll(filepath.Join(root, "/srv/falak/sites/shop/tmp"), 0o777); err != nil {
+	put(t, root, "/run/forest/secrets/shop-app/db_password", "pw", 0o444)
+	_ = os.Chmod(filepath.Join(root, "/run/forest/secrets/shop-app"), 0o555)
+	t.Cleanup(func() { _ = os.Chmod(filepath.Join(root, "/run/forest/secrets/shop-app"), 0o755) })
+	_ = os.Chmod(filepath.Join(root, "/run/forest/secrets"), 0o700)
+	put(t, root, "/srv/forest/sites/shop/current/public/up.php", "<?php", 0o666)
+	if err := os.MkdirAll(filepath.Join(root, "/srv/forest/sites/shop/tmp"), 0o777); err != nil {
 		t.Fatal(err)
 	}
-	_ = os.Chmod(filepath.Join(root, "/srv/falak/sites/shop/tmp"), 0o777|os.ModeSticky) // sticky: fine
+	_ = os.Chmod(filepath.Join(root, "/srv/forest/sites/shop/tmp"), 0o777|os.ModeSticky) // sticky: fine
 	put(t, root, "/etc/shadow", "root:*:", 0o644)
-	if err := os.Symlink(filepath.Join(root, "/etc/shadow"), filepath.Join(root, "/srv/falak/sites/blog/.env")); err != nil {
+	if err := os.Symlink(filepath.Join(root, "/etc/shadow"), filepath.Join(root, "/srv/forest/sites/blog/.env")); err != nil {
 		t.Fatal(err)
 	}
 	put(t, root, "/tmp/xmrig", "\x7fELF", 0o755)
 	put(t, root, "/tmp/notes.txt", "", 0o644)
 	cs := s.fileChecks(context.Background(), AuditPayload{})
 	c := byID(t, cs, "files.secret_permissions")
-	if c.Status != Fail || c.FixID != "files.secret_permissions" || c.Evidence != "2 secret files are readable by other users: /run/falak/env/shop.env, /srv/falak/sites/shop/current/.env" {
+	if c.Status != Fail || c.FixID != "files.secret_permissions" || c.Evidence != "2 secret files are readable by other users: /run/forest/env/shop.env, /srv/forest/sites/shop/current/.env" {
 		t.Errorf("%+v", c)
 	}
 	if c := byID(t, cs, "files.container_secrets"); c.Status != Pass {
 		t.Errorf("%+v", c)
 	}
-	_ = os.Chmod(filepath.Join(root, "/run/falak/secrets"), 0o755)
-	_ = os.Chmod(filepath.Join(root, "/run/falak/secrets/shop-app"), 0o777)
-	if c := s.containerSecretsCheck(); c.Status != Fail || !strings.Contains(c.Evidence, "/run/falak/secrets (-rwxr-xr-x") || !strings.Contains(c.Evidence, "shop-app") {
+	_ = os.Chmod(filepath.Join(root, "/run/forest/secrets"), 0o755)
+	_ = os.Chmod(filepath.Join(root, "/run/forest/secrets/shop-app"), 0o777)
+	if c := s.containerSecretsCheck(); c.Status != Fail || !strings.Contains(c.Evidence, "/run/forest/secrets (-rwxr-xr-x") || !strings.Contains(c.Evidence, "shop-app") {
 		t.Errorf("%+v", c)
 	}
-	_ = os.Chmod(filepath.Join(root, "/run/falak/secrets"), 0o700)
-	_ = os.Chmod(filepath.Join(root, "/run/falak/secrets/shop-app"), 0o555)
-	if c := byID(t, cs, "files.world_writable"); c.Status != Warn || c.Evidence != "1 world-writable path: /srv/falak/sites/shop/current/public/up.php" {
+	_ = os.Chmod(filepath.Join(root, "/run/forest/secrets"), 0o700)
+	_ = os.Chmod(filepath.Join(root, "/run/forest/secrets/shop-app"), 0o555)
+	if c := byID(t, cs, "files.world_writable"); c.Status != Warn || c.Evidence != "1 world-writable path: /srv/forest/sites/shop/current/public/up.php" {
 		t.Errorf("%+v", c)
 	}
 	if c := byID(t, cs, "files.tmp_executables"); c.Status != Warn || !strings.Contains(c.Evidence, "/tmp/xmrig") {
@@ -384,17 +384,17 @@ func TestFileChecks(t *testing.T) {
 func TestWalkIsBounded(t *testing.T) {
 	s, _, root := newSec(t)
 	for i := 0; i < 30; i++ {
-		put(t, root, filepath.Join("/srv/falak/sites/s", strings.Repeat("d/", i%10), "f"+string(rune('a'+i))), "", 0o644)
+		put(t, root, filepath.Join("/srv/forest/sites/s", strings.Repeat("d/", i%10), "f"+string(rune('a'+i))), "", 0o644)
 	}
 	n := 0
-	cut := s.walk(context.Background(), "/srv/falak/sites", 3, 10, nil, func(string, os.DirEntry) { n++ })
+	cut := s.walk(context.Background(), "/srv/forest/sites", 3, 10, nil, func(string, os.DirEntry) { n++ })
 	if !cut || n == 0 || n > 10 {
 		t.Fatalf("cut=%v n=%d", cut, n)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	n = 0
-	if cut := s.walk(ctx, "/srv/falak/sites", 10, 1000, nil, func(string, os.DirEntry) { n++ }); !cut || n != 0 {
+	if cut := s.walk(ctx, "/srv/forest/sites", 10, 1000, nil, func(string, os.DirEntry) { n++ }); !cut || n != 0 {
 		t.Fatalf("cancelled walk: cut=%v n=%d", cut, n)
 	}
 }
@@ -432,20 +432,20 @@ func TestKernelChecks(t *testing.T) {
 
 func TestAccountChecks(t *testing.T) {
 	s, _, root := newSec(t)
-	put(t, root, "/etc/passwd", "root:x:0:0::/root:/bin/bash\ntoor:x:0:0::/root:/bin/sh\nubuntu:x:1000:1000::/home/ubuntu:/bin/bash\nshop:x:1001:1001::/srv/falak/sites/shop:/bin/bash\nsvc:x:1002:1002::/:/usr/sbin/nologin\n", 0o644)
+	put(t, root, "/etc/passwd", "root:x:0:0::/root:/bin/bash\ntoor:x:0:0::/root:/bin/sh\nubuntu:x:1000:1000::/home/ubuntu:/bin/bash\nshop:x:1001:1001::/srv/forest/sites/shop:/bin/bash\nsvc:x:1002:1002::/:/usr/sbin/nologin\n", 0o644)
 	put(t, root, "/etc/sudoers", "root ALL=(ALL:ALL) ALL\n# %wheel ALL=(ALL) NOPASSWD: ALL\n", 0o440)
 	put(t, root, "/etc/sudoers.d/90-cloud-init-users", "ubuntu ALL=(ALL) NOPASSWD:ALL\n", 0o440)
-	put(t, root, "/etc/sudoers.d/falak-falak", "# Managed by Falak\nfalak ALL=(ALL:ALL) NOPASSWD:ALL\n", 0o440)
+	put(t, root, "/etc/sudoers.d/forest-forest", "# Managed by Forest\nforest ALL=(ALL:ALL) NOPASSWD:ALL\n", 0o440)
 	put(t, root, "/etc/sudoers.d/README", "# nothing\n", 0o440)
 	put(t, root, "/etc/sudoers.d/old.bak", "x ALL=(ALL) NOPASSWD:ALL\n", 0o440) // sudo skips names with a dot
-	cs := s.accountChecks(context.Background(), AuditPayload{KnownUsers: []string{"shop", "falak"}})
+	cs := s.accountChecks(context.Background(), AuditPayload{KnownUsers: []string{"shop", "forest"}})
 	if c := byID(t, cs, "accounts.uid0"); c.Status != Fail || c.Severity != Critical || c.Evidence != "UID 0 accounts besides root: toor" {
 		t.Errorf("%+v", c)
 	}
 	if c := byID(t, cs, "accounts.sudo_nopasswd"); c.Status != Warn || c.Evidence != "NOPASSWD rules in /etc/sudoers.d/90-cloud-init-users" {
 		t.Errorf("%+v", c)
 	}
-	if c := byID(t, cs, "accounts.unknown_users"); c.Status != Info || c.Evidence != "not managed by Falak: ubuntu" {
+	if c := byID(t, cs, "accounts.unknown_users"); c.Status != Info || c.Evidence != "not managed by Forest: ubuntu" {
 		t.Errorf("%+v", c)
 	}
 }

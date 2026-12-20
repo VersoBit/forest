@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
 use Carbon\CarbonImmutable;
-use Falak\Alerting\Contracts\AlertConditions;
-use Falak\Alerting\Contracts\Alerts;
-use Falak\Alerting\Contracts\Data\AlertData;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Insights\Contracts\DatabaseIssues;
+use Forest\Alerting\Contracts\AlertConditions;
+use Forest\Alerting\Contracts\Alerts;
+use Forest\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Insights\Contracts\DatabaseIssues;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;

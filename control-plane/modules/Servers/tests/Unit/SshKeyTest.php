@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Servers\Domain\Models\SshKey;
+use Forest\Servers\Domain\Models\SshKey;
 use phpseclib3\Crypt\EC;
 use phpseclib3\Crypt\RSA;
 

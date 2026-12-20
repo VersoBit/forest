@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Kernel\Http\LegacyRedirect;
-use Falak\Providers\Http\Controllers\CatalogController;
-use Falak\Providers\Http\Controllers\ProviderCredentialController;
+use Forest\Kernel\Http\LegacyRedirect;
+use Forest\Providers\Http\Controllers\CatalogController;
+use Forest\Providers\Http\Controllers\ProviderCredentialController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'org', 'org.can:providers.view'])->group(function () {

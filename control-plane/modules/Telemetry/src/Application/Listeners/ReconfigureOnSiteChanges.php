@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Telemetry\Application\Listeners;
+namespace Forest\Telemetry\Application\Listeners;
 
-use Falak\Sites\Events\SiteCreated;
-use Falak\Sites\Events\SiteDeleted;
-use Falak\Sites\Events\SiteTargetsChanged;
-use Falak\Telemetry\Contracts\TelemetryConfigurator;
+use Forest\Sites\Events\SiteCreated;
+use Forest\Sites\Events\SiteDeleted;
+use Forest\Sites\Events\SiteTargetsChanged;
+use Forest\Telemetry\Contracts\TelemetryConfigurator;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**

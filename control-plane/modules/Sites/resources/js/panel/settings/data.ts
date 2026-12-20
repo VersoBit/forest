@@ -1,4 +1,4 @@
-import { toast, type ManagedConfig } from '@/components/falak';
+import { toast, type ManagedConfig } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { HttpError, errorMessage, requestJson, type HttpMethod } from '@/lib/http';
 import { type ServicePanelContext } from '@/lib/registry';
@@ -23,7 +23,7 @@ export interface SiteSettingsData {
         push_to_deploy: boolean;
         web_directory: string | null;
         app_port: number | null;
-        /** Docker sites: the port the app listens on inside its container (app_port is then Falak's loopback host port). */
+        /** Docker sites: the port the app listens on inside its container (app_port is then Forest's loopback host port). */
         container_port: number | null;
         docker_image: string | null;
         dockerfile: string | null;
@@ -52,7 +52,7 @@ export interface SiteSettingsData {
     options: SiteOptions;
     warnings: string[];
     can: { update: boolean; delete: boolean; run_commands: boolean };
-    /** What the project's falak.yaml manages on this site (read-only here), or null. */
+    /** What the project's forest.yaml manages on this site (read-only here), or null. */
     config: ManagedConfig | null;
 }
 

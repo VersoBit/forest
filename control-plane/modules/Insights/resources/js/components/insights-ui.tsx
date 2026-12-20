@@ -1,8 +1,8 @@
-import { Button } from '@/components/falak/button';
-import { CodeBlock } from '@/components/falak/code-block';
-import { Segmented } from '@/components/falak/segmented';
-import { StatusBadge } from '@/components/falak/status';
-import { Tag } from '@/components/falak/tag';
+import { Button } from '@/components/forest/button';
+import { CodeBlock } from '@/components/forest/code-block';
+import { Segmented } from '@/components/forest/segmented';
+import { StatusBadge } from '@/components/forest/status';
+import { Tag } from '@/components/forest/tag';
 import { cn } from '@/lib/utils';
 import { formatDistanceToNowStrict } from 'date-fns';
 import {

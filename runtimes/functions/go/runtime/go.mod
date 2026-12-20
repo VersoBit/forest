@@ -1,3 +1,3 @@
-module falak-fn-go-runtime
+module forest-fn-go-runtime
 
 go 1.27

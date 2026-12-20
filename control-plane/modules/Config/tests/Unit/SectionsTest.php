@@ -1,11 +1,11 @@
 <?php
 
-use Falak\Config\Application\Planning\Sections;
-use Falak\Config\Contracts\ApplyContext;
-use Falak\Config\Contracts\ApplyPhase;
-use Falak\Config\Contracts\ChangeSet;
-use Falak\Config\Contracts\ConfigScope;
-use Falak\Config\Contracts\Reconcilable;
+use Forest\Config\Application\Planning\Sections;
+use Forest\Config\Contracts\ApplyContext;
+use Forest\Config\Contracts\ApplyPhase;
+use Forest\Config\Contracts\ChangeSet;
+use Forest\Config\Contracts\ConfigScope;
+use Forest\Config\Contracts\Reconcilable;
 
 function sections_owner(array $sections): Reconcilable
 {

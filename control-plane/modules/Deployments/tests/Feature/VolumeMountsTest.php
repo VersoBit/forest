@@ -1,15 +1,15 @@
 <?php
 
-use Falak\Deployments\Application\Actions\TriggerDeployment;
-use Falak\Deployments\Domain\Enums\DeploymentStatus;
-use Falak\Deployments\Domain\Enums\Trigger;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Domain\Models\ComposeVersion;
-use Falak\Volumes\Contracts\AttachableType;
-use Falak\Volumes\Contracts\VolumeKind;
-use Falak\Volumes\Domain\Enums\VolumeStatus;
-use Falak\Volumes\Domain\Models\Attachment;
-use Falak\Volumes\Domain\Models\Volume;
+use Forest\Deployments\Application\Actions\TriggerDeployment;
+use Forest\Deployments\Domain\Enums\DeploymentStatus;
+use Forest\Deployments\Domain\Enums\Trigger;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Domain\Models\ComposeVersion;
+use Forest\Volumes\Contracts\AttachableType;
+use Forest\Volumes\Contracts\VolumeKind;
+use Forest\Volumes\Domain\Enums\VolumeStatus;
+use Forest\Volumes\Domain\Models\Attachment;
+use Forest\Volumes\Domain\Models\Volume;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -30,7 +30,7 @@ function volume_mounts_volume(DeployWorld $world, string $name, VolumeKind $kind
         'server_id' => $world->servers[$server]->id,
         'name' => $name,
         'kind' => $kind,
-        'docker_name' => $kind === VolumeKind::Docker ? "falak-{$name}" : null,
+        'docker_name' => $kind === VolumeKind::Docker ? "forest-{$name}" : null,
         'size_limit_bytes' => $kind === VolumeKind::Sized ? 1024 ** 3 : null,
         'status' => VolumeStatus::Active,
     ]);
@@ -49,7 +49,7 @@ it('sends a classic site’s shared_path volumes as deploy.prepare shared_paths'
 });
 
 it('mounts a docker site’s volumes of each server in deploy.container.swap', function () {
-    $world = deploy_world(servers: 2, site: ['runtime' => 'docker', 'build_mode' => 'docker', 'framework' => 'docker', 'php_version' => null, 'app_port' => 3100, 'deploy_script' => '$FALAK_FETCH']);
+    $world = deploy_world(servers: 2, site: ['runtime' => 'docker', 'build_mode' => 'docker', 'framework' => 'docker', 'php_version' => null, 'app_port' => 3100, 'deploy_script' => '$FOREST_FETCH']);
     $sized = volume_mounts_volume($world, 'uploads', VolumeKind::Sized);
     $docker = volume_mounts_volume($world, 'cache', VolumeKind::Docker);
     $sized->attachments()->create(['attachable_type' => AttachableType::Site, 'attachable_id' => $world->site->id, 'mount_path' => '/app/uploads']);
@@ -62,8 +62,8 @@ it('mounts a docker site’s volumes of each server in deploy.container.swap', f
     [$leader, $member] = [$world->agents->last('deploy.container.swap', $world->servers[0]->id)['payload'], $world->agents->last('deploy.container.swap', $world->servers[1]->id)['payload']];
     expect($deployment->refresh()->status)->toBe(DeploymentStatus::Succeeded)
         ->and($leader['volumes'])->toBe([
-            ['source' => "/var/lib/falak/volumes/{$sized->id}", 'target' => '/app/uploads'],
-            ['source' => 'falak-cache', 'target' => '/cache', 'read_only' => true],
+            ['source' => "/var/lib/forest/volumes/{$sized->id}", 'target' => '/app/uploads'],
+            ['source' => 'forest-cache', 'target' => '/cache', 'read_only' => true],
         ])
         // The volumes live on the leader's server: the other server mounts none.
         ->and($member)->not->toHaveKey('volumes');

@@ -20,12 +20,12 @@ import (
 
 	"github.com/klauspost/compress/zstd"
 
-	"github.com/OthmanHaba/falak/agent/internal/backupcrypt"
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/backupcrypt"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 const (
@@ -166,7 +166,7 @@ func newEnv(t *testing.T, mod func(*Deps)) *env {
 func sized(id string) Ref { return Ref{ID: id, Kind: KindSized} }
 
 func TestUnitNameMatchesMountpoint(t *testing.T) {
-	if got := unitName("/var/lib/falak/volumes/" + id1); got != "var-lib-falak-volumes-"+id1+".mount" {
+	if got := unitName("/var/lib/forest/volumes/" + id1); got != "var-lib-forest-volumes-"+id1+".mount" {
 		t.Fatal(got)
 	}
 	if got := unitName("/srv/my-data/.x"); got != `srv-my\x2ddata-\x2ex.mount` {
@@ -178,21 +178,21 @@ func TestSizedVolumeLifecycle(t *testing.T) {
 	e := newEnv(t, nil)
 	ctx := context.Background()
 	size := int64(64 << 20)
-	unit := "var-lib-falak-volumes-" + id1 + ".mount"
+	unit := "var-lib-forest-volumes-" + id1 + ".mount"
 
 	res, err := e.svc.Create(ctx, CreatePayload{Volume: sized(id1), SizeBytes: size}, &nopStream{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	cr := res.(CreateResult)
-	if !cr.Created || cr.SizeBytes != size || cr.Path != "/var/lib/falak/volumes/"+id1 {
+	if !cr.Created || cr.SizeBytes != size || cr.Path != "/var/lib/forest/volumes/"+id1 {
 		t.Fatalf("%+v", cr)
 	}
-	img := e.fs.P("/var/lib/falak/volumes/images/" + id1 + ".img")
+	img := e.fs.P("/var/lib/forest/volumes/images/" + id1 + ".img")
 	want := []string{
 		"fallocate -l 67108864 " + img + ".partial",
-		"mkfs.ext4 -F -q -m 0 -L falak-" + id1[16:] + " " + img + ".partial",
-		"chattr +i " + e.fs.P("/var/lib/falak/volumes/"+id1),
+		"mkfs.ext4 -F -q -m 0 -L forest-" + id1[16:] + " " + img + ".partial",
+		"chattr +i " + e.fs.P("/var/lib/forest/volumes/"+id1),
 		"systemctl daemon-reload",
 		"systemctl enable --now " + unit,
 	}
@@ -203,7 +203,7 @@ func TestSizedVolumeLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, line := range []string{"What=/var/lib/falak/volumes/images/" + id1 + ".img", "Where=/var/lib/falak/volumes/" + id1, "Type=ext4", "Options=loop,nodev,nosuid", "WantedBy=local-fs.target"} {
+	for _, line := range []string{"What=/var/lib/forest/volumes/images/" + id1 + ".img", "Where=/var/lib/forest/volumes/" + id1, "Type=ext4", "Options=loop,nodev,nosuid", "WantedBy=local-fs.target"} {
 		if !strings.Contains(string(b), line+"\n") {
 			t.Errorf("unit lacks %q:\n%s", line, b)
 		}
@@ -254,7 +254,7 @@ func TestSizedVolumeLifecycle(t *testing.T) {
 	}
 
 	// Delete: refused while a running container mounts it, unless the container goes away within wait_s.
-	mountSource := "/var/lib/falak/volumes/" + id1
+	mountSource := "/var/lib/forest/volumes/" + id1
 	var listed int
 	var mu sync.Mutex
 	e.docker.containers = func() []docker.ContainerSummary {
@@ -264,9 +264,9 @@ func TestSizedVolumeLifecycle(t *testing.T) {
 		if listed > 3 {
 			return nil
 		}
-		return []docker.ContainerSummary{{ID: "c1", Names: []string{"/falak-shop-blue"}, Mounts: []docker.MountPoint{{Type: "bind", Source: mountSource + "/data", Destination: "/data"}}}}
+		return []docker.ContainerSummary{{ID: "c1", Names: []string{"/forest-shop-blue"}, Mounts: []docker.MountPoint{{Type: "bind", Source: mountSource + "/data", Destination: "/data"}}}}
 	}
-	if _, err := e.svc.Delete(ctx, DeletePayload{Volume: sized(id1)}, &nopStream{}); err == nil || !strings.Contains(err.Error(), "in use by falak-shop-blue") {
+	if _, err := e.svc.Delete(ctx, DeletePayload{Volume: sized(id1)}, &nopStream{}); err == nil || !strings.Contains(err.Error(), "in use by forest-shop-blue") {
 		t.Fatalf("in use: %v", err)
 	}
 	e.run.Reset()
@@ -278,7 +278,7 @@ func TestSizedVolumeLifecycle(t *testing.T) {
 	if got := e.run.Lines(); strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("delete commands: %v", got)
 	}
-	if e.fs.Exists("/etc/systemd/system/"+unit) || e.fs.Exists("/var/lib/falak/volumes/images/"+id1+".img") || e.fs.Exists(mountSource) {
+	if e.fs.Exists("/etc/systemd/system/"+unit) || e.fs.Exists("/var/lib/forest/volumes/images/"+id1+".img") || e.fs.Exists(mountSource) {
 		t.Fatal("unit, image or mountpoint left behind")
 	}
 	res, err = e.svc.Delete(ctx, DeletePayload{Volume: sized(id1)}, &nopStream{})
@@ -293,10 +293,10 @@ func TestForceDeleteUnmountsLazily(t *testing.T) {
 	if _, err := e.svc.Create(ctx, CreatePayload{Volume: sized(id1), SizeBytes: 16 << 20}, &nopStream{}); err != nil {
 		t.Fatal(err)
 	}
-	mp := e.fs.P("/var/lib/falak/volumes/" + id1)
+	mp := e.fs.P("/var/lib/forest/volumes/" + id1)
 	e.mounted[mp] = true
 	e.docker.containers = func() []docker.ContainerSummary {
-		return []docker.ContainerSummary{{ID: "c1", Names: []string{"/db"}, Mounts: []docker.MountPoint{{Source: "/var/lib/falak/volumes/" + id1}}}}
+		return []docker.ContainerSummary{{ID: "c1", Names: []string{"/db"}, Mounts: []docker.MountPoint{{Source: "/var/lib/forest/volumes/" + id1}}}}
 	}
 	e.run.OnFunc("umount -l", func(runnertest.Call) (runner.Result, error) {
 		e.mounted[mp] = false
@@ -401,7 +401,7 @@ func TestArchiveRestoreRoundTrip(t *testing.T) {
 	}
 
 	dst := sized(id2)
-	mp := e.fs.P("/var/lib/falak/volumes/" + id2)
+	mp := e.fs.P("/var/lib/forest/volumes/" + id2)
 	e.mounted[mp] = true
 	source := Location{Kind: "url", URL: st.url("snap.tar.zst")}
 
@@ -694,11 +694,11 @@ func TestBindAndSharedPathConfinement(t *testing.T) {
 		t.Fatalf("no allowlist: %v", err)
 	}
 	for p, ok := range map[string]bool{
-		"/srv/falak/sites/shop/shared/storage":   true,
-		"/srv/falak/sites/shop/shared":           false,
-		"/srv/falak/sites/shop/current/storage":  false,
-		"/srv/falak/sites/shop/shared/../../etc": false,
-		"/etc/shared/x":                          false,
+		"/srv/forest/sites/shop/shared/storage":   true,
+		"/srv/forest/sites/shop/shared":           false,
+		"/srv/forest/sites/shop/current/storage":  false,
+		"/srv/forest/sites/shop/shared/../../etc": false,
+		"/etc/shared/x": false,
 	} {
 		_, err := e.svc.Create(ctx, CreatePayload{Volume: Ref{ID: id1, Kind: KindSharedPath, Path: p}}, &nopStream{})
 		if (err == nil) != ok {
@@ -713,7 +713,7 @@ func TestInventory(t *testing.T) {
 	if _, err := e.svc.Create(ctx, CreatePayload{Volume: sized(id1), SizeBytes: 16 << 20}, &nopStream{}); err != nil {
 		t.Fatal(err)
 	}
-	e.mounted[e.fs.P("/var/lib/falak/volumes/"+id1)] = true
+	e.mounted[e.fs.P("/var/lib/forest/volumes/"+id1)] = true
 	dv := Ref{ID: id2, Kind: KindDocker, Name: "pg"}
 	if _, err := e.svc.Create(ctx, CreatePayload{Volume: dv}, &nopStream{}); err != nil {
 		t.Fatal(err)
@@ -790,16 +790,16 @@ func TestUploadErrorsNeverCarryTheSignature(t *testing.T) {
 	}
 }
 
-// sharedEnv has a classic site's shared path /srv/falak/sites/shop/shared/storage and a secret outside it.
+// sharedEnv has a classic site's shared path /srv/forest/sites/shop/shared/storage and a secret outside it.
 func sharedEnv(t *testing.T, st *store) (*env, Ref) {
 	e := newEnv(t, func(d *Deps) {
 		if st != nil {
 			d.HTTP = st.srv.Client()
 		}
 	})
-	write(t, e.fs, "/srv/falak/sites/shop/shared/storage/app.log", "log")
+	write(t, e.fs, "/srv/forest/sites/shop/shared/storage/app.log", "log")
 	write(t, e.fs, "/outside/shadow", "secret")
-	return e, Ref{ID: id1, Kind: KindSharedPath, Path: "/srv/falak/sites/shop/shared/storage"}
+	return e, Ref{ID: id1, Kind: KindSharedPath, Path: "/srv/forest/sites/shop/shared/storage"}
 }
 
 // swap replaces a directory with a symlink to /outside (what a site's user can do to its own shared directory).
@@ -817,7 +817,7 @@ func TestSharedPathSymlinkSwapsAreRefused(t *testing.T) {
 	st := newStore(t)
 	ctx := context.Background()
 	dest := Location{Kind: "presigned_url", URL: st.url("snap")}
-	for _, dir := range []string{"/srv/falak/sites/shop/shared/storage", "/srv/falak/sites/shop/shared"} {
+	for _, dir := range []string{"/srv/forest/sites/shop/shared/storage", "/srv/forest/sites/shop/shared"} {
 		t.Run(dir, func(t *testing.T) {
 			e, vol := sharedEnv(t, st)
 			swap(t, e, dir)
@@ -848,7 +848,7 @@ func TestSharedPathSwappedWhileOpening(t *testing.T) {
 	// The directory is swapped between its check and its opening.
 	descendHook = func(comp string) {
 		if comp == "storage" {
-			swap(t, e, "/srv/falak/sites/shop/shared/storage")
+			swap(t, e, "/srv/forest/sites/shop/shared/storage")
 		}
 	}
 	t.Cleanup(func() { descendHook = nil })
@@ -860,7 +860,7 @@ func TestSharedPathSwappedWhileOpening(t *testing.T) {
 func TestSharedPathDelete(t *testing.T) {
 	e, vol := sharedEnv(t, nil)
 	res, err := e.svc.Delete(context.Background(), DeletePayload{Volume: vol}, &nopStream{})
-	if err != nil || !res.(DeleteResult).Deleted || e.fs.Exists("/srv/falak/sites/shop/shared/storage") || !e.fs.Exists("/srv/falak/sites/shop/shared") {
+	if err != nil || !res.(DeleteResult).Deleted || e.fs.Exists("/srv/forest/sites/shop/shared/storage") || !e.fs.Exists("/srv/forest/sites/shop/shared") {
 		t.Fatalf("%+v %v", res, err)
 	}
 }
@@ -920,7 +920,7 @@ func TestStagingIsOnTheVolumeStoreAndChecksFreeSpace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	staging := e.fs.P("/var/lib/falak/volumes/.staging")
+	staging := e.fs.P("/var/lib/forest/volumes/.staging")
 	if fi, err := os.Stat(staging); err != nil || fi.Mode().Perm() != 0o700 || len(statted) == 0 || statted[0] != staging {
 		t.Fatalf("staging %v %v %v", fi, err, statted)
 	}
@@ -964,7 +964,7 @@ func TestCreateNeverAdoptsAnotherDockerVolume(t *testing.T) {
 	if res, err := e.svc.Create(ctx, CreatePayload{Volume: vol, Adopt: true}, &nopStream{}); err != nil || res.(CreateResult).Created {
 		t.Fatalf("adopt: %+v %v", res, err)
 	}
-	// A retried create of the same volume is fine: Falak labels what it creates with the volume's id.
+	// A retried create of the same volume is fine: Forest labels what it creates with the volume's id.
 	mine := Ref{ID: id2, Kind: KindDocker, Name: "mine"}
 	for i, created := range []bool{true, false} {
 		res, err := e.svc.Create(ctx, CreatePayload{Volume: mine}, &nopStream{})

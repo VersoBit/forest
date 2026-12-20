@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Secrets\Contracts\Data;
+namespace Forest\Secrets\Contracts\Data;
 
 /**
  * Secrets resolved for a scope chain. Contains secret values: never log it or send it to the UI.

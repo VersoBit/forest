@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/deploy.prune.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/deploy.prune.schema.json",
   "title": "deploy.prune — delete old releases, keeping the newest N (never current)",
   "type": "object",
   "additionalProperties": false,
@@ -11,7 +11,7 @@
     "site": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
-      "description": "Site slug (directory name under /srv/falak/sites)"
+      "description": "Site slug (directory name under /srv/forest/sites)"
     },
     "sites_root": {
       "allOf": [
@@ -20,7 +20,7 @@
           "pattern": "^/"
         }
       ],
-      "default": "/srv/falak/sites"
+      "default": "/srv/forest/sites"
     },
     "keep": {
       "type": "integer",

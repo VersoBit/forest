@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Servers\Domain\Enums;
+namespace Forest\Servers\Domain\Enums;
 
 enum PhpVersionStatus: string
 {

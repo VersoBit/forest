@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Edge\Application\Actions;
+namespace Forest\Edge\Application\Actions;
 
-use Falak\Edge\Domain\Models\DnsCredential;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Edge\Domain\Models\DnsCredential;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Identity\Contracts\AuditLog;
 use Illuminate\Validation\ValidationException;
 
 final class DeleteDnsCredential

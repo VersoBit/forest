@@ -1,29 +1,29 @@
 <?php
 
-use Falak\Alerting\Domain\Models\Alert;
-use Falak\Fleet\Domain\Models\Certificate;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Insights\Contracts\IssueKind;
-use Falak\Insights\Contracts\IssueStatus;
-use Falak\Insights\Domain\Models\Issue;
-use Falak\Network\Application\ConfigureConnections;
-use Falak\Network\Application\ExposedPorts;
-use Falak\Network\Application\Jobs\ResolvePeerNames;
-use Falak\Network\Domain\Enums\ApplyStatus;
-use Falak\Network\Domain\Models\FirewallRule;
-use Falak\Network\Domain\Models\FirewallState;
-use Falak\Network\Domain\Models\NetworkObservation;
-use Falak\Network\Domain\Models\PrivateNetwork;
-use Falak\Network\Domain\Models\PrivateNetworkMember;
-use Falak\Sites\Contracts\BuildMode;
-use Falak\Sites\Contracts\Data\LaravelSettings;
-use Falak\Sites\Contracts\Framework;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetRole;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
+use Forest\Alerting\Domain\Models\Alert;
+use Forest\Fleet\Domain\Models\Certificate;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Insights\Contracts\IssueKind;
+use Forest\Insights\Contracts\IssueStatus;
+use Forest\Insights\Domain\Models\Issue;
+use Forest\Network\Application\ConfigureConnections;
+use Forest\Network\Application\ExposedPorts;
+use Forest\Network\Application\Jobs\ResolvePeerNames;
+use Forest\Network\Domain\Enums\ApplyStatus;
+use Forest\Network\Domain\Models\FirewallRule;
+use Forest\Network\Domain\Models\FirewallState;
+use Forest\Network\Domain\Models\NetworkObservation;
+use Forest\Network\Domain\Models\PrivateNetwork;
+use Forest\Network\Domain\Models\PrivateNetworkMember;
+use Forest\Sites\Contracts\BuildMode;
+use Forest\Sites\Contracts\Data\LaravelSettings;
+use Forest\Sites\Contracts\Framework;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetRole;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
@@ -37,7 +37,7 @@ require_once __DIR__.'/../../../Fleet/tests/Support/helpers.php';
 require_once __DIR__.'/../../../Databases/tests/Support/helpers.php';
 
 beforeEach(function () {
-    config(['fleet.ca_path' => sys_get_temp_dir().'/falak-ca-test', 'telemetry.metrics.query_url' => '']);
+    config(['fleet.ca_path' => sys_get_temp_dir().'/forest-ca-test', 'telemetry.metrics.query_url' => '']);
     Carbon::setTestNow('2026-10-15 12:00:00');
     [$this->user, $this->organization] = actingAsMember(Role::Admin);
     $this->server = network_server($this->organization, ['name' => 'app-1', 'ipv4' => '203.0.113.10']);
@@ -190,11 +190,11 @@ it('audits native sites\' listeners too, and resolves nothing from a cut listene
     expect($issues[1]->refresh()->status)->toBe(IssueStatus::Resolved)->and($issues[0]->refresh()->status)->toBe(IssueStatus::Open);
 });
 
-it('treats every public port as reachable while the firewall is not applied, except the ones Falak exposes', function () {
+it('treats every public port as reachable while the firewall is not applied, except the ones Forest exposes', function () {
     Bus::fake([ResolvePeerNames::class]);
     FirewallState::query()->whereKey($this->server->id)->update(['status' => ApplyStatus::Failed->value]);
     $db = databases_instance($this->organization, 'postgresql', $this->server, ['public_access' => true, 'host_port' => 25432]);
-    $network = PrivateNetwork::query()->create(['organization_id' => $this->organization->id, 'name' => 'mesh', 'cidr' => '10.90.0.0/24', 'interface' => 'falak0', 'listen_port' => 51820]);
+    $network = PrivateNetwork::query()->create(['organization_id' => $this->organization->id, 'name' => 'mesh', 'cidr' => '10.90.0.0/24', 'interface' => 'forest0', 'listen_port' => 51820]);
     PrivateNetworkMember::query()->create(['network_id' => $network->id, 'organization_id' => $this->organization->id, 'server_id' => $this->server->id,
         'address' => '10.90.0.1', 'public_key' => 'xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=', 'key_status' => 'installed', 'status' => 'applied']);
     $peer = network_server($this->organization, ['name' => 'app-2', 'ipv4' => '203.0.113.11']);
@@ -212,7 +212,7 @@ it('treats every public port as reachable while the firewall is not applied, exc
 
 it('matches the first firewall rule that applies to everyone', function () {
     $rules = [
-        ['id' => 'wg', 'action' => 'accept', 'protocol' => 'any', 'interface' => 'falak0'],
+        ['id' => 'wg', 'action' => 'accept', 'protocol' => 'any', 'interface' => 'forest0'],
         ['id' => 'deny', 'action' => 'drop', 'protocol' => 'tcp', 'ports' => ['8000-8100']],
         ['id' => 'office', 'action' => 'accept', 'protocol' => 'tcp', 'ports' => ['9000'], 'sources' => ['198.51.100.0/24']],
         ['id' => 'all', 'action' => 'accept', 'protocol' => 'any'],
@@ -229,7 +229,7 @@ it('alerts on conntrack near full, stale WireGuard peers and latency spikes once
     $report = fn (int $minute, float $ms, ?int $handshake, bool $ok = true) => net_report([
         'at' => now()->addMinutes($minute)->toIso8601String(),
         'conntrack' => ['entries' => 900, 'limit' => 1000, 'accounting' => 'on'],
-        'wireguard' => [['interface' => 'falak0', 'public_key' => 'TrMvSoP4jYQlY6RIzBgbssQqY3vxI2Pi+y71lOWWXX0=', 'name' => $peerName, 'allowed_ips' => ['10.90.0.2/32'],
+        'wireguard' => [['interface' => 'forest0', 'public_key' => 'TrMvSoP4jYQlY6RIzBgbssQqY3vxI2Pi+y71lOWWXX0=', 'name' => $peerName, 'allowed_ips' => ['10.90.0.2/32'],
             'handshake_age_s' => $handshake, 'rx_bytes' => 1, 'tx_bytes' => 2]],
         'probes' => [['name' => $peerName, 'kind' => 'server', 'host' => '10.90.0.2', 'port' => 1, 'ok' => $ok, 'connect_ms' => $ok ? $ms : null, ...($ok ? [] : ['error' => 'timeout'])]],
     ]);
@@ -296,11 +296,11 @@ it('queries the metrics of the server only', function () {
     Http::preventStrayRequests();
     config(['telemetry.metrics.backend' => 'victoriametrics', 'telemetry.metrics.query_url' => 'http://vm:8428']);
     Http::fake(['vm:8428/api/v1/query_range' => Http::response(['status' => 'success', 'data' => ['resultType' => 'matrix', 'result' => [
-        ['metric' => ['falak_net_state' => 'established'], 'values' => [[1_790_000_000, '7']]],
+        ['metric' => ['forest_net_state' => 'established'], 'values' => [[1_790_000_000, '7']]],
     ]]])]);
 
     $this->getJson("/network/servers/{$this->server->id}/connections")->assertOk()->assertJsonPath('charts.states.0.points.0', [1_790_000_000, 7]);
-    Http::assertSent(fn (Request $r) => str_contains((string) $r['query'], 'falak_server_id="'.strtoupper($this->server->id).'"'));
+    Http::assertSent(fn (Request $r) => str_contains((string) $r['query'], 'forest_server_id="'.strtoupper($this->server->id).'"'));
 });
 
 it('shows a database its connected clients', function () {
@@ -324,7 +324,7 @@ it('shows a database its connected clients', function () {
 
 it('sends net.connections.configure with peers, databases and names, only when it changed', function () {
     $gateway = FakeAgentGateway::install();
-    $network = PrivateNetwork::query()->create(['organization_id' => $this->organization->id, 'name' => 'mesh', 'cidr' => '10.90.0.0/24', 'interface' => 'falak0', 'listen_port' => 51820]);
+    $network = PrivateNetwork::query()->create(['organization_id' => $this->organization->id, 'name' => 'mesh', 'cidr' => '10.90.0.0/24', 'interface' => 'forest0', 'listen_port' => 51820]);
     $peer = network_server($this->organization, ['name' => 'app-2', 'ipv4' => '203.0.113.11']);
     foreach ([[$this->server, '10.90.0.1', 'xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg='], [$peer, '10.90.0.2', 'TrMvSoP4jYQlY6RIzBgbssQqY3vxI2Pi+y71lOWWXX0=']] as [$s, $address, $key]) {
         PrivateNetworkMember::query()->create(['network_id' => $network->id, 'organization_id' => $this->organization->id, 'server_id' => $s->id,
@@ -362,7 +362,7 @@ it('sends net.connections.configure with peers, databases and names, only when i
 it('shows a site its containers\' connections per compose service, to telemetry viewers', function () {
     Bus::fake([ResolvePeerNames::class]);
     $site = Site::query()->create(['organization_id' => $this->organization->id, 'name' => 'Shop', 'slug' => 'shop', 'runtime' => SiteRuntime::Compose,
-        'build_mode' => BuildMode::Native, 'framework' => Framework::Laravel, 'web_directory' => 'public', 'unix_user' => 'falak', 'isolated' => false,
+        'build_mode' => BuildMode::Native, 'framework' => Framework::Laravel, 'web_directory' => 'public', 'unix_user' => 'forest', 'isolated' => false,
         'deploy_script' => '', 'laravel' => new LaravelSettings]);
     SiteTarget::query()->create(['site_id' => $site->id, 'server_id' => $this->server->id, 'role' => TargetRole::Leader, 'status' => TargetStatus::Ready]);
     $container = fn (string $service, array $peers) => ['kind' => 'container', 'name' => "shop-{$service}-1", 'site' => 'shop', 'compose_service' => $service,

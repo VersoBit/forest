@@ -1,5 +1,5 @@
 {
-  "endpoint": "https://otel.falak.example:4318",
+  "endpoint": "https://otel.forest.example:4318",
   "headers": { "Authorization": "Bearer otlp-secret" },
   "resource": { "org_id": "01J9ZQ4C5M8W3X2Y1V0T9S8R7Q", "server_id": "01J9ZQ4C5M8W3X2Y1V0T9S8R7P", "environment": "production" },
   "sampling": { "traces_ratio": 0.25 },
@@ -8,12 +8,12 @@
       "deployment_id": "01J9ZQ4C5M8W3X2Y1V0T9S8R7M", "release_id": "01J9ZQ4C5M8W3X2Y1V0T9S8R7K", "unix_user": "shop", "isolated": true, "runtime": "php-fpm" }
   ],
   "log_sources": [
-    { "path": "/srv/falak/sites/shop-example-com/shared/storage/logs/*.log", "site": "shop-example-com", "format": "plain" },
+    { "path": "/srv/forest/sites/shop-example-com/shared/storage/logs/*.log", "site": "shop-example-com", "format": "plain" },
     { "path": "/var/log/caddy/access.log", "service": "caddy", "format": "json" },
     { "path": "/var/www/html/storage/logs/*.log", "site": "shop-example-com", "container": true, "compose_service": "app", "multiline": "laravel" },
-    { "path": "/var/log/falak/php-fpm-slow/shop-example-com.log", "site": "shop-example-com", "origin": "php_fpm_slow", "multiline_pattern": "^\\[\\d{2}-[A-Za-z]{3}-\\d{4} \\d{2}:\\d{2}:\\d{2}\\]" }
+    { "path": "/var/log/forest/php-fpm-slow/shop-example-com.log", "site": "shop-example-com", "origin": "php_fpm_slow", "multiline_pattern": "^\\[\\d{2}-[A-Za-z]{3}-\\d{4} \\d{2}:\\d{2}:\\d{2}\\]" }
   ],
-  "docker_logs": { "enabled": true, "label_selector": { "falak.managed": "true" } },
+  "docker_logs": { "enabled": true, "label_selector": { "forest.managed": "true" } },
   "metrics": { "enabled": true, "interval_s": 15 },
   "insights": { "enabled": true },
   "buffer_max_bytes": 67108864

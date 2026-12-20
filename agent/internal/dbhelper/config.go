@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// Settings are the user-tunable knobs of an instance (FALAK_DB_SETTINGS, or --settings for `config render`). Zero
+// Settings are the user-tunable knobs of an instance (FOREST_DB_SETTINGS, or --settings for `config render`). Zero
 // values take the engine's defaults; unknown fields are rejected.
 type Settings struct {
 	MaxConnections       int      `json:"max_connections,omitempty"`        // postgres (100), mysql/mariadb (151)
@@ -23,7 +23,7 @@ type Settings struct {
 	Bind                 []string `json:"bind,omitempty"`                   // redis/valkey bind addresses (* -::*)
 	// ReadOnly (sql) refuses writes in the rendered config, so it holds across restarts: a point-in-time restore's copy
 	// while it is inspected. PostgreSQL default_transaction_read_only; MySQL super_read_only + read_only; MariaDB
-	// read_only (accounts with READ ONLY ADMIN, root, still write). falak-db's own sessions are not held back.
+	// read_only (accounts with READ ONLY ADMIN, root, still write). forest-db's own sessions are not held back.
 	ReadOnly bool `json:"read_only,omitempty"`
 	// EventScheduler (mysql/mariadb) false turns the event scheduler off: no event writes while binlogs are replayed or
 	// a copy is inspected.
@@ -128,10 +128,10 @@ type RenderInput struct {
 	// PasswordSHA256 is the hex SHA-256 of the redis/valkey password, for the ACL file (the plaintext never lands in
 	// a config file).
 	PasswordSHA256 string
-	// PreviousPasswordSHA256 stays valid next to it while a rotation overlaps (FALAK_DB_PREVIOUS_PASSWORD_FILE).
+	// PreviousPasswordSHA256 stays valid next to it while a rotation overlaps (FOREST_DB_PREVIOUS_PASSWORD_FILE).
 	PreviousPasswordSHA256 string
 	// QueryInsights loads what top queries need at start: PostgreSQL pg_stat_statements, MariaDB performance_schema
-	// (query-insights.json next to the settings file, or FALAK_DB_QUERY_INSIGHTS). Not a setting: an older helper
+	// (query-insights.json next to the settings file, or FOREST_DB_QUERY_INSIGHTS). Not a setting: an older helper
 	// rejects unknown settings, and never reads the file.
 	QueryInsights bool
 }
@@ -181,7 +181,7 @@ type confWriter struct{ strings.Builder }
 
 func (w *confWriter) line(format string, a ...any) { fmt.Fprintf(&w.Builder, format+"\n", a...) }
 
-const header = "# Rendered by falak-db at every container start: do not edit, changes are lost.\n"
+const header = "# Rendered by forest-db at every container start: do not edit, changes are lost.\n"
 
 // pgQuote quotes a postgresql.conf string value.
 func pgQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
@@ -218,7 +218,7 @@ func renderPostgres(in RenderInput) ([]File, Tuning, error) {
 	w.line("# Point-in-time recovery: every WAL segment is spooled; the agent ships the spool.")
 	w.line("wal_level = replica")
 	w.line("archive_mode = on")
-	w.line("archive_command = 'falak-db wal-push %%p'")
+	w.line("archive_command = 'forest-db wal-push %%p'")
 	w.line("archive_timeout = 60")
 	w.line("max_wal_senders = 10")
 	w.line("")
@@ -264,7 +264,7 @@ func renderPostgres(in RenderInput) ([]File, Tuning, error) {
 	w.line("datestyle = 'iso, mdy'")
 	w.line("default_text_search_config = 'pg_catalog.english'")
 	w.line("")
-	w.line("# Written by `falak-db recover` into a restored data directory.")
+	w.line("# Written by `forest-db recover` into a restored data directory.")
 	w.line("include_if_exists = %s", pgQuote(strings.TrimRight(in.DataDir, "/")+"/"+recoveryConf))
 
 	h := &confWriter{}
@@ -452,7 +452,7 @@ func renderKV(in RenderInput) ([]File, Tuning, error) {
 	} else {
 		w.line("port %d", kvPort)
 	}
-	w.line("# falak-db talks to the server over this socket only.")
+	w.line("# forest-db talks to the server over this socket only.")
 	w.line("unixsocket %s", kvSocket)
 	w.line("unixsocketperm 700")
 	w.line("aclfile %s", kvACLPath)
@@ -490,7 +490,7 @@ func renderKV(in RenderInput) ([]File, Tuning, error) {
 		w.line("slowlog-log-slower-than -1")
 	}
 
-	// The default user, with the password as a SHA-256 hash. CONFIG, DEBUG and MODULE stay with Falak: settings change
+	// The default user, with the password as a SHA-256 hash. CONFIG, DEBUG and MODULE stay with Forest: settings change
 	// by re-rendering at start. Redis 7 and Valkey reject comments in ACL files.
 	hashes := "#" + in.PasswordSHA256
 	if in.PreviousPasswordSHA256 != "" && in.PreviousPasswordSHA256 != in.PasswordSHA256 {

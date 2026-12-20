@@ -1,13 +1,13 @@
 <?php
 
-use Falak\Identity\Application\Actions\ConfirmTwoFactor;
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Identity\Application\Actions\CreateOrganization;
-use Falak\Identity\Application\Actions\EnableTwoFactor;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Identity\Domain\Models\PersonalAccessToken;
+use Forest\Identity\Application\Actions\ConfirmTwoFactor;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Identity\Application\Actions\CreateOrganization;
+use Forest\Identity\Application\Actions\EnableTwoFactor;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Identity\Domain\Models\PersonalAccessToken;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Fortify;

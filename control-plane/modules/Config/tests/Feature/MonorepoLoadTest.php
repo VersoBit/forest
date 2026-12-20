@@ -1,20 +1,20 @@
 <?php
 
-use Falak\Config\Application\Drift\DriftChecker;
-use Falak\Config\Application\Runs\PlanFile;
-use Falak\Config\Domain\Enums\RunStatus;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Previews\Domain\Models\PreviewSettings;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Domain\Models\Environment;
+use Forest\Config\Application\Drift\DriftChecker;
+use Forest\Config\Application\Runs\PlanFile;
+use Forest\Config\Domain\Enums\RunStatus;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Previews\Domain\Models\PreviewSettings;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Domain\Models\Environment;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Yaml\Yaml;
 
 require_once __DIR__.'/../Support/helpers.php';
 
 /*
-| A monorepo's falak.yaml: 40 units (apps with workers, schedules and domains, docker apps with volumes, compose
+| A monorepo's forest.yaml: 40 units (apps with workers, schedules and domains, docker apps with volumes, compose
 | stacks, functions, databases, Redis) in 3 environments with overrides and previews: production and QA through
 | validate → plan → apply → drift, staging planned, with the fake gateways. The query ceilings are the measured
 | counts plus headroom: a plan or a drift check that starts querying per unit and field (an N+1) fails here.

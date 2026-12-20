@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Templates\Application\Catalog;
+namespace Forest\Templates\Application\Catalog;
 
 use Illuminate\Http\Client\Factory as Http;
 use Illuminate\Http\Client\HttpClientException;
@@ -12,7 +12,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Downloads the published catalog (falak-sh/templates releases: catalog.json + catalog.tar.gz) into
+ * Downloads the published catalog (VersoBit/forest-templates releases: catalog.json + catalog.tar.gz) into
  * templates.synced_path/<version>/ and points current.json at it. Every failure leaves the last good copy in place.
  */
 final class CatalogSync

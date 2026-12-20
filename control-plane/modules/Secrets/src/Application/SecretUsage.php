@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Secrets\Application;
+namespace Forest\Secrets\Application;
 
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\VariableReferences;
-use Falak\Secrets\Domain\Models\Secret;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\VariableReferences;
+use Forest\Secrets\Domain\Models\Secret;
+use Forest\Sites\Contracts\SiteDirectory;
 
 /**
  * "Used by": the site services whose current variables reference a secret by name and resolve that name to it

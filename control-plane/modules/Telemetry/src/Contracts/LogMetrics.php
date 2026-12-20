@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Telemetry\Contracts;
+namespace Forest\Telemetry\Contracts;
 
 use DateTimeInterface;
-use Falak\Telemetry\Contracts\Data\MetricSeries;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
+use Forest\Telemetry\Contracts\Data\MetricSeries;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
 
 /**
  * LogQL metric queries (`count_over_time`, `quantile_over_time` …) over a time range, as series. Callers must include
- * an organization matcher (`falak_org_id="…"`) in every stream selector — build them with {@see PromQl::label()}.
+ * an organization matcher (`forest_org_id="…"`) in every stream selector — build them with {@see PromQl::label()}.
  */
 interface LogMetrics
 {

@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Recipes\Application\Actions;
+namespace Forest\Recipes\Application\Actions;
 
-use Falak\Recipes\Domain\BuiltinRecipe;
-use Falak\Recipes\Domain\Models\Recipe;
+use Forest\Recipes\Domain\BuiltinRecipe;
+use Forest\Recipes\Domain\Models\Recipe;
 
 /**
  * Copies a built-in recipe into the organization so it can be customised.

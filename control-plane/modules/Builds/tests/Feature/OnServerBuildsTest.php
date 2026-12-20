@@ -1,25 +1,25 @@
 <?php
 
-use Falak\Builds\Application\Actions\InstallServerBuilder;
-use Falak\Builds\Application\Artifacts\ArtifactStorage;
-use Falak\Builds\Contracts\BuildService;
-use Falak\Builds\Contracts\BuildStatus;
-use Falak\Builds\Contracts\Data\BuildRequest;
-use Falak\Builds\Domain\Models\Build;
-use Falak\Builds\Domain\Models\Builder;
-use Falak\Builds\Infrastructure\EloquentBuildService;
-use Falak\Deployments\Application\Actions\TriggerDeployment;
-use Falak\Deployments\Domain\Enums\DeploymentStatus;
-use Falak\Deployments\Domain\Enums\Trigger;
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Fleet\Contracts\AgentStatus;
-use Falak\Fleet\Contracts\Data\AgentInfo;
-use Falak\Fleet\Events\AgentFactsReported;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Servers\Events\ServerDeleted;
-use Falak\Servers\Events\ServerProvisioned;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Builds\Application\Actions\InstallServerBuilder;
+use Forest\Builds\Application\Artifacts\ArtifactStorage;
+use Forest\Builds\Contracts\BuildService;
+use Forest\Builds\Contracts\BuildStatus;
+use Forest\Builds\Contracts\Data\BuildRequest;
+use Forest\Builds\Domain\Models\Build;
+use Forest\Builds\Domain\Models\Builder;
+use Forest\Builds\Infrastructure\EloquentBuildService;
+use Forest\Deployments\Application\Actions\TriggerDeployment;
+use Forest\Deployments\Domain\Enums\DeploymentStatus;
+use Forest\Deployments\Domain\Enums\Trigger;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Fleet\Contracts\AgentStatus;
+use Forest\Fleet\Contracts\Data\AgentInfo;
+use Forest\Fleet\Events\AgentFactsReported;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Servers\Events\ServerDeleted;
+use Forest\Servers\Events\ServerProvisioned;
+use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Cache\CacheManager;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Events\CallQueuedListener;
@@ -31,11 +31,11 @@ use Illuminate\Support\Str;
 require_once __DIR__.'/../../../Deployments/tests/Support/helpers.php';
 
 beforeEach(function () {
-    $this->artifacts = sys_get_temp_dir().'/falak-artifacts-'.Str::random(8);
+    $this->artifacts = sys_get_temp_dir().'/forest-artifacts-'.Str::random(8);
     config([
         'builds.artifacts.driver' => 'local',
         'builds.artifacts.local.root' => $this->artifacts,
-        'builds.artifacts.local.url' => 'http://falak.test',
+        'builds.artifacts.local.url' => 'http://forest.test',
         'builds.local_builder.token' => 'local-builder-token-123',
     ]);
     app()->forgetInstance(ArtifactStorage::class);
@@ -97,7 +97,7 @@ function on_server_token(DeployWorld $world, string $serverId): string
 {
     $env = collect($world->agents->dispatched('system.write_file', $serverId))
         ->last(fn ($c) => $c['payload']['path'] === InstallServerBuilder::ENV_PATH);
-    preg_match('/FALAK_BUILDER_TOKEN=(\S+)/', $env['payload']['content'], $m);
+    preg_match('/FOREST_BUILDER_TOKEN=(\S+)/', $env['payload']['content'], $m);
 
     return $m[1];
 }
@@ -114,9 +114,9 @@ it('pins on-server builds to a capped builder installed on demand on the leader 
         ->and($build->mode)->toBe('native')
         ->and($builder->pool)->toBeFalse()
         ->and($builder->kind)->toBe('server')
-        ->and($files[InstallServerBuilder::UNIT_PATH]['payload']['content'])->toContain('Slice=falak-build.slice', 'EnvironmentFile=-/etc/falak/builder-caps.env')
+        ->and($files[InstallServerBuilder::UNIT_PATH]['payload']['content'])->toContain('Slice=forest-build.slice', 'EnvironmentFile=-/etc/forest/builder-caps.env')
         ->and($files[InstallServerBuilder::SLICE_PATH]['payload']['content'])->toContain('MemoryMax=4915M', 'CPUQuota=300%', 'TasksMax=4096', 'IOWeight=50', 'CPUWeight=50')
-        ->and($files[InstallServerBuilder::CAPS_ENV_PATH]['payload']['content'])->toContain('FALAK_BUILD_MEMORY_MB=4915', 'FALAK_BUILD_CPUS=3', 'FALAK_BUILD_CGROUP_PARENT=falak-build.slice')
+        ->and($files[InstallServerBuilder::CAPS_ENV_PATH]['payload']['content'])->toContain('FOREST_BUILD_MEMORY_MB=4915', 'FOREST_BUILD_CPUS=3', 'FOREST_BUILD_CGROUP_PARENT=forest-build.slice')
         ->and($world->agents->dispatched('system.exec'))->toHaveCount(1)
         // Replicated sites build once, on the leader only.
         ->and(Builder::query()->where('server_id', $world->servers[1]->id)->exists())->toBeFalse();
@@ -166,15 +166,15 @@ it('lets a builder server (pool) take pinned builds of its own server and every 
 
 it('renders caps from the facts, leaving out unknown ones, with the disk guard only when configured', function () {
     expect(InstallServerBuilder::slice(InstallServerBuilder::caps([], false)))->not->toContain('MemoryMax', 'CPUQuota')
-        ->and(InstallServerBuilder::capsEnvironment(InstallServerBuilder::caps([], false)))->toBe("FALAK_BUILD_CGROUP_PARENT=falak-build.slice\n");
+        ->and(InstallServerBuilder::capsEnvironment(InstallServerBuilder::caps([], false)))->toBe("FOREST_BUILD_CGROUP_PARENT=forest-build.slice\n");
 
     config(['builds.caps.memory_percent' => 50, 'builds.caps.min_free_gb' => '8', 'builds.caps.abort_free_gb' => '3']);
     $caps = InstallServerBuilder::caps(['memory_bytes' => 2 * 1024 ** 3, 'cpus' => 8], false);
 
     expect(InstallServerBuilder::slice($caps))->toContain('MemoryMax=1024M', 'CPUQuota=700%')
         ->and(InstallServerBuilder::capsEnvironment($caps))->toBe(implode("\n", [
-            'FALAK_BUILD_MEMORY_MB=1024', 'FALAK_BUILD_CPUS=7', 'FALAK_BUILD_CGROUP_PARENT=falak-build.slice',
-            'FALAK_BUILD_MIN_FREE_GB=8', 'FALAK_BUILD_ABORT_FREE_GB=3', '',
+            'FOREST_BUILD_MEMORY_MB=1024', 'FOREST_BUILD_CPUS=7', 'FOREST_BUILD_CGROUP_PARENT=forest-build.slice',
+            'FOREST_BUILD_MIN_FREE_GB=8', 'FOREST_BUILD_ABORT_FREE_GB=3', '',
         ]));
 });
 
@@ -193,7 +193,7 @@ it('re-renders the caps when the server reports new memory or cores, without rot
 
     expect($slice['payload']['content'])->toContain('MemoryMax=9830M', 'CPUQuota=700%')
         ->and($world->agents->last('system.exec')['payload']['script'])
-        ->toContain('systemctl daemon-reload', 'systemctl set-property --runtime falak-build.slice MemoryMax=9830M CPUQuota=700% TasksMax=4096 IOWeight=50 CPUWeight=50')
+        ->toContain('systemctl daemon-reload', 'systemctl set-property --runtime forest-build.slice MemoryMax=9830M CPUQuota=700% TasksMax=4096 IOWeight=50 CPUWeight=50')
         ->not->toContain('restart')
         // The unit is current already: only the caps are rewritten.
         ->and(collect($world->agents->dispatched('system.write_file'))->where('payload.path', InstallServerBuilder::UNIT_PATH))->toHaveCount(1)
@@ -302,8 +302,8 @@ it('brings builders installed before the caps up to date without a token rotatio
     $paths = array_map(fn ($c) => $c['payload']['path'] ?? $c['handle']->type, $sent);
 
     expect($paths)->toBe([InstallServerBuilder::UNIT_PATH, InstallServerBuilder::SLICE_PATH, InstallServerBuilder::CAPS_ENV_PATH, 'system.exec'])
-        ->and($sent[0]['payload']['content'])->toContain('Slice=falak-build.slice')
-        ->and($sent[3]['payload']['script'])->toContain('systemctl daemon-reload', 'set-property --runtime falak-build.slice MemoryMax=4915M')
+        ->and($sent[0]['payload']['content'])->toContain('Slice=forest-build.slice')
+        ->and($sent[3]['payload']['script'])->toContain('systemctl daemon-reload', 'set-property --runtime forest-build.slice MemoryMax=4915M')
         ->not->toContain('restart')
         ->and($builder->refresh()->token_hash)->toBe($token)
         ->and($builder->caps['cpus'])->toBe(3);

@@ -1,18 +1,18 @@
 <?php
 
-use Falak\Edge\Contracts\TailnetSites;
-use Falak\Fleet\Domain\Models\Certificate;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Identity\Events\OrganizationDeleted;
-use Falak\Network\Contracts\Firewalls;
-use Falak\Network\Contracts\Tailnet;
-use Falak\Network\Domain\Models\FirewallRule;
-use Falak\Network\Domain\Models\TailscaleNode;
-use Falak\Network\Domain\Models\TailscaleSetting;
-use Falak\Network\Infrastructure\FirewallCompiler;
-use Falak\Servers\Events\ServerDeleted;
+use Forest\Edge\Contracts\TailnetSites;
+use Forest\Fleet\Domain\Models\Certificate;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Identity\Events\OrganizationDeleted;
+use Forest\Network\Contracts\Firewalls;
+use Forest\Network\Contracts\Tailnet;
+use Forest\Network\Domain\Models\FirewallRule;
+use Forest\Network\Domain\Models\TailscaleNode;
+use Forest\Network\Domain\Models\TailscaleSetting;
+use Forest\Network\Infrastructure\FirewallCompiler;
+use Forest\Servers\Events\ServerDeleted;
 use Tests\Support\FakeAgentGateway;
 
 /*
@@ -26,7 +26,7 @@ require_once __DIR__.'/../../../Fleet/tests/Support/helpers.php';
 const TS_KEY = 'tskey-auth-kAbCdEf1CNTRL-0123456789abcdef';
 
 beforeEach(function () {
-    config(['fleet.ca_path' => sys_get_temp_dir().'/falak-ca-test']);
+    config(['fleet.ca_path' => sys_get_temp_dir().'/forest-ca-test']);
     $this->agents = FakeAgentGateway::install();
     [$this->user, $this->organization] = actingAsMember(Role::Admin);
     $this->server = network_server($this->organization, ['name' => 'Main 1', 'ipv4' => '62.171.130.153', 'ipv6' => '2a02:c207::1']);
@@ -72,13 +72,13 @@ it('joins a server: schema-valid payload with its routes, the key only in the pa
             'url' => 'https://pkgs.tailscale.com/stable/tailscale_1.104.1_amd64.tgz',
             'sha256' => '108d1d96ecf410d305571e173516f27038f870919a9b89c914a167c6d33a4528',
             'auth_key' => TS_KEY,
-            'hostname' => 'falak-main-1',
+            'hostname' => 'forest-main-1',
             'advertise_routes' => ['62.171.130.153/32', '2a02:c207::1/128'],
         ])
         ->and($node->status)->toBe(TailscaleNode::INSTALLING)
         ->and($node->command_id)->toBe($command['handle']->id)
         ->and(json_encode(AuditEntry::query()->get()->map->context))->not->toContain('tskey-')
-        ->and(AuditEntry::query()->where('action', 'network.tailscale_joined')->sole()->context)->toMatchArray(['hostname' => 'falak-main-1']);
+        ->and(AuditEntry::query()->where('action', 'network.tailscale_joined')->sole()->context)->toMatchArray(['hostname' => 'forest-main-1']);
 });
 
 it('refuses to join without a key, or when the agent lacks net.tailscale', function () {
@@ -98,7 +98,7 @@ it('settles the node from the result, and records failures without the key', fun
     $command = $this->agents->last('net.tailscale.apply', $this->server->id);
 
     $this->agents->succeed($command['handle'], ['changed' => true, 'active' => true, 'backend_state' => 'Running', 'version' => '1.104.1',
-        'hostname' => 'falak-main-1', 'ipv4' => '100.101.102.103', 'ipv6' => 'fd7a:115c:a1e0::1', 'routes_approved' => true]);
+        'hostname' => 'forest-main-1', 'ipv4' => '100.101.102.103', 'ipv6' => 'fd7a:115c:a1e0::1', 'routes_approved' => true]);
 
     expect($node->refresh())->status->toBe(TailscaleNode::ACTIVE)
         ->ipv4->toBe('100.101.102.103')->ipv6->toBe('fd7a:115c:a1e0::1')->routes_approved->toBeTrue()->version->toBe('1.104.1')->error->toBeNull()
@@ -215,6 +215,6 @@ it('shows the node on the server network tab', function () {
         ->component('Network/ServerNetwork', false)
         ->where('tailscale.configured', true)
         ->where('tailscale.node.status', 'installing')
-        ->where('tailscale.node.hostname', 'falak-main-1')
+        ->where('tailscale.node.hostname', 'forest-main-1')
         ->where('tailscale.can.manage', true));
 });

@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Secrets\Application\Jobs;
+namespace Forest\Secrets\Application\Jobs;
 
-use Falak\Alerting\Contracts\AlertConditions;
-use Falak\Alerting\Contracts\Data\AlertData;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Secrets\Application\Scopes;
-use Falak\Secrets\Domain\Models\Secret;
+use Forest\Alerting\Contracts\AlertConditions;
+use Forest\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Secrets\Application\Scopes;
+use Forest\Secrets\Domain\Models\Secret;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;

@@ -1,4 +1,4 @@
-// Package edge renders the Falak edge model into Caddy JSON and applies it atomically through the
+// Package edge renders the Forest edge model into Caddy JSON and applies it atomically through the
 // Caddy (or FrankenPHP) admin API.
 package edge
 
@@ -12,8 +12,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/localedge"
-	"github.com/OthmanHaba/falak/agent/internal/logs"
+	"github.com/VersoBit/forest/agent/internal/localedge"
+	"github.com/VersoBit/forest/agent/internal/logs"
 )
 
 // Payload is edge.caddy.apply.
@@ -32,11 +32,11 @@ type Payload struct {
 	// id is kept, anything else replaced by a UUID; passed upstream and echoed in the response (and so in the access
 	// log). Without it the rendered config is exactly what it was before the feature.
 	RequestID bool `json:"request_id,omitempty"`
-	// CaddyBuild is Falak's Caddy build (rate_limit and caddy-dns modules) for this server's architecture: sent with
+	// CaddyBuild is Forest's Caddy build (rate_limit and caddy-dns modules) for this server's architecture: sent with
 	// rate limits (feature edge.rate_limit) or DNS-01 certificates (edge.caddy_dns), installed only when the edge's
 	// Caddy lacks a module the config uses.
 	CaddyBuild *CaddyBuild `json:"caddy_build,omitempty"`
-	// LocalEdge is this host's /etc/falak/local-edge.env (set by the agent, never sent): on the control-plane machine
+	// LocalEdge is this host's /etc/forest/local-edge.env (set by the agent, never sent): on the control-plane machine
 	// the edge listens behind the control plane's edge instead of on 80/443.
 	LocalEdge localedge.Config `json:"-"`
 }
@@ -74,7 +74,7 @@ type Site struct {
 	TryDurationS    int               `json:"try_duration_s,omitempty"`
 	RedirectTo      string            `json:"redirect_to,omitempty"`
 	Headers         map[string]string `json:"headers,omitempty"`
-	// RequestHeaders are set on the request sent upstream (kind=reverse_proxy), e.g. X-Falak-Function.
+	// RequestHeaders are set on the request sent upstream (kind=reverse_proxy), e.g. X-Forest-Function.
 	RequestHeaders map[string]string `json:"request_headers,omitempty"`
 	BasicAuth      []BasicAuth       `json:"basic_auth,omitempty"`
 	Redirects      []Redirect        `json:"redirects,omitempty"`
@@ -104,7 +104,7 @@ var accessLogName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 var wildcardSubject = regexp.MustCompile(`^\*\.[a-z0-9-]+(\.[a-z0-9-]+)+$`)
 
 // AccessLogger is the Caddy logger of a site's access log (http.log.access.<AccessLogger>).
-func AccessLogger(name string) string { return "falak-access-" + name }
+func AccessLogger(name string) string { return "forest-access-" + name }
 
 // AccessLogPath is the file a site's access log is written to.
 func AccessLogPath(name string) string { return path.Join(logs.AccessLogDir, name+".log") }
@@ -145,12 +145,12 @@ type Redirect struct {
 }
 
 // AdminListen is where the admin API listens: a unix socket only the edge user (and root, the agent) can open, in
-// falak-edge.service's RuntimeDirectory. A TCP port on localhost would let any local process (a site, a preview's
+// forest-edge.service's RuntimeDirectory. A TCP port on localhost would let any local process (a site, a preview's
 // build) read the config or POST /load. Needs Caddy 2.8+ (socket permissions in the address).
-const AdminListen = "unix//run/falak-edge/admin.sock|0600"
+const AdminListen = "unix//run/forest-edge/admin.sock|0600"
 
 // AdminSocket is the socket path of AdminListen.
-const AdminSocket = "/run/falak-edge/admin.sock"
+const AdminSocket = "/run/forest-edge/admin.sock"
 
 // TokenPlaceholder is the {env.NAME} placeholder Caddy resolves a DNS provider token from: the value lives in the
 // edge service's environment (EdgeEnv, root-only), never in the JSON config the admin API returns or on disk.
@@ -160,7 +160,7 @@ func TokenPlaceholder(token string) string { return "{env." + TokenEnv(token) + 
 // variable).
 func TokenEnv(token string) string {
 	sum := sha256.Sum256([]byte(token))
-	return "FALAK_DNS_TOKEN_" + strings.ToUpper(hex.EncodeToString(sum[:6]))
+	return "FOREST_DNS_TOKEN_" + strings.ToUpper(hex.EncodeToString(sum[:6]))
 }
 
 // Secrets are the DNS provider tokens the payload's config refers to, by environment variable.
@@ -191,7 +191,7 @@ func (p Payload) Environment() []byte {
 	}
 	sort.Strings(keys)
 	var b strings.Builder
-	b.WriteString("# Managed by Falak: DNS provider tokens of the edge (root only)\n")
+	b.WriteString("# Managed by Forest: DNS provider tokens of the edge (root only)\n")
 	for _, k := range keys {
 		b.WriteString(k + "=" + seen[k] + "\n")
 	}
@@ -199,8 +199,8 @@ func (p Payload) Environment() []byte {
 }
 
 // RouteID / UpstreamsID are stable @id values addressable through /id/<id>.
-func RouteID(site string) string     { return "falak-site-" + site }
-func UpstreamsID(site string) string { return "falak-upstreams-" + site }
+func RouteID(site string) string     { return "forest-site-" + site }
+func UpstreamsID(site string) string { return "forest-upstreams-" + site }
 
 type obj = map[string]any
 
@@ -274,7 +274,7 @@ func Render(p Payload, certDir string) (obj, error) {
 			loadFiles = append(loadFiles, obj{
 				"certificate": path.Join(certDir, s.TLS.CertName+".crt"),
 				"key":         path.Join(certDir, s.TLS.CertName+".key"),
-				"tags":        []any{"falak-" + s.TLS.CertName},
+				"tags":        []any{"forest-" + s.TLS.CertName},
 			})
 			tlsRoutes = append(tlsRoutes, routes...)
 		case "wildcard":
@@ -321,7 +321,7 @@ func Render(p Payload, certDir string) (obj, error) {
 		if len(tlsLoggers) > 0 {
 			srv["logs"] = serverLogs(tlsLoggers)
 		}
-		servers["falak"] = srv
+		servers["forest"] = srv
 	}
 	// Caddy adds its HTTP→HTTPS redirects for TLS sites to this existing :80 server. Behind the local edge it always
 	// exists: the server Caddy would create for the redirects otherwise has no PROXY protocol wrapper and listens on
@@ -340,7 +340,7 @@ func Render(p Payload, certDir string) (obj, error) {
 		if len(plainLoggers) > 0 {
 			srv["logs"] = serverLogs(plainLoggers)
 		}
-		servers["falak_http"] = srv
+		servers["forest_http"] = srv
 	}
 	httpApp := obj{"servers": servers}
 	if local.Enabled {
@@ -621,7 +621,7 @@ func serverLogs(loggers obj) obj {
 }
 
 // accessLogging writes every site's access log to its own JSON file (rotated by Caddy at 10 MB, 3 kept) and
-// keeps access entries out of the default log (the falak-edge journal).
+// keeps access entries out of the default log (the forest-edge journal).
 func accessLogging(names map[string]bool) obj {
 	keys := make([]string, 0, len(names))
 	for n := range names {

@@ -1,23 +1,23 @@
 <?php
 
-namespace Falak\Edge\Application\Listeners;
+namespace Forest\Edge\Application\Listeners;
 
-use Falak\Edge\Application\Jobs\SyncCloudflareDns;
-use Falak\Edge\Contracts\EdgeRoutes;
-use Falak\Edge\Domain\Enums\ApplyStatus;
-use Falak\Edge\Domain\Enums\InstallStatus;
-use Falak\Edge\Domain\Models\CertificateInstall;
-use Falak\Edge\Domain\Models\CloudflareTunnel;
-use Falak\Edge\Domain\Models\OriginLock;
-use Falak\Edge\Domain\Models\ServerState;
-use Falak\Edge\Events\CertificateInstallFailed;
-use Falak\Edge\Events\CertificateIssued;
-use Falak\Edge\Events\EdgeApplied;
-use Falak\Fleet\Contracts\SkipsSandboxCommands;
-use Falak\Fleet\Events\CommandFailed;
-use Falak\Fleet\Events\CommandFinished;
-use Falak\Network\Contracts\Firewalls;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Edge\Application\Jobs\SyncCloudflareDns;
+use Forest\Edge\Contracts\EdgeRoutes;
+use Forest\Edge\Domain\Enums\ApplyStatus;
+use Forest\Edge\Domain\Enums\InstallStatus;
+use Forest\Edge\Domain\Models\CertificateInstall;
+use Forest\Edge\Domain\Models\CloudflareTunnel;
+use Forest\Edge\Domain\Models\OriginLock;
+use Forest\Edge\Domain\Models\ServerState;
+use Forest\Edge\Events\CertificateInstallFailed;
+use Forest\Edge\Events\CertificateIssued;
+use Forest\Edge\Events\EdgeApplied;
+use Forest\Fleet\Contracts\SkipsSandboxCommands;
+use Forest\Fleet\Events\CommandFailed;
+use Forest\Fleet\Events\CommandFinished;
+use Forest\Network\Contracts\Firewalls;
+use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Str;
 
@@ -46,7 +46,7 @@ final class HandleEdgeCommandOutcome implements ShouldQueue
         $active = (bool) ($event->result['active'] ?? false);
         $updated = CloudflareTunnel::query()->where('command_id', $event->commandId)->update([
             'status' => $active ? CloudflareTunnel::ACTIVE : CloudflareTunnel::ERROR,
-            'error' => $active ? null : 'cloudflared is installed but not running (journalctl -u falak-cloudflared).',
+            'error' => $active ? null : 'cloudflared is installed but not running (journalctl -u forest-cloudflared).',
         ]);
 
         if ($updated > 0 && $active) {

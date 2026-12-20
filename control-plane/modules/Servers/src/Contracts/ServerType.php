@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Servers\Contracts;
+namespace Forest\Servers\Contracts;
 
 enum ServerType: string
 {

@@ -17,9 +17,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/envlinks"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/envlinks"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // ---- docker.compose.* (docker compose CLI for up/pull/down; the Engine API for ps/restart) ----
@@ -32,7 +32,7 @@ const (
 )
 
 // LabelEnvironmentNetwork "none" keeps a compose service off the environment networks (a template's label).
-const LabelEnvironmentNetwork = "falak.environment_network"
+const LabelEnvironmentNetwork = "forest.environment_network"
 
 type ComposeFile struct {
 	Name    string `json:"name"`
@@ -67,7 +67,7 @@ type ComposeUpPayload struct {
 	Services []string `json:"services,omitempty"`
 	// Mask names the secret variables of env.
 	Mask []string `json:"mask,omitempty"`
-	// JoinNetworks are environment networks (falak-env-<id>), where the environment's databases answer by name: created
+	// JoinNetworks are environment networks (forest-env-<id>), where the environment's databases answer by name: created
 	// before `up` (the control plane's override file declares them for every service), joined after it by any container
 	// still missing them.
 	JoinNetworks []string `json:"join_networks,omitempty"`
@@ -161,7 +161,7 @@ var serviceNameRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
 func validFileName(n string) bool { return fileNameRe.MatchString(n) && n != "." && n != ".." }
 
 // validAssetPath: a relative repository path (any name a repository may hold, e.g. "logo@2x.png" or "my file.txt")
-// without ".", ".." or empty segments, backslashes or control characters. Same rule as falak-builder and the
+// without ".", ".." or empty segments, backslashes or control characters. Same rule as forest-builder and the
 // control plane.
 func validAssetPath(p string) bool {
 	if p == "" || len(p) > 512 || strings.HasPrefix(p, "/") || strings.ContainsRune(p, '\\') {
@@ -326,7 +326,7 @@ func replaceLink(root *os.Root, name, target string) error {
 	if cur, err := root.Readlink(name); err == nil && cur == target {
 		return nil
 	}
-	tmp := "." + name + ".falak-link"
+	tmp := "." + name + ".forest-link"
 	if err := root.RemoveAll(tmp); err != nil {
 		return err
 	}
@@ -373,7 +373,7 @@ func writeAssets(release *os.Root, assets []ComposeAsset, decoded [][]byte) erro
 
 // replaceFile writes name atomically: a new file (O_EXCL, so never through a link) renamed over the old entry.
 func replaceFile(root *os.Root, name string, data []byte, mode os.FileMode) error {
-	tmp := "." + name + ".falak-tmp"
+	tmp := "." + name + ".forest-tmp"
 	if err := root.RemoveAll(tmp); err != nil {
 		return err
 	}
@@ -478,7 +478,7 @@ func (s *Service) composeUp(ctx context.Context, p ComposeUpPayload, st commands
 
 // joinEnvironmentNetworks connects every container of the project to the environment networks (compose recreates
 // containers on its own networks only, so this runs after every `up`), except services labelled
-// falak.environment_network=none (a code sandbox kept on an internal network must not reach the databases).
+// forest.environment_network=none (a code sandbox kept on an internal network must not reach the databases).
 func (s *Service) joinEnvironmentNetworks(ctx context.Context, project string, networks []string, st commands.Stream) error {
 	if len(networks) == 0 {
 		return nil
@@ -561,7 +561,7 @@ func (s *Service) forgetComposeEnv(project string, st commands.Stream) {
 	}
 }
 
-// releaseStackNetworks detaches Falak's own containers (a split-out service run as its own site) from the project's
+// releaseStackNetworks detaches Forest's own containers (a split-out service run as its own site) from the project's
 // networks, so `compose down` can remove them: Docker refuses to remove a network with active endpoints. Best effort:
 // what fails here shows in compose's own output.
 func (s *Service) releaseStackNetworks(ctx context.Context, project string, st commands.Stream) {
@@ -578,7 +578,7 @@ func (s *Service) releaseStackNetworks(ctx context.Context, project string, st c
 		}
 		for _, id := range ids {
 			c, ok, err := s.c.ContainerInspect(ctx, id)
-			// The project's own containers are compose's to remove; only Falak's are detached.
+			// The project's own containers are compose's to remove; only Forest's are detached.
 			if err != nil || !ok || c.Config.Labels[LabelManaged] != "true" || c.Config.Labels[LabelComposeProject] != "" {
 				continue
 			}
@@ -805,7 +805,7 @@ func composeEnv(env map[string]string) []string {
 
 // dockerConfigDir writes a throwaway DOCKER_CONFIG with registry credentials (removed after the command).
 func dockerConfigDir(a *Auth) (string, error) {
-	dir, err := os.MkdirTemp("", "falak-docker-")
+	dir, err := os.MkdirTemp("", "forest-docker-")
 	if err != nil {
 		return "", err
 	}

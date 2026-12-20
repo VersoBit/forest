@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Fleet\Infrastructure\Pki;
+namespace Forest\Fleet\Infrastructure\Pki;
 
 use InvalidArgumentException;
 

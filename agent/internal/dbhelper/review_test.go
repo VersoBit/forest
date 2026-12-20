@@ -109,7 +109,7 @@ func TestRecoverWALDirIsRestricted(t *testing.T) {
 	dir := filepath.Join(th.Root, "var/lib/postgresql/data")
 	os.MkdirAll(dir, 0o700)
 	os.WriteFile(filepath.Join(dir, "backup_label"), []byte("x"), 0o600)
-	for _, d := range []string{"/", "/etc", "/var/lib/postgresql/data", "/replay/../etc", "/replayx", "/replay/", "/var/lib/falak/db"} {
+	for _, d := range []string{"/", "/etc", "/var/lib/postgresql/data", "/replay/../etc", "/replayx", "/replay/", "/var/lib/forest/db"} {
 		os.MkdirAll(filepath.Join(th.Root, d), 0o700)
 		if err := th.Recover(context.Background(), RecoverOptions{WALDir: d}); ExitCode(err) != ExitUsage {
 			t.Errorf("--wal-dir %s: %v", d, err)
@@ -213,7 +213,7 @@ func TestReadPasswordRefusesControlCharacters(t *testing.T) {
 	} {
 		p := writeTemp(t, dir, strings.ReplaceAll(name, " ", "-"), content)
 		env := Env(func(k string) string {
-			if k == "FALAK_DB_PASSWORD_FILE" {
+			if k == "FOREST_DB_PASSWORD_FILE" {
 				return p
 			}
 			return ""
@@ -224,7 +224,7 @@ func TestReadPasswordRefusesControlCharacters(t *testing.T) {
 	}
 	p := writeTemp(t, dir, "ok", "fine pass\r\n")
 	if pw, err := readPassword(Redis, func(k string) string {
-		if k == "FALAK_DB_PASSWORD_FILE" {
+		if k == "FOREST_DB_PASSWORD_FILE" {
 			return p
 		}
 		return ""
@@ -243,15 +243,15 @@ func TestInitForbidsPasswordHashes(t *testing.T) {
 	}
 }
 
-func TestInitMapsFalakPasswordFile(t *testing.T) {
+func TestInitMapsForestPasswordFile(t *testing.T) {
 	for _, e := range []Engine{Postgres, MySQL, MariaDB} {
 		fakeEntrypoint(t)
 		th := newTestHelper(t, e)
 		pw := th.env[entrypointVar[e]]
 		delete(th.env, entrypointVar[e])
-		th.env["FALAK_DB_PASSWORD_FILE"] = pw
-		th.env["FALAK_DB_SETTINGS"] = `{"tls": false}`
-		th.env["FALAK_DB_MEMORY_BYTES"] = "1073741824"
+		th.env["FOREST_DB_PASSWORD_FILE"] = pw
+		th.env["FOREST_DB_SETTINGS"] = `{"tls": false}`
+		th.env["FOREST_DB_MEMORY_BYTES"] = "1073741824"
 		var env []string
 		th.Exec = func(_ string, _ []string, e []string) error { env = e; return nil }
 		if err := th.Init(nil); err != nil {
@@ -263,7 +263,7 @@ func TestInitMapsFalakPasswordFile(t *testing.T) {
 	}
 	// Set explicitly: left alone.
 	th := newTestHelper(t, Postgres)
-	th.env["FALAK_DB_PASSWORD_FILE"] = "/other"
+	th.env["FOREST_DB_PASSWORD_FILE"] = "/other"
 	if got := th.entrypointEnv([]string{"A=1"}); len(got) != 1 {
 		t.Errorf("env %v", got)
 	}
@@ -272,8 +272,8 @@ func TestInitMapsFalakPasswordFile(t *testing.T) {
 func TestInitDropsAFinishedRecovery(t *testing.T) {
 	fakeEntrypoint(t)
 	th := newTestHelper(t, Postgres)
-	th.env["FALAK_DB_SETTINGS"] = `{"tls": false}`
-	th.env["FALAK_DB_MEMORY_BYTES"] = "1073741824"
+	th.env["FOREST_DB_SETTINGS"] = `{"tls": false}`
+	th.env["FOREST_DB_MEMORY_BYTES"] = "1073741824"
 	th.Exec = func(string, []string, []string) error { return nil }
 	dir := filepath.Join(th.Root, "var/lib/postgresql/data")
 	os.MkdirAll(dir, 0o700)

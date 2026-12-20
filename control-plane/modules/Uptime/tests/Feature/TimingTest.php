@@ -1,28 +1,28 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Falak\Edge\Contracts\DomainRecords;
-use Falak\Edge\Tests\Support\FakeSiteDirectory;
-use Falak\Identity\Contracts\Role;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Uptime\Application\Actions\RecordCheck;
-use Falak\Uptime\Application\Actions\SyncSiteMonitors;
-use Falak\Uptime\Application\Jobs\RunCheck;
-use Falak\Uptime\Application\Probing\Connectivity;
-use Falak\Uptime\Application\Probing\ConnectOutcome;
-use Falak\Uptime\Application\Probing\Transport;
-use Falak\Uptime\Application\Queries\UptimeStats;
-use Falak\Uptime\Domain\Enums\ErrorKind;
-use Falak\Uptime\Domain\Enums\MonitorSource;
-use Falak\Uptime\Domain\Enums\MonitorStatus;
-use Falak\Uptime\Domain\Models\Check;
-use Falak\Uptime\Domain\Models\Incident;
-use Falak\Uptime\Domain\Models\Monitor;
-use Falak\Uptime\Domain\Probing\ProbeResult;
-use Falak\Uptime\Tests\Support\FakeDomainRecords;
-use Falak\Uptime\Tests\Support\FakeTransport;
-use Falak\Uptime\Tests\Support\PreviewProjects;
+use Forest\Edge\Contracts\DomainRecords;
+use Forest\Edge\Tests\Support\FakeSiteDirectory;
+use Forest\Identity\Contracts\Role;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Uptime\Application\Actions\RecordCheck;
+use Forest\Uptime\Application\Actions\SyncSiteMonitors;
+use Forest\Uptime\Application\Jobs\RunCheck;
+use Forest\Uptime\Application\Probing\Connectivity;
+use Forest\Uptime\Application\Probing\ConnectOutcome;
+use Forest\Uptime\Application\Probing\Transport;
+use Forest\Uptime\Application\Queries\UptimeStats;
+use Forest\Uptime\Domain\Enums\ErrorKind;
+use Forest\Uptime\Domain\Enums\MonitorSource;
+use Forest\Uptime\Domain\Enums\MonitorStatus;
+use Forest\Uptime\Domain\Models\Check;
+use Forest\Uptime\Domain\Models\Incident;
+use Forest\Uptime\Domain\Models\Monitor;
+use Forest\Uptime\Domain\Probing\ProbeResult;
+use Forest\Uptime\Tests\Support\FakeDomainRecords;
+use Forest\Uptime\Tests\Support\FakeTransport;
+use Forest\Uptime\Tests\Support\PreviewProjects;
 use Illuminate\Support\Carbon;
 
 require_once __DIR__.'/../Support/helpers.php';
@@ -161,8 +161,8 @@ it('counts failures normally while a canary answers', function () {
 it('does not monitor sites of preview environments', function () {
     $sites = new FakeSiteDirectory;
     app()->instance(SiteDirectory::class, $sites);
-    $production = edge_site($sites, $this->organization->id, [], ['name' => 'Shop', 'testDomain' => 'shop.test.falak.dev']);
-    $preview = edge_site($sites, $this->organization->id, [], ['name' => 'Shop PR 1', 'testDomain' => 'shop-pr-1.test.falak.dev']);
+    $production = edge_site($sites, $this->organization->id, [], ['name' => 'Shop', 'testDomain' => 'shop.preview.forest.test']);
+    $preview = edge_site($sites, $this->organization->id, [], ['name' => 'Shop PR 1', 'testDomain' => 'shop-pr-1.preview.forest.test']);
     app()->instance(DomainRecords::class, new FakeDomainRecords([['site_id' => $preview->id, 'name' => 'pr-1.example.com']]));
     app()->instance(ProjectDirectory::class, new PreviewProjects(app(ProjectDirectory::class), [$preview->id]));
 

@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Alerting\Domain;
+namespace Forest\Alerting\Domain;
 
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use DateTimeZone;
-use Falak\Alerting\Contracts\Severity;
+use Forest\Alerting\Contracts\Severity;
 
 /**
  * A daily quiet window (e.g. 22:00–07:00 Europe/Berlin), optionally only on some ISO weekdays

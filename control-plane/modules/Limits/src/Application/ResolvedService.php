@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Limits\Application;
+namespace Forest\Limits\Application;
 
 /**
  * The service an agent's OOM / restart event is about.

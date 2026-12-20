@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Fleet\Application\Actions;
+namespace Forest\Fleet\Application\Actions;
 
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Fleet\Domain\Models\Certificate;
-use Falak\Fleet\Infrastructure\Pki\CertificateAuthorityService;
-use Falak\Fleet\Infrastructure\Pki\IssuedCertificate;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Fleet\Domain\Models\Certificate;
+use Forest\Fleet\Infrastructure\Pki\CertificateAuthorityService;
+use Forest\Fleet\Infrastructure\Pki\IssuedCertificate;
 use Illuminate\Support\Facades\DB;
 
 /**

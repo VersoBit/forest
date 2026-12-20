@@ -92,7 +92,7 @@ func segments(t *testing.T, file []byte) (header []byte, recs [][]byte) {
 func TestRoundTrip(t *testing.T) {
 	key := testKey(t)
 	for _, size := range []int{0, 1, 100, SegmentSize - 1, SegmentSize, SegmentSize + 1, 5*SegmentSize + 3} {
-		for name, data := range map[string][]byte{"random": randomData(t, size), "text": bytes.Repeat([]byte("falak "), size/6+1)[:size]} {
+		for name, data := range map[string][]byte{"random": randomData(t, size), "text": bytes.Repeat([]byte("forest "), size/6+1)[:size]} {
 			file := seal(t, key, data, Options{})
 			got, sum, err := open(key, file)
 			if err != nil {

@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Secrets\Application\Actions;
+namespace Forest\Secrets\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Kernel\Security\DecryptionFailed;
-use Falak\Kernel\Security\KeyUnavailable;
-use Falak\Secrets\Application\Providers\ProviderValueCache;
-use Falak\Secrets\Application\SecretCipher;
-use Falak\Secrets\Domain\Enums\SecretKind;
-use Falak\Secrets\Domain\Models\ProviderValue;
-use Falak\Secrets\Domain\Models\Secret;
-use Falak\Secrets\Domain\Models\SecretVersion;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Kernel\Security\DecryptionFailed;
+use Forest\Kernel\Security\KeyUnavailable;
+use Forest\Secrets\Application\Providers\ProviderValueCache;
+use Forest\Secrets\Application\SecretCipher;
+use Forest\Secrets\Domain\Enums\SecretKind;
+use Forest\Secrets\Domain\Models\ProviderValue;
+use Forest\Secrets\Domain\Models\Secret;
+use Forest\Secrets\Domain\Models\SecretVersion;
 use Illuminate\Support\Facades\DB;
 
 /**

@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Servers\Infrastructure;
+namespace Forest\Servers\Infrastructure;
 
-use Falak\Servers\Contracts\ServerType;
-use Falak\Servers\Domain\Enums\PhpVersionStatus;
-use Falak\Servers\Domain\MachineCheck\ComponentDecision;
-use Falak\Servers\Domain\MachineCheck\Decision;
-use Falak\Servers\Domain\MachineCheck\MachineCheck;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Domain\Stack\Stack;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Servers\Domain\Enums\PhpVersionStatus;
+use Forest\Servers\Domain\MachineCheck\ComponentDecision;
+use Forest\Servers\Domain\MachineCheck\Decision;
+use Forest\Servers\Domain\MachineCheck\MachineCheck;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Domain\Stack\Stack;
 use Illuminate\Support\Str;
 
 /**
@@ -95,7 +95,7 @@ final class ProvisioningPlanBuilder
         $hostname = trim((string) preg_replace('/-+/', '-', (string) preg_replace('/[^a-z0-9-]/', '-', Str::lower(Str::ascii($name)))), '-');
         $hostname = substr($hostname, 0, 63);
 
-        return trim($hostname, '-') ?: 'falak-server';
+        return trim($hostname, '-') ?: 'forest-server';
     }
 
     public function swapMb(?int $memoryBytes): int
@@ -208,7 +208,7 @@ final class ProvisioningPlanBuilder
      */
     private function unixUser(): array
     {
-        $user = (string) ($this->config['unix_user'] ?? 'falak');
+        $user = (string) ($this->config['unix_user'] ?? 'forest');
         // Never docker: membership is root on the server (the socket reaches every container and its secrets). Only the
         // agent, as root, drives Docker; the agent also takes the user out of docker where an earlier build put it.
         $groups = ['www-data'];

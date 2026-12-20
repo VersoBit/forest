@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Alerting\Infrastructure;
+namespace Forest\Alerting\Infrastructure;
 
 use Closure;
-use Falak\Alerting\Contracts\AlertConditions;
-use Falak\Alerting\Contracts\Alerts;
-use Falak\Alerting\Contracts\Data\AlertData;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Alerting\Domain\Models\Condition;
-use Falak\Alerting\Domain\Models\DedupState;
+use Forest\Alerting\Contracts\AlertConditions;
+use Forest\Alerting\Contracts\Alerts;
+use Forest\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Alerting\Domain\Models\Condition;
+use Forest\Alerting\Domain\Models\DedupState;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;

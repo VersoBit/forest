@@ -1,5 +1,5 @@
---- falak.yaml
-+++ falak.yaml
+--- forest.yaml
++++ forest.yaml
 @@ -7,3 +7,46 @@
      health_path: /up
      laravel:
@@ -8,12 +8,12 @@
 +    framework: laravel # detected: laravel/framework ^12.0 in composer.json
 +    deploy:
 +      hooks:
-+        before_activate: | # detected: database/migrations (Falak's Laravel deploy steps, migrations on the leader)
-+          if [ "$FALAK_IS_LEADER" = "1" ]; then
-+            $FALAK_PHP artisan migrate --force
++        before_activate: | # detected: database/migrations (Forest's Laravel deploy steps, migrations on the leader)
++          if [ "$FOREST_IS_LEADER" = "1" ]; then
++            $FOREST_PHP artisan migrate --force
 +          fi
-+          $FALAK_PHP artisan optimize
-+          $FALAK_PHP artisan storage:link --force
++          $FOREST_PHP artisan optimize
++          $FOREST_PHP artisan storage:link --force
 +    env: # from the example env file; secrets are ${{ secrets.NAME }} references
 +      APP_NAME: Shop
 +      APP_ENV: production

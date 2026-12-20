@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
 )
 
 const testCaptureID = "01JA2B3C4D5E6F7G8H9J0K1M2N"
@@ -56,8 +56,8 @@ func captureHarnessWithID(t *testing.T, final, id string) (*harness, *[]map[stri
 	}))
 	t.Cleanup(srv.Close)
 	h := newHarness(t, nil)
-	h.env["FALAK_URL"] = srv.URL
-	h.env["FALAK_TOKEN"] = token
+	h.env["FOREST_URL"] = srv.URL
+	h.env["FOREST_TOKEN"] = token
 	return h, &bodies, &paths
 }
 

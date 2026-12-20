@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Config\Application\Validation;
+namespace Forest\Config\Application\Validation;
 
-use Falak\Config\Application\Reading\ConfigFile;
-use Falak\Config\ConfigServiceProvider;
-use Falak\Config\Contracts\ConfigIssue;
-use Falak\Config\Contracts\Pointer;
+use Forest\Config\Application\Reading\ConfigFile;
+use Forest\Config\ConfigServiceProvider;
+use Forest\Config\Contracts\ConfigIssue;
+use Forest\Config\Contracts\Pointer;
 use Opis\JsonSchema\Errors\ErrorFormatter;
 use Opis\JsonSchema\Errors\ValidationError;
 use Opis\JsonSchema\Validator;

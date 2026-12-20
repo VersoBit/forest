@@ -1,18 +1,18 @@
 <?php
 
-use Falak\Deployments\Domain\Models\Release;
-use Falak\Deployments\Domain\Models\ServerRelease;
-use Falak\Fleet\Infrastructure\ProtocolSchemas;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Sites\Contracts\BuildMode;
-use Falak\Sites\Contracts\Data\LaravelSettings;
-use Falak\Sites\Contracts\Framework;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetRole;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
+use Forest\Deployments\Domain\Models\Release;
+use Forest\Deployments\Domain\Models\ServerRelease;
+use Forest\Fleet\Infrastructure\ProtocolSchemas;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Sites\Contracts\BuildMode;
+use Forest\Sites\Contracts\Data\LaravelSettings;
+use Forest\Sites\Contracts\Framework;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetRole;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
 use Illuminate\Support\Str;
 use Tests\Support\FakeAgentGateway;
 
@@ -44,7 +44,7 @@ function processes_site(string $organizationId, array $servers, array $attribute
         'web_directory' => 'public',
         'unix_user' => $slug,
         'isolated' => true,
-        'deploy_script' => '$FALAK_FETCH',
+        'deploy_script' => '$FOREST_FETCH',
         'laravel' => new LaravelSettings,
         ...$attributes,
     ]);

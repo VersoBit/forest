@@ -1,31 +1,31 @@
 <?php
 
-use Falak\Databases\Contracts\Data\DatabaseData;
-use Falak\Deployments\Application\Actions\TriggerDeployment;
-use Falak\Deployments\Application\Listeners\DeploySplitSitesFirst;
-use Falak\Deployments\Application\Orchestration\StepPayloads;
-use Falak\Deployments\Domain\Enums\DeploymentStatus;
-use Falak\Deployments\Domain\Enums\ReleaseStatus;
-use Falak\Deployments\Domain\Enums\Strategy;
-use Falak\Deployments\Domain\Enums\Trigger;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Deployments\Domain\Models\OutputLine;
-use Falak\Deployments\Domain\Models\Release;
-use Falak\Deployments\Domain\Models\SiteSettings;
-use Falak\Deployments\Events\DeploymentFailed;
-use Falak\Deployments\Events\DeploymentRolledBack;
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Projects\Contracts\Data\ServiceData;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Sites\Contracts\ComposeServiceExtraction;
-use Falak\Sites\Contracts\ComposeSites;
-use Falak\Sites\Contracts\Data\ComposeRewrites;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteFactory;
-use Falak\Sites\Domain\Models\ComposeVersion;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Databases\Contracts\Data\DatabaseData;
+use Forest\Deployments\Application\Actions\TriggerDeployment;
+use Forest\Deployments\Application\Listeners\DeploySplitSitesFirst;
+use Forest\Deployments\Application\Orchestration\StepPayloads;
+use Forest\Deployments\Domain\Enums\DeploymentStatus;
+use Forest\Deployments\Domain\Enums\ReleaseStatus;
+use Forest\Deployments\Domain\Enums\Strategy;
+use Forest\Deployments\Domain\Enums\Trigger;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Deployments\Domain\Models\OutputLine;
+use Forest\Deployments\Domain\Models\Release;
+use Forest\Deployments\Domain\Models\SiteSettings;
+use Forest\Deployments\Events\DeploymentFailed;
+use Forest\Deployments\Events\DeploymentRolledBack;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Projects\Contracts\Data\ServiceData;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Sites\Contracts\ComposeServiceExtraction;
+use Forest\Sites\Contracts\ComposeSites;
+use Forest\Sites\Contracts\Data\ComposeRewrites;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteFactory;
+use Forest\Sites\Domain\Models\ComposeVersion;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Support\Facades\Event;
 use Symfony\Component\Yaml\Yaml;
 
@@ -40,7 +40,7 @@ services:
       REDIS_URL: redis://redis:6379
       SECRET: ${APP_KEY}
     labels:
-      falak.deploy.leader_command: "node migrate.js --force"
+      forest.deploy.leader_command: "node migrate.js --force"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
   redis:
@@ -59,7 +59,7 @@ function compose_world(int $servers = 1, array $site = []): DeployWorld
         'test_domain_enabled' => true,
         ...$site,
     ]);
-    config(['sites.test_domain' => 'falak.test', 'builds.registry.username' => 'falak', 'builds.registry.password' => 'secret']);
+    config(['sites.test_domain' => 'forest.test', 'builds.registry.username' => 'forest', 'builds.registry.password' => 'secret']);
     $world->builds->composeContent = COMPOSE_REPO_FILE;
 
     return $world;
@@ -96,25 +96,25 @@ it('deploys a repo compose site: build → pull everywhere → leader command �
     expect($deployment->refresh()->status)->toBe(DeploymentStatus::Succeeded)
         ->and(deploy_types($world->agents, $world->servers[1]->id))->toBe(['docker.compose.pull', 'docker.compose.up', 'deploy.prune'])
         ->and($up['project'])->toBe($world->site->slug)
-        ->and($up['directory'])->toBe("/srv/falak/sites/{$world->site->slug}/releases/".strtoupper($deployment->release_id))
+        ->and($up['directory'])->toBe("/srv/forest/sites/{$world->site->slug}/releases/".strtoupper($deployment->release_id))
         ->and($up['wait'])->toBeTrue()
         ->and($up['wait_timeout_s'])->toBe(300)
         ->and($up['project_env_file'])->toBe('.env')
-        ->and($up['registry_auth'])->toBe(['server' => 'registry.falak.local', 'username' => 'falak-scoped', 'password' => "scoped-pull:{$world->site->organization_id}"])
+        ->and($up['registry_auth'])->toBe(['server' => 'registry.forest.local', 'username' => 'forest-scoped', 'password' => "scoped-pull:{$world->site->organization_id}"])
         ->and($up['env']['APP_KEY'])->toBe('base64:secret')
-        ->and($up['env']['FALAK_SERVER_ID'])->toBe(strtoupper($world->servers[1]->id))
-        ->and($up['env']['FALAK_RELEASE_ID'])->toBe(strtoupper($deployment->release_id))
-        ->and($up['files'][1]['content'])->toContain('FALAK_SITE_ID='.strtoupper($world->site->id))
-        ->and($rendered['services']['app']['image'])->toStartWith('registry.falak.local/falak/shop/app@sha256:')
+        ->and($up['env']['FOREST_SERVER_ID'])->toBe(strtoupper($world->servers[1]->id))
+        ->and($up['env']['FOREST_RELEASE_ID'])->toBe(strtoupper($deployment->release_id))
+        ->and($up['files'][1]['content'])->toContain('FOREST_SITE_ID='.strtoupper($world->site->id))
+        ->and($rendered['services']['app']['image'])->toStartWith('registry.forest.local/forest/shop/app@sha256:')
         ->and($rendered['services']['app'])->not->toHaveKey('build')
         ->and($rendered['services']['app']['ports'])->toBe(['127.0.0.1:3000:8080'])
-        ->and($rendered['services']['app']['labels']['falak.release'])->toBe(strtoupper($deployment->release_id))
+        ->and($rendered['services']['app']['labels']['forest.release'])->toBe(strtoupper($deployment->release_id))
         ->and($release->status)->toBe(ReleaseStatus::Active)
         // pulled images are pinned to what the server resolved
         ->and(Yaml::parse($release->compose['yaml'])['services']['redis']['image'])->toBe('redis:7.4.1-alpine@sha256:'.str_repeat('2', 64));
 
     // Health check through the edge on the public service's test domain.
-    expect(collect($GLOBALS['deploy_http_requests'])->pluck('url')->all())->toContain('https://'.$world->site->slug.'.falak.test/up');
+    expect(collect($GLOBALS['deploy_http_requests'])->pluck('url')->all())->toContain('https://'.$world->site->slug.'.forest.test/up');
 
     // Services tab state recorded from the up result.
     expect(app(ComposeSites::class)->status($world->site->id))->toHaveCount(4);
@@ -148,14 +148,14 @@ it('joins the stack to its environment network when the environment has a databa
     deploy_run_all($world->agents);
     $up = $world->agents->last('docker.compose.up');
 
-    expect($up['payload']['join_networks'] ?? null)->toBe($withDatabase ? ["falak-env-{$environment}"] : null)
-        ->and(array_column($up['payload']['files'], 'name'))->toBe($withDatabase ? ['compose.yaml', 'compose.falak.yaml', '.env'] : ['compose.yaml', '.env']);
+    expect($up['payload']['join_networks'] ?? null)->toBe($withDatabase ? ["forest-env-{$environment}"] : null)
+        ->and(array_column($up['payload']['files'], 'name'))->toBe($withDatabase ? ['compose.yaml', 'compose.forest.yaml', '.env'] : ['compose.yaml', '.env']);
 
     if ($withDatabase) {
         // The services start on it (their first healthchecks reach the databases), keeping their default network.
         $override = Yaml::parse($up['payload']['files'][1]['content']);
-        expect($override['networks'])->toBe(["falak-env-{$environment}" => ['external' => true]])
-            ->and(array_keys($override['services']['app']['networks']))->toBe(['default', "falak-env-{$environment}"]);
+        expect($override['networks'])->toBe(["forest-env-{$environment}" => ['external' => true]])
+            ->and(array_keys($override['services']['app']['networks']))->toBe(['default', "forest-env-{$environment}"]);
     }
 })->with([true, false]);
 
@@ -275,7 +275,7 @@ it('points stack variables at services moved out of the stack, resolved like oth
     $env = $world->agents->last('docker.compose.up')['payload']['env'];
     expect($deployment->refresh()->status)->toBe(DeploymentStatus::Succeeded)
         ->and($env['DATABASE_URL'])->toBe('postgres://shop@10.0.0.5:5432/shop')
-        ->and($env['FALAK_SVC_WORKER_DB_PASSWORD'])->toBe('other-db-password')
+        ->and($env['FOREST_SVC_WORKER_DB_PASSWORD'])->toBe('other-db-password')
         ->and($env['APP_KEY'])->toBe('base64:secret');
 });
 
@@ -301,7 +301,7 @@ it('waits for a split-out service\'s own site before deploying the stack without
     deploy_run_all($world->agents);
 
     expect($deployment->refresh()->status)->toBe(DeploymentStatus::Failed)
-        ->and($deployment->error)->toContain("its own Falak site(s) that aren't live yet")
+        ->and($deployment->error)->toContain("its own Forest site(s) that aren't live yet")
         ->and($deployment->setting('awaits_sites'))->toBe([$split])
         ->and($world->agents->dispatched('docker.compose.up'))->toBe([]);
 });
@@ -512,7 +512,7 @@ it('checks every public service through the edge', function () {
 
     expect($deployment->refresh()->status)->toBe(DeploymentStatus::Failed)
         ->and($deployment->error)->toContain('[redis] GET https://cache.example.com/')
-        ->and(collect($GLOBALS['deploy_http_requests'])->pluck('url')->all())->toContain('https://'.$world->site->slug.'.falak.test/health');
+        ->and(collect($GLOBALS['deploy_http_requests'])->pluck('url')->all())->toContain('https://'.$world->site->slug.'.forest.test/health');
 });
 
 it('checks a public service through its own domains and health check path', function () {
@@ -536,7 +536,7 @@ it('checks a public service through its own domains and health check path', func
 
 it('accepts a redirect from the primary public service (apps that redirect to a login page)', function () {
     $world = compose_world();
-    deploy_http(['https://'.$world->site->slug.'.falak.test' => 302]);
+    deploy_http(['https://'.$world->site->slug.'.forest.test' => 302]);
     $deployment = compose_deploy($world);
     $world->builds->succeed();
     deploy_run_all($world->agents);

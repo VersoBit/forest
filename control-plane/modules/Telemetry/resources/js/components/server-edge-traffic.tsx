@@ -1,4 +1,4 @@
-import { MetricChart, Segmented, type MetricSeries } from '@/components/falak';
+import { MetricChart, Segmented, type MetricSeries } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { type ServerSectionProps } from '@/lib/registry';
 import { format } from 'date-fns';

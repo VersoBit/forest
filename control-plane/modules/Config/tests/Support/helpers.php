@@ -1,15 +1,15 @@
 <?php
 
-use Falak\Config\Application\Actions\ApproveRun;
-use Falak\Config\Application\Runs\RiskSet;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Config\Domain\Models\ConfigSource;
-use Falak\Identity\Contracts\Role;
-use Falak\Projects\Application\Actions\LinkService;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Projects\Domain\Models\Environment;
-use Falak\SourceControl\Contracts\Data\CommitData;
-use Falak\SourceControl\Events\PushReceived;
+use Forest\Config\Application\Actions\ApproveRun;
+use Forest\Config\Application\Runs\RiskSet;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Config\Domain\Models\ConfigSource;
+use Forest\Identity\Contracts\Role;
+use Forest\Projects\Application\Actions\LinkService;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Projects\Domain\Models\Environment;
+use Forest\SourceControl\Contracts\Data\CommitData;
+use Forest\SourceControl\Events\PushReceived;
 
 require_once __DIR__.'/../../../Deployments/tests/Support/helpers.php';
 require_once __DIR__.'/../../../Projects/tests/Support/helpers.php';
@@ -22,13 +22,13 @@ final class ConfigWorld
         public ConfigSource $source,
     ) {}
 
-    /** Put falak.yaml in the fake repository (every ref, or one ref). */
+    /** Put forest.yaml in the fake repository (every ref, or one ref). */
     public function file(string $yaml, ?string $ref = null): void
     {
         if ($ref === null) {
-            $this->deploy->sourceControl->files['falak.yaml'] = $yaml;
+            $this->deploy->sourceControl->files['forest.yaml'] = $yaml;
         } else {
-            $this->deploy->sourceControl->filesByRef[$ref]['falak.yaml'] = $yaml;
+            $this->deploy->sourceControl->filesByRef[$ref]['forest.yaml'] = $yaml;
         }
     }
 
@@ -75,7 +75,7 @@ function config_world(array $site = [], int $servers = 1, bool $experimental = t
         'project_id' => $environment->project_id,
         'source_connection_id' => array_key_first($deploy->sourceControl->connections),
         'repository' => 'acme/shop',
-        'path' => 'falak.yaml',
+        'path' => 'forest.yaml',
         'enabled' => true,
         'experimental' => $experimental,
     ]);

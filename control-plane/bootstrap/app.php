@@ -1,9 +1,9 @@
 <?php
 
 use App\Http\Middleware\HandleInertiaRequests;
-use Falak\Identity\Http\Middleware\Authenticate;
-use Falak\Kernel\Http\HostCookies;
-use Falak\Kernel\Http\StreamedUploadsPostSize;
+use Forest\Identity\Http\Middleware\Authenticate;
+use Forest\Kernel\Http\HostCookies;
+use Forest\Kernel\Http\StreamedUploadsPostSize;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;

@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Edge\Http\Controllers;
+namespace Forest\Edge\Http\Controllers;
 
-use Falak\Edge\Application\Actions\DeleteCertificate;
-use Falak\Edge\Application\Actions\UploadCertificate;
-use Falak\Edge\Domain\Models\Certificate;
-use Falak\Kernel\Http\Controller;
+use Forest\Edge\Application\Actions\DeleteCertificate;
+use Forest\Edge\Application\Actions\UploadCertificate;
+use Forest\Edge\Domain\Models\Certificate;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 

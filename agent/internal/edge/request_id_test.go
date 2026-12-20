@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/logs"
+	"github.com/VersoBit/forest/agent/internal/logs"
 )
 
 var updateGolden = flag.Bool("update", false, "rewrite testdata/render-golden.json")
@@ -25,7 +25,7 @@ func richPayload() Payload {
 		Sites: []Site{
 			{ID: "api", Domains: []string{"api.test"}, RedirectDomains: []string{"www.api.test"}, Kind: "reverse_proxy",
 				Upstreams: []Upstream{{Dial: "127.0.0.1:3000"}}, HealthURI: "/up", AccessLog: "api",
-				Headers: map[string]string{"X-Frame-Options": "DENY"}, RequestHeaders: map[string]string{"X-Falak-Function": "f"},
+				Headers: map[string]string{"X-Frame-Options": "DENY"}, RequestHeaders: map[string]string{"X-Forest-Function": "f"},
 				DenyIPs: []string{"10.0.0.0/8"}, Redirects: []Redirect{{From: "/old", To: "/new"}}},
 			{ID: "shop", Domains: []string{"shop.test"}, Kind: "php_fpm", Root: "/srv/shop/current/public",
 				PHPFPMSocket: "/run/php/shop.sock", AccessLog: "shop", BasicAuth: []BasicAuth{{Username: "u", PasswordHash: "$2y$x"}},
@@ -38,7 +38,7 @@ func richPayload() Payload {
 
 func renderPayloadJSON(t *testing.T, p Payload) []byte {
 	t.Helper()
-	cfg, err := Render(p, "/etc/falak/certs")
+	cfg, err := Render(p, "/etc/forest/certs")
 	if err != nil {
 		t.Fatal(err)
 	}

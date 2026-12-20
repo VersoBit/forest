@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Config\Application\Reading;
+namespace Forest\Config\Application\Reading;
 
-use Falak\Config\Contracts\ConfigIssue;
+use Forest\Config\Contracts\ConfigIssue;
 
 /**
- * A read falak.yaml / falak.json: the document in the JSON data model (stdClass maps, lists, scalars), or the
+ * A read forest.yaml / forest.json: the document in the JSON data model (stdClass maps, lists, scalars), or the
  * reading error; plus where its values are.
  */
 final readonly class ConfigFile

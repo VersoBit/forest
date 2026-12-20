@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Previews\Tests\Support;
+namespace Forest\Previews\Tests\Support;
 
-use Falak\Databases\Contracts\Data\DatabaseData;
-use Falak\Databases\Contracts\DatabaseProvisioner;
-use Falak\Deployments\Contracts\DeploymentTrigger;
-use Falak\Edge\Contracts\Data\PreviewDomainData;
-use Falak\Edge\Contracts\PreviewDomains;
+use Forest\Databases\Contracts\Data\DatabaseData;
+use Forest\Databases\Contracts\DatabaseProvisioner;
+use Forest\Deployments\Contracts\DeploymentTrigger;
+use Forest\Edge\Contracts\Data\PreviewDomainData;
+use Forest\Edge\Contracts\PreviewDomains;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 

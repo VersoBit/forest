@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Deployments\Domain\Models;
+namespace Forest\Deployments\Domain\Models;
 
-use Falak\Deployments\Domain\Enums\DeploymentStatus;
-use Falak\Deployments\Domain\Enums\Strategy;
-use Falak\Deployments\Domain\Enums\Trigger;
-use Falak\Kernel\Security\Casts\SealedArray;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\ServiceKind;
+use Forest\Deployments\Domain\Enums\DeploymentStatus;
+use Forest\Deployments\Domain\Enums\Strategy;
+use Forest\Deployments\Domain\Enums\Trigger;
+use Forest\Kernel\Security\Casts\SealedArray;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\ServiceKind;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -80,7 +80,7 @@ class Deployment extends Model
             'rolling_back' => 'boolean',
             'rolled_back' => 'boolean',
             'cancel_requested' => 'boolean',
-            // Deploy hook FALAK_VAR_* values may carry secrets.
+            // Deploy hook FOREST_VAR_* values may carry secrets.
             'variables' => SealedArray::class,
             'settings' => 'array',
             'started_at' => 'datetime',

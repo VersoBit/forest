@@ -13,7 +13,7 @@ import {
     type DataTableColumn,
     type MenuAction,
     type MetricPoint,
-} from '@/components/falak';
+} from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { errorMessage, requestJson } from '@/lib/http';
 import { cn } from '@/lib/utils';

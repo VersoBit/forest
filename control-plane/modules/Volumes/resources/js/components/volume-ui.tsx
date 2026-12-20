@@ -1,4 +1,4 @@
-import { Button, DataTable, Dialog, Field, Input, RelativeTime, Select, StatusBadge, Switch, Tag, Tooltip, toast } from '@/components/falak';
+import { Button, DataTable, Dialog, Field, Input, RelativeTime, Select, StatusBadge, Switch, Tag, Tooltip, toast } from '@/components/forest';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { cn, formatBytes } from '@/lib/utils';
 import { Link, router } from '@inertiajs/react';

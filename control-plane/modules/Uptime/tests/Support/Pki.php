@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Uptime\Tests\Support;
+namespace Forest\Uptime\Tests\Support;
 
 use RuntimeException;
 
@@ -21,15 +21,15 @@ final class Pki
 
     public function __construct()
     {
-        $this->root = $this->issue('Falak Test Root', null, 'v3_ca', 3650);
-        $this->intermediate = $this->issue('Falak Test Intermediate', $this->root, 'v3_ca', 3650);
-        $this->caFile = (string) tempnam(sys_get_temp_dir(), 'falak-pki-ca-');
+        $this->root = $this->issue('Forest Test Root', null, 'v3_ca', 3650);
+        $this->intermediate = $this->issue('Forest Test Intermediate', $this->root, 'v3_ca', 3650);
+        $this->caFile = (string) tempnam(sys_get_temp_dir(), 'forest-pki-ca-');
         file_put_contents($this->caFile, $this->pem($this->root['cert']));
     }
 
     private function configFor(string $san): string
     {
-        $config = (string) tempnam(sys_get_temp_dir(), 'falak-pki-cnf-');
+        $config = (string) tempnam(sys_get_temp_dir(), 'forest-pki-cnf-');
         file_put_contents($config, <<<CNF
             [req]
             distinguished_name = dn

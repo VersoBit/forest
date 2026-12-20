@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Config\Http\Controllers;
+namespace Forest\Config\Http\Controllers;
 
-use Falak\Config\Domain\Models\ConfigDetached;
-use Falak\Config\Domain\Policies\ConfigPolicy;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Projects\Contracts\ProjectDirectory;
+use Forest\Config\Domain\Models\ConfigDetached;
+use Forest\Config\Domain\Policies\ConfigPolicy;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Projects\Contracts\ProjectDirectory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 

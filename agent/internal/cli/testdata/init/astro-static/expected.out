@@ -1,2 +1,2 @@
-Wrote falak.yaml: web (app, static)
-Next: review it, `falak validate`, then `falak plan` (when logged in) and commit it.
+Wrote forest.yaml: web (app, static)
+Next: review it, `forest validate`, then `forest plan` (when logged in) and commit it.

@@ -1,19 +1,19 @@
 <?php
 
-namespace Falak\Recovery\Http\Controllers;
+namespace Forest\Recovery\Http\Controllers;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Kernel\Http\Controller;
-use Falak\Recovery\Application\ControlPlaneNotice;
-use Falak\Recovery\Application\ControlPlaneStatus;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Kernel\Http\Controller;
+use Forest\Recovery\Application\ControlPlaneNotice;
+use Forest\Recovery\Application\ControlPlaneStatus;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Settings → Disaster recovery: the control plane's backups as falak-ctl reports them (state/dr.json). It is set up
- * on the host (falak-ctl dr setup); the panel never receives the bucket keys or the DR passphrase, so it shows the
+ * Settings → Disaster recovery: the control plane's backups as forest-ctl reports them (state/dr.json). It is set up
+ * on the host (forest-ctl dr setup); the panel never receives the bucket keys or the DR passphrase, so it shows the
  * commands instead of a form.
  */
 final class DisasterRecoveryController extends Controller
@@ -32,11 +32,11 @@ final class DisasterRecoveryController extends Controller
             'status' => $status->toArray(),
             'dismissed_until' => $dismissed?->isFuture() ? $dismissed->toIso8601String() : null,
             'commands' => [
-                'setup' => 'sudo falak-ctl dr setup',
-                'status' => 'sudo falak-ctl dr status',
-                'backup' => 'sudo falak-ctl backup --upload',
-                'drill' => 'sudo falak-ctl dr drill',
-                'restore' => 'curl -fsSL https://falak.sh/install.sh | sudo bash -s -- --domain '.parse_url((string) config('app.url'), PHP_URL_HOST).' --email you@example.com --restore-from s3://latest',
+                'setup' => 'sudo forest-ctl dr setup',
+                'status' => 'sudo forest-ctl dr status',
+                'backup' => 'sudo forest-ctl backup --upload',
+                'drill' => 'sudo forest-ctl dr drill',
+                'restore' => 'curl -fsSL https://raw.githubusercontent.com/VersoBit/forest/main/deploy/install.sh | sudo bash -s -- --domain '.parse_url((string) config('app.url'), PHP_URL_HOST).' --email you@example.com --restore-from s3://latest',
             ],
         ]);
     }

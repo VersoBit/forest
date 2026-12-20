@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/docker.stop.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/docker.stop.schema.json",
   "title": "docker.stop — stop (and optionally remove) a container; no-op when absent",
   "type": "object",
   "additionalProperties": false,

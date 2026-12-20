@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Volumes\Contracts;
+namespace Forest\Volumes\Contracts;
 
-use Falak\Sites\Contracts\Data\SharedPath;
-use Falak\Volumes\Contracts\Data\Mount;
+use Forest\Sites\Contracts\Data\SharedPath;
+use Forest\Volumes\Contracts\Data\Mount;
 
 /**
  * What a service mounts, for the deploy payloads (Deployments).

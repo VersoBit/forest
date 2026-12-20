@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Recovery\Http\Controllers\DisasterRecoveryController;
-use Falak\Recovery\Http\Controllers\ReadinessController;
-use Falak\Recovery\Http\Controllers\ServerRecoveryController;
-use Falak\Recovery\Http\Controllers\SiteMoveController;
+use Forest\Recovery\Http\Controllers\DisasterRecoveryController;
+use Forest\Recovery\Http\Controllers\ReadinessController;
+use Forest\Recovery\Http\Controllers\ServerRecoveryController;
+use Forest\Recovery\Http\Controllers\SiteMoveController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'org'])->group(function () {

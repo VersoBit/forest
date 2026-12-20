@@ -1,25 +1,25 @@
 <?php
 
-namespace Falak\Databases\Application;
+namespace Forest\Databases\Application;
 
-use Falak\Databases\Contracts\Data\DatabaseConsumer;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Network\Contracts\PrivateNetwork;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Servers\Contracts\Data\ServerData;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Databases\Contracts\Data\DatabaseConsumer;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Network\Contracts\PrivateNetwork;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Servers\Contracts\Data\ServerData;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\SiteDirectory;
 
 /**
  * Who reaches a database container, and on which address and port.
  *
  * - Containers on its server in its environment (Docker sites, compose stacks): its DNS name on the environment's Docker
- *   network (falak-env-<id>), the engine's own port. They join that network when they deploy.
+ *   network (forest-env-<id>), the engine's own port. They join that network when they deploy.
  * - Native sites on its server: 127.0.0.1 and the instance's host port (published on loopback only).
  * - Other servers (native or containers, whose traffic leaves from their server's address): the instance server's
- *   private address on a network both share — a Falak private network (WireGuard) first, else the provider private
- *   network, only where membership is known (both servers created by Falak with the same credential, in the same region,
+ *   private address on a network both share — a Forest private network (WireGuard) first, else the provider private
+ *   network, only where membership is known (both servers created by Forest with the same credential, in the same region,
  *   of a provider that puts such servers on one private network by default: databases.provider_private_networks). A
  *   private IPv4 alone proves nothing. Never the public address: without a shared private network the reference stays
  *   unresolved. The host port is published there only while such a consumer exists.
@@ -157,7 +157,7 @@ final class InstanceNetwork
 
     /**
      * How $serverIds (servers other than the instance's) reach it: the instance server's address on the first network
-     * all of them share with it. Falak private networks first, then the provider private network.
+     * all of them share with it. Forest private networks first, then the provider private network.
      *
      * @param  list<string>  $serverIds
      * @return array{host: ?string, via: ?string, peers: list<string>, missing: list<string>} peers: the consumers' own addresses on that network (what the firewall lets in); missing: servers sharing no private network with it at all

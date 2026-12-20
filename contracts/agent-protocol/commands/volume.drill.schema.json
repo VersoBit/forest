@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/volume.drill.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/volume.drill.schema.json",
   "title": "volume.drill — restore drill: the snapshot is restored into a scratch directory next to the volumes, checked (its content against the authenticated SHA-256, the file count against the recorded one), then removed",
-  "x-falak-forget-secrets": [
+  "x-forest-forget-secrets": [
     "encryption.key",
     "encryption.identity"
   ],

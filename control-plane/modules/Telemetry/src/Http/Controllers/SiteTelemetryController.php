@@ -1,27 +1,27 @@
 <?php
 
-namespace Falak\Telemetry\Http\Controllers;
+namespace Forest\Telemetry\Http\Controllers;
 
 use Carbon\CarbonImmutable;
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Fleet\Contracts\Data\AgentInfo;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Telemetry\Application\Queries\ServerMetricQueries;
-use Falak\Telemetry\Application\Queries\SiteMetricQueries;
-use Falak\Telemetry\Contracts\AccessLogs;
-use Falak\Telemetry\Contracts\Data\AccessLogEntry;
-use Falak\Telemetry\Contracts\Data\MetricSeries;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
-use Falak\Telemetry\Contracts\LogMetrics;
-use Falak\Telemetry\Contracts\MetricsBackend;
-use Falak\Telemetry\Contracts\TelemetryLinks;
-use Falak\Telemetry\Infrastructure\LokiAccessLogCounts;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Fleet\Contracts\Data\AgentInfo;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Telemetry\Application\Queries\ServerMetricQueries;
+use Forest\Telemetry\Application\Queries\SiteMetricQueries;
+use Forest\Telemetry\Contracts\AccessLogs;
+use Forest\Telemetry\Contracts\Data\AccessLogEntry;
+use Forest\Telemetry\Contracts\Data\MetricSeries;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
+use Forest\Telemetry\Contracts\LogMetrics;
+use Forest\Telemetry\Contracts\MetricsBackend;
+use Forest\Telemetry\Contracts\TelemetryLinks;
+use Forest\Telemetry\Infrastructure\LokiAccessLogCounts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -58,7 +58,7 @@ final class SiteTelemetryController extends Controller
             'links' => [
                 'logs' => $links->logs(['site_id' => $site->id]),
                 'traces' => $links->traceSearch(['site_id' => $site->id]),
-                'grafana' => $links->grafanaDashboard($site->organizationId, 'falak-laravel', ['site' => $site->id]),
+                'grafana' => $links->grafanaDashboard($site->organizationId, 'forest-laravel', ['site' => $site->id]),
             ],
         ]);
     }

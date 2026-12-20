@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Recovery\Contracts;
+namespace Forest\Recovery\Contracts;
 
 /**
- * The organization that operates this install (FALAK_DR_ORGANIZATION, or the only organization of a
- * single-organization install, else none). Instance-operator features (the control plane's DR, Falak updates, the
+ * The organization that operates this install (FOREST_DR_ORGANIZATION, or the only organization of a
+ * single-organization install, else none). Instance-operator features (the control plane's DR, Forest updates, the
  * control-plane machine as a server) are shown to it only.
  */
 interface OperatorOrganization

@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Secrets\Application;
+namespace Forest\Secrets\Application;
 
-use Falak\Kernel\Security\DecryptionFailed;
-use Falak\Kernel\Security\KeyUnavailable;
-use Falak\Kernel\Security\Sealer;
-use Falak\Secrets\Domain\Models\Secret;
-use Falak\Secrets\Domain\Models\SecretVersion;
+use Forest\Kernel\Security\DecryptionFailed;
+use Forest\Kernel\Security\KeyUnavailable;
+use Forest\Kernel\Security\Sealer;
+use Forest\Secrets\Domain\Models\Secret;
+use Forest\Secrets\Domain\Models\SecretVersion;
 
 /**
  * Seals secret versions under the organization's data key, bound to (organization, secret, version): a

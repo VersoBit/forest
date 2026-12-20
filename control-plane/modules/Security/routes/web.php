@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Security\Http\Controllers\SecurityController;
+use Forest\Security\Http\Controllers\SecurityController;
 use Illuminate\Support\Facades\Route;
 
 // Server page tab (/servers/{id}/security) owned by Security.

@@ -1,14 +1,14 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Insights\Application\Actions\EvaluateThresholds;
-use Falak\Insights\Contracts\IssueKind;
-use Falak\Insights\Contracts\IssueStatus;
-use Falak\Insights\Domain\Models\Issue;
-use Falak\Insights\Domain\Models\Threshold;
-use Falak\Insights\Events\IssueOpened;
-use Falak\Insights\Events\IssueRegressed;
-use Falak\Insights\Events\ThresholdBreached;
+use Forest\Identity\Contracts\Role;
+use Forest\Insights\Application\Actions\EvaluateThresholds;
+use Forest\Insights\Contracts\IssueKind;
+use Forest\Insights\Contracts\IssueStatus;
+use Forest\Insights\Domain\Models\Issue;
+use Forest\Insights\Domain\Models\Threshold;
+use Forest\Insights\Events\IssueOpened;
+use Forest\Insights\Events\IssueRegressed;
+use Forest\Insights\Events\ThresholdBreached;
 use Illuminate\Support\Facades\Event;
 
 require_once __DIR__.'/../Support/helpers.php';

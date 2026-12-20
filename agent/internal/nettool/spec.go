@@ -1,6 +1,6 @@
 // Package nettool implements net.tool (docs/plans/network/tools.md): ping, traceroute, DNS lookups, an HTTP check and
 // a TCP connection test, run from the host or inside a container's network namespace. The agent re-execs itself as a
-// short-lived helper (`falak-agent nettool <spec>`), under nsenter for a container, so a stuck tool never blocks the
+// short-lived helper (`forest-agent nettool <spec>`), under nsenter for a container, so a stuck tool never blocks the
 // agent and the container image needs none of the tools. Arguments are validated here (and again by the helper);
 // argv is always built from fixed templates, never through a shell.
 package nettool

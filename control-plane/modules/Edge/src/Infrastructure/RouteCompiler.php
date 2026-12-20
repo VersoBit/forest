@@ -1,36 +1,36 @@
 <?php
 
-namespace Falak\Edge\Infrastructure;
+namespace Forest\Edge\Infrastructure;
 
-use Falak\Edge\Application\ComposeServiceDomains;
-use Falak\Edge\Contracts\CloudflareRanges;
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Edge\Domain\Enums\InstallStatus;
-use Falak\Edge\Domain\Models\Certificate;
-use Falak\Edge\Domain\Models\CertificateInstall;
-use Falak\Edge\Domain\Models\CloudflareTunnel;
-use Falak\Edge\Domain\Models\CloudflareZone;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Edge\Domain\Models\Header;
-use Falak\Edge\Domain\Models\LoadBalancer;
-use Falak\Edge\Domain\Models\Mount;
-use Falak\Edge\Domain\Models\PathRateLimit;
-use Falak\Edge\Domain\Models\PreviewDomain;
-use Falak\Edge\Domain\Models\Redirect;
-use Falak\Edge\Domain\Models\SecurityRule;
-use Falak\Edge\Domain\Models\ServiceSetting;
-use Falak\Edge\Domain\Models\SiteSetting;
-use Falak\Edge\Domain\Models\Upstream;
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Fleet\Contracts\AgentUpgrades;
-use Falak\Network\Contracts\Tailnet;
-use Falak\Processes\Contracts\OctaneRouting;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Telemetry\Contracts\RequestIdLinking;
+use Forest\Edge\Application\ComposeServiceDomains;
+use Forest\Edge\Contracts\CloudflareRanges;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Domain\Enums\InstallStatus;
+use Forest\Edge\Domain\Models\Certificate;
+use Forest\Edge\Domain\Models\CertificateInstall;
+use Forest\Edge\Domain\Models\CloudflareTunnel;
+use Forest\Edge\Domain\Models\CloudflareZone;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Edge\Domain\Models\Header;
+use Forest\Edge\Domain\Models\LoadBalancer;
+use Forest\Edge\Domain\Models\Mount;
+use Forest\Edge\Domain\Models\PathRateLimit;
+use Forest\Edge\Domain\Models\PreviewDomain;
+use Forest\Edge\Domain\Models\Redirect;
+use Forest\Edge\Domain\Models\SecurityRule;
+use Forest\Edge\Domain\Models\ServiceSetting;
+use Forest\Edge\Domain\Models\SiteSetting;
+use Forest\Edge\Domain\Models\Upstream;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Fleet\Contracts\AgentUpgrades;
+use Forest\Network\Contracts\Tailnet;
+use Forest\Processes\Contracts\OctaneRouting;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Telemetry\Contracts\RequestIdLinking;
 use Illuminate\Support\Collection;
 
 /**
@@ -51,7 +51,7 @@ use Illuminate\Support\Collection;
  */
 final class RouteCompiler
 {
-    /** The agent feature that installs Falak's Caddy build for DNS-01 certificates (and falls back to HTTP-01). */
+    /** The agent feature that installs Forest's Caddy build for DNS-01 certificates (and falls back to HTTP-01). */
     public const CADDY_DNS = 'edge.caddy_dns';
 
     /** @var Collection<int, CloudflareZone> managed Cloudflare zones of the server being compiled (see compile()) */
@@ -134,7 +134,7 @@ final class RouteCompiler
             }, $entries);
         }
 
-        // Falak's Caddy build (rate_limit and caddy-dns modules), with rate limits or DNS-01 certificates: the agent
+        // Forest's Caddy build (rate_limit and caddy-dns modules), with rate limits or DNS-01 certificates: the agent
         // installs it when the edge lacks a module the config uses. Stock Caddy has no DNS provider, and one DNS-01
         // domain made it refuse every route of the server (v0.25). Agents before edge.caddy_dns refuse a build sent
         // without rate limits, so they only get it with them.
@@ -297,7 +297,7 @@ final class RouteCompiler
                 continue;
             }
 
-            $headers = ['X-Falak-Function' => $function->slug, 'X-Falak-Client-IP' => '{http.vars.client_ip}'];
+            $headers = ['X-Forest-Function' => $function->slug, 'X-Forest-Client-IP' => '{http.vars.client_ip}'];
 
             if ($function->target($serverId)?->status === TargetStatus::Ready) {
                 $out[] = ['path_prefix' => $mount->path_prefix, 'strip_prefix' => $mount->strip_prefix, 'dial' => (string) config('edge.function_gateway', '127.0.0.1:7070'), 'request_headers' => $headers];
@@ -425,7 +425,7 @@ final class RouteCompiler
                 'kind' => 'reverse_proxy',
                 'upstreams' => [['dial' => (string) config('edge.function_gateway', '127.0.0.1:7070')]],
                 // The client IP Caddy resolved (Cloudflare's trusted proxies included), for the gateway's IP allowlist.
-                'request_headers' => ['X-Falak-Function' => $site->slug, 'X-Falak-Client-IP' => '{http.vars.client_ip}'],
+                'request_headers' => ['X-Forest-Function' => $site->slug, 'X-Forest-Client-IP' => '{http.vars.client_ip}'],
             ],
         };
     }

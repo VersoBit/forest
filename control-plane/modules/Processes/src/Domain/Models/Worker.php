@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Processes\Domain\Models;
+namespace Forest\Processes\Domain\Models;
 
-use Falak\Kernel\Security\Casts\SealedArray;
-use Falak\Limits\Contracts\ResourceLimits;
+use Forest\Kernel\Security\Casts\SealedArray;
+use Forest\Limits\Contracts\ResourceLimits;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;

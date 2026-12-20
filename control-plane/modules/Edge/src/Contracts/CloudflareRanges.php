@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Edge\Contracts;
+namespace Forest\Edge\Contracts;
 
 use Symfony\Component\HttpFoundation\IpUtils;
 

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Volumes\Domain\Enums;
+namespace Forest\Volumes\Domain\Enums;
 
 /**
  * What happens to the running containers that mount a volume while the agent reads it (archive, clone).

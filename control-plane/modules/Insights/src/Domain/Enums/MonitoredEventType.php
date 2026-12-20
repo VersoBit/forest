@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Insights\Domain\Enums;
+namespace Forest\Insights\Domain\Enums;
 
 /**
- * Event types (contracts/telemetry `falak.event.type`) that thresholds can watch.
+ * Event types (contracts/telemetry `forest.event.type`) that thresholds can watch.
  */
 enum MonitoredEventType: string
 {

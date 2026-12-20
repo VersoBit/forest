@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Config\Application\Reading;
+namespace Forest\Config\Application\Reading;
 
 use DateTimeInterface;
-use Falak\Config\Contracts\ConfigIssue;
-use Falak\Config\Contracts\Pointer;
+use Forest\Config\Contracts\ConfigIssue;
+use Forest\Config\Contracts\Pointer;
 use JsonException;
 use stdClass;
 use Symfony\Component\Yaml\Exception\ParseException;
@@ -19,7 +19,7 @@ final class ConfigReader
     /** Largest file read (SourceControlGateway::MAX_FILE_BYTES). */
     public const MAX_BYTES = 1048576;
 
-    /** `falak.json` is JSON; anything else (falak.yaml, falak.yml) YAML. */
+    /** `forest.json` is JSON; anything else (forest.yaml, forest.yml) YAML. */
     public static function formatOf(string $path): string
     {
         return str_ends_with(strtolower($path), '.json') ? 'json' : 'yaml';

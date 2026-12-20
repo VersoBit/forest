@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Servers\Application\Actions;
+namespace Forest\Servers\Application\Actions;
 
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\Data\CommandHandle;
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Domain\Enums\PhpVersionStatus;
-use Falak\Servers\Domain\Models\PhpVersion;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Infrastructure\CommandPayloads;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\Data\CommandHandle;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Domain\Enums\PhpVersionStatus;
+use Forest\Servers\Domain\Models\PhpVersion;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Infrastructure\CommandPayloads;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -25,7 +25,7 @@ final class InstallPhpVersion
     {
         if (! $server->type->hostsSites() || $server->stack->phpRuntime === null) {
             throw ValidationException::withMessages(['version' => match (true) {
-                $server->type->hostsSites() => 'This server does not run PHP: add PHP to it first (POST /api/v1/servers/{server}/stack, or `falak servers stack`).',
+                $server->type->hostsSites() => 'This server does not run PHP: add PHP to it first (POST /api/v1/servers/{server}/stack, or `forest servers stack`).',
                 $server->stack->phpRuntime !== null => 'A builder runs one PHP version, for builds; it hosts no PHP sites.',
                 default => 'This server does not run PHP.',
             }]);
@@ -36,7 +36,7 @@ final class InstallPhpVersion
         }
 
         if (! in_array($version, $installable = $server->installablePhpVersions(), true)) {
-            $offers = $installable === [] ? 'none of the PHP versions Falak installs' : 'PHP '.implode(', ', $installable);
+            $offers = $installable === [] ? 'none of the PHP versions Forest installs' : 'PHP '.implode(', ', $installable);
 
             throw ValidationException::withMessages(['version' => "PHP {$version} cannot be installed on {$server->osLabel()}: it offers {$offers}."]);
         }

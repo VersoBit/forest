@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Sites\Domain\Models;
+namespace Forest\Sites\Domain\Models;
 
 use DateTimeImmutable;
-use Falak\Kernel\Security\Casts\Sealed;
-use Falak\Sites\Contracts\Data\ComposeVersionData;
+use Forest\Kernel\Security\Casts\Sealed;
+use Forest\Sites\Contracts\Data\ComposeVersionData;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;

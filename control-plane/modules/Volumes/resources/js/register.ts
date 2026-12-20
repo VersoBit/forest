@@ -33,7 +33,7 @@ registerServiceSettingsSections({
 registerCommands({
     id: 'volumes.navigation',
     commands: ({ props }: { props: SharedData }) => {
-        const project = props.falak?.projects.find((item) => item.id === props.falak?.current.project_id);
+        const project = props.forest?.projects.find((item) => item.id === props.forest?.current.project_id);
 
         return project
             ? [

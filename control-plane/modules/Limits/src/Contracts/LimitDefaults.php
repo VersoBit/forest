@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Limits\Contracts;
+namespace Forest\Limits\Contracts;
 
 /**
  * Limits new services start with, by the site's environment: none in production (or for a site in no project),

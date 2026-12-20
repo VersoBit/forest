@@ -17,7 +17,7 @@ import {
     StatusBadge,
     Switch,
     Tag,
-} from '@/components/falak';
+} from '@/components/forest';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { formatBytes } from '@/lib/utils';
 import { Head, Link, router, usePoll } from '@inertiajs/react';
@@ -119,10 +119,10 @@ export function VolumeDetail({
     const action = useVolumeAction();
     const portable = volume.kind === 'docker' || volume.kind === 'sized';
     const show = (part: VolumeTab) => tab === undefined || tab === part;
-    // A field falak.yaml sets (/volumes/<key>/<field>) is read-only here; the server answers 422 to a change.
+    // A field forest.yaml sets (/volumes/<key>/<field>) is read-only here; the server answers 422 to a change.
     const managedField = (field: string) => !!volume.managed?.paths.some((path) => path.split('/').length === 4 && path.endsWith(`/${field}`));
     const deleteBlocked = volume.managed
-        ? 'Declared in falak.yaml: remove it from the file (the file never deletes it on its own).'
+        ? 'Declared in forest.yaml: remove it from the file (the file never deletes it on its own).'
         : volume.protected
           ? 'Protected volumes cannot be deleted: turn protection off first.'
           : volume.attachments.length > 0
@@ -223,7 +223,7 @@ export function VolumeDetail({
                                     ? [
                                           {
                                               label: 'Compose',
-                                              value: `${volume.compose.key}${volume.compose.external ? ' (external: never deleted by Falak)' : ''}`,
+                                              value: `${volume.compose.key}${volume.compose.external ? ' (external: never deleted by Forest)' : ''}`,
                                           },
                                       ]
                                     : []),
@@ -286,7 +286,7 @@ export function VolumeDetail({
                                 can.manage
                                     ? (row) => [
                                           row.detachable && volume.managed
-                                              ? { label: 'Mounted by falak.yaml', disabled: true }
+                                              ? { label: 'Mounted by forest.yaml', disabled: true }
                                               : row.detachable
                                                 ? { label: 'Detach', icon: <Unlink />, danger: true, onSelect: () => setDetaching(row) }
                                                 : {
@@ -324,7 +324,7 @@ export function VolumeDetail({
                                 {deleteBlocked ??
                                     (volume.kind === 'docker' || volume.kind === 'sized'
                                         ? 'Deleting removes the volume and its data from the server. Backups in storage are kept.'
-                                        : 'Falak forgets the volume; the files stay on the server.')}
+                                        : 'Forest forgets the volume; the files stay on the server.')}
                             </p>
                             <Button
                                 variant="danger"

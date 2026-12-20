@@ -1,4 +1,4 @@
-import { type MetricPoint } from '@/components/falak/metric-chart';
+import { type MetricPoint } from '@/components/forest/metric-chart';
 import { type EngineName } from './types';
 
 /** Observability of a database instance (docs/plans/OBSERVABILITY.md phase 3): the Metrics, Logs and Insights tabs. */
@@ -230,7 +230,7 @@ export function reportingNote(reporting: DatabaseInsightsResponse['reporting']):
         case 'agent_outdated':
             return "This server's agent predates database insights: update the agent (Servers → the server → Agent) to see engine metrics, slow queries and recommendations.";
         case 'image_outdated':
-            return 'No report from the database yet. Images built before Falak v0.16.0 cannot report: upgrade the instance to the same version (Settings → Upgrade) to get the new image. It can take a few minutes after a start.';
+            return 'No report from the database yet. Images built before Forest v0.16.0 cannot report: upgrade the instance to the same version (Settings → Upgrade) to get the new image. It can take a few minutes after a start.';
         case 'stopped':
             return 'The database is not running.';
         default:

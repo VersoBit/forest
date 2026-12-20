@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Identity\Contracts\Role;
+use Forest\Sites\Domain\Models\Site;
 
 require_once __DIR__.'/../Support/helpers.php';
 

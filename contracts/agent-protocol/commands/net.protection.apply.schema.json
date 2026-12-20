@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/net.protection.apply.schema.json",
-  "title": "net.protection.apply — the server's blocked addresses (nftables sets falak_block4 / falak_block6 with timeouts in table inet falak_protect, dropped at prerouting) and auto-ban settings; full desired state, applied element by element (docs/plans/network/protection.md). Feature net.protection.",
-  "x-falak-redeliverable": true,
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/net.protection.apply.schema.json",
+  "title": "net.protection.apply — the server's blocked addresses (nftables sets forest_block4 / forest_block6 with timeouts in table inet forest_protect, dropped at prerouting) and auto-ban settings; full desired state, applied element by element (docs/plans/network/protection.md). Feature net.protection.",
+  "x-forest-redeliverable": true,
   "type": "object",
   "additionalProperties": false,
   "required": [

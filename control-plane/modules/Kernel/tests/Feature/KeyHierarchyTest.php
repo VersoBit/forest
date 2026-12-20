@@ -1,15 +1,15 @@
 <?php
 
-use Falak\Kernel\Security\Casts\Sealed;
-use Falak\Kernel\Security\Casts\SealedArray;
-use Falak\Kernel\Security\DataKey;
-use Falak\Kernel\Security\DecryptionFailed;
-use Falak\Kernel\Security\Kek\LocalKek;
-use Falak\Kernel\Security\KeyEncryptionKeys;
-use Falak\Kernel\Security\KeyRing;
-use Falak\Kernel\Security\KeyUnavailable;
-use Falak\Kernel\Security\SealedColumns;
-use Falak\Kernel\Security\Sealer;
+use Forest\Kernel\Security\Casts\Sealed;
+use Forest\Kernel\Security\Casts\SealedArray;
+use Forest\Kernel\Security\DataKey;
+use Forest\Kernel\Security\DecryptionFailed;
+use Forest\Kernel\Security\Kek\LocalKek;
+use Forest\Kernel\Security\KeyEncryptionKeys;
+use Forest\Kernel\Security\KeyRing;
+use Forest\Kernel\Security\KeyUnavailable;
+use Forest\Kernel\Security\SealedColumns;
+use Forest\Kernel\Security\Sealer;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
@@ -43,10 +43,10 @@ function useKek(string $path, ?string $previous = null): void
 
 function newKekFile(): string
 {
-    $path = sys_get_temp_dir().'/falak-kek-feature-'.bin2hex(random_bytes(6));
+    $path = sys_get_temp_dir().'/forest-kek-feature-'.bin2hex(random_bytes(6));
     file_put_contents($path, random_bytes(32));
     chmod($path, 0400);
-    $GLOBALS['falakTestKekFiles'][] = $path;
+    $GLOBALS['forestTestKekFiles'][] = $path;
 
     return $path;
 }
@@ -57,7 +57,7 @@ function rawColumn(SealedTestRecord $record, string $column): ?string
 }
 
 beforeEach(function () {
-    $GLOBALS['falakTestKekFiles'] = [];
+    $GLOBALS['forestTestKekFiles'] = [];
     // No waiting between rotate-data passes (running workers are simulated where it matters).
     config(['kernel.keys.active_ttl' => 0]);
 
@@ -82,7 +82,7 @@ beforeEach(function () {
 });
 
 afterEach(function () {
-    foreach ($GLOBALS['falakTestKekFiles'] as $file) {
+    foreach ($GLOBALS['forestTestKekFiles'] as $file) {
         @unlink($file);
     }
 });
@@ -271,7 +271,7 @@ it('rotates the KEK: data keys are re-wrapped and every value stays readable', f
     $before = rawColumn($record, 'token');
 
     useKek($new = newKekFile(), previous: $old);
-    $this->artisan('falak:keys:rotate-kek')->assertSuccessful();
+    $this->artisan('forest:keys:rotate-kek')->assertSuccessful();
 
     $newId = app(KeyEncryptionKeys::class)->current()->id();
     expect(DataKey::query()->pluck('kek_id')->unique()->all())->toBe([$newId])
@@ -283,7 +283,7 @@ it('rotates the KEK: data keys are re-wrapped and every value stays readable', f
     expect($record->fresh()->token)->toBe('tok_secret')
         ->and($record->fresh()->env)->toBe(['K' => 'v']);
 
-    $this->artisan('falak:keys:rotate-kek')->expectsOutputToContain('Re-wrapped')->assertSuccessful();
+    $this->artisan('forest:keys:rotate-kek')->expectsOutputToContain('Re-wrapped')->assertSuccessful();
 });
 
 it('fails clearly when a data key is wrapped by a KEK it does not have', function () {
@@ -292,11 +292,11 @@ it('fails clearly when a data key is wrapped by a KEK it does not have', functio
 
     useKek(newKekFile());
     expect(fn () => SealedTestRecord::query()->first()->token)
-        ->toThrow(KeyUnavailable::class, 'neither FALAK_KEK_PATH nor FALAK_KEK_PREVIOUS_PATH');
+        ->toThrow(KeyUnavailable::class, 'neither FOREST_KEK_PATH nor FOREST_KEK_PREVIOUS_PATH');
 
-    $this->artisan('falak:keys:rotate-kek')->assertFailed();
-    $this->artisan('falak:keys:check')->assertFailed();
-    $this->artisan('falak:keys:check --json')->expectsOutputToContain('"data_keys":1,"stale":1,"failed":1')->assertFailed();
+    $this->artisan('forest:keys:rotate-kek')->assertFailed();
+    $this->artisan('forest:keys:check')->assertFailed();
+    $this->artisan('forest:keys:check --json')->expectsOutputToContain('"data_keys":1,"stale":1,"failed":1')->assertFailed();
 });
 
 it('rotates the platform data key and re-encrypts every sealed column, resumably', function () {
@@ -304,7 +304,7 @@ it('rotates the platform data key and re-encrypts every sealed column, resumably
     $old = app(KeyRing::class)->platform();
     config(['kernel.keys.rotate_batch' => 2]);
 
-    $this->artisan('falak:keys:rotate-data')->assertSuccessful();
+    $this->artisan('forest:keys:rotate-data')->assertSuccessful();
 
     $new = DataKey::query()->where('purpose', 'platform')->whereNull('retired_at')->sole();
     expect($new->id)->not->toBe($old->id)
@@ -321,7 +321,7 @@ it('rotates the platform data key and re-encrypts every sealed column, resumably
     DB::table('kernel_sealed_test_records')->where('id', $records[0]->id)
         ->update(['token' => app(Sealer::class)->sealWith($old, 'tok_1', "kernel_sealed_test_records.token:{$records[0]->id}")]);
 
-    $this->artisan('falak:keys:rotate-data --resume')->assertSuccessful();
+    $this->artisan('forest:keys:rotate-data --resume')->assertSuccessful();
 
     expect(DataKey::query()->where('purpose', 'platform')->count())->toBe(2)
         ->and(Sealer::keyId(rawColumn($records[0], 'token')))->toBe($new->id)
@@ -354,7 +354,7 @@ it('rotate-data passes again until nothing is left under the old key (workers la
         }
     });
 
-    $this->artisan('falak:keys:rotate-data')->assertSuccessful();
+    $this->artisan('forest:keys:rotate-data')->assertSuccessful();
 
     $new = app(KeyRing::class)->platform();
     expect($passes)->toBeGreaterThanOrEqual(2)
@@ -366,31 +366,31 @@ it('checks the KEK and the data keys without printing secrets', function () {
     SealedTestRecord::create(['token' => 'tok_secret']);
     $kek = app(KeyEncryptionKeys::class)->current();
 
-    $this->artisan('falak:keys:check')
+    $this->artisan('forest:keys:check')
         ->expectsOutputToContain("local {$kek->id()}")
         ->expectsOutputToContain('1 (0 wrapped by an earlier KEK)')
         ->assertSuccessful();
 
-    $this->artisan('falak:keys:check --kek-only')->doesntExpectOutputToContain('Data keys')->assertSuccessful();
+    $this->artisan('forest:keys:check --kek-only')->doesntExpectOutputToContain('Data keys')->assertSuccessful();
 
-    $this->artisan('falak:keys:check --json')
+    $this->artisan('forest:keys:check --json')
         ->expectsOutput(json_encode(['ok' => true, 'provider' => 'local', 'kek_id' => $kek->id(), 'data_keys' => 1, 'stale' => 0, 'failed' => 0, 'kek_ids' => [$kek->id()]]))
         ->assertSuccessful();
 
-    useKek('/nonexistent/falak/kek');
-    $this->artisan('falak:keys:check')->expectsOutputToContain('does not exist')->assertFailed();
+    useKek('/nonexistent/forest/kek');
+    $this->artisan('forest:keys:check')->expectsOutputToContain('does not exist')->assertFailed();
 });
 
 it('generates a KEK file once and never overwrites it', function () {
-    $path = sys_get_temp_dir().'/falak-kek-gen-'.bin2hex(random_bytes(6));
-    $GLOBALS['falakTestKekFiles'][] = $path;
+    $path = sys_get_temp_dir().'/forest-kek-gen-'.bin2hex(random_bytes(6));
+    $GLOBALS['forestTestKekFiles'][] = $path;
 
-    $this->artisan('falak:keys:generate-kek', ['path' => $path])->assertSuccessful();
+    $this->artisan('forest:keys:generate-kek', ['path' => $path])->assertSuccessful();
     $bytes = file_get_contents($path);
 
     expect(strlen($bytes))->toBe(32)
         ->and(fileperms($path) & 0777)->toBe(0400);
 
-    $this->artisan('falak:keys:generate-kek', ['path' => $path])->expectsOutputToContain('already exists')->assertFailed();
+    $this->artisan('forest:keys:generate-kek', ['path' => $path])->expectsOutputToContain('already exists')->assertFailed();
     expect(file_get_contents($path))->toBe($bytes);
 });

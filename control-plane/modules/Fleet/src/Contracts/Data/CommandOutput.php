@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Fleet\Contracts\Data;
+namespace Forest\Fleet\Contracts\Data;
 
 final readonly class CommandOutput
 {

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Uptime\Application;
+namespace Forest\Uptime\Application;
 
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Uptime\Domain\Models\Monitor;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Uptime\Domain\Models\Monitor;
 
 /**
  * Where a monitor is shown: its site's Uptime tab, else the monitor selected on /observability/uptime.

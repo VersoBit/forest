@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Databases\Infrastructure\ObjectStorage;
+namespace Forest\Databases\Infrastructure\ObjectStorage;
 
-use Falak\Databases\Domain\Models\StorageProvider;
-use Falak\Kernel\Network\EndpointGuard;
+use Forest\Databases\Domain\Models\StorageProvider;
+use Forest\Kernel\Network\EndpointGuard;
 use Illuminate\Http\Client\Factory as HttpFactory;
 
 final class ObjectStores

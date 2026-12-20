@@ -1,11 +1,11 @@
 /**
  * Side-effect entry point:
  *
- *   node --import @othmanhaba/apm-node/register server.js
+ *   node --import @versobit/forest-apm-node/register server.js
  *   // or first line of your entry file:
- *   import '@othmanhaba/apm-node/register';
+ *   import '@versobit/forest-apm-node/register';
  *
- * Configured entirely from FALAK_* / OTEL_* environment variables.
+ * Configured entirely from FOREST_APM_* settings, FOREST_* identity variables and OTEL_* variables.
  */
 import { runtime } from './env.js';
 import { start } from './sdk.js';

@@ -8,7 +8,7 @@ import {
     serviceIconKey,
     useIconsUrl,
     type MenuAction,
-} from '@/components/falak';
+} from '@/components/forest';
 import { cn } from '@/lib/utils';
 import { type CanvasEdge, type CanvasGroup, type CanvasService, type ComposeChild } from '@/types';
 import {
@@ -45,7 +45,6 @@ import {
     type MouseEvent as ReactMouseEvent,
 } from 'react';
 import { absoluteOf, cardHeight, composeMembers, contains, frame, type Box, type Point } from './canvas-geometry';
-import { CanvasSpace } from './canvas-space';
 import { roundedPath, routeEdge, type Rect } from './edge-routing';
 
 const SIDES = [
@@ -60,10 +59,10 @@ function Handles() {
     return (
         <>
             {SIDES.map(([id, position]) => (
-                <Handle key={`t-${id}`} id={`t-${id}`} type="target" position={position} className="falak-handle" isConnectable={false} />
+                <Handle key={`t-${id}`} id={`t-${id}`} type="target" position={position} className="forest-handle" isConnectable={false} />
             ))}
             {SIDES.map(([id, position]) => (
-                <Handle key={`s-${id}`} id={`s-${id}`} type="source" position={position} className="falak-handle" isConnectable={false} />
+                <Handle key={`s-${id}`} id={`s-${id}`} type="source" position={position} className="forest-handle" isConnectable={false} />
             ))}
         </>
     );
@@ -378,7 +377,7 @@ const RoutedEdgeView = memo(function RoutedEdgeView({ id, data, sourceX, sourceY
                         role="img"
                         aria-label={`Unresolved reference: ${problem}`}
                         title={`${problem}\n\nThe next deploy fails until this is fixed (see the site's Variables).`}
-                        className="falak-edge-problem nodrag nopan"
+                        className="forest-edge-problem nodrag nopan"
                         style={{ transform: `translate(-50%, -50%) translate(${middle.x}px, ${middle.y}px)` }}
                     >
                         !
@@ -483,8 +482,8 @@ function layout(services: CanvasService[], groups: CanvasGroup[], editable: bool
                 data: { service: member.service },
                 hidden: hideMembers,
                 className: cn(
-                    leaving.has(group.id) && group.collapsed && 'falak-leaving',
-                    !group.collapsed && leaving.has(group.id) && 'falak-enter',
+                    leaving.has(group.id) && group.collapsed && 'forest-leaving',
+                    !group.collapsed && leaving.has(group.id) && 'forest-enter',
                 ),
                 draggable: editable,
                 selectable: false,
@@ -526,7 +525,7 @@ function layout(services: CanvasService[], groups: CanvasGroup[], editable: bool
                     position: { x: member.x - box.x, y: member.y - box.y },
                     data: { service, child: member.child },
                     hidden: collapsed && !leaving.has(service.id),
-                    className: cn(leaving.has(service.id) && collapsed && 'falak-leaving', leaving.has(service.id) && !collapsed && 'falak-enter'),
+                    className: cn(leaving.has(service.id) && collapsed && 'forest-leaving', leaving.has(service.id) && !collapsed && 'forest-enter'),
                     draggable: editable,
                     selectable: false,
                     zIndex: 1,
@@ -556,7 +555,7 @@ function layout(services: CanvasService[], groups: CanvasGroup[], editable: bool
 
 function readViewport(key: string): Viewport | null {
     try {
-        const value = JSON.parse(window.sessionStorage.getItem(`falak:viewport:${key}`) ?? 'null');
+        const value = JSON.parse(window.sessionStorage.getItem(`forest:viewport:${key}`) ?? 'null');
 
         return value && typeof value.x === 'number' && typeof value.zoom === 'number' ? value : null;
     } catch {
@@ -676,7 +675,7 @@ export function CanvasBoard({
                     sourceHandle: 's-r',
                     targetHandle: 't-l',
                     data: { points: routeEdge(source, target, obstacles), problem },
-                    className: cn('falak-edge', active && 'falak-edge-active', problem && 'falak-edge-problem-path'),
+                    className: cn('forest-edge', active && 'forest-edge-active', problem && 'forest-edge-problem-path'),
                     markerEnd: {
                         type: MarkerType.ArrowClosed,
                         width: 14,
@@ -818,7 +817,7 @@ export function CanvasBoard({
     return (
         <BoardContext.Provider value={board}>
             <ReactFlow<BoardNode, RoutedEdge>
-                className="falak-canvas"
+                className="forest-canvas"
                 colorMode={colorMode}
                 nodes={nodes}
                 edges={flowEdges}
@@ -842,7 +841,7 @@ export function CanvasBoard({
                 }}
                 onMoveEnd={(_event, viewport) => {
                     try {
-                        window.sessionStorage.setItem(`falak:viewport:${viewportKey}`, JSON.stringify(viewport));
+                        window.sessionStorage.setItem(`forest:viewport:${viewportKey}`, JSON.stringify(viewport));
                     } catch {
                         // Not remembered.
                     }
@@ -866,7 +865,6 @@ export function CanvasBoard({
                 proOptions={{ hideAttribution: true }}
                 deleteKeyCode={null}
             >
-                <CanvasSpace />
                 <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
                 {minimap && (
                     <MiniMap

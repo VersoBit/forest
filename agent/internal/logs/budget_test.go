@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 )
 
 // A pid whose cgroup is not the container's (another container's process, a host process) gives no root.
@@ -21,7 +21,7 @@ func TestContainerOpenRequiresTheContainersCgroup(t *testing.T) {
 	writeStat(t, fs, 42, 1)
 	containerRoot(t, fs, 42, t.TempDir(), "c2") // the pid belongs to c2
 	engine := &fakeEngine{}
-	engine.set([]docker.ContainerSummary{{ID: "c1", Labels: map[string]string{"falak.site": "shop"}}}, map[string]int{"c1": 42})
+	engine.set([]docker.ContainerSummary{{ID: "c1", Labels: map[string]string{"forest.site": "shop"}}}, map[string]int{"c1": 42})
 	s := newContainerSet(engine, "", fs, slog.Default())
 	s.refresh(context.Background())
 	if len(s.matching("shop", "")) != 0 {
@@ -101,7 +101,7 @@ func TestSiteReadBudgetPerPoll(t *testing.T) {
 	fs := hostfs.FS{Root: t.TempDir()}
 	os.MkdirAll(fs.P("/srv/a"), 0o755)
 	sink := &memSink{}
-	tl := NewTailer(fs, "/var/lib/falak", sink, nil)
+	tl := NewTailer(fs, "/var/lib/forest", sink, nil)
 	tl.maxSiteBytes = 64
 	tl.SetSources([]Source{{Path: "/srv/a/*.log", Site: "shop"}, {Path: "/srv/b/*.log", Site: "blog"}})
 	tl.Poll()
@@ -139,7 +139,7 @@ func TestOpenFilesPerSite(t *testing.T) {
 	for i := range 5 {
 		mkfile(t, fs.P(fmt.Sprintf("/srv/a/%d.log", i)), "")
 	}
-	tl := NewTailer(fs, "/var/lib/falak", &memSink{}, nil)
+	tl := NewTailer(fs, "/var/lib/forest", &memSink{}, nil)
 	tl.maxSiteOpen = 3
 	tl.SetSources([]Source{{Path: "/srv/a/*.log", Site: "shop"}})
 	tl.Poll()
@@ -161,9 +161,9 @@ func TestFreshContainerReadsOnlyTheTailOfALargeFile(t *testing.T) {
 	writeStat(t, fs, 42, 1)
 	containerRoot(t, fs, 42, dir, "c1")
 	engine := &fakeEngine{}
-	engine.set([]docker.ContainerSummary{{ID: "c1", Created: time.Now().Unix(), Labels: map[string]string{"falak.site": "shop"}}}, map[string]int{"c1": 42})
+	engine.set([]docker.ContainerSummary{{ID: "c1", Created: time.Now().Unix(), Labels: map[string]string{"forest.site": "shop"}}}, map[string]int{"c1": 42})
 	sink := &memSink{}
-	tl := NewTailer(fs, "/var/lib/falak", sink, nil)
+	tl := NewTailer(fs, "/var/lib/forest", sink, nil)
 	tl.SetContainerEngine(engine, "")
 	tl.SetSources([]Source{{Path: "/app/*.log", Site: "shop", Container: true}})
 	tl.Poll()

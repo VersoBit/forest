@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Databases\Domain\Enums;
+namespace Forest\Databases\Domain\Enums;
 
 use LogicException;
 
 /**
- * Database engines. Every instance is a container of the engine's Falak image (docs/DB_IMAGES.md); the agent protocol
+ * Database engines. Every instance is a container of the engine's Forest image (docs/DB_IMAGES.md); the agent protocol
  * names them postgres | mysql | mariadb | redis | valkey. Redis and Valkey are key-value engines: an instance has one
  * keyspace (one Database row) and a single `default` user, see {@see EngineKind}.
  */
@@ -67,13 +67,13 @@ enum Engine: string
         return $this->versions()[0] ?? throw new LogicException("No {$this->label()} version is configured.");
     }
 
-    /** The image tag of a major, e.g. ghcr.io/falak-sh/falak-postgres:17. */
+    /** The image tag of a major, e.g. ghcr.io/versobit/forest-postgres:17. */
     public function image(string $version): string
     {
-        return config('databases.registry').'/falak-'.$this->protocol().':'.$version.config('databases.tag_suffix');
+        return config('databases.registry').'/forest-'.$this->protocol().':'.$version.config('databases.tag_suffix');
     }
 
-    /** A pinned digest of the major's image (FALAK_DB_IMAGE_DIGEST_<ENGINE>_<MAJOR>, dots as underscores), or null. */
+    /** A pinned digest of the major's image (FOREST_DB_IMAGE_DIGEST_<ENGINE>_<MAJOR>, dots as underscores), or null. */
     public function pinnedDigest(string $version): ?string
     {
         $digest = ((array) config('databases.digests', []))[$this->value][$version] ?? null;
@@ -143,7 +143,7 @@ enum Engine: string
         return match ($this) {
             self::MySql, self::MariaDb => ['mysql', 'information_schema', 'performance_schema', 'sys', 'root', 'debian-sys-maint', 'mariadb.sys', 'mysql.sys', 'mysql.session', 'mysql.infoschema'],
             self::PostgreSql => ['postgres', 'template0', 'template1', 'pg_signal_backend', 'pg_monitor'],
-            self::Redis, self::Valkey => ['default', 'falak'],
+            self::Redis, self::Valkey => ['default', 'forest'],
         };
     }
 

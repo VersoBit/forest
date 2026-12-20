@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Identity\Application\Notifications;
+namespace Forest\Identity\Application\Notifications;
 
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Bus\Queueable;

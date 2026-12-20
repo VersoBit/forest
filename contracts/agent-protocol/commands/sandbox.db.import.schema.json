@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/sandbox.db.import.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/sandbox.db.import.schema.json",
   "title": "sandbox.db.import — stream an instance container's logical dump (unencrypted, the tool db.backup uses: postgres pg_dump -Fc, mysql/mariadb SQL) into the sandbox at path through runsc exec; never written to the host disk. Errors: `sandbox <id> not found`. Feature sandbox.v2",
   "type": "object",
   "additionalProperties": false,
@@ -15,12 +15,12 @@
     "id": {
       "type": "string",
       "pattern": "^[0-9a-z]{26}$",
-      "description": "the sandbox's id (lower-case ULID); runsc container falak-sbx-<id>"
+      "description": "the sandbox's id (lower-case ULID); runsc container forest-sbx-<id>"
     },
     "instance": {
       "type": "string",
       "pattern": "^[0-9a-z]{26}$",
-      "description": "the database instance's id; container falak-db-<instance>, on the sandbox's server"
+      "description": "the database instance's id; container forest-db-<instance>, on the sandbox's server"
     },
     "engine": {
       "enum": [

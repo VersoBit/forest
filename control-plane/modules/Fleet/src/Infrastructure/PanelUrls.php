@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Fleet\Infrastructure;
+namespace Forest\Fleet\Infrastructure;
 
 use Illuminate\Contracts\Routing\UrlGenerator;
 

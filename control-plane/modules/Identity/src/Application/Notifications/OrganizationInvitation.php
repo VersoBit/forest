@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Identity\Application\Notifications;
+namespace Forest\Identity\Application\Notifications;
 
-use Falak\Identity\Contracts\Role;
+use Forest\Identity\Contracts\Role;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;

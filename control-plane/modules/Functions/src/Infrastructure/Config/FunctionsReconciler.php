@@ -1,37 +1,37 @@
 <?php
 
-namespace Falak\Functions\Infrastructure\Config;
+namespace Forest\Functions\Infrastructure\Config;
 
-use Falak\Config\Contracts\ApplyContext;
-use Falak\Config\Contracts\ApplyPhase;
-use Falak\Config\Contracts\Change;
-use Falak\Config\Contracts\ChangeOp;
-use Falak\Config\Contracts\ChangeSet;
-use Falak\Config\Contracts\ConfigIssue;
-use Falak\Config\Contracts\ConfigScope;
-use Falak\Config\Contracts\Diff;
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Config\Contracts\Pointer;
-use Falak\Config\Contracts\Reconcilable;
-use Falak\Config\Contracts\Units;
-use Falak\Config\Contracts\ValidatesConfig;
-use Falak\Functions\Application\FunctionStore;
-use Falak\Functions\Application\RepositoryCode;
-use Falak\Functions\Domain\Models\CloudFunction;
-use Falak\Functions\Domain\Models\FunctionVersionCommit;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Config\Contracts\ApplyContext;
+use Forest\Config\Contracts\ApplyPhase;
+use Forest\Config\Contracts\Change;
+use Forest\Config\Contracts\ChangeOp;
+use Forest\Config\Contracts\ChangeSet;
+use Forest\Config\Contracts\ConfigIssue;
+use Forest\Config\Contracts\ConfigScope;
+use Forest\Config\Contracts\Diff;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Config\Contracts\Pointer;
+use Forest\Config\Contracts\Reconcilable;
+use Forest\Config\Contracts\Units;
+use Forest\Config\Contracts\ValidatesConfig;
+use Forest\Functions\Application\FunctionStore;
+use Forest\Functions\Application\RepositoryCode;
+use Forest\Functions\Domain\Models\CloudFunction;
+use Forest\Functions\Domain\Models\FunctionVersionCommit;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * falak.yaml's function units (phase A, after Sites created the function's site): runtime, entrypoint, root, scaling,
+ * forest.yaml's function units (phase A, after Sites created the function's site): runtime, entrypoint, root, scaling,
  * memory, CPUs, timeout, allowed addresses, and the code.
  *
  * **[decision]** A function unit's code is the repository's files under its `root` at the run's commit
  * ({@see RepositoryCode}), not the editor's: when they differ from the newest version, phase A saves them as a new
- * version ("falak.yaml @ abc1234"), and the commit is recorded against the version, so the unit's deployment (of that
+ * version ("forest.yaml @ abc1234"), and the commit is recorded against the version, so the unit's deployment (of that
  * commit) runs exactly that code. The editor no longer deploys a function whose code the file manages. API keys stay
  * in the dashboard (they are secrets).
  */
@@ -214,7 +214,7 @@ final class FunctionsReconciler implements Reconcilable, ValidatesConfig
         if ($function->isDirty()) {
             $changed = array_keys($function->getDirty());
             $function->save();
-            $this->audit->record('function.settings.updated', 'site', $site->id, ['changed' => $changed, 'via' => 'falak.yaml'], $site->organizationId, $ctx->actorId);
+            $this->audit->record('function.settings.updated', 'site', $site->id, ['changed' => $changed, 'via' => 'forest.yaml'], $site->organizationId, $ctx->actorId);
         }
 
         return $function;
@@ -235,8 +235,8 @@ final class FunctionsReconciler implements Reconcilable, ValidatesConfig
 
             if ($head === null || $head->hash !== $code['hash']) {
                 $commit = $scope->commit !== null ? ' @ '.substr($scope->commit, 0, 7) : '';
-                $version = $this->functions->addVersion($function, $code['files'], "falak.yaml{$commit}", $ctx->actorId, null, $head?->id);
-                $this->audit->record('function.version.created', 'site', $site->id, ['version' => $version->number, 'hash' => $version->hash, 'via' => 'falak.yaml', 'commit' => $scope->commit], $site->organizationId, $ctx->actorId);
+                $version = $this->functions->addVersion($function, $code['files'], "forest.yaml{$commit}", $ctx->actorId, null, $head?->id);
+                $this->audit->record('function.version.created', 'site', $site->id, ['version' => $version->number, 'hash' => $version->hash, 'via' => 'forest.yaml', 'commit' => $scope->commit], $site->organizationId, $ctx->actorId);
             }
 
             if ($scope->commit !== null && $version !== null) {

@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Recovery\Application\Jobs;
+namespace Forest\Recovery\Application\Jobs;
 
-use Falak\Recovery\Application\ServerRecoveryRunner;
-use Falak\Recovery\Domain\Models\ServerRecovery;
+use Forest\Recovery\Application\ServerRecoveryRunner;
+use Forest\Recovery\Domain\Models\ServerRecovery;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 

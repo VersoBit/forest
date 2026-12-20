@@ -1,41 +1,41 @@
 <?php
 
-namespace Falak\Edge\Http\Controllers;
+namespace Forest\Edge\Http\Controllers;
 
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Edge\Application\Actions\AddDomain;
-use Falak\Edge\Application\Actions\MakePrimaryDomain;
-use Falak\Edge\Application\Actions\RemoveDomain;
-use Falak\Edge\Application\Actions\UpdateDomain;
-use Falak\Edge\Application\Actions\VerifyDomain;
-use Falak\Edge\Application\CloudflareEdgeControls;
-use Falak\Edge\Application\CloudflareRateLimits;
-use Falak\Edge\Application\ComposeServiceDomains;
-use Falak\Edge\Application\EdgeChanges;
-use Falak\Edge\Application\Jobs\SyncCloudflareDns;
-use Falak\Edge\Contracts\EdgeRoutes;
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Edge\Domain\Enums\LbPolicy;
-use Falak\Edge\Domain\Enums\WwwRedirect;
-use Falak\Edge\Domain\Models\Certificate;
-use Falak\Edge\Domain\Models\CertificateInstall;
-use Falak\Edge\Domain\Models\CloudflareZone;
-use Falak\Edge\Domain\Models\DnsCredential;
-use Falak\Edge\Domain\Models\DnsRecord;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Edge\Domain\Models\LoadBalancer;
-use Falak\Edge\Domain\Models\ServerState;
-use Falak\Edge\Infrastructure\Cloudflare\CloudflareError;
-use Falak\Edge\Infrastructure\EloquentSiteDomains;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Servers\Contracts\Data\ServerData;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Sites\Contracts\Data\DomainChoice;
-use Falak\Sites\Contracts\DomainType;
-use Falak\Sites\Contracts\TargetRole;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Edge\Application\Actions\AddDomain;
+use Forest\Edge\Application\Actions\MakePrimaryDomain;
+use Forest\Edge\Application\Actions\RemoveDomain;
+use Forest\Edge\Application\Actions\UpdateDomain;
+use Forest\Edge\Application\Actions\VerifyDomain;
+use Forest\Edge\Application\CloudflareEdgeControls;
+use Forest\Edge\Application\CloudflareRateLimits;
+use Forest\Edge\Application\ComposeServiceDomains;
+use Forest\Edge\Application\EdgeChanges;
+use Forest\Edge\Application\Jobs\SyncCloudflareDns;
+use Forest\Edge\Contracts\EdgeRoutes;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Domain\Enums\LbPolicy;
+use Forest\Edge\Domain\Enums\WwwRedirect;
+use Forest\Edge\Domain\Models\Certificate;
+use Forest\Edge\Domain\Models\CertificateInstall;
+use Forest\Edge\Domain\Models\CloudflareZone;
+use Forest\Edge\Domain\Models\DnsCredential;
+use Forest\Edge\Domain\Models\DnsRecord;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Edge\Domain\Models\LoadBalancer;
+use Forest\Edge\Domain\Models\ServerState;
+use Forest\Edge\Infrastructure\Cloudflare\CloudflareError;
+use Forest\Edge\Infrastructure\EloquentSiteDomains;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Servers\Contracts\Data\ServerData;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Sites\Contracts\Data\DomainChoice;
+use Forest\Sites\Contracts\DomainType;
+use Forest\Sites\Contracts\TargetRole;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -74,7 +74,7 @@ final class DomainController extends Controller
             'domains' => Domain::query()->where('site_id', $siteData->id)->orderByDesc('is_primary')->orderBy('name')->get()->map(fn (Domain $domain) => [
                 'id' => $domain->id,
                 'name' => $domain->name,
-                // What the project's falak.yaml manages of it (read-only in the panel), null when nothing.
+                // What the project's forest.yaml manages of it (read-only in the panel), null when nothing.
                 'managed' => app(ManagedResources::class)->managed('domain', $domain->id)->toArray(),
                 'service' => $domain->compose_service === ComposeServiceDomains::primaryService($siteData) ? null : $domain->compose_service,
                 'is_primary' => $domain->is_primary,
@@ -88,7 +88,7 @@ final class DomainController extends Controller
                 'served_host' => $domain->servedHost(),
                 'supports_www' => $domain->supportsWwwRedirect(),
                 'wildcard' => $domain->isWildcard(),
-                // In a Cloudflare zone Falak manages: records are created for it, no DNS instructions needed.
+                // In a Cloudflare zone Forest manages: records are created for it, no DNS instructions needed.
                 'cloudflare' => ($zone = CloudflareZone::forHost($siteData->organizationId, $domain->name)) !== null ? [
                     'zone' => $zone->name,
                     'proxied' => $domain->cloudflare_proxied ?? $zone->proxied,
@@ -202,7 +202,7 @@ final class DomainController extends Controller
         $data = $request->validate(['proxied' => ['present', 'nullable', 'boolean']]);
 
         if (CloudflareZone::forHost($siteData->organizationId, $model->name) === null) {
-            throw ValidationException::withMessages(['proxied' => 'This domain is not in a Cloudflare zone Falak manages.']);
+            throw ValidationException::withMessages(['proxied' => 'This domain is not in a Cloudflare zone Forest manages.']);
         }
 
         $model->forceFill(['cloudflare_proxied' => $data['proxied']])->save();
@@ -242,7 +242,7 @@ final class DomainController extends Controller
         }
 
         if ($purged === []) {
-            throw ValidationException::withMessages(['purge' => 'Nothing purged: the site has no names in a Cloudflare zone Falak manages.']);
+            throw ValidationException::withMessages(['purge' => 'Nothing purged: the site has no names in a Cloudflare zone Forest manages.']);
         }
 
         return back()->with('success', 'Purged '.implode(', ', $purged).'.');
@@ -289,7 +289,7 @@ final class DomainController extends Controller
     {
         $domain = Domain::query()->where('site_id', $siteId)->findOrFail($domainId);
 
-        // Managed by the project's falak.yaml: changed through the file only.
+        // Managed by the project's forest.yaml: changed through the file only.
         app(ManagedResources::class)->managed('domain', $domain->id)->guardWhole('domain', '/domains');
 
         return $domain;

@@ -1,29 +1,29 @@
 <?php
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Sites\Contracts\Data\SharedPath;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteFactory;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\Volumes\Application\Actions\RunVolumeBackup;
-use Falak\Volumes\Application\AgentCommands;
-use Falak\Volumes\Application\Jobs\RefreshVolumeUsage;
-use Falak\Volumes\Application\Jobs\RunDueVolumeBackups;
-use Falak\Volumes\Contracts\AttachableType;
-use Falak\Volumes\Contracts\ServiceVolumes;
-use Falak\Volumes\Contracts\VolumeKind;
-use Falak\Volumes\Contracts\VolumeMounts;
-use Falak\Volumes\Domain\Enums\BackupStatus;
-use Falak\Volumes\Domain\Enums\OperationStatus;
-use Falak\Volumes\Domain\Enums\VolumeStatus;
-use Falak\Volumes\Domain\Models\Attachment;
-use Falak\Volumes\Domain\Models\BackupSchedule;
-use Falak\Volumes\Domain\Models\Operation;
-use Falak\Volumes\Domain\Models\Volume;
-use Falak\Volumes\Domain\Models\VolumeBackup;
-use Falak\Volumes\Events\VolumeAlmostFull;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Sites\Contracts\Data\SharedPath;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteFactory;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\Volumes\Application\Actions\RunVolumeBackup;
+use Forest\Volumes\Application\AgentCommands;
+use Forest\Volumes\Application\Jobs\RefreshVolumeUsage;
+use Forest\Volumes\Application\Jobs\RunDueVolumeBackups;
+use Forest\Volumes\Contracts\AttachableType;
+use Forest\Volumes\Contracts\ServiceVolumes;
+use Forest\Volumes\Contracts\VolumeKind;
+use Forest\Volumes\Contracts\VolumeMounts;
+use Forest\Volumes\Domain\Enums\BackupStatus;
+use Forest\Volumes\Domain\Enums\OperationStatus;
+use Forest\Volumes\Domain\Enums\VolumeStatus;
+use Forest\Volumes\Domain\Models\Attachment;
+use Forest\Volumes\Domain\Models\BackupSchedule;
+use Forest\Volumes\Domain\Models\Operation;
+use Forest\Volumes\Domain\Models\Volume;
+use Forest\Volumes\Domain\Models\VolumeBackup;
+use Forest\Volumes\Events\VolumeAlmostFull;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -46,7 +46,7 @@ beforeEach(function () {
  */
 function volumes_archive_result(array $command, string $content = 'tar'): array
 {
-    return ['size_bytes' => 4096, 'sha256' => hash('sha256', $content), 'location' => 'https://falak-backups.s3.eu-central-1.amazonaws.com/x', 'uncompressed_bytes' => 10 * 1024 ** 2, 'files' => 12, 'duration_ms' => 900,
+    return ['size_bytes' => 4096, 'sha256' => hash('sha256', $content), 'location' => 'https://forest-backups.s3.eu-central-1.amazonaws.com/x', 'uncompressed_bytes' => 10 * 1024 ** 2, 'files' => 12, 'duration_ms' => 900,
         'plaintext_sha256' => hash('sha256', "plain {$content}"), 'encryption' => $command['payload']['encryption']['mode'], 'key_id' => $command['payload']['encryption']['key_id'],
         'cipher' => 'aes-256-gcm', 'compression' => 'zstd'];
 }
@@ -60,13 +60,13 @@ it('creates a sized volume on its server and activates it when volume.create suc
 
     expect(volumes_schema_errors($command))->toBe([])
         ->and($command['payload'])->toBe(['volume' => ['id' => $volume->id, 'kind' => 'sized'], 'size_bytes' => 5 * 1024 ** 3,
-            'labels' => ['falak.volume.id' => $volume->id, 'falak.volume.name' => 'uploads', 'team' => 'web']])
+            'labels' => ['forest.volume.id' => $volume->id, 'forest.volume.name' => 'uploads', 'team' => 'web']])
         ->and($volume->status)->toBe(VolumeStatus::Pending);
 
-    $this->agents->succeed($command['handle'], ['path' => "/var/lib/falak/volumes/{$volume->id}", 'size_bytes' => 5 * 1024 ** 3, 'created' => true]);
+    $this->agents->succeed($command['handle'], ['path' => "/var/lib/forest/volumes/{$volume->id}", 'size_bytes' => 5 * 1024 ** 3, 'created' => true]);
 
     expect($volume->refresh()->status)->toBe(VolumeStatus::Active)
-        ->and($volume->host_path)->toBe("/var/lib/falak/volumes/{$volume->id}");
+        ->and($volume->host_path)->toBe("/var/lib/forest/volumes/{$volume->id}");
 });
 
 it('validates new volumes: names, sizes, duplicates, bind paths for admins inside the allowlist', function () {
@@ -98,7 +98,7 @@ it('attaches a volume to a docker site and redeploys it; detaching redeploys too
     expect($attachment->mount_path)->toBe('/app/storage')
         ->and($this->deployments->deployed)->toBe([['site' => $site->id, 'message' => 'Volume data attached at /app/storage']])
         ->and(app(VolumeMounts::class)->forSite($site->id, $this->server->id)[0]->toPayload())
-        ->toBe(['source' => "/var/lib/falak/volumes/{$volume->id}", 'target' => '/app/storage', 'read_only' => true]);
+        ->toBe(['source' => "/var/lib/forest/volumes/{$volume->id}", 'target' => '/app/storage', 'read_only' => true]);
 
     $this->delete("/volumes/attachments/{$attachment->id}")->assertSessionHasNoErrors();
 
@@ -152,7 +152,7 @@ it('deletes a volume only with its name typed, never a protected or attached one
 
     $command = $this->agents->last('volume.delete');
     expect(volumes_schema_errors($command))->toBe([])
-        ->and($command['payload'])->toBe(['volume' => ['id' => $volume->id, 'kind' => 'docker', 'name' => 'falak-data'], 'wait_s' => 0])
+        ->and($command['payload'])->toBe(['volume' => ['id' => $volume->id, 'kind' => 'docker', 'name' => 'forest-data'], 'wait_s' => 0])
         ->and($volume->refresh()->status)->toBe(VolumeStatus::Deleting);
 
     $this->agents->succeed($command['handle'], ['deleted' => true, 'existed' => true]);
@@ -234,7 +234,7 @@ it('turns a classic site’s shared paths into shared_path volumes, kept in orde
         ['path' => '.env', 'type' => 'file'],
     ])
         ->and(Volume::query()->where('kind', VolumeKind::SharedPath)->pluck('host_path')->sort()->values()->all())
-        ->toBe(["/srv/falak/sites/{$site->slug}/shared/.env", "/srv/falak/sites/{$site->slug}/shared/public/uploads", "/srv/falak/sites/{$site->slug}/shared/storage"]);
+        ->toBe(["/srv/forest/sites/{$site->slug}/shared/.env", "/srv/forest/sites/{$site->slug}/shared/public/uploads", "/srv/forest/sites/{$site->slug}/shared/storage"]);
 
     $volumes->syncSharedPaths($this->organization->id, $site->id, [new SharedPath('storage')]);
     expect(Volume::query()->count())->toBe(1);
@@ -337,7 +337,7 @@ it('clones a volume on the same server with volume.clone', function () {
     $command = $this->agents->last('volume.clone');
     $copy = Volume::query()->where('name', 'data-copy')->sole();
     expect(volumes_schema_errors($command))->toBe([])
-        ->and($command['payload']['target'])->toBe(['id' => $copy->id, 'kind' => 'docker', 'name' => 'falak-data-copy']);
+        ->and($command['payload']['target'])->toBe(['id' => $copy->id, 'kind' => 'docker', 'name' => 'forest-data-copy']);
 
     $this->agents->succeed($command['handle'], ['bytes' => 5, 'files' => 1]);
     expect($copy->refresh()->status)->toBe(VolumeStatus::Active);

@@ -1,14 +1,14 @@
 <?php
 
-use Falak\Deployments\Application\Actions\TriggerDeployment;
-use Falak\Deployments\Contracts\LiveReleases;
-use Falak\Deployments\Domain\Enums\DeploymentStatus;
-use Falak\Deployments\Domain\Enums\Trigger;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Deployments\Domain\Models\Release;
-use Falak\Processes\Contracts\ProcessControl;
-use Falak\Processes\Infrastructure\AgentProcessControl;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Deployments\Application\Actions\TriggerDeployment;
+use Forest\Deployments\Contracts\LiveReleases;
+use Forest\Deployments\Domain\Enums\DeploymentStatus;
+use Forest\Deployments\Domain\Enums\Trigger;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Deployments\Domain\Models\Release;
+use Forest\Processes\Contracts\ProcessControl;
+use Forest\Processes\Infrastructure\AgentProcessControl;
+use Forest\Sites\Contracts\SiteDirectory;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -16,7 +16,7 @@ require_once __DIR__.'/../Support/helpers.php';
 function live_world(int $servers = 1): DeployWorld
 {
     $world = deploy_world(servers: $servers, site: ['runtime' => 'node', 'framework' => 'node', 'php_version' => null, 'app_port' => 3001, 'laravel' => [],
-        'deploy_script' => "\$FALAK_FETCH\n\$FALAK_ACTIVATE\n\$FALAK_RESTART_PROCS\n"]);
+        'deploy_script' => "\$FOREST_FETCH\n\$FOREST_ACTIVATE\n\$FOREST_RESTART_PROCS\n"]);
     app()->instance(ProcessControl::class, app(AgentProcessControl::class));
 
     return $world;
@@ -47,8 +47,8 @@ it('starts a never-deployed site\'s app on its first activation with the release
 
     $app = collect($world->agents->last('proc.apply', $server)['payload']['programs'])->keyBy('name')->get("{$world->site->slug}.app");
     expect($app['env'])->toMatchArray([
-        'FALAK_RELEASE_ID' => strtoupper((string) $deployment->release_id),
-        'FALAK_DEPLOYMENT_ID' => strtoupper($deployment->id),
+        'FOREST_RELEASE_ID' => strtoupper((string) $deployment->release_id),
+        'FOREST_DEPLOYMENT_ID' => strtoupper($deployment->id),
         'APP_KEY' => 'base64:secret',
         'PORT' => '3001',
     ]);
@@ -66,7 +66,7 @@ it('moves the program env with every deploy and back on rollback', function () {
 
     foreach ($world->servers as $server) {
         $app = collect($world->agents->last('proc.apply', $server->id)['payload']['programs'])->keyBy('name')->get("{$world->site->slug}.app");
-        expect($app['env']['FALAK_RELEASE_ID'])->toBe(strtoupper((string) $second->release_id));
+        expect($app['env']['FOREST_RELEASE_ID'])->toBe(strtoupper((string) $second->release_id));
     }
 
     $rollback = live_deploy($world, Trigger::Rollback, $first->release_id);
@@ -75,7 +75,7 @@ it('moves the program env with every deploy and back on rollback', function () {
     foreach ($world->servers as $server) {
         $app = collect($world->agents->last('proc.apply', $server->id)['payload']['programs'])->keyBy('name')->get("{$world->site->slug}.app");
         // The rolled-back-to release's own ids, like its .env.
-        expect($app['env'])->toMatchArray(['FALAK_RELEASE_ID' => strtoupper((string) $first->release_id), 'FALAK_DEPLOYMENT_ID' => strtoupper($first->id)])
+        expect($app['env'])->toMatchArray(['FOREST_RELEASE_ID' => strtoupper((string) $first->release_id), 'FOREST_DEPLOYMENT_ID' => strtoupper($first->id)])
             ->and(app(LiveReleases::class)->onServer($server->id)[$world->site->id]->releaseId)->toBe($first->release_id);
     }
 });

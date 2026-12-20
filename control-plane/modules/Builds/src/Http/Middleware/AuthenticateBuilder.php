@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Builds\Http\Middleware;
+namespace Forest\Builds\Http\Middleware;
 
 use Closure;
-use Falak\Builds\Application\LocalBuilder;
-use Falak\Builds\Domain\Models\Builder;
+use Forest\Builds\Application\LocalBuilder;
+use Forest\Builds\Domain\Models\Builder;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 

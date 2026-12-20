@@ -7,7 +7,7 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"github.com/OthmanHaba/falak/agent/internal/ebpfobs"
+	"github.com/VersoBit/forest/agent/internal/ebpfobs"
 )
 
 // The eBPF probe's status (facts.ebpf and the net.ebpf.configure result) validates against facts.schema.json.

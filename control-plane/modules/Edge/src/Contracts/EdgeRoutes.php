@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Edge\Contracts;
+namespace Forest\Edge\Contracts;
 
-use Falak\Edge\Contracts\Data\DomainData;
-use Falak\Fleet\Contracts\Data\CommandHandle;
+use Forest\Edge\Contracts\Data\DomainData;
+use Forest\Fleet\Contracts\Data\CommandHandle;
 
 /**
  * Edge (Caddy / FrankenPHP) routing for other modules.
@@ -47,7 +47,7 @@ interface EdgeRoutes
     public function domainsFor(string $siteId, ?string $service = null): array;
 
     /**
-     * TLS used for hosted test domains (<slug>.<FALAK_TEST_DOMAIN>): Auto (ACME) or Internal.
+     * TLS used for hosted test domains (<slug>.<FOREST_TEST_DOMAIN>): Auto (ACME) or Internal.
      */
     public function testDomainTls(): TlsMode;
 

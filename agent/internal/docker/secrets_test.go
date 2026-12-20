@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/envlinks"
+	"github.com/VersoBit/forest/agent/internal/envlinks"
 )
 
 // unlock makes the read-only secret directories under root removable again (tests don't run as root).
@@ -41,13 +41,13 @@ func TestSwapMountsSecretFilesInsteadOfEnv(t *testing.T) {
 	if fin.Error != "" {
 		t.Fatal(fin.Error, col.Output(""))
 	}
-	c := e.byName("falak-shop-blue")
+	c := e.byName("forest-shop-blue")
 	for _, kv := range c.body.Env {
 		if strings.HasPrefix(kv, "DB_PASSWORD=") {
 			t.Fatalf("secret passed as env: %v", c.body.Env)
 		}
 	}
-	dir := filepath.Join(root, "run/falak/secrets/falak-shop-blue")
+	dir := filepath.Join(root, "run/forest/secrets/forest-shop-blue")
 	if m := c.body.HostConfig.Mounts; len(m) != 1 || m[0] != (Mount{Type: "bind", Source: dir, Target: "/run/secrets", ReadOnly: true}) {
 		t.Fatalf("mounts %+v", m)
 	}
@@ -60,7 +60,7 @@ func TestSwapMountsSecretFilesInsteadOfEnv(t *testing.T) {
 	if fi, _ := os.Stat(filepath.Join(dir, "APP_KEY")); fi.Mode().Perm() != 0o444 {
 		t.Fatalf("file mode %v", fi.Mode().Perm())
 	}
-	if fi, _ := os.Stat(filepath.Join(root, "run/falak/secrets")); fi.Mode().Perm() != 0o700 {
+	if fi, _ := os.Stat(filepath.Join(root, "run/forest/secrets")); fi.Mode().Perm() != 0o700 {
 		t.Fatalf("parent mode %v", fi.Mode().Perm())
 	}
 
@@ -72,7 +72,7 @@ func TestSwapMountsSecretFilesInsteadOfEnv(t *testing.T) {
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
 		t.Fatal("retired container's secrets left behind")
 	}
-	if _, err := os.Stat(filepath.Join(root, "run/falak/secrets/falak-shop-green/DB_PASSWORD")); err != nil {
+	if _, err := os.Stat(filepath.Join(root, "run/forest/secrets/forest-shop-green/DB_PASSWORD")); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -84,7 +84,7 @@ func TestRunSecretFilesOwnedByANumericUser(t *testing.T) {
 	if fin, col := exec1(t, s, "docker.run", p); fin.Error != "" {
 		t.Fatal(fin.Error, col.Output(""))
 	}
-	dir := filepath.Join(root, "run/falak/secrets/cache")
+	dir := filepath.Join(root, "run/forest/secrets/cache")
 	if fi, _ := os.Stat(filepath.Join(dir, "REDIS_PASSWORD")); fi.Mode().Perm() != 0o400 {
 		t.Fatalf("file mode %v", fi.Mode().Perm())
 	}
@@ -124,7 +124,7 @@ func TestMissingAndRestoredSecretsAfterReboot(t *testing.T) {
 	// Reboot: /run is empty, Docker could not start the container.
 	unlock(root)
 	os.RemoveAll(filepath.Join(root, "run"))
-	e.byName("falak-shop-blue").running = false
+	e.byName("forest-shop-blue").running = false
 	if got, _ := s.MissingSecrets(ctx); !slices.Equal(got, []string{"shop"}) {
 		t.Fatalf("missing = %v", got)
 	}
@@ -134,13 +134,13 @@ func TestMissingAndRestoredSecretsAfterReboot(t *testing.T) {
 		t.Fatal("restore for another release accepted")
 	}
 	names, err := s.RestoreSiteSecrets(ctx, "shop", strings.ToLower(release), map[string]string{"DB_PASSWORD": "db-secret-123"}, &out)
-	if err != nil || !slices.Equal(names, []string{"falak-shop-blue"}) {
+	if err != nil || !slices.Equal(names, []string{"forest-shop-blue"}) {
 		t.Fatalf("%v %v", names, err)
 	}
-	if !e.byName("falak-shop-blue").running {
+	if !e.byName("forest-shop-blue").running {
 		t.Fatal("container not started")
 	}
-	if b, _ := os.ReadFile(filepath.Join(root, "run/falak/secrets/falak-shop-blue/DB_PASSWORD")); string(b) != "db-secret-123" {
+	if b, _ := os.ReadFile(filepath.Join(root, "run/forest/secrets/forest-shop-blue/DB_PASSWORD")); string(b) != "db-secret-123" {
 		t.Fatalf("file %q", b)
 	}
 	if got, _ := s.MissingSecrets(ctx); len(got) != 0 {
@@ -148,12 +148,12 @@ func TestMissingAndRestoredSecretsAfterReboot(t *testing.T) {
 	}
 	// A directory that exists (mounted, maybe newer) is never replaced; its container, stopped on purpose, stays
 	// stopped.
-	dir := filepath.Join(root, "run/falak/secrets/falak-shop-blue")
+	dir := filepath.Join(root, "run/forest/secrets/forest-shop-blue")
 	before, _ := os.Stat(dir)
-	e.byName("falak-shop-blue").running = false
+	e.byName("forest-shop-blue").running = false
 	s.RestoreSiteSecrets(ctx, "shop", release, map[string]string{"DB_PASSWORD": "other-value"}, &out)
 	after, _ := os.Stat(dir)
-	if e.byName("falak-shop-blue").running || !os.SameFile(before, after) {
+	if e.byName("forest-shop-blue").running || !os.SameFile(before, after) {
 		t.Fatal("an existing secret directory was replaced or its stopped container started")
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "DB_PASSWORD")); string(b) != "db-secret-123" {
@@ -191,10 +191,10 @@ func TestComposeEnvFilesLiveOnTheTmpfs(t *testing.T) {
 	s, _, fr, _, root := newSvc(t)
 	links := envlinks.New("")
 	s.opts.Links = links
-	dir := "/srv/falak/sites/shop/releases/01J9Z8Y7X6W5V4T3S2R1Q0P9N1"
+	dir := "/srv/forest/sites/shop/releases/01J9Z8Y7X6W5V4T3S2R1Q0P9N1"
 	exec1(t, s, "docker.compose.pull", ComposePullPayload{Project: "shop", Directory: dir, ProjectEnvFile: ".env",
 		Files: []ComposeFile{{Name: "compose.yaml", Content: "services: {}\n"}, {Name: ".env", Content: "DB_PASSWORD=pw-123456\n"}}})
-	target := filepath.Join(root, "run/falak/env/compose-shop.env")
+	target := filepath.Join(root, "run/forest/env/compose-shop.env")
 	if fi, err := os.Stat(target); err != nil || fi.Mode().Perm() != 0o400 {
 		t.Fatalf("tmpfs env file: %v %v", fi, err)
 	}

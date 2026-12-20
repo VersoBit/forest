@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Identity\Application\Listeners;
+namespace Forest\Identity\Application\Listeners;
 
-use Falak\Identity\Application\Actions\SyncPermissions;
+use Forest\Identity\Application\Actions\SyncPermissions;
 use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Support\Facades\Schema;
 

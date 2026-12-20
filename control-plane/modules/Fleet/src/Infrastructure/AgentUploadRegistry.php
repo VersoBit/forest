@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Fleet\Infrastructure;
+namespace Forest\Fleet\Infrastructure;
 
-use Falak\Fleet\Contracts\AgentUploads;
+use Forest\Fleet\Contracts\AgentUploads;
 use InvalidArgumentException;
 
 final class AgentUploadRegistry implements AgentUploads

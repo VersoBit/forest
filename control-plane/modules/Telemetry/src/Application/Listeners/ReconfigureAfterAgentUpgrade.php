@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Telemetry\Application\Listeners;
+namespace Forest\Telemetry\Application\Listeners;
 
-use Falak\Fleet\Events\AgentVersionChanged;
-use Falak\Telemetry\Contracts\TelemetryConfigurator;
+use Forest\Fleet\Events\AgentVersionChanged;
+use Forest\Telemetry\Contracts\TelemetryConfigurator;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**

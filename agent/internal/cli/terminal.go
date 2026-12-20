@@ -6,7 +6,7 @@ import (
 	"golang.org/x/term"
 )
 
-// StdTerminal is the process's terminal for `falak console`, or nil when stdin isn't one.
+// StdTerminal is the process's terminal for `forest console`, or nil when stdin isn't one.
 func StdTerminal() Terminal {
 	in := int(os.Stdin.Fd())
 	if !term.IsTerminal(in) {

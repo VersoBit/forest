@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Uptime\Domain\Policies;
+namespace Forest\Uptime\Domain\Policies;
 
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Uptime\Domain\Models\StatusPage;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Uptime\Domain\Models\StatusPage;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;

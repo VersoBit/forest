@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Secrets\Http\Controllers\Api\ProviderApiController;
-use Falak\Secrets\Http\Controllers\Api\SecretApiController;
+use Forest\Secrets\Http\Controllers\Api\ProviderApiController;
+use Forest\Secrets\Http\Controllers\Api\SecretApiController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'org'])->prefix('v1')->name('api.v1.')->group(function () {

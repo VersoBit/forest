@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/otlp"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/otlp"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 )
 
@@ -16,11 +16,11 @@ func TestWorkloadSlices(t *testing.T) {
 	root := t.TempDir()
 	files := map[string]string{}
 	for _, key := range []string{"site_my_shop", "worker_01hzyw", "daemon_01hzyd", "site_gone", "other"} {
-		for k, v := range cgroupFiles("sys/fs/cgroup/falak.slice/falak-"+key+".slice", "1000000", "50000 100000\n", "268435456\n") {
+		for k, v := range cgroupFiles("sys/fs/cgroup/forest.slice/forest-"+key+".slice", "1000000", "50000 100000\n", "268435456\n") {
 			files[k] = v
 		}
 	}
-	files["sys/fs/cgroup/falak.slice/cgroup.procs"] = ""
+	files["sys/fs/cgroup/forest.slice/cgroup.procs"] = ""
 	writeTree(t, root, files)
 	c := NewWorkloadCollector(hostfs.FS{Root: root}, nil, nil)
 	c.SetSites([]otlp.Site{{Slug: "my-shop", SiteID: "S1", UnixUser: "myshop", Runtime: "php-fpm"}})
@@ -29,7 +29,7 @@ func TestWorkloadSlices(t *testing.T) {
 		t.Fatalf("my-shop, worker, daemon; got %d", len(rms))
 	}
 	// The eBPF collector attributes by the site slice's cgroup.
-	if s := c.NetSnapshot().Slices; len(s) != 1 || s["/sys/fs/cgroup/falak.slice/falak-site_my_shop.slice"] != "my-shop" {
+	if s := c.NetSnapshot().Slices; len(s) != 1 || s["/sys/fs/cgroup/forest.slice/forest-site_my_shop.slice"] != "my-shop" {
 		t.Fatalf("slices %v", s)
 	}
 	for _, tc := range []struct {
@@ -38,25 +38,25 @@ func TestWorkloadSlices(t *testing.T) {
 		key  string
 	}{
 		{"site slice maps back to the slug", []string{"service.name", "my-shop"}, "site_my_shop"},
-		{"worker slice", []string{"service.name", "falak-agent", "falak.slice", "worker_01hzyw"}, "worker_01hzyw"},
-		{"daemon slice", []string{"service.name", "falak-agent", "falak.slice", "daemon_01hzyd"}, "daemon_01hzyd"},
+		{"worker slice", []string{"service.name", "forest-agent", "forest.slice", "worker_01hzyw"}, "worker_01hzyw"},
+		{"daemon slice", []string{"service.name", "forest-agent", "forest.slice", "daemon_01hzyd"}, "daemon_01hzyd"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rm := resourceBy(rms, tc.res...)
 			if rm == nil || len(rm.Resource.Attributes) != len(tc.res)/2 {
 				t.Fatalf("resource %v", rm)
 			}
-			p := pointWith(rm, "falak.workload.cpu.time", "falak.workload.kind", "slice", "falak.workload.name", tc.key)
+			p := pointWith(rm, "forest.workload.cpu.time", "forest.workload.kind", "slice", "forest.workload.name", tc.key)
 			if p.GetAsDouble() != 1 || attr(p.Attributes, "container.id") != "" {
 				t.Fatalf("cpu %v", p)
 			}
-			if pointWith(rm, "falak.workload.cpu.limit").GetAsDouble() != 0.5 || pointWith(rm, "falak.workload.memory.limit").GetAsInt() != 268435456 {
+			if pointWith(rm, "forest.workload.cpu.limit").GetAsDouble() != 0.5 || pointWith(rm, "forest.workload.memory.limit").GetAsInt() != 268435456 {
 				t.Fatal("slice limits")
 			}
-			if metricByName(rm, "falak.workload.network.io") != nil {
+			if metricByName(rm, "forest.workload.network.io") != nil {
 				t.Fatal("slices have no network series")
 			}
-			if pointWith(rm, "falak.workload.cpu.time", "falak.workload.kind", "user") != nil {
+			if pointWith(rm, "forest.workload.cpu.time", "forest.workload.kind", "user") != nil {
 				t.Fatal("a site with a slice is not measured per user too")
 			}
 		})
@@ -109,7 +109,7 @@ func TestParseProcFiles(t *testing.T) {
 	if _, rss, ok := parseProcStatus([]byte("Name:\tkthreadd\nUid:\t0\t0\t0\t0\n")); rss != 0 || !ok {
 		t.Fatal("kernel thread: no RssAnon")
 	}
-	ids := passwdUIDs(fixtureFS(t, map[string]string{"etc/passwd": "root:x:0:0::/root:/bin/bash\n# comment\nblog:x:1001:1001::/srv/falak/sites/blog:/bin/bash\nbad:x:nan:0::/:/bin/false\n"}))
+	ids := passwdUIDs(fixtureFS(t, map[string]string{"etc/passwd": "root:x:0:0::/root:/bin/bash\n# comment\nblog:x:1001:1001::/srv/forest/sites/blog:/bin/bash\nbad:x:nan:0::/:/bin/false\n"}))
 	if len(ids) != 2 || ids["blog"] != 1001 || ids["root"] != 0 {
 		t.Fatalf("passwd %v", ids)
 	}
@@ -141,7 +141,7 @@ func TestWorkloadUsers(t *testing.T) {
 		{Slug: "ghost", SiteID: "S5", UnixUser: "ghost", Isolated: true, Runtime: "static"}, // no such user: skipped
 	})
 	cpu := func(rms []*metricspb.ResourceMetrics, slug string) float64 {
-		return pointWith(resourceBy(rms, "service.name", slug), "falak.workload.cpu.time", "falak.workload.kind", "user").GetAsDouble()
+		return pointWith(resourceBy(rms, "service.name", slug), "forest.workload.cpu.time", "forest.workload.kind", "user").GetAsDouble()
 	}
 
 	rms := c.Collect(context.Background())
@@ -162,17 +162,17 @@ func TestWorkloadUsers(t *testing.T) {
 	if got := cpu(rms, "blog"); got != 0 {
 		t.Fatalf("blog cpu %v", got)
 	}
-	p := pointWith(blog, "falak.workload.memory.usage", "falak.memory.type", "used")
-	if p.GetAsInt() != 3000*1024 || attr(p.Attributes, "falak.workload.name") != "blog" {
+	p := pointWith(blog, "forest.workload.memory.usage", "forest.memory.type", "used")
+	if p.GetAsInt() != 3000*1024 || attr(p.Attributes, "forest.workload.name") != "blog" {
 		t.Fatalf("blog rss %v", p)
 	}
-	if pointWith(blog, "falak.workload.memory.usage", "falak.memory.type", "cache") != nil {
+	if pointWith(blog, "forest.workload.memory.usage", "forest.memory.type", "cache") != nil {
 		t.Fatal("per-user memory has no cache series")
 	}
-	if pointWith(blog, "falak.workload.disk.io", "disk.io.direction", "write").GetAsInt() != 0 || pointWith(blog, "falak.workload.pids").GetAsInt() != 2 {
+	if pointWith(blog, "forest.workload.disk.io", "disk.io.direction", "write").GetAsInt() != 0 || pointWith(blog, "forest.workload.pids").GetAsInt() != 2 {
 		t.Fatal("blog io / pids")
 	}
-	for _, m := range []string{"falak.workload.network.io", "falak.workload.cpu.limit", "falak.workload.memory.limit", "falak.workload.pids.limit"} {
+	for _, m := range []string{"forest.workload.network.io", "forest.workload.cpu.limit", "forest.workload.memory.limit", "forest.workload.pids.limit"} {
 		if metricByName(blog, m) != nil {
 			t.Fatalf("user workloads have no %s", m)
 		}
@@ -210,28 +210,28 @@ func TestWorkloadUsers(t *testing.T) {
 			if got := cpu(rms, "blog"); got < s.cpu-1e-9 || got > s.cpu+1e-9 {
 				t.Fatalf("cpu %v want %v", got, s.cpu)
 			}
-			if got := pointWith(resourceBy(rms, "service.name", "blog"), "falak.workload.disk.io", "disk.io.direction", "write").GetAsInt(); got != s.write {
+			if got := pointWith(resourceBy(rms, "service.name", "blog"), "forest.workload.disk.io", "disk.io.direction", "write").GetAsInt(); got != s.write {
 				t.Fatalf("write %d want %d", got, s.write)
 			}
 		})
 	}
 
 	t.Run("an empty site slice leaves the site to its user", func(t *testing.T) {
-		files := cgroupFiles("sys/fs/cgroup/falak.slice/falak-site_blog.slice", "1", "max 100000\n", "max\n")
-		files["sys/fs/cgroup/falak.slice/falak-site_blog.slice/pids.current"] = "0\n"
+		files := cgroupFiles("sys/fs/cgroup/forest.slice/forest-site_blog.slice", "1", "max 100000\n", "max\n")
+		files["sys/fs/cgroup/forest.slice/forest-site_blog.slice/pids.current"] = "0\n"
 		writeTree(t, root, files)
 		rms := c.Collect(context.Background())
 		blog := resourceBy(rms, "service.name", "blog")
-		if pointWith(blog, "falak.workload.cpu.time", "falak.workload.kind", "slice") != nil || pointWith(blog, "falak.workload.cpu.time", "falak.workload.kind", "user") == nil {
+		if pointWith(blog, "forest.workload.cpu.time", "forest.workload.kind", "slice") != nil || pointWith(blog, "forest.workload.cpu.time", "forest.workload.kind", "user") == nil {
 			t.Fatal("the user is measured while the slice is empty")
 		}
 	})
 
 	t.Run("site moved into a slice stops the per-user pass", func(t *testing.T) {
-		writeTree(t, root, cgroupFiles("sys/fs/cgroup/falak.slice/falak-site_blog.slice", "1", "max 100000\n", "max\n"))
+		writeTree(t, root, cgroupFiles("sys/fs/cgroup/forest.slice/forest-site_blog.slice", "1", "max 100000\n", "max\n"))
 		rms := c.Collect(context.Background())
 		blog := resourceBy(rms, "service.name", "blog")
-		if pointWith(blog, "falak.workload.cpu.time", "falak.workload.kind", "user") != nil || pointWith(blog, "falak.workload.cpu.time", "falak.workload.kind", "slice") == nil {
+		if pointWith(blog, "forest.workload.cpu.time", "forest.workload.kind", "user") != nil || pointWith(blog, "forest.workload.cpu.time", "forest.workload.kind", "slice") == nil {
 			t.Fatal("the slice wins")
 		}
 		if _, ok := c.users[userKey(1001)]; ok {
@@ -257,9 +257,9 @@ func writeOrigin(t *testing.T, root string, pid int, cmdline, cwd string) {
 
 func TestWorkloadUsersSharedUser(t *testing.T) {
 	root := t.TempDir()
-	writeTree(t, root, map[string]string{"etc/passwd": "root:x:0:0::/root:/bin/bash\nfalak:x:1000:1000::/:/bin/bash\niso:x:1001:1001::/:/bin/bash\n"})
-	files := cgroupFiles("sys/fs/cgroup/falak.slice/falak-site_limited.slice", "1", "max 100000\n", "max\n")
-	files["sys/fs/cgroup/falak.slice/falak-site_limited.slice/pids.current"] = "0\n"
+	writeTree(t, root, map[string]string{"etc/passwd": "root:x:0:0::/root:/bin/bash\nforest:x:1000:1000::/:/bin/bash\niso:x:1001:1001::/:/bin/bash\n"})
+	files := cgroupFiles("sys/fs/cgroup/forest.slice/forest-site_limited.slice", "1", "max 100000\n", "max\n")
+	files["sys/fs/cgroup/forest.slice/forest-site_limited.slice/pids.current"] = "0\n"
 	writeTree(t, root, files)
 	type proc struct {
 		pid, uid     int
@@ -268,23 +268,23 @@ func TestWorkloadUsersSharedUser(t *testing.T) {
 	}
 	for _, p := range []proc{
 		{1, 0, 9000, "php-fpm: master process (/etc/php/8.3/fpm/php-fpm.conf)\x00\x00\x00", "/"}, // shared master: root's
-		{10, 1000, 1000, "php-fpm: pool falak-backend\x00\x00\x00\x00", "/"},                     // pool title wins over cwd
-		{11, 1000, 2000, "php-fpm: pool falak-backend   ", ""},
-		{12, 1000, 400, "php\x00artisan\x00horizon\x00", "/srv/falak/sites/backend/releases/01J"},
-		{13, 1000, 300, "node\x00server.js\x00", "/srv/falak/sites/shop2/current"},     // shop2, not shop
-		{14, 1000, 200, "node\x00server.js\x00", "/srv/falak/sites/shop"},              // the site directory itself
-		{15, 1000, 50, "sshd: falak@pts/0\x00", "/home/falak"},                         // unattributable: ignored
-		{16, 1000, 50, "/lib/systemd/systemd\x00--user\x00", "/"},                      // ignored
-		{17, 1000, 50, "php\x00artisan\x00tinker\x00", "/srv/falak/sites/iso/current"}, // iso does not run as falak
-		{18, 1000, 100, "php-fpm: pool falak-limited\x00", "/"},                        // limited: its slice is empty
-		{19, 1000, 50, "bash\x00", "/srv/falak/sitesx/backend"},                        // not under the sites root
-		{20, 1001, 700, "php-fpm: pool falak-iso\x00", "/"},                            // an isolated site's own user
-		{21, 1000, 100, "php\x00artisan\x00queue:work\x00", "/srv/falak/sites/backend/releases/00X (deleted)"},
-		{22, 1000, 100, "php-fpm: pool falak-gone\x00", "/"}, // a pool of no configured site
-		// A container's processes running as falak's / iso's uid: never a native site's.
-		{23, 1000, 100, "php-fpm: pool www\x00", "/srv/falak/sites/backend/current"},
-		{24, 1000, 100, "node\x00server.js\x00", "/srv/falak/sites/shop/current"},
-		{25, 1001, 100, "php-fpm: pool falak-iso\x00", "/"},
+		{10, 1000, 1000, "php-fpm: pool forest-backend\x00\x00\x00\x00", "/"},                    // pool title wins over cwd
+		{11, 1000, 2000, "php-fpm: pool forest-backend   ", ""},
+		{12, 1000, 400, "php\x00artisan\x00horizon\x00", "/srv/forest/sites/backend/releases/01J"},
+		{13, 1000, 300, "node\x00server.js\x00", "/srv/forest/sites/shop2/current"},     // shop2, not shop
+		{14, 1000, 200, "node\x00server.js\x00", "/srv/forest/sites/shop"},              // the site directory itself
+		{15, 1000, 50, "sshd: forest@pts/0\x00", "/home/forest"},                        // unattributable: ignored
+		{16, 1000, 50, "/lib/systemd/systemd\x00--user\x00", "/"},                       // ignored
+		{17, 1000, 50, "php\x00artisan\x00tinker\x00", "/srv/forest/sites/iso/current"}, // iso does not run as forest
+		{18, 1000, 100, "php-fpm: pool forest-limited\x00", "/"},                        // limited: its slice is empty
+		{19, 1000, 50, "bash\x00", "/srv/forest/sitesx/backend"},                        // not under the sites root
+		{20, 1001, 700, "php-fpm: pool forest-iso\x00", "/"},                            // an isolated site's own user
+		{21, 1000, 100, "php\x00artisan\x00queue:work\x00", "/srv/forest/sites/backend/releases/00X (deleted)"},
+		{22, 1000, 100, "php-fpm: pool forest-gone\x00", "/"}, // a pool of no configured site
+		// A container's processes running as forest's / iso's uid: never a native site's.
+		{23, 1000, 100, "php-fpm: pool www\x00", "/srv/forest/sites/backend/current"},
+		{24, 1000, 100, "node\x00server.js\x00", "/srv/forest/sites/shop/current"},
+		{25, 1001, 100, "php-fpm: pool forest-iso\x00", "/"},
 		// A worker the master forked that has not titled itself yet: retried, not cached as unattributable.
 		{26, 1000, 100, "php-fpm: master process (/etc/php/8.3/fpm/php-fpm.conf)\x00", "/"},
 	} {
@@ -298,23 +298,23 @@ func TestWorkloadUsersSharedUser(t *testing.T) {
 		"proc/25/cgroup": "0::/kubepods/besteffort/pod1/4f1c2d\n",
 	})
 	c := NewWorkloadCollector(hostfs.FS{Root: root}, nil, nil)
-	c.SitesRoot = "/srv/falak/sites/"
+	c.SitesRoot = "/srv/forest/sites/"
 	c.SetSites([]otlp.Site{
-		{Slug: "backend", SiteID: "S1", UnixUser: "falak", Runtime: "php-fpm"},
-		{Slug: "storefront", SiteID: "S2", UnixUser: "falak", Runtime: "static"},
-		{Slug: "shop", SiteID: "S3", UnixUser: "falak", Runtime: "node"},
-		{Slug: "shop2", SiteID: "S4", UnixUser: "falak", Runtime: "node"},
-		{Slug: "limited", SiteID: "S5", UnixUser: "falak", Runtime: "php-fpm"},
+		{Slug: "backend", SiteID: "S1", UnixUser: "forest", Runtime: "php-fpm"},
+		{Slug: "storefront", SiteID: "S2", UnixUser: "forest", Runtime: "static"},
+		{Slug: "shop", SiteID: "S3", UnixUser: "forest", Runtime: "node"},
+		{Slug: "shop2", SiteID: "S4", UnixUser: "forest", Runtime: "node"},
+		{Slug: "limited", SiteID: "S5", UnixUser: "forest", Runtime: "php-fpm"},
 		{Slug: "iso", SiteID: "S6", UnixUser: "iso", Isolated: true, Runtime: "php-fpm"},
-		{Slug: "dock", SiteID: "S7", UnixUser: "falak", Runtime: "docker"}, // containers: never per process
+		{Slug: "dock", SiteID: "S7", UnixUser: "forest", Runtime: "docker"}, // containers: never per process
 	})
 	procs := func(rms []*metricspb.ResourceMetrics, slug string) (cpu float64, rss, pids int64) {
 		rm := resourceBy(rms, "service.name", slug)
-		p := pointWith(rm, "falak.workload.cpu.time", "falak.workload.kind", "processes", "falak.workload.name", slug)
+		p := pointWith(rm, "forest.workload.cpu.time", "forest.workload.kind", "processes", "forest.workload.name", slug)
 		if p == nil {
 			t.Fatalf("%s: no processes workload", slug)
 		}
-		return p.GetAsDouble(), pointWith(rm, "falak.workload.memory.usage", "falak.memory.type", "used").GetAsInt(), pointWith(rm, "falak.workload.pids").GetAsInt()
+		return p.GetAsDouble(), pointWith(rm, "forest.workload.memory.usage", "forest.memory.type", "used").GetAsInt(), pointWith(rm, "forest.workload.pids").GetAsInt()
 	}
 
 	rms := c.Collect(context.Background())
@@ -339,16 +339,16 @@ func TestWorkloadUsersSharedUser(t *testing.T) {
 			if cpu != 0 || rss != tc.rssKB*1024 || pids != tc.pids {
 				t.Fatalf("%s: cpu %v rss %d pids %d", tc.processes, cpu, rss, pids)
 			}
-			if pointWith(resourceBy(rms, "service.name", tc.slug), "falak.workload.cpu.time", "falak.workload.kind", "user") != nil {
+			if pointWith(resourceBy(rms, "service.name", tc.slug), "forest.workload.cpu.time", "forest.workload.kind", "user") != nil {
 				t.Fatal("a shared user is never measured whole")
 			}
 		})
 	}
-	if pointWith(resourceBy(rms, "service.name", "limited"), "falak.workload.cpu.time", "falak.workload.kind", "slice") != nil {
+	if pointWith(resourceBy(rms, "service.name", "limited"), "forest.workload.cpu.time", "forest.workload.kind", "slice") != nil {
 		t.Fatal("the empty slice is skipped")
 	}
 	iso := resourceBy(rms, "service.name", "iso")
-	if pointWith(iso, "falak.workload.cpu.time", "falak.workload.kind", "user", "falak.workload.name", "iso") == nil || pointWith(iso, "falak.workload.pids").GetAsInt() != 1 {
+	if pointWith(iso, "forest.workload.cpu.time", "forest.workload.kind", "user", "forest.workload.name", "iso") == nil || pointWith(iso, "forest.workload.pids").GetAsInt() != 1 {
 		t.Fatal("an isolated site is measured by its whole user")
 	}
 	if _, ok := c.origins[1]; ok {
@@ -378,19 +378,19 @@ func TestWorkloadUsersSharedUser(t *testing.T) {
 		}, 0.7, 0.3},
 		{"a new worker counts fully", func() {
 			writeProc(t, root, 30, 1000, 1000, 40, 0, 500, 0, 0)
-			writeOrigin(t, root, 30, "php-fpm: pool falak-backend\x00", "/")
+			writeOrigin(t, root, 30, "php-fpm: pool forest-backend\x00", "/")
 		}, 1.1, 0.3},
 		{"the origin is read once per process", func() {
-			writeOrigin(t, root, 10, "something else\x00", "/home/falak")
+			writeOrigin(t, root, 10, "something else\x00", "/home/forest")
 			writeProc(t, root, 10, 1000, 1000, 160, 0, 110, 0, 0)
 		}, 1.2, 0.3},
 		{"a reused pid is a new process, attributed again", func() {
 			os.RemoveAll(filepath.Join(root, "proc/13"))
 			writeProc(t, root, 13, 1000, 300, 10, 0, 600, 0, 0)
-			writeOrigin(t, root, 13, "php\x00artisan\x00horizon\x00", "/srv/falak/sites/backend/current")
+			writeOrigin(t, root, 13, "php\x00artisan\x00horizon\x00", "/srv/forest/sites/backend/current")
 		}, 1.3, 0.3},
 		{"a forked FPM worker is attributed once it has its pool title", func() {
-			writeOrigin(t, root, 26, "php-fpm: pool falak-backend\x00", "/")
+			writeOrigin(t, root, 26, "php-fpm: pool forest-backend\x00", "/")
 			writeProc(t, root, 26, 1000, 100, 150, 0, 126, 0, 0)
 		}, 2.8, 0.3},
 	}
@@ -411,10 +411,10 @@ func TestWorkloadUsersSharedUser(t *testing.T) {
 	}
 
 	t.Run("a site moved into a slice is measured by it, its processes no other site's", func(t *testing.T) {
-		writeTree(t, root, cgroupFiles("sys/fs/cgroup/falak.slice/falak-site_backend.slice", "1", "max 100000\n", "max\n"))
+		writeTree(t, root, cgroupFiles("sys/fs/cgroup/forest.slice/forest-site_backend.slice", "1", "max 100000\n", "max\n"))
 		rms := c.Collect(context.Background())
 		backend := resourceBy(rms, "service.name", "backend")
-		if pointWith(backend, "falak.workload.cpu.time", "falak.workload.kind", "processes") != nil || pointWith(backend, "falak.workload.cpu.time", "falak.workload.kind", "slice") == nil {
+		if pointWith(backend, "forest.workload.cpu.time", "forest.workload.kind", "processes") != nil || pointWith(backend, "forest.workload.cpu.time", "forest.workload.kind", "slice") == nil {
 			t.Fatal("the slice wins")
 		}
 		if _, _, pids := procs(rms, "storefront"); pids != 0 {
@@ -428,33 +428,33 @@ func TestWorkloadUsersSharedUser(t *testing.T) {
 
 func TestWorkloadUsersLoneSharedSiteAndLinkedRoot(t *testing.T) {
 	root := t.TempDir()
-	writeTree(t, root, map[string]string{"etc/passwd": "root:x:0:0::/root:/bin/bash\nfalak:x:1000:1000::/home/falak:/bin/bash\n"})
+	writeTree(t, root, map[string]string{"etc/passwd": "root:x:0:0::/root:/bin/bash\nforest:x:1000:1000::/home/forest:/bin/bash\n"})
 	for _, p := range []struct {
 		pid          int
 		cmdline, cwd string
 	}{
-		{10, "php-fpm: pool falak-blog\x00", "/"},
-		{11, "php\x00artisan\x00queue:work\x00", "/data/srv/falak/sites/blog/current"}, // cwd as the kernel resolves it
-		{12, "-bash\x00", "/home/falak"},                                               // an admin's login session
+		{10, "php-fpm: pool forest-blog\x00", "/"},
+		{11, "php\x00artisan\x00queue:work\x00", "/data/srv/forest/sites/blog/current"}, // cwd as the kernel resolves it
+		{12, "-bash\x00", "/home/forest"},                                               // an admin's login session
 		{13, "tmux\x00", "/"},
-		{14, "npm\x00run\x00build\x00", "/data/srv/falak/sites/dock/releases/01J"}, // a docker site's deploy hook
+		{14, "npm\x00run\x00build\x00", "/data/srv/forest/sites/dock/releases/01J"}, // a docker site's deploy hook
 	} {
 		writeProc(t, root, p.pid, 1000, 100, 100, 0, uint64(100+p.pid), 0, 0)
 		writeOrigin(t, root, p.pid, p.cmdline, p.cwd)
 	}
 	c := NewWorkloadCollector(hostfs.FS{Root: root}, nil, nil)
-	c.SitesRoot = "/srv/falak/sites"
+	c.SitesRoot = "/srv/forest/sites"
 	// The only native site, not isolated: its user is the servers' shared login user, so only its own processes count.
 	c.SetSites([]otlp.Site{
-		{Slug: "blog", SiteID: "S1", UnixUser: "falak", Runtime: "php-fpm"},
+		{Slug: "blog", SiteID: "S1", UnixUser: "forest", Runtime: "php-fpm"},
 		{Slug: "dock", SiteID: "S2", Runtime: "docker"},
 	})
 	pids := func() int64 {
 		rm := resourceBy(c.Collect(context.Background()), "service.name", "blog")
-		if pointWith(rm, "falak.workload.cpu.time", "falak.workload.kind", "user") != nil {
+		if pointWith(rm, "forest.workload.cpu.time", "forest.workload.kind", "user") != nil {
 			t.Fatal("a non-isolated site is never measured by its whole user")
 		}
-		return pointWith(rm, "falak.workload.pids", "falak.workload.kind", "processes").GetAsInt()
+		return pointWith(rm, "forest.workload.pids", "forest.workload.kind", "processes").GetAsInt()
 	}
 	// /srv is not a link yet: only the pool worker is the site's (the cwd under /data/srv matches no root).
 	if got := pids(); got != 1 {
@@ -462,23 +462,23 @@ func TestWorkloadUsersLoneSharedSiteAndLinkedRoot(t *testing.T) {
 	}
 	// /srv -> /data/srv: the resolution failed before, so it is tried again. Resolving it clears the cached misses: the
 	// queue worker (cwd under /data/srv) is read again and matches, as do new processes.
-	if err := os.MkdirAll(filepath.Join(root, "data/srv/falak/sites"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "data/srv/forest/sites"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink("/data/srv", filepath.Join(root, "srv")); err != nil {
 		t.Fatal(err)
 	}
 	writeProc(t, root, 15, 1000, 100, 100, 0, 115, 0, 0)
-	writeOrigin(t, root, 15, "php\x00artisan\x00schedule:work\x00", "/data/srv/falak/sites/blog/current")
+	writeOrigin(t, root, 15, "php\x00artisan\x00schedule:work\x00", "/data/srv/forest/sites/blog/current")
 	if got := pids(); got != 3 {
 		t.Fatalf("pids %d (pool worker, queue worker, scheduler)", got)
 	}
-	if c.rootResolved != "/data/srv/falak/sites" {
+	if c.rootResolved != "/data/srv/forest/sites" {
 		t.Fatalf("resolved %q", c.rootResolved)
 	}
 	// A process working under the configured (unresolved) path still matches.
 	writeProc(t, root, 16, 1000, 100, 100, 0, 116, 0, 0)
-	writeOrigin(t, root, 16, "node\x00x\x00", "/srv/falak/sites/blog/current")
+	writeOrigin(t, root, 16, "node\x00x\x00", "/srv/forest/sites/blog/current")
 	if got := pids(); got != 4 {
 		t.Fatalf("pids %d", got)
 	}
@@ -493,16 +493,16 @@ func TestWorkloadUsersLoneSharedSiteAndLinkedRoot(t *testing.T) {
 
 func TestWorkloadUsersUnreadableCgroup(t *testing.T) {
 	root := t.TempDir()
-	writeTree(t, root, map[string]string{"etc/passwd": "falak:x:1000:1000::/home/falak:/bin/bash\n"})
+	writeTree(t, root, map[string]string{"etc/passwd": "forest:x:1000:1000::/home/forest:/bin/bash\n"})
 	writeProc(t, root, 10, 1000, 100, 100, 0, 110, 0, 0)
-	writeOrigin(t, root, 10, "php-fpm: pool falak-blog\x00", "/")
+	writeOrigin(t, root, 10, "php-fpm: pool forest-blog\x00", "/")
 	os.Remove(filepath.Join(root, "proc/10/cgroup")) // the process is exiting, or the read failed
 	c := NewWorkloadCollector(hostfs.FS{Root: root}, nil, nil)
-	c.SitesRoot = "/srv/falak/sites"
-	c.SetSites([]otlp.Site{{Slug: "blog", SiteID: "S1", UnixUser: "falak", Runtime: "php-fpm"}})
+	c.SitesRoot = "/srv/forest/sites"
+	c.SetSites([]otlp.Site{{Slug: "blog", SiteID: "S1", UnixUser: "forest", Runtime: "php-fpm"}})
 	pids := func() int64 {
 		rm := resourceBy(c.Collect(context.Background()), "service.name", "blog")
-		return pointWith(rm, "falak.workload.pids", "falak.workload.kind", "processes").GetAsInt()
+		return pointWith(rm, "forest.workload.pids", "forest.workload.kind", "processes").GetAsInt()
 	}
 	if got := pids(); got != 0 {
 		t.Fatalf("an unknown cgroup counts for no site; pids %d", got)
@@ -519,17 +519,17 @@ func TestWorkloadUsersUnreadableCgroup(t *testing.T) {
 func TestNativeUsersModes(t *testing.T) {
 	own, shared := nativeUsers([]otlp.Site{
 		{Slug: "iso", UnixUser: "iso", Isolated: true},
-		{Slug: "lone", UnixUser: "falak"},                    // non-isolated, alone: still per process
-		{Slug: "twin-a", UnixUser: "twin", Isolated: true},   // an isolated user claimed twice: per process
-		{Slug: "twin-b", UnixUser: "twin", Isolated: true},   //
-		{Slug: "fn", UnixUser: "falak", Runtime: "function"}, // containers: never per user
-		{Slug: "legacy", UnixUser: "legacy"},                 // no isolated flag: per process
-		{Slug: "none", Isolated: true, Runtime: "php-fpm"},   // no user
+		{Slug: "lone", UnixUser: "forest"},                    // non-isolated, alone: still per process
+		{Slug: "twin-a", UnixUser: "twin", Isolated: true},    // an isolated user claimed twice: per process
+		{Slug: "twin-b", UnixUser: "twin", Isolated: true},    //
+		{Slug: "fn", UnixUser: "forest", Runtime: "function"}, // containers: never per user
+		{Slug: "legacy", UnixUser: "legacy"},                  // no isolated flag: per process
+		{Slug: "none", Isolated: true, Runtime: "php-fpm"},    // no user
 	})
 	if len(own) != 1 || own["iso"] != "iso" {
 		t.Fatalf("own %v", own)
 	}
-	if len(shared) != 3 || len(shared["falak"]) != 1 || len(shared["twin"]) != 2 || len(shared["legacy"]) != 1 {
+	if len(shared) != 3 || len(shared["forest"]) != 1 || len(shared["twin"]) != 2 || len(shared["legacy"]) != 1 {
 		t.Fatalf("shared %v", shared)
 	}
 }

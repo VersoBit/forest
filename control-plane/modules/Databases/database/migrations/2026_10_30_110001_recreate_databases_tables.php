@@ -15,11 +15,11 @@ return new class extends Migration
     public function up(): void
     {
         // Never silently: a v0.9.0 install's databases rows describe host engines that keep running but would no longer be
-        // managed (nor backed up). The operator confirms with FALAK_DROP_LEGACY_DATABASES=1 (docs/INSTALL.md §5).
+        // managed (nor backed up). The operator confirms with FOREST_DROP_LEGACY_DATABASES=1 (docs/INSTALL.md §5).
         $legacy = array_filter(['databases_servers', 'databases_databases', 'databases_users', 'databases_backup_schedules'], fn (string $table) => Schema::hasTable($table) && DB::table($table)->exists());
 
-        if ($legacy !== [] && ! filter_var(env('FALAK_DROP_LEGACY_DATABASES', false), FILTER_VALIDATE_BOOL)) {
-            throw new RuntimeException('Falak v0.10 runs every database in a container and no longer manages the host databases of earlier versions ('.implode(', ', $legacy).' have rows). Back them up, then set FALAK_DROP_LEGACY_DATABASES=1 and migrate again (docs/INSTALL.md §5). Nothing was changed.');
+        if ($legacy !== [] && ! filter_var(env('FOREST_DROP_LEGACY_DATABASES', false), FILTER_VALIDATE_BOOL)) {
+            throw new RuntimeException('Forest v0.10 runs every database in a container and no longer manages the host databases of earlier versions ('.implode(', ', $legacy).' have rows). Back them up, then set FOREST_DROP_LEGACY_DATABASES=1 and migrate again (docs/INSTALL.md §5). Nothing was changed.');
         }
 
         foreach (['databases_restores', 'databases_backups', 'databases_backup_schedule_database', 'databases_backup_schedules', 'databases_grants', 'databases_users', 'databases_databases', 'databases_servers', 'databases_instances'] as $table) {
@@ -46,20 +46,20 @@ return new class extends Migration
             });
         }
 
-        // One database container (falak-db-<id>) on a server.
+        // One database container (forest-db-<id>) on a server.
         Schema::create('databases_instances', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->ulid('organization_id')->index();
             $table->ulid('server_id')->index();
             $table->string('server_name');
-            // The project environment whose Docker network (falak-env-<id>) it joins; null: none.
+            // The project environment whose Docker network (forest-env-<id>) it joins; null: none.
             $table->ulid('environment_id')->nullable()->index();
             $table->string('name', 63);
             $table->string('engine', 16);
             $table->string('version', 16);
             $table->string('image', 255);
             $table->string('image_digest', 71)->nullable();
-            // The DNS name apps use on the environment network (falak-db-<id>; a major upgrade's new instance takes
+            // The DNS name apps use on the environment network (forest-db-<id>; a major upgrade's new instance takes
             // over the old one's).
             $table->string('hostname', 63);
             $table->unsignedInteger('port');

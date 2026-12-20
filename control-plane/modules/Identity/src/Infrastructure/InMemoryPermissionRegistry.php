@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Identity\Infrastructure;
+namespace Forest\Identity\Infrastructure;
 
-use Falak\Identity\Contracts\Permission;
-use Falak\Identity\Contracts\PermissionRegistry;
-use Falak\Identity\Contracts\Role;
+use Forest\Identity\Contracts\Permission;
+use Forest\Identity\Contracts\PermissionRegistry;
+use Forest\Identity\Contracts\Role;
 use InvalidArgumentException;
 
 final class InMemoryPermissionRegistry implements PermissionRegistry

@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Sites\Http\Controllers;
+namespace Forest\Sites\Http\Controllers;
 
-use Falak\Kernel\Http\Controller;
-use Falak\Sites\Application\Actions\UpdateDeployScript;
-use Falak\Sites\Contracts\DeployScript;
-use Falak\Sites\Contracts\DeployScriptSections;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Presets\Preset;
+use Forest\Kernel\Http\Controller;
+use Forest\Sites\Application\Actions\UpdateDeployScript;
+use Forest\Sites\Contracts\DeployScript;
+use Forest\Sites\Contracts\DeployScriptSections;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Presets\Preset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,7 +38,7 @@ final class DeployScriptController extends Controller
             'variables' => collect(DeployScript::VARIABLES)->map(fn (string $description, string $name) => ['name' => $name, 'description' => $description])->values(),
             'exposedEnvironment' => array_values(is_string($exposed) ? (array) json_decode($exposed, true) : (array) $exposed),
             'can' => ['update' => $request->user()?->can('update', $site) ?? false],
-            // Hooks the project's falak.yaml sets (/deploy/hooks/<section>), read-only here.
+            // Hooks the project's forest.yaml sets (/deploy/hooks/<section>), read-only here.
             'config' => $this->managedFields($site)->toArray(),
         ]]);
     }

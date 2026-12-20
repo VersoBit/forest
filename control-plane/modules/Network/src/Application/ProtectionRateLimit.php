@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Network\Application;
+namespace Forest\Network\Application;
 
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;

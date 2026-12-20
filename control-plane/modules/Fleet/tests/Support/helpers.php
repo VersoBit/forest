@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Fleet\Contracts\Enrollment;
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Fleet\Domain\Models\Certificate;
-use Falak\Fleet\Infrastructure\ProtocolSchemas;
+use Forest\Fleet\Contracts\Enrollment;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Fleet\Domain\Models\Certificate;
+use Forest\Fleet\Infrastructure\ProtocolSchemas;
 use Illuminate\Testing\TestResponse;
 use phpseclib3\Crypt\Common\PrivateKey;
 use phpseclib3\Crypt\EC;
@@ -89,7 +89,7 @@ function fleet_enroll(string $organizationId, ?string $serverId, array $facts = 
  */
 function fleet_mtls(string $fingerprint): array
 {
-    return ['X-Falak-Client-Cert-Fingerprint' => $fingerprint, 'Accept' => 'application/json'];
+    return ['X-Forest-Client-Cert-Fingerprint' => $fingerprint, 'Accept' => 'application/json'];
 }
 
 function fleet_ndjson(array $events): string

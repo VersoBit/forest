@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Projects\Http\Controllers\Api\ProjectApiController;
+use Forest\Projects\Http\Controllers\Api\ProjectApiController;
 use Illuminate\Support\Facades\Route;
 
 // Same patterns as the web routes: ULID project ids, environment slugs or ids.

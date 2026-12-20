@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Projects\Contracts\Data;
+namespace Forest\Projects\Contracts\Data;
 
 final readonly class ProjectData
 {

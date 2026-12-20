@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Projects\Application\Actions\BackfillProjects;
+use Forest\Projects\Application\Actions\BackfillProjects;
 use Illuminate\Database\Migrations\Migration;
 
 /**

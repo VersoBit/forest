@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Deployments\Infrastructure;
+namespace Forest\Deployments\Infrastructure;
 
-use Falak\Deployments\Domain\Enums\ReleaseStatus;
-use Falak\Deployments\Domain\Enums\Strategy;
-use Falak\Deployments\Domain\Models\Release;
-use Falak\Deployments\Domain\Models\SiteSettings;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteResourceExtension;
+use Forest\Deployments\Domain\Enums\ReleaseStatus;
+use Forest\Deployments\Domain\Enums\Strategy;
+use Forest\Deployments\Domain\Models\Release;
+use Forest\Deployments\Domain\Models\SiteSettings;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteResourceExtension;
 
 /**
  * Adds `strategy`, `current_release` and `release_watch` (rollback after a release goes live) to the public site API

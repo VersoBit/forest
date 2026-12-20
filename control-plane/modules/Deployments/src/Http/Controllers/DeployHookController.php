@@ -1,24 +1,24 @@
 <?php
 
-namespace Falak\Deployments\Http\Controllers;
+namespace Forest\Deployments\Http\Controllers;
 
-use Falak\Deployments\Application\Actions\TriggerDeployment;
-use Falak\Deployments\Domain\Enums\Trigger;
-use Falak\Deployments\Domain\Models\SiteSettings;
-use Falak\Kernel\Http\Controller;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Deployments\Application\Actions\TriggerDeployment;
+use Forest\Deployments\Domain\Enums\Trigger;
+use Forest\Deployments\Domain\Models\SiteSettings;
+use Forest\Kernel\Http\Controller;
+use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 /**
  * GET|POST /api/deploy/{token} — deploy hook URL (CI, chat ops). Reserved query parameters:
- * falak_deploy_branch, falak_deploy_commit, falak_deploy_author, falak_deploy_message. Every other
- * parameter becomes FALAK_VAR_<NAME> in the deploy script environment.
+ * forest_deploy_branch, forest_deploy_commit, forest_deploy_author, forest_deploy_message. Every other
+ * parameter becomes FOREST_VAR_<NAME> in the deploy script environment.
  */
 final class DeployHookController extends Controller
 {
-    private const RESERVED = ['falak_deploy_branch', 'falak_deploy_commit', 'falak_deploy_author', 'falak_deploy_message'];
+    private const RESERVED = ['forest_deploy_branch', 'forest_deploy_commit', 'forest_deploy_author', 'forest_deploy_message'];
 
     public function __invoke(Request $request, string $token, SiteDirectory $sites, TriggerDeployment $trigger): JsonResponse
     {
@@ -37,7 +37,7 @@ final class DeployHookController extends Controller
                 continue;
             }
 
-            $name = 'FALAK_VAR_'.strtoupper((string) preg_replace('/[^A-Za-z0-9_]/', '_', (string) $key));
+            $name = 'FOREST_VAR_'.strtoupper((string) preg_replace('/[^A-Za-z0-9_]/', '_', (string) $key));
 
             if (count($variables) >= 50 || strlen((string) $value) > 4096) {
                 throw ValidationException::withMessages([$key => 'Too many or too large custom variables.']);
@@ -49,10 +49,10 @@ final class DeployHookController extends Controller
         $deployment = $trigger(
             $site,
             Trigger::Hook,
-            branch: self::param($params, 'falak_deploy_branch'),
-            commit: self::param($params, 'falak_deploy_commit'),
-            message: self::param($params, 'falak_deploy_message'),
-            author: self::param($params, 'falak_deploy_author'),
+            branch: self::param($params, 'forest_deploy_branch'),
+            commit: self::param($params, 'forest_deploy_commit'),
+            message: self::param($params, 'forest_deploy_message'),
+            author: self::param($params, 'forest_deploy_author'),
             variables: $variables,
         );
 

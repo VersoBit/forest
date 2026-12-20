@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Deployments\Contracts;
+namespace Forest\Deployments\Contracts;
 
 /**
  * Deployment badges for services' canvas cards: "Watching" while a release's watch window is open, "Rolled back"

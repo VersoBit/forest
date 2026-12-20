@@ -1,31 +1,31 @@
 <?php
 
-namespace Falak\Deployments\Application\Orchestration;
+namespace Forest\Deployments\Application\Orchestration;
 
-use Falak\Builds\Contracts\BuildService;
-use Falak\Deployments\Contracts\Data\LiveRelease;
-use Falak\Deployments\Contracts\FunctionSources;
-use Falak\Deployments\Domain\Enums\StepKind;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Deployments\Domain\Models\DeploymentStep;
-use Falak\Deployments\Domain\Models\Release;
-use Falak\Deployments\Domain\Models\SiteSettings;
-use Falak\Edge\Contracts\EdgeRoutes;
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Limits\Contracts\ResourceLimits;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Projects\Contracts\VariableReferences;
-use Falak\Sites\Contracts\ComposeServiceExtraction;
-use Falak\Sites\Contracts\ComposeSites;
-use Falak\Sites\Contracts\Data\SharedPath;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SecretVariables;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Volumes\Contracts\Data\Mount;
-use Falak\Volumes\Contracts\ServiceVolumes;
-use Falak\Volumes\Contracts\VolumeMounts;
+use Forest\Builds\Contracts\BuildService;
+use Forest\Deployments\Contracts\Data\LiveRelease;
+use Forest\Deployments\Contracts\FunctionSources;
+use Forest\Deployments\Domain\Enums\StepKind;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Deployments\Domain\Models\DeploymentStep;
+use Forest\Deployments\Domain\Models\Release;
+use Forest\Deployments\Domain\Models\SiteSettings;
+use Forest\Edge\Contracts\EdgeRoutes;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Limits\Contracts\ResourceLimits;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Projects\Contracts\VariableReferences;
+use Forest\Sites\Contracts\ComposeServiceExtraction;
+use Forest\Sites\Contracts\ComposeSites;
+use Forest\Sites\Contracts\Data\SharedPath;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SecretVariables;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Volumes\Contracts\Data\Mount;
+use Forest\Volumes\Contracts\ServiceVolumes;
+use Forest\Volumes\Contracts\VolumeMounts;
 use RuntimeException;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
@@ -107,9 +107,9 @@ final class StepPayloads
         $data = [
             'yaml' => $rendered->yaml,
             'env' => [...$this->composeVariables($site), ...array_filter([
-                'FALAK_SITE_ID' => self::upper($site->id),
-                'FALAK_DEPLOYMENT_ID' => self::upper($deployment->id),
-                'FALAK_RELEASE_ID' => self::upper($deployment->release_id),
+                'FOREST_SITE_ID' => self::upper($site->id),
+                'FOREST_DEPLOYMENT_ID' => self::upper($deployment->id),
+                'FOREST_RELEASE_ID' => self::upper($deployment->release_id),
             ])],
             'leader' => $rendered->leaderCommands,
             'source' => $site->compose?->source->value ?? 'repo',
@@ -127,7 +127,7 @@ final class StepPayloads
     }
 
     /**
-     * Services split out into their own Falak sites that aren't live yet: the stack runs without them, so the order is
+     * Services split out into their own Forest sites that aren't live yet: the stack runs without them, so the order is
      *  1. a stack that never ran starts, in a bootstrap pass, only the services those sites use (their `uses` still in
      *     the stack, plus what compose pulls in through depends_on) — the split-out sites need them to pass their own
      *     health checks — and returns them (DeploySplitSitesFirst then deploys the sites, then the full stack);
@@ -159,14 +159,14 @@ final class StepPayloads
         $names = implode(', ', array_map(fn (string $id, string $service) => $this->sites->find($id)?->name ?? $service, $waiting, array_keys($waiting)));
         $deployment->forceFill(['settings' => [...(array) $deployment->settings, 'awaits_sites' => array_values(array_unique($waiting))]])->save();
 
-        // Only services that still run in the stack (not ones moved to Falak databases or other sites).
+        // Only services that still run in the stack (not ones moved to Forest databases or other sites).
         $bootstrap = array_values(array_unique(array_filter($uses, fn (string $service) => ($services[$service]['mode'] ?? 'keep') === 'keep')));
         sort($bootstrap);
         $agents = $this->agents->forServers($site->serverIds());
         $capable = $agents !== [] && array_reduce($site->serverIds(), fn (bool $ok, string $id) => $ok && ($agents[$id] ?? null)?->supports('compose.up.services') === true, true);
 
         if ($bootstrap === [] || Release::current($site->id) !== null || ! $capable) {
-            throw new RuntimeException("The stack runs without {$names}, its own Falak site(s) that aren't live yet. Deploying {$names} first; the stack follows when it's live.");
+            throw new RuntimeException("The stack runs without {$names}, its own Forest site(s) that aren't live yet. Deploying {$names} first; the stack follows when it's live.");
         }
 
         $deployment->forceFill(['settings' => [...(array) $deployment->settings, 'bootstrap' => $bootstrap]])->save();
@@ -206,7 +206,7 @@ final class StepPayloads
 
         // Repository files under repo/ need an agent that writes them (feature compose.v2).
         if ($assets !== [] && ! ($this->agents->forServers([$serverId])[$serverId] ?? null)?->supports('compose.v2')) {
-            throw new RuntimeException('The Falak agent on this server is too old for compose projects that mount repository files; update it first.');
+            throw new RuntimeException('The Forest agent on this server is too old for compose projects that mount repository files; update it first.');
         }
 
         return array_filter([
@@ -246,10 +246,10 @@ final class StepPayloads
             $limits[$service] = $site->composeServiceLimits($service);
         }
 
-        if (($override = self::falakOverride((string) $release['yaml'], $network, $limits)) !== null) {
+        if (($override = self::forestOverride((string) $release['yaml'], $network, $limits)) !== null) {
             // After compose.yaml (files are passed with -f in order): the services start on the environment's network,
             // with their limits.
-            array_splice($files['files'], 1, 0, [['name' => 'compose.falak.yaml', 'content' => $override]]);
+            array_splice($files['files'], 1, 0, [['name' => 'compose.forest.yaml', 'content' => $override]]);
         }
 
         return [
@@ -266,7 +266,7 @@ final class StepPayloads
     }
 
     /**
-     * compose.falak.yaml, generated per deploy (null when there is nothing to add):
+     * compose.forest.yaml, generated per deploy (null when there is nothing to add):
      *
      *  - the environment's network as an external network of every service (but those with a network_mode), so
      *    containers start on it and reach the environment's databases by name from their first healthcheck. Compose
@@ -276,7 +276,7 @@ final class StepPayloads
      *
      * @param  array<string, ResourceLimits>  $limits  effective limits by service name
      */
-    public static function falakOverride(string $yaml, ?string $network, array $limits = []): ?string
+    public static function forestOverride(string $yaml, ?string $network, array $limits = []): ?string
     {
         try {
             $doc = Yaml::parse($yaml);
@@ -326,7 +326,7 @@ final class StepPayloads
     }
 
     /**
-     * The Docker network of the site's environment (falak-env-<id>) when that environment has databases: their
+     * The Docker network of the site's environment (forest-env-<id>) when that environment has databases: their
      * containers are on it, and the site's containers reach them by name there.
      */
     private function environmentNetwork(string $siteId): ?string
@@ -339,7 +339,7 @@ final class StepPayloads
 
         foreach ($this->projects->servicesIn($placed->environmentId) as $service) {
             if ($service->kind === ServiceKind::Database) {
-                return 'falak-env-'.strtolower($placed->environmentId);
+                return 'forest-env-'.strtolower($placed->environmentId);
             }
         }
 
@@ -347,7 +347,7 @@ final class StepPayloads
     }
 
     /**
-     * system.exec on the leader: `docker compose run --rm <service> <argv>` for every falak.deploy.leader_command.
+     * system.exec on the leader: `docker compose run --rm <service> <argv>` for every forest.deploy.leader_command.
      * Arguments are shell-escaped one by one (never re-parsed by a shell).
      *
      * @param  array{leader: array<string, list<string>>}  $release
@@ -382,7 +382,7 @@ final class StepPayloads
      */
     private function composeEnv(array $release, string $serverId): array
     {
-        $env = [...array_map('strval', (array) $release['env']), 'FALAK_SERVER_ID' => (string) self::upper($serverId)];
+        $env = [...array_map('strval', (array) $release['env']), 'FOREST_SERVER_ID' => (string) self::upper($serverId)];
 
         return array_filter($env, fn ($v, $k) => preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', (string) $k) === 1, ARRAY_FILTER_USE_BOTH);
     }
@@ -541,13 +541,13 @@ final class StepPayloads
 
     /**
      * Laravel's config cache holds every resolved secret: it goes to the release's tmpfs directory (the agent links it
-     * as .falak-cache; relative paths are resolved against the release), never to bootstrap/cache on disk.
+     * as .forest-cache; relative paths are resolved against the release), never to bootstrap/cache on disk.
      *
      * @return array<string, string>
      */
     private function configCache(SiteData $site): array
     {
-        return $site->framework->isLaravel() && $site->runtime->isPhp() ? ['APP_CONFIG_CACHE' => '.falak-cache/config.php'] : [];
+        return $site->framework->isLaravel() && $site->runtime->isPhp() ? ['APP_CONFIG_CACHE' => '.forest-cache/config.php'] : [];
     }
 
     /**
@@ -586,7 +586,7 @@ final class StepPayloads
     }
 
     /**
-     * FALAK_* variables for deploy script sections (plus exposed site environment and FALAK_VAR_*).
+     * FOREST_* variables for deploy script sections (plus exposed site environment and FOREST_VAR_*).
      *
      * @return array<string, string>
      */
@@ -595,16 +595,16 @@ final class StepPayloads
         $release = self::upper($deployment->release_id);
 
         $context = array_filter([
-            'FALAK_COMMIT' => $deployment->commit,
-            'FALAK_COMMIT_AUTHOR' => $deployment->commit_author,
-            'FALAK_AUTHOR' => $deployment->commit_author,
-            'FALAK_COMMIT_MESSAGE' => $deployment->commit_message !== null ? (string) strtok($deployment->commit_message, "\n") : null,
-            'FALAK_BRANCH' => $deployment->branch,
-            'FALAK_RELEASE_ID' => $release,
-            'FALAK_RELEASE_DIR' => $release ? "{$site->rootPath}/releases/{$release}" : null,
-            'FALAK_DEPLOYMENT_ID' => self::upper($deployment->id),
-            'FALAK_TRIGGER' => $deployment->trigger->agentValue(),
-            'FALAK_PHP_BINARY' => $site->runtime->isPhp() ? ($site->phpVersion ? "php{$site->phpVersion}" : 'php') : null,
+            'FOREST_COMMIT' => $deployment->commit,
+            'FOREST_COMMIT_AUTHOR' => $deployment->commit_author,
+            'FOREST_AUTHOR' => $deployment->commit_author,
+            'FOREST_COMMIT_MESSAGE' => $deployment->commit_message !== null ? (string) strtok($deployment->commit_message, "\n") : null,
+            'FOREST_BRANCH' => $deployment->branch,
+            'FOREST_RELEASE_ID' => $release,
+            'FOREST_RELEASE_DIR' => $release ? "{$site->rootPath}/releases/{$release}" : null,
+            'FOREST_DEPLOYMENT_ID' => self::upper($deployment->id),
+            'FOREST_TRIGGER' => $deployment->trigger->agentValue(),
+            'FOREST_PHP_BINARY' => $site->runtime->isPhp() ? ($site->phpVersion ? "php{$site->phpVersion}" : 'php') : null,
         ], fn ($v) => $v !== null && $v !== '');
 
         foreach ($deployment->variables ?? [] as $key => $value) {
@@ -612,8 +612,8 @@ final class StepPayloads
         }
 
         $variables = $this->resolved($site, $this->sites->deployVariables($site->id, $serverId, $context));
-        $variables['FALAK_SITE_ID'] = (string) self::upper($site->id);
-        $variables['FALAK_SERVER_ID'] = (string) self::upper($serverId);
+        $variables['FOREST_SITE_ID'] = (string) self::upper($site->id);
+        $variables['FOREST_SERVER_ID'] = (string) self::upper($serverId);
 
         return array_filter($variables, fn ($v, $k) => preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', (string) $k) === 1, ARRAY_FILTER_USE_BOTH);
     }
@@ -632,7 +632,7 @@ final class StepPayloads
 
     /**
      * A compose release's variables: the site's, with the stack variables that pointed at services moved out of the
-     * stack (Falak databases, own sites) replaced by their rewrites, then resolved like any `${{ }}` reference.
+     * stack (Forest databases, own sites) replaced by their rewrites, then resolved like any `${{ }}` reference.
      *
      * @return array<string, string>
      *
@@ -675,10 +675,10 @@ final class StepPayloads
     public function injected(Deployment $deployment, SiteData $site, string $serverId): array
     {
         return array_filter([
-            'FALAK_SITE_ID' => self::upper($site->id),
-            'FALAK_SERVER_ID' => self::upper($serverId),
-            'FALAK_DEPLOYMENT_ID' => self::upper($deployment->id),
-            'FALAK_RELEASE_ID' => self::upper($deployment->release_id),
+            'FOREST_SITE_ID' => self::upper($site->id),
+            'FOREST_SERVER_ID' => self::upper($serverId),
+            'FOREST_DEPLOYMENT_ID' => self::upper($deployment->id),
+            'FOREST_RELEASE_ID' => self::upper($deployment->release_id),
         ]);
     }
 
@@ -710,7 +710,7 @@ final class StepPayloads
      *
      * @return ?array<string, mixed>
      *
-     * @throws RuntimeException when the site's variables cannot be resolved (releases made before Falak kept them)
+     * @throws RuntimeException when the site's variables cannot be resolved (releases made before Forest kept them)
      */
     public function restoreSecrets(SiteData $site, LiveRelease $live, string $secretsMode): ?array
     {
@@ -729,7 +729,7 @@ final class StepPayloads
             ] : null;
         }
 
-        // Releases made before Falak recorded their variables get the site's current ones.
+        // Releases made before Forest recorded their variables get the site's current ones.
         $env = $live->environment !== [] ? array_map('strval', $live->environment) : $this->releaseVariables($site);
 
         if ($site->runtime === SiteRuntime::Docker) {
@@ -748,10 +748,10 @@ final class StepPayloads
         }
 
         $injected = array_filter([
-            'FALAK_SITE_ID' => self::upper($site->id),
-            'FALAK_SERVER_ID' => self::upper($live->serverId),
-            'FALAK_DEPLOYMENT_ID' => self::upper($live->deploymentId),
-            'FALAK_RELEASE_ID' => $release,
+            'FOREST_SITE_ID' => self::upper($site->id),
+            'FOREST_SERVER_ID' => self::upper($live->serverId),
+            'FOREST_DEPLOYMENT_ID' => self::upper($live->deploymentId),
+            'FOREST_RELEASE_ID' => $release,
         ]);
         $laravel = $this->configCache($site) !== [];
 
@@ -872,7 +872,7 @@ final class StepPayloads
         $variables = $this->releaseVariables($site);
         // Kept with the release: the secret files are restored from it after a server reboot.
         $this->rememberEnvironment($deployment, $variables);
-        // The app listens on its container port; Falak publishes it on the site's loopback host ports (blue/green).
+        // The app listens on its container port; Forest publishes it on the site's loopback host ports (blue/green).
         $listen = $site->listenPort();
         $env = array_filter([...$variables, 'PORT' => (string) $listen, ...$this->injected($deployment, $site, $serverId)], fn ($v, $k) => preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', (string) $k) === 1, ARRAY_FILTER_USE_BOTH);
         $mask = $this->mask($site, $env);
@@ -910,10 +910,10 @@ final class StepPayloads
             // Volumes attached to the site on this server: Docker volumes by name, sized ones at their mountpoint.
             'volumes' => array_map(fn (Mount $mount) => $mount->toPayload(), $this->mounts->forSite($site->id, $serverId)) ?: null,
             'labels' => (object) array_filter([
-                'falak.site.id' => self::upper($site->id),
-                'falak.deployment.id' => self::upper($deployment->id),
+                'forest.site.id' => self::upper($site->id),
+                'forest.deployment.id' => self::upper($deployment->id),
                 // The release the container runs (a revert runs the previous one): secrets are restored for it after a reboot.
-                'falak.release.id' => self::upper($releaseId),
+                'forest.release.id' => self::upper($releaseId),
             ]),
             'secret_files' => $files ?: null,
             'mask' => $mask ?: null,
@@ -951,7 +951,7 @@ final class StepPayloads
         $env = array_diff_key([
             ...$this->releaseVariables($site),
             ...$this->injected($deployment, $site, $serverId),
-            'FALAK_RELEASE_ID' => self::upper($releaseId),
+            'FOREST_RELEASE_ID' => self::upper($releaseId),
         ], ['PORT' => true]);
         $env = array_filter($env, fn ($v, $k) => preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', (string) $k) === 1, ARRAY_FILTER_USE_BOTH);
 
@@ -978,9 +978,9 @@ final class StepPayloads
             // rather than serve it unprotected).
             'access' => $source->access !== [] ? $source->access : null,
             'labels' => (object) array_filter([
-                'falak.site.id' => self::upper($site->id),
-                'falak.deployment.id' => self::upper($deployment->id),
-                'falak.release.id' => self::upper($releaseId),
+                'forest.site.id' => self::upper($site->id),
+                'forest.deployment.id' => self::upper($deployment->id),
+                'forest.release.id' => self::upper($releaseId),
             ]),
         ], fn ($v) => $v !== null);
     }

@@ -1,24 +1,24 @@
 <?php
 
-namespace Falak\Recovery\Application;
+namespace Forest\Recovery\Application;
 
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Databases\Contracts\BackupStorage;
-use Falak\Databases\Contracts\Data\DatabaseRecoveryPoint;
-use Falak\Databases\Contracts\Data\InstanceRecoveryPoint;
-use Falak\Databases\Contracts\Data\StorageProviderData;
-use Falak\Databases\Contracts\DatabaseRecovery;
-use Falak\Edge\Contracts\DomainRecords;
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Limits\Contracts\CapacitySources;
-use Falak\Servers\Contracts\Data\ServerData;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteRelocation;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Volumes\Contracts\Data\VolumeRecoveryPoint;
-use Falak\Volumes\Contracts\ServiceVolumes;
-use Falak\Volumes\Contracts\VolumeRecovery;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Databases\Contracts\BackupStorage;
+use Forest\Databases\Contracts\Data\DatabaseRecoveryPoint;
+use Forest\Databases\Contracts\Data\InstanceRecoveryPoint;
+use Forest\Databases\Contracts\Data\StorageProviderData;
+use Forest\Databases\Contracts\DatabaseRecovery;
+use Forest\Edge\Contracts\DomainRecords;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Limits\Contracts\CapacitySources;
+use Forest\Servers\Contracts\Data\ServerData;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteRelocation;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Volumes\Contracts\Data\VolumeRecoveryPoint;
+use Forest\Volumes\Contracts\ServiceVolumes;
+use Forest\Volumes\Contracts\VolumeRecovery;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -69,7 +69,7 @@ final class SiteMovePlanner
         $problems = [];
 
         if ($this->managed->managed('site', $site->id)->covers('/servers')) {
-            $blocking[] = "falak.yaml sets this site's servers: change them there instead.";
+            $blocking[] = "forest.yaml sets this site's servers: change them there instead.";
         }
 
         $databases = $this->databasesOf($site, $from);
@@ -118,7 +118,7 @@ final class SiteMovePlanner
         $domains = array_map(fn (array $domain) => [
             ...$domain,
             'kind' => match (true) {
-                // In a managed zone but without a record Falak keeps: nothing follows on its own, the user moves it.
+                // In a managed zone but without a record Forest keeps: nothing follows on its own, the user moves it.
                 $domain['managed'] && $domain['status'] !== null => 'managed',
                 $from->ipv4 !== null && str_contains($domain['name'], '.'.str_replace('.', '-', $from->ipv4).'.') => 'generated',
                 default => 'manual',

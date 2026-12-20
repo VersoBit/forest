@@ -11,11 +11,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/cgroup"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/otlp"
-	"github.com/OthmanHaba/falak/agent/internal/runtime"
+	"github.com/VersoBit/forest/agent/internal/cgroup"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/otlp"
+	"github.com/VersoBit/forest/agent/internal/runtime"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
@@ -32,26 +32,26 @@ type ContainerEngine interface {
 
 // Labels and names the collector attributes workloads by.
 const (
-	labelSite       = "falak.site"
-	labelService    = "falak.service"
-	labelDBInstance = "falak.db.instance" // db.LabelInstance (the db package imports this one)
-	dbService       = "falak-db"
+	labelSite       = "forest.site"
+	labelService    = "forest.service"
+	labelDBInstance = "forest.db.instance" // db.LabelInstance (the db package imports this one)
+	dbService       = "forest-db"
 	cgroupFSRoot    = "/sys/fs/cgroup"
 )
 
 // containerRuntimes are the SiteRuntime values measured through their containers, never per user.
 var containerRuntimes = map[string]bool{"docker": true, "compose": true, "function": true}
 
-// WorkloadCollector samples every workload on the server into falak.workload.* metrics (docs/plans/OBSERVABILITY.md,
-// phase 1): site and database containers and falak slices from their cgroup v2 directories, native sites without a
+// WorkloadCollector samples every workload on the server into forest.workload.* metrics (docs/plans/OBSERVABILITY.md,
+// phase 1): site and database containers and forest slices from their cgroup v2 directories, native sites without a
 // slice from their unix user's processes (a user several sites share: each process attributed to one of them). One
-// ResourceMetrics per owner: service.name = the site slug (enriched to falak.site.id by the relay), "falak-db" with
-// falak.db.instance.id, or "falak-agent" with falak.slice for a worker / daemon slice. Data points carry
-// falak.workload.kind (container | slice | user | processes) and falak.workload.name.
+// ResourceMetrics per owner: service.name = the site slug (enriched to forest.site.id by the relay), "forest-db" with
+// forest.db.instance.id, or "forest-agent" with forest.slice for a worker / daemon slice. Data points carry
+// forest.workload.kind (container | slice | user | processes) and forest.workload.name.
 type WorkloadCollector struct {
 	// Socket, when set, is checked before each collection (Docker may be installed after the agent started).
 	Socket string
-	// SitesRoot is the host directory holding every native site's tree (/srv/falak/sites): a shared user's process
+	// SitesRoot is the host directory holding every native site's tree (/srv/forest/sites): a shared user's process
 	// working under <SitesRoot>/<slug>/ belongs to that site.
 	SitesRoot string
 	fs        hostfs.FS
@@ -78,9 +78,9 @@ type WorkloadCollector struct {
 // NetContainer is a site or database container as the workload collector's last pass found it.
 type NetContainer struct {
 	ID, Name   string
-	Site       string // falak.site label ("" for a database)
-	DBInstance string // falak.db.instance label
-	Service    string // compose service (falak.service, else com.docker.compose.service)
+	Site       string // forest.site label ("" for a database)
+	DBInstance string // forest.db.instance label
+	Service    string // compose service (forest.service, else com.docker.compose.service)
 	Pid        int    // init process: its /proc/<pid>/net is the container's network namespace
 	PidStart   uint64
 	IPs        []string // the container's addresses on its networks (from the inspect)
@@ -253,7 +253,7 @@ func (o owners) add(key string, res []*commonpb.KeyValue, p point) {
 }
 
 func workloadAttrs(kind, name string, extra ...*commonpb.KeyValue) []*commonpb.KeyValue {
-	return append([]*commonpb.KeyValue{str("falak.workload.kind", kind), str("falak.workload.name", name)}, extra...)
+	return append([]*commonpb.KeyValue{str("forest.workload.kind", kind), str("forest.workload.name", name)}, extra...)
 }
 
 // Collect samples every workload once.
@@ -379,11 +379,11 @@ func (c *WorkloadCollector) collectContainers(ctx context.Context, out owners, s
 		}
 		c.mu.Unlock()
 		if service != "" {
-			attrs = append(attrs, str("falak.compose.service", service))
+			attrs = append(attrs, str("forest.compose.service", service))
 		}
 		p := point{attrs: attrs, u: u}
 		if inst != "" {
-			out.add("db/"+inst, []*commonpb.KeyValue{str("service.name", dbService), str("falak.db.instance.id", inst)}, p)
+			out.add("db/"+inst, []*commonpb.KeyValue{str("service.name", dbService), str("forest.db.instance.id", inst)}, p)
 			continue
 		}
 		slugs[site] = true
@@ -542,7 +542,7 @@ func (c *WorkloadCollector) sampleDockerStats(ctx context.Context, id string, in
 	return u, true
 }
 
-// collectSlices samples falak.slice's children; returns the slugs that have a site slice. A site_<key> slice whose
+// collectSlices samples forest.slice's children; returns the slugs that have a site slice. A site_<key> slice whose
 // site is not (or no longer) configured is skipped: it has no slug to report under. An empty site slice (no process:
 // the slice exists but the site's processes still run outside it, e.g. until its PHP-FPM master restarts) is skipped
 // too when the site can be measured by its unix user's processes instead.
@@ -566,7 +566,7 @@ func (c *WorkloadCollector) collectSlices(sites []otlp.Site, own map[string]stri
 		byKey[strings.ReplaceAll(s.Slug, "-", "_")] = s.Slug
 	}
 	for _, e := range entries {
-		key, ok := strings.CutPrefix(e.Name(), "falak-")
+		key, ok := strings.CutPrefix(e.Name(), "forest-")
 		if !e.IsDir() || !ok {
 			continue
 		}
@@ -583,7 +583,7 @@ func (c *WorkloadCollector) collectSlices(sites []otlp.Site, own map[string]stri
 			}
 			ownerKey, res = "site/"+slug, []*commonpb.KeyValue{str("service.name", slug)}
 		case strings.HasPrefix(key, "worker_"), strings.HasPrefix(key, "daemon_"):
-			ownerKey, res = "slice/"+key, []*commonpb.KeyValue{str("service.name", otlp.AgentService), str("falak.slice", key)}
+			ownerKey, res = "slice/"+key, []*commonpb.KeyValue{str("service.name", otlp.AgentService), str("forest.slice", key)}
 		default:
 			continue
 		}
@@ -771,10 +771,10 @@ func (c *WorkloadCollector) encode(all owners) []*metricspb.ResourceMetrics {
 				per = append(per, in(u.periods, a))
 			}
 			if u.has&hasMem != 0 {
-				mem = append(mem, in(u.memUsed, with(a, str("falak.memory.type", "used"))))
+				mem = append(mem, in(u.memUsed, with(a, str("forest.memory.type", "used"))))
 			}
 			if u.has&hasCache != 0 {
-				mem = append(mem, in(u.memCache, with(a, str("falak.memory.type", "cache"))))
+				mem = append(mem, in(u.memCache, with(a, str("forest.memory.type", "cache"))))
 			}
 			if u.memLimit > 0 {
 				memLim = append(memLim, in(u.memLimit, a))
@@ -801,18 +801,18 @@ func (c *WorkloadCollector) encode(all owners) []*metricspb.ResourceMetrics {
 				ms = append(ms, m)
 			}
 		}
-		addM(counter("falak.workload.cpu.time", "s", cpu...), len(cpu))
-		addM(gauge("falak.workload.cpu.limit", "{cpu}", cpuLim...), len(cpuLim))
-		addM(counter("falak.workload.cpu.throttled.time", "s", thrT...), len(thrT))
-		addM(counter("falak.workload.cpu.throttled.periods", "{period}", thrP...), len(thrP))
-		addM(counter("falak.workload.cpu.periods", "{period}", per...), len(per))
-		addM(gauge("falak.workload.memory.usage", "By", mem...), len(mem))
-		addM(gauge("falak.workload.memory.limit", "By", memLim...), len(memLim))
-		addM(counter("falak.workload.memory.oom_kills", "{kill}", oom...), len(oom))
-		addM(counter("falak.workload.disk.io", "By", disk...), len(disk))
-		addM(counter("falak.workload.network.io", "By", netio...), len(netio))
-		addM(gauge("falak.workload.pids", "{process}", pids...), len(pids))
-		addM(gauge("falak.workload.pids.limit", "{process}", pidsLim...), len(pidsLim))
+		addM(counter("forest.workload.cpu.time", "s", cpu...), len(cpu))
+		addM(gauge("forest.workload.cpu.limit", "{cpu}", cpuLim...), len(cpuLim))
+		addM(counter("forest.workload.cpu.throttled.time", "s", thrT...), len(thrT))
+		addM(counter("forest.workload.cpu.throttled.periods", "{period}", thrP...), len(thrP))
+		addM(counter("forest.workload.cpu.periods", "{period}", per...), len(per))
+		addM(gauge("forest.workload.memory.usage", "By", mem...), len(mem))
+		addM(gauge("forest.workload.memory.limit", "By", memLim...), len(memLim))
+		addM(counter("forest.workload.memory.oom_kills", "{kill}", oom...), len(oom))
+		addM(counter("forest.workload.disk.io", "By", disk...), len(disk))
+		addM(counter("forest.workload.network.io", "By", netio...), len(netio))
+		addM(gauge("forest.workload.pids", "{process}", pids...), len(pids))
+		addM(gauge("forest.workload.pids.limit", "{process}", pidsLim...), len(pidsLim))
 		if len(ms) == 0 {
 			continue
 		}

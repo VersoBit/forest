@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\User;
-use Falak\Secrets\Contracts\AccessorType;
-use Falak\Secrets\Domain\Models\AccessLogEntry;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\User;
+use Forest\Secrets\Contracts\AccessorType;
+use Forest\Secrets\Domain\Models\AccessLogEntry;
 
 require_once __DIR__.'/../Support/helpers.php';
 

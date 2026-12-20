@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Sandboxes\Application\Actions;
+namespace Forest\Sandboxes\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sandboxes\Application\SandboxAgent;
-use Falak\Sandboxes\Domain\Models\Sandbox;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sandboxes\Application\SandboxAgent;
+use Forest\Sandboxes\Domain\Models\Sandbox;
 
 /**
  * Kill a sandbox: sandbox.kill (idempotent, redelivered until the agent has it) and the row is killed at once. An

@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Projects\Infrastructure;
+namespace Forest\Projects\Infrastructure;
 
-use Falak\Databases\Contracts\Data\DatabaseConsumer;
-use Falak\Databases\Contracts\DatabaseConnections;
-use Falak\Projects\Contracts\Data\ResolvedVariables;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Projects\Contracts\VariableReferences;
-use Falak\Projects\Domain\Models\Environment;
-use Falak\Projects\Domain\Models\Service;
-use Falak\Secrets\Contracts\Data\ScopeChain;
-use Falak\Secrets\Contracts\Secrets;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Databases\Contracts\Data\DatabaseConsumer;
+use Forest\Databases\Contracts\DatabaseConnections;
+use Forest\Projects\Contracts\Data\ResolvedVariables;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Projects\Contracts\VariableReferences;
+use Forest\Projects\Domain\Models\Environment;
+use Forest\Projects\Domain\Models\Service;
+use Forest\Secrets\Contracts\Data\ScopeChain;
+use Forest\Secrets\Contracts\Secrets;
+use Forest\Sites\Contracts\SiteDirectory;
 
 /**
  * `${{ service.KEY }}` resolution within one environment. Site variables may themselves contain

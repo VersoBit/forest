@@ -1,8 +1,8 @@
 // Package deploy implements the native release lifecycle:
 //
-//	/srv/falak/sites/<site>/
+//	/srv/forest/sites/<site>/
 //	├── releases/<release-ulid>/
-//	├── shared/          (.env → /run/falak/env/<site>.env, storage/, custom shared paths)
+//	├── shared/          (.env → /run/forest/env/<site>.env, storage/, custom shared paths)
 //	└── current -> releases/<release-ulid>
 //
 // All symlinks are relative so a site directory can be moved (and tested under a temp root).
@@ -25,10 +25,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/obs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/obs"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // ProcRestarter restarts supervised programs (implemented by the supervisor).
@@ -48,7 +48,7 @@ type Options struct {
 	FS        hostfs.FS
 	Runner    runner.Runner
 	HTTP      *http.Client
-	SitesRoot string // default /srv/falak/sites
+	SitesRoot string // default /srv/forest/sites
 	EnvDir    string // sites' env files, on a tmpfs; default DefaultEnvDir
 	// Containers restores container secret files (site.env.write); nil without Docker.
 	Containers ContainerSecrets
@@ -56,7 +56,7 @@ type Options struct {
 	Links   EnvLinks
 	Procs   ProcRestarter
 	Workers WorkerRestarter
-	Events  obs.Sink // deployment lifecycle log records (falak.event.type=deployment); nil disables
+	Events  obs.Sink // deployment lifecycle log records (forest.event.type=deployment); nil disables
 	Logger  *slog.Logger
 }
 
@@ -69,7 +69,7 @@ type Deployer struct {
 // New creates a Deployer.
 func New(o Options) *Deployer {
 	if o.SitesRoot == "" {
-		o.SitesRoot = "/srv/falak/sites"
+		o.SitesRoot = "/srv/forest/sites"
 	}
 	if o.EnvDir == "" {
 		o.EnvDir = DefaultEnvDir
@@ -107,7 +107,7 @@ type Owner struct {
 
 // site holds resolved (real) paths of one site.
 type site struct {
-	host string // host path, e.g. /srv/falak/sites/shop
+	host string // host path, e.g. /srv/forest/sites/shop
 	real string // real path (under the fs root)
 }
 

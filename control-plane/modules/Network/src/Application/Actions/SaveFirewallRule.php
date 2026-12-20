@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Network\Application\Actions;
+namespace Forest\Network\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Network\Application\ApplyFirewall;
-use Falak\Network\Domain\Enums\RuleAction;
-use Falak\Network\Domain\Enums\RuleProtocol;
-use Falak\Network\Domain\Models\FirewallRule;
-use Falak\Servers\Contracts\Data\ServerData;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Network\Application\ApplyFirewall;
+use Forest\Network\Domain\Enums\RuleAction;
+use Forest\Network\Domain\Enums\RuleProtocol;
+use Forest\Network\Domain\Models\FirewallRule;
+use Forest\Servers\Contracts\Data\ServerData;
 use Illuminate\Validation\ValidationException;
 
 /**

@@ -15,7 +15,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
 )
 
 const (
@@ -99,7 +99,7 @@ func sbxHarness(t *testing.T) (*harness, *sbxFake) {
 			}
 			w.Header().Set("Content-Type", "application/octet-stream")
 			if p == "/var/big.log" {
-				w.Header().Set("X-Falak-Truncated", "1")
+				w.Header().Set("X-Forest-Truncated", "1")
 			}
 			_, _ = w.Write(data)
 		case key == "PUT "+files:
@@ -131,8 +131,8 @@ func sbxHarness(t *testing.T) (*harness, *sbxFake) {
 	}))
 	t.Cleanup(srv.Close)
 	h := newHarness(t, nil)
-	h.env["FALAK_URL"] = srv.URL
-	h.env["FALAK_TOKEN"] = token
+	h.env["FOREST_URL"] = srv.URL
+	h.env["FOREST_TOKEN"] = token
 	h.wd = t.TempDir()
 	return h, f
 }

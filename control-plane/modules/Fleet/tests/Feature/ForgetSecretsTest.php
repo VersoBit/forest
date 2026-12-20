@@ -1,16 +1,16 @@
 <?php
 
-use Falak\Fleet\Application\Jobs\SweepFleet;
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\CommandStatus;
-use Falak\Fleet\Domain\Models\Command;
+use Forest\Fleet\Application\Jobs\SweepFleet;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\CommandStatus;
+use Forest\Fleet\Domain\Models\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 require_once __DIR__.'/../Support/helpers.php';
 
 beforeEach(function () {
-    config(['fleet.ca_path' => sys_get_temp_dir().'/falak-ca-test']);
+    config(['fleet.ca_path' => sys_get_temp_dir().'/forest-ca-test']);
     [, $organization] = memberOf();
     $this->serverId = (string) Str::ulid();
     $this->enrolled = fleet_enroll($organization->id, $this->serverId);
@@ -68,7 +68,7 @@ it('sweeps the secrets its module did not forget: settled commands, and commands
         ->and(json_encode(DB::table('fleet_commands')->whereIn('id', [$settled->id, $stuck->id])->get()))->not->toContain($key);
 });
 
-it('hands an x-falak-forget-result command its result once, then drops it; the sweep drops what nobody awaited', function () {
+it('hands an x-forest-forget-result command its result once, then drops it; the sweep drops what nobody awaited', function () {
     $output = base64_encode('s3cret-output');
     $payload = ['id' => '01hzysbx000000000000000001', 'cmd' => ['cat', '/run/secret'], 'timeout_s' => 5];
     $awaited = $this->gateway->dispatch($this->serverId, 'sandbox.exec', $payload);

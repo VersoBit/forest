@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Builds\Contracts\Data;
+namespace Forest\Builds\Contracts\Data;
 
 use DateTimeImmutable;
-use Falak\Builds\Contracts\BuildStatus;
+use Forest\Builds\Contracts\BuildStatus;
 
 final readonly class BuildData
 {

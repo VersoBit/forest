@@ -1,16 +1,16 @@
 <?php
 
-use Falak\Identity\Application\Actions\ConfirmTwoFactor;
-use Falak\Identity\Application\Actions\EnableTwoFactor;
-use Falak\Identity\Contracts\Role;
-use Falak\Secrets\Contracts\AccessorType;
-use Falak\Secrets\Contracts\Data\ScopeChain;
-use Falak\Secrets\Contracts\Secrets;
-use Falak\Secrets\Contracts\SecretScope;
-use Falak\Secrets\Domain\Models\AccessLogEntry;
-use Falak\Secrets\Domain\Models\Secret;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Identity\Application\Actions\ConfirmTwoFactor;
+use Forest\Identity\Application\Actions\EnableTwoFactor;
+use Forest\Identity\Contracts\Role;
+use Forest\Secrets\Contracts\AccessorType;
+use Forest\Secrets\Contracts\Data\ScopeChain;
+use Forest\Secrets\Contracts\Secrets;
+use Forest\Secrets\Contracts\SecretScope;
+use Forest\Secrets\Domain\Models\AccessLogEntry;
+use Forest\Secrets\Domain\Models\Secret;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Fortify;

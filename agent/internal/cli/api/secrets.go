@@ -6,7 +6,7 @@ import (
 	"net/url"
 )
 
-// Secret store endpoints (`falak secret …`). {secret} is the secret id. Values are written, never read back.
+// Secret store endpoints (`forest secret …`). {secret} is the secret id. Values are written, never read back.
 const (
 	PathSecrets     = "/api/v1/secrets"                // GET ?scope=&scope_id= → {data:[Secret]}; POST {name, scope, scope_id, value} → 201 {data:Secret}
 	PathSecret      = "/api/v1/secrets/{secret}"       // DELETE → 204

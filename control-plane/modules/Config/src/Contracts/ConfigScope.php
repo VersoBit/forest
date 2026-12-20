@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Config\Contracts;
+namespace Forest\Config\Contracts;
 
 /**
  * Where a plan applies: one environment of one project, at one commit of its file. `services` maps the file's unit

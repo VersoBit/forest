@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Fleet\Infrastructure;
+namespace Forest\Fleet\Infrastructure;
 
-use Falak\Fleet\Contracts\Data\IssuedCertificate;
-use Falak\Fleet\Contracts\ServerCertificates;
-use Falak\Fleet\Infrastructure\Pki\CertificateAuthorityService;
+use Forest\Fleet\Contracts\Data\IssuedCertificate;
+use Forest\Fleet\Contracts\ServerCertificates;
+use Forest\Fleet\Infrastructure\Pki\CertificateAuthorityService;
 use InvalidArgumentException;
 
 /**
- * Server certificates from the Falak CA (the one agents pin).
+ * Server certificates from the Forest CA (the one agents pin).
  */
 final class CaServerCertificates implements ServerCertificates
 {

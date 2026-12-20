@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Telemetry\Infrastructure\Geo;
+namespace Forest\Telemetry\Infrastructure\Geo;
 
 use RuntimeException;
 

@@ -1,24 +1,24 @@
 <?php
 
-namespace Falak\Terminal\Http\Controllers\Api;
+namespace Forest\Terminal\Http\Controllers\Api;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Terminal\Application\Actions\CloseSession;
-use Falak\Terminal\Application\Actions\OpenSession;
-use Falak\Terminal\Application\ConsoleTargets;
-use Falak\Terminal\Domain\Data\ConsoleTarget;
-use Falak\Terminal\Domain\Models\TerminalSession;
-use Falak\Terminal\Domain\Policies\TerminalSessionPolicy;
-use Falak\Terminal\Http\Controllers\ConsoleController;
-use Falak\Terminal\Infrastructure\RelayTokens;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Terminal\Application\Actions\CloseSession;
+use Forest\Terminal\Application\Actions\OpenSession;
+use Forest\Terminal\Application\ConsoleTargets;
+use Forest\Terminal\Domain\Data\ConsoleTarget;
+use Forest\Terminal\Domain\Models\TerminalSession;
+use Forest\Terminal\Domain\Policies\TerminalSessionPolicy;
+use Forest\Terminal\Http\Controllers\ConsoleController;
+use Forest\Terminal\Infrastructure\RelayTokens;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
- * Consoles for `falak console` (docs/plans/CONSOLE.md "Routes"): open a session and get a relay URL to dial, reconnect
+ * Consoles for `forest console` (docs/plans/CONSOLE.md "Routes"): open a session and get a relay URL to dial, reconnect
  * tickets, close. The CLI only speaks the relay, so every route answers 409 while it is off.
  */
 final class ConsoleApiController extends Controller

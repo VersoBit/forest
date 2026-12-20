@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Edge\Tests\Support;
+namespace Forest\Edge\Tests\Support;
 
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;

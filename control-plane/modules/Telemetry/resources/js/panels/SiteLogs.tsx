@@ -1,6 +1,6 @@
-import { Button } from '@/components/falak/button';
-import { Select } from '@/components/falak/select';
-import { SkeletonRows } from '@/components/falak/skeleton';
+import { Button } from '@/components/forest/button';
+import { Select } from '@/components/forest/select';
+import { SkeletonRows } from '@/components/forest/skeleton';
 import { FileText } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { BackendError, NotConfigured } from '../components/backend-state';

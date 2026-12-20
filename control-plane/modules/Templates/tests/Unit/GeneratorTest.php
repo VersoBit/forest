@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Templates\Domain\Generator;
+use Forest\Templates\Domain\Generator;
 
 it('generates values of the requested shape from the CSPRNG', function () {
     expect(Generator::parse('secret(32)')->generate())->toMatch('/^[A-Za-z0-9]{32}$/')

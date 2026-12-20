@@ -1,8 +1,8 @@
-import { AppShell } from '@/components/falak/app-shell';
-import { Button } from '@/components/falak/button';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { PageHeader, Section } from '@/components/falak/section';
+import { AppShell } from '@/components/forest/app-shell';
+import { Button } from '@/components/forest/button';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { PageHeader, Section } from '@/components/forest/section';
 import { Head, useForm } from '@inertiajs/react';
 import { type FormEventHandler } from 'react';
 

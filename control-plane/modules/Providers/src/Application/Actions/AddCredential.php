@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Providers\Application\Actions;
+namespace Forest\Providers\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Providers\Contracts\Exceptions\ProviderException;
-use Falak\Providers\Contracts\ProviderType;
-use Falak\Providers\Domain\CredentialFields;
-use Falak\Providers\Domain\CredentialStatus;
-use Falak\Providers\Domain\Models\ProviderCredential;
-use Falak\Providers\Events\ProviderCredentialAdded;
-use Falak\Providers\Infrastructure\AdapterFactory;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Providers\Contracts\Exceptions\ProviderException;
+use Forest\Providers\Contracts\ProviderType;
+use Forest\Providers\Domain\CredentialFields;
+use Forest\Providers\Domain\CredentialStatus;
+use Forest\Providers\Domain\Models\ProviderCredential;
+use Forest\Providers\Events\ProviderCredentialAdded;
+use Forest\Providers\Infrastructure\AdapterFactory;
 use Illuminate\Validation\ValidationException;
 
 /**

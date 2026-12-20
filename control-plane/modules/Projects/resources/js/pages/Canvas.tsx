@@ -10,7 +10,7 @@ import {
     toast,
     useIconsUrl,
     type PanelLayer,
-} from '@/components/falak';
+} from '@/components/forest';
 import { errorMessage, requestJson } from '@/lib/http';
 import { allServiceLayers, shellContext, type ServicePanelContext } from '@/lib/registry';
 import { cn } from '@/lib/utils';
@@ -123,7 +123,7 @@ function ProjectIcon({ project }: { project: CanvasPageProps['project'] }) {
     const pick = async (icon: string | null) => {
         try {
             await requestJson(`/projects/${project.id}`, 'PATCH', { icon });
-            router.reload({ only: ['project', 'falak'] });
+            router.reload({ only: ['project', 'forest'] });
         } catch (error) {
             toast.error('Could not change the project icon', errorMessage(error));
         }
@@ -167,7 +167,7 @@ function useRevealBehindPanel(service: CanvasService | null, groups: CanvasGroup
     useEffect(() => {
         if (!service || !open || window.innerWidth < 1024) return;
         const timer = window.setTimeout(() => {
-            const panel = document.querySelector<HTMLElement>('[data-falak-panel][data-depth]');
+            const panel = document.querySelector<HTMLElement>('[data-forest-panel][data-depth]');
             const canvas = document.querySelector<HTMLElement>('[data-testid="project-canvas"]');
             if (!panel || !canvas) return;
             const bounds = canvas.getBoundingClientRect();
@@ -203,8 +203,8 @@ function CanvasPage({ project, environment, canvas: initial, can }: CanvasPagePr
         option?: string | null;
     } | null>(null);
     const [activity, setActivity] = useState(false);
-    const [snap, setSnap] = useState(() => readFlag('falak:canvas-snap', true));
-    const [minimap, setMinimap] = useState(() => readFlag('falak:canvas-minimap', false));
+    const [snap, setSnap] = useState(() => readFlag('forest:canvas-snap', true));
+    const [minimap, setMinimap] = useState(() => readFlag('forest:canvas-minimap', false));
     const [selection, setSelection] = useState<string[]>([]);
     const [selectionReset, setSelectionReset] = useState(0);
     const [renaming, setRenaming] = useState<string | null>(null);
@@ -700,7 +700,7 @@ function CanvasPage({ project, environment, canvas: initial, can }: CanvasPagePr
                     snap={snap}
                     onSnap={() =>
                         setSnap((value) => {
-                            writeFlag('falak:canvas-snap', !value);
+                            writeFlag('forest:canvas-snap', !value);
 
                             return !value;
                         })
@@ -708,7 +708,7 @@ function CanvasPage({ project, environment, canvas: initial, can }: CanvasPagePr
                     minimap={minimap}
                     onMinimap={() =>
                         setMinimap((value) => {
-                            writeFlag('falak:canvas-minimap', !value);
+                            writeFlag('forest:canvas-minimap', !value);
 
                             return !value;
                         })

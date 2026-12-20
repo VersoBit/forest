@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Kernel\Security\Kek;
+namespace Forest\Kernel\Security\Kek;
 
-use Falak\Kernel\Security\Aead;
-use Falak\Kernel\Security\DecryptionFailed;
-use Falak\Kernel\Security\KeyEncryptionKey;
-use Falak\Kernel\Security\KeyUnavailable;
-use Falak\Kernel\Security\RedactsKeyMaterial;
+use Forest\Kernel\Security\Aead;
+use Forest\Kernel\Security\DecryptionFailed;
+use Forest\Kernel\Security\KeyEncryptionKey;
+use Forest\Kernel\Security\KeyUnavailable;
+use Forest\Kernel\Security\RedactsKeyMaterial;
 
 /**
- * KEK from a file of 32 random bytes (default /opt/falak/secrets/kek), readable by the app user only.
+ * KEK from a file of 32 random bytes (default /opt/forest/secrets/kek), readable by the app user only.
  * Data keys are wrapped with AES-256-GCM; the context (key id, purpose) is the AAD.
  */
 final class LocalKek implements KeyEncryptionKey
@@ -24,10 +24,10 @@ final class LocalKek implements KeyEncryptionKey
 
     public function __construct(private readonly string $path) {}
 
-    /** The id of a KEK, from its bytes: what falak-ctl prints, and what data keys record. */
+    /** The id of a KEK, from its bytes: what forest-ctl prints, and what data keys record. */
     public static function fingerprint(#[\SensitiveParameter] string $key): string
     {
-        return substr(hash('sha256', 'falak-kek-id:'.$key), 0, 16);
+        return substr(hash('sha256', 'forest-kek-id:'.$key), 0, 16);
     }
 
     public function provider(): string
@@ -75,11 +75,11 @@ final class LocalKek implements KeyEncryptionKey
             return $this->key;
         }
 
-        $hint = 'Falak cannot read or write secrets without it (docs/INSTALL.md, "Encryption keys").';
+        $hint = 'Forest cannot read or write secrets without it (docs/INSTALL.md, "Encryption keys").';
         clearstatcache(true, $this->path);
 
         if (! is_file($this->path)) {
-            throw new KeyUnavailable("The key-encryption key {$this->path} does not exist (FALAK_KEK_PATH). {$hint}");
+            throw new KeyUnavailable("The key-encryption key {$this->path} does not exist (FOREST_KEK_PATH). {$hint}");
         }
 
         if (! is_readable($this->path)) {
@@ -108,6 +108,6 @@ final class LocalKek implements KeyEncryptionKey
     {
         ksort($context, SORT_STRING);
 
-        return 'falak-kek:'.json_encode($context, JSON_UNESCAPED_SLASHES);
+        return 'forest-kek:'.json_encode($context, JSON_UNESCAPED_SLASHES);
     }
 }

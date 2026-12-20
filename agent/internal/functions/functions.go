@@ -1,6 +1,6 @@
 // Package functions implements the fn.* commands: it writes a function release (the code files the control
-// plane sends), installs its dependencies with the runtime image's falak-fn-install in a one-shot container, keeps
-// falak-fn-gateway.service running and registers the release with it (see package fngateway).
+// plane sends), installs its dependencies with the runtime image's forest-fn-install in a one-shot container, keeps
+// forest-fn-gateway.service running and registers the release with it (see package fngateway).
 package functions
 
 import (
@@ -22,26 +22,26 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/fngateway"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/redact"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/fngateway"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/redact"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 const (
 	// Root holds every function: <site>/releases/<release>/ and .cache/<runtime>/.
 	Root            = fngateway.DefaultStateDir
-	GatewayUnitPath = "/etc/systemd/system/falak-fn-gateway.service"
-	gatewayUnit     = "falak-fn-gateway.service"
-	markerFile      = ".falak-release.json"
+	GatewayUnitPath = "/etc/systemd/system/forest-fn-gateway.service"
+	gatewayUnit     = "forest-fn-gateway.service"
+	markerFile      = ".forest-release.json"
 
 	maxFiles     = 200
 	maxBytes     = 2 << 20
 	nobodyID     = 65534
 	defaultKeep  = 5
-	installLabel = "falak.fn.install"
+	installLabel = "forest.fn.install"
 )
 
 var (
@@ -63,7 +63,7 @@ type Docker interface {
 	NetworkCreate(ctx context.Context, name string, labels map[string]string) error
 }
 
-// Gateway is the admin API of falak-fn-gateway.
+// Gateway is the admin API of forest-fn-gateway.
 type Gateway interface {
 	Version(ctx context.Context) (string, error)
 	Apply(ctx context.Context, spec fngateway.Spec) (fngateway.ApplyResult, error)
@@ -79,7 +79,7 @@ type Deps struct {
 	Docker  Docker
 	Gateway Gateway
 	Logger  *slog.Logger
-	// Binary runs the gateway (default /usr/local/bin/falak-agent).
+	// Binary runs the gateway (default /usr/local/bin/forest-agent).
 	Binary string
 	// Version is this agent's version; a gateway reporting another one is restarted on the next release.
 	Version string
@@ -100,7 +100,7 @@ func New(d Deps) *Functions {
 		d.Logger = slog.Default()
 	}
 	if d.Binary == "" {
-		d.Binary = "/usr/local/bin/falak-agent"
+		d.Binary = "/usr/local/bin/forest-agent"
 	}
 	if d.SocketWait <= 0 {
 		d.SocketWait = 15 * time.Second
@@ -258,7 +258,7 @@ func (p *ApplyPayload) validate() error {
 // maxDepth is how many path segments a function file may have.
 const maxDepth = 8
 
-// validPath: relative, clean, not too deep, no "..", no dot-files (reserved for Falak's markers), no folder the
+// validPath: relative, clean, not too deep, no "..", no dot-files (reserved for Forest's markers), no folder the
 // installers create (node_modules, __pycache__).
 func validPath(p string) bool {
 	if !fileRe.MatchString(p) || path.Clean(p) != p || len(p) > 255 {
@@ -548,7 +548,7 @@ func (f *Functions) pull(ctx context.Context, p ApplyPayload, st commands.Stream
 	return f.d.Docker.ImagePull(ctx, p.Image, p.RegistryAuth, st.Stdout())
 }
 
-// install runs the runtime's falak-fn-install in a one-shot, hardened container (with network, for the package
+// install runs the runtime's forest-fn-install in a one-shot, hardened container (with network, for the package
 // registry), streaming its output.
 func (f *Functions) install(ctx context.Context, p ApplyPayload, appDir, cache string, st commands.Stream) error {
 	d := f.d.Docker
@@ -567,13 +567,13 @@ func (f *Functions) install(ctx context.Context, p ApplyPayload, appDir, cache s
 	if len(rel) > 12 {
 		rel = rel[:12]
 	}
-	name := "falak-fn-install-" + p.Site + "-" + rel
+	name := "forest-fn-install-" + p.Site + "-" + rel
 	_ = d.ContainerRemove(ctx, name)
 	hc := fngateway.Hardened(1<<30, 0, 1024, "512m")
 	hc.Binds = []string{appDir + ":/app:rw", cache + ":/cache:rw"}
 	id, err := d.ContainerCreate(ctx, name, docker.CreateBody{
 		Image: p.Image, Cmd: []string{fngateway.InstallCommand}, User: fngateway.UID, WorkingDir: "/app",
-		Env:        []string{"FALAK_ENTRYPOINT=" + p.Entrypoint, "HOME=/tmp"},
+		Env:        []string{"FOREST_ENTRYPOINT=" + p.Entrypoint, "HOME=/tmp"},
 		Labels:     map[string]string{fngateway.LabelManaged: "true", installLabel: p.Site},
 		HostConfig: hc,
 	})
@@ -610,20 +610,20 @@ func (f *Functions) install(ctx context.Context, p ApplyPayload, appDir, cache s
 	return nil
 }
 
-// RenderGatewayUnit is falak-fn-gateway.service: root (it drives Docker), its own runtime directory for the admin
+// RenderGatewayUnit is forest-fn-gateway.service: root (it drives Docker), its own runtime directory for the admin
 // socket, and a restart that leaves the function containers running (they are adopted on start).
 func RenderGatewayUnit(binary string) string {
 	return `[Unit]
-Description=Falak: function gateway
+Description=Forest: function gateway
 After=network-online.target docker.service
 Wants=network-online.target docker.service
 
 [Service]
 ExecStart=` + binary + ` fn-gateway
-EnvironmentFile=-/etc/falak/agent.env
+EnvironmentFile=-/etc/forest/agent.env
 Restart=always
 RestartSec=2
-RuntimeDirectory=falak-fn
+RuntimeDirectory=forest-fn
 RuntimeDirectoryMode=0750
 KillMode=mixed
 TimeoutStopSec=40

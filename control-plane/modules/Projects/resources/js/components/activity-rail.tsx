@@ -1,4 +1,4 @@
-import { IconButton, RelativeTime, SkeletonRows, StatusDot } from '@/components/falak';
+import { IconButton, RelativeTime, SkeletonRows, StatusDot } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { Activity, X } from 'lucide-react';
 import { type ActivityItem } from '../types';

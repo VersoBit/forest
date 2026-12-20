@@ -1,22 +1,22 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Kernel\Security\DecryptionFailed;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Sites\Contracts\BuildMode;
-use Falak\Sites\Contracts\Data\LaravelSettings;
-use Falak\Sites\Contracts\Framework;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetRole;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\Terminal\Application\Actions\StartNetCapture;
-use Falak\Terminal\Application\Jobs\SweepTerminalSessions;
-use Falak\Terminal\Domain\Data\NetCaptureSpec;
-use Falak\Terminal\Domain\Models\NetCapture;
-use Falak\Terminal\Infrastructure\NetCaptureStore;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Kernel\Security\DecryptionFailed;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Sites\Contracts\BuildMode;
+use Forest\Sites\Contracts\Data\LaravelSettings;
+use Forest\Sites\Contracts\Framework;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetRole;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\Terminal\Application\Actions\StartNetCapture;
+use Forest\Terminal\Application\Jobs\SweepTerminalSessions;
+use Forest\Terminal\Domain\Data\NetCaptureSpec;
+use Forest\Terminal\Domain\Models\NetCapture;
+use Forest\Terminal\Infrastructure\NetCaptureStore;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -28,7 +28,7 @@ require_once __DIR__.'/../../../Fleet/tests/Support/helpers.php';
 require_once __DIR__.'/../../../Databases/tests/Support/helpers.php';
 
 beforeEach(function () {
-    config(['fleet.ca_path' => sys_get_temp_dir().'/falak-ca-test']);
+    config(['fleet.ca_path' => sys_get_temp_dir().'/forest-ca-test']);
     Storage::fake('local');
     $this->agents = FakeAgentGateway::install();
     [$this->user, $this->organization] = actingAsMember(Role::Owner);
@@ -81,9 +81,9 @@ function capture_upload(NetCapture $capture, int $offset, string $chunk, string 
         ...($mtls ?? test()->mtls),
         'Content-Type' => 'application/octet-stream',
         'Content-Length' => (string) strlen($chunk),
-        'X-Falak-Chunk-Sha256' => $chunkSha ?? hash('sha256', $chunk),
-        'X-Falak-Upload-Size' => (string) strlen($file),
-        'X-Falak-Upload-Sha256' => hash('sha256', $file),
+        'X-Forest-Chunk-Sha256' => $chunkSha ?? hash('sha256', $chunk),
+        'X-Forest-Upload-Size' => (string) strlen($file),
+        'X-Forest-Upload-Sha256' => hash('sha256', $file),
     ]);
 }
 
@@ -104,7 +104,7 @@ function capture_site(Server $server, array $attributes = []): Site
 {
     $site = Site::query()->create([
         'organization_id' => $server->organization_id, 'name' => 'API', 'slug' => 'api', 'runtime' => SiteRuntime::Docker, 'build_mode' => BuildMode::Docker,
-        'framework' => Framework::Docker, 'unix_user' => 'api', 'isolated' => true, 'deploy_script' => '$FALAK_FETCH', 'laravel' => new LaravelSettings, ...$attributes,
+        'framework' => Framework::Docker, 'unix_user' => 'api', 'isolated' => true, 'deploy_script' => '$FOREST_FETCH', 'laravel' => new LaravelSettings, ...$attributes,
     ]);
     SiteTarget::query()->create(['site_id' => $site->id, 'server_id' => $server->id, 'role' => TargetRole::Leader, 'status' => TargetStatus::Ready]);
 
@@ -135,14 +135,14 @@ it('starts a capture on a server: payload, row, audit entry', function () {
 it('captures in a container for docker sites and databases, never with an interface', function () {
     $site = capture_site($this->server);
     $this->postJson("/sites/{$site->id}/net-captures", ['acknowledged' => true, 'full_packets' => true])->assertCreated();
-    expect($this->agents->last('net.capture')['payload'])->toMatchArray(['container' => ['labels' => ['falak.site' => 'api']], 'snaplen' => 262144])
+    expect($this->agents->last('net.capture')['payload'])->toMatchArray(['container' => ['labels' => ['forest.site' => 'api']], 'snaplen' => 262144])
         ->and($this->agents->last('net.capture')['payload'])->not->toHaveKey('interface');
 
     $this->postJson("/sites/{$site->id}/net-captures", ['acknowledged' => true, 'interface' => 'default'])->assertJsonValidationErrors('interface');
 
     $instance = databases_instance($this->organization, 'postgresql', $this->server, ['name' => 'main-db']);
     $this->postJson("/api/v1/databases/instances/{$instance->id}/net-captures", ['acknowledged' => true])->assertCreated();
-    expect($this->agents->last('net.capture')['payload']['container'])->toBe(['name' => "falak-db-{$instance->id}"]);
+    expect($this->agents->last('net.capture')['payload']['container'])->toBe(['name' => "forest-db-{$instance->id}"]);
 
     $fn = capture_site($this->server, ['slug' => 'hello', 'name' => 'Hello', 'runtime' => SiteRuntime::Function]);
     $this->postJson("/sites/{$fn->id}/net-captures", ['acknowledged' => true])->assertJsonValidationErrors(['site' => 'Functions run on demand']);
@@ -259,7 +259,7 @@ it('takes the upload in chunks, keeps it encrypted and serves it decrypted to th
     $download = $this->get("/net-captures/{$capture->id}/download")->assertOk();
     expect($download->streamedContent())->toBe($file)
         ->and($download->headers->get('Content-Type'))->toBe('application/vnd.tcpdump.pcap')
-        ->and($download->headers->get('Content-Disposition'))->toContain('falak-main-1-');
+        ->and($download->headers->get('Content-Disposition'))->toContain('forest-main-1-');
     expect(AuditEntry::query()->where('action', 'network.capture_downloaded')->sole()->context)->toMatchArray(['size_bytes' => strlen($file), 'sha256' => hash('sha256', $file)]);
 
     // Admins of the organization can download too; other organizations and developers can't.
@@ -313,7 +313,7 @@ it('fails a capture whose file does not match its checksum', function () {
     $capture = capture_start();
     $file = capture_pcap();
     capture_post("/agent/v1/uploads/net.capture/{$capture->id}?offset=0", $file, [...$this->mtls, 'Content-Type' => 'application/octet-stream', 'Content-Length' => (string) strlen($file),
-        'X-Falak-Chunk-Sha256' => hash('sha256', $file), 'X-Falak-Upload-Size' => (string) strlen($file), 'X-Falak-Upload-Sha256' => str_repeat('a', 64),
+        'X-Forest-Chunk-Sha256' => hash('sha256', $file), 'X-Forest-Upload-Size' => (string) strlen($file), 'X-Forest-Upload-Sha256' => str_repeat('a', 64),
     ])->assertStatus(409)->assertJson(['error' => 'checksum_mismatch']);
 
     expect($capture->fresh()->status)->toBe('failed')

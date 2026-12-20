@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Identity\Http\Controllers\Settings;
+namespace Forest\Identity\Http\Controllers\Settings;
 
-use Falak\Kernel\Http\Controller;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;

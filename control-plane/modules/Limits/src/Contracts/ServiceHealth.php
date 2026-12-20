@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Limits\Contracts;
+namespace Forest\Limits\Contracts;
 
 /**
  * Recent OOM kills and restart loops, as badges for services' cards ("OOM killed", "Restarting").

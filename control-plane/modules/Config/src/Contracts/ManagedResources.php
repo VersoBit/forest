@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Config\Contracts;
+namespace Forest\Config\Contracts;
 
 /**
  * The `config_ownership` table for other modules: reconcilers record what they apply; controllers ask what a file

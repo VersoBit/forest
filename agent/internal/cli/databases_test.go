@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
 )
 
 const dbID = "01jdb000000000000000000000"
@@ -49,8 +49,8 @@ func dbHarness(t *testing.T) (*harness, *[]map[string]any) {
 	}))
 	t.Cleanup(srv.Close)
 	h := newHarness(t, nil)
-	h.env["FALAK_URL"] = srv.URL
-	h.env["FALAK_TOKEN"] = token
+	h.env["FOREST_URL"] = srv.URL
+	h.env["FOREST_TOKEN"] = token
 	return h, &deletes
 }
 

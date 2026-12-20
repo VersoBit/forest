@@ -1,11 +1,11 @@
 <?php
 
-use Falak\Servers\Http\Controllers\MachineCheckController;
-use Falak\Servers\Http\Controllers\PhpController;
-use Falak\Servers\Http\Controllers\ServerAgentController;
-use Falak\Servers\Http\Controllers\ServerController;
-use Falak\Servers\Http\Controllers\ServerTabController;
-use Falak\Servers\Http\Controllers\SshKeyController;
+use Forest\Servers\Http\Controllers\MachineCheckController;
+use Forest\Servers\Http\Controllers\PhpController;
+use Forest\Servers\Http\Controllers\ServerAgentController;
+use Forest\Servers\Http\Controllers\ServerController;
+use Forest\Servers\Http\Controllers\ServerTabController;
+use Forest\Servers\Http\Controllers\SshKeyController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'org'])->group(function () {

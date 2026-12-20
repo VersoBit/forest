@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Projects\Application\Actions;
+namespace Forest\Projects\Application\Actions;
 
-use Falak\Databases\Contracts\DatabaseDirectory;
-use Falak\Databases\Contracts\DatabaseProvisioner;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Projects\Domain\Models\Service;
-use Falak\Sites\Contracts\SiteFactory;
+use Forest\Databases\Contracts\DatabaseDirectory;
+use Forest\Databases\Contracts\DatabaseProvisioner;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Projects\Domain\Models\Service;
+use Forest\Sites\Contracts\SiteFactory;
 
 /**
  * The panel's Delete: deletes the site / database through its owning module. The card leaves the canvas when
