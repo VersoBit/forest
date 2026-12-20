@@ -163,7 +163,7 @@ func Build(d Deps) *Components {
 	terms := pty.New(pty.Options{Logger: log.With("component", "pty"), RelayBase: d.RelayBase, RelayHTTP: d.RelayHTTP, Docker: docker.NewClient(cfg.DockerSock)})
 
 	system.New(system.Deps{Runner: d.Runner, FS: d.FS, Logger: log, HTTP: d.HTTP, AgentVersion: version.Version, Restart: d.RestartAgent,
-		BinaryPath: installedBinary(d.FS), RunningSHA256: version.BinarySHA256, SiteSecrets: dep.SiteSecrets}).Register(reg)
+		AcquireHandoff: sup.AcquireHandoff, BinaryPath: installedBinary(d.FS), RunningSHA256: version.BinarySHA256, SiteSecrets: dep.SiteSecrets}).Register(reg)
 	provision.New(provision.Deps{Runner: d.Runner, FS: d.FS, Logger: log, HTTP: d.HTTP}).Register(reg)
 	runtime.New(runtime.Deps{Runner: d.Runner, FS: d.FS, Logger: log, HTTP: d.HTTP}).Register(reg)
 	edgeMgr.Register(reg)
