@@ -14,6 +14,7 @@ func fallbackPayload() Payload {
 	return Payload{Sites: []Site{
 		{ID: "origin", Domains: []string{"origin.example.test"}, Kind: "reverse_proxy", Upstreams: []Upstream{{Dial: "127.0.0.1:3000"}},
 			TLS: &TLS{Mode: "internal", ClientCAFile: "/etc/forest/trust/origin.pem"}, AccessLog: "origin",
+			RequestHeaders:      map[string]string{"X-Origin-Peer": "{http.request.remote.host}"},
 			SharedFallbackHosts: []string{"*.tenant.example.test"}},
 		{ID: "other", Domains: []string{"other.example.test"}, Kind: "static", Root: "/srv/other", TLS: &TLS{Mode: "internal"}},
 		{ID: "shop", Domains: []string{"shop.example.test"}, RedirectDomains: []string{"www.shop.example.test"}, Kind: "static", Root: "/srv/shop", TLS: &TLS{Mode: "internal"}},
@@ -103,6 +104,9 @@ func TestRenderSharedFallbackBounded(t *testing.T) {
 	fbJSON, _ := json.Marshal(last)
 	if !strings.Contains(string(fbJSON), `"@id":"`+FallbackUpstreamsID("origin")+`"`) {
 		t.Fatalf("fallback upstream id missing: %s", fbJSON)
+	}
+	if !strings.Contains(string(fbJSON), `"X-Origin-Peer":["{http.request.remote.host}"]`) {
+		t.Fatalf("fallback handler lost the compiled request header: %s", fbJSON)
 	}
 	if strings.Contains(string(fbJSON), `"@id":"`+UpstreamsID("origin")+`"`) || strings.Contains(string(fbJSON), `"@id":"`+RouteID("origin")+`"`) {
 		t.Fatalf("fallback route kept a duplicate @id: %s", fbJSON)

@@ -33,6 +33,11 @@ return [
     // it answers for (["*.tenant.example"]) or {"any_host": true}. Empty by default.
     'shared_origin_fallbacks' => json_decode((string) env('FOREST_EDGE_SHARED_ORIGIN_FALLBACKS', '{}'), true, 512, JSON_THROW_ON_ERROR),
 
+    // Request header carrying Caddy's immediate connection peer ({http.request.remote.host}) to reverse-proxied app
+    // handlers: a JSON map of exact site id (or "*") to header name. Exactly keyed entries win over "*". Empty by
+    // default.
+    'peer_headers' => json_decode((string) env('FOREST_EDGE_PEER_HEADERS', '{}'), true, 512, JSON_THROW_ON_ERROR),
+
     // Function sites: Caddy proxies them to the server's function gateway (forest-fn-gateway), which routes by the
     // X-Forest-Function header and starts instances on demand.
     'function_gateway' => '127.0.0.1:7070',

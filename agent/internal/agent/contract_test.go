@@ -642,6 +642,35 @@ func TestEdgeOriginPullPayloads(t *testing.T) {
 	}
 }
 
+// edge.caddy.apply request_headers (compiled peer headers and function headers): strict header-name validation.
+func TestEdgeRequestHeadersSchema(t *testing.T) {
+	c := compiler(t)
+	sch, err := c.Compile(idBase + "commands/edge.caddy.apply.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := `{"sites":[{"id":"api","domains":["api.example.com"],"kind":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:3000"}],"request_headers":`
+	valid := base + `{"X-Edge-Peer":"{http.request.remote.host}","X-Forest-Function":"f"}}]}`
+	v, _ := jsonschema.UnmarshalJSON(strings.NewReader(valid))
+	if err := sch.Validate(v); err != nil {
+		t.Errorf("%s: %v", valid, err)
+	}
+	for _, hdr := range []string{
+		`{"1Peer":"x"}`,
+		`{"-Peer":"x"}`,
+		`{"X Peer":"x"}`,
+		`{"X-Peer\n":"x"}`,
+		`{"Bad:Header":"x"}`,
+		`{"` + strings.Repeat("A", 65) + `":"x"}`,
+	} {
+		p := base + hdr + `}]}`
+		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
+		if sch.Validate(v) == nil {
+			t.Errorf("%s: invalid request_headers accepted", p)
+		}
+	}
+}
+
 // edge.caddy.apply rate limits (edge.rate_limit): the schema and the executor's decoding agree.
 func TestEdgeRateLimitPayloads(t *testing.T) {
 	c := compiler(t)

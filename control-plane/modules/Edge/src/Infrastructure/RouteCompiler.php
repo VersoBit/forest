@@ -73,6 +73,9 @@ final class RouteCompiler
     /** @var array<string, array{hosts: ?list<string>, any_host: bool}> canonical host => fallback targets */
     private array $fallbacks = [];
 
+    /** @var array<string, string> exact site id (or "*") => request header name carrying the connection peer */
+    private array $peerHeaders = [];
+
     public function __construct(
         private readonly SiteDirectory $sites,
         private readonly ServerDirectory $servers,
@@ -136,6 +139,7 @@ final class RouteCompiler
             : collect();
         $this->clientCAs = IngressConfig::originPullClientCas();
         $this->fallbacks = IngressConfig::sharedOriginFallbacks();
+        $this->peerHeaders = IngressConfig::peerHeaders();
 
         $preview = PreviewDomain::current();
         $this->wildcard = $preview !== null && $preview->managed() && $preview->server_id === strtolower($serverId) ? $preview : null;
@@ -250,6 +254,7 @@ final class RouteCompiler
     private function siteEntries(SiteData $site, string $serverId, string $role, ?LoadBalancer $balancer): array
     {
         $base = $role === 'lb' ? $this->balancerHandler($site, $balancer) : $this->siteHandler($site, $serverId);
+        $base = $this->withPeerHeader($site->id, $base);
 
         if ($base === null) {
             if ($this->fallbackKeysForSite($site) !== []) {
@@ -303,6 +308,33 @@ final class RouteCompiler
         }
 
         return $entries;
+    }
+
+    /**
+     * Adds the configured connection-peer request header to a reverse_proxy handler, preserving its other headers.
+     * Caddy overwrites any incoming value with {http.request.remote.host}.
+     *
+     * @param  array<string, mixed>|null  $handler
+     * @return array<string, mixed>|null
+     */
+    private function withPeerHeader(string $siteId, ?array $handler): ?array
+    {
+        if ($handler === null || ($handler['kind'] ?? null) !== 'reverse_proxy') {
+            return $handler;
+        }
+
+        $site = strtolower($siteId);
+        $name = $this->peerHeaders[$site] ?? ($this->peerHeaders['*'] ?? null);
+
+        if ($name === null) {
+            return $handler;
+        }
+
+        $headers = is_array($handler['request_headers'] ?? null) ? $handler['request_headers'] : [];
+        $headers[$name] = '{http.request.remote.host}';
+        $handler['request_headers'] = $headers;
+
+        return $handler;
     }
 
     /**
@@ -417,7 +449,7 @@ final class RouteCompiler
             }
 
             $label = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($public->service)), '-') ?: 'svc';
-            $handler = ['kind' => 'reverse_proxy', 'upstreams' => [['dial' => "127.0.0.1:{$public->hostPort}"]]];
+            $handler = $this->withPeerHeader($site->id, ['kind' => 'reverse_proxy', 'upstreams' => [['dial' => "127.0.0.1:{$public->hostPort}"]]]);
             $legacy = $public->domain !== null && ! Domain::query()->where('name', $public->domain)->exists() ? $public->domain : null;
 
             if ($legacy !== null && isset($this->fallbacks[$legacy])) {

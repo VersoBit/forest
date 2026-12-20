@@ -113,6 +113,36 @@ final class IngressConfig
     }
 
     /**
+     * Exact site id (or "*") => request header name set to the edge connection peer.
+     *
+     * @return array<string, string>
+     */
+    public static function peerHeaders(): array
+    {
+        $raw = config('edge.peer_headers', []);
+
+        if (! is_array($raw)) {
+            throw new RuntimeException('edge.peer_headers must be a JSON object mapping site ids to header names.');
+        }
+
+        $out = [];
+
+        foreach ($raw as $site => $header) {
+            if (! is_string($site) || preg_match(self::SITE_KEY, $site) !== 1) {
+                throw new RuntimeException('edge.peer_headers keys must be "*" or a lowercase site id.');
+            }
+
+            if (! is_string($header) || preg_match(self::HEADER_NAME, $header) !== 1) {
+                throw new RuntimeException("edge.peer_headers entry for {$site} must be a valid HTTP header name.");
+            }
+
+            $out[$site] = $header;
+        }
+
+        return $out;
+    }
+
+    /**
      * Whether a hostname is covered by a configured origin-pull client CA (exact or one-label wildcard).
      */
     public static function originPullProtected(string $host): bool
