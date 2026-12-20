@@ -3,6 +3,7 @@
 use Forest\Edge\Contracts\TlsMode;
 use Forest\Edge\Domain\Enums\LbPolicy;
 use Forest\Edge\Domain\Enums\WwwRedirect;
+use Forest\Edge\Domain\Models\Domain;
 use Forest\Edge\Domain\Models\LoadBalancer;
 use Forest\Edge\Infrastructure\RouteCompiler;
 use Forest\Fleet\Application\PayloadCompatibility;
@@ -81,17 +82,17 @@ it('validates canonical route requirements', function () {
 
     // Redirect domains are refused.
     config(['edge.origin_pull_client_cas' => ['origin.example.test' => '/etc/forest/trust/origin-pull.pem']]);
-    \Forest\Edge\Domain\Models\Domain::query()->where('name', 'origin.example.test')->update(['www_redirect' => WwwRedirect::ToApex->value]);
+    Domain::query()->where('name', 'origin.example.test')->update(['www_redirect' => WwwRedirect::ToApex->value]);
     expect(fn () => edge_compile($this->web->id))->toThrow(RuntimeException::class, 'redirect domains');
 
     // TLS off and unavailable custom certificates fail closed.
-    \Forest\Edge\Domain\Models\Domain::query()->where('name', 'origin.example.test')->update(['www_redirect' => WwwRedirect::None->value, 'tls_mode' => TlsMode::Off->value]);
+    Domain::query()->where('name', 'origin.example.test')->update(['www_redirect' => WwwRedirect::None->value, 'tls_mode' => TlsMode::Off->value]);
     expect(fn () => edge_compile($this->web->id))->toThrow(RuntimeException::class, 'TLS off');
 
-    \Forest\Edge\Domain\Models\Domain::query()->where('name', 'origin.example.test')->update(['tls_mode' => TlsMode::Custom->value]);
+    Domain::query()->where('name', 'origin.example.test')->update(['tls_mode' => TlsMode::Custom->value]);
     expect(fn () => edge_compile($this->web->id))->toThrow(RuntimeException::class, 'TLS certificate');
 
-    \Forest\Edge\Domain\Models\Domain::query()->where('name', 'origin.example.test')->update(['tls_mode' => TlsMode::Auto->value]);
+    Domain::query()->where('name', 'origin.example.test')->update(['tls_mode' => TlsMode::Auto->value]);
 });
 
 it('requires a direct canonical route and the shared fallback agent feature', function () {

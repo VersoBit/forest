@@ -324,7 +324,7 @@ it('validates the AOP health path and never exposes credentials in errors', func
     config(['deployments.health_access' => ['host' => 'shop.example.com', 'client_id' => 'access-id-123', 'client_secret' => 'super-secret-token']]);
     $probe = app(SiteHealthProbe::class);
 
-    foreach (['@evil.example/up', '/up#fragment', "/up\\evil", "bad\n"] as $bad) {
+    foreach (['@evil.example/up', '/up#fragment', '/up\\evil', "bad\n"] as $bad) {
         $GLOBALS['deploy_http_requests'] = [];
         [$healthy, $message] = $probe->probe($world->site->id, $world->servers[0]->id, ['path' => $bad]);
 

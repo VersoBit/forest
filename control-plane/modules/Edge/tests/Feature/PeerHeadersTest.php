@@ -7,12 +7,13 @@ use Forest\Sites\Contracts\Data\LaravelSettings;
 use Forest\Sites\Contracts\Data\PublicService;
 use Forest\Sites\Contracts\OctaneServer;
 use Forest\Sites\Contracts\SiteRuntime;
+use Illuminate\Support\Str;
 
 require_once __DIR__.'/../Support/helpers.php';
 
 beforeEach(function () {
     ['sites' => $this->sites, 'servers' => $this->servers, 'agents' => $this->agents] = edge_fakes();
-    $this->org = (string) \Illuminate\Support\Str::ulid();
+    $this->org = (string) Str::ulid();
     $this->web = edge_server($this->servers, $this->org, ['privateIpv4' => '10.0.0.2']);
     config(['edge.peer_headers' => []]);
 });
