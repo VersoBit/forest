@@ -334,30 +334,23 @@ func (h *Helper) entrypointEnv(env []string) []string {
 	return append(env, v+"="+h.Env("FOREST_DB_PASSWORD_FILE"))
 }
 
-// pgMountRoot is the directory a PostgreSQL 18 image mounts its data volume at: PGDATA there is
-// /var/lib/postgresql/<major>/docker, two levels below the mount root. 15–17 keep the volume on PGDATA itself, so they
-// have no such root.
-func pgMountRoot(dir string) string {
-	if filepath.Base(dir) != "docker" {
-		return ""
-	}
-	major := filepath.Dir(dir)
-	if _, err := strconv.Atoi(filepath.Base(major)); err != nil {
-		return ""
-	}
-	return filepath.Dir(major)
-}
+// pg18DataDir and pg18MountRoot are the PostgreSQL 18 image's fixed layout: PGDATA sits two levels below the directory
+// the data volume is mounted at. 15–17 keep the volume on PGDATA itself.
+const (
+	pg18DataDir   = "/var/lib/postgresql/18/docker"
+	pg18MountRoot = "/var/lib/postgresql"
+)
 
 // chownPGMountRoot hands the PostgreSQL 18 volume's mount root to the engine's user without touching what it holds:
 // the official entrypoint prepares PGDATA below it, but a root-owned private root would keep postgres from reaching
-// its data after it drops privileges. The root is looked at as it is (Lstat): a symlink or a non-directory is refused,
-// so nothing outside the volume is changed, and only the root itself is chowned (never the existing PGDATA tree).
+// its data after it drops privileges. Only the known 18 layout changes anything; the root is looked at as it is
+// (Lstat), a symlink or a non-directory is refused, and only the root itself is chowned (never the existing PGDATA
+// tree).
 func (h *Helper) chownPGMountRoot() error {
-	root := pgMountRoot(dataDir(Postgres, h.Env))
-	if root == "" {
+	if h.Engine != Postgres || filepath.Clean(dataDir(Postgres, h.Env)) != pg18DataDir {
 		return nil
 	}
-	p := h.path(root)
+	p := h.path(pg18MountRoot)
 	st, err := os.Lstat(p)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -366,10 +359,10 @@ func (h *Helper) chownPGMountRoot() error {
 		return fmt.Errorf("postgres mount root: %w", err)
 	}
 	if st.Mode()&os.ModeSymlink != 0 {
-		return fmt.Errorf("postgres mount root %s is a symlink", root)
+		return fmt.Errorf("postgres mount root %s is a symlink", pg18MountRoot)
 	}
 	if !st.IsDir() {
-		return fmt.Errorf("postgres mount root %s is not a directory", root)
+		return fmt.Errorf("postgres mount root %s is not a directory", pg18MountRoot)
 	}
 	if err := h.chown(p); err != nil {
 		return fmt.Errorf("postgres mount root: %w", err)

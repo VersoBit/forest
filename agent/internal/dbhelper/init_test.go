@@ -87,7 +87,7 @@ func TestInitPostgres18MountRoot(t *testing.T) {
 	th := newTestHelper(t, Postgres)
 	th.env["FOREST_DB_MEMORY_BYTES"] = "1073741824"
 	th.env["FOREST_DB_SETTINGS"] = `{"tls": false}`
-	th.env["PGDATA"] = "/var/lib/postgresql/18/docker"
+	th.env["PGDATA"] = pg18DataDir
 	th.Exec = func(string, []string, []string) error { return nil }
 	th.LookupUser = func(string) (int, int, error) { return 999, 999, nil }
 	owners := map[string]int{}
@@ -121,7 +121,7 @@ func TestInitPostgres18RefusesMountRootSymlink(t *testing.T) {
 	th := newTestHelper(t, Postgres)
 	th.env["FOREST_DB_MEMORY_BYTES"] = "1073741824"
 	th.env["FOREST_DB_SETTINGS"] = `{"tls": false}`
-	th.env["PGDATA"] = "/var/lib/postgresql/18/docker"
+	th.env["PGDATA"] = pg18DataDir
 	th.Exec = func(string, []string, []string) error { t.Fatal("exec'd"); return nil }
 	th.Chown = func(string, int, int) error { return nil }
 	th.LookupUser = func(string) (int, int, error) { return 999, 999, nil }
@@ -142,7 +142,7 @@ func TestInitPostgres18RefusesMountRootFile(t *testing.T) {
 	th := newTestHelper(t, Postgres)
 	th.env["FOREST_DB_MEMORY_BYTES"] = "1073741824"
 	th.env["FOREST_DB_SETTINGS"] = `{"tls": false}`
-	th.env["PGDATA"] = "/var/lib/postgresql/18/docker"
+	th.env["PGDATA"] = pg18DataDir
 	th.Exec = func(string, []string, []string) error { t.Fatal("exec'd"); return nil }
 	th.Chown = func(string, int, int) error { return nil }
 	th.LookupUser = func(string) (int, int, error) { return 999, 999, nil }
@@ -159,7 +159,15 @@ func TestInitPostgres18RefusesMountRootFile(t *testing.T) {
 }
 
 func TestInitPostgresOtherMajorsLeaveTheMountRootAlone(t *testing.T) {
-	for _, dir := range []string{"/var/lib/postgresql/data", "/var/lib/postgresql/16/data"} {
+	for _, dir := range []string{
+		"/var/lib/postgresql/data", // 15–17
+		"/var/lib/postgresql/15/docker",
+		"/var/lib/postgresql/16/docker",
+		"/var/lib/postgresql/17/docker",
+		"/var/lib/postgresql/18/data",
+		"/srv/18/docker",
+		"/18/docker",
+	} {
 		th := newTestHelper(t, Postgres)
 		th.env["PGDATA"] = dir
 		chowned := false
@@ -171,11 +179,30 @@ func TestInitPostgresOtherMajorsLeaveTheMountRootAlone(t *testing.T) {
 			t.Errorf("%s: nothing to chown", dir)
 		}
 	}
-	if got := pgMountRoot("/var/lib/postgresql/18/docker"); got != "/var/lib/postgresql" {
-		t.Errorf("pgMountRoot(18) = %q", got)
+
+	// Another engine never touches the PostgreSQL mount root, even with a matching PGDATA.
+	th := newTestHelper(t, MySQL)
+	th.env["PGDATA"] = pg18DataDir
+	chowned := false
+	th.Chown = func(string, int, int) error { chowned = true; return nil }
+	if err := th.chownPGMountRoot(); err != nil || chowned {
+		t.Errorf("mysql: %v %v", err, chowned)
 	}
-	if got := pgMountRoot("/var/lib/postgresql/data"); got != "" {
-		t.Errorf("pgMountRoot(17) = %q", got)
+
+	// The exact layout chowns only the exact mount root.
+	th = newTestHelper(t, Postgres)
+	th.env["PGDATA"] = pg18DataDir
+	th.LookupUser = func(string) (int, int, error) { return 999, 999, nil }
+	owners := map[string]int{}
+	th.Chown = func(p string, uid, _ int) error { owners[strings.TrimPrefix(p, th.Root)] = uid; return nil }
+	if err := os.MkdirAll(filepath.Join(th.Root, pg18MountRoot), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := th.chownPGMountRoot(); err != nil {
+		t.Fatal(err)
+	}
+	if uid, ok := owners[pg18MountRoot]; !ok || uid != 999 {
+		t.Errorf("owners %v", owners)
 	}
 }
 
