@@ -135,6 +135,10 @@ final class SiteRules
                 return ['field' => 'php', 'message' => "PHP {$phpVersion} packages are not available on {$server->name}."];
             }
 
+            if ($runtime === SiteRuntime::PhpFpm && $server->phpRuntime === 'frankenphp') {
+                return ['field' => 'runtime', 'message' => "PHP {$phpVersion} FPM is not available on {$server->name}: it uses FrankenPHP and installs opt-in PHP {$phpVersion} without FPM. Use the FrankenPHP runtime or an FPM server."];
+            }
+
             if ($runtime === SiteRuntime::FrankenPhp && ! PhpRuntime::versionedFrankenPhpAvailable($facts, $phpVersion)) {
                 return ['field' => 'php', 'message' => "PHP {$phpVersion} is not available with FrankenPHP on {$server->name}: the versioned FrankenPHP executable is missing."];
             }

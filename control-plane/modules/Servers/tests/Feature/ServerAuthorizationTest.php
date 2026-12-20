@@ -75,7 +75,8 @@ it('renders the create page with provider credentials through the gateway contra
         ->component('Servers/Create', false)
         ->has('types', 7)
         ->where('types.0.value', 'app')
-        ->has('options.php_versions')
+        ->where('options.php_versions', fn ($versions) => collect($versions)->contains('8.6'))
+        ->where('options.php_versions_opt_in', ['8.6'])
         ->has('credentials', 0));
 });
 
