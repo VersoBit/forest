@@ -416,6 +416,51 @@ func TestUpgradeAgentRequiresHandoffBeforeDownload(t *testing.T) {
 	}
 }
 
+func TestUpgradeAgentRejectsNilHandoffRelease(t *testing.T) {
+	newBin := []byte("#!new-binary")
+	srv, sum, hits := upgradeServerCounting(t, newBin)
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "forest-agent")
+	os.WriteFile(bin, []byte("old"), 0o755)
+	var restarted atomic.Bool
+	st := commands.NewTestStream("c", &commands.Collector{})
+	s := New(Deps{Runner: &runnertest.Fake{}, HTTP: srv.Client(), BinaryPath: bin, AgentVersion: "v1.0.0",
+		RestartDelay:   time.Millisecond,
+		Restart:        func() error { restarted.Store(true); return nil },
+		AcquireHandoff: func() (func(), error) { return nil, nil }})
+	if _, err := s.UpgradeAgent(context.Background(), UpgradePayload{Version: "v1.1.0", URL: srv.URL, SHA256: sum}, st); err == nil || !strings.Contains(err.Error(), "handoff reservation") {
+		t.Fatalf("nil release: %v", err)
+	}
+	if hits.Load() != 0 {
+		t.Fatalf("downloaded %d times despite nil handoff release", hits.Load())
+	}
+	if b, _ := os.ReadFile(bin); string(b) != "old" {
+		t.Fatal("binary replaced despite nil handoff release")
+	}
+	if _, err := os.Stat(bin + ".new"); !os.IsNotExist(err) {
+		t.Fatal("download left behind despite nil handoff release")
+	}
+	if _, err := os.Stat(bin + ".prev"); !os.IsNotExist(err) {
+		t.Fatal("previous binary written despite nil handoff release")
+	}
+
+	// A staged binary restart also refuses to schedule anything without a release.
+	os.WriteFile(bin, newBin, 0o755)
+	running := "old-running-sum"
+	staged := New(Deps{Runner: &runnertest.Fake{}, HTTP: srv.Client(), BinaryPath: bin, AgentVersion: "v1.0.0",
+		RunningSHA256:  func() string { return running },
+		RestartDelay:   time.Millisecond,
+		Restart:        func() error { restarted.Store(true); return nil },
+		AcquireHandoff: func() (func(), error) { return nil, nil }})
+	if _, err := staged.UpgradeAgent(context.Background(), UpgradePayload{Version: "v1.1.0", URL: srv.URL, SHA256: sum}, st); err == nil || !strings.Contains(err.Error(), "handoff reservation") {
+		t.Fatalf("staged nil release: %v", err)
+	}
+	time.Sleep(10 * time.Millisecond)
+	if restarted.Load() {
+		t.Fatal("restart scheduled despite nil handoff release")
+	}
+}
+
 func TestUpgradeAgentStagedRestartAndNoOpSelfChecks(t *testing.T) {
 	newBin := []byte("#!new-binary")
 	srv, sum := upgradeServer(t, newBin)

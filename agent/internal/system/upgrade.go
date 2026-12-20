@@ -120,6 +120,9 @@ func (s *System) withHandoff(restart bool, fn func(release func()) error) error 
 	if err != nil {
 		return err
 	}
+	if release == nil {
+		return errors.New("agent handoff reservation was not granted: refusing to replace the binary")
+	}
 	keep := false
 	defer func() {
 		if !keep {
