@@ -438,22 +438,23 @@ func (m *Manager) SetUpstreams(ctx context.Context, routeID string, dials []stri
 	if err != nil {
 		return fmt.Errorf("decode running caddy config: %w", err)
 	}
-	primary := findConfigObject(cfg, UpstreamsID(routeID))
-	if primary == nil {
-		return fmt.Errorf("unknown edge route %q", routeID)
+	covered, err := coveredSiteRoutes(cfg, routeID)
+	if err != nil {
+		return err
 	}
-	fallbackRoute := findConfigObject(cfg, FallbackRouteID(routeID))
-	fallback := findConfigObject(cfg, FallbackUpstreamsID(routeID))
-	if fallbackRoute != nil && fallback == nil {
-		return fmt.Errorf("edge route %q has a fallback route without an upstream swap marker", routeID)
+	fallbacks, err := markedFallbackHandlers(cfg, covered)
+	if err != nil {
+		return err
 	}
 
 	ups := make([]any, 0, len(dials))
 	for _, d := range dials {
 		ups = append(ups, obj{"dial": d})
 	}
-	primary["upstreams"] = ups
-	if fallback != nil {
+	for _, group := range covered {
+		group.handler["upstreams"] = ups
+	}
+	for _, fallback := range fallbacks {
 		fallback["upstreams"] = ups
 	}
 	want, err := canonical(cfg)
