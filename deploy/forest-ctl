@@ -114,7 +114,7 @@ running_services() { compose ps --services --status running 2>/dev/null || true;
 is_running() { running_services | grep -qx "$1"; }
 
 # Utility container for volume access: the postgres image is always present locally.
-util_image() { echo "postgres:17.11"; }
+util_image() { echo "postgres:17.12"; }
 volume() { echo "${FOREST_PROJECT}_$1"; }
 
 https_port() { env_get FOREST_HTTPS_PORT 443; }
