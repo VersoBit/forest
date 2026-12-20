@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\Cookie;
  * The prefix needs Secure, so it applies when APP_URL is https (every install); a plain-HTTP dev install keeps the
  * unprefixed names and `forest-ctl doctor` warns about it.
  *
- * The CSRF cookie keeps Laravel's semantics (encrypted token, echoed in X-XSRF-TOKEN by axios / fetch) under the
+ * The CSRF cookie keeps Laravel's semantics (encrypted token, echoed in X-XSRF-TOKEN by Inertia / fetch) under the
  * prefixed name; config/session.php names the session cookie and HostSessionGuard the remember-me cookie.
  */
 class HostCookies extends PreventRequestForgery

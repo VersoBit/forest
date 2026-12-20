@@ -32,17 +32,30 @@ function certificate_dn_props(X509 $cert, string $prop): array
     return array_map('strval', $cert->getSubjectDNProps($prop));
 }
 
-function opensslVerify(string $caPem, string $certPem, string $purpose): string
+function opensslVerify(string $caPem, string $certPem, string $purpose, array $options = []): string
 {
     $dir = sys_get_temp_dir().'/forest-verify-'.bin2hex(random_bytes(4));
     mkdir($dir);
     file_put_contents("{$dir}/ca.pem", $caPem);
     file_put_contents("{$dir}/cert.pem", $certPem);
-    $output = (string) shell_exec(sprintf('openssl verify -CAfile %s -purpose %s %s 2>&1', escapeshellarg("{$dir}/ca.pem"), $purpose, escapeshellarg("{$dir}/cert.pem")));
+    $extra = implode(' ', array_map('escapeshellarg', $options));
+    $output = (string) shell_exec(sprintf('openssl verify -CAfile %s -purpose %s %s %s 2>&1', escapeshellarg("{$dir}/ca.pem"), $purpose, $extra, escapeshellarg("{$dir}/cert.pem")));
     array_map('unlink', glob("{$dir}/*") ?: []);
     rmdir($dir);
 
     return trim($output);
+}
+
+function legacyCaPem(): string
+{
+    return CertificateAuthorityService::normalizePem((string) file_get_contents(__DIR__.'/../Fixtures/legacy-ca.pem'));
+}
+
+function legacyCaKey(): string
+{
+    $body = (string) preg_replace('/\s+/', '', (string) file_get_contents(__DIR__.'/../Fixtures/legacy-ca.key.b64'));
+
+    return "-----BEGIN PRIVATE KEY-----\n".chunk_split($body, 64, "\n").'-----END PRIVATE KEY-----'."\n";
 }
 
 it('creates a self-signed ECDSA P-256 CA once, encrypted at rest, and writes ca.pem', function () {
@@ -136,16 +149,46 @@ it('accepts CSRs produced by OpenSSL (same format as Go crypto/x509)', function 
     expect(opensslVerify($this->ca->caPem(), $issued->pem, 'sslclient'))->toEndWith('OK');
 });
 
+it('loads a CA persisted by phpseclib 3 and keeps issuing certificates from it', function () {
+    $pem = legacyCaPem();
+    $authority = CertificateAuthority::query()->create([
+        'name' => 'Forest Agent CA',
+        'certificate_pem' => $pem,
+        'private_key' => legacyCaKey(),
+        'fingerprint' => CertificateAuthorityService::fingerprint($pem),
+        'not_before' => now()->subDay(),
+        'not_after' => now()->addYears(10),
+        'active' => true,
+    ]);
+
+    app()->forgetInstance(CertificateAuthorityService::class);
+    $ca = app(CertificateAuthorityService::class);
+
+    expect($ca->current()->id)->toBe($authority->id)
+        ->and($ca->caPem())->toBe($pem);
+
+    [$csr] = fleet_csr();
+    $issued = $ca->signAgentCsr($csr, '01JAGENT0000000000000000AA', '01JORG00000000000000000000');
+
+    expect(opensslVerify($pem, $issued->pem, 'sslclient'))->toEndWith('OK');
+});
+
 it('issues serverAuth certificates with SANs for the agent-facing edge', function () {
-    ['certificate' => $issued, 'private_key_pem' => $key] = $this->ca->issueServerCertificate(['agents.forest.test', '203.0.113.5']);
+    ['certificate' => $issued, 'private_key_pem' => $key] = $this->ca->issueServerCertificate(['agents.forest.test', '203.0.113.5', '2001:db8::5']);
 
     $x509 = X509::load($issued->pem);
 
     expect($x509->getExtension('id-ce-extKeyUsage')['extnValue']->toArray(true))->toBe(['id-kp-serverAuth'])
-        ->and($x509->getExtension('id-ce-subjectAltName')['extnValue']->toArray(true))->toBe([['dNSName' => 'agents.forest.test'], ['iPAddress' => '203.0.113.5']])
+        ->and($x509->getExtension('id-ce-subjectAltName')['extnValue']->toArray(true))->toBe([
+            ['dNSName' => 'agents.forest.test'],
+            ['iPAddress' => '203.0.113.5'],
+            ['iPAddress' => '2001:db8::5'],
+        ])
         ->and($key)->toContain('PRIVATE KEY');
 
-    expect(opensslVerify($this->ca->caPem(), $issued->pem, 'sslserver'))->toEndWith('OK');
+    expect(opensslVerify($this->ca->caPem(), $issued->pem, 'sslserver', ['-verify_hostname', 'agents.forest.test']))->toEndWith('OK')
+        ->and(opensslVerify($this->ca->caPem(), $issued->pem, 'sslserver', ['-verify_ip', '203.0.113.5']))->toEndWith('OK')
+        ->and(opensslVerify($this->ca->caPem(), $issued->pem, 'sslserver', ['-verify_ip', '2001:db8::5']))->toEndWith('OK');
 });
 
 it('uses unique random serials', function () {

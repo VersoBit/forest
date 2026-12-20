@@ -25,6 +25,10 @@ export function xsrfCookieName(): string {
         : '__Host-XSRF-TOKEN';
 }
 
+export function inertiaHttpOptions(): { xsrfCookieName: string; xsrfHeaderName: string } {
+    return { xsrfCookieName: xsrfCookieName(), xsrfHeaderName: 'X-XSRF-TOKEN' };
+}
+
 function xsrfToken(): string {
     const name = xsrfCookieName();
 

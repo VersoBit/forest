@@ -21,7 +21,7 @@ afterEach(function () {
 });
 
 it('issues server certificates from the Forest CA for names and addresses', function () {
-    $issued = app(ServerCertificates::class)->issue(['forest-db-01abc', '127.0.0.1', '10.0.0.5'], 30);
+    $issued = app(ServerCertificates::class)->issue(['forest-db-01abc', '127.0.0.1', '10.0.0.5', '2001:db8::5'], 30);
 
     $x509 = X509::load($issued->certificatePem);
     $names = collect($x509->getExtension('id-ce-subjectAltName')['extnValue']->toArray(true))
@@ -29,7 +29,7 @@ it('issues server certificates from the Forest CA for names and addresses', func
 
     X509::addCA($issued->caPem);
 
-    expect($names)->toBe(['forest-db-01abc', '127.0.0.1', '10.0.0.5'])
+    expect($names)->toBe(['forest-db-01abc', '127.0.0.1', '10.0.0.5', '2001:db8::5'])
         ->and($x509->validateSignature())->toBeTrue()
         ->and($issued->caPem)->toBe(app(CertificateAuthorityService::class)->caPem())
         ->and($issued->privateKeyPem)->toStartWith('-----BEGIN PRIVATE KEY-----')
