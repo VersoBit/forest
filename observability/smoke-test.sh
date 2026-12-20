@@ -16,7 +16,8 @@
 # --stack validates the profile first, ignores inherited endpoints/tokens/passwords/Compose
 # overrides and the operator's .env, generates a unique project and network that do not
 # collide with existing Docker resources, binds every published port to 127.0.0.1, uses
-# fresh tokens/passwords, and tears down only the fixture it started. It waits
+# fresh tokens/passwords, and tears down only the fixture it started. Its curl calls start
+# with -q (ignoring ambient ~/.curlrc) and use --noproxy '*'. It waits
 # SMOKE_ALERT_EVAL_WAIT seconds (default 65; 0 skips) after provisioning before checking
 # Grafana alerting logs for template errors. For an already-running stack, set
 # FOREST_OTLP_TOKEN and export GRAFANA_ADMIN_PASSWORD to include the Grafana checks
@@ -121,6 +122,12 @@ for s in socks:
 PY
 )"
 
+  # Arm cleanup as soon as the temporary fixture directory exists, before writing credentials.
+  fixture_dir="$(mktemp -d "${TMPDIR:-/tmp}/forest-smoke-stack.XXXXXX")"
+  trap cleanup_fixture EXIT
+  chmod 700 "$fixture_dir"
+  fixture_env="$fixture_dir/compose.env"
+
   export FOREST_OBSERVABILITY_NETWORK
   export FOREST_OTLP_BIND=127.0.0.1
   export FOREST_GRAFANA_BIND=127.0.0.1
@@ -142,11 +149,8 @@ PY
   TEMPO_URL="http://127.0.0.1:${FOREST_TEMPO_PORT}"
   METRICS_URL="http://127.0.0.1:${FOREST_METRICS_QUERY_PORT}/prometheus"
   GRAFANA_URL="http://127.0.0.1:${FOREST_GRAFANA_PORT}"
-  curl_extra=(--noproxy '*')
+  curl_extra=(-q --noproxy '*')
 
-  fixture_dir="$(mktemp -d "${TMPDIR:-/tmp}/forest-smoke-stack.XXXXXX")"
-  chmod 700 "$fixture_dir"
-  fixture_env="$fixture_dir/compose.env"
   (
     umask 077
     cat > "$fixture_env" <<ENV
@@ -170,7 +174,6 @@ FOREST_GRAFANA_PREINSTALL_AUTO_UPDATE=false
 FOREST_GRAFANA_PLUGIN_UPDATE_CHECK=false
 ENV
   )
-  trap cleanup_fixture EXIT
 else
   OTLP_URL="${OTLP_URL:-http://127.0.0.1:${FOREST_OTLP_PORT:-4318}}"
   LOKI_URL="${LOKI_URL:-http://127.0.0.1:${FOREST_LOKI_PORT:-3100}}"
@@ -215,9 +218,9 @@ PY
 
 auth=()
 if [[ -n "${FOREST_OTLP_TOKEN:-}" ]]; then auth=(-H "Authorization: Bearer ${FOREST_OTLP_TOKEN}"); fi
-fcurl() { # fcurl ARGS...: curl with deadlines, and no proxy in --stack mode
-  curl --connect-timeout "$CURL_CONNECT_TIMEOUT" --max-time "$CURL_MAX_TIME" \
-    ${curl_extra[@]+"${curl_extra[@]}"} "$@"
+fcurl() { # fcurl ARGS...: curl with deadlines; -q/--noproxy first only in --stack mode
+  curl ${curl_extra[@]+"${curl_extra[@]}"} \
+    --connect-timeout "$CURL_CONNECT_TIMEOUT" --max-time "$CURL_MAX_TIME" "$@"
 }
 gcurl() { # Grafana admin API request
   fcurl -fsS -u "${GRAFANA_ADMIN_USER}:${GRAFANA_ADMIN_PASSWORD}" "$@"
@@ -532,7 +535,9 @@ stack_cycle() {
   info "tearing down ${profile} (project ${project})"
   if ! compose_stack --profile victoriametrics --profile mimir down -v --remove-orphans >/dev/null 2>&1; then
     bad "could not tear down disposable project ${project}"
+    return 1
   fi
+  fixture_started=0
 }
 
 if [[ -n "$stack_profile" ]]; then

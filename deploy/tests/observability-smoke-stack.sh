@@ -4,8 +4,13 @@
 #   - with a polluted environment, --stack uses a generated unique project/network, a separate
 #     fixture env file instead of an operator .env, loopback-only ports/bind addresses and fresh
 #     token/password, ignores inherited URLs/Compose overrides/proxies, and tears down only the
-#     fixture project it tried to start.
-# Uses a stub `docker` on PATH; never contacts a real Docker daemon or pre-existing project.
+#     fixture project it tried to start;
+#   - successful teardown clears fixture state without a redundant EXIT trap down;
+#   - a failed teardown aborts `all` before the second backend and leaves the EXIT trap one retry;
+#   - cleanup is armed immediately after mktemp (before credential generation);
+#   - stack-mode curl calls begin with -q --noproxy before deadlines.
+# Uses stub `docker`, `curl`, `od` and `mktemp` commands on PATH; never contacts a real Docker
+# daemon, real endpoint or pre-existing project.
 #   deploy/tests/observability-smoke-stack.sh
 set -euo pipefail
 
@@ -13,11 +18,13 @@ here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
 work="$(mktemp -d "${TMPDIR:-/tmp}/smoke-stack-test.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
+REAL_OD="$(command -v od)"
+REAL_MKTEMP="$(command -v mktemp)"
 
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 pass() { printf 'ok - %s\n' "$*"; }
 
-mkdir -p "$work/bin"
+mkdir -p "$work/bin" "$work/tmp"
 cat > "$work/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -38,23 +45,60 @@ case "${1:-}" in
         if [ "$prev" = "--env-file" ]; then cp "$arg" "$STUB_FIXTURE"; fi
         prev="$arg"
       done
-      exit 1
+      exit "${STUB_UP_RC:-1}"
+    fi
+    if [[ " $* " == *" down "* ]]; then
+      if [ -n "${STUB_DOWN_FAIL_ONCE:-}" ] && [ ! -f "$STUB_DOWN_FAIL_ONCE" ]; then
+        : > "$STUB_DOWN_FAIL_ONCE"
+        exit 1
+      fi
+      exit "${STUB_DOWN_RC:-0}"
     fi
     exit 0 ;;
 esac
 exit 0
 STUB
-chmod 755 "$work/bin/docker"
+cat > "$work/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >> "$STUB_CURL_CALLS"
+exit 22
+STUB
+cat > "$work/bin/mktemp" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+out="$("$REAL_MKTEMP" "$@")"
+if [ -n "${STUB_MKTEMP_LOG:-}" ]; then printf '%s\n' "$out" >> "$STUB_MKTEMP_LOG"; fi
+printf '%s\n' "$out"
+STUB
+cat > "$work/bin/od" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+if [ -n "${STUB_OD_COUNTER:-}" ]; then
+  n=0
+  if [ -f "$STUB_OD_COUNTER" ]; then n="$(cat "$STUB_OD_COUNTER")"; fi
+  n=$((n + 1))
+  printf '%s\n' "$n" > "$STUB_OD_COUNTER"
+  if [ "$n" -ge "${STUB_OD_FAIL_AT:-2}" ]; then exit 1; fi
+  printf '%s\n' 0102030405060708
+  exit 0
+fi
+exec "$REAL_OD" "$@"
+STUB
+chmod 755 "$work/bin/docker" "$work/bin/curl" "$work/bin/mktemp" "$work/bin/od"
 
-export STUB_CALLS="$work/calls" STUB_ENV="$work/up.env" STUB_FIXTURE="$work/up.fixture.env"
+export STUB_CALLS="$work/calls" STUB_ENV="$work/up.env" STUB_FIXTURE="$work/up.fixture.env" \
+  STUB_CURL_CALLS="$work/curl.calls"
 : > "$STUB_CALLS"
+: > "$STUB_CURL_CALLS"
 
 run_smoke() { # run_smoke ENV_ASSIGNMENTS... -- ARGS...
   local envs=()
   while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do envs+=("$1"); shift; done
   shift
-  env -i PATH="$work/bin:$PATH" HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" \
+  env -i PATH="$work/bin:$PATH" HOME="$HOME" TMPDIR="$work/tmp" \
     STUB_CALLS="$STUB_CALLS" STUB_ENV="$STUB_ENV" STUB_FIXTURE="$STUB_FIXTURE" \
+    STUB_CURL_CALLS="$STUB_CURL_CALLS" REAL_OD="$REAL_OD" REAL_MKTEMP="$REAL_MKTEMP" \
     "${envs[@]}" bash "$repo/observability/smoke-test.sh" "$@"
 }
 
@@ -157,3 +201,96 @@ if grep -Fq -- "forest-existing" <<<"$down_args" || grep -Fq -- "forest-observab
 fi
 if grep -Fq -- "$repo/observability/.env" <<<"$down_args"; then fail "teardown passed operator .env: $down_args"; fi
 pass "--stack ignores polluted env, uses loopback-only generated fixture, and tears down only its own project"
+
+# --- successful teardown resets fixture_started: one down, stack curl starts with -q ----------
+: > "$STUB_CALLS"
+: > "$STUB_CURL_CALLS"
+rm -f "$STUB_ENV" "$STUB_FIXTURE"
+rm -rf "$work/tmp"
+mkdir -p "$work/tmp"
+set +e
+run_smoke "SMOKE_TIMEOUT=0" "SMOKE_ALERT_EVAL_WAIT=0" "STUB_UP_RC=0" \
+  -- --stack victoriametrics >"$work/success-teardown.out" 2>&1
+rc=$?
+set -e
+[ "$rc" != 0 ] || fail "wait_ready failure should make the smoke test exit non-zero"
+ups="$(grep -c ' up -d --quiet-pull' "$STUB_CALLS" || true)"
+downs="$(grep -c ' down -v --remove-orphans' "$STUB_CALLS" || true)"
+[ "$ups" = 1 ] || fail "expected 1 compose up, got $ups: $(cat "$STUB_CALLS")"
+[ "$downs" = 1 ] || fail "expected exactly 1 teardown (no redundant EXIT down), got $downs: $(cat "$STUB_CALLS")"
+[ -s "$STUB_CURL_CALLS" ] || fail "curl was not invoked in stack mode: $(cat "$work/success-teardown.out")"
+first_curl="$(sed -n '1p' "$STUB_CURL_CALLS")"
+[[ "$first_curl" == -q\ * ]] || fail "stack curl lacks leading -q: $first_curl"
+grep -Fq -- " --noproxy * " <<<"$first_curl" || fail "stack curl lacks --noproxy: $first_curl"
+if [ -n "$(find "$work/tmp" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+  fail "fixture temp dir left behind: $(find "$work/tmp" -mindepth 1 -maxdepth 1)"
+fi
+pass "successful teardown resets fixture state; stack curl starts with -q --noproxy"
+
+# --- failed teardown aborts all before second backend with a single EXIT-trap retry ------------
+: > "$STUB_CALLS"
+: > "$STUB_CURL_CALLS"
+rm -f "$STUB_ENV" "$STUB_FIXTURE" "$work/down-fail-once"
+rm -rf "$work/tmp"
+mkdir -p "$work/tmp"
+set +e
+run_smoke "SMOKE_TIMEOUT=0" "SMOKE_ALERT_EVAL_WAIT=0" "STUB_UP_RC=0" \
+  "STUB_DOWN_FAIL_ONCE=$work/down-fail-once" -- --stack all >"$work/down-fail.out" 2>&1
+rc=$?
+set -e
+[ "$rc" != 0 ] || fail "failed teardown should make the smoke test exit non-zero"
+[ -f "$work/down-fail-once" ] || fail "stub down fail-once was not triggered"
+if grep -q ' --profile mimir up ' "$STUB_CALLS"; then
+  fail "second backend ran after failed teardown: $(cat "$STUB_CALLS")"
+fi
+ups="$(grep -c ' --profile victoriametrics up ' "$STUB_CALLS" || true)"
+[ "$ups" = 1 ] || fail "expected only the first backend up, got $ups: $(cat "$STUB_CALLS")"
+downs="$(grep -c ' down -v --remove-orphans' "$STUB_CALLS" || true)"
+[ "$downs" = 2 ] || fail "expected explicit down + one EXIT retry (2), got $downs: $(cat "$STUB_CALLS")"
+grep -q 'could not tear down disposable project' "$work/down-fail.out" \
+  || fail "teardown error was not visible: $(cat "$work/down-fail.out")"
+pass "failed teardown aborts before second backend and EXIT trap retries once"
+
+# --- cleanup armed immediately after mktemp (before credential generation) ---------------------
+: > "$STUB_CALLS"
+: > "$STUB_CURL_CALLS"
+rm -f "$STUB_ENV" "$STUB_FIXTURE" "$work/mktemp.log" "$work/od.count" "$work/credential-fail.out"
+rm -rf "$work/tmp"
+mkdir -p "$work/tmp"
+set +e
+run_smoke "SMOKE_TIMEOUT=0" "STUB_OD_COUNTER=$work/od.count" "STUB_OD_FAIL_AT=2" \
+  "STUB_MKTEMP_LOG=$work/mktemp.log" -- --stack victoriametrics >"$work/credential-fail.out" 2>&1
+rc=$?
+set -e
+[ "$rc" != 0 ] || fail "stubbed credential failure should exit non-zero"
+[ -s "$work/mktemp.log" ] || fail "fixture mktemp was not reached before credential generation"
+while IFS= read -r fixture_path; do
+  [ -n "$fixture_path" ] || continue
+  if [ -e "$fixture_path" ]; then
+    fail "fixture dir left behind after credential failure: $fixture_path"
+  fi
+done < "$work/mktemp.log"
+if [ -n "$(find "$work/tmp" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+  fail "temp fixture remains after credential failure: $(find "$work/tmp" -mindepth 1 -maxdepth 1)"
+fi
+if grep -q ' up -d ' "$STUB_CALLS"; then
+  fail "compose up ran after credential failure: $(cat "$STUB_CALLS")"
+fi
+pass "cleanup trap is armed immediately after mktemp and removes fixture on credential failure"
+
+# --- ordinary non-stack mode keeps curl behavior (no -q / --noproxy) --------------------------
+: > "$STUB_CALLS"
+: > "$STUB_CURL_CALLS"
+set +e
+run_smoke "SMOKE_TIMEOUT=0" -- >"$work/non-stack.out" 2>&1
+rc=$?
+set -e
+[ "$rc" != 0 ] || fail "non-stack wait failure should exit non-zero"
+[ -s "$STUB_CURL_CALLS" ] || fail "non-stack curl was not invoked: $(cat "$work/non-stack.out")"
+non_stack_curl="$(sed -n '1p' "$STUB_CURL_CALLS")"
+[[ "$non_stack_curl" == --connect-timeout\ * ]] || fail "non-stack curl should keep deadlines first: $non_stack_curl"
+if [[ "$non_stack_curl" == -q\ * ]] || grep -Fq -- "--noproxy" <<<"$non_stack_curl"; then
+  fail "non-stack curl unexpectedly got stack-only -q/--noproxy: $non_stack_curl"
+fi
+if [ -s "$STUB_CALLS" ]; then fail "non-stack smoke test invoked docker: $(cat "$STUB_CALLS")"; fi
+pass "non-stack mode preserves ordinary curl behavior (no -q/--noproxy)"
