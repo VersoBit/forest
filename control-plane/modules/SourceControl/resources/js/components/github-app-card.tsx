@@ -44,7 +44,7 @@ function Permissions({ state }: { state: GitHubAppState }) {
                     <Tag>{level === 'read' ? 'Read-only' : level}</Tag>
                 </li>
             ))}
-            <li className="flex items-center gap-2">
+            <li className="flex flex-wrap items-center gap-2">
                 <ShieldCheck className="text-success size-3.5 shrink-0" aria-hidden />
                 <span className="text-fg">Events</span>
                 {state.events.map((event) => (

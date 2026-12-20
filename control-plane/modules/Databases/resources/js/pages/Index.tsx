@@ -31,7 +31,7 @@ export default function Index({ instances, recentBackups, storageProviders, opti
             <div className="space-y-6 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <Heading title="Databases" description="Database containers on your servers, their databases, users and backups" />
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <Button variant="outline" asChild>
                             <Link href="/databases/backups">
                                 <Archive /> Backups
