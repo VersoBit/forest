@@ -2,9 +2,11 @@
 
 namespace Forest\Servers\Http\Controllers;
 
+use Forest\Fleet\Contracts\AgentDirectory;
 use Forest\Identity\Contracts\OrganizationAccess;
 use Forest\Kernel\Http\Controller;
 use Forest\Servers\Application\Queries\ServerServices;
+use Forest\Servers\Contracts\PhpRuntime;
 use Forest\Servers\Contracts\ServerHeaders;
 use Forest\Servers\Domain\Models\PhpVersion;
 use Forest\Servers\Domain\Models\Server;
@@ -25,6 +27,7 @@ final class ServerTabController extends Controller
     public function __construct(
         private readonly ServerHeaders $headers,
         private readonly OrganizationAccess $access,
+        private readonly AgentDirectory $agents,
     ) {}
 
     public function overview(Server $server): RedirectResponse
@@ -91,11 +94,13 @@ final class ServerTabController extends Controller
         $this->authorize('view', $server);
         $server->load('phpVersions');
 
+        $installable = PhpRuntime::installable($server->installablePhpVersions(), (string) $server->os, $server->arch, $this->agents->forServer($server->id));
+
         return Inertia::render('Servers/Tabs/Php', [
             'server' => $this->headers->for($server->id),
             'runtime' => $server->stack->phpRuntime,
             'php' => $server->phpVersions->map(fn (PhpVersion $php) => $this->phpVersion($php))->values(),
-            'phpOptions' => array_values(array_diff($server->installablePhpVersions(), $server->phpVersions->pluck('version')->all())),
+            'phpOptions' => array_values(array_diff($installable, $server->phpVersions->pluck('version')->all())),
             'can' => ['update' => $request->user()?->can('update', $server) ?? false],
         ]);
     }

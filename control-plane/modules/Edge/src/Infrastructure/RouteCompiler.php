@@ -412,7 +412,13 @@ final class RouteCompiler
         }
 
         return match ($site->runtime) {
-            SiteRuntime::FrankenPhp => ['kind' => 'frankenphp', 'root' => $site->documentRoot()],
+            // Opt-in PHP (8.6) FrankenPHP sites are served by a dedicated versioned process, never by the shared
+            // PHP 8.5 edge interpreter; without its loopback port the route fails closed (no route).
+            SiteRuntime::FrankenPhp => $site->usesDedicatedFrankenPhp()
+                ? ($site->dedicatedFrankenPhpDial() !== null
+                    ? ['kind' => 'reverse_proxy', 'root' => $site->documentRoot(), 'upstreams' => [['dial' => $site->dedicatedFrankenPhpDial()]]]
+                    : null)
+                : ['kind' => 'frankenphp', 'root' => $site->documentRoot()],
             SiteRuntime::PhpFpm => $site->fpmSocket() ? ['kind' => 'php_fpm', 'root' => $site->documentRoot(), 'php_fpm_socket' => $site->fpmSocket()] : null,
             SiteRuntime::Static => ['kind' => 'static', 'root' => $site->documentRoot()],
             SiteRuntime::Node, SiteRuntime::Bun, SiteRuntime::Deno => $proxy($local),

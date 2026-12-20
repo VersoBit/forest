@@ -16,6 +16,36 @@
     "private_ipv4": { "type": ["string", "null"] },
     "docker": { "type": ["string", "null"], "description": "Docker engine version if present" },
     "runtimes": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } }, "examples": [{ "php": ["8.4"], "node": ["22"] }] },
+    "frankenphp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["binary", "version", "php_version", "versioned"],
+      "description": "The shared edge FrankenPHP binary Forest installed, its release version and the PHP version embedded in it (separate from the host CLI PHP versions in runtimes.php), plus versioned FrankenPHP executables installed for opt-in PHP releases (e.g. PHP 8.6 -> FrankenPHP 1.14.2)",
+      "properties": {
+        "binary": { "type": "string", "pattern": "^/" },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "php_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "versioned": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["binary", "version", "php_version"],
+            "properties": {
+              "binary": { "type": "string", "pattern": "^/" },
+              "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+              "php_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" }
+            }
+          }
+        }
+      }
+    },
+    "php_available": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+      "uniqueItems": true,
+      "description": "PHP CLI minor versions apt can install from the host's configured sources (php<v>-cli candidates); omitted or empty until apt-cache reports packages"
+    },
     "agent_version": { "type": "string" },
     "agent_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$", "description": "SHA-256 of the running agent binary (compared with the build the control plane ships)" },
     "reboot_required": { "type": "boolean", "description": "The distribution asked for a reboot (/var/run/reboot-required: kernel or libc updates)" },

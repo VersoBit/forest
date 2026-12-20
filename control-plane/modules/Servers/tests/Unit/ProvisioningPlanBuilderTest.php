@@ -161,6 +161,34 @@ it('selects the verified managed FrankenPHP checksum for the server architecture
     'unrecognized arch' => ['mips', null],
 ]);
 
+it('plans opt-in PHP 8.6 with versioned isolated FrankenPHP while keeping the PHP 8.5 edge binary', function (?string $arch, ?string $edgeSum, ?string $sum) {
+    $plan = planFor(ServerType::App, new Stack('frankenphp', ['8.5', '8.6'], '8.5', null), ['arch' => $arch]);
+
+    expect($plan['runtimes']['php'])->toMatchArray(['versions' => ['8.5', '8.6'], 'default' => '8.5', 'fpm' => false])
+        ->and($plan['runtimes']['frankenphp']['version'])->toBe('1.13.6')
+        ->and($plan['runtimes']['frankenphp']['sha256'] ?? null)->toBe($edgeSum)
+        ->and($plan['runtimes']['frankenphp']['versioned'])->toHaveCount(1)
+        ->and($plan['runtimes']['frankenphp']['versioned'][0])->toMatchArray([
+            'php_version' => '8.6', 'version' => '1.14.2',
+            'ini' => PhpVersion::DEFAULT_INI,
+        ])
+        ->and($plan['runtimes']['frankenphp']['versioned'][0]['sha256'] ?? null)->toBe($sum)
+        ->and(provisionSchemaErrors($plan))->toBe([]);
+})->with([
+    'amd64' => ['amd64', '6fab090e78c2b2da0ba80877113f24d31b831a5ecbeb72ea069dd49f5e5c3174', '24a55149b01b14d6f08d547e765696d5db0cd0091a3db5acfd6c334b31dad540'],
+    'arm64' => ['arm64', 'b5e7ac2b78cf7ce806051c5c9d85fd757c126cd36e9a17767fcbd4b1c6119803', '424b9e13461be6e71a6d13851d3859e346c96c0d79d75e4509049ef164c3dd0d'],
+    'unknown arch' => [null, null, null],
+]);
+
+it('does not add versioned FrankenPHP for FPM servers and keeps 8.6 opt-in', function () {
+    $plan = planFor(ServerType::Web, new Stack('fpm', ['8.5', '8.6'], '8.5', null), ['arch' => 'amd64']);
+
+    expect($plan['runtimes']['php'])->toMatchArray(['versions' => ['8.5', '8.6'], 'default' => '8.5', 'fpm' => true])
+        ->and($plan['runtimes'])->not->toHaveKey('frankenphp')
+        ->and($plan['runtimes']['caddy'])->toBe(['enabled' => true])
+        ->and(provisionSchemaErrors($plan))->toBe([]);
+});
+
 it('respects explicit FrankenPHP version and checksum overrides', function () {
     config(['servers.frankenphp.sha256' => null, 'servers.frankenphp.version' => '1.13.5']);
     $plan = planFor(ServerType::App, attributes: ['arch' => 'arm64']);

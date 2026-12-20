@@ -32,8 +32,9 @@ your selected repository. A fork can install its own releases with `--repo OWNER
 
 The servers Forest manages are usually separate machines; the control-plane machine can host sites too, with a reserved
 share for the panel (see [Sites on the control-plane machine](#sites-on-the-control-plane-machine)). Servers: Ubuntu 22.04, 24.04 or 26.04 (the agent
-installer warns on other apt-based systems). On 26.04 PHP comes from Ubuntu's archive (PHP 8.5 only) until `ppa:ondrej/php`
-publishes packages for it. Every server runs Docker Engine 28 or newer from Docker's apt repository (`docker-ce`, key fingerprint
+installer warns on other apt-based systems). On 26.04 PHP 8.5 comes from Ubuntu's archive (the implicit default);
+opt-in PHP 8.6 comes from the authenticated, origin-pinned Sury `packages.sury.org/php` repository (`deb.sury.org`
+signing key fingerprint `1505 8500 A023 5D97 F5D1 0063 B188 E2B6 95BD 4743` verified) without replacing PHP 8.5. Every server runs Docker Engine 28 or newer from Docker's apt repository (`docker-ce`, key fingerprint
 `9DC8 5822 9FC7 DD38 854A  E2D8 8D81 803C 0EBF CD88` checked): provisioning replaces an older Docker (containers, images and
 volumes stay); where Docker's repository has no packages for the release yet, the release's `docker.io` is used if it is
 28 or newer, else provisioning stops with that reason. Databases run as containers of Forest's images (`docs/DB_IMAGES.md`).
@@ -356,11 +357,51 @@ an HTTPS mirror with the same path layout. Set these in `/opt/forest/custom.env`
 Unset (the default) means the upstream URLs. The mirror applies to servers provisioned (or runtimes
 installed) after the change.
 
-Managed servers use the bundled FrankenPHP default release (currently `1.13.6`) with verified GNU release SHA-256
-hashes per architecture (`amd64` and `arm64`), selected from the server's reported architecture. If you set
+Managed servers use the bundled FrankenPHP default release (currently `1.13.6`, embedded PHP 8.5) with verified GNU
+release SHA-256 hashes per architecture (`amd64` and `arm64`), selected from the server's reported architecture. This
+shared edge and rollback binary is never replaced by selecting another PHP version for a site. If you set
 `FOREST_FRANKENPHP_VERSION` to a custom version, also set `FOREST_FRANKENPHP_SHA256` to that release's SHA-256 for
 the server's architecture; the default release's hashes are never applied to other versions, and provisioning refuses
 a download without a verified checksum.
+
+Versioned FrankenPHP executables for opt-in embedded PHP releases are separate (`/opt/forest/frankenphp/<version>/frankenphp`).
+PHP 8.6 is pinned to FrankenPHP `1.14.2` (embedded PHP 8.6.1), verified against the upstream GNU release bytes:
+`amd64` `24a55149b01b14d6f08d547e765696d5db0cd0091a3db5acfd6c334b31dad540` and `arm64`
+`424b9e13461be6e71a6d13851d3859e346c96c0d79d75e4509049ef164c3dd0d`. The staged executable must report the pinned
+release and embedded PHP version before it is moved into place; the shared `/usr/local/bin/frankenphp`, its marker,
+`/etc/frankenphp/php.ini` and `forest-edge.service` stay untouched.
+
+### Opt-in PHP 8.6
+
+PHP 8.6 is offered in the panel and site lists without changing any implicit default: new servers still default to PHP
+8.4, Ubuntu 26.04 still substitutes PHP 8.5, and `SiteRules` defaults to the newest non-opt-in version (PHP 8.5) even
+when 8.6 is installed. Selecting or installing 8.6 requires an agent reporting `runtime.php86`, actual available
+packages (reported in facts `php_available` or prepared by the agent), and — for FrankenPHP sites — the versioned
+FrankenPHP executable reported in facts (`frankenphp.versioned`).
+
+On Ubuntu 26.04, PHP 8.6 CLI and extensions (including Redis and igbinary; FPM only when requested/offered) come from
+the authenticated Sury `resolute` repository. The agent downloads the key to `/etc/apt/keyrings/sury-php.gpg` only after
+verifying the pinned fingerprint, writes `/etc/apt/sources.list.d/forest-sury-php.list` (`signed-by`), and pins origin
+`deb.sury.org` in `/etc/apt/preferences.d/forest-sury-php` so `php8.6-*` and `php-common` have priority 700 while
+PHP 8.5 and older PHP packages from Sury are refused; Sury may contribute only the non-PHP support libraries those 8.6
+packages require. The previous `update-alternatives` PHP CLI target is restored
+after installing 8.6 unless `cli_default` explicitly selects it, so PHP 8.5 remains the CLI default.
+
+Sites on the FrankenPHP runtime with PHP 8.6 never run inside the shared PHP 8.5 edge: a dedicated process runs the
+versioned executable (`php-server` on `127.0.0.1:<php port>`), and the edge reverse-proxies to it. Octane on such a
+site gets the versioned executable's directory first on its explicit `PATH` (never `/usr/local/bin`) and a preflight
+check so a missing binary fails closed instead of downloading an unverified build. The control-plane panel itself stays
+on PHP 8.4 (`dunglas/frankenphp:1.14.2-php8.4-trixie`) and is not coupled to the PHP 8.6 feature. To roll back 8.6,
+remove the Sury source/preferences files on the server and stop/delete 8.6 sites; PHP 8.5 and the shared edge binary
+stay intact.
+
+PHP 8.6 is for applications that have qualified on it: Laravel 13 runs cleanly in smoke tests, while Laravel 12.77
+still works for CLI migrations, scheduler, cache, and queue workloads but its session handlers emit PHP 8.6
+`create_sid()`/`validateId()` warnings that Laravel converts into exceptions (blocking sessions and Octane) and it
+emits `spl_object_hash()` deprecations. Do not move an existing Laravel 12 application to the opt-in runtime without
+upgrading or patching it first. An isolated Ubuntu 26.04/Sury smoke test verified side-by-side PHP 8.5.4 and 8.6.1,
+Redis/igbinary, PostgreSQL PDO and migrations, mbstring, GD, OPcache, Composer 2.11.4, scheduler, queues, and
+Laravel 13 Octane start/reload with the versioned FrankenPHP executable.
 
 ### Public health check credentials (optional)
 
@@ -859,7 +900,7 @@ data. Managed servers keep running. Remove the agent there with `systemctl disab
 | Server install command fails to enroll | The server must reach `https://<domain>` (system CAs) **and** `https://agents.<domain>` (Fleet CA). Run `forest-ctl doctor`. The agent API must answer `401` without a client certificate. The install command checks both before it changes anything, and stops if the server's clock is more than 5 minutes off (`timedatectl set-ntp true`). |
 | Install command ends with `forest-agent is installed but not connected` | It runs `forest-agent check --wait 60s`, which prints the reason: revoked identity, agents host unreachable, TLS error or clock. Run `sudo forest-agent check` again at any time; logs: `journalctl -u forest-agent`. |
 | New server stays **Waiting for agent** after you deleted the old one and reinstalled on the same machine | From v0.5.2 a new install command replaces the old identity: the old files move to `/etc/forest/previous/<UTC time>/`. The agent logs `this agent was revoked or its server was removed from Forest` while it still has a deleted server's identity. Install commands from Forest before v0.5.2 enroll only when `/etc/forest` has no identity, so they keep the deleted server's certificate and get `401`. On such a machine: `sudo systemctl stop forest-agent && sudo mkdir -p /root/forest-old && sudo mv /etc/forest/agent.key /etc/forest/agent.crt /etc/forest/ca.crt /etc/forest/agent.json /root/forest-old/`, then run a freshly generated install command. |
-| Provisioning step `apt`, `caddy` or `php:<version>` fails on `apt-get update` | The error names the repository and its file under `/etc/apt/sources.list.d`; fix or remove that file and retry. A `ppa:ondrej/php` source without a release for the server's Ubuntu (e.g. 26.04) is disabled automatically (`<file>.disabled-by-forest`). Without the PPA, PHP comes from Ubuntu's archive: on Ubuntu 26.04 that is PHP 8.5 only, and a server planned with another version gets 8.5 instead (the server's status says so). |
+| Provisioning step `apt`, `caddy` or `php:<version>` fails on `apt-get update` | The error names the repository and its file under `/etc/apt/sources.list.d`; fix or remove that file and retry. A `ppa:ondrej/php` source without a release for the server's Ubuntu (e.g. 26.04) is disabled automatically (`<file>.disabled-by-forest`). Without the PPA, PHP 8.5 comes from Ubuntu's archive; on Ubuntu 26.04 opt-in PHP 8.6 uses the origin-pinned Sury repository, and a server planned with an unsupported version gets PHP 8.5 instead (the server's status says so). |
 | Server shows **Needs attention** | The machine check (v0.6.0 agents) found software Forest won't change on its own and installed nothing. The server page's *Machine check* panel lists each conflict with its fix; after fixing, click **Re-check**, then **Provision**. The rows below are the conflicts it reports. Agents before v0.6.0 skip the check: update the agent and Re-provision to use it. |
 | Machine check: `Port 80/443 is in use by nginx` (apache2, …) | Another web server holds the edge's ports: `systemctl disable --now nginx` (or move it to other ports), then Re-check. Forest's edge (forest-edge) serves 80 and 443. |
 | Machine check: `caddy.service is running` | Forest would stop it for forest-edge. Move the sites it serves into Forest, `systemctl disable --now caddy`, Re-check. |

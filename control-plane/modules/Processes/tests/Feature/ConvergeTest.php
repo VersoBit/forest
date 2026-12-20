@@ -96,6 +96,29 @@ it('compiles schema-valid proc.apply and cron.apply for mixed sites on one serve
         ->and($web2Programs)->not->toHaveKey($bunName);
 });
 
+it('supervises opt-in PHP 8.6 FrankenPHP sites in a dedicated versioned process without touching 8.5', function () {
+    $opt = processes_site($this->organization->id, [$this->web1], ['slug' => 'opt', 'php_version' => '8.6', 'php_port' => 7015]);
+    processes_site($this->organization->id, [$this->web1], ['slug' => 'legacy', 'php_version' => '8.5']);
+
+    $this->converger->converge($this->web1->id);
+    $proc = $this->agents->last('proc.apply', $this->web1->id);
+    $programs = processes_programs($proc);
+
+    expect(processes_schema_errors($proc))->toBe([])
+        ->and($programs)->toHaveKey('opt.frankenphp')->not->toHaveKey('legacy.frankenphp')
+        ->and($programs['opt.frankenphp']['command'])->toBe([
+            '/opt/forest/frankenphp/1.14.2/frankenphp', 'php-server',
+            '--listen=127.0.0.1:7015', '--root=/srv/forest/sites/opt/current/public', '--no-compress',
+        ])
+        ->and($programs['opt.frankenphp']['user'])->toBe('opt')
+        ->and($programs['opt.frankenphp']['cwd'])->toBe('/srv/forest/sites/opt/current')
+        ->and($programs['opt.frankenphp']['env'])->toMatchArray([
+            'PHPRC' => '/etc/forest/frankenphp/8.6',
+            'PATH' => '/opt/forest/frankenphp/1.14.2:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
+            'FOREST_SITE_ID' => strtoupper($opt->id),
+        ]);
+});
+
 it('turns the stored Sites Laravel toggles into programs and schedules', function () {
     $site = processes_site($this->organization->id, [$this->web1]);
 

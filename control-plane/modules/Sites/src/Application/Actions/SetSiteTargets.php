@@ -49,6 +49,7 @@ final class SetSiteTargets
         }
 
         $movedHostPort = false;
+        $movedPhpPort = false;
 
         if ($site->app_port !== null && $added !== []) {
             if ($site->runtime === SiteRuntime::Docker) {
@@ -59,6 +60,13 @@ final class SetSiteTargets
                 }
             } else {
                 $this->rules->portAvailable($site->app_port, $added, $site->id);
+            }
+        }
+
+        if ($site->php_port !== null && $added !== []) {
+            if (in_array($site->php_port, $this->rules->portsInUse($added, $site->id), true)) {
+                $site->forceFill(['php_port' => $this->rules->freePhpPort($serverIds, $site->id)])->save();
+                $movedPhpPort = true;
             }
         }
 
@@ -114,6 +122,11 @@ final class SetSiteTargets
         // The running containers still publish the old host port: Deployments redeploys the site (RedeployOnPortChange).
         if ($movedHostPort) {
             SiteUpdated::dispatch($site->id, $site->organization_id, ['app_port'], $site->serverIds());
+        }
+
+        // A dedicated FrankenPHP process listens on the new port; convergence updates the process and edge route.
+        if ($movedPhpPort) {
+            SiteUpdated::dispatch($site->id, $site->organization_id, ['php_port'], $site->serverIds());
         }
     }
 }

@@ -116,7 +116,8 @@ final class UpdateSiteLimits
             $site->runtime === SiteRuntime::Compose => 'A compose project\'s limits are set per service.',
             $site->runtime === SiteRuntime::Static => 'Static sites are served by the edge and have nothing to limit.',
             $site->runtime === SiteRuntime::Function => 'Functions have their own memory and CPU settings.',
-            // One FrankenPHP edge serves every FrankenPHP site: there is no per-site process to put limits on.
+            // One FrankenPHP edge serves every classic FrankenPHP site: there is no per-site process to put limits on.
+            // Opt-in PHP (8.6) FrankenPHP sites have their own dedicated process, but limits stay conservative.
             $site->runtime === SiteRuntime::FrankenPhp && ResourceLimits::fromArray($input)->hasCgroupLimits() => 'FrankenPHP sites run inside the shared edge: limit memory and CPUs through Octane workers, or use PHP-FPM.',
             default => null,
         };

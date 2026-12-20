@@ -2,6 +2,7 @@
 
 namespace Forest\Servers\Infrastructure;
 
+use Forest\Servers\Contracts\FrankenPhpRuntime;
 use Forest\Servers\Domain\Models\PhpVersion;
 use Forest\Servers\Domain\Models\Server;
 use Forest\Servers\Domain\Models\SshKey;
@@ -17,12 +18,19 @@ final class CommandPayloads
      */
     public static function phpInstall(Server $server, string $version, array $extensions, bool $cliDefault): array
     {
-        return [
+        $payload = [
             'version' => $version,
             'extensions' => array_values($extensions),
             'fpm' => $server->stack->phpRuntime === 'fpm',
             'cli_default' => $cliDefault,
         ];
+
+        if ($server->stack->phpRuntime === 'frankenphp' && ($descriptor = FrankenPhpRuntime::descriptor($version, $server->arch)) !== null) {
+            $ini = $server->phpVersions()->where('version', $version)->first()?->ini ?? PhpVersion::DEFAULT_INI;
+            $payload['frankenphp'] = $descriptor + ['ini' => $ini];
+        }
+
+        return $payload;
     }
 
     /**

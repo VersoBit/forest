@@ -212,6 +212,21 @@ func TestDockerPushWithoutDigestFails(t *testing.T) {
 	}
 }
 
+func TestGenerateDockerfilePHP86IncludesMbstring(t *testing.T) {
+	df, err := GenerateDockerfile(Plan{Runtime: "php", Framework: "laravel", Provider: "laravel", PHPVersion: "8.6", Port: 8080})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"FROM dunglas/frankenphp:1-php8.6",
+		"RUN install-php-extensions pdo_mysql pdo_pgsql redis intl mbstring zip bcmath pcntl opcache",
+	} {
+		if !strings.Contains(df, want) {
+			t.Errorf("missing %q in\n%s", want, df)
+		}
+	}
+}
+
 func TestGenerateDockerfiles(t *testing.T) {
 	for fixture, wants := range map[string][]string{
 		"laravel":     {"FROM node:22-slim AS assets", "RUN npm ci --include=dev", "FROM dunglas/frankenphp:1-php8.3", "RUN install-php-extensions pdo_mysql pdo_pgsql redis intl mbstring zip bcmath pcntl opcache", "COPY --from=assets /app/public /app/public", "RUN composer install --no-dev", "ENV SERVER_NAME=:8080"},

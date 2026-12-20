@@ -101,6 +101,13 @@ final class UpdateSite
             $attributes['container_port'] = null;
         }
 
+        if ($this->rules->requiresDedicatedFrankenPhp($runtime, $phpVersion)) {
+            $attributes['php_port'] = $site->php_port ?? $this->rules->freePhpPort($site->serverIds(), $site->id);
+            $this->rules->portAvailable((int) $attributes['php_port'], $site->serverIds(), $site->id, 'php_port');
+        } else {
+            $attributes['php_port'] = null;
+        }
+
         $site->fill($attributes);
 
         // Octane follows the runtime: FrankenPHP's Octane server needs the FrankenPHP runtime, and non-PHP runtimes have no Octane.

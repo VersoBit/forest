@@ -67,6 +67,7 @@ func TestPHPInstall(t *testing.T) {
 	})
 	f.OnFunc("add-apt-repository", func(c runnertest.Call) (runner.Result, error) { return runner.Result{}, nil })
 	f.On("apt-cache policy php8.4-cli", runner.Result{Stdout: []byte("php8.4-cli:\n  Installed: (none)\n  Candidate: 8.4.13-1+ubuntu24.04.1+deb.sury.org+1\n")})
+	f.On("apt-cache policy php8.4-fpm", runner.Result{Stdout: []byte("php8.4-fpm:\n  Installed: (none)\n  Candidate: 8.4.13-1+ubuntu24.04.1+deb.sury.org+1\n")})
 	rt, root, st := setup(t, f, nil)
 	p := PHPInstallPayload{Version: "8.4", Extensions: []string{"mbstring", "intl", "pdo_mysql", "ctype", "redis"}, CLIDefault: true}
 	r, err := rt.PHPInstall(context.Background(), p, st)
@@ -119,7 +120,7 @@ func phpFake(archive ...string) (*runnertest.Fake, map[string]bool) {
 		pkg := c.Args[1]
 		cand := "(none)"
 		for _, v := range archive {
-			if pkg == "php"+v+"-cli" {
+			if pkg == "php"+v+"-cli" || pkg == "php"+v+"-fpm" {
 				cand = v + ".0-1ubuntu1"
 			}
 		}

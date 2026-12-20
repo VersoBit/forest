@@ -2,7 +2,9 @@
 
 namespace Forest\Servers\Application;
 
+use Forest\Fleet\Contracts\AgentDirectory;
 use Forest\Identity\Contracts\AuditLog;
+use Forest\Servers\Contracts\PhpRuntime;
 use Forest\Servers\Domain\Enums\PhpVersionStatus;
 use Forest\Servers\Domain\Models\PhpVersion;
 use Forest\Servers\Domain\Models\Server;
@@ -16,14 +18,17 @@ use Illuminate\Support\Facades\DB;
  */
 final class PhpVersionsForOs
 {
-    public function __construct(private readonly AuditLog $audit) {}
+    public function __construct(
+        private readonly AuditLog $audit,
+        private readonly AgentDirectory $agents,
+    ) {}
 
     /**
      * @return ?string a note for the server's status message when something changed
      */
     public function fit(Server $server): ?string
     {
-        $installable = $server->installablePhpVersions();
+        $installable = $this->installableFor($server);
 
         if ($server->stack->phpRuntime === null || $installable === array_values(array_map('strval', (array) config('servers.php_versions')))) {
             return null;
@@ -44,8 +49,11 @@ final class PhpVersionsForOs
             $server->phpVersions()->whereKey($dropped->modelKeys())->delete();
 
             if ($server->desiredPhpVersions() === [] && $installable !== []) {
-                usort($installable, 'version_compare');
-                $replacement = (string) end($installable);
+                // Implicit replacements never pick an opt-in version (adding 8.6 must not change the 8.5 default).
+                $implicit = array_values(array_diff($installable, PhpRuntime::optInVersions()));
+                $choices = $implicit !== [] ? $implicit : $installable;
+                usort($choices, 'version_compare');
+                $replacement = (string) end($choices);
                 $server->phpVersions()->create([
                     'version' => $replacement,
                     'status' => PhpVersionStatus::Installing,
@@ -75,5 +83,15 @@ final class PhpVersionsForOs
         $this->audit->record('server.php_versions_adjusted', 'server', $server->id, ['removed' => $versions, 'added' => $replacement, 'os' => $server->os], $server->organization_id);
 
         return $note;
+    }
+
+    /**
+     * OS-installable versions narrowed by the agent's opt-in capability and package availability.
+     *
+     * @return list<string>
+     */
+    private function installableFor(Server $server): array
+    {
+        return PhpRuntime::installable($server->installablePhpVersions(), (string) $server->os, $server->arch, $this->agents->forServer($server->id));
     }
 }

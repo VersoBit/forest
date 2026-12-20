@@ -99,6 +99,10 @@ var Features = []string{
 	// edge.caddy.apply caddy_build with DNS-01 certificates: Forest's Caddy build (caddy-dns/cloudflare) is installed for
 	// them too, and an edge that cannot get it obtains them over HTTP instead of refusing every route.
 	"edge.caddy_dns",
+	// Opt-in PHP 8.6: side-by-side PHP 8.6 CLI/extensions/FPM via the authenticated Sury Ubuntu 26.04 repository
+	// (origin-pinned, PHP 8.5 protected), versioned isolated FrankenPHP 1.14.2 executables, runtime.php.install
+	// .frankenphp and facts.frankenphp / facts.php_available.
+	"runtime.php86",
 }
 
 var (

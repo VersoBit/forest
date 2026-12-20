@@ -2,7 +2,9 @@
 
 namespace Forest\Servers\Application\Actions;
 
+use Forest\Fleet\Contracts\AgentDirectory;
 use Forest\Identity\Contracts\AuditLog;
+use Forest\Servers\Contracts\PhpRuntime;
 use Forest\Servers\Contracts\ServerStatus;
 use Forest\Servers\Domain\Enums\PhpVersionStatus;
 use Forest\Servers\Domain\Models\PhpVersion;
@@ -20,6 +22,7 @@ final class AddStackRuntimes
 {
     public function __construct(
         private readonly ProvisionServer $provision,
+        private readonly AgentDirectory $directory,
         private readonly AuditLog $audit,
     ) {}
 
@@ -65,6 +68,16 @@ final class AddStackRuntimes
 
         if ($php !== null && $version !== null && ! in_array($version, $server->installablePhpVersions(), true)) {
             $errors['stack.php.version'] = "PHP {$version} cannot be installed on {$server->osLabel()}.";
+        }
+
+        if ($php !== null && $version !== null && PhpRuntime::isOptIn($version)) {
+            $agent = $this->directory->forServer($server->id);
+
+            if (! PhpRuntime::agentSupports($agent, $version)) {
+                $errors['stack.php.version'] = "PHP {$version} needs a newer Forest agent (opt-in PHP 8.6 support such as the Sury repository and versioned FrankenPHP); update the agent first.";
+            } elseif (! PhpRuntime::packagesAvailable(PhpRuntime::facts($agent), $version) && ! PhpRuntime::preparable((string) $server->os, $server->arch)) {
+                $errors['stack.php.version'] = "PHP {$version} packages are not available on {$server->osLabel()}.";
+            }
         }
 
         if (($errors = [...$errors, ...$new->errorsFor($server->type)]) !== []) {

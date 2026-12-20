@@ -71,6 +71,38 @@ function sites_fake_agent_memory(array $memory): void
 }
 
 /**
+ * Agent facts (features, runtimes, frankenphp, php_available) for fake agents; optionally only for given servers.
+ */
+function sites_fake_agent_facts(array $facts, string ...$serverIds): void
+{
+    app()->instance(AgentDirectory::class, new class($facts, $serverIds) implements AgentDirectory
+    {
+        /** @param array<string, mixed> $facts */
+        /** @param list<string> $serverIds */
+        public function __construct(private array $facts, private array $serverIds) {}
+
+        public function forServer(string $serverId): ?AgentInfo
+        {
+            if ($this->serverIds !== [] && ! in_array($serverId, $this->serverIds, true)) {
+                return null;
+            }
+
+            return new AgentInfo('agent', $serverId, AgentStatus::Online, '1.0.0', 'host', 'amd64', $this->facts, [], new DateTimeImmutable, null, null);
+        }
+
+        public function forServers(array $serverIds): array
+        {
+            return array_filter(array_combine($serverIds, array_map(fn ($id) => $this->forServer($id), $serverIds)));
+        }
+
+        public function metrics(string $serverId, DateTimeInterface $since): array
+        {
+            return [];
+        }
+    });
+}
+
+/**
  * An active site-hosting server with installed PHP versions.
  *
  * @param  list<string>  $php

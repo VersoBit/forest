@@ -2,10 +2,12 @@
 
 namespace Forest\Servers\Application\Actions;
 
+use Forest\Fleet\Contracts\AgentDirectory;
 use Forest\Fleet\Contracts\AgentGateway;
 use Forest\Fleet\Contracts\Data\CommandHandle;
 use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
 use Forest\Identity\Contracts\AuditLog;
+use Forest\Servers\Contracts\PhpRuntime;
 use Forest\Servers\Contracts\ServerStatus;
 use Forest\Servers\Domain\Enums\PhpVersionStatus;
 use Forest\Servers\Domain\Models\PhpVersion;
@@ -18,6 +20,7 @@ final class InstallPhpVersion
 {
     public function __construct(
         private readonly AgentGateway $agents,
+        private readonly AgentDirectory $directory,
         private readonly AuditLog $audit,
     ) {}
 
@@ -35,10 +38,25 @@ final class InstallPhpVersion
             throw ValidationException::withMessages(['version' => 'Unsupported PHP version.']);
         }
 
+        $agent = $this->directory->forServer($server->id);
+
         if (! in_array($version, $installable = $server->installablePhpVersions(), true)) {
-            $offers = $installable === [] ? 'none of the PHP versions Forest installs' : 'PHP '.implode(', ', $installable);
+            $offers = PhpRuntime::installable($installable, (string) $server->os, $server->arch, $agent);
+            $offers = $offers === [] ? 'none of the PHP versions Forest installs' : 'PHP '.implode(', ', $offers);
 
             throw ValidationException::withMessages(['version' => "PHP {$version} cannot be installed on {$server->osLabel()}: it offers {$offers}."]);
+        }
+
+        if (PhpRuntime::isOptIn($version)) {
+            if (! PhpRuntime::agentSupports($agent, $version)) {
+                throw ValidationException::withMessages(['version' => "PHP {$version} needs a newer Forest agent (opt-in PHP 8.6 support such as the Sury repository and versioned FrankenPHP); update the agent first."]);
+            }
+
+            $facts = PhpRuntime::facts($agent);
+
+            if (! PhpRuntime::packagesAvailable($facts, $version) && ! PhpRuntime::preparable((string) $server->os, $server->arch)) {
+                throw ValidationException::withMessages(['version' => "PHP {$version} packages are not available on {$server->osLabel()}."]);
+            }
         }
 
         if ($server->status !== ServerStatus::Active) {

@@ -240,6 +240,31 @@ func TestRuntimeMirrorsArePassedToTheInstallers(t *testing.T) {
 	}
 }
 
+func TestPlanAcceptsVersionedFrankenPHPForOptInPHP86(t *testing.T) {
+	sum := strings.Repeat("a", 64)
+	plan, err := commands.Decode[Plan](json.RawMessage(`{"runtimes":{
+		"php":{"versions":["8.5","8.6"],"default":"8.5","extensions":["mbstring"],"fpm":false},
+		"frankenphp":{"version":"1.13.6","versioned":[{"php_version":"8.6","version":"1.14.2","sha256":"` + sum + `","ini":{"memory_limit":"512M"}}]}
+	}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Runtimes.FrankenPHP.Versioned) != 1 || plan.Runtimes.FrankenPHP.Versioned[0].PHPVersion != "8.6" {
+		t.Fatalf("versioned frankenphp: %+v", plan.Runtimes.FrankenPHP.Versioned)
+	}
+	p := New(Deps{Runner: &runnertest.Fake{}, FS: hostfs.FS{Root: t.TempDir()}, Arch: "amd64"})
+	var names []string
+	for _, s := range p.steps(plan) {
+		names = append(names, s.name)
+	}
+	got := strings.Join(names, ",")
+	for _, want := range []string{"php:8.5", "php:8.6", "frankenphp", "frankenphp:8.6"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("steps %q missing %q", got, want)
+		}
+	}
+}
+
 func TestFailedStepContinuesAndSSHRestores(t *testing.T) {
 	root := t.TempDir()
 	f := &runnertest.Fake{}

@@ -31,6 +31,8 @@ type Deps struct {
 	CaddyKeyURL    string // default https://dl.cloudsmith.io/public/caddy/stable/gpg.key
 	CaddyRepoURL   string // default https://dl.cloudsmith.io/public/caddy/stable/deb/debian
 	DockerRepoURL  string // default https://download.docker.com/linux (+ /<os id>)
+	SuryKeyURL     string // passed to runtime
+	SuryRepoURL    string // passed to runtime
 }
 
 // Provisioner runs provision.apply.
@@ -56,7 +58,7 @@ func New(d Deps) *Provisioner {
 	if d.DockerRepoURL == "" {
 		d.DockerRepoURL = "https://download.docker.com/linux"
 	}
-	rt := runtime.New(runtime.Deps{Runner: d.Runner, FS: d.FS, Logger: d.Logger, HTTP: d.HTTP, Arch: d.Arch, FrankenPHPBase: d.FrankenPHPBase, OndrejPPAURL: d.OndrejPPAURL})
+	rt := runtime.New(runtime.Deps{Runner: d.Runner, FS: d.FS, Logger: d.Logger, HTTP: d.HTTP, Arch: d.Arch, FrankenPHPBase: d.FrankenPHPBase, OndrejPPAURL: d.OndrejPPAURL, SuryKeyURL: d.SuryKeyURL, SuryRepoURL: d.SuryRepoURL})
 	return &Provisioner{d: d, rt: rt}
 }
 
@@ -125,9 +127,10 @@ type Runtimes struct {
 		FPM        *bool    `json:"fpm"`
 	} `json:"php"`
 	FrankenPHP *struct {
-		Version string `json:"version"`
-		SHA256  string `json:"sha256"`
-		Mirror  string `json:"mirror"` // optional release download base (see runtime.frankenphp.configure)
+		Version   string                `json:"version"`
+		SHA256    string                `json:"sha256"`
+		Mirror    string                `json:"mirror"` // optional release download base (see runtime.frankenphp.configure)
+		Versioned []FrankenPHPVersioned `json:"versioned"`
 	} `json:"frankenphp"`
 	Node *struct {
 		Versions []string `json:"versions"`
@@ -138,6 +141,15 @@ type Runtimes struct {
 		Enabled *bool  `json:"enabled"`
 		Version string `json:"version"`
 	} `json:"caddy"`
+}
+
+// FrankenPHPVersioned is a versioned, isolated FrankenPHP executable for an opt-in embedded PHP release.
+type FrankenPHPVersioned struct {
+	PHPVersion string         `json:"php_version"`
+	Version    string         `json:"version"`
+	SHA256     string         `json:"sha256"`
+	Mirror     string         `json:"mirror"`
+	INI        map[string]any `json:"ini"`
 }
 
 // Service desired state.
@@ -275,6 +287,14 @@ func (p *Provisioner) steps(plan Plan) []step {
 				r, err := p.rt.FrankenPHPConfigure(ctx, runtime.FrankenPHPPayload{Version: rt.FrankenPHP.Version, SHA256: rt.FrankenPHP.SHA256, Mirror: rt.FrankenPHP.Mirror, AsEdge: &t, EdgeGroups: siteGroups(plan.Users)}, st)
 				return changedOf(r), err
 			})
+			for _, fv := range rt.FrankenPHP.Versioned {
+				fv := fv
+				add("frankenphp:"+fv.PHPVersion, func(ctx context.Context, st commands.Stream) (bool, error) {
+					off := false
+					r, err := p.rt.FrankenPHPConfigure(ctx, runtime.FrankenPHPPayload{Version: fv.Version, SHA256: fv.SHA256, Mirror: fv.Mirror, PHPVersion: fv.PHPVersion, INI: fv.INI, AsEdge: &off}, st)
+					return changedOf(r), err
+				})
+			}
 		}
 		if rt.Node != nil {
 			for _, v := range rt.Node.Versions {

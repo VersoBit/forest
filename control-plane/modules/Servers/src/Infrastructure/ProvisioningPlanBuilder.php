@@ -2,6 +2,7 @@
 
 namespace Forest\Servers\Infrastructure;
 
+use Forest\Servers\Contracts\FrankenPhpRuntime;
 use Forest\Servers\Contracts\ServerType;
 use Forest\Servers\Domain\Enums\PhpVersionStatus;
 use Forest\Servers\Domain\MachineCheck\ComponentDecision;
@@ -52,7 +53,7 @@ final class ProvisioningPlanBuilder
             'swap_mb' => $this->swapMb($server->memory_bytes),
             'apt' => ['packages' => $packages],
             'users' => [$this->unixUser()],
-            'runtimes' => $this->runtimes($type, $stack, $phpVersions, $defaultPhp, $server->arch),
+            'runtimes' => $this->runtimes($type, $stack, $phpVersions, $defaultPhp, $server),
             'services' => $services,
             'docker' => $this->docker($check),
             'unattended_upgrades' => ['enabled' => true, 'auto_reboot' => false, 'reboot_time' => '04:00'],
@@ -226,9 +227,10 @@ final class ProvisioningPlanBuilder
      * @param  list<string>  $phpVersions
      * @return array<string, mixed>
      */
-    private function runtimes(ServerType $type, Stack $stack, array $phpVersions, ?string $defaultPhp, ?string $arch): array
+    private function runtimes(ServerType $type, Stack $stack, array $phpVersions, ?string $defaultPhp, Server $server): array
     {
         $runtimes = [];
+        $arch = $server->arch;
 
         if ($stack->phpRuntime !== null && $phpVersions !== []) {
             sort($phpVersions);
@@ -248,6 +250,9 @@ final class ProvisioningPlanBuilder
                     'sha256' => $this->frankenphpSha256($franken, $version, $arch),
                     'mirror' => $this->mirror('frankenphp'),
                 ]);
+                if (($versioned = $this->frankenphpVersioned($server, $phpVersions)) !== []) {
+                    $runtimes['frankenphp']['versioned'] = $versioned;
+                }
             }
         }
 
@@ -262,6 +267,36 @@ final class ProvisioningPlanBuilder
         }
 
         return $runtimes;
+    }
+
+    /**
+     * Versioned, isolated FrankenPHP executables for opt-in embedded PHP releases among the server's PHP versions.
+     *
+     * @param  list<string>  $phpVersions
+     * @return list<array<string, mixed>>
+     */
+    private function frankenphpVersioned(Server $server, array $phpVersions): array
+    {
+        $out = [];
+
+        foreach ($phpVersions as $phpVersion) {
+            $descriptor = FrankenPhpRuntime::descriptor((string) $phpVersion, $server->arch);
+
+            if ($descriptor === null) {
+                continue;
+            }
+
+            $ini = $server->phpVersions()->where('version', $phpVersion)->first()?->ini;
+            $entry = ['php_version' => (string) $phpVersion] + $descriptor;
+
+            if (is_array($ini) && $ini !== []) {
+                $entry['ini'] = $ini;
+            }
+
+            $out[] = $entry;
+        }
+
+        return $out;
     }
 
     /**
