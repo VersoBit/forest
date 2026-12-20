@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2317,SC2329,SC2015,SC2016  # stubs (compose, docker, systemctl) are called by the sourced forest-ctl
+# shellcheck disable=SC2317,SC2329,SC2015,SC2126,SC2154,SC2034  # stubs (compose, docker, systemctl) are called by the sourced forest-ctl
 # Scripted regression test for the DR temporary workdirs in forest-ctl: successful encrypted backups and a failed
 # pg_dump leave no .forest.*, *.tmp, *.ct or backup error files behind; scheduled backups and drills clean their own
 # subshell-local list without removing the parent's entries; cleanup is idempotent and handles paths with spaces and
@@ -53,7 +53,6 @@ docker() {
 }
 systemctl_log="$work/systemctl.log"; : > "$systemctl_log"
 systemctl() { printf '%s\n' "$*" >> "$systemctl_log"; return 0; }
-s3_upload() { UPLOADED=0; return 0; }
 hostname() { printf 'forest-test-host\n'; }
 
 clean_leftovers() { # clean_leftovers : assert zero temporary artifacts under $work
