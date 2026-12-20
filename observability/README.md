@@ -24,12 +24,16 @@ backend is up. Choosing the compose profile is the only step needed to switch ba
 cd observability
 cp .env.example .env            # then set GRAFANA_ADMIN_PASSWORD and FOREST_OTLP_TOKEN (both required)
 docker compose --profile victoriametrics up -d
-FOREST_OTLP_TOKEN=<token> ./smoke-test.sh   # verifies traces, logs, metrics and span-metrics end to end
+FOREST_OTLP_TOKEN=<token> GRAFANA_ADMIN_PASSWORD=<password> ./smoke-test.sh   # traces, logs, metrics, span-metrics, Grafana provisioning/query
 open http://localhost:3000      # admin / GRAFANA_ADMIN_PASSWORD
 ```
 
 To bring the stack up, test it and tear it down (including volumes) in one run:
-`./smoke-test.sh --stack victoriametrics`, `--stack mimir` or `--stack all`.
+`./smoke-test.sh --stack victoriametrics`, `--stack mimir` or `--stack all`. `--stack` uses a disposable compose
+project, network, named volumes and free loopback ports (override `FOREST_SMOKE_PROJECT` / `FOREST_*_PORT`), checks the
+provisioned datasources/dashboards/alert rules and queries Tempo through the Grafana datasource, then removes only its
+own project. Against an already-running stack, set `GRAFANA_ADMIN_PASSWORD` (and `GRAFANA_URL` if not loopback:3000)
+to include the Grafana checks.
 
 ## Switching metrics backend
 
@@ -53,16 +57,36 @@ use the same names:
 The control plane's `Telemetry\Contracts\MetricsBackend` adapter can also call a backend
 directly: `http://victoriametrics:8428` or `http://mimir:9009/prometheus`.
 
+## Upgrading
+
+This stack runs Tempo `3.1.2` and Grafana `13.4.0`. Full operator migration and rollback steps for these and the
+control-plane services are in [`../docs/SERVICE_UPGRADES.md`](../docs/SERVICE_UPGRADES.md). In short:
+
+* **Tempo 2.10.11 -> 3.1.2:** `tempo.yaml` removes the `ingester`, `compactor` and `metrics_generator.traces_storage`
+  blocks; `FOREST_TRACES_RETENTION` now sets `backend_worker.compaction.block_retention`. Monolithic mode (`target: all`)
+  runs the live-store, backend scheduler and backend worker in-process (no Kafka). Existing 2.x blocks in `tempo-data`
+  are read automatically; 3.1 writes vParquet5 with RF1. To roll back, stop Tempo and start `grafana/tempo:2.10.11` with
+  the previous `tempo.yaml` on the same volume; traces written by 3.1 need `query_frontend.rf1_after` in the old config
+  to be found by trace ID (otherwise RF1 blocks are filtered), so snapshot `tempo-data` first if history must be
+  guaranteed.
+* **Grafana 13.2.8 -> 13.4.0:** the same provisioned datasources, dashboards and alert rules load cleanly;
+  `grafana/provisioning/plugins/forest.yaml` is an explicit empty app list so the provisioning loader does not report a
+  missing directory. A 13.2.8 restart on the same `grafana-data` volume worked in tests, but snapshot the volume before
+  upgrading if a guaranteed rollback is required.
+* **Verify:** `./smoke-test.sh --stack all` exercises both metrics backends in disposable projects (unique networks,
+  volumes and loopback ports) and checks Tempo trace ingest/search, span-metrics, Loki, Grafana provisioning and a Grafana
+  Tempo datasource query.
+
 ## Sizing
 
 | Service | Image | Memory limit | Measured RSS (sim, light load) | Retention |
 |---|---|---|---|---|
 | gateway | `caddy:2.11.9-alpine` | 64 MB | ~20 MB | – |
 | Loki (monolithic) | `grafana/loki:3.7.11` | 512 MB | ~45–80 MB | 15 d (`FOREST_LOGS_RETENTION=360h`) |
-| Tempo (monolithic) | `grafana/tempo:2.10.11` | 512 MB | ~40 MB | 15 d (`FOREST_TRACES_RETENTION=360h`) |
+| Tempo (monolithic) | `grafana/tempo:3.1.2` | 512 MB | ~40 MB | 15 d (`FOREST_TRACES_RETENTION=360h`) |
 | VictoriaMetrics | `victoriametrics/victoria-metrics:v1.158.0` | 512 MB | ~80 MB | 30 d (`FOREST_METRICS_RETENTION=30d`) |
 | Mimir (monolithic) | `grafana/mimir:3.2.1` | 1 GB | ~60 MB idle (grows with series) | 30 d |
-| Grafana | `grafana/grafana:13.2.8` | 768 MB | ~300–400 MB | – |
+| Grafana | `grafana/grafana:13.4.0` | 768 MB | ~300–400 MB | – |
 
 Limits can be tuned with `FOREST_<SERVICE>_MEMORY` and `FOREST_<SERVICE>_GOMEMLIMIT`
   (for example `FOREST_LOKI_MEMORY=1g` and `FOREST_LOKI_GOMEMLIMIT=768MiB`); Loki's

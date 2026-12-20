@@ -171,8 +171,10 @@ final class Registry
     }
 
     /**
-     * A registry bearer token (Docker Registry token spec): a JWT signed RS256 with the token key. `kid` is the
-     * libtrust key id the registry derives from the certificate in its rootcertbundle.
+     * A registry bearer token (Docker Registry token spec): a JWT signed RS256 with the token key. Distribution
+     * Registry 3 identifies the key in its rootcertbundle by its RFC 7638 JWK thumbprint, which the JWT `kid`
+     * header carries (Distribution 2.8 used libtrust's key id instead; upgrade the control plane and registry
+     * together, see docs/SERVICE_UPGRADES.md).
      *
      * @param  list<array{type: string, name: string, actions: list<string>}>  $access
      *
@@ -187,9 +189,9 @@ final class Registry
             throw new RuntimeException("The registry token key {$path} is missing or unreadable (forest-ctl up creates it).");
         }
 
-        $der = (string) base64_decode((string) preg_replace('/-----[^-]+-----|\s+/', '', (string) openssl_pkey_get_details($key)['key']));
+        $details = openssl_pkey_get_details($key);
         $now = now()->getTimestamp();
-        $input = self::b64((string) json_encode(['typ' => 'JWT', 'alg' => 'RS256', 'kid' => self::keyId($der)])).'.'.self::b64((string) json_encode([
+        $input = self::b64((string) json_encode(['typ' => 'JWT', 'alg' => 'RS256', 'kid' => self::keyId($details)])).'.'.self::b64((string) json_encode([
             'iss' => (string) config('builds.registry.token.issuer', 'forest'),
             'sub' => $subject,
             'aud' => (string) config('builds.registry.token.service', 'forest-registry'),
@@ -205,22 +207,19 @@ final class Registry
         return $input.'.'.self::b64((string) $signature);
     }
 
-    /** libtrust KeyID: base32 of the first 240 bits of SHA-256(DER public key), in groups of four joined by ':'. */
-    private static function keyId(string $der): string
+    /**
+     * RFC 7638 JWK thumbprint of the token key's RSA public key (SHA-256 over the canonical JWK), base64url
+     * without padding — what go-jose in Distribution Registry 3 derives from the rootcertbundle certificate.
+     *
+     * @param  array<string, mixed>  $details  openssl_pkey_get_details() of the private key
+     */
+    private static function keyId(array $details): string
     {
-        $bits = '';
+        $rsa = is_array($details['rsa'] ?? null) ? $details['rsa'] : [];
+        $e = ltrim((string) ($rsa['e'] ?? ''), "\0");
+        $n = ltrim((string) ($rsa['n'] ?? ''), "\0");
 
-        foreach (str_split(substr(hash('sha256', $der, true), 0, 30)) as $byte) {
-            $bits .= str_pad(decbin(ord($byte)), 8, '0', STR_PAD_LEFT);
-        }
-
-        $id = '';
-
-        foreach (str_split($bits, 5) as $chunk) {
-            $id .= 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'[bindec($chunk)];
-        }
-
-        return implode(':', str_split($id, 4));
+        return self::b64(hash('sha256', '{"e":"'.self::b64($e).'","kty":"RSA","n":"'.self::b64($n).'"}', true));
     }
 
     private function mac(string $body): string

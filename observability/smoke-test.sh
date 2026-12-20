@@ -3,31 +3,67 @@
 #
 # Sends one OTLP/JSON trace, log and metric through the gateway (:4318) and verifies each
 # is queryable from its backend (Tempo search API, Loki query_range, Prometheus query API),
-# plus that Tempo's span-metrics reach the metrics backend.
+# plus that Tempo's span-metrics reach the metrics backend. When Grafana admin credentials
+# are available (always with --stack), it also verifies that all provisioned datasources,
+# dashboards and alert rules loaded cleanly, and queries Tempo through the Grafana datasource.
 #
 # Usage:
 #   ./smoke-test.sh                        # test an already-running stack
-#   ./smoke-test.sh --stack victoriametrics  # up -> wait healthy -> test -> down -v
+#   ./smoke-test.sh --stack victoriametrics  # isolated stack: up -> test -> down -v
 #   ./smoke-test.sh --stack mimir
 #   ./smoke-test.sh --stack all            # both backends, one after the other
 #
+# --stack uses its own disposable compose project, network and named volumes, and free loopback
+# ports (override with FOREST_SMOKE_PROJECT and FOREST_*_PORT); teardown removes only that project.
+# For an already-running stack, set FOREST_OTLP_TOKEN and export GRAFANA_ADMIN_PASSWORD to include
+# the Grafana checks (GRAFANA_URL / GRAFANA_ADMIN_USER override the loopback default/admin).
+#
 # Host ports honour the same env vars as compose.yml:
 #   FOREST_OTLP_PORT (4318) FOREST_LOKI_PORT (3100) FOREST_TEMPO_PORT (3200) FOREST_METRICS_QUERY_PORT (9090)
-# Set FOREST_OTLP_TOKEN if the gateway requires a bearer token.
+#   FOREST_GRAFANA_PORT (3000)
 set -euo pipefail
 
 cd "$(dirname "$0")"
+
+COMPOSE="${COMPOSE:-docker compose}"
+TIMEOUT="${SMOKE_TIMEOUT:-120}"
+project=""
+
+free_port() {
+  python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()'
+}
+
+if [[ "${1:-}" == "--stack" ]]; then # a throwaway stack gets throwaway credentials unless they are set
+  export FOREST_OTLP_TOKEN="${FOREST_OTLP_TOKEN:-$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')}"
+  export GRAFANA_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')}"
+  export GRAFANA_ADMIN_USER="${GRAFANA_ADMIN_USER:-admin}"
+  project="${FOREST_SMOKE_PROJECT:-forest-obs-smoke-$$-$RANDOM}"
+  export FOREST_OBSERVABILITY_NETWORK="${FOREST_OBSERVABILITY_NETWORK:-${project}-net}"
+  export FOREST_OTLP_PORT="${FOREST_OTLP_PORT:-$(free_port)}"
+  export FOREST_LOKI_PORT="${FOREST_LOKI_PORT:-$(free_port)}"
+  export FOREST_TEMPO_PORT="${FOREST_TEMPO_PORT:-$(free_port)}"
+  export FOREST_METRICS_QUERY_PORT="${FOREST_METRICS_QUERY_PORT:-$(free_port)}"
+  export FOREST_GRAFANA_PORT="${FOREST_GRAFANA_PORT:-$(free_port)}"
+  export GRAFANA_URL="${GRAFANA_URL:-http://127.0.0.1:${FOREST_GRAFANA_PORT}}"
+fi
 
 OTLP_URL="${OTLP_URL:-http://127.0.0.1:${FOREST_OTLP_PORT:-4318}}"
 LOKI_URL="${LOKI_URL:-http://127.0.0.1:${FOREST_LOKI_PORT:-3100}}"
 TEMPO_URL="${TEMPO_URL:-http://127.0.0.1:${FOREST_TEMPO_PORT:-3200}}"
 METRICS_URL="${METRICS_URL:-http://127.0.0.1:${FOREST_METRICS_QUERY_PORT:-9090}/prometheus}"
-TIMEOUT="${SMOKE_TIMEOUT:-120}"
-COMPOSE="${COMPOSE:-docker compose}"
-if [[ "${1:-}" == "--stack" ]]; then # a throwaway stack gets throwaway credentials unless they are set
-  export FOREST_OTLP_TOKEN="${FOREST_OTLP_TOKEN:-$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')}"
-  export GRAFANA_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')}"
-fi
+GRAFANA_URL="${GRAFANA_URL:-http://127.0.0.1:${FOREST_GRAFANA_PORT:-3000}}"
+GRAFANA_ADMIN_USER="${GRAFANA_ADMIN_USER:-admin}"
+
+compose_stack() { # compose_stack ARGS... (the disposable stack of this run)
+  # shellcheck disable=SC2086  # COMPOSE may carry extra arguments
+  $COMPOSE -p "$project" "$@"
+}
+cleanup_stack() {
+  [[ -n "$project" ]] || return 0
+  # shellcheck disable=SC2086
+  $COMPOSE -p "$project" --profile victoriametrics --profile mimir down -v --remove-orphans >/dev/null 2>&1 || true
+}
+trap cleanup_stack EXIT
 
 pass=0; fail=0
 ok()   { printf '  \033[32mPASS\033[0m %s\n' "$*"; pass=$((pass+1)); }
@@ -64,6 +100,9 @@ PY
 
 auth=()
 [[ -n "${FOREST_OTLP_TOKEN:-}" ]] && auth=(-H "Authorization: Bearer ${FOREST_OTLP_TOKEN}")
+gcurl() { # Grafana admin API request
+  curl -fsS -u "${GRAFANA_ADMIN_USER}:${GRAFANA_ADMIN_PASSWORD}" "$@"
+}
 
 # poll <seconds> <cmd...>: retry until cmd succeeds
 poll() {
@@ -82,11 +121,104 @@ wait_ready() {
   done
 }
 
+grafana_checks() { # grafana_checks TRACE_ID TRACE_ID_SHORT TEMPO_QUERY
+  local trace_id="$1" trace_id_short="$2" q="$3" out sources dashboards alerts logs provision_errors
+  local expected_dashboards expected_rules
+  expected_dashboards=$(python3 - <<'PY'
+import glob, json
+for path in glob.glob("grafana/dashboards/*.json"):
+    with open(path) as f:
+        print(json.load(f)["uid"])
+PY
+)
+  expected_rules=$(python3 - <<'PY'
+import re
+for line in open("grafana/provisioning/alerting/forest-rules.yaml"):
+    m = re.match(r"\s*- uid:\s*(\S+)", line)
+    if m:
+        print(m.group(1))
+PY
+)
+  printf '  %s\n' "checking Grafana provisioning at ${GRAFANA_URL}"
+
+  health_ok() {
+    out=$(gcurl "${GRAFANA_URL}/api/health" 2>/dev/null) || return 1
+    printf '%s' "$out" | python3 -c 'import json, sys; d = json.load(sys.stdin); assert d.get("database") == "ok", d' 2>/dev/null
+  }
+  if poll "$TIMEOUT" health_ok; then ok "Grafana /api/health database ok"; else bad "Grafana /api/health did not report ok (last: ${out:-<none>})"; return; fi
+
+  datasources_ok() {
+    sources=$(gcurl "${GRAFANA_URL}/api/datasources" 2>/dev/null) || return 1
+    printf '%s' "$sources" | python3 -c '
+import json, sys
+want = {("forest-metrics", "Metrics", "prometheus"), ("forest-loki", "Loki", "loki"), ("forest-tempo", "Tempo", "tempo")}
+got = {(d.get("uid"), d.get("name"), d.get("type")) for d in json.load(sys.stdin)}
+missing = want - got
+assert not missing, f"missing datasources: {sorted(missing)}"
+' 2>/dev/null
+  }
+  if poll "$TIMEOUT" datasources_ok; then ok "Grafana provisioned datasources: Metrics, Loki, Tempo"; else bad "Grafana datasources did not load (last: ${sources:-<none>})"; fi
+
+  dashboards_ok() {
+    dashboards=$(gcurl "${GRAFANA_URL}/api/search?type=dash-db" 2>/dev/null) || return 1
+    DASHBOARD_UIDS="$expected_dashboards" python3 -c '
+import json, os, sys
+expected = {u for u in os.environ["DASHBOARD_UIDS"].splitlines() if u}
+got = {d.get("uid") for d in json.load(sys.stdin) if d.get("folderUid") == "forest"}
+missing = expected - got
+assert not missing, f"missing dashboards: {sorted(missing)}"
+' <<<"$dashboards"
+  }
+  if poll "$TIMEOUT" dashboards_ok; then
+    ok "Grafana provisioned all $(wc -l <<<"$expected_dashboards" | tr -d ' ') dashboards in folder Forest"
+  else
+    bad "Grafana dashboards did not load (last: ${dashboards:-<none>})"
+  fi
+
+  alerts_ok() {
+    alerts=$(gcurl "${GRAFANA_URL}/api/v1/provisioning/alert-rules" 2>/dev/null) || return 1
+    RULE_UIDS="$expected_rules" python3 -c '
+import json, os, sys
+expected = {u for u in os.environ["RULE_UIDS"].splitlines() if u}
+got = {r.get("uid") for r in json.load(sys.stdin)}
+missing = expected - got
+assert not missing, f"missing alert rules: {sorted(missing)}"
+' <<<"$alerts"
+  }
+  if poll "$TIMEOUT" alerts_ok; then
+    ok "Grafana provisioned all $(wc -l <<<"$expected_rules" | tr -d ' ') alert rules"
+  else
+    bad "Grafana alert rules did not load (last: ${alerts:-<none>})"
+  fi
+
+  if [[ -n "$project" ]]; then
+    logs=$(compose_stack logs --no-log-prefix grafana 2>&1 || true)
+    provision_errors=$(grep -E 'logger=provisioning|provision' <<<"$logs" | grep -E 'level=(warn|error|fatal)' || true)
+    if [[ -z "$provision_errors" ]]; then ok "Grafana provisioning logs have no warnings/errors"; else bad "Grafana provisioning warnings/errors: ${provision_errors//$'\n'/ | }"; fi
+  else
+    skip "Grafana provisioning log check (only with --stack; logs are not named for an external stack)"
+  fi
+
+  grafana_tempo_found() {
+    out=$(gcurl -G "${GRAFANA_URL}/api/datasources/proxy/uid/forest-tempo/api/search" \
+      --data-urlencode "q=${q}" \
+      --data-urlencode "start=$(( $(date +%s) - 600 ))" --data-urlencode "end=$(( $(date +%s) + 60 ))" 2>/dev/null) || return 1
+    grep -q "\"traceID\":\"${trace_id_short}\"" <<<"$out"
+  }
+  if poll "$TIMEOUT" grafana_tempo_found; then
+    ok "Grafana Tempo datasource query finds trace ${trace_id}"
+  else
+    bad "Grafana Tempo datasource query did not return trace (last: ${out:-<none>})"
+  fi
+}
+
 run_checks() {
   local backend="${1:-running stack}"
-  local rid trace_id span_id now_ns end_ns
+  local rid trace_id trace_id_short span_id now_ns end_ns
   rid="smoke$(date +%s)$RANDOM"
   trace_id="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+  trace_id_short="${trace_id}"
+  while [[ "$trace_id_short" == 0* ]]; do trace_id_short="${trace_id_short#0}"; done
   span_id="$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
   now_ns="$(date +%s)000000000"
   end_ns="$(( $(date +%s) ))250000000"
@@ -101,9 +233,8 @@ run_checks() {
     {"key":"forest.server.id","value":{"stringValue":"01SMOKESERVER00000000000000"}}]}'
 
   # --- send -----------------------------------------------------------------------------
-  local code
-  code=$(curl -sS -o /dev/null -w '%{http_code}' ${auth[@]+"${auth[@]}"} -H 'Content-Type: application/json' \
-    -X POST "${OTLP_URL}/v1/traces" --data @- <<JSON
+  local code json_body trace_payload log_payload metric_json_payload
+  trace_payload=$(cat <<JSON
 {"resourceSpans":[{"resource":${resource},"scopeSpans":[{"scope":{"name":"forest-smoke"},"spans":[{
   "traceId":"${trace_id}","spanId":"${span_id}","name":"GET /smoke/{id}","kind":2,
   "startTimeUnixNano":"${now_ns}","endTimeUnixNano":"${end_ns}",
@@ -117,10 +248,7 @@ run_checks() {
   "status":{"code":1}}]}]}]}
 JSON
 )
-  [[ "$code" =~ ^2 ]] && ok "POST /v1/traces -> ${code}" || bad "POST /v1/traces -> ${code}"
-
-  code=$(curl -sS -o /dev/null -w '%{http_code}' ${auth[@]+"${auth[@]}"} -H 'Content-Type: application/json' \
-    -X POST "${OTLP_URL}/v1/logs" --data @- <<JSON
+  log_payload=$(cat <<JSON
 {"resourceLogs":[{"resource":${resource},"scopeLogs":[{"scope":{"name":"forest-smoke"},"logRecords":[{
   "timeUnixNano":"${now_ns}","observedTimeUnixNano":"${now_ns}",
   "severityNumber":9,"severityText":"INFO",
@@ -129,24 +257,57 @@ JSON
   "attributes":[{"key":"forest.smoke.run","value":{"stringValue":"${rid}"}}]}]}]}]}
 JSON
 )
-  [[ "$code" =~ ^2 ]] && ok "POST /v1/logs -> ${code}" || bad "POST /v1/logs -> ${code}"
-
-  # Metrics are sent twice: OTLP/protobuf (what forest-agent exports; must work on every
-  # backend) and OTLP/JSON (VictoriaMetrics only accepts protobuf, so JSON is informational).
-  code=$(otlp_metric_pb "$rid" "$now_ns" | curl -sS -o /dev/null -w '%{http_code}' ${auth[@]+"${auth[@]}"} \
-    -H 'Content-Type: application/x-protobuf' -X POST "${OTLP_URL}/v1/metrics" --data-binary @-)
-  [[ "$code" =~ ^2 ]] && ok "POST /v1/metrics (protobuf) -> ${code}" || bad "POST /v1/metrics (protobuf) -> ${code}"
-
-  local json_body
-  json_body=$(curl -sS -w '\n%{http_code}' ${auth[@]+"${auth[@]}"} -H 'Content-Type: application/json' \
-    -X POST "${OTLP_URL}/v1/metrics" --data @- <<JSON
+  metric_json_payload=$(cat <<JSON
 {"resourceMetrics":[{"resource":${resource},"scopeMetrics":[{"scope":{"name":"forest-smoke"},"metrics":[{
   "name":"forest.smoke.json","description":"smoke test gauge (json)",
   "gauge":{"dataPoints":[{"timeUnixNano":"${now_ns}","asDouble":7,
     "attributes":[{"key":"run","value":{"stringValue":"${rid}"}}]}]}}]}]}]}
 JSON
 )
-  code="${json_body##*$'\n'}"
+
+  # The metrics pool (and Mimir's OTLP receiver) can answer 503 briefly while a freshly started
+  # backend settles; retry 5xx/connection failures up to TIMEOUT, but never permanent 4xx answers.
+  post_json() { # post_json PATH PAYLOAD -> sets code
+    local path="$1" payload="$2" deadline=$(( $(date +%s) + TIMEOUT ))
+    while :; do
+      code=$(curl -sS -o /dev/null -w '%{http_code}' ${auth[@]+"${auth[@]}"} -H 'Content-Type: application/json' \
+        -X POST "${OTLP_URL}${path}" --data "$payload")
+      if [[ "$code" =~ ^2 ]] || [[ "$code" =~ ^[34] ]] || (( $(date +%s) >= deadline )); then return 0; fi
+      sleep 2
+    done
+  }
+  post_metrics_pb() {
+    local deadline=$(( $(date +%s) + TIMEOUT ))
+    while :; do
+      code=$(otlp_metric_pb "$rid" "$now_ns" | curl -sS -o /dev/null -w '%{http_code}' ${auth[@]+"${auth[@]}"} \
+        -H 'Content-Type: application/x-protobuf' -X POST "${OTLP_URL}/v1/metrics" --data-binary @-)
+      if [[ "$code" =~ ^2 ]] || [[ "$code" =~ ^[34] ]] || (( $(date +%s) >= deadline )); then return 0; fi
+      sleep 2
+    done
+  }
+  post_metrics_json() { # sets json_body and code
+    local deadline=$(( $(date +%s) + TIMEOUT ))
+    while :; do
+      json_body=$(curl -sS -w '\n%{http_code}' ${auth[@]+"${auth[@]}"} -H 'Content-Type: application/json' \
+        -X POST "${OTLP_URL}/v1/metrics" --data "$metric_json_payload")
+      code="${json_body##*$'\n'}"
+      if [[ "$code" =~ ^2 ]] || [[ "$code" =~ ^4 ]] || (( $(date +%s) >= deadline )); then return 0; fi
+      sleep 2
+    done
+  }
+
+  post_json /v1/traces "$trace_payload"
+  [[ "$code" =~ ^2 ]] && ok "POST /v1/traces -> ${code}" || bad "POST /v1/traces -> ${code}"
+
+  post_json /v1/logs "$log_payload"
+  [[ "$code" =~ ^2 ]] && ok "POST /v1/logs -> ${code}" || bad "POST /v1/logs -> ${code}"
+
+  # Metrics are sent twice: OTLP/protobuf (what forest-agent exports; must work on every
+  # backend) and OTLP/JSON (VictoriaMetrics only accepts protobuf, so JSON is informational).
+  post_metrics_pb
+  [[ "$code" =~ ^2 ]] && ok "POST /v1/metrics (protobuf) -> ${code}" || bad "POST /v1/metrics (protobuf) -> ${code}"
+
+  post_metrics_json
   local json_ok=0
   if [[ "$code" =~ ^2 ]]; then ok "POST /v1/metrics (json) -> ${code}"; json_ok=1
   elif grep -q "json encoding isn't supported" <<<"$json_body"; then
@@ -160,7 +321,7 @@ JSON
     out=$(curl -fsS -G "${TEMPO_URL}/api/search" --data-urlencode "q=${q}" \
       --data-urlencode "start=$(( $(date +%s) - 600 ))" --data-urlencode "end=$(( $(date +%s) + 60 ))" 2>/dev/null) || return 1
     # Tempo drops leading zeros from trace ids in search results.
-    grep -q "\"traceID\":\"$(sed 's/^0*//' <<<"$trace_id")\"" <<<"$out"
+    grep -q "\"traceID\":\"${trace_id_short}\"" <<<"$out"
   }
   if poll "$TIMEOUT" tempo_found; then ok "Tempo search (TraceQL) finds trace ${trace_id}"; else bad "Tempo search did not return trace (last: ${out:-<none>})"; fi
 
@@ -201,16 +362,22 @@ JSON
   }
   if poll "$TIMEOUT" spanmetrics_found; then ok "Tempo span-metrics remote-written (traces_spanmetrics_calls_total by forest_event_type/http_route/forest_site_id)"
   else bad "span-metrics not found in metrics backend (last: ${out:-<none>})"; fi
+
+  if [[ -n "${GRAFANA_ADMIN_PASSWORD:-}" ]]; then
+    grafana_checks "$trace_id" "$trace_id_short" "$q"
+  else
+    skip "Grafana provisioning and Tempo query checks (set GRAFANA_ADMIN_PASSWORD and GRAFANA_URL)"
+  fi
 }
 
 stack_cycle() {
   local profile="$1"
-  info "=== backend: ${profile} ==="
-  $COMPOSE --profile "$profile" up -d --quiet-pull
+  info "=== backend: ${profile} (project ${project}) ==="
+  compose_stack --profile "$profile" up -d --quiet-pull
   if wait_ready; then run_checks "$profile"; fi
-  $COMPOSE --profile "$profile" ps --format 'table {{.Name}}\t{{.Image}}\t{{.Status}}'
-  info "tearing down ${profile}"
-  $COMPOSE --profile victoriametrics --profile mimir down -v --remove-orphans >/dev/null 2>&1
+  compose_stack --profile "$profile" ps --format 'table {{.Name}}\t{{.Image}}\t{{.Status}}'
+  info "tearing down ${profile} (project ${project})"
+  compose_stack --profile victoriametrics --profile mimir down -v --remove-orphans >/dev/null 2>&1
 }
 
 if [[ "${1:-}" == "--stack" ]]; then

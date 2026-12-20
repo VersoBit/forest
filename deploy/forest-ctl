@@ -479,7 +479,8 @@ cmd_registry() {
         trap 'exit 143' TERM
         compose stop registry >/dev/null || exit 1
         # shellcheck disable=SC2086  # optional flag
-        if compose run --rm --no-deps -T registry garbage-collect --delete-untagged $dry /etc/docker/registry/config.yml \
+        # Distribution Registry 3 keeps its default config at /etc/distribution/config.yml (2.8 used /etc/docker/registry/config.yml).
+        if compose run --rm --no-deps -T registry garbage-collect --delete-untagged $dry /etc/distribution/config.yml \
           | grep -Ev ': marking (blob|manifest) ' | tail -3; then
           ok "garbage collection done"
         else warn "garbage collection failed (forest-ctl logs registry)"; exit 1; fi

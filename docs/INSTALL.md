@@ -131,11 +131,15 @@ Create these records before you install (replace the IP with your server's publi
   builds (Dockerfile sites, compose services with `build:`) push there and servers pull from it, pinned by digest.
   The control plane is the token server (`https://<panel>/api/internal/registry/token`, the registry's realm): it
   signs short-lived tokens with `secrets/registry-token.key` and the registry checks them with
-  `secrets/registry-token.crt` (both created by `forest-ctl up` / `update`). Builders and servers never get a shared
-  password: each build gets a credential that pushes only to its site's repositories while the build runs, each deploy
-  command one that pulls only the deploying organization's images, for an hour. The operator credential in `.env`
-  (`FOREST_REGISTRY_USERNAME`, `FOREST_REGISTRY_PASSWORD`) is for `forest-ctl registry` and the prune job only. With `--tls internal` its certificate is not trusted by Docker on other hosts,
-  so docker builds need `--tls acme` (or the internal root trusted in each Docker daemon).
+  `secrets/registry-token.crt` (both created by `forest-ctl up` / `update`). Distribution Registry 3 (the registry
+  image) identifies that signing key by its RFC 7638 JWK thumbprint in the token's `kid` header; this release's
+  control plane signs that form, so upgrade or roll back the control plane and registry together (see
+  [SERVICE_UPGRADES.md](SERVICE_UPGRADES.md)) — changing only the registry image tag leaves tokens rejected.
+  Builders and servers never get a shared password: each build gets a credential that pushes only to its site's
+  repositories while the build runs, each deploy command one that pulls only the deploying organization's images, for
+  an hour. The operator credential in `.env` (`FOREST_REGISTRY_USERNAME`, `FOREST_REGISTRY_PASSWORD`) is for
+  `forest-ctl registry` and the prune job only. With `--tls internal` its certificate is not trusted by Docker on other
+  hosts, so docker builds need `--tls acme` (or the internal root trusted in each Docker daemon).
 - The **agents** host does *not* use Let's Encrypt. Agents pin Forest's own Fleet CA, so the edge serves
   that host with a certificate issued by the Fleet CA, and verifies agent client certificates against it.
   Behind Cloudflare, set all records to **DNS only** (grey cloud): a proxy would terminate TLS and break mTLS.
@@ -651,6 +655,32 @@ before v0.10.0 hold `APP_KEY` ciphertexts and restore as before: the migration c
 If step 3, 4 or 5 fails, `forest-ctl` **rolls back automatically**. It restores the previous deploy files and
 `FOREST_VERSION`, restores the database, storage and Fleet CA from the pre-update backup (the new migrations
 may already have run), and starts the previous version again.
+
+### Upgrading control-plane services: Registry 3.1.4, Tempo 3.1.2, Grafana 13.4.0, Valkey 9.2.2
+
+This release moves four third-party images; their volumes stay as they are and `forest-ctl update` pulls the new
+images, recreates the changed services and reloads mounted config files. Take a backup first
+(`sudo forest-ctl backup --include-registry`; snapshot `grafana-data`/`tempo-data` separately if a data rollback may be
+needed) and read the full procedures in [SERVICE_UPGRADES.md](SERVICE_UPGRADES.md). In short:
+
+- **Registry 3.1.4** keeps the `registry-data` v2 layout (digest- and tag-preserving both ways). The control-plane
+  token issuer and registry must move together because Distribution 3 resolves the signing certificate by its RFC 7638
+  JWK thumbprint `kid`; `forest-ctl update --version <previous>` rolls both back on the same volume.
+  `forest-ctl registry gc` uses the Distribution 3 config path `/etc/distribution/config.yml`.
+- **Tempo 3.1.2** runs everything in-process in monolithic mode (no Kafka): `tempo.yaml` drops `ingester`, `compactor`
+  and `metrics_generator.traces_storage`, and `FOREST_TRACES_RETENTION` now sets
+  `backend_worker.compaction.block_retention`. Tempo 3 reads existing blocks from `tempo-data` and writes vParquet5
+  (RF1); rolling back to 2.10.11 needs `query_frontend.rf1_after` in the old `tempo.yaml` to find those blocks, or a
+  `tempo-data` snapshot.
+- **Grafana 13.4.0** loads the same provisioned datasources, dashboards and alert rules without provisioning
+  warnings/errors. Restoring the same `grafana-data` volume on 13.2.8 works in tests; keep a volume snapshot if a
+  guaranteed rollback is required.
+- **Valkey 9.2.2-alpine** keeps AOF/RDB compatibility in both directions: `valkey-data` carries queues, cache,
+  sessions and locks across container replacement, and 9.1.5 still reads data written by 9.2.2.
+
+Verify with `sudo forest-ctl status`, `sudo forest-ctl registry status`, and (before or after, using disposable
+project/volumes/loopback ports) `observability/smoke-test.sh --stack all`, `deploy/tests/registry-smoke.sh` and
+`deploy/tests/valkey-smoke.sh`.
 
 ### Upgrading to v0.10.0: databases in containers
 

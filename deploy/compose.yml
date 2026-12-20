@@ -232,7 +232,7 @@ services:
 
   valkey:
     <<: [*caps, *hardened]
-    image: valkey/valkey:9.1.5-alpine
+    image: valkey/valkey:9.2.2-alpine
     logging: *logging
     restart: unless-stopped
     # Queues + cache + sessions: AOF (fsync every second) plus RDB snapshots; never evict (queued jobs).
@@ -526,7 +526,7 @@ services:
   # the registry verifies it with the certificate (forest-ctl creates both). Deletes are enabled for `forest-ctl registry gc`.
   registry:
     <<: [*caps, *hardened]
-    image: registry:2.8.3
+    image: registry:3.1.4
     logging: *logging
     restart: unless-stopped
     read_only: true
@@ -606,7 +606,7 @@ services:
 
   tempo:
     <<: [*caps, *hardened]
-    image: grafana/tempo:2.10.11
+    image: grafana/tempo:3.1.2
     profiles: [observability]
     restart: unless-stopped
     logging: *logging
@@ -655,7 +655,7 @@ services:
 
   grafana:
     <<: [*caps, *hardened]
-    image: grafana/grafana:13.2.8
+    image: grafana/grafana:13.4.0
     profiles: [observability]
     restart: unless-stopped
     logging: *logging

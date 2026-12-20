@@ -573,17 +573,21 @@ function registry_token(array $auth, array $scopes)
     ]);
 }
 
-/** The `access` claim of a token, after checking its RS256 signature against the token key. */
+/** The `access` claim of a token, after checking its RS256 signature and Distribution Registry 3 `kid`. */
 function registry_access(string $jwt): array
 {
-    [$header, $claims, $signature] = explode('.', $jwt);
+    [$encodedHeader, $encodedClaims, $signature] = explode('.', $jwt);
     $decode = fn (string $part) => base64_decode(strtr($part, '-_', '+/'));
-    $public = openssl_pkey_get_details(openssl_pkey_get_private(file_get_contents(config('builds.registry.token.key'))))['key'];
+    $private = openssl_pkey_get_private(file_get_contents(config('builds.registry.token.key')));
+    $details = openssl_pkey_get_details($private);
+    $public = $details['key'];
+    $b64 = fn (string $bytes) => rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
+    $jwk = '{"e":"'.$b64(ltrim((string) $details['rsa']['e'], "\0")).'","kty":"RSA","n":"'.$b64(ltrim((string) $details['rsa']['n'], "\0")).'"}';
 
-    expect(openssl_verify("{$header}.{$claims}", $decode($signature), $public, OPENSSL_ALGO_SHA256))->toBe(1)
-        ->and(json_decode($decode($header), true)['kid'])->toMatch('/^([A-Z2-7]{4}:){11}[A-Z2-7]{4}$/');
+    expect(openssl_verify("{$encodedHeader}.{$encodedClaims}", $decode($signature), $public, OPENSSL_ALGO_SHA256))->toBe(1)
+        ->and(json_decode($decode($encodedHeader), true)['kid'])->toBe($b64(hash('sha256', $jwk, true)));
 
-    $claims = json_decode($decode($claims), true);
+    $claims = json_decode($decode($encodedClaims), true);
     expect($claims['aud'])->toBe('forest-registry')->and($claims['exp'])->toBeLessThanOrEqual(now()->getTimestamp() + 300);
 
     return $claims['access'];
