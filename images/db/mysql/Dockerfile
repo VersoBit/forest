@@ -39,7 +39,8 @@ LABEL org.opencontainers.image.title="forest-mysql" \
       org.opencontainers.image.licenses="GPL-2.0-only AND Apache-2.0" \
       sh.forest.db.engine="mysql" \
       sh.forest.db.xtrabackup="${XB_PACKAGE}-${XB_VERSION}"
-RUN set -eu; \
+RUN --mount=type=bind,source=images/db/mysql/series.sh,target=/tmp/mysql-series.sh \
+    set -eu; \
     case "${TARGETARCH}" in \
       amd64) arch=x86_64;  sum="${XB_SHA256_AMD64}" ;; \
       arm64) arch=aarch64; sum="${XB_SHA256_ARM64}" ;; \
@@ -56,7 +57,7 @@ RUN set -eu; \
     rm -f "/tmp/${rpm}"; \
     # mysqlbinlog (binlog replay for PITR) is not in the server-minimal package: take it from the client RPM of the \
     # exact server version, checked against MySQL's signing key that the base image ships. \
-    series="${MYSQL_VERSION%.*}"; series="${series%.*}"; \
+    series="$(sh /tmp/mysql-series.sh "${ENGINE_VERSION}" "${MYSQL_VERSION}")"; \
     client="mysql-community-client-${MYSQL_VERSION}.${arch}.rpm"; \
     curl -fsSL -o "/tmp/${client}" "https://repo.mysql.com/yum/mysql-${series}-community/el/9/${arch}/${client}"; \
     rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-mysql; \
