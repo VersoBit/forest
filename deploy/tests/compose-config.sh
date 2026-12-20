@@ -120,11 +120,10 @@ for piece in "--requirepass \"\$\$REDISCLI_AUTH\"" "--appendonly \"\$\$FOREST_VA
   [[ "$val_cmd" == *"$piece"* ]] || fail "valkey command missing quoted placeholder $piece"
 done
 if printf '%s' "$val_cmd" | grep -Fq -- "\${FOREST_VALKEY_"; then fail "valkey command interpolates tuning values"; fi
-[ "$(q '.services.valkey.environment.FOREST_VALKEY_APPENDONLY')" = yes ] \
-  && [ "$(q '.services.valkey.environment.FOREST_VALKEY_APPENDFSYNC')" = everysec ] \
-  && [ "$(q '.services.valkey.environment.FOREST_VALKEY_MAXMEMORY')" = 128mb ] \
-  && [ "$(q '.services.valkey.environment.FOREST_VALKEY_MAXMEMORY_POLICY')" = noeviction ] \
-  || fail "valkey default environment: $(q '.services.valkey.environment | {FOREST_VALKEY_APPENDONLY,FOREST_VALKEY_APPENDFSYNC,FOREST_VALKEY_MAXMEMORY,FOREST_VALKEY_MAXMEMORY_POLICY}')"
+jq -e '.services.valkey.environment |
+  .FOREST_VALKEY_APPENDONLY == "yes" and .FOREST_VALKEY_APPENDFSYNC == "everysec" and
+  .FOREST_VALKEY_MAXMEMORY == "128mb" and .FOREST_VALKEY_MAXMEMORY_POLICY == "noeviction"' "$work/out.json" >/dev/null \
+  || fail "valkey default environment"
 pass "PostgreSQL tuning defaults are parameterized with durability intact; Valkey uses quoted env args with safe defaults"
 
 for pair in relay:48MiB edge:96MiB registry:192MiB gateway:48MiB loki:300MiB tempo:300MiB \
@@ -138,8 +137,7 @@ done
 pass "Go services get headroom GOMEMLIMIT defaults and Loki's cache size is parameterized"
 
 render '' ''
-[ "$(q '.services | has("gateway")')" = false ] && [ "$(q '.services | has("loki")')" = false ] \
-  && [ "$(q '.services | has("postgres")')" = true ] \
+jq -e '.services | has("postgres") and (has("gateway") or has("loki") | not)' "$work/out.json" >/dev/null \
   || fail "default profile service selection"
 pass "the default profile renders the core stack without observability services"
 
@@ -166,10 +164,9 @@ done
 for value in no always 384mb allkeys-lru; do
   [[ "$val_cmd" != *"$value"* ]] || fail "valkey command interpolated override value $value"
 done
-[ "$(q '.services.valkey.environment.FOREST_VALKEY_APPENDONLY')" = no ] \
-  && [ "$(q '.services.valkey.environment.FOREST_VALKEY_APPENDFSYNC')" = always ] \
-  && [ "$(q '.services.valkey.environment.FOREST_VALKEY_MAXMEMORY')" = 384mb ] \
-  && [ "$(q '.services.valkey.environment.FOREST_VALKEY_MAXMEMORY_POLICY')" = allkeys-lru ] \
+jq -e '.services.valkey.environment |
+  .FOREST_VALKEY_APPENDONLY == "no" and .FOREST_VALKEY_APPENDFSYNC == "always" and
+  .FOREST_VALKEY_MAXMEMORY == "384mb" and .FOREST_VALKEY_MAXMEMORY_POLICY == "allkeys-lru"' "$work/out.json" >/dev/null \
   || fail "valkey override environment"
 for pair in relay:96MiB edge:192MiB registry:384MiB gateway:128MiB loki:1600MiB tempo:768MiB \
   victoriametrics:768MiB grafana:768MiB; do
@@ -183,9 +180,9 @@ pass "memory, shm, database tuning, GOMEMLIMIT and Loki cache overrides render t
 
 # --- optional public health check credentials, scoped to horizon only -------------------------------------
 render $'FOREST_HEALTH_ACCESS_HOST=health.example.test\nFOREST_HEALTH_ACCESS_CLIENT_ID=client-id-value\nFOREST_HEALTH_ACCESS_CLIENT_SECRET=client-secret-value'
-[ "$(q '.services.horizon.environment.FOREST_HEALTH_ACCESS_HOST')" = health.example.test ] \
-  && [ "$(q '.services.horizon.environment.FOREST_HEALTH_ACCESS_CLIENT_ID')" = client-id-value ] \
-  && [ "$(q '.services.horizon.environment.FOREST_HEALTH_ACCESS_CLIENT_SECRET')" = client-secret-value ] \
+jq -e '.services.horizon.environment |
+  .FOREST_HEALTH_ACCESS_HOST == "health.example.test" and .FOREST_HEALTH_ACCESS_CLIENT_ID == "client-id-value" and
+  .FOREST_HEALTH_ACCESS_CLIENT_SECRET == "client-secret-value"' "$work/out.json" >/dev/null \
   || fail "horizon did not receive the health access variables"
 [ "$(q '.services.horizon.environment.FOREST_AGENT_API_THREADS')" = 128 ] \
   || fail "horizon no longer inherits the complete control-plane environment"
