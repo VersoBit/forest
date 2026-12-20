@@ -484,6 +484,16 @@ write_env() {
   # Servers -> Add server -> This machine: off unless asked for (forest-ctl local-server allow|deny changes it later).
   if [ "$ALLOW_LOCAL_SERVER" = 1 ]; then env_set FOREST_HOST_ALLOW_LOCAL_SERVER 1; else env_default FOREST_HOST_ALLOW_LOCAL_SERVER 0; fi
   env_default FOREST_BACKUP_KEEP "14"
+  if [ -n "$CP_RESERVE" ]; then
+    case "$CP_RESERVE" in
+      *[!0-9]*) warn "FOREST_CP_RESERVE_MB=$CP_RESERVE is not a number; ignoring it"; CP_RESERVE="" ;;
+      *)
+        local z="${CP_RESERVE%%[!0]*}"
+        CP_RESERVE="${CP_RESERVE#"$z"}"
+        CP_RESERVE="${CP_RESERVE:-0}"
+        ;;
+    esac
+  fi
   if [ -n "$CP_RESERVE" ]; then env_set FOREST_CP_RESERVE_MB "$CP_RESERVE"; else env_default FOREST_CP_RESERVE_MB "1536"; fi
   if [ -n "$SOURCE_DIR" ]; then env_set FOREST_DEPLOY_SOURCE "$SOURCE_DIR"; fi
   if [ "$FROM_SOURCE" = 1 ]; then env_set FOREST_PULL 0; else env_default FOREST_PULL 1; fi
@@ -523,7 +533,7 @@ check_subnet() {
 
 # --- start ----------------------------------------------------------------------------------------------
 kctl() { FOREST_DIR="$FOREST_DIR" FOREST_PROJECT="$FOREST_PROJECT" /usr/local/bin/forest-ctl "$@"; }
-dc() { COMPOSE_PROFILES="$(env_get COMPOSE_PROFILES)" docker compose -p "$FOREST_PROJECT" --env-file "$ENV_FILE" -f "$FOREST_DIR/deploy/compose.yml" "$@"; }
+dc() { COMPOSE_PROFILES="$(env_get COMPOSE_PROFILES)" FOREST_CP_RESERVE_MB="$(env_get FOREST_CP_RESERVE_MB)" docker compose -p "$FOREST_PROJECT" --env-file "$ENV_FILE" -f "$FOREST_DIR/deploy/compose.yml" "$@"; }
 
 start_stack() {
   info "Starting Forest $VERSION"

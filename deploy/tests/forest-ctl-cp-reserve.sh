@@ -24,7 +24,7 @@ inst() { # inst DIR [install args...] : source install.sh in a subshell, run wri
     mkdir -p "$FOREST_DIR"
     # shellcheck source=/dev/null
     . "$here/../install.sh" "$@"
-    write_env >/dev/null 2>&1
+    write_env >/dev/null
     env_get FOREST_CP_RESERVE_MB
   )
 }
@@ -35,7 +35,65 @@ grep -q '^FOREST_CP_RESERVE_MB=2048$' "$work/i-env/.env" || fail "env override m
 [ "$(inst "$work/i-default" 2>/dev/null)" = 1536 ] || fail "fresh install default reserve"
 # Re-running without the option keeps the value already stored.
 [ "$(inst "$work/i-env" 2>/dev/null)" = 2048 ] || fail "re-run without the option changed the reserve"
-pass "install.sh persists FOREST_CP_RESERVE_MB from the environment or --cp-reserve-mb (default 1536, re-runs keep it)"
+[ "$(inst "$work/i-zeros" --cp-reserve-mb 0008 2>/dev/null)" = 8 ] || fail "leading zeros in the flag were not normalised"
+[ "$(inst "$work/i-zero" --cp-reserve-mb 000 2>/dev/null)" = 0 ] || fail "zero flag was not persisted as 0"
+out="$(FOREST_CP_RESERVE_MB='abc;touch injected' inst "$work/i-bad" 2>"$work/bad.err")" || fail "invalid override aborted the install"
+[ "$out" = 1536 ] || fail "invalid override persisted as '$out'"
+grep -q '^FOREST_CP_RESERVE_MB=1536$' "$work/i-bad/.env" || fail "invalid override wrote .env: $(grep CP_RESERVE "$work/i-bad/.env")"
+grep -q 'is not a number; ignoring it' "$work/bad.err" || fail "no warning for the invalid override: $(cat "$work/bad.err")"
+pass "install.sh persists FOREST_CP_RESERVE_MB from the environment or --cp-reserve-mb (default 1536, re-runs keep it, non-numbers never reach .env)"
+
+installer_dc_reserve() { # installer_dc_reserve DIR EXPORTED : reserve seen by installer.sh's dc wrapper
+  local dir="$1" exported="$2"
+  (
+    export FOREST_INSTALL_SOURCED=1 FOREST_DIR="$dir" FOREST_DOMAIN=forest.example.com FOREST_TLS=internal FOREST_CP_RESERVE_MB="$exported"
+    mkdir -p "$FOREST_DIR/deploy"
+    printf 'services: {}\n' > "$FOREST_DIR/deploy/compose.yml"
+    set --
+    # shellcheck source=/dev/null
+    . "$here/../install.sh"
+    docker() { printf '%s' "${FOREST_CP_RESERVE_MB-<unset>}"; }
+    dc config
+  )
+}
+ctl_compose_reserve() { # ctl_compose_reserve DIR EXPORTED : reserve seen by forest-ctl's compose wrapper
+  local dir="$1" exported="$2"
+  (
+    export FOREST_DIR="$dir" FOREST_CTL_SOURCED=1 FOREST_SYSTEMD_DIR="$work/systemd-compose" FOREST_CP_RESERVE_MB="$exported"
+    # shellcheck source=/dev/null
+    . "$here/../forest-ctl"
+    docker() { printf '%s' "${FOREST_CP_RESERVE_MB-<unset>}"; }
+    compose config
+  )
+}
+normalize_reserve() { # normalize_reserve DIR : ensure-host on a systemd 8192 MiB host persists the effective reserve
+  local dir="$1"
+  (
+    export FOREST_DIR="$dir" FOREST_CTL_SOURCED=1 FOREST_SYSTEMD_DIR="$work/systemd-normalize"
+    mkdir -p "$FOREST_DIR/deploy"
+    printf 'services: {}\n' > "$FOREST_DIR/deploy/compose.yml"
+    # shellcheck source=/dev/null
+    . "$here/../forest-ctl"
+    ensure_registry_token_key() { return 0; }
+    docker() { [ "$1 $2" = "info --format" ] && printf 'systemd\n'; }
+    mem_total_mb() { printf '8192'; }
+    cpu_cores() { printf '4'; }
+    systemctl() { return 0; }
+    cmd_ensure_host >/dev/null 2>&1
+  )
+}
+# Flag beats an exported environment value; both wrappers force the persisted effective value over the caller's env.
+[ "$(FOREST_CP_RESERVE_MB=9000 inst "$work/i-prec" --cp-reserve-mb 3072 2>/dev/null)" = 3072 ] || fail "flag did not override the environment"
+grep -q '^FOREST_CP_RESERVE_MB=3072$' "$work/i-prec/.env" || fail "precedence persisted: $(grep CP_RESERVE "$work/i-prec/.env")"
+[ "$(installer_dc_reserve "$work/i-prec" 9000)" = 3072 ] || fail "installer dc sent the exported reserve instead of the persisted 3072"
+[ "$(ctl_compose_reserve "$work/i-prec" 9000)" = 3072 ] || fail "forest-ctl compose sent the exported reserve instead of the persisted 3072"
+# With no flag, 9000 on an 8192 MiB host persists the clamped 4096; both wrappers send 4096 even with 9000 exported.
+FOREST_CP_RESERVE_MB=9000 inst "$work/i-clamp" >/dev/null 2>&1 || fail "clamp setup failed"
+normalize_reserve "$work/i-clamp"
+grep -q '^FOREST_CP_RESERVE_MB=4096$' "$work/i-clamp/.env" || fail "clamped install reserve: $(grep CP_RESERVE "$work/i-clamp/.env")"
+[ "$(installer_dc_reserve "$work/i-clamp" 9000)" = 4096 ] || fail "installer dc sent 9000 instead of the clamped 4096"
+[ "$(ctl_compose_reserve "$work/i-clamp" 9000)" = 4096 ] || fail "forest-ctl compose sent 9000 instead of the clamped 4096"
+pass "flag/env precedence and clamping persist the effective reserve and both compose wrappers force it over an exported value"
 
 # The stored override reaches forest-ctl ensure-host (the same path install.sh runs after write_env).
 reached="$( (
@@ -80,6 +138,31 @@ mem_total_mb() { printf '%s' "$MEM_MB"; }
 cpu_cores() { printf '4'; }
 systemctl_log="$work/systemctl.log"; : > "$systemctl_log"
 systemctl() { printf '%s\n' "$*" >> "$systemctl_log"; return 0; }
+
+# cp_reserve_mb normalizes decimal input before any bash arithmetic (base-10 leading zeros, oversized values).
+reserve_case() { # reserve_case VALUE EXPECTED [WARN]
+  env_set FOREST_CP_RESERVE_MB "$1"
+  : > "$work/cp.err"
+  local got
+  got="$(cp_reserve_mb 2>"$work/cp.err")" || fail "cp_reserve_mb '$1' failed: $(cat "$work/cp.err")"
+  [ "$got" = "$2" ] || fail "cp_reserve_mb '$1' = '$got', want '$2' (stderr: $(cat "$work/cp.err"))"
+  if [ "${3:-0}" = 1 ]; then
+    grep -q 'is not a number' "$work/cp.err" || fail "cp_reserve_mb '$1' did not warn"
+  else
+    [ ! -s "$work/cp.err" ] || fail "cp_reserve_mb '$1' warned: $(cat "$work/cp.err")"
+  fi
+}
+reserve_case 08 8
+reserve_case 000000 0
+reserve_case 0002048 2048
+reserve_case 8191 8191
+reserve_case 8192 4096
+reserve_case 0009000 4096
+reserve_case 999999999999999999999999999999999999 4096
+reserve_case abc 1536 1
+reserve_case '12 3' 1536 1
+sed -i '/^FOREST_CP_RESERVE_MB=/d' "$ENV_FILE"
+pass "cp_reserve_mb normalises leading zeros (including 08) and oversized integers before arithmetic"
 
 # Operator drop-ins in both slice drop-in directories must survive.
 mkdir -p "$S/forestcp.slice.d" "$S/forest.slice.d"

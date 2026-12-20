@@ -113,7 +113,7 @@ require_install() {
 }
 
 compose() {
-  COMPOSE_PROFILES="$(env_get COMPOSE_PROFILES)" \
+  COMPOSE_PROFILES="$(env_get COMPOSE_PROFILES)" FOREST_CP_RESERVE_MB="$(env_get FOREST_CP_RESERVE_MB)" \
     docker compose -p "$FOREST_PROJECT" --env-file "$ENV_FILE" -f "$COMPOSE_FILE" "$@"
 }
 
@@ -1925,11 +1925,21 @@ host_write_channel() {
 # Needs Docker's systemd cgroup driver (cgroup_parent names a slice); with another driver the slices are skipped.
 mem_total_mb() { awk '/^MemTotal:/ { printf "%d", $2 / 1024 }' /proc/meminfo 2>/dev/null; }
 cpu_cores() { nproc 2>/dev/null || getconf _NPROCESSORS_ONLN; }
+decimal_strip_zeros() { local n="$1" z; z="${n%%[!0]*}"; n="${n#"$z"}"; printf '%s' "${n:-0}"; }
+decimal_ge() { # decimal_ge A B : canonical nonnegative decimal strings (no leading zeros)
+  local LC_ALL=C
+  if [ "${#1}" -ne "${#2}" ]; then [ "${#1}" -gt "${#2}" ]; return; fi
+  [[ "$1" == "$2" || "$1" > "$2" ]]
+}
 cp_reserve_mb() {
   local r total
   r="$(env_get FOREST_CP_RESERVE_MB 1536)"; total="$(mem_total_mb)"
   case "$r" in '' | *[!0-9]*) warn "FOREST_CP_RESERVE_MB=$r is not a number; using 1536"; r=1536 ;; esac
-  if [ -n "$total" ] && [ "$r" -ge "$total" ]; then r=$((total / 2)); fi
+  r="$(decimal_strip_zeros "$r")"
+  if [[ "$total" =~ ^[0-9]+$ ]]; then
+    total="$(decimal_strip_zeros "$total")"
+    if decimal_ge "$r" "$total"; then r=$((total / 2)); fi
+  fi
   printf '%s' "$r"
 }
 env_put() { if [ "$(env_get "$1")" != "$2" ] || ! grep -qE "^$1=" "$ENV_FILE"; then env_set "$1" "$2"; fi; }
