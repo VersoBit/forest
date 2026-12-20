@@ -63,11 +63,19 @@ DR_FILE="$DR_DIR/dr.env"
 STATE_DIR="$FOREST_DIR/state"
 DR_STATE="$STATE_DIR/dr.state"
 DR_JSON="$STATE_DIR/dr.json"
-TMP_LIST=""
-# shellcheck disable=SC2086  # mktemp paths, space-separated
-cleanup() { [ -z "$TMP_LIST" ] || rm -rf $TMP_LIST; }
+TMP_LIST=()
+cleanup() {
+  [ "${#TMP_LIST[@]}" -gt 0 ] || return 0
+  rm -rf -- "${TMP_LIST[@]}"
+  TMP_LIST=()
+}
 trap cleanup EXIT
-tmpdir() { local d; d="$(mktemp -d "${1:-${TMPDIR:-/tmp}}/.forest.XXXXXX")"; TMP_LIST="$TMP_LIST $d"; echo "$d"; }
+tmpdir() { # tmpdir VAR [PARENT] : create a temporary directory, register it for cleanup, and store its path in VAR
+  local tmp_path
+  tmp_path="$(mktemp -d -- "${2:-${TMPDIR:-/tmp}}/.forest.XXXXXX")" || die "could not create a temporary directory"
+  TMP_LIST+=("$tmp_path")
+  printf -v "$1" '%s' "$tmp_path"
+}
 
 # --- output -----------------------------------------------------------------------------------------
 if [ -t 1 ]; then B=$'\e[1m'; R=$'\e[31m'; G=$'\e[32m'; Y=$'\e[33m'; N=$'\e[0m'; else B=; R=; G=; Y=; N=; fi
@@ -610,7 +618,7 @@ fetch_bundle() { # fetch_bundle VERSION DEST_DIR
     return 0
   fi
   repo="$(env_get FOREST_REPO "$FOREST_REPO_DEFAULT")"
-  tmp="$(tmpdir)"
+  tmpdir tmp
   curl -fsSL --retry 3 -o "$tmp/forest-deploy.tar.gz" "https://github.com/$repo/releases/download/$version/forest-deploy.tar.gz" \
     || { rm -rf "$tmp"; die "could not download forest-deploy.tar.gz for $version from github.com/$repo"; }
   # Fail closed: a bundle is never installed unverified (FOREST_DEPLOY_SOURCE copies above are the operator's own).
@@ -926,7 +934,7 @@ ct_salt() {
 dr_seal() {
   local plain="$1" out="$2" name="$3" created="$4" salt key header mac ct
   ct="$out.ct"
-  TMP_LIST="$TMP_LIST $ct"
+  TMP_LIST+=("$ct")
   openssl enc -aes-256-cbc -pbkdf2 -iter "$DR_KDF_ITER" -md sha256 -salt -pass env:FOREST_DR_PASS -in "$plain" -out "$ct" || { rm -f "$ct"; return 1; }
   salt="$(rand_hex 8)"
   while [ "$salt" = "$(ct_salt "$ct" 0)" ]; do salt="$(rand_hex 8)"; done
@@ -953,7 +961,7 @@ is_sealed() { [ "$(head -n 1 "$1" 2>/dev/null)" = "$DR_FORMAT" ]; }
 dr_open() {
   local file="$1" out="$2" expect="${3:-}" label priv copy hlen line1 name created kdf salt want key have size
   label="$(basename "$file")"
-  priv="$(tmpdir)"; chmod 700 "$priv"
+  tmpdir priv; chmod 700 "$priv"
   copy="$priv/backup.fdr"
   cp -- "$file" "$copy" || die "$label could not be read"
   chmod 600 "$copy"
@@ -1221,7 +1229,7 @@ cmd_backup() {
   local ts name work out
   ts="$(date -u +%Y%m%dT%H%M%SZ)"
   name="forest-backup-$ts$label"
-  work="$(tmpdir "$BACKUP_DIR")"
+  tmpdir work "$BACKUP_DIR"
   [ "$quiet" = 1 ] || info "backup $name"
 
   is_running postgres || compose up -d --wait postgres >/dev/null
@@ -1283,7 +1291,7 @@ cmd_backup() {
 
   out="$BACKUP_DIR/$name.tar.gz"
   # The plaintext archive must not outlive a failed or interrupted encryption (cleanup on exit removes both).
-  TMP_LIST="$TMP_LIST $out.tmp $BACKUP_DIR/$name.fdr.tmp"
+  TMP_LIST+=("$out.tmp" "$BACKUP_DIR/$name.fdr.tmp")
   tar -C "$work" -czf "$out.tmp" . || die "could not write $out.tmp"
   if [ -n "$pass" ]; then
     if ! FOREST_DR_PASS="$pass" dr_seal "$out.tmp" "$BACKUP_DIR/$name.fdr.tmp" "$name" "$ts"; then
@@ -1317,7 +1325,7 @@ cmd_backup() {
 cmd_backup_scheduled() {
   local err rc=0
   err="$(mktemp "${TMPDIR:-/tmp}/.forest-backup-err.XXXXXX")"
-  ( trap cleanup EXIT; cmd_backup "$@" ) 2> "$err" || rc=$?
+  ( TMP_LIST=(); trap cleanup EXIT; cmd_backup "$@" ) 2> "$err" || rc=$?
   cat "$err" >&2
   if [ "$rc" != 0 ]; then
     state_set "failure_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
@@ -1529,7 +1537,7 @@ restore_age_note() {
 
 do_restore() { # do_restore FILE KEEP_ENV [FORCE]
   local file="$1" keep_env="$2" force="${3:-0}" work
-  work="$(tmpdir)"
+  tmpdir work
   info "restoring $(basename "$file")"
   extract_backup "$file" "$work" "${RESTORE_EXPECT:-}"
   sed 's/^/  /' "$work/manifest" 2>/dev/null | grep -v '^  image\.' || true
@@ -2135,7 +2143,7 @@ local_server_enable() {
   ok "edge passes every host it does not serve itself to the local edge"
   info "Enrolling this machine's agent"
   token="${url##*/install/}"
-  tmp="$(tmpdir)"
+  tmpdir tmp
   # Through the local edge (works before DNS, and with FOREST_TLS=internal).
   edge_curl "$(env_get FOREST_DOMAIN)" "/install/$token" -f --retry 10 --retry-connrefused --retry-all-errors --retry-delay 2 -o "$tmp/install.sh" \
     || die "downloading the install script failed"
@@ -2313,7 +2321,8 @@ dr_setup() {
 
   if [ "$check" = 1 ]; then
     local probe
-    probe="$(tmpdir)/check"
+    tmpdir probe
+    probe="$probe/check"
     printf 'forest dr check %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$probe"
     s3_put "$probe" "$(s3_prefix).forest-dr-check" || die "writing to s3://$bucket/$(s3_prefix) failed: check the endpoint, bucket, region and keys (settings were saved; re-run dr setup to change them)"
     s3_list "$(s3_prefix)" >/dev/null || die "listing s3://$bucket/$(s3_prefix) failed: the keys need s3:ListBucket (restore finds the latest backup by listing)"
@@ -2466,7 +2475,7 @@ drill_check() { # drill_check NAME OK DETAIL : one line of the report; counts fa
 # drill_run BACKUP : restore and check (run in a subshell). Exit status = number of failed checks (0 = passed).
 drill_run() {
   local backup="$1" work dir
-  work="$(tmpdir)"
+  tmpdir work
   dir="$(drill_dir)"
   extract_backup "$backup" "$work" "${DRILL_EXPECT:-}"
   restore_kek_check "$work" 0
@@ -2571,7 +2580,7 @@ dr_drill() {
   started="$(date -u +%s)"; dir="$(drill_dir)"
   drill_teardown
   local fetched
-  fetched="$(tmpdir)"
+  tmpdir fetched
   if [ -n "$backup" ]; then
     src="$(restore_source "$backup")"
   elif [ "$local_only" = 0 ] && s3_configured; then
@@ -2586,7 +2595,7 @@ dr_drill() {
     die "no backup to drill"
   fi
   say "  backup: $(basename "$src")"
-  ( trap cleanup EXIT; drill_run "$src" ) || rc=$?
+  ( TMP_LIST=(); trap cleanup EXIT; drill_run "$src" ) || rc=$?
   local problems=""
   if [ -f "$dir/problems" ]; then problems="$(cat "$dir/problems")"; fi
   drill_teardown
@@ -2640,7 +2649,7 @@ cmd_update() {
 
   # 2. stage the new deploy bundle, switch version, pull
   local staged
-  staged="$(tmpdir)"
+  tmpdir staged
   fetch_bundle "$target" "$staged"
   install_bundle "$staged"; rm -rf "$staged"
   env_set FOREST_VERSION "$target"
