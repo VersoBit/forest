@@ -186,11 +186,15 @@ it applies the config with those certificates over HTTP-01 (`rate_limits_refused
 ## Edge ingress authentication and fallback (`edge.origin_pull_client_auth`, `edge.shared_origin_fallback`)
 `edge.origin_pull_client_auth` adds `edge.caddy.apply` `sites[].tls.client_ca_file` (exact path under
 `/etc/forest/trust/<name>.pem`). The agent validates the path syntax, refuses TLS-off sites, verifies the named CA file
-exists and contains a parseable certificate on the host before loading Caddy, and renders SNI-scoped
-`tls_connection_policies` with `require_and_verify` and a file CA. Exact SNI policies precede wildcard policies;
-explicit ordinary-TLS policies are inserted for unprotected exact hosts covered by a wildcard policy, followed by a
-trailing empty policy; `strict_sni_host` is enabled for ordinary mTLS routes. The compiler requires
-`edge.origin_pull_client_auth` on the server's agent and refuses backend, TLS-off and unavailable routes.
+exists on the host and contains a currently valid signing Certificate Authority certificate (not merely a parseable
+leaf) before loading Caddy, and renders SNI-scoped `tls_connection_policies` with `require_and_verify` and a file CA.
+Exact SNI policies precede wildcard policies; explicit ordinary-TLS policies are inserted for unprotected exact hosts
+covered by a wildcard policy, followed by a trailing empty policy; `strict_sni_host` is enabled for ordinary mTLS
+routes. Wildcard map entries protect wildcard domain rows; an explicitly unprotected exact host stays on ordinary TLS
+even under a wildcard entry. A domain with a www redirect must list both its served and redirect hostnames with the
+same CA bundle (partial pairs and conflicting bundles are refused); test domains and legacy Compose domains configured
+in the map receive the same client CA. The compiler requires `edge.origin_pull_client_auth` on the server's agent and
+refuses backend, TLS-off and unavailable routes.
 
 `edge.shared_origin_fallback` adds mutually exclusive site fields `sites[].shared_fallback_hosts` (unique bounded
 wildcards) or `sites[].shared_fallback_any_host: true`, both requiring `tls.client_ca_file` and a single exact canonical
@@ -201,14 +205,19 @@ TLS routes match `{http.request.tls.server_name} == {http.request.host}`, the fa
 `not` all known routed hosts (and its bounded host matcher when bounded), bounded hosts join
 `automatic_https.skip_certificates`, `skip_unmapped_hosts` is false when server logs exist, and a route-scoped `vars`
 handler selects the canonical site's `access_logger_names` when it has an access log. Normal and fallback routes are
-ordered exact before wildcard before fallback. `Manager.SetUpstreams` (blue/green container swaps) updates both marked
-handlers in one Caddy load and restores running config and `bootstrap.json` on persistence failure; a fallback route
-without the swap marker is refused. The compiler requires `edge.shared_origin_fallback` on the server's agent.
+ordered exact before wildcard before fallback. `Manager.SetUpstreams` (blue/green container swaps) updates the site's
+primary route, every numeric TLS group sibling (`<route id>-<n>`) and every marked fallback handler in one Caddy load
+and restores all of them plus `bootstrap.json` on persistence failure; any covered fallback route without the swap
+marker is refused. The compiler requires `edge.shared_origin_fallback` on the server's agent.
 
 Connection-peer headers are compiled into the existing `sites[].request_headers` (`fn.v1`); header names must match
-`^[A-Za-z][A-Za-z0-9-]{0,63}$`. Both new ingress maps are validated strictly by the control plane and their optional
-fields are stripped for agents without the corresponding feature. The control plane validates configuration, route
-shape and agent support; on-host CA existence and usability is checked by the agent.
+`^[A-Za-z][A-Za-z0-9-]{0,63}$`. Both new ingress maps are validated strictly by the control plane and must be JSON
+objects (`{}` allowed; top-level lists, invalid hostnames and malformed values are refused). The control plane validates
+configuration, route shape and agent support; on-host CA existence and usable signing CA validation is checked by the
+agent. Dispatch refuses (with `InvalidCommandPayload`, before queueing) any `edge.caddy.apply` payload that uses
+`tls.client_ca_file` or shared fallback fields when the target agent lacks the corresponding feature; these protected
+fields are never silently stripped, so a downgraded or re-enrolled agent cannot receive a weakened route. Ordinary
+routes without those fields remain compatible with older agents.
 
 ## Secrets on servers (v0.10.0)
 **Env files on tmpfs.** `deploy.prepare` writes `env_file` to `/run/forest/env/<site>.env` (directory 0711 root, file

@@ -2,7 +2,9 @@
 
 Operator settings for the edge's TLS origin client authentication, shared ingress fallbacks, connection-peer headers
 and public-edge deployment health checks. All values are neutral examples; put site-, tenant- and host-specific maps
-in your deployment's own environment file (`../custom.env` for JSON maps) rather than in the repository or panel.
+in your deployment's own environment file (`../custom.env` for JSON maps) rather than in the repository or panel. Each
+variable must hold a top-level JSON object: `{}` is allowed for an empty map, while top-level lists (including `[]`),
+malformed JSON, invalid hostnames and wrong value types are refused.
 
 ## Per-hostname origin-pull client authentication
 
@@ -15,16 +17,24 @@ FOREST_EDGE_ORIGIN_PULL_CLIENT_CAS='{"shop.example.com":"/etc/forest/trust/origi
 
 The project ships no CA bundle or client certificate. Place the operator-provided CA bundle on every managed server
 that terminates the protected hosts under `/etc/forest/trust/<name>.pem`; the path must match
-`^/etc/forest/trust/[a-z0-9][a-z0-9-]{0,62}\.pem$`.
+`^/etc/forest/trust/[a-z0-9][a-z0-9-]{0,62}\.pem$`. The bundle must contain a currently valid signing Certificate
+Authority certificate (`CA:TRUE` with certificate-signing usage or unrestricted key usage); a leaf certificate is not
+accepted.
 
-The control plane validates the JSON shape, hostname keys, CA path pattern, that the route is a direct HTTPS route
-(not a load-balancer backend, not TLS off, and with an available certificate), and that the server's agent advertises
-the `edge.origin_pull_client_auth` feature. It compiles `sites[].tls.client_ca_file`; it does not inspect the CA file
-itself because the file lives on the managed server. The agent verifies at apply time that the named CA file exists and
-contains usable PEM certificates, failing closed before contacting Caddy. The rendered Caddy config uses SNI-scoped
-`tls_connection_policies` with `require_and_verify` and a file CA, exact SNI policies before wildcard policies, explicit
-ordinary-TLS policies for unprotected exact hosts that would otherwise match a wildcard policy, and a trailing empty
-policy for unrelated TLS hosts. `strict_sni_host` is enabled for ordinary mTLS routes.
+The control plane validates the JSON object shape, hostname keys, CA path pattern, that the route is a direct HTTPS
+route (not a load-balancer backend, not TLS off, and with an available certificate), and that the server's agent
+advertises the `edge.origin_pull_client_auth` feature. It compiles `sites[].tls.client_ca_file`; it does not inspect
+the CA file itself because the file lives on the managed server. The agent verifies at apply time that the named CA
+file exists and contains a usable signing CA certificate, failing closed before contacting Caddy. The rendered Caddy
+config uses SNI-scoped `tls_connection_policies` with `require_and_verify` and a file CA, exact SNI policies before
+wildcard policies, explicit ordinary-TLS policies for unprotected exact hosts that would otherwise match a wildcard
+policy, and a trailing empty policy for unrelated TLS hosts. `strict_sni_host` is enabled for ordinary mTLS routes.
+
+Wildcard map entries protect wildcard domain rows only; an explicitly unprotected exact host stays on ordinary TLS even
+when a wildcard entry would match it. A domain with a `www` redirect must list both its served and redirect hostnames
+with the same CA bundle (a partial pair or conflicting bundles are rejected clearly). Test domains and legacy Compose
+service domains configured in the map receive the same client CA, and the deployment health probe treats a hostname as
+origin-pull protected only when that exact hostname is configured.
 
 ## Shared origin fallbacks
 
@@ -48,10 +58,13 @@ wildcard hosts. Bounded fallback hosts are added to `automatic_https.skip_certif
 route selects the canonical site's logger through the route-scoped `access_logger_names` variable. HTTP `:80` routes are
 preserved.
 
-Blue/green upstream swaps update the primary and marked fallback upstream handlers in one atomic Caddy load and
-persist the result to `bootstrap.json`. If persistence fails, the running config and the previous `bootstrap.json` are
-restored with a bounded independent recovery context; recovery errors are reported. Legacy fallback routes without the
-swap marker are refused rather than partially swapped.
+Blue/green upstream swaps update the primary route, every numeric TLS group sibling (`<route id>-<n>`) and each marked
+fallback upstream handler in one atomic Caddy load and persist the result to `bootstrap.json`. Sibling discovery only
+accepts compiler site route ids with numeric group suffixes on the same server (and matching access logger when routed
+hosts are logged), so compose `-svc-` routes, function mounts and independent similarly named routes are untouched. If
+persistence fails, the running config and the previous `bootstrap.json` are restored with a bounded independent recovery
+context; recovery errors are reported. Any covered fallback route without the swap marker is refused rather than
+partially swapped.
 
 ## Connection-peer request headers
 
@@ -73,8 +86,10 @@ Deployment health checks normally probe the server's public or private address d
 configured in `FOREST_EDGE_ORIGIN_PULL_CLIENT_CAS`, a direct probe cannot present the proxy's client certificate: the
 control plane instead requests `https://<host><path>?forest_probe=<24 hex>` through the public edge with strict TLS
 verification, no redirects, no direct-IP override, `User-Agent: Forest-HealthCheck/1`, and `Cache-Control: no-cache`.
-Multi-server sites fail closed with a clear error because a public origin-pull route cannot attest an individual
-server.
+A single-target origin-pull site can be probed this way even when the server has no assigned probe IP; non-origin-pull
+sites still report the missing-address error and multi-server sites fail closed with a clear error because a public
+origin-pull route cannot attest an individual server. Explicit exact hosts remain on the ordinary direct probe even
+when a wildcard entry exists in the origin-pull map.
 
 Optional Cloudflare Access service-token headers (`CF-Access-Client-Id` and `CF-Access-Client-Secret`) can accompany
 the public-edge probe through `FOREST_HEALTH_ACCESS_HOST`, `FOREST_HEALTH_ACCESS_CLIENT_ID` and
@@ -93,5 +108,10 @@ Upgrade server agents before enabling either ingress env map:
 3. Confirm the compiled config applies on the managed server, where the CA bundles exist under `/etc/forest/trust/`.
 
 If the map is configured for a server whose agent lacks the feature, compile fails closed instead of sending fields
-the agent would reject. Peer headers compile into the existing `sites[].request_headers` field (available to agents with
-`fn.v1`) and need no new feature. Older control planes ignore the added health-check configuration.
+the agent would reject. Dispatch also fails closed: queuing an `edge.caddy.apply` payload that uses `client_ca_file`,
+`shared_fallback_hosts` or `shared_fallback_any_host` for an agent missing the corresponding feature throws
+`InvalidCommandPayload` before creating the command, even if compilation was bypassed or the agent downgraded or
+re-enrolled between compile and dispatch. These protected fields are never stripped and no weakened command is queued.
+Peer headers compile into the existing `sites[].request_headers` field (available to agents with `fn.v1`) and need no
+new feature; ordinary routes without protected fields remain compatible with older agents. Older control planes ignore
+the added health-check configuration.
