@@ -278,11 +278,19 @@ func TestClientWaitsThenAgentAttaches(t *testing.T) {
 			t.Fatalf("close: %v", err)
 		}
 	}
-	h.s.mu.Lock()
-	n := len(h.s.hubs)
-	h.s.mu.Unlock()
-	if n != 0 {
-		t.Fatalf("hubs left: %d", n)
+	// Peer writers may finish sending the close frames before hub.end removes the hub.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		h.s.mu.Lock()
+		n := len(h.s.hubs)
+		h.s.mu.Unlock()
+		if n == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("hubs left: %d", n)
+		}
+		time.Sleep(time.Millisecond)
 	}
 }
 
