@@ -136,8 +136,8 @@ func TestInitGolden(t *testing.T) {
 	}
 }
 
-// Opt-in PHP 8.6 detected from composer.json is written by init (it is in supportedPHP, while its implicit default
-// remains elsewhere).
+// Opt-in PHP 8.6 detected from composer.json is written by init (recognized through the PHP opt-in list, while its
+// implicit default remains elsewhere).
 func TestInitDetectsOptInPHP86(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "composer.json", `{"require":{"php":"^8.6","laravel/framework":"^12.0"}}`)

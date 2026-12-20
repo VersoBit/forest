@@ -1,6 +1,6 @@
 <?php
 
-return [
+$sitesConfig = [
     // Site directories live under <root>/<slug> (releases/, shared/, current).
     'root' => env('FOREST_SITES_ROOT', '/srv/forest/sites'),
 
@@ -10,11 +10,8 @@ return [
     // Linux user owning non-isolated sites (matches the servers' provisioned user).
     'unix_user' => 'forest',
 
-    // PHP versions a site can pin (runtime.fpm.pool.schema.json enum) and Node majors. PHP 8.6 is opt-in: it is
-    // never selected implicitly as a default (adding it must not change existing or new default sites).
-    'php_versions' => ['7.4', '8.0', '8.1', '8.2', '8.3', '8.4', '8.5', '8.6'],
-    'php_versions_opt_in' => ['8.6'],
-    'default_php' => '8.5',
+    // PHP versions a site can pin (runtime.fpm.pool.schema.json enum) and Node majors.
+    'php_versions' => ['7.4', '8.0', '8.1', '8.2', '8.3', '8.4', '8.5'],
     'node_versions' => ['18', '20', '22', '24'],
     'default_node' => '22',
 
@@ -26,10 +23,8 @@ return [
     'bun_mirror' => env('FOREST_BUN_MIRROR'),
     'deno_mirror' => env('FOREST_DENO_MIRROR'),
 
-    // Ports handed out to node/bun/deno/docker sites and to dedicated PHP 8.6 FrankenPHP processes (unique per server).
+    // Ports handed out to node/bun/deno/docker sites (unique per server).
     'app_port_range' => [3000, 3999],
-    // Loopback ports of dedicated FrankenPHP processes for opt-in PHP versions (e.g. PHP 8.6); occupied per server.
-    'php_port_range' => [7000, 7999],
     // Docker sites: the in-container port when the create form / API gives none.
     'default_container_port' => (int) env('FOREST_DEFAULT_CONTAINER_PORT', 3000),
 
@@ -76,4 +71,15 @@ return [
         // Names that stay secret whatever `except` says (VITE_API_SECRET is a secret wrongly sent to the browser).
         'always' => ['/SECRET/', '/PASSWORD/', '/TOKEN/', '/PRIVATE/'],
     ],
+
+    // Loopback ports of dedicated FrankenPHP processes for opt-in PHP versions (e.g. PHP 8.6); occupied per server.
+    'php_port_range' => [7000, 7999],
+
+    // Opt-in PHP 8.6 is appended to php_versions below; it is never selected implicitly (default_php stays 8.5).
+    'php_versions_opt_in' => ['8.6'],
+    'default_php' => '8.5',
 ];
+
+$sitesConfig['php_versions'] = [...$sitesConfig['php_versions'], ...$sitesConfig['php_versions_opt_in']];
+
+return $sitesConfig;

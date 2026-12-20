@@ -21,7 +21,7 @@ import (
 // version of each engine is the default of a new instance). init writes only versions in these lists: a version
 // outside them doesn't build.
 var (
-	supportedPHP     = []string{"7.4", "8.0", "8.1", "8.2", "8.3", "8.4", "8.5", "8.6"}
+	supportedPHP     = []string{"7.4", "8.0", "8.1", "8.2", "8.3", "8.4", "8.5"}
 	supportedNode    = []string{"18", "20", "22", "24"}
 	supportedDBMajor = map[string][]string{
 		"postgresql": {"17", "18", "16", "15"},
@@ -476,7 +476,7 @@ func detectApp(repo fsRepo, rel string, opt detectOptions, d *detection) (*detec
 			if p := composer.Config.Platform["php"]; p != "" {
 				src = "config.platform.php " + p + " in composer.json"
 			}
-			if contains(supportedPHP, v) {
+			if phpVersionOffered(v) {
 				f.set("php", v, "detected: "+src)
 			} else {
 				d.Notes = append(d.Notes, fmt.Sprintf("%s: PHP %s (%s) isn't offered; Forest uses its default", key, v, src))
