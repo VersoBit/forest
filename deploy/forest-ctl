@@ -1969,7 +1969,7 @@ ensure_slices() {
   [[ "$total" =~ ^[0-9]+$ ]] || die "could not read the memory size (MemTotal in /proc/meminfo)"
   [[ "$cores" =~ ^[0-9]+$ ]] || die "could not read the CPU count (nproc)"
   cpus=$((cores - 1)); [ "$cpus" -ge 1 ] || cpus=1
-  driver="$(docker info --format '{{.CgroupDriver}}' 2>/dev/null || true)"
+  driver="$(docker info --format '{{.CgroupDriver}}' 2>/dev/null)" || driver=""
   if [ "$driver" != systemd ] && [ "$driver" != cgroupfs ]; then
     warn "could not determine Docker's cgroup driver (${driver:-empty}): leaving existing forestcp.slice / forest.slice files and settings untouched"
     return 0

@@ -128,7 +128,8 @@ MEM_MB=8192
 docker() {
   case "$1 ${2:-}" in
     "info --format")
-      if [ "${DOCKER_PROBE_FAIL:-0}" = 1 ]; then return 1; fi
+      # Failed probes can leave partial output. Only a successful response may remove existing slice limits.
+      if [ "${DOCKER_PROBE_FAIL:-0}" = 1 ]; then printf 'cgroupfs\n'; return 1; fi
       printf '%s\n' "$DOCKER_CGROUP_DRIVER"
       ;;
     "network inspect") case "$*" in *Gateway*) printf '10.213.77.1 10.213.77.0/24\n' ;; *) printf '10.213.77.0/24\n' ;; esac ;;
