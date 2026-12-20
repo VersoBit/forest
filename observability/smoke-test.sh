@@ -9,63 +9,176 @@
 #
 # Usage:
 #   ./smoke-test.sh                        # test an already-running stack
-#   ./smoke-test.sh --stack victoriametrics  # isolated stack: up -> test -> down -v
+#   ./smoke-test.sh --stack victoriametrics  # disposable isolated stack: up -> test -> down -v
 #   ./smoke-test.sh --stack mimir
 #   ./smoke-test.sh --stack all            # both backends, one after the other
 #
-# --stack uses its own disposable compose project, network and named volumes, and free loopback
-# ports (override with FOREST_SMOKE_PROJECT and FOREST_*_PORT); teardown removes only that project.
-# It waits FOREST_SMOKE_ALERT_EVAL_WAIT seconds (default 65) after provisioning before checking the
-# Grafana alerting evaluation logs for template errors (0 skips the wait). For an already-running
-# stack, set FOREST_OTLP_TOKEN and export GRAFANA_ADMIN_PASSWORD to include the Grafana checks
-# (GRAFANA_URL / GRAFANA_ADMIN_USER override the loopback default/admin).
+# --stack validates the profile first, ignores inherited endpoints/tokens/passwords/Compose
+# overrides and the operator's .env, generates a unique project and network that do not
+# collide with existing Docker resources, binds every published port to 127.0.0.1, uses
+# fresh tokens/passwords, and tears down only the fixture it started. It waits
+# SMOKE_ALERT_EVAL_WAIT seconds (default 65; 0 skips) after provisioning before checking
+# Grafana alerting logs for template errors. For an already-running stack, set
+# FOREST_OTLP_TOKEN and export GRAFANA_ADMIN_PASSWORD to include the Grafana checks
+# (OTLP_URL / LOKI_URL / TEMPO_URL / METRICS_URL / GRAFANA_URL / GRAFANA_ADMIN_USER override
+# the loopback defaults; FOREST_*_PORT are honoured there).
 #
-# Host ports honour the same env vars as compose.yml:
-#   FOREST_OTLP_PORT (4318) FOREST_LOKI_PORT (3100) FOREST_TEMPO_PORT (3200) FOREST_METRICS_QUERY_PORT (9090)
-#   FOREST_GRAFANA_PORT (3000)
+# Host ports for an already-running stack honour compose.yml's env vars:
+#   FOREST_OTLP_PORT (4318) FOREST_LOKI_PORT (3100) FOREST_TEMPO_PORT (3200)
+#   FOREST_METRICS_QUERY_PORT (9090) FOREST_GRAFANA_PORT (3000)
 set -euo pipefail
 
-cd "$(dirname "$0")"
+here="$(cd "$(dirname "$0")" && pwd)"
+cd "$here"
 
-COMPOSE="${COMPOSE:-docker compose}"
-TIMEOUT="${SMOKE_TIMEOUT:-120}"
-project=""
+usage() { echo "usage: $0 [--stack victoriametrics|mimir|all]" >&2; }
 
-free_port() {
-  python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()'
-}
-
-if [[ "${1:-}" == "--stack" ]]; then # a throwaway stack gets throwaway credentials unless they are set
-  export FOREST_OTLP_TOKEN="${FOREST_OTLP_TOKEN:-$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')}"
-  export GRAFANA_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')}"
-  export GRAFANA_ADMIN_USER="${GRAFANA_ADMIN_USER:-admin}"
-  project="${FOREST_SMOKE_PROJECT:-forest-obs-smoke-$$-$RANDOM}"
-  export FOREST_OBSERVABILITY_NETWORK="${FOREST_OBSERVABILITY_NETWORK:-${project}-net}"
-  export FOREST_OTLP_PORT="${FOREST_OTLP_PORT:-$(free_port)}"
-  export FOREST_LOKI_PORT="${FOREST_LOKI_PORT:-$(free_port)}"
-  export FOREST_TEMPO_PORT="${FOREST_TEMPO_PORT:-$(free_port)}"
-  export FOREST_METRICS_QUERY_PORT="${FOREST_METRICS_QUERY_PORT:-$(free_port)}"
-  export FOREST_GRAFANA_PORT="${FOREST_GRAFANA_PORT:-$(free_port)}"
-  export GRAFANA_URL="${GRAFANA_URL:-http://127.0.0.1:${FOREST_GRAFANA_PORT}}"
+# Validate options before changing environment, creating fixtures, or arming teardown.
+stack_profile=""
+if (( $# > 0 )); then
+  if [[ "$1" == "--stack" ]] && (( $# <= 2 )); then
+    stack_profile="${2:-}"
+    case "$stack_profile" in
+      victoriametrics|mimir|all) ;;
+      *) usage; exit 2 ;;
+    esac
+  else
+    usage
+    exit 2
+  fi
 fi
 
-OTLP_URL="${OTLP_URL:-http://127.0.0.1:${FOREST_OTLP_PORT:-4318}}"
-LOKI_URL="${LOKI_URL:-http://127.0.0.1:${FOREST_LOKI_PORT:-3100}}"
-TEMPO_URL="${TEMPO_URL:-http://127.0.0.1:${FOREST_TEMPO_PORT:-3200}}"
-METRICS_URL="${METRICS_URL:-http://127.0.0.1:${FOREST_METRICS_QUERY_PORT:-9090}/prometheus}"
-GRAFANA_URL="${GRAFANA_URL:-http://127.0.0.1:${FOREST_GRAFANA_PORT:-3000}}"
-GRAFANA_ADMIN_USER="${GRAFANA_ADMIN_USER:-admin}"
+TIMEOUT="${SMOKE_TIMEOUT:-120}"
+CURL_CONNECT_TIMEOUT="${SMOKE_CURL_CONNECT_TIMEOUT:-3}"
+CURL_MAX_TIME="${SMOKE_CURL_MAX_TIME:-10}"
+ALERT_EVAL_WAIT=0
+if [[ -n "$stack_profile" ]]; then
+  ALERT_EVAL_WAIT="${SMOKE_ALERT_EVAL_WAIT:-65}"
+  for _n in "$TIMEOUT" "$CURL_CONNECT_TIMEOUT" "$CURL_MAX_TIME" "$ALERT_EVAL_WAIT"; do
+    [[ "$_n" =~ ^[0-9]+$ ]] || { echo "timeout settings must be non-negative integers" >&2; exit 2; }
+  done
+fi
 
-compose_stack() { # compose_stack ARGS... (the disposable stack of this run)
-  # shellcheck disable=SC2086  # COMPOSE may carry extra arguments
-  $COMPOSE -p "$project" "$@"
+project=""
+fixture_dir=""
+fixture_env=""
+fixture_started=0
+curl_extra=()
+
+# Only --stack uses the disposable fixture, its own compose file and a sanitized environment.
+compose_stack() { # compose_stack ARGS... (only used in --stack mode)
+  (cd "$fixture_dir" && docker compose \
+    --project-directory "$here" \
+    -f "$here/compose.yml" \
+    --env-file "$fixture_env" \
+    -p "$project" "$@")
 }
-cleanup_stack() {
-  [[ -n "$project" ]] || return 0
-  # shellcheck disable=SC2086
-  $COMPOSE -p "$project" --profile victoriametrics --profile mimir down -v --remove-orphans >/dev/null 2>&1 || true
+
+cleanup_fixture() {
+  if (( fixture_started == 1 )) && [[ "$project" == forest-obs-smoke-* ]]; then
+    compose_stack --profile victoriametrics --profile mimir down -v --remove-orphans >/dev/null 2>&1 || true
+  fi
+  if [[ -n "$fixture_dir" ]]; then rm -rf "$fixture_dir"; fi
 }
-trap cleanup_stack EXIT
+
+if [[ -n "$stack_profile" ]]; then
+  # Do not inherit the operator's Compose overrides, endpoints, credentials, ingress or proxy settings.
+  while IFS= read -r _var; do
+    case "$_var" in
+      COMPOSE|COMPOSE_*|FOREST_*|GRAFANA_*|OTLP_URL|LOKI_URL|TEMPO_URL|METRICS_URL|\
+      HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY|http_proxy|https_proxy|all_proxy|no_proxy)
+        unset "$_var" ;;
+    esac
+  done < <(compgen -e)
+
+  # Unique project/network names that do not match the shipped project names or any existing Docker resource.
+  project=""
+  for _ in $(seq 1 100); do
+    _id="forest-obs-smoke-$$-$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+    _net="${_id}-net"
+    if docker network ls --format '{{.Name}}' 2>/dev/null | grep -qxF "$_net"; then continue; fi
+    if docker volume ls --format '{{.Name}}' 2>/dev/null | grep -Eq "^${_id}[_-]"; then continue; fi
+    if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -Eq "^${_id}[-_]"; then continue; fi
+    if docker compose ls -aq 2>/dev/null | grep -qxF "$_id"; then continue; fi
+    project="$_id"
+    FOREST_OBSERVABILITY_NETWORK="$_net"
+    break
+  done
+  [[ -n "$project" ]] || { echo "could not allocate a unique disposable compose project" >&2; exit 1; }
+
+  # Fresh free loopback ports, held open together during selection so they are distinct.
+  read -r FOREST_OTLP_PORT FOREST_LOKI_PORT FOREST_TEMPO_PORT FOREST_METRICS_QUERY_PORT FOREST_GRAFANA_PORT \
+    <<<"$(python3 - <<'PY'
+import socket
+socks = []
+for _ in range(5):
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    socks.append(s)
+print(" ".join(str(s.getsockname()[1]) for s in socks))
+for s in socks:
+    s.close()
+PY
+)"
+
+  export FOREST_OBSERVABILITY_NETWORK
+  export FOREST_OTLP_BIND=127.0.0.1
+  export FOREST_GRAFANA_BIND=127.0.0.1
+  export FOREST_OTLP_PORT FOREST_LOKI_PORT FOREST_TEMPO_PORT FOREST_METRICS_QUERY_PORT FOREST_GRAFANA_PORT
+  FOREST_OTLP_TOKEN="$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')"
+  export FOREST_OTLP_TOKEN
+  export FOREST_OTLP_ALLOW_ANONYMOUS=0
+  export GRAFANA_ADMIN_USER=admin
+  GRAFANA_ADMIN_PASSWORD="$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')"
+  export GRAFANA_ADMIN_PASSWORD
+  export FOREST_METRICS_QUERY_URL="http://gateway:9090/prometheus"
+  export FOREST_METRICS_PROMETHEUS_TYPE=Prometheus
+  export FOREST_GRAFANA_PREINSTALL_DISABLED=true
+  export FOREST_GRAFANA_PREINSTALL_AUTO_UPDATE=false
+  export FOREST_GRAFANA_PLUGIN_UPDATE_CHECK=false
+
+  OTLP_URL="http://127.0.0.1:${FOREST_OTLP_PORT}"
+  LOKI_URL="http://127.0.0.1:${FOREST_LOKI_PORT}"
+  TEMPO_URL="http://127.0.0.1:${FOREST_TEMPO_PORT}"
+  METRICS_URL="http://127.0.0.1:${FOREST_METRICS_QUERY_PORT}/prometheus"
+  GRAFANA_URL="http://127.0.0.1:${FOREST_GRAFANA_PORT}"
+  curl_extra=(--noproxy '*')
+
+  fixture_dir="$(mktemp -d "${TMPDIR:-/tmp}/forest-smoke-stack.XXXXXX")"
+  chmod 700 "$fixture_dir"
+  fixture_env="$fixture_dir/compose.env"
+  (
+    umask 077
+    cat > "$fixture_env" <<ENV
+FOREST_OBSERVABILITY_NETWORK=$FOREST_OBSERVABILITY_NETWORK
+FOREST_OTLP_BIND=$FOREST_OTLP_BIND
+FOREST_GRAFANA_BIND=$FOREST_GRAFANA_BIND
+FOREST_OTLP_PORT=$FOREST_OTLP_PORT
+FOREST_LOKI_PORT=$FOREST_LOKI_PORT
+FOREST_TEMPO_PORT=$FOREST_TEMPO_PORT
+FOREST_METRICS_QUERY_PORT=$FOREST_METRICS_QUERY_PORT
+FOREST_GRAFANA_PORT=$FOREST_GRAFANA_PORT
+GRAFANA_ADMIN_USER=$GRAFANA_ADMIN_USER
+GRAFANA_ADMIN_PASSWORD=$GRAFANA_ADMIN_PASSWORD
+GRAFANA_ROOT_URL=$GRAFANA_URL
+FOREST_OTLP_TOKEN=$FOREST_OTLP_TOKEN
+FOREST_OTLP_ALLOW_ANONYMOUS=0
+FOREST_METRICS_QUERY_URL=http://gateway:9090/prometheus
+FOREST_METRICS_PROMETHEUS_TYPE=Prometheus
+FOREST_GRAFANA_PREINSTALL_DISABLED=true
+FOREST_GRAFANA_PREINSTALL_AUTO_UPDATE=false
+FOREST_GRAFANA_PLUGIN_UPDATE_CHECK=false
+ENV
+  )
+  trap cleanup_fixture EXIT
+else
+  OTLP_URL="${OTLP_URL:-http://127.0.0.1:${FOREST_OTLP_PORT:-4318}}"
+  LOKI_URL="${LOKI_URL:-http://127.0.0.1:${FOREST_LOKI_PORT:-3100}}"
+  TEMPO_URL="${TEMPO_URL:-http://127.0.0.1:${FOREST_TEMPO_PORT:-3200}}"
+  METRICS_URL="${METRICS_URL:-http://127.0.0.1:${FOREST_METRICS_QUERY_PORT:-9090}/prometheus}"
+  GRAFANA_URL="${GRAFANA_URL:-http://127.0.0.1:${FOREST_GRAFANA_PORT:-3000}}"
+  GRAFANA_ADMIN_USER="${GRAFANA_ADMIN_USER:-admin}"
+fi
 
 pass=0; fail=0
 ok()   { printf '  \033[32mPASS\033[0m %s\n' "$*"; pass=$((pass+1)); }
@@ -101,9 +214,13 @@ PY
 }
 
 auth=()
-[[ -n "${FOREST_OTLP_TOKEN:-}" ]] && auth=(-H "Authorization: Bearer ${FOREST_OTLP_TOKEN}")
+if [[ -n "${FOREST_OTLP_TOKEN:-}" ]]; then auth=(-H "Authorization: Bearer ${FOREST_OTLP_TOKEN}"); fi
+fcurl() { # fcurl ARGS...: curl with deadlines, and no proxy in --stack mode
+  curl --connect-timeout "$CURL_CONNECT_TIMEOUT" --max-time "$CURL_MAX_TIME" \
+    ${curl_extra[@]+"${curl_extra[@]}"} "$@"
+}
 gcurl() { # Grafana admin API request
-  curl -fsS -u "${GRAFANA_ADMIN_USER}:${GRAFANA_ADMIN_PASSWORD}" "$@"
+  fcurl -fsS -u "${GRAFANA_ADMIN_USER}:${GRAFANA_ADMIN_PASSWORD}" "$@"
 }
 
 # poll <seconds> <cmd...>: retry until cmd succeeds
@@ -119,7 +236,7 @@ wait_ready() {
   info "waiting for gateway readiness (logs, traces, metrics) at ${OTLP_URL}"
   local p
   for p in logs traces metrics; do
-    if poll "$TIMEOUT" curl -fs -o /dev/null "${OTLP_URL}/ready/${p}"; then ok "ready: ${p}"; else bad "ready: ${p} (timeout ${TIMEOUT}s)"; return 1; fi
+    if poll "$TIMEOUT" fcurl -fs -o /dev/null "${OTLP_URL}/ready/${p}"; then ok "ready: ${p}"; else bad "ready: ${p} (timeout ${TIMEOUT}s)"; return 1; fi
   done
 }
 
@@ -207,23 +324,27 @@ assert not missing, f"missing alert rules: {sorted(missing)}"
   fi
 
   if [[ -n "$project" ]]; then
-    local alert_wait="${FOREST_SMOKE_ALERT_EVAL_WAIT:-65}"
-    if (( alert_wait > 0 )); then
-      info "waiting ${alert_wait}s for Grafana's 1m alerting evaluation interval"
-      sleep "$alert_wait"
+    if (( ALERT_EVAL_WAIT > 0 )); then
+      info "waiting ${ALERT_EVAL_WAIT}s for Grafana's 1m alerting evaluation interval"
+      sleep "$ALERT_EVAL_WAIT"
     fi
-    logs=$(compose_stack logs --no-log-prefix grafana 2>&1 || true)
-    provision_errors=$(grep -Ei 'level=(warn|error|fatal)' <<<"$logs" | grep -Ei 'provision|plugin|preinstall' || true)
-    if [[ -z "$provision_errors" ]]; then
-      ok "Grafana provisioning/plugin logs have no warnings/errors"
+    if ! logs="$(compose_stack logs --no-log-prefix grafana 2>&1)"; then
+      bad "could not read Grafana logs: ${logs:-<none>}"
+      bad "Grafana provisioning/plugin log check skipped: logs unavailable"
+      bad "Grafana alert evaluation log check skipped: logs unavailable"
     else
-      bad "Grafana provisioning/plugin warnings/errors: ${provision_errors//$'\n'/ | }"
-    fi
-    alert_errors=$(grep -Ei 'failed to expand template|Error in expanding template|ngalert\.state\.manager.*level=error|can.t convert <nil>' <<<"$logs" || true)
-    if [[ -z "$alert_errors" ]]; then
-      ok "Grafana alert evaluation logs have no template errors"
-    else
-      bad "Grafana alert evaluation errors: ${alert_errors//$'\n'/ | }"
+      provision_errors=$(grep -Ei 'level=(warn|error|fatal)' <<<"$logs" | grep -Ei 'provision|plugin|preinstall' || true)
+      if [[ -z "$provision_errors" ]]; then
+        ok "Grafana provisioning/plugin logs have no warnings/errors"
+      else
+        bad "Grafana provisioning/plugin warnings/errors: ${provision_errors//$'\n'/ | }"
+      fi
+      alert_errors=$(grep -Ei 'failed to expand template|Error in expanding template|ngalert\.state\.manager.*level=error|can.t convert <nil>' <<<"$logs" || true)
+      if [[ -z "$alert_errors" ]]; then
+        ok "Grafana alert evaluation logs have no template errors"
+      else
+        bad "Grafana alert evaluation errors: ${alert_errors//$'\n'/ | }"
+      fi
     fi
   else
     skip "Grafana provisioning and alerting log checks (only with --stack; logs are not named for an external stack)"
@@ -300,42 +421,43 @@ JSON
   post_json() { # post_json PATH PAYLOAD -> sets code
     local path="$1" payload="$2" deadline=$(( $(date +%s) + TIMEOUT ))
     while :; do
-      code=$(curl -sS -o /dev/null -w '%{http_code}' ${auth[@]+"${auth[@]}"} -H 'Content-Type: application/json' \
-        -X POST "${OTLP_URL}${path}" --data "$payload")
-      if [[ "$code" =~ ^2 ]] || [[ "$code" =~ ^[34] ]] || (( $(date +%s) >= deadline )); then return 0; fi
+      if ! code=$(fcurl -s -o /dev/null -w '%{http_code}' ${auth[@]+"${auth[@]}"} -H 'Content-Type: application/json' \
+        -X POST "${OTLP_URL}${path}" --data "$payload"); then code=000; fi
+      if [[ "$code" =~ ^2 ]] || [[ "$code" =~ ^4 ]] || (( $(date +%s) >= deadline )); then return 0; fi
       sleep 2
     done
   }
   post_metrics_pb() {
     local deadline=$(( $(date +%s) + TIMEOUT ))
     while :; do
-      code=$(otlp_metric_pb "$rid" "$now_ns" | curl -sS -o /dev/null -w '%{http_code}' ${auth[@]+"${auth[@]}"} \
-        -H 'Content-Type: application/x-protobuf' -X POST "${OTLP_URL}/v1/metrics" --data-binary @-)
-      if [[ "$code" =~ ^2 ]] || [[ "$code" =~ ^[34] ]] || (( $(date +%s) >= deadline )); then return 0; fi
+      if ! code=$(otlp_metric_pb "$rid" "$now_ns" | fcurl -s -o /dev/null -w '%{http_code}' ${auth[@]+"${auth[@]}"} \
+        -H 'Content-Type: application/x-protobuf' -X POST "${OTLP_URL}/v1/metrics" --data-binary @-); then code=000; fi
+      if [[ "$code" =~ ^2 ]] || [[ "$code" =~ ^4 ]] || (( $(date +%s) >= deadline )); then return 0; fi
       sleep 2
     done
   }
   post_metrics_json() { # sets json_body and code
     local deadline=$(( $(date +%s) + TIMEOUT ))
     while :; do
-      json_body=$(curl -sS -w '\n%{http_code}' ${auth[@]+"${auth[@]}"} -H 'Content-Type: application/json' \
-        -X POST "${OTLP_URL}/v1/metrics" --data "$metric_json_payload")
+      if ! json_body=$(fcurl -s -w '\n%{http_code}' ${auth[@]+"${auth[@]}"} -H 'Content-Type: application/json' \
+        -X POST "${OTLP_URL}/v1/metrics" --data "$metric_json_payload"); then json_body=$'\n000'; fi
       code="${json_body##*$'\n'}"
+      [[ -n "$code" ]] || code=000
       if [[ "$code" =~ ^2 ]] || [[ "$code" =~ ^4 ]] || (( $(date +%s) >= deadline )); then return 0; fi
       sleep 2
     done
   }
 
   post_json /v1/traces "$trace_payload"
-  [[ "$code" =~ ^2 ]] && ok "POST /v1/traces -> ${code}" || bad "POST /v1/traces -> ${code}"
+  if [[ "$code" =~ ^2 ]]; then ok "POST /v1/traces -> ${code}"; else bad "POST /v1/traces -> ${code}"; fi
 
   post_json /v1/logs "$log_payload"
-  [[ "$code" =~ ^2 ]] && ok "POST /v1/logs -> ${code}" || bad "POST /v1/logs -> ${code}"
+  if [[ "$code" =~ ^2 ]]; then ok "POST /v1/logs -> ${code}"; else bad "POST /v1/logs -> ${code}"; fi
 
   # Metrics are sent twice: OTLP/protobuf (what forest-agent exports; must work on every
   # backend) and OTLP/JSON (VictoriaMetrics only accepts protobuf, so JSON is informational).
   post_metrics_pb
-  [[ "$code" =~ ^2 ]] && ok "POST /v1/metrics (protobuf) -> ${code}" || bad "POST /v1/metrics (protobuf) -> ${code}"
+  if [[ "$code" =~ ^2 ]]; then ok "POST /v1/metrics (protobuf) -> ${code}"; else bad "POST /v1/metrics (protobuf) -> ${code}"; fi
 
   post_metrics_json
   local json_ok=0
@@ -348,7 +470,7 @@ JSON
   local q out
   q="{ resource.service.name = \"forest-smoke\" && span.forest.smoke.run = \"${rid}\" }"
   tempo_found() {
-    out=$(curl -fsS -G "${TEMPO_URL}/api/search" --data-urlencode "q=${q}" \
+    out=$(fcurl -fsS -G "${TEMPO_URL}/api/search" --data-urlencode "q=${q}" \
       --data-urlencode "start=$(( $(date +%s) - 600 ))" --data-urlencode "end=$(( $(date +%s) + 60 ))" 2>/dev/null) || return 1
     # Tempo drops leading zeros from trace ids in search results.
     grep -q "\"traceID\":\"${trace_id_short}\"" <<<"$out"
@@ -356,37 +478,37 @@ JSON
   if poll "$TIMEOUT" tempo_found; then ok "Tempo search (TraceQL) finds trace ${trace_id}"; else bad "Tempo search did not return trace (last: ${out:-<none>})"; fi
 
   loki_found() {
-    out=$(curl -fsS -G "${LOKI_URL}/loki/api/v1/query_range" \
+    out=$(fcurl -fsS -G "${LOKI_URL}/loki/api/v1/query_range" \
       --data-urlencode "query={service_name=\"forest-smoke\"} |= \"${rid}\"" \
       --data-urlencode "start=$(( $(date +%s) - 600 ))000000000" --data-urlencode "limit=10" 2>/dev/null) || return 1
     grep -q "forest smoke log ${rid}" <<<"$out"
   }
   if poll "$TIMEOUT" loki_found; then
     ok "Loki query_range finds log line"
-    grep -q "\"trace_id\":\"${trace_id}\"" <<<"$out" && ok "Loki log carries trace_id structured metadata" || bad "Loki log missing trace_id metadata: $out"
-    grep -q '"host_name":"smoke-host"' <<<"$out" && ok "Loki indexes host.name as host_name" || bad "Loki host_name label missing: $out"
+    if grep -q "\"trace_id\":\"${trace_id}\"" <<<"$out"; then ok "Loki log carries trace_id structured metadata"; else bad "Loki log missing trace_id metadata: $out"; fi
+    if grep -q '"host_name":"smoke-host"' <<<"$out"; then ok "Loki indexes host.name as host_name"; else bad "Loki host_name label missing: $out"; fi
   else bad "Loki query_range returned nothing (last: ${out:-<none>})"; fi
 
   metric_found() {
-    out=$(curl -fsS -G "${METRICS_URL}/api/v1/query" --data-urlencode "query=forest_smoke_value{run=\"${rid}\"}" 2>/dev/null) || return 1
+    out=$(fcurl -fsS -G "${METRICS_URL}/api/v1/query" --data-urlencode "query=forest_smoke_value{run=\"${rid}\"}" 2>/dev/null) || return 1
     grep -q '"value":\[[^]]*"42"\]' <<<"$out"
   }
   if poll "$TIMEOUT" metric_found; then
     ok "Prometheus API returns forest_smoke_value{run=\"${rid}\"} = 42"
-    grep -q '"host_name":"smoke-host"' <<<"$out" && ok "metric carries host_name label" || bad "metric missing host_name label: $out"
-    grep -q '"forest_site_id":"01SMOKESITE0000000000000000"' <<<"$out" && ok "metric carries forest_site_id label" || bad "metric missing forest_site_id label: $out"
+    if grep -q '"host_name":"smoke-host"' <<<"$out"; then ok "metric carries host_name label"; else bad "metric missing host_name label: $out"; fi
+    if grep -q '"forest_site_id":"01SMOKESITE0000000000000000"' <<<"$out"; then ok "metric carries forest_site_id label"; else bad "metric missing forest_site_id label: $out"; fi
   else bad "Prometheus API did not return metric (last: ${out:-<none>})"; fi
 
   if (( json_ok )); then
     json_metric_found() {
-      out=$(curl -fsS -G "${METRICS_URL}/api/v1/query" --data-urlencode "query=forest_smoke_json{run=\"${rid}\"}" 2>/dev/null) || return 1
+      out=$(fcurl -fsS -G "${METRICS_URL}/api/v1/query" --data-urlencode "query=forest_smoke_json{run=\"${rid}\"}" 2>/dev/null) || return 1
       grep -q '"value":\[[^]]*"7"\]' <<<"$out"
     }
     if poll "$TIMEOUT" json_metric_found; then ok "Prometheus API returns JSON-ingested forest_smoke_json = 7"; else bad "JSON-ingested metric not queryable (last: ${out:-<none>})"; fi
   fi
 
   spanmetrics_found() {
-    out=$(curl -fsS -G "${METRICS_URL}/api/v1/query" \
+    out=$(fcurl -fsS -G "${METRICS_URL}/api/v1/query" \
       --data-urlencode 'query=traces_spanmetrics_calls_total{service="forest-smoke",forest_event_type="request",http_route="/smoke/{id}"}' 2>/dev/null) || return 1
     grep -q '"forest_site_id":"01SMOKESITE0000000000000000"' <<<"$out"
   }
@@ -403,18 +525,20 @@ JSON
 stack_cycle() {
   local profile="$1"
   info "=== backend: ${profile} (project ${project}) ==="
+  fixture_started=1
   compose_stack --profile "$profile" up -d --quiet-pull
   if wait_ready; then run_checks "$profile"; fi
   compose_stack --profile "$profile" ps --format 'table {{.Name}}\t{{.Image}}\t{{.Status}}'
   info "tearing down ${profile} (project ${project})"
-  compose_stack --profile victoriametrics --profile mimir down -v --remove-orphans >/dev/null 2>&1
+  if ! compose_stack --profile victoriametrics --profile mimir down -v --remove-orphans >/dev/null 2>&1; then
+    bad "could not tear down disposable project ${project}"
+  fi
 }
 
-if [[ "${1:-}" == "--stack" ]]; then
-  case "${2:-}" in
-    victoriametrics|mimir) stack_cycle "$2" ;;
+if [[ -n "$stack_profile" ]]; then
+  case "$stack_profile" in
     all) stack_cycle victoriametrics; stack_cycle mimir ;;
-    *) echo "usage: $0 [--stack victoriametrics|mimir|all]" >&2; exit 2 ;;
+    *) stack_cycle "$stack_profile" ;;
   esac
 else
   wait_ready && run_checks
