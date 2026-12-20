@@ -137,11 +137,41 @@ func (h *harness) ws(path string) string { return "ws" + strings.TrimPrefix(h.sr
 
 func (h *harness) agent(sid string) *websocket.Conn {
 	h.t.Helper()
+	before := h.agentAttaches(sid)
 	c, resp, err := h.dialAgent(sid, true)
 	if err != nil {
 		h.t.Fatalf("agent dial: %v %v", err, resp)
 	}
-	return c
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		h.s.mu.Lock()
+		hb := h.s.hubs[sid]
+		h.s.mu.Unlock()
+		if hb != nil {
+			hb.mu.Lock()
+			attached := hb.agent != nil && hb.attaches > before
+			hb.mu.Unlock()
+			if attached {
+				return c
+			}
+		}
+		if time.Now().After(deadline) {
+			h.t.Fatal("agent did not attach")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func (h *harness) agentAttaches(sid string) int {
+	h.s.mu.Lock()
+	hb := h.s.hubs[sid]
+	h.s.mu.Unlock()
+	if hb == nil {
+		return 0
+	}
+	hb.mu.Lock()
+	defer hb.mu.Unlock()
+	return hb.attaches
 }
 
 func (h *harness) dialAgent(sid string, fingerprint bool) (*websocket.Conn, *http.Response, error) {
