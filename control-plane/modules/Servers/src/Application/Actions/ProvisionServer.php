@@ -3,6 +3,7 @@
 namespace Forest\Servers\Application\Actions;
 
 use Forest\Servers\Application\MachineChecks;
+use Forest\Servers\Application\PhpVersionsForOs;
 use Forest\Servers\Domain\Models\MachineInspection;
 use Forest\Servers\Domain\Models\Server;
 
@@ -16,6 +17,7 @@ final class ProvisionServer
         private readonly MachineChecks $checks,
         private readonly RunMachineCheck $check,
         private readonly ApplyProvisioningPlan $apply,
+        private readonly PhpVersionsForOs $php,
     ) {}
 
     /**
@@ -23,6 +25,8 @@ final class ProvisionServer
      */
     public function __invoke(Server $server, ?string $actorId = null): string
     {
+        $this->php->assertInstalledOptInSupported($server);
+
         if ($this->checks->supported($server)) {
             return ($this->check)($server, MachineInspection::PURPOSE_PROVISION, $actorId);
         }

@@ -349,6 +349,17 @@ it('routes opt-in PHP 8.6 FrankenPHP sites to their dedicated versioned process,
     expect(edge_entry(edge_compile($this->web->id), strtolower($legacy->id)))->toMatchArray(['kind' => 'frankenphp']);
 });
 
+it('drops opt-in PHP 8.6 routes when the versioned FrankenPHP config is missing', function () {
+    config(['servers.frankenphp.versioned' => []]);
+    $site = edge_site($this->sites, $this->org, [$this->web->id], ['slug' => 'missing-config', 'phpVersion' => '8.6', 'phpPort' => 7013]);
+    edge_domain($this->org, $site->id, 'missing-config.example.com', ['is_primary' => true]);
+
+    expect($site->usesDedicatedFrankenPhp())->toBeTrue()
+        ->and($site->dedicatedFrankenPhpBinary())->toBeNull()
+        ->and($site->dedicatedFrankenPhpDial())->toBeNull()
+        ->and(edge_entry(edge_compile($this->web->id), strtolower($site->id)))->toBeNull();
+});
+
 it('validates function paths and forgets them with their sites', function () {
     $site = edge_site($this->sites, $this->org, [$this->web->id], ['id' => strtolower((string) Str::ulid()), 'slug' => 'shop']);
     $function = edge_site($this->sites, $this->org, [$this->web->id], ['id' => strtolower((string) Str::ulid()), 'slug' => 'api-fn', 'runtime' => SiteRuntime::Function]);

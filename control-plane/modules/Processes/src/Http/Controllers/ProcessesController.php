@@ -53,7 +53,7 @@ final class ProcessesController extends Controller
             $items[] = ['kind' => 'web', 'id' => null, 'program' => ProgramNames::app($site->slug), 'label' => 'Web process', 'command' => $start, 'detail' => $site->appPort !== null ? "PORT={$site->appPort}" : null, 'instances' => 1, 'server_ids' => []];
         }
 
-        if ($site->usesDedicatedFrankenPhp() && $site->phpPort !== null) {
+        if ($site->usesDedicatedFrankenPhp() && $site->phpPort !== null && $site->dedicatedFrankenPhpBinary() !== null) {
             $items[] = [
                 'kind' => 'web', 'id' => null, 'program' => ProgramNames::frankenphp($site->slug),
                 'label' => 'FrankenPHP PHP '.$site->phpVersion,

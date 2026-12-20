@@ -18,9 +18,14 @@ func TestPHP86ContractShapes(t *testing.T) {
 	valid := map[string][]string{
 		"runtime.php.install": {
 			`{"version":"8.6","extensions":["mbstring","redis","igbinary","pgsql"],"fpm":false,"cli_default":false,"frankenphp":{"version":"1.14.2","sha256":"` + sum + `","mirror":"https://mirror.example.test/gh","ini":{"memory_limit":"512M"}}}`,
+			`{"version":"8.6","fpm":false}`,
+			`{"version":"8.5","extensions":["intl"],"fpm":true}`,
 		},
 		"runtime.frankenphp.configure": {
 			`{"version":"1.14.2","sha256":"` + sum + `","php_version":"8.6","as_edge":false,"ini":{"memory_limit":"512M"}}`,
+			`{"version":"1.13.6"}`,
+			`{"version":"1.13.6","sha256":"` + sum + `","as_edge":true,"ini":{"memory_limit":"256M"}}`,
+			`{"version":"1.13.6","as_edge":false}`,
 		},
 		"runtime.php.configure": {`{"version":"8.6","sapi":"all","ini":{"memory_limit":"512M"}}`},
 		"runtime.fpm.pool":      {`{"php_version":"8.6","pool":"shop","user":"shop"}`},
@@ -45,23 +50,28 @@ func TestPHP86ContractShapes(t *testing.T) {
 		}
 	}
 
-	invalid := map[string]string{
-		"runtime.php.install":          `{"version":"8.7"}`,
-		"runtime.frankenphp.configure": `{"version":"1.14.2","php_version":"8.5","as_edge":false}`,
-		"runtime.php.configure":        `{"version":"8.7","ini":{}}`,
-		"runtime.fpm.pool":             `{"php_version":"8.7","pool":"shop","user":"shop"}`,
-		"provision.apply":              `{"runtimes":{"php":{"versions":["8.7"],"default":"8.7"}}}`,
-		"provision.apply.2":            `{"runtimes":{"frankenphp":{"version":"1.13.6","versioned":[{"php_version":"8.5","version":"1.13.6"}]}}}`,
+	invalid := []struct{ typ, body string }{
+		{"runtime.php.install", `{"version":"8.7"}`},
+		{"runtime.php.install", `{"version":"8.5","frankenphp":{"version":"1.14.2"}}`},
+		{"runtime.php.install", `{"version":"8.4","fpm":false,"frankenphp":{"version":"1.14.2","sha256":"` + sum + `"}}`},
+		{"runtime.frankenphp.configure", `{"version":"1.14.2","php_version":"8.5","as_edge":false}`},
+		{"runtime.frankenphp.configure", `{"version":"1.14.2","php_version":"8.6"}`},
+		{"runtime.frankenphp.configure", `{"version":"1.14.2","php_version":"8.6","as_edge":true}`},
+		{"runtime.frankenphp.configure", `{"version":"1.14.2"}`},
+		{"runtime.frankenphp.configure", `{"version":"v1.14.2","sha256":"` + sum + `","as_edge":false}`},
+		{"runtime.php.configure", `{"version":"8.7","ini":{}}`},
+		{"runtime.fpm.pool", `{"php_version":"8.7","pool":"shop","user":"shop"}`},
+		{"provision.apply", `{"runtimes":{"php":{"versions":["8.7"],"default":"8.7"}}}`},
+		{"provision.apply", `{"runtimes":{"frankenphp":{"version":"1.13.6","versioned":[{"php_version":"8.5","version":"1.13.6"}]}}}`},
 	}
-	for name, body := range invalid {
-		typ := strings.TrimSuffix(name, ".2")
-		sch, err := c.Compile(idBase + "commands/" + typ + ".schema.json")
+	for _, tc := range invalid {
+		sch, err := c.Compile(idBase + "commands/" + tc.typ + ".schema.json")
 		if err != nil {
 			t.Fatal(err)
 		}
-		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(body))
+		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(tc.body))
 		if sch.Validate(v) == nil {
-			t.Errorf("%s: invalid payload accepted: %s", typ, body)
+			t.Errorf("%s: invalid payload accepted: %s", tc.typ, tc.body)
 		}
 	}
 

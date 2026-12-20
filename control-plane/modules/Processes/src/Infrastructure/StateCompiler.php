@@ -151,22 +151,28 @@ final class StateCompiler
         $out = [];
         $php = $site->phpBinary();
         $laravel = $site->framework->isLaravel() && $site->runtime->isPhp();
+        $dedicated = $site->usesDedicatedFrankenPhp();
+        $dedicatedBinary = $dedicated ? $site->dedicatedFrankenPhpBinary() : null;
+        $dedicatedDir = $dedicated ? FrankenPhpRuntime::versionedDir((string) $site->phpVersion) : null;
+        $dedicatedIni = $dedicated ? FrankenPhpRuntime::phpIniDir((string) $site->phpVersion) : null;
+        $dedicatedReady = $dedicated && $dedicatedBinary !== null && $dedicatedDir !== null && $dedicatedIni !== null;
 
         // Opt-in PHP (8.6) FrankenPHP sites never run inside the shared PHP 8.5 edge: a dedicated, versioned process
-        // serves them on 127.0.0.1:<php_port>, and the edge reverse-proxies to it.
-        if ($site->usesDedicatedFrankenPhp() && $site->phpPort !== null) {
+        // serves them on 127.0.0.1:<php_port>, and the edge reverse-proxies to it. Without the versioned binary path
+        // the program is dropped (fail closed; never the shared edge).
+        if ($dedicatedReady && $site->phpPort !== null) {
             $out[] = [$this->program(
                 $site, $serverId, $release, ProgramNames::frankenphp($site->slug),
                 [
-                    (string) $site->dedicatedFrankenPhpBinary(), 'php-server',
+                    $dedicatedBinary, 'php-server',
                     '--listen=127.0.0.1:'.$site->phpPort,
                     '--root='.$site->documentRoot(),
                     '--no-compress',
                 ],
                 ['stop_timeout_s' => max(1, (int) config('processes.octane_stop_timeout', 10))],
                 [
-                    'PHPRC' => (string) FrankenPhpRuntime::phpIniDir((string) $site->phpVersion),
-                    'PATH' => FrankenPhpRuntime::versionedDir((string) $site->phpVersion).':/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
+                    'PHPRC' => $dedicatedIni,
+                    'PATH' => $dedicatedDir.':/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
                 ],
             ), 'frankenphp', 'FrankenPHP PHP '.$site->phpVersion];
         }
@@ -204,17 +210,23 @@ final class StateCompiler
 
         if ($laravel && OctaneRoutes::wantsOctane($site)) {
             $octaneServer = $site->laravel->octaneServer ?? OctaneServer::Swoole;
-            $command = self::octaneCommand($php, $octaneServer, (int) $site->laravel->octanePort);
-            if ($site->usesDedicatedFrankenPhp() && $octaneServer === OctaneServer::FrankenPhp) {
-                $command = $this->checkedFrankenPhpOctaneCommand($site, $command);
+            $missingDedicated = $dedicated && $octaneServer === OctaneServer::FrankenPhp && ! $dedicatedReady;
+            if (! $missingDedicated) {
+                $command = self::octaneCommand($php, $octaneServer, (int) $site->laravel->octanePort);
+                if ($dedicated && $octaneServer === OctaneServer::FrankenPhp) {
+                    $command = $this->checkedFrankenPhpOctaneCommand($site, $command);
+                }
+                $out[] = [$this->program($site, $serverId, $release, ProgramNames::octane($site->slug), $command, $octaneStop, $this->octaneEnv($site, $octaneServer)), 'octane', 'Octane'];
             }
-            $out[] = [$this->program($site, $serverId, $release, ProgramNames::octane($site->slug), $command, $octaneStop, $this->octaneEnv($site, $octaneServer)), 'octane', 'Octane'];
         } elseif ($draining !== null) {
-            $command = self::octaneCommand($php, $draining->octane_server, $draining->port);
-            if ($site->usesDedicatedFrankenPhp() && $draining->octane_server === OctaneServer::FrankenPhp) {
-                $command = $this->checkedFrankenPhpOctaneCommand($site, $command);
+            $missingDedicated = $dedicated && $draining->octane_server === OctaneServer::FrankenPhp && ! $dedicatedReady;
+            if (! $missingDedicated) {
+                $command = self::octaneCommand($php, $draining->octane_server, $draining->port);
+                if ($dedicated && $draining->octane_server === OctaneServer::FrankenPhp) {
+                    $command = $this->checkedFrankenPhpOctaneCommand($site, $command);
+                }
+                $out[] = [$this->program($site, $serverId, $release, ProgramNames::octane($site->slug), $command, $octaneStop, $this->octaneEnv($site, $draining->octane_server)), 'octane', 'Octane (stopping)'];
             }
-            $out[] = [$this->program($site, $serverId, $release, ProgramNames::octane($site->slug), $command, $octaneStop, $this->octaneEnv($site, $draining->octane_server)), 'octane', 'Octane (stopping)'];
         }
 
         // The web process, Horizon and Octane share the site's slice.

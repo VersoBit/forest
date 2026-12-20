@@ -119,6 +119,24 @@ it('supervises opt-in PHP 8.6 FrankenPHP sites in a dedicated versioned process 
         ]);
 });
 
+it('drops the dedicated FrankenPHP and Octane programs when versioned config is missing', function () {
+    config(['servers.frankenphp.versioned' => []]);
+    processes_site($this->organization->id, [$this->web1], ['slug' => 'legacy', 'php_version' => '8.5', 'laravel' => ['horizon' => true]]);
+    processes_site($this->organization->id, [$this->web1], [
+        'slug' => 'nocfg', 'php_version' => '8.6', 'php_port' => 7016,
+        'laravel' => ['octane' => true, 'octane_server' => 'frankenphp', 'octane_port' => 8042],
+    ]);
+
+    $this->converger->converge($this->web1->id);
+    $proc = $this->agents->last('proc.apply', $this->web1->id);
+    $programs = processes_programs($proc);
+
+    expect(processes_schema_errors($proc))->toBe([])
+        ->and($programs)->toHaveKey('legacy.horizon')
+        ->and($programs)->not->toHaveKey('nocfg.frankenphp')
+        ->and($programs)->not->toHaveKey('nocfg.octane');
+});
+
 it('turns the stored Sites Laravel toggles into programs and schedules', function () {
     $site = processes_site($this->organization->id, [$this->web1]);
 

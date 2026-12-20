@@ -75,9 +75,8 @@ $sitesConfig = [
     // Loopback ports of dedicated FrankenPHP processes for opt-in PHP versions (e.g. PHP 8.6); occupied per server.
     'php_port_range' => [7000, 7999],
 
-    // Opt-in PHP 8.6 is appended to php_versions below; it is never selected implicitly (default_php stays 8.5).
+    // Opt-in PHP 8.6 is appended to php_versions below; it is never selected implicitly.
     'php_versions_opt_in' => ['8.6'],
-    'default_php' => '8.5',
 ];
 
 $sitesConfig['php_versions'] = [...$sitesConfig['php_versions'], ...$sitesConfig['php_versions_opt_in']];

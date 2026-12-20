@@ -9,6 +9,7 @@ use Forest\Servers\Domain\Enums\PhpVersionStatus;
 use Forest\Servers\Domain\Models\PhpVersion;
 use Forest\Servers\Domain\Models\Server;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Fits the PHP versions a server should get to what its OS can install (servers.php_versions_by_os), once the
@@ -24,10 +25,35 @@ final class PhpVersionsForOs
     ) {}
 
     /**
+     * Installed opt-in versions are never dropped or mutated. A downgraded/old agent must be upgraded before a full
+     * reprovision can send it a plan it cannot handle.
+     */
+    public function assertInstalledOptInSupported(Server $server): void
+    {
+        $agent = $this->agents->forServer($server->id);
+
+        if ($agent === null) {
+            return;
+        }
+
+        $installed = $server->phpVersions()->where('status', PhpVersionStatus::Installed)->pluck('version')
+            ->map(fn ($version) => (string) $version);
+
+        foreach ($installed as $version) {
+            if (PhpRuntime::isOptIn($version) && ! PhpRuntime::agentSupports($agent, $version)) {
+                throw ValidationException::withMessages([
+                    'server' => "PHP {$version} is installed on {$server->name}, but its Forest agent does not support opt-in PHP {$version}; upgrade the agent before reprovisioning.",
+                ]);
+            }
+        }
+    }
+
+    /**
      * @return ?string a note for the server's status message when something changed
      */
     public function fit(Server $server): ?string
     {
+        $this->assertInstalledOptInSupported($server);
         $installable = $this->installableFor($server);
 
         if ($server->stack->phpRuntime === null || $installable === array_values(array_map('strval', (array) config('servers.php_versions')))) {

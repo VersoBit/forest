@@ -30,7 +30,8 @@ final class FrankenPhpRuntime
 
     public static function requiresDedicatedProcess(string $runtime, ?string $phpVersion): bool
     {
-        return $runtime === 'frankenphp' && $phpVersion !== null && self::versioned($phpVersion) !== null;
+        return $runtime === 'frankenphp' && $phpVersion !== null
+            && (PhpRuntime::isOptIn($phpVersion) || self::versioned($phpVersion) !== null);
     }
 
     public static function versionedBinary(string $phpVersion): ?string

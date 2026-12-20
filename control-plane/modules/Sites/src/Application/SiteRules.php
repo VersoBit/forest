@@ -103,9 +103,7 @@ final class SiteRules
             }
         }
 
-        $fallback = (string) config('sites.default_php', '8.5');
-
-        return (string) (end($common) ?: (in_array($fallback, $supported, true) ? $fallback : (end($supported) ?: $fallback)));
+        return (string) (end($common) ?: end($supported));
     }
 
     public function runtimeSupported(ServerData $server, SiteRuntime $runtime, ?string $phpVersion, string $field = 'server_ids'): void

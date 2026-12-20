@@ -80,7 +80,9 @@ final readonly class SiteData
     /** The dedicated FrankenPHP process's upstream address (127.0.0.1:<php_port>). */
     public function dedicatedFrankenPhpDial(): ?string
     {
-        return $this->usesDedicatedFrankenPhp() && $this->phpPort !== null ? "127.0.0.1:{$this->phpPort}" : null;
+        return $this->usesDedicatedFrankenPhp() && $this->dedicatedFrankenPhpBinary() !== null && $this->phpPort !== null
+            ? "127.0.0.1:{$this->phpPort}"
+            : null;
     }
 
     /** Docker runtime: the in-container port (sites from before container_port listen on their host port). */

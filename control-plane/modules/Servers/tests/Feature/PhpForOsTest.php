@@ -2,9 +2,11 @@
 
 use Forest\Fleet\Infrastructure\ProtocolSchemas;
 use Forest\Identity\Contracts\Role;
+use Forest\Servers\Application\PhpVersionsForOs;
 use Forest\Servers\Contracts\ServerStatus;
 use Forest\Servers\Domain\Enums\PhpVersionStatus;
 use Forest\Servers\Domain\Models\Server;
+use Illuminate\Validation\ValidationException;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -153,4 +155,50 @@ it('drops opt-in PHP 8.6 when the agent is not capable and fails back to 8.5', f
     expect($plan['payload']['runtimes']['php'])->toMatchArray(['versions' => ['8.5'], 'default' => '8.5'])
         ->and($server->refresh()->status_message)->toContain('PHP 8.6 is not available on Ubuntu 26.04')
         ->and($server->stack->phpVersions)->toBe(['8.5']);
+});
+
+it('requires an agent upgrade before reprovisioning when opt-in PHP 8.6 is already installed on a downgraded agent', function () {
+    $this->post('/servers', ['name' => 'web-86-installed', 'type' => 'web', 'provider' => 'custom', 'stack' => ['php' => ['runtime' => 'frankenphp', 'versions' => ['8.5', '8.6'], 'default' => '8.5']]])->assertSessionHasNoErrors();
+    $server = Server::query()->where('name', 'web-86-installed')->firstOrFail();
+    $agent = servers_enroll_agent($server, [
+        'os' => ['id' => 'ubuntu', 'version' => '26.04'],
+        'arch' => 'amd64',
+        'features' => ['runtime.php86'],
+        'runtimes' => ['php' => ['8.5']],
+        'php_available' => ['8.5', '8.6'],
+    ]);
+    [$plan] = servers_poll($agent['headers']);
+    expect($plan['type'])->toBe('provision.apply');
+    servers_finish($agent['headers'], $plan['id']);
+    servers_poll($agent['headers']); // SSH key syncs
+    $server->refresh();
+
+    $row = $server->phpVersions()->where('version', '8.6')->firstOrFail();
+    $before = $row->only(['version', 'status', 'is_default', 'ini', 'fpm']);
+    expect($server->status)->toBe(ServerStatus::Active)
+        ->and($row->status)->toBe(PhpVersionStatus::Installed);
+
+    // Downgraded agent: still runs the machine check, but no longer reports opt-in PHP 8.6 support.
+    $this->postJson('/agent/v1/heartbeat', fleet_heartbeat(['facts' => fleet_facts([
+        'os' => ['id' => 'ubuntu', 'version' => '26.04'],
+        'arch' => 'amd64',
+        'features' => ['provision.v2'],
+        'runtimes' => ['php' => ['8.5']],
+        'php_available' => ['8.5'],
+    ])]), $agent['headers'])->assertNoContent();
+
+    $this->post("/servers/{$server->id}/reprovision")->assertSessionHasErrors(['server']);
+    $message = (string) session('errors')->first('server');
+    expect($message)->toContain('PHP 8.6')->and($message)->toContain('upgrade the agent');
+    expect(servers_poll($agent['headers']))->toBe([]);
+
+    $server->refresh();
+    expect($server->status)->toBe(ServerStatus::Active)
+        ->and($server->stack->phpVersions)->toBe(['8.5', '8.6'])
+        ->and($server->stack->phpDefault)->toBe('8.5')
+        ->and($server->phpVersions()->where('version', '8.6')->firstOrFail()->only(['version', 'status', 'is_default', 'ini', 'fpm']))->toBe($before);
+
+    expect(fn () => app(PhpVersionsForOs::class)->fit($server))
+        ->toThrow(ValidationException::class, 'upgrade the agent');
+    expect($server->phpVersions()->where('version', '8.6')->firstOrFail()->only(['version', 'status', 'is_default', 'ini', 'fpm']))->toBe($before);
 });

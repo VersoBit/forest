@@ -72,6 +72,22 @@
       }
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "frankenphp"
+        ]
+      },
+      "then": {
+        "properties": {
+          "version": {
+            "const": "8.6"
+          }
+        }
+      }
+    }
+  ],
   "$defs": {
     "result": {
       "type": "object",
