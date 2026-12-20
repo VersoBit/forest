@@ -206,9 +206,10 @@ TLS routes match `{http.request.tls.server_name} == {http.request.host}`, the fa
 `automatic_https.skip_certificates`, `skip_unmapped_hosts` is false when server logs exist, and a route-scoped `vars`
 handler selects the canonical site's `access_logger_names` when it has an access log. Normal and fallback routes are
 ordered exact before wildcard before fallback. `Manager.SetUpstreams` (blue/green container swaps) updates the site's
-primary route, every numeric TLS group sibling (`<route id>-<n>`) and every marked fallback handler in one Caddy load
-and restores all of them plus `bootstrap.json` on persistence failure; any covered fallback route without the swap
-marker is refused. The compiler requires `edge.shared_origin_fallback` on the server's agent.
+primary route, every numeric TLS group sibling (`<route id>-<n>`) across both Forest listeners (`forest` and
+`forest_http`) and every marked fallback handler in one Caddy load and restores all of them plus `bootstrap.json` on
+persistence failure; any covered fallback route without the swap marker is refused. The compiler requires
+`edge.shared_origin_fallback` on the server's agent.
 
 Connection-peer headers are compiled into the existing `sites[].request_headers` (`fn.v1`); header names must match
 `^[A-Za-z][A-Za-z0-9-]{0,63}$`. Both new ingress maps are validated strictly by the control plane and must be JSON

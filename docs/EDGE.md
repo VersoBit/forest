@@ -60,11 +60,12 @@ preserved.
 
 Blue/green upstream swaps update the primary route, every numeric TLS group sibling (`<route id>-<n>`) and each marked
 fallback upstream handler in one atomic Caddy load and persist the result to `bootstrap.json`. Sibling discovery only
-accepts compiler site route ids with numeric group suffixes on the same server (and matching access logger when routed
-hosts are logged), so compose `-svc-` routes, function mounts and independent similarly named routes are untouched. If
-persistence fails, the running config and the previous `bootstrap.json` are restored with a bounded independent recovery
-context; recovery errors are reported. Any covered fallback route without the swap marker is refused rather than
-partially swapped.
+accepts compiler site route ids with numeric group suffixes on the same edge server's Forest listeners (`forest` and
+`forest_http`, in either direction) and with a matching access logger when routed hosts are logged, so compose `-svc-`
+routes, function mounts, other listeners and independent similarly named routes are untouched. If persistence fails,
+the running config and the previous `bootstrap.json` are restored with a bounded independent recovery context;
+recovery errors are reported. Any covered fallback route without the swap marker is refused rather than partially
+swapped.
 
 ## Connection-peer request headers
 

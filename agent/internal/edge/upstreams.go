@@ -138,11 +138,22 @@ func sameNameSet(a, b map[string]bool) bool {
 	return true
 }
 
+// sameCompilerServer reports whether two route refs belong to the same edge server's listener set: the HTTPS server
+// ("forest") and the plain HTTP server ("forest_http") are two listeners of one compiled server config. Other
+// listener names are not siblings.
+func sameCompilerServer(a, b string) bool {
+	if a == b {
+		return true
+	}
+	isForest := func(name string) bool { return name == "forest" || name == "forest_http" }
+	return isForest(a) && isForest(b)
+}
+
 // coveredSiteRoutes returns the requested route and its compiler-emitted numeric TLS group siblings
-// (<routeID>-<n>) on the same server, verifying each still has its marked reverse_proxy upstream handler.
-// When the server maps routed hosts to access loggers, a sibling must map to the same logger (its compiler site
-// slug): this avoids adopting an independent route that merely shares the numeric-looking id. Compose service
-// routes (-svc-) and other suffixes are never siblings.
+// (<routeID>-<n>) on the same edge server (across both Forest listeners), verifying each still has its marked
+// reverse_proxy upstream handler. When the server maps routed hosts to access loggers, a sibling must map to the same
+// logger (its compiler site slug): this avoids adopting an independent route that merely shares the numeric-looking
+// id. Compose service routes (-svc-) and other suffixes are never siblings.
 func coveredSiteRoutes(cfg any, routeID string) ([]coveredRoute, error) {
 	baseRouteID := RouteID(routeID)
 	refs := findConfigRoutes(cfg)
@@ -172,7 +183,7 @@ func coveredSiteRoutes(cfg any, routeID string) ([]coveredRoute, error) {
 
 	for _, id := range siblings {
 		ref := refs[id]
-		if ref.serverName != base.serverName {
+		if !sameCompilerServer(ref.serverName, base.serverName) {
 			continue
 		}
 		entryID := strings.TrimPrefix(id, siteRoutePrefix)
