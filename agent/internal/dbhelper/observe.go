@@ -2,6 +2,7 @@ package dbhelper
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -85,15 +86,18 @@ type IndexStat struct {
 
 // Statement is one statement shape with its cumulative figures.
 type Statement struct {
-	ID       string  `json:"id"` // pg:<queryid> | my:<digest>
-	Database string  `json:"database,omitempty"`
-	Query    string  `json:"query"`
-	Calls    int64   `json:"calls"`
-	TotalMS  float64 `json:"total_ms"`
-	MaxMS    float64 `json:"max_ms"`
-	Rows     int64   `json:"rows"`
-	NoIndex  int64   `json:"no_index,omitempty"`
-	Source   string  `json:"source"` // pg_stat_statements | digest
+	ID string `json:"id"` // pg:<queryid> | my:<digest>
+	// CounterKey identifies the pg_stat_statements row behind ID: the same queryid can exist per database (dbid), role
+	// (userid) and nesting level (toplevel). An opaque SHA-256 (the raw ids are not exposed); empty from older helpers.
+	CounterKey string  `json:"counter_key,omitempty"`
+	Database   string  `json:"database,omitempty"`
+	Query      string  `json:"query"`
+	Calls      int64   `json:"calls"`
+	TotalMS    float64 `json:"total_ms"`
+	MaxMS      float64 `json:"max_ms"`
+	Rows       int64   `json:"rows"`
+	NoIndex    int64   `json:"no_index,omitempty"`
+	Source     string  `json:"source"` // pg_stat_statements | digest
 }
 
 // SlowEntry is one slow query (MySQL/MariaDB slow log, Redis/Valkey SLOWLOG), normalized.
@@ -370,9 +374,11 @@ func applyPostgres(o *Observation, p pgObservation) {
 }
 
 // pgStatementsSQL: the statements by total time, forest-db's own (they start with observeMarker: pg_stat_statements
-// keeps a leading comment) left out. Apps may well use the superuser: its statements count.
-var pgStatementsSQL = observeMarker + fmt.Sprintf(`SELECT coalesce(jsonb_agg(s), '[]') FROM (SELECT s.queryid::text AS id, d.datname AS database,
- s.calls, s.total_exec_time AS total_ms, s.max_exec_time AS max_ms, s.rows, s.query
+// keeps a leading comment) left out. Apps may well use the superuser: its statements count. dbid, userid and toplevel
+// are selected so rows sharing a queryid stay distinct (counter_key).
+var pgStatementsSQL = observeMarker + fmt.Sprintf(`SELECT coalesce(jsonb_agg(s), '[]') FROM (SELECT s.queryid::text AS id,
+ s.dbid::text AS dbid, s.userid::text AS userid, s.toplevel,
+ d.datname AS database, s.calls, s.total_exec_time AS total_ms, s.max_exec_time AS max_ms, s.rows, s.query
  FROM pg_stat_statements s JOIN pg_database d ON d.oid = s.dbid
  WHERE s.queryid IS NOT NULL AND s.query NOT LIKE '%s%%'
  ORDER BY s.total_exec_time DESC LIMIT %d) s;`, observeMarker, maxStatements)
@@ -393,20 +399,26 @@ var pgTablesSQL = observeMarker + fmt.Sprintf(`SELECT jsonb_build_object(
 
 func parsePGStatements(out string, o *Observation) error {
 	var rows []struct {
-		ID       string  `json:"id"`
-		Database string  `json:"database"`
-		Calls    int64   `json:"calls"`
-		TotalMS  float64 `json:"total_ms"`
-		MaxMS    float64 `json:"max_ms"`
-		Rows     int64   `json:"rows"`
-		Query    string  `json:"query"`
+		ID         string  `json:"id"`
+		DatabaseID string  `json:"dbid"`
+		UserID     string  `json:"userid"`
+		TopLevel   bool    `json:"toplevel"`
+		Database   string  `json:"database"`
+		Calls      int64   `json:"calls"`
+		TotalMS    float64 `json:"total_ms"`
+		MaxMS      float64 `json:"max_ms"`
+		Rows       int64   `json:"rows"`
+		Query      string  `json:"query"`
 	}
 	if err := json.Unmarshal([]byte(out), &rows); err != nil {
 		return fmt.Errorf("unexpected output")
 	}
 	for _, r := range rows {
+		// The wire id stays pg:<queryid>; the counter key keeps rows that share it apart (per database, role and
+		// nesting level), hashed so raw OIDs never leave the helper.
+		key := sha256.Sum256([]byte(r.DatabaseID + ":" + r.UserID + ":" + r.ID + ":" + strconv.FormatBool(r.TopLevel)))
 		o.Statements = append(o.Statements, Statement{
-			ID: "pg:" + r.ID, Database: r.Database, Query: sqlnorm.Normalize(r.Query, sqlnorm.Postgres),
+			ID: "pg:" + r.ID, CounterKey: fmt.Sprintf("%x", key), Database: r.Database, Query: sqlnorm.Normalize(r.Query, sqlnorm.Postgres),
 			Calls: r.Calls, TotalMS: r.TotalMS, MaxMS: r.MaxMS, Rows: r.Rows, Source: "pg_stat_statements",
 		})
 	}
