@@ -64,18 +64,24 @@ directly: `http://victoriametrics:8428` or `http://mimir:9009/prometheus`.
 ## Upgrading
 
 This stack runs Tempo `3.1.2` and Grafana `13.4.0`. Full operator migration and rollback steps for these and the
-control-plane services are in [`../docs/SERVICE_UPGRADES.md`](../docs/SERVICE_UPGRADES.md): drain telemetry/gateway,
-force-flush Tempo 2 with `/flush` and verify the flush metrics, stop the stack, take cold snapshots of `tempo-data` and
-`grafana-data` (protect and verify the files), then upgrade. Rollback is a **cold restore** with the previous images and
-configuration, not an in-place downgrade; upstream documents no Tempo 3.x in-place downgrade
+control-plane services are in [`../docs/SERVICE_UPGRADES.md`](../docs/SERVICE_UPGRADES.md): quiesce gateway ingress,
+Grafana queries and alert reads, shut down the Tempo 2 ingester with
+[`POST /shutdown`](https://grafana.com/docs/tempo/v2.10.x/api_docs/#shutdown) (Tempo 2.10 `/flush` only flushes to the
+WAL), confirm `ingester Terminated` and drained metrics via `/status/services` and `/metrics`, allow a generous
+stop timeout (a 2.10.11 query-frontend can hang after a recent by-ID query), take cold snapshots of `tempo-data` and
+`grafana-data` (protect and verify the files), and verify a committed historical trace from the snapshot in an isolated
+copy before upgrading. Rollback is a **cold restore** with the previous images and configuration, not an in-place
+downgrade; upstream documents no Tempo 3.x in-place downgrade
 (https://grafana.com/docs/tempo/latest/set-up-for-tracing/setup-tempo/migrate-to-3/) and requires Grafana to be shut
 down before backing up SQLite (https://grafana.com/docs/grafana/latest/administration/back-up-grafana/). In short:
 
 * **Tempo 2.10.11 -> 3.1.2:** `tempo.yaml` removes the `ingester`, `compactor` and `metrics_generator.traces_storage`
   blocks; `FOREST_TRACES_RETENTION` now sets `backend_worker.compaction.block_retention`. Monolithic mode (`target: all`)
   runs the live-store, backend scheduler and backend worker in-process (no Kafka). Existing 2.x blocks in `tempo-data`
-  are read automatically; 3.1 writes vParquet5 with RF1. Restore the cold pre-upgrade `tempo-data` snapshot with the
-  previous `tempo.yaml` and `grafana/tempo:2.10.11`; do not rely on RF1 compatibility flags or an in-place downgrade.
+  are read automatically; 3.1 writes vParquet5 with RF1. Shut down Tempo 2 and verify the isolated restored snapshot as
+  described in [`../docs/SERVICE_UPGRADES.md`](../docs/SERVICE_UPGRADES.md); restore the cold pre-upgrade `tempo-data`
+  snapshot with the previous `tempo.yaml` and `grafana/tempo:2.10.11`. Do not rely on `/flush`, RF1 compatibility flags
+  or an in-place downgrade for the snapshot.
 * **Grafana 13.2.8 -> 13.4.0:** the same provisioned datasources, dashboards and alert rules load cleanly;
   `grafana/provisioning/plugins/forest.yaml` is an explicit empty app list so the read-only provisioning mount does
   not report a missing directory. `GF_PLUGINS_PREINSTALL_DISABLED=true`,

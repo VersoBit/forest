@@ -43,8 +43,8 @@ volumes or unrelated project resources.
 Run both procedures as root on the host (`sudo -i`): the deployment CLI expects `/opt/forest`, and the standalone
 section runs from the repository checkout at `$PWD` and writes protected backups under `/var/backups`.
 
-The snapshot/restore commands require `docker` with Compose, `jq`, `tar`, `sha256sum`, `rsync`, `install`, `stat` and
-`find`. The standalone Tempo checks also use `curl`. The smoke tests have additional requirements and defaults:
+The snapshot/restore and Tempo verification commands require `docker` with Compose, `jq`, `tar`, `sha256sum`, `rsync`,
+`install`, `stat`, `find`, `curl` and `python3`. The smoke tests have additional requirements and defaults:
 
 - `observability/smoke-test.sh --stack ...` needs `docker compose`, `python3` (standard library), `curl` and `od`.
   `--stack` waits `SMOKE_ALERT_EVAL_WAIT` seconds (default 65) per backend before checking alerting logs; allow several
@@ -96,6 +96,52 @@ restore_volume() { # KEY SRC_DIR IMAGE
   docker volume inspect "$vol" >/dev/null 2>&1 || { echo "target volume $vol does not exist" >&2; return 1; }
   docker run --rm -i -v "$vol:/data" "$image" sh -c 'find /data -mindepth 1 -delete && tar -C /data -xzf -' < "$archive"
 }
+
+verify_tempo_restore() { # SNAP_DIR CONFIG UTIL_IMAGE PREVIOUS_IMAGE TRACE_ID
+  local snap_dir="$1" config="$2" util="$3" image="$4" trace="$5"
+  local stamp="$$-$(date +%s)-$RANDOM" vol container port cfg trace_json rc=0
+  vol="forest-tempo-restore-check-$stamp"
+  container="forest-tempo-restore-check-$stamp"
+  cfg="$(mktemp "${TMPDIR:-/tmp}/forest-tempo-config.XXXXXX.yaml")"
+  chmod 644 "$cfg"
+  port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
+  if ! (cd "$snap_dir" && sha256sum -c tempo-data.tar.gz.sha256) || ! cp "$config" "$cfg"; then
+    rm -f "$cfg"; return 1
+  fi
+  if docker volume inspect "$vol" >/dev/null 2>&1 || docker container inspect "$container" >/dev/null 2>&1; then
+    echo "refusing to reuse existing restore-check resource: $vol / $container" >&2
+    rm -f "$cfg"; return 1
+  fi
+  docker volume create "$vol" >/dev/null
+  if docker run --rm -i -v "$vol:/data" "$util" \
+       sh -c 'find /data -mindepth 1 -delete && tar -C /data -xzf - && chown -R 10001:10001 /data' \
+       < "$snap_dir/tempo-data.tar.gz"; then
+    if docker run -d --name "$container" -p "127.0.0.1:$port:3200" \
+         -v "$vol:/var/tempo" -v "$cfg:/etc/tempo/tempo.yaml:ro" \
+         -e FOREST_TRACES_RETENTION=360h \
+         "$image" -config.file=/etc/tempo/tempo.yaml -config.expand-env=true >/dev/null; then
+      for _ in $(seq 1 120); do
+        curl -fsS --max-time 5 "http://127.0.0.1:$port/ready" >/dev/null 2>&1 && break
+        sleep 1
+      done
+      if curl -fsS --max-time 10 -o /dev/null "http://127.0.0.1:$port/ready" &&
+         trace_json="$(curl -fsS --max-time 30 "http://127.0.0.1:$port/api/traces/$trace")" &&
+         grep -q '"batches"' <<<"$trace_json"; then
+        echo "restored Tempo snapshot serves historical trace $trace"
+      else
+        echo "restored Tempo snapshot did not serve historical trace $trace" >&2; rc=1
+      fi
+    else
+      echo "could not start isolated Tempo restore check" >&2; rc=1
+    fi
+  else
+    echo "could not extract snapshot into isolated volume" >&2; rc=1
+  fi
+  docker rm -f "$container" >/dev/null 2>&1 || true
+  docker volume rm "$vol" >/dev/null 2>&1 || true
+  rm -f "$cfg"
+  return "$rc"
+}
 ```
 
 ## Deployment CLI procedure (`forest-ctl`)
@@ -126,10 +172,10 @@ if [ -f /opt/forest/custom.env ]; then install -m 600 /opt/forest/custom.env "$U
 } > "$UPGRADE_DIR/images-pre-upgrade.txt"
 chmod 600 "$UPGRADE_DIR/images-pre-upgrade.txt"
 # Keep this shell (or its variables/helpers) open: later steps reuse PROJECT, UPGRADE_DIR and
-# the shared volume helpers (and BACKUP_FILE in the deployment procedure).
+# the shared volume helpers (and BACKUP_FILE / VERIFY_TRACE_ID in the deployment procedure).
 ```
 
-### 2. Pause/drain writes and force-flush Tempo 2
+### 2. Pause/drain writes, shut down Tempo 2 and verify committed traces
 
 ```bash
 # Stop public ingress (panel, deploy hooks, agents, builders and telemetry through the edge).
@@ -145,34 +191,87 @@ forest-ctl compose stop builder agent-api
 forest-ctl compose stop horizon
 forest-ctl compose stop scheduler reverb control-plane
 
-# Force Tempo 2's in-memory traces into backend storage and verify the flush before stopping it.
-# Run while recent traces exist; follow the output while flush_queue_length/live_traces settle.
 if forest-ctl compose config --services | grep -qx tempo; then
-  tempo_metrics() { forest-ctl compose exec -T gateway wget -q -O - -T 10 http://tempo:3200/metrics; }
-  before="$(tempo_metrics | awk '/^tempo_ingester_blocks_flushed_total / {print $2}')"
-  forest-ctl compose exec -T gateway wget -q -O /dev/null -T 10 --post-data '' http://tempo:3200/flush
-  for _ in $(seq 1 60); do
-    m="$(tempo_metrics)"
-    after="$(awk '/^tempo_ingester_blocks_flushed_total / {print $2}' <<<"$m")"
-    queue="$(awk '/^tempo_ingester_flush_queue_length / {print $2}' <<<"$m")"
-    live="$(awk '/^tempo_ingester_live_traces\{/ {print $2}' <<<"$m")"
-    if [ "${after:-0}" -gt "${before:-0}" ] && [ "${queue:-0}" = 0 ] && [ "${live:-0}" = 0 ]; then break; fi
+  # Quiesce every Tempo query client and alert reader: Grafana evaluates managed alerts.
+  # Edge/panel/agents/builders/queues above are stopped already. The gateway stays up only as
+  # a local exec HTTP helper: it has no published host port in the deployment profile.
+  if forest-ctl compose config --services | grep -qx grafana; then
+    forest-ctl compose stop --timeout 60 grafana
+  fi
+  if forest-ctl compose ps --services --status running \
+       | grep -Eq '^(edge|builder|agent-api|control-plane|horizon|scheduler|reverb|grafana)$'; then
+    echo "a Tempo writer/query/alert client is still running; refusing shutdown" >&2
+    forest-ctl compose ps
+    exit 1
+  fi
+
+  tempo_http() { forest-ctl compose exec -T gateway wget -q -O - -T 20 "http://tempo:3200$1"; }
+
+  # Capture a trace from already-committed historical blocks (last 24h excluding the last
+  # hour); the restored snapshot below must still serve this trace. If that window has no
+  # trace, pick a known committed TraceID from Grafana, export VERIFY_TRACE_ID, and re-run.
+  HIST_START=$(( $(date +%s) - 86400 ))
+  HIST_END=$(( $(date +%s) - 3600 ))
+  if [ -z "${VERIFY_TRACE_ID:-}" ]; then
+    trace_search="$(tempo_http "/api/search?q=%7B%7D&start=${HIST_START}&end=${HIST_END}&limit=20" || true)"
+    VERIFY_TRACE_ID="$(printf '%s' "$trace_search" | jq -r '.traces[0].traceID // empty' 2>/dev/null || true)"
+  fi
+  [ -n "$VERIFY_TRACE_ID" ] || { echo "no committed trace in the chosen window; export VERIFY_TRACE_ID first" >&2; exit 1; }
+
+  # POST /shutdown flushes in-memory traces AND the WAL to long-term blocks, leaves the ring
+  # and shuts down the ingester asynchronously. (/flush only flushes in-memory traces to WAL.)
+  forest-ctl compose exec -T gateway wget -q -O /dev/null -T 20 --post-data '' http://tempo:3200/shutdown
+
+  # Poll until /status/services reports the ingester row as Terminated and the ingester flush
+  # queue/live-traces metrics drain to 0. Allow a data-dependent timeout, then a settling period
+  # before stopping/snapshotting; do not assume a 10s stop or fixed short drain time is enough.
+  TEMPO_DRAIN_TIMEOUT="${TEMPO_DRAIN_TIMEOUT:-600}"
+  TEMPO_DRAIN_SETTLE="${TEMPO_DRAIN_SETTLE:-30}"
+  drain_deadline=$(( $(date +%s) + TEMPO_DRAIN_TIMEOUT ))
+  while :; do
+    services="$(tempo_http /status/services || true)"
+    metrics="$(tempo_http /metrics || true)"
+    flushed="$(awk '/^tempo_ingester_blocks_flushed_total / {print $2}' <<<"$metrics")"
+    queue="$(awk '/^tempo_ingester_flush_queue_length / {print $2}' <<<"$metrics")"
+    live="$(awk '/^tempo_ingester_live_traces\{/ {print $2}' <<<"$metrics")"
+    if grep -Eq '\| ingester[^|]*\|[[:space:]]*Terminated[[:space:]]*\|' <<<"$services" \
+       && [ "${queue:-1}" = 0 ] && [ "${live:-1}" = 0 ]; then
+      break
+    fi
+    if (( $(date +%s) >= drain_deadline )); then
+      echo "Tempo 2 ingester did not terminate/drain within ${TEMPO_DRAIN_TIMEOUT}s" >&2
+      exit 1
+    fi
     sleep 2
   done
-  echo "Tempo 2 flush: blocks_flushed ${before:-?} -> ${after:-?}, flush_queue=${queue:-?}, live_traces=${live:-?}"
-  [ "${after:-0}" -gt "${before:-0}" ] && [ "${queue:-0}" = 0 ] && [ "${live:-0}" = 0 ]
+  echo "Tempo 2 ingester Terminated; blocks_flushed=${flushed:-?} flush_queue=${queue} live_traces=${live}"
+  sleep "$TEMPO_DRAIN_SETTLE"
 fi
 ```
 
-The `POST /flush` returns `204`; the Tempo 2 ingester exposes `tempo_ingester_blocks_flushed_total` (must increase),
-`tempo_ingester_flush_queue_length` (must reach 0) and `tempo_ingester_live_traces` (must reach 0). If no increment
-appears, there were no live traces to flush; keep or ingest a trace and re-run the check before taking the snapshot.
+Per the Tempo 2.10 API (https://grafana.com/docs/tempo/v2.10.x/api_docs/#shutdown), `GET/POST /flush` only flushes
+in-memory traces to the WAL; `POST /shutdown` flushes in-memory traces **and the WAL** to the long-term backend, exits
+the ring and shuts down the ingester asynchronously (`200 shutdown job acknowledged`). Confirm the `ingester` row in
+`/status/services` is `Terminated` and `tempo_ingester_flush_queue_length` / `tempo_ingester_live_traces` are 0 before
+waiting a settling interval; raise `TEMPO_DRAIN_TIMEOUT` / `TEMPO_DRAIN_SETTLE` for large ingesters. `POST /shutdown`
+does not guarantee that the rest of the process exits gracefully: Tempo 2.10.11's query-frontend can hang on stop after a
+recent by-ID query even once the ingester and metrics-generator terminate. Stop with an explicit generous timeout and
+verify no service is running before snapshotting.
 
 ### 3. Cold backups and snapshots
 
 ```bash
-# Stop every remaining service (including Valkey, Postgres, gateway, Tempo and Grafana) before archiving.
-forest-ctl compose stop
+# Stop every remaining service with a generous timeout. Tempo 2.10.11's query-frontend can hang
+# on stop after a recent by-ID query even after ingester/metrics-generator terminated; never
+# assume the default 10s is enough and never snapshot while a process is still running.
+forest-ctl compose stop --timeout 180
+if forest-ctl compose ps --services --status running | grep -q .; then
+  echo "services still running after stop --timeout 180:" >&2
+  forest-ctl compose ps
+  # Fallback only after the ingester was verified Terminated and drained:
+  # forest-ctl compose kill; then recheck ps before archiving.
+  exit 1
+fi
 
 # Verify every Forest-backup source volume exists before forest-ctl mounts it (so a missing volume
 # is not silently created by Docker).
@@ -208,6 +307,16 @@ fi
 chmod 600 "$UPGRADE_DIR"/*.tar.gz "$UPGRADE_DIR"/*.tar.gz.sha256
 (cd "$UPGRADE_DIR" && sha256sum -c ./*.sha256)
 stat -c '%a %U %n' "$UPGRADE_DIR" "$BACKUP_FILE"
+
+# Verify the pre-upgrade Tempo snapshot in an isolated disposable volume/container before relying
+# on it: checksum, extract, start grafana/tempo:2.10.11 on a loopback port with the backed-up
+# tempo.yaml, and confirm the committed historical trace is served. Removes only its own check
+# resources; never touches the project's tempo-data volume.
+if forest-ctl compose config --services | grep -qx tempo; then
+  verify_tempo_restore "$UPGRADE_DIR" "$UPGRADE_DIR/observability-pre-upgrade/tempo/tempo.yaml" \
+    postgres:17.12 grafana/tempo:2.10.11 "$VERIFY_TRACE_ID" \
+    || { echo "Tempo snapshot verification failed; do not upgrade" >&2; exit 1; }
+fi
 ```
 
 Keep the `forest-backup-*` archive and `$UPGRADE_DIR` (directory mode 700; archive, checksum and secret files mode 600)
@@ -341,38 +450,94 @@ chmod 600 "$UPGRADE_DIR/observability-pre-upgrade/.env" 2>/dev/null || true
 } > "$UPGRADE_DIR/images-pre-upgrade.txt"
 chmod 600 "$UPGRADE_DIR/images-pre-upgrade.txt"
 # Keep this shell (or its variables/helpers) open: later steps reuse PROJECT, UPGRADE_DIR and
-# the shared volume helpers (and BACKUP_FILE in the deployment procedure).
+# the shared volume helpers (and BACKUP_FILE / VERIFY_TRACE_ID in the deployment procedure).
 ```
 
-### 2. Drain telemetry, flush Tempo 2 and take cold snapshots
+### 2. Drain telemetry, shut down Tempo 2 and take cold snapshots
 
 ```bash
-# Stop the OTLP ingress gateway so no new telemetry reaches the backends.
-"${COMPOSE[@]}" stop gateway
-# Tempo is still running; force its ingester to flush traces to storage and verify the flush.
+# Quiesce every ingress/query/alert reader before shutting down Tempo: stop the OTLP gateway
+# AND Grafana (Grafana-managed alert rules query Tempo), then confirm they are down.
+"${COMPOSE[@]}" stop --timeout 60 gateway grafana
+if "${COMPOSE[@]}" ps --services --status running | grep -Eq '^(gateway|grafana)$'; then
+  echo "gateway/grafana is still running; refusing Tempo shutdown" >&2
+  "${COMPOSE[@]}" ps
+  exit 1
+fi
+
 TEMPO_ADDR="$("${COMPOSE[@]}" port tempo 3200)"
-tempo_metrics() { curl -fsS --max-time 10 "http://${TEMPO_ADDR}/metrics"; }
-before="$(tempo_metrics | awk '/^tempo_ingester_blocks_flushed_total / {print $2}')"
-curl -fsS --max-time 10 -X POST "http://${TEMPO_ADDR}/flush" -o /dev/null
-for _ in $(seq 1 60); do
-  m="$(tempo_metrics)"
-  after="$(awk '/^tempo_ingester_blocks_flushed_total / {print $2}' <<<"$m")"
-  queue="$(awk '/^tempo_ingester_flush_queue_length / {print $2}' <<<"$m")"
-  live="$(awk '/^tempo_ingester_live_traces\{/ {print $2}' <<<"$m")"
-  if [ "${after:-0}" -gt "${before:-0}" ] && [ "${queue:-0}" = 0 ] && [ "${live:-0}" = 0 ]; then break; fi
+
+# Capture a trace from already-committed historical blocks (last 24h excluding the last hour);
+# the restored snapshot below must still serve this trace. If that window has no trace, pick a
+# known committed TraceID from Grafana, export VERIFY_TRACE_ID, and re-run.
+HIST_START=$(( $(date +%s) - 86400 ))
+HIST_END=$(( $(date +%s) - 3600 ))
+if [ -z "${VERIFY_TRACE_ID:-}" ]; then
+  trace_search="$(curl -sS --max-time 20 -G "http://${TEMPO_ADDR}/api/search" \
+    --data-urlencode 'q={}' --data-urlencode "start=$HIST_START" --data-urlencode "end=$HIST_END" \
+    --data-urlencode 'limit=20' || true)"
+  VERIFY_TRACE_ID="$(printf '%s' "$trace_search" | jq -r '.traces[0].traceID // empty' 2>/dev/null || true)"
+fi
+[ -n "$VERIFY_TRACE_ID" ] || { echo "no committed trace in the chosen window; export VERIFY_TRACE_ID first" >&2; exit 1; }
+
+# POST /shutdown flushes in-memory traces AND the WAL to long-term blocks, leaves the ring and
+# shuts down the ingester asynchronously. (/flush only flushes in-memory traces to the WAL.)
+curl -fsS --max-time 20 -X POST "http://${TEMPO_ADDR}/shutdown" -o /dev/null
+
+# Poll until /status/services reports ingester Terminated and the ingester flush queue/live-traces
+# metrics drain to 0. Allow a data-dependent timeout and a settling interval before snapshotting;
+# do not assume 10s is enough.
+TEMPO_DRAIN_TIMEOUT="${TEMPO_DRAIN_TIMEOUT:-600}"
+TEMPO_DRAIN_SETTLE="${TEMPO_DRAIN_SETTLE:-30}"
+drain_deadline=$(( $(date +%s) + TEMPO_DRAIN_TIMEOUT ))
+while :; do
+  services="$(curl -sS --max-time 10 "http://${TEMPO_ADDR}/status/services" 2>/dev/null || true)"
+  metrics="$(curl -sS --max-time 10 "http://${TEMPO_ADDR}/metrics" 2>/dev/null || true)"
+  flushed="$(awk '/^tempo_ingester_blocks_flushed_total / {print $2}' <<<"$metrics")"
+  queue="$(awk '/^tempo_ingester_flush_queue_length / {print $2}' <<<"$metrics")"
+  live="$(awk '/^tempo_ingester_live_traces\{/ {print $2}' <<<"$metrics")"
+  if grep -Eq '\| ingester[^|]*\|[[:space:]]*Terminated[[:space:]]*\|' <<<"$services" \
+     && [ "${queue:-1}" = 0 ] && [ "${live:-1}" = 0 ]; then
+    break
+  fi
+  if (( $(date +%s) >= drain_deadline )); then
+    echo "Tempo 2 ingester did not terminate/drain within ${TEMPO_DRAIN_TIMEOUT}s" >&2
+    exit 1
+  fi
   sleep 2
 done
-echo "Tempo 2 flush: blocks_flushed ${before:-?} -> ${after:-?}, flush_queue=${queue:-?}, live_traces=${live:-?}"
-[ "${after:-0}" -gt "${before:-0}" ] && [ "${queue:-0}" = 0 ] && [ "${live:-0}" = 0 ]
+echo "Tempo 2 ingester Terminated; blocks_flushed=${flushed:-?} flush_queue=${queue} live_traces=${live}"
+sleep "$TEMPO_DRAIN_SETTLE"
 
-# Stop the rest of the stack before cold volume snapshots (Grafana SQLite must be stopped, per upstream guidance).
-"${COMPOSE[@]}" stop
+# Stop the rest with an explicit generous timeout: Tempo 2.10.11 query-frontend can hang on stop
+# after a recent by-ID query even once ingester/metrics-generator terminated. Do not assume the
+# default 10s is enough; never snapshot while any process is still running.
+"${COMPOSE[@]}" stop --timeout 180
+if "${COMPOSE[@]}" ps --services --status running | grep -q .; then
+  echo "services still running after stop --timeout 180:" >&2
+  "${COMPOSE[@]}" ps
+  # Fallback only after the ingester was verified Terminated and drained:
+  # "${COMPOSE[@]}" kill; then recheck ps before snapshotting.
+  exit 1
+fi
+
 snapshot_volume tempo-data caddy:2.11.9-alpine "$UPGRADE_DIR"
 snapshot_volume grafana-data caddy:2.11.9-alpine "$UPGRADE_DIR"
 chmod 600 "$UPGRADE_DIR"/*.tar.gz "$UPGRADE_DIR"/*.tar.gz.sha256
 (cd "$UPGRADE_DIR" && sha256sum -c ./*.sha256)
 stat -c '%a %U %n' "$UPGRADE_DIR"
+
+# Verify the pre-upgrade Tempo snapshot in an isolated disposable volume/container before relying
+# on it: checksum, extract, previous image/config on loopback, historical trace readable. Removes
+# only its own check resources; never touches the project's tempo-data volume.
+verify_tempo_restore "$UPGRADE_DIR" "$UPGRADE_DIR/observability-pre-upgrade/tempo/tempo.yaml" \
+  caddy:2.11.9-alpine grafana/tempo:2.10.11 "$VERIFY_TRACE_ID" \
+  || { echo "Tempo snapshot verification failed; do not upgrade" >&2; exit 1; }
 ```
+
+The `/flush` vs `/shutdown` semantics, asynchronous ingester drain, query-frontend stop-hang caveat and timeout guidance
+above apply to this standalone stack too; do not rely on the backup until `verify_tempo_restore` serves the committed
+historical trace from the isolated copy.
 
 Keep `$UPGRADE_DIR` (mode 700, archive files mode 600) and the `.env` copy off-host/private; preserve the DR
 credentials separately if you also use Grafana's own backups.
@@ -479,12 +644,18 @@ processor, remote write and scoped overrides, sets `backend_worker.compaction.bl
 `FOREST_TRACES_RETENTION`, and sets explicit loopback gRPC addresses on port `9095`. `forest-ctl update` recreates
 services whose mounted config changed, or run `forest-ctl reload-configs` after a manual edit.
 
-**Data and rollback.** Tempo 3 reads existing 2.x blocks from `tempo-data` automatically; Tempo 3.1 writes new blocks as
-vParquet5 with replication factor 1 (RF1). Upstream's Tempo 2.x -> 3.0 guide documents no in-place downgrade; do not
-treat a raw Tempo 3 -> 2.10.11 restart or RF1 compatibility flags as supported rollback. Before taking the cold
-snapshot, use the `/flush` endpoint and metrics verification above so in-memory Tempo 2 traces are included in the
-`tempo-data` snapshot; rollback restores that cold volume with the previous `tempo.yaml` and `grafana/tempo:2.10.11`
-image. Any traces ingested after the snapshot are lost from the restored volume.
+**Shutdown, drain and rollback.** Tempo 2.10's `/flush` only flushes in-memory traces to the WAL; the runbook above
+quiesces all ingress/queries and Grafana alert reads, calls `POST /shutdown`
+(https://grafana.com/docs/tempo/v2.10.x/api_docs/#shutdown) to flush in-memory traces and the WAL to long-term blocks,
+confirms `ingester Terminated` via `/status/services` plus zero flush-queue/live-trace metrics, waits a settling interval
+and verifies a committed historical trace from the cold snapshot in an isolated disposable copy before relying on it.
+Do not assume a 10s stop/drain: a 2.10.11 query-frontend can hang on stop after a recent by-ID query even once the
+ingester and metrics-generator terminated, so use the explicit generous stop timeout and confirm nothing remains
+running before snapshotting. Tempo 3 reads existing 2.x blocks from `tempo-data` automatically; Tempo 3.1 writes new
+blocks as vParquet5 with replication factor 1 (RF1). Upstream's Tempo 2.x -> 3.0 guide documents no in-place downgrade;
+do not treat a raw Tempo 3 -> 2.10.11 restart or RF1 compatibility flags as supported rollback. Rollback restores the
+verified cold `tempo-data` snapshot with the previous `tempo.yaml` and `grafana/tempo:2.10.11` image. Any traces
+ingested after the snapshot are lost from the restored volume.
 
 **Operator note.** Tempo 3.1.2 logs a startup warning about an unowned file entry during WAL replay (the WAL `blocks`
 subdirectory in this layout) and, while idle, an upstream `error calling scheduler ... no jobs found` line every
@@ -533,8 +704,10 @@ still reads data written by 9.2.2. Forest's `forest-ctl backup` excludes `valkey
 takes a separate cold `valkey-data` snapshot before the upgrade.
 
 **Upgrade / rollback.** `forest-ctl update` recreates the `valkey` container with the new image on the existing
-`valkey-data` volume; Horizon, Reverb, cache and session clients reconnect automatically (a brief pause during
-replacement is expected). Do not delete or flush the volume. Rollback restores the cold pre-upgrade `valkey-data`
+`valkey-data` volume. A separate real-flight in-place 9.1.5 -> 9.2.2 replacement test recovered all Laravel cache,
+sessions, delayed and new Horizon jobs and Reverb, but Reverb restarted once. Expect a brief interruption during the
+replacement and possible WebSocket disconnects/reconnects (clients should re-subscribe); Horizon delayed/new jobs,
+cache and sessions recover. Do not delete or flush the volume. Rollback restores the cold pre-upgrade `valkey-data`
 snapshot with the previous `valkey/valkey:9.1.5-alpine` image/config; live writes after the snapshot are lost from the
 restored state and retained only in the post-upgrade archive.
 

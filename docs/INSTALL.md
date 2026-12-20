@@ -664,10 +664,12 @@ This release moves four third-party images; their volumes are reused, but **ther
 Upstream Tempo documents no in-place downgrade from 3.x and Grafana recommends a [shutdown backup of its SQLite
 database](https://grafana.com/docs/grafana/latest/administration/back-up-grafana/); see the [Tempo migration
 guide](https://grafana.com/docs/tempo/latest/set-up-for-tracing/setup-tempo/migrate-to-3/). Read the full, tested
-procedures in [SERVICE_UPGRADES.md](SERVICE_UPGRADES.md): drain writes (including queued builds/telemetry), force-flush
-and verify Tempo 2 traces to backend storage, stop the services, take cold backups/snapshots (Valkey is **not** in
+procedures in [SERVICE_UPGRADES.md](SERVICE_UPGRADES.md): drain writes (including queued builds/telemetry), quiesce
+ingress/queries and alert reads, shut down the Tempo 2 ingester with `POST /shutdown` (not `/flush`) and verify it
+terminates/drains, stop the services with a generous timeout, take cold backups/snapshots (Valkey is **not** in
 `forest-ctl backup`, so snapshot `valkey-data` separately; also snapshot `tempo-data`/`grafana-data` when installed), and
-protect/verify the files. `forest-ctl update`'s automatic rollback does not restore Valkey/Tempo/Grafana volumes and
+protect/verify the files; verify a committed historical trace from the Tempo snapshot in an isolated copy before
+relying on it. `forest-ctl update`'s automatic rollback does not restore Valkey/Tempo/Grafana volumes and
 does not preserve post-backup writes; deterministic rollback restores the cold pre-upgrade data with the previous
 images/configuration, retains post-upgrade data for recovery, and never deletes unrelated volumes. In short:
 
@@ -678,16 +680,21 @@ images/configuration, retains post-upgrade data for recovery, and never deletes 
 - **Tempo 3.1.2** runs everything in-process in monolithic mode (no Kafka): `tempo.yaml` drops `ingester`, `compactor`
   and `metrics_generator.traces_storage`, and `FOREST_TRACES_RETENTION` now sets
   `backend_worker.compaction.block_retention`. Tempo 3 reads existing blocks from `tempo-data` and writes vParquet5
-  (RF1). Flush Tempo 2 before the cold snapshot; rollback restores that snapshot with the previous `tempo.yaml` and
-  `grafana/tempo:2.10.11` image (do not use an RF1 config tweak or an in-place downgrade).
+  (RF1). `/flush` only flushes to the WAL; use [`POST /shutdown`](https://grafana.com/docs/tempo/v2.10.x/api_docs/#shutdown)
+  and confirm ingester termination/drain before the cold snapshot, then verify the restored copy. Tempo 2.10.11's
+  query-frontend can hang on stop after a recent by-ID query even once ingester/metrics-generator terminate, so allow
+  a generous stop timeout. Rollback restores the snapshot
+  with the previous `tempo.yaml` and `grafana/tempo:2.10.11` image (do not use an RF1 config tweak or in-place downgrade).
 - **Grafana 13.4.0** loads the same provisioned datasources, dashboards and alert rules without provisioning
   warnings/errors; plugin app preinstall, auto-update and plugin-update checks are disabled by default
   (`FOREST_GRAFANA_PREINSTALL_DISABLED=false` restores stock preinstall). Rollback restores the cold pre-upgrade
   `grafana-data` snapshot with `grafana/grafana:13.2.8` and the previous config; an in-place same-volume downgrade is
   not supported.
 - **Valkey 9.2.2-alpine** keeps AOF/RDB compatibility in both directions: `valkey-data` carries queues, cache,
-  sessions and locks across container replacement, and 9.1.5 still reads data written by 9.2.2. Rollback restores the
-  cold pre-upgrade `valkey-data` snapshot with `valkey/valkey:9.1.5-alpine` and the previous config.
+  sessions and locks across container replacement, and 9.1.5 still reads data written by 9.2.2. A real-flight
+  replacement recovered Laravel cache, sessions, delayed/new Horizon jobs and Reverb, but Reverb restarted once: expect
+  a brief interruption and possible WebSocket reconnect/re-subscription while Valkey is replaced. Rollback restores
+  the cold pre-upgrade `valkey-data` snapshot with `valkey/valkey:9.1.5-alpine` and the previous config.
 
 Verify with `sudo forest-ctl status`, `sudo forest-ctl registry status`, and (using disposable project/volumes/loopback
 ports) `observability/smoke-test.sh --stack all` (waits `SMOKE_ALERT_EVAL_WAIT` seconds, default 65), plus
