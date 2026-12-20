@@ -123,12 +123,12 @@ save_standalone_state() { # mode-600 state for resuming after a stopped/failed s
 }
 
 verify_recorded_images() { # INVENTORY [CONFIG_JSON]: exact refs/IDs, no MISSING/duplicates, no pull
-  local inv="$1" json="${2:-}" inv_refs refs ref id cur
+  local inv="$1" json="${2:-}" inv_refs refs ref id cur meta='^(project|profile|previous_version)='
   [ -s "$inv" ] || { echo "missing image inventory $inv" >&2; return 1; }
-  if ! awk '$1 !~ /^(project|profile)=/ { if (NF < 2 || $2 == "MISSING" || seen[$1]++) bad=1 } END { exit bad }' "$inv"; then
+  if ! awk -v meta="$meta" '$1 !~ meta { if (NF < 2 || $2 == "MISSING" || seen[$1]++) bad=1 } END { exit bad }' "$inv"; then
     echo "image inventory $inv has missing/ambiguous/MISSING entries" >&2; return 1
   fi
-  if ! inv_refs="$(awk '$1 !~ /^(project|profile)=/ && NF >= 2 {print $1}' "$inv" | sort -u)"; then
+  if ! inv_refs="$(awk -v meta="$meta" '$1 !~ meta && NF >= 2 {print $1}' "$inv" | sort -u)"; then
     echo "could not read image inventory $inv" >&2; return 1
   fi
   [ -n "$inv_refs" ] || { echo "image inventory $inv has no images" >&2; return 1; }
@@ -141,7 +141,7 @@ verify_recorded_images() { # INVENTORY [CONFIG_JSON]: exact refs/IDs, no MISSING
   fi
   while IFS= read -r ref; do
     [ -n "$ref" ] || continue
-    id="$(awk -v ref="$ref" '$1 == ref && $1 !~ /^(project|profile)=/ {print $2}' "$inv")"
+    id="$(awk -v ref="$ref" -v meta="$meta" '$1 == ref && $1 !~ meta {print $2}' "$inv")"
     if ! cur="$(docker image inspect --format '{{.Id}}' "$ref" 2>/dev/null)"; then
       echo "missing local image $ref (recorded $id)" >&2; return 1
     fi
@@ -318,6 +318,8 @@ fi
   done <<<"$image_refs"
 } > "$UPGRADE_DIR/images-pre-upgrade.txt"
 chmod 600 "$UPGRADE_DIR/images-pre-upgrade.txt"
+verify_recorded_images "$UPGRADE_DIR/images-pre-upgrade.txt" "$CONFIG_JSON" \
+  || { echo "pre-upgrade image inventory missing/mismatched; refusing update" >&2; exit 1; }
 ```
 
 If the shell exits or `forest-ctl update` fails, re-open a root shell, re-paste the Shared volume helpers and the
@@ -696,14 +698,13 @@ if ! running="$(forest-ctl compose ps --services --status running)"; then
 fi
 if [ -n "$running" ]; then echo "services still running:" >&2; printf '%s\n' "$running" >&2; exit 1; fi
 
-# 2. Verify every archive/checksum and config copy before the first destructive step (config rsync).
+# 2. Verify every archive/checksum, image ID and config copy before the first destructive step (config rsync).
 [ -s "$UPGRADE_DIR/deploy-pre-upgrade/compose.yml" ] && [ -s "$UPGRADE_DIR/deploy-pre-upgrade/forest-ctl" ] \
   && [ -d "$UPGRADE_DIR/observability-pre-upgrade" ] && [ -s "$UPGRADE_DIR/env-pre-upgrade" ] \
   && [ -s "$UPGRADE_DIR/images-pre-upgrade.txt" ] \
   || { echo "missing pre-upgrade config backup" >&2; exit 1; }
-if grep -q ' MISSING$' "$UPGRADE_DIR/images-pre-upgrade.txt"; then
-  echo "pre-upgrade image inventory has MISSING entries" >&2; exit 1
-fi
+verify_recorded_images "$UPGRADE_DIR/images-pre-upgrade.txt" \
+  || { echo "recorded pre-upgrade images missing/mismatched; refusing rollback" >&2; exit 1; }
 verify_backup_file "$BACKUP_FILE" || exit 1
 verify_backup_file "$POST_BACKUP_FILE" || exit 1
 for dir in "$UPGRADE_DIR" "$POST_DIR"; do
@@ -722,17 +723,10 @@ if [ -f "$UPGRADE_DIR/custom.env-pre-upgrade" ]; then
 fi
 install -m 755 /opt/forest/deploy/forest-ctl /usr/local/bin/forest-ctl
 
-# 4. Require every previous image reference to exist before starting or overwriting volumes.
+# 4. Require restored image references to match the recorded pre-upgrade IDs before any cold volume restore.
 if ! RESTORE_JSON="$(forest-ctl compose config --format json)"; then echo "restored compose config failed" >&2; exit 1; fi
-if ! restore_refs="$(printf '%s' "$RESTORE_JSON" | jq -r '.services[].image' | sort -u)"; then
-  echo "restored image inventory failed" >&2; exit 1
-fi
-while IFS= read -r ref; do
-  [ -n "$ref" ] || continue
-  docker image inspect "$ref" >/dev/null 2>&1 || {
-    echo "missing previous image $ref; restore/pull it from the previous release first" >&2; exit 1
-  }
-done <<<"$restore_refs"
+verify_recorded_images "$UPGRADE_DIR/images-pre-upgrade.txt" "$RESTORE_JSON" \
+  || { echo "restored image refs/IDs do not match recorded pre-upgrade inventory; refusing cold restore" >&2; exit 1; }
 
 # 5. Restore the cold pre-upgrade service volumes (verified snapshots; named project volumes only).
 restore_volume valkey-data "$UPGRADE_DIR" postgres:17.12
