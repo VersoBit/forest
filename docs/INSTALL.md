@@ -406,6 +406,16 @@ upgrading or patching it first. An isolated Ubuntu 26.04/Sury container verified
 Redis/igbinary, PostgreSQL PDO and migrations, mbstring, GD, OPcache, Composer 2.11.4, scheduler, and queues; a
 separate smoke run with the pinned FrankenPHP 1.14.2 binary (PHP 8.6.1) verified Laravel 13 Octane start/reload.
 
+Generated PHP 8.6 Dockerfiles keep `dunglas/frankenphp:1-php8.6`, whose image has no PEAR/PECL. They install bundled
+extensions (PDO MySQL/PostgreSQL, intl, mbstring, zip, bcmath, pcntl, OPcache) with `install-php-extensions` and
+build igbinary and Redis from verified, SHA-256-pinned sources before the installer run, then assert every extension
+plus `Redis::SERIALIZER_IGBINARY` is loaded. This opt-in 8.6 Docker path specifically pins a pre-release igbinary
+commit `938c05d3eb953663b20f4bcc7ca5b4cafb249b52` (package version `3.2.17RC1`; stable PECL 3.2.17RC1 does not compile
+on PHP 8.6 ZTS) and pre-release Redis `6.4.0RC3` with `--enable-redis-igbinary` (Redis 6.3.0 does not compile there).
+The upstream FrankenPHP 1.14.2 GNU static binary's embedded PHP reports different extension versions (`Redis 6.3.0RC1`
+and `igbinary 3.2.18-dev`), so the Docker path does not rely on that build's extension set. Older PHP Dockerfiles keep
+their existing `install-php-extensions ... redis ... mbstring ...` line unchanged.
+
 ### Public health check credentials (optional)
 
 When deployments are health-checked through a public origin-pull edge that requires Cloudflare Access service-token
