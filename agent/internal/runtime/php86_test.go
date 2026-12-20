@@ -78,6 +78,208 @@ func suryHarness(t *testing.T, fingerprint string, fpmOffered bool) (*Runtime, *
 	return rt, f, root, installed, &alt, srv
 }
 
+func TestPHPInstallResolute85Then86UsesUbuntuArchiveAndPinnedSury(t *testing.T) {
+	installed := map[string]bool{}
+	alt := "Status: auto\nValue: /usr/bin/php8.5\n"
+	var ppaHits []string
+	var suryHits []string
+	f := &runnertest.Fake{}
+	f.OnFunc("dpkg-query", func(c runnertest.Call) (runner.Result, error) {
+		var b strings.Builder
+		for _, a := range c.Args[2:] {
+			if installed[a] {
+				b.WriteString(a + "\tinstalled\t1\n")
+			}
+		}
+		return runner.Result{ExitCode: 1, Stdout: []byte(b.String())}, nil
+	})
+	f.OnFunc("apt-get install", func(c runnertest.Call) (runner.Result, error) {
+		for _, a := range c.Args {
+			if strings.HasPrefix(a, "-") || a == "install" {
+				continue
+			}
+			installed[a] = true
+			if a == "php8.5-cli" {
+				alt = "Status: auto\nValue: /usr/bin/php8.5\n"
+			}
+			if a == "php8.6-cli" {
+				alt = "Status: manual\nValue: /usr/bin/php8.6\n" // Sury's postinst priority 86 would select 8.6
+			}
+		}
+		return runner.Result{}, nil
+	})
+	f.On("apt-get update", runner.Result{})
+	f.OnFunc("apt-cache policy", func(c runnertest.Call) (runner.Result, error) {
+		pkg := c.Args[1]
+		cand := "(none)"
+		switch {
+		case strings.HasPrefix(pkg, "php8.5-"):
+			cand = "8.5.4-1+ubuntu26.04.1"
+		case strings.HasPrefix(pkg, "php8.6-"):
+			cand = "8.6.1-1+debsuryorg26.04.1+1"
+		}
+		return runner.Result{Stdout: []byte(pkg + ":\n  Installed: (none)\n  Candidate: " + cand + "\n")}, nil
+	})
+	f.OnFunc("apt-cache search", func(runnertest.Call) (runner.Result, error) {
+		return runner.Result{Stdout: []byte("php8.5-cli - command-line interpreter for the PHP scripting language\n")}, nil
+	})
+	f.OnFunc("gpg --show-keys", func(runnertest.Call) (runner.Result, error) {
+		return runner.Result{Stdout: []byte("fpr:::::::::" + SuryKeyFingerprint + ":\n")}, nil
+	})
+	f.OnFunc("update-alternatives --query", func(runnertest.Call) (runner.Result, error) {
+		return runner.Result{Stdout: []byte(alt)}, nil
+	})
+	f.OnFunc("update-alternatives --set", func(c runnertest.Call) (runner.Result, error) {
+		alt = "Status: manual\nValue: " + c.Args[len(c.Args)-1] + "\n"
+		return runner.Result{}, nil
+	})
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/ondrej/php/ubuntu/"):
+			ppaHits = append(ppaHits, r.URL.Path)
+			if r.URL.Path == "/ondrej/php/ubuntu/dists/resolute/Release" || r.URL.Path == "/ondrej/php/ubuntu/dists/resolute/InRelease" {
+				w.Write([]byte("Origin: LP-PPA-ondrej-php\n"))
+				return
+			}
+			http.NotFound(w, r)
+		case r.URL.Path == "/sury/apt.gpg":
+			suryHits = append(suryHits, r.URL.Path)
+			w.Write([]byte("-----BEGIN PGP PUBLIC KEY BLOCK-----\nsury\n-----END PGP PUBLIC KEY BLOCK-----\n"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	rt, root, _ := setup(t, f, srv.Client())
+	rt.d.OndrejPPAURL = srv.URL + "/ondrej/php/ubuntu"
+	rt.d.SuryKeyURL = srv.URL + "/sury/apt.gpg"
+	rt.d.SuryRepoURL = srv.URL + "/sury/php/"
+	osRelease(t, root, "26.04", "resolute")
+
+	off := false
+	col1 := &commands.Collector{}
+	st1 := commands.NewTestStream("c", col1)
+	r, err := rt.PHPInstall(context.Background(), PHPInstallPayload{
+		Version: "8.5", Extensions: []string{"intl", "mbstring"}, FPM: &off, CLIDefault: true,
+	}, st1)
+	if err != nil || !r.(PHPInstallResult).Changed {
+		t.Fatal(r, err)
+	}
+	st1.Flush()
+	for _, want := range []string{"php8.5-cli", "php8.5-common", "php8.5-intl", "php8.5-mbstring"} {
+		if !installed[want] {
+			t.Fatalf("%s not installed: %v", want, installed)
+		}
+	}
+	if installed["php8.5-fpm"] || installed["software-properties-common"] || len(ppaHits) != 0 {
+		t.Fatalf("clean Resolute 8.5 touched the PPA: installed=%v ppa=%v lines=%v", installed, ppaHits, f.Lines())
+	}
+	if f.Ran("add-apt-repository") || !f.Ran("apt-get update") ||
+		strings.Contains(strings.Join(f.Lines(), "\n"), "php8.6") {
+		t.Fatalf("clean Resolute 8.5 went outside Ubuntu's archive: %v", f.Lines())
+	}
+	for _, rel := range []string{"etc/apt/keyrings/sury-php.gpg", "etc/apt/sources.list.d/forest-sury-php.list", "etc/apt/preferences.d/forest-sury-php"} {
+		if _, err := os.Stat(filepath.Join(root, rel)); err == nil {
+			t.Fatalf("clean Resolute 8.5 configured Sury (%s)", rel)
+		}
+	}
+	if out := col1.Output(""); !strings.Contains(out, "ppa:ondrej/php has no packages for ubuntu 26.04 (resolute); installing PHP from the distribution's archive") {
+		t.Fatalf("output %q", out)
+	}
+	if alt != "Status: auto\nValue: /usr/bin/php8.5\n" {
+		t.Fatalf("Ubuntu PHP 8.5 CLI alternative changed: %q", alt)
+	}
+
+	// A fresh save of the same fixture adds PHP 8.6 from narrow Sury; Ubuntu's 8.5 CLI stays installed and default.
+	f.Reset()
+	col2 := &commands.Collector{}
+	st2 := commands.NewTestStream("c", col2)
+	r, err = rt.PHPInstall(context.Background(), PHPInstallPayload{
+		Version: "8.6", Extensions: []string{"mbstring", "redis"}, FPM: &off, CLIDefault: false,
+	}, st2)
+	if err != nil || !r.(PHPInstallResult).Changed {
+		t.Fatal(r, err)
+	}
+	for _, want := range []string{"php8.6-cli", "php8.6-common", "php8.6-mbstring", "php8.6-redis"} {
+		if !installed[want] {
+			t.Fatalf("%s not installed: %v", want, installed)
+		}
+	}
+	if installed["php8.6-fpm"] || installed["software-properties-common"] || len(ppaHits) != 0 || f.Ran("add-apt-repository") {
+		t.Fatalf("Resolute 8.6 touched the PPA or installed FPM: installed=%v ppa=%v lines=%v", installed, ppaHits, f.Lines())
+	}
+	if len(suryHits) == 0 || !f.Ran("gpg --show-keys") {
+		t.Fatalf("Sury key was not fetched/verified: %v", f.Lines())
+	}
+	key, _ := os.ReadFile(filepath.Join(root, "etc/apt/keyrings/sury-php.gpg"))
+	if !strings.Contains(string(key), "sury") {
+		t.Fatalf("keyring: %q", key)
+	}
+	source, _ := os.ReadFile(filepath.Join(root, "etc/apt/sources.list.d/forest-sury-php.list"))
+	if !strings.Contains(string(source), "signed-by=/etc/apt/keyrings/sury-php.gpg") || !strings.Contains(string(source), "/sury/php resolute main") {
+		t.Fatalf("source: %q", source)
+	}
+	prefs, _ := os.ReadFile(filepath.Join(root, "etc/apt/preferences.d/forest-sury-php"))
+	for _, want := range []string{
+		"Package: php8.6-* php-common libpcre2-8-0", "Pin: release o=deb.sury.org,n=resolute", "Pin-Priority: 700",
+		"Package: *", "Pin: origin packages.sury.org", "Pin-Priority: -1",
+	} {
+		if !strings.Contains(string(prefs), want) {
+			t.Fatalf("preferences missing %q:\n%s", want, prefs)
+		}
+	}
+	if strings.Contains(string(prefs), "php8.5") {
+		t.Fatalf("Sury preferences must not allow PHP 8.5:\n%s", prefs)
+	}
+	lines := f.Lines()
+	setAt, installAt := -1, -1
+	for i, line := range lines {
+		if line == "update-alternatives --set php /usr/bin/php8.5" && setAt == -1 {
+			setAt = i
+		}
+		if strings.HasPrefix(line, "apt-get install ") && strings.Contains(line, "php8.6-cli") && installAt == -1 {
+			installAt = i
+		}
+	}
+	if setAt == -1 || installAt == -1 || setAt > installAt {
+		t.Fatalf("PHP 8.5 alternative was not locked before the 8.6 apt install: %v", lines)
+	}
+	installLine := lines[installAt]
+	if !strings.Contains(installLine, "--no-remove") || !strings.Contains(installLine, "--no-install-recommends") ||
+		strings.Contains(installLine, "php8.5-") {
+		t.Fatalf("8.6 install line unsafe or tries to change 8.5: %s", installLine)
+	}
+	if alt != "Status: manual\nValue: /usr/bin/php8.5\n" {
+		t.Fatalf("PHP 8.5 alternative was not restored after 8.6: %q", alt)
+	}
+}
+
+func TestPHPInstall86ResolutePreservesUserManagedPPA(t *testing.T) {
+	rt, f, root, installed, _, _ := suryHarness(t, SuryKeyFingerprint, true)
+	ppaSrv, hits := ppaServer(t, "resolute")
+	rt.d.OndrejPPAURL = ppaSrv.URL + "/ondrej/php/ubuntu"
+	mk(t, root, "/etc/apt/sources.list.d")
+	userPPA := filepath.Join(root, "etc/apt/sources.list.d/user-ondrej.list")
+	content := "# user-managed\ndeb https://ppa.launchpadcontent.net/ondrej/php/ubuntu resolute main\n"
+	os.WriteFile(userPPA, []byte(content), 0o644)
+	off := false
+	if _, err := rt.PHPInstall(context.Background(), PHPInstallPayload{Version: "8.6", Extensions: []string{"mbstring"}, FPM: &off}, commands.NewTestStream("c", &commands.Collector{})); err != nil {
+		t.Fatal(err)
+	}
+	if len(*hits) != 0 || f.Ran("add-apt-repository") || !installed["php8.6-cli"] || !installed["php8.6-mbstring"] {
+		t.Fatalf("PPA was touched (%v) or PHP 8.6 was not installed: %v", *hits, f.Lines())
+	}
+	if got, err := os.ReadFile(userPPA); err != nil || string(got) != content {
+		t.Fatalf("user-managed PPA changed: %v %q", err, got)
+	}
+	if _, err := os.Stat(userPPA + ".disabled-by-forest"); err == nil {
+		t.Fatal("user-managed PPA was disabled")
+	}
+	if source, err := os.ReadFile(filepath.Join(root, "etc/apt/sources.list.d/forest-sury-php.list")); err != nil || !strings.Contains(string(source), "packages.sury.org") && !strings.Contains(string(source), "/sury/php resolute main") {
+		t.Fatalf("Sury source not configured beside user PPA: %v %q", err, source)
+	}
+}
+
 func TestPHPInstall86UsesAuthenticatedPinnedSuryAndProtects85(t *testing.T) {
 	rt, f, root, installed, _, _ := suryHarness(t, SuryKeyFingerprint, true)
 	off := false

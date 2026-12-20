@@ -47,9 +47,10 @@ executable to install alongside PHP 8.6 on a FrankenPHP server; the shared edge 
 never replaced), `runtime.frankenphp.configure` may carry `php_version` (`8.6`, installed under
 `/opt/forest/frankenphp/<version>/frankenphp` with `as_edge: false`), and `facts` report `frankenphp` (`version`,
 `php_version` embedded PHP separately from host CLI PHP in `runtimes.php`, and `versioned` executables) plus
-`php_available` (actual `php<v>-cli` apt candidates). The agent configures the authenticated, origin-pinned Sury
-repository on Ubuntu 26.04 with PHP 8.5 protected, verifies the Sury signing key fingerprint, and installs FPM packages
-only when the payload requests FPM.
+`php_available` (actual `php<v>-cli` apt candidates). On Ubuntu 26.04 the agent configures the authenticated,
+origin-pinned Sury repository for opt-in PHP 8.6 with PHP 8.5 protected; PHP 8.5 stays from Ubuntu's archive, the empty
+Ondřej Resolute PPA is never probed/added, and existing user-managed PPA sources are left untouched. The agent verifies
+the Sury signing key fingerprint, and installs FPM packages only when the payload requests FPM.
 Logs (docs/plans/OBSERVABILITY.md phase 2): `logs.container_files` (telemetry.configure `log_sources[]` `container`,
 `compose_service`, `multiline_pattern`, `origin`; container sources are removed whole for older agents,
 `PayloadCompatibility::DROP`), `runtime.fpm.slowlog` (runtime.fpm.pool `slowlog_timeout`).

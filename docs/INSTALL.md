@@ -34,7 +34,9 @@ The servers Forest manages are usually separate machines; the control-plane mach
 share for the panel (see [Sites on the control-plane machine](#sites-on-the-control-plane-machine)). Servers: Ubuntu 22.04, 24.04 or 26.04 (the agent
 installer warns on other apt-based systems). On 26.04 PHP 8.5 comes from Ubuntu's archive (the implicit default);
 opt-in PHP 8.6 comes from the authenticated, origin-pinned Sury `packages.sury.org/php` repository (`deb.sury.org`
-signing key fingerprint `1505 8500 A023 5D97 F5D1 0063 B188 E2B6 95BD 4743` verified) without replacing PHP 8.5. Every server runs Docker Engine 28 or newer from Docker's apt repository (`docker-ce`, key fingerprint
+signing key fingerprint `1505 8500 A023 5D97 F5D1 0063 B188 E2B6 95BD 4743` verified) without replacing PHP 8.5. The
+agent never probes or adds the empty Ondřej `ppa:ondrej/php` Resolute source and leaves existing user-managed PPA
+sources untouched. Every server runs Docker Engine 28 or newer from Docker's apt repository (`docker-ce`, key fingerprint
 `9DC8 5822 9FC7 DD38 854A  E2D8 8D81 803C 0EBF CD88` checked): provisioning replaces an older Docker (containers, images and
 volumes stay); where Docker's repository has no packages for the release yet, the release's `docker.io` is used if it is
 28 or newer, else provisioning stops with that reason. Databases run as containers of Forest's images (`docs/DB_IMAGES.md`).
@@ -379,7 +381,10 @@ when 8.6 is installed. Selecting or installing 8.6 requires an agent reporting `
 packages (reported in facts `php_available` or prepared by the agent), and — for FrankenPHP sites — the versioned
 FrankenPHP executable reported in facts (`frankenphp.versioned`).
 
-On Ubuntu 26.04, PHP 8.6 CLI and extensions (including Redis and igbinary; FPM only when requested/offered) come from
+On Ubuntu 26.04, a clean install of PHP 8.5 CLI and extensions comes from Ubuntu's archive; the agent does not probe
+or add `ppa:ondrej/php` for either the 8.5 or the 8.6 step because the PPA's Resolute `Release`/`InRelease` metadata
+exists with empty package lists (HTTP 200 metadata is insufficient). Existing user-managed PPA source files are left
+untouched. PHP 8.6 CLI and extensions (including Redis and igbinary; FPM only when requested/offered) come from
 the authenticated Sury `resolute` repository. The agent downloads the key to `/etc/apt/keyrings/sury-php.gpg` only after
 verifying the pinned fingerprint, writes `/etc/apt/sources.list.d/forest-sury-php.list` (`signed-by`), and pins
 `/etc/apt/preferences.d/forest-sury-php` so only `php8.6-*`, `php-common`, and `libpcre2-8-0` from `deb.sury.org`

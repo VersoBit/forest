@@ -202,22 +202,38 @@ func (rt *Runtime) ondrejServes(ctx context.Context, codename string) (bool, err
 	return resp.StatusCode == http.StatusOK, nil
 }
 
-// phpSource makes sure apt has a source for PHP: the authenticated Sury repository for opt-in PHP 8.6 on Ubuntu 26.04
-// (where ppa:ondrej/php publishes nothing and PHP 8.5 stays from Ubuntu's archive), ppa:ondrej/php when it publishes
-// this release, otherwise the distribution's own archive. Returns whether add-apt-repository already updated the
-// lists and a note for the error when PHP must come from the distribution.
+// ubuntuResolute reports whether this is Ubuntu 26.04 ("resolute"). ppa:ondrej/php publishes Resolute metadata
+// (Release/InRelease) with empty package lists, so probing metadata 200 is insufficient and the PPA must not be
+// added or modified: PHP 8.5 stays from Ubuntu's archive and opt-in PHP 8.6 comes from narrow, origin-pinned Sury.
+func ubuntuResolute(osr map[string]string) bool {
+	return strings.EqualFold(osr["ID"], "ubuntu") && (osr["VERSION_ID"] == "26.04" || strings.EqualFold(osr["VERSION_CODENAME"], "resolute"))
+}
+
+// phpSource makes sure apt has a source for PHP: on Ubuntu 26.04 ("resolute"), the authenticated Sury repository
+// for opt-in PHP 8.6 and the Ubuntu archive for other versions (never the empty Ondrej PPA, and without modifying an
+// existing PPA); elsewhere ppa:ondrej/php when it publishes this release, otherwise the distribution's own archive.
+// Returns whether add-apt-repository already updated the lists and a note for the error when PHP must come from the
+// distribution.
 func (rt *Runtime) phpSource(ctx context.Context, st commands.Stream, version string) (added bool, note string, err error) {
 	osr := facts.OSRelease(rt.d.FS)
 	codename := osr["VERSION_CODENAME"]
-	if version == "8.6" && strings.EqualFold(osr["ID"], "ubuntu") && (osr["VERSION_ID"] == "26.04" || codename == "resolute") {
-		changed, err := rt.ensureSuryRepo(ctx, codename, st)
-		if err != nil {
-			return false, "", err
+	if ubuntuResolute(osr) {
+		if codename == "" {
+			codename = "resolute"
 		}
-		if changed {
-			fmt.Fprintln(st.Stdout(), "using the Sury PHP repository for opt-in PHP 8.6 (key fingerprint verified; origin-pinned; PHP 8.5 untouched)")
+		if version == "8.6" {
+			changed, err := rt.ensureSuryRepo(ctx, codename, st)
+			if err != nil {
+				return false, "", err
+			}
+			if changed {
+				fmt.Fprintln(st.Stdout(), "using the Sury PHP repository for opt-in PHP 8.6 (key fingerprint verified; origin-pinned; PHP 8.5 untouched)")
+			}
+			return false, "", nil
 		}
-		return false, "", nil
+		note = fmt.Sprintf("ppa:ondrej/php has no packages for %s %s (%s)", osr["ID"], osr["VERSION_ID"], codename)
+		fmt.Fprintf(st.Stdout(), "%s; installing PHP from the distribution's archive\n", note)
+		return false, note, nil
 	}
 	if OndrejPPAPresent(rt.d.FS) {
 		return false, "", nil
