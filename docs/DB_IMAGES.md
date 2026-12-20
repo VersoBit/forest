@@ -36,6 +36,23 @@ applies the distribution's pending security updates on top of the pinned base.
 `<run>` is the workflow's run number, so a weekly rebuild produces a new `-forest<run>` tag, which is offered as a
 minor upgrade. Instances record the image **digest**; tags are only for discovery.
 
+### Keeping base digests current
+
+A weekly GitHub Actions workflow (`.github/workflows/update-db-images.yml`, Mondays) and manual `workflow_dispatch`
+run `images/db/bump.sh` and open or update a pull request on the `automation/update-db-images` branch only when
+`images/db/versions.json` changes. It never pushes to `main`, tags, deploys, auto-merges or publishes images; the pull
+request goes through review and the normal CI. Repository prerequisites:
+
+- Actions workflow permissions allow `contents: write` and `pull-requests: write`, and the repository setting
+  **Allow GitHub Actions to create and approve pull requests** is enabled so the workflow's `GITHUB_TOKEN` can open
+  the pull request;
+- the default branch stays protected: the workflow pushes only its own automation branch;
+- runners can query Docker Hub's anonymous registry API (`docker buildx imagetools inspect`); a rate-limited run can
+  simply be re-dispatched.
+
+`.github/dependabot.yml` additionally checks Actions, Go modules, Composer, Docker and the production npm/Bun
+manifests weekly. Bun lockfile updates use the `bun` ecosystem; the npm entries remain for security advisories.
+
 **What is published is what was tested.** Each architecture is built once, on a native runner, into an OCI archive;
 that archive's image is smoke-tested and scanned, then pushed by digest (skopeo, digests preserved). The multi-arch
 index is created from those digests, and the build jobs hold a read-only token without persisted credentials; only

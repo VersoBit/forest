@@ -1,0 +1,74 @@
+# Refresh the pinned database base-image digests weekly (and on demand) and open or update a pull request only when
+# images/db/versions.json changes. It never pushes to the default branch, tags, deploys, publishes images or
+# auto-merges. Prerequisites: docs/DB_IMAGES.md, "Keeping base digests current".
+name: update-db-images
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-db-images
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Refresh image digests
+        run: images/db/bump.sh
+
+      - name: Check for digest changes
+        id: changes
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- images/db/versions.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "images/db/versions.json is current; nothing to open."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git --no-pager diff --stat -- images/db/versions.json
+          fi
+
+      - name: Open or update the digest pull request
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          branch="automation/update-db-images"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- images/db/versions.json
+          git commit -m "images: refresh pinned database base image digests"
+          gh auth setup-git
+          remote_sha="$(git ls-remote origin "refs/heads/$branch" | cut -f1)"
+          if [ -n "$remote_sha" ]; then
+            git push --force-with-lease="refs/heads/$branch:$remote_sha" origin "HEAD:refs/heads/$branch"
+          else
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+          existing="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" --base "$BASE_BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            echo "Updated pull request #$existing"
+          else
+            gh pr create --repo "$GITHUB_REPOSITORY" --base "$BASE_BRANCH" --head "$branch" \
+              --title "Refresh pinned database image digests" \
+              --body "Weekly refresh of images/db/versions.json from images/db/bump.sh. Review the digest changes and let CI build, test and scan the database images before merging."
+          fi
