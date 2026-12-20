@@ -136,9 +136,9 @@ function through(object $test, string $who, string $method, string $uri, array $
 function page(Response $response): array
 {
     expect($response->getStatusCode())->toBe(200);
-    preg_match('/data-page="([^"]+)"/', (string) $response->getContent(), $m);
+    preg_match('/<script data-page="app"[^>]*>(.*?)<\/script>/s', (string) $response->getContent(), $m);
 
-    return json_decode(html_entity_decode($m[1] ?? '{}', ENT_QUOTES), true, flags: JSON_THROW_ON_ERROR);
+    return json_decode($m[1] ?? '{}', true, flags: JSON_THROW_ON_ERROR);
 }
 
 it('keeps the signed-in user, organization and team permissions per request', function () {

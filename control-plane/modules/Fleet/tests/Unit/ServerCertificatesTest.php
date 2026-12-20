@@ -3,7 +3,7 @@
 use Forest\Fleet\Contracts\ServerCertificates;
 use Forest\Fleet\Infrastructure\Pki\CertificateAuthorityService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use phpseclib3\File\X509;
+use phpseclib4\File\X509;
 
 uses(RefreshDatabase::class);
 
@@ -14,6 +14,8 @@ beforeEach(function () {
 });
 
 afterEach(function () {
+    X509::clearCAStore();
+    X509::setTargetValidationDate('now');
     @unlink($this->caDir.'/ca.pem');
     @rmdir($this->caDir);
 });
@@ -21,16 +23,13 @@ afterEach(function () {
 it('issues server certificates from the Forest CA for names and addresses', function () {
     $issued = app(ServerCertificates::class)->issue(['forest-db-01abc', '127.0.0.1', '10.0.0.5'], 30);
 
-    $x509 = new X509;
-    $cert = $x509->loadX509($issued->certificatePem);
-    $names = collect($x509->getExtension('id-ce-subjectAltName'))->map(fn (array $name) => $name['dNSName'] ?? $name['iPAddress'] ?? null)->all();
+    $x509 = X509::load($issued->certificatePem);
+    $names = collect($x509->getExtension('id-ce-subjectAltName')['extnValue']->toArray(true))
+        ->map(fn (array $name) => $name['dNSName'] ?? $name['iPAddress'] ?? null)->all();
 
-    $ca = new X509;
-    $ca->loadX509($issued->caPem);
-    $x509->loadCA($issued->caPem);
+    X509::addCA($issued->caPem);
 
-    expect($cert)->not->toBeFalse()
-        ->and($names)->toBe(['forest-db-01abc', '127.0.0.1', '10.0.0.5'])
+    expect($names)->toBe(['forest-db-01abc', '127.0.0.1', '10.0.0.5'])
         ->and($x509->validateSignature())->toBeTrue()
         ->and($issued->caPem)->toBe(app(CertificateAuthorityService::class)->caPem())
         ->and($issued->privateKeyPem)->toStartWith('-----BEGIN PRIVATE KEY-----')

@@ -3,7 +3,7 @@
 namespace Forest\Kernel\Http;
 
 use Illuminate\Cookie\Middleware\EncryptCookies;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Symfony\Component\HttpFoundation\Cookie;
 
 /**
@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\Cookie;
  * The CSRF cookie keeps Laravel's semantics (encrypted token, echoed in X-XSRF-TOKEN by axios / fetch) under the
  * prefixed name; config/session.php names the session cookie and HostSessionGuard the remember-me cookie.
  */
-class HostCookies extends ValidateCsrfToken
+class HostCookies extends PreventRequestForgery
 {
     public const PREFIX = '__Host-';
 

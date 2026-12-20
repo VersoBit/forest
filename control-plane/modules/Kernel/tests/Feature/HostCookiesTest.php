@@ -4,7 +4,7 @@ use Forest\Identity\Contracts\Role;
 use Forest\Kernel\Http\HostCookies;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Cookie\CookieValuePrefix;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Testing\TestResponse;
@@ -47,7 +47,7 @@ it('sets __Host- prefixed session and CSRF cookies: host-only, Secure, Path=/', 
 it('replaces the web group\'s CSRF middleware', function () {
     $web = app(Kernel::class)->getMiddlewareGroups()['web'];
 
-    expect($web)->toContain(HostCookies::class)->not->toContain(ValidateCsrfToken::class);
+    expect($web)->toContain(HostCookies::class)->not->toContain(PreventRequestForgery::class);
 });
 
 it('accepts the prefixed CSRF cookie echoed in X-XSRF-TOKEN, and nothing else', function () {

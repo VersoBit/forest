@@ -10,7 +10,7 @@ use Forest\Fleet\Infrastructure\Pki\CertificateAuthorityService;
 use Forest\Identity\Domain\Models\AuditEntry;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
-use phpseclib3\File\X509;
+use phpseclib4\File\X509;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -38,9 +38,8 @@ it('enrolls an agent with a one-time token and returns a schema-valid response',
         ->and($agent->hostname)->toBe('web-1')
         ->and($agent->facts['os'])->toBe(['id' => 'ubuntu', 'version' => '24.04']);
 
-    $x509 = new X509;
-    $x509->loadX509($response->json('cert_pem'));
-    expect($x509->getDNProp('id-at-commonName'))->toBe([$agent->id]);
+    $x509 = X509::load($response->json('cert_pem'));
+    expect(array_map('strval', $x509->getSubjectDNProps('id-at-commonName')))->toBe([$agent->id]);
 
     Event::assertDispatched(AgentEnrolled::class, fn (AgentEnrolled $e) => $e->agentId === $agent->id
         && $e->serverId === $this->serverId

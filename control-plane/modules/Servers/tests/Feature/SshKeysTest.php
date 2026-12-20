@@ -5,7 +5,7 @@ use Forest\Fleet\Infrastructure\ProtocolSchemas;
 use Forest\Identity\Contracts\Role;
 use Forest\Servers\Domain\Models\Server;
 use Forest\Servers\Domain\Models\SshKey;
-use phpseclib3\Crypt\EC;
+use phpseclib4\Crypt\EC;
 
 require_once __DIR__.'/../Support/helpers.php';
 

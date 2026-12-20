@@ -6,12 +6,13 @@ use DateTimeImmutable;
 use Forest\Fleet\Domain\Models\CertificateAuthority;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Support\Facades\DB;
-use phpseclib3\Crypt\Common\PrivateKey;
-use phpseclib3\Crypt\EC;
-use phpseclib3\Crypt\EC\PrivateKey as EcPrivateKey;
-use phpseclib3\Crypt\EC\PublicKey as EcPublicKey;
-use phpseclib3\Crypt\PublicKeyLoader;
-use phpseclib3\File\X509;
+use phpseclib4\Crypt\Common\PrivateKey;
+use phpseclib4\Crypt\EC;
+use phpseclib4\Crypt\EC\PrivateKey as EcPrivateKey;
+use phpseclib4\Crypt\EC\PublicKey as EcPublicKey;
+use phpseclib4\Crypt\PublicKeyLoader;
+use phpseclib4\File\CSR;
+use phpseclib4\File\X509;
 use RuntimeException;
 use Throwable;
 
@@ -90,11 +91,12 @@ final class CertificateAuthorityService
     {
         $publicKey = $this->publicKeyFromCsr($csrPem);
 
-        $subject = new X509;
-        $subject->setPublicKey($publicKey);
-        $subject->setDNProp('id-at-commonName', $agentId);
-        $subject->setDNProp('id-at-organizationName', 'Forest Agent');
-        $subject->setDNProp('id-at-organizationalUnitName', $organizationId);
+        $subject = new X509($publicKey);
+        $subject->setSubjectDN([
+            'id-at-commonName' => $agentId,
+            'id-at-organizationName' => 'Forest Agent',
+            'id-at-organizationalUnitName' => $organizationId,
+        ]);
 
         return $this->issue($subject, fn (X509 $cert) => $this->clientExtensions($cert), $this->certValidityDays);
     }
@@ -113,16 +115,17 @@ final class CertificateAuthorityService
 
         $key = EC::createKey(self::CURVE);
 
-        $subject = new X509;
-        $subject->setPublicKey($key->getPublicKey());
-        $subject->setDNProp('id-at-commonName', $hostnames[0]);
-        $subject->setDNProp('id-at-organizationName', 'Forest');
+        $subject = new X509($key->getPublicKey());
+        $subject->setSubjectDN([
+            'id-at-commonName' => $hostnames[0],
+            'id-at-organizationName' => 'Forest',
+        ]);
 
         $certificate = $this->issue($subject, function (X509 $cert) use ($hostnames) {
-            $cert->setExtensionValue('id-ce-keyUsage', ['digitalSignature'], true);
-            $cert->setExtensionValue('id-ce-extKeyUsage', ['id-kp-serverAuth']);
-            $cert->setExtensionValue('id-ce-basicConstraints', ['cA' => false], true);
-            $cert->setExtensionValue('id-ce-subjectAltName', array_map(
+            $cert->setExtension('id-ce-keyUsage', ['digitalSignature'], true);
+            $cert->setExtension('id-ce-extKeyUsage', ['id-kp-serverAuth']);
+            $cert->setExtension('id-ce-basicConstraints', ['cA' => false], true);
+            $cert->setExtension('id-ce-subjectAltName', array_map(
                 fn (string $host) => filter_var($host, FILTER_VALIDATE_IP) ? ['iPAddress' => $host] : ['dNSName' => $host],
                 $hostnames,
             ));
@@ -150,23 +153,27 @@ final class CertificateAuthorityService
      */
     private function publicKeyFromCsr(string $csrPem): EcPublicKey
     {
-        $x509 = new X509;
-
         try {
-            $loaded = $x509->loadCSR($csrPem);
+            $csr = CSR::load($csrPem);
         } catch (Throwable) {
-            $loaded = false;
-        }
-
-        if ($loaded === false) {
             throw new InvalidCsr('The CSR could not be parsed.');
         }
 
-        if ($x509->validateSignature() !== true) {
+        try {
+            $valid = $csr->validateSignature();
+        } catch (Throwable) {
+            $valid = false;
+        }
+
+        if ($valid !== true) {
             throw new InvalidCsr('The CSR signature is invalid.');
         }
 
-        $key = $x509->getPublicKey();
+        try {
+            $key = $csr->getPublicKey();
+        } catch (Throwable) {
+            throw new InvalidCsr('The CSR could not be parsed.');
+        }
 
         if (! $key instanceof EcPublicKey || $key->getCurve() !== self::CURVE) {
             throw new InvalidCsr('The CSR must contain an ECDSA P-256 public key.');
@@ -177,9 +184,9 @@ final class CertificateAuthorityService
 
     private function clientExtensions(X509 $cert): void
     {
-        $cert->setExtensionValue('id-ce-keyUsage', ['digitalSignature'], true);
-        $cert->setExtensionValue('id-ce-extKeyUsage', ['id-kp-clientAuth']);
-        $cert->setExtensionValue('id-ce-basicConstraints', ['cA' => false], true);
+        $cert->setExtension('id-ce-keyUsage', ['digitalSignature'], true);
+        $cert->setExtension('id-ce-extKeyUsage', ['id-kp-clientAuth']);
+        $cert->setExtension('id-ce-basicConstraints', ['cA' => false], true);
     }
 
     /**
@@ -188,28 +195,24 @@ final class CertificateAuthorityService
     private function issue(X509 $subject, callable $extensions, int $validityDays): IssuedCertificate
     {
         $ca = $this->current();
-
-        $issuer = new X509;
-        $issuer->loadX509($ca->certificate_pem);
-        $issuer->setPrivateKey($this->caKey($ca));
+        $issuer = X509::load($ca->certificate_pem);
+        $issuerKey = $this->caKey($ca);
 
         $notBefore = new DateTimeImmutable('-5 minutes');
         $notAfter = new DateTimeImmutable("+{$validityDays} days");
         $serial = $this->serial();
 
-        $cert = new X509;
+        $cert = new X509($subject->getPublicKey());
+        $cert->setSubjectDN($subject->getSubjectDN(X509::DN_ARRAY));
         $cert->setStartDate($notBefore);
         $cert->setEndDate($notAfter);
         $cert->setSerialNumber($serial, 16);
         $extensions($cert);
+        $cert->copySigningX509Attributes($issuer);
 
-        $signed = $cert->sign($issuer, $subject);
+        $issuerKey->sign($cert);
 
-        if ($signed === false) {
-            throw new RuntimeException('Certificate signing failed.');
-        }
-
-        $pem = self::normalizePem($cert->saveX509($signed));
+        $pem = self::normalizePem((string) $cert);
 
         return new IssuedCertificate($pem, $serial, self::fingerprint($pem), $notBefore, $notAfter);
     }
@@ -218,31 +221,23 @@ final class CertificateAuthorityService
     {
         $key = EC::createKey(self::CURVE);
 
-        $subject = new X509;
-        $subject->setPublicKey($key->getPublicKey());
-        $subject->setDNProp('id-at-commonName', 'Forest Agent CA');
-        $subject->setDNProp('id-at-organizationName', 'Forest');
-
-        $issuer = new X509;
-        $issuer->setPrivateKey($key);
-        $issuer->setDN($subject->getDN());
-
         $notBefore = new DateTimeImmutable('-5 minutes');
         $notAfter = new DateTimeImmutable("+{$this->caValidityYears} years");
 
-        $cert = new X509;
+        $cert = new X509($key->getPublicKey());
+        $cert->setSubjectDN([
+            'id-at-commonName' => 'Forest Agent CA',
+            'id-at-organizationName' => 'Forest',
+        ]);
+        $cert->setIssuerDN($cert->getSubjectDN(X509::DN_ARRAY));
         $cert->makeCA();
         $cert->setStartDate($notBefore);
         $cert->setEndDate($notAfter);
         $cert->setSerialNumber($this->serial(), 16);
 
-        $signed = $cert->sign($issuer, $subject);
+        $key->sign($cert);
 
-        if ($signed === false) {
-            throw new RuntimeException('CA self-signing failed.');
-        }
-
-        $pem = self::normalizePem($cert->saveX509($signed));
+        $pem = self::normalizePem((string) $cert);
 
         return DB::transaction(fn () => CertificateAuthority::query()->create([
             'name' => 'Forest Agent CA',

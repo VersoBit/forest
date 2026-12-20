@@ -2,7 +2,7 @@
 
 namespace Forest\SourceControl\Infrastructure;
 
-use phpseclib3\Crypt\EC;
+use phpseclib4\Crypt\EC;
 
 /**
  * ed25519 deploy keys in OpenSSH formats.

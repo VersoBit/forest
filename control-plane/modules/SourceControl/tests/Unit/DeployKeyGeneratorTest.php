@@ -1,8 +1,8 @@
 <?php
 
 use Forest\SourceControl\Infrastructure\DeployKeyGenerator;
-use phpseclib3\Crypt\EC;
-use phpseclib3\Crypt\PublicKeyLoader;
+use phpseclib4\Crypt\EC;
+use phpseclib4\Crypt\PublicKeyLoader;
 
 it('generates OpenSSH ed25519 key pairs with a SHA256 fingerprint', function () {
     $key = (new DeployKeyGenerator)->generate('forest shop@acme');

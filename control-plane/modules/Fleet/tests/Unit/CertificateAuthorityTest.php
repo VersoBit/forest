@@ -4,7 +4,7 @@ use Forest\Fleet\Domain\Models\CertificateAuthority;
 use Forest\Fleet\Infrastructure\Pki\CertificateAuthorityService;
 use Forest\Fleet\Infrastructure\Pki\InvalidCsr;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use phpseclib3\File\X509;
+use phpseclib4\File\X509;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -18,9 +18,19 @@ beforeEach(function () {
 });
 
 afterEach(function () {
+    X509::clearCAStore();
+    X509::setTargetValidationDate('now');
     @unlink($this->caDir.'/ca.pem');
     @rmdir($this->caDir);
 });
+
+/**
+ * @return list<string>
+ */
+function certificate_dn_props(X509 $cert, string $prop): array
+{
+    return array_map('strval', $cert->getSubjectDNProps($prop));
+}
 
 function opensslVerify(string $caPem, string $certPem, string $purpose): string
 {
@@ -46,12 +56,10 @@ it('creates a self-signed ECDSA P-256 CA once, encrypted at rest, and writes ca.
     expect($raw)->not->toContain('PRIVATE KEY')
         ->and($authority->private_key)->toContain('PRIVATE KEY');
 
-    $x509 = new X509;
-    $cert = $x509->loadX509($authority->certificate_pem);
+    $x509 = X509::load($authority->certificate_pem);
     expect($x509->getPublicKey()->getCurve())->toBe('secp256r1')
-        ->and($x509->getExtension('id-ce-basicConstraints'))->toMatchArray(['cA' => true])
-        ->and($x509->getDNProp('id-at-commonName'))->toBe(['Forest Agent CA'])
-        ->and($cert)->not->toBeFalse();
+        ->and($x509->getExtension('id-ce-basicConstraints')['extnValue']->toArray(true))->toMatchArray(['cA' => true])
+        ->and(certificate_dn_props($x509, 'id-at-commonName'))->toBe(['Forest Agent CA']);
 
     expect(opensslVerify($authority->certificate_pem, $authority->certificate_pem, 'any'))->toEndWith('OK');
 });
@@ -71,16 +79,20 @@ it('signs an agent CSR as a 90-day clientAuth certificate with CN = agent id', f
 
     $issued = $this->ca->signAgentCsr($csr, '01JAGENT0000000000000000AA', '01JORG00000000000000000000');
 
-    $x509 = new X509;
-    $x509->loadX509($issued->pem);
+    $x509 = X509::load($issued->pem);
+    X509::addCA($this->ca->caPem());
 
-    expect($x509->getDNProp('id-at-commonName'))->toBe(['01JAGENT0000000000000000AA'])
-        ->and($x509->getExtension('id-ce-extKeyUsage'))->toBe(['id-kp-clientAuth'])
-        ->and($x509->getExtension('id-ce-basicConstraints'))->toMatchArray(['cA' => false])
-        ->and($x509->validateDate(now()->addDays(89)->toDateTime()))->toBeTrue()
-        ->and($x509->validateDate(now()->addDays(91)->toDateTime()))->toBeFalse()
+    expect(certificate_dn_props($x509, 'id-at-commonName'))->toBe(['01JAGENT0000000000000000AA'])
+        ->and($x509->getExtension('id-ce-extKeyUsage')['extnValue']->toArray(true))->toBe(['id-kp-clientAuth'])
+        ->and($x509->getExtension('id-ce-basicConstraints')['extnValue']->toArray(true))->toMatchArray(['cA' => false])
         ->and($issued->fingerprint)->toBe(hash('sha256', CertificateAuthorityService::der($issued->pem)))
         ->and($issued->fingerprint)->toMatch('/^[a-f0-9]{64}$/');
+
+    X509::setTargetValidationDate(now()->addDays(89)->toDateTime());
+    expect($x509->validateSignature())->toBeTrue();
+
+    X509::setTargetValidationDate(now()->addDays(91)->toDateTime());
+    expect($x509->validateSignature())->toBeFalse();
 
     expect(opensslVerify($this->ca->caPem(), $issued->pem, 'sslclient'))->toEndWith('OK');
 });
@@ -89,8 +101,7 @@ it('keeps the CSR public key (the agent private key never leaves the host)', fun
     [$csr, $key] = fleet_csr();
     $issued = $this->ca->signAgentCsr($csr, '01JAGENT0000000000000000AA', '01JORG00000000000000000000');
 
-    $x509 = new X509;
-    $x509->loadX509($issued->pem);
+    $x509 = X509::load($issued->pem);
 
     expect($x509->getPublicKey()->toString('PKCS8'))->toBe($key->getPublicKey()->toString('PKCS8'));
 });
@@ -128,11 +139,10 @@ it('accepts CSRs produced by OpenSSL (same format as Go crypto/x509)', function 
 it('issues serverAuth certificates with SANs for the agent-facing edge', function () {
     ['certificate' => $issued, 'private_key_pem' => $key] = $this->ca->issueServerCertificate(['agents.forest.test', '203.0.113.5']);
 
-    $x509 = new X509;
-    $x509->loadX509($issued->pem);
+    $x509 = X509::load($issued->pem);
 
-    expect($x509->getExtension('id-ce-extKeyUsage'))->toBe(['id-kp-serverAuth'])
-        ->and($x509->getExtension('id-ce-subjectAltName'))->toBe([['dNSName' => 'agents.forest.test'], ['iPAddress' => '203.0.113.5']])
+    expect($x509->getExtension('id-ce-extKeyUsage')['extnValue']->toArray(true))->toBe(['id-kp-serverAuth'])
+        ->and($x509->getExtension('id-ce-subjectAltName')['extnValue']->toArray(true))->toBe([['dNSName' => 'agents.forest.test'], ['iPAddress' => '203.0.113.5']])
         ->and($key)->toContain('PRIVATE KEY');
 
     expect(opensslVerify($this->ca->caPem(), $issued->pem, 'sslserver'))->toEndWith('OK');
