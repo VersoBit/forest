@@ -7,6 +7,8 @@ use Forest\Deployments\Domain\Models\Deployment;
 use Forest\Deployments\Domain\Models\SiteSettings;
 use Forest\Edge\Contracts\TlsMode;
 use Forest\Sites\Contracts\SiteDirectory;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -196,4 +198,147 @@ it('never falls back to the private address in managed mode (a custom server rep
 
     expect($healthy)->toBeFalse()
         ->and($message)->not->toContain('10.0.0.5');
+});
+
+function health_header(array $request, string $name): array
+{
+    foreach ($request['headers'] as $key => $values) {
+        if (strcasecmp($key, $name) === 0) {
+            return array_values((array) $values);
+        }
+    }
+
+    return [];
+}
+
+function origin_pull_world(string $host = 'shop.example.com'): DeployWorld
+{
+    $world = deploy_world();
+    config(['edge.origin_pull_client_cas' => [$host => '/etc/forest/trust/origin-pull.pem']]);
+    $world->edge->domains[$world->site->id] = [$host];
+    $world->servers[0]->forceFill(['private_ipv4' => '10.0.0.5'])->save();
+
+    return $world;
+}
+
+it('checks origin-pull protected hosts through the public edge with strict TLS and a cache-busting probe', function () {
+    $world = origin_pull_world();
+
+    [$requests, $status] = health_requests($world);
+
+    expect($status)->toBe('succeeded')
+        ->and($requests)->toHaveCount(1)
+        ->and($requests[0]['url'])->toMatch('#^https://shop\.example\.com/up\?forest_probe=[0-9a-f]{24}$#')
+        ->and($requests[0]['options'])->not->toHaveKey('curl')
+        ->and($requests[0]['options']['verify'])->toBeTrue()
+        ->and($requests[0]['options']['allow_redirects'] ?? false)->toBeFalse()
+        ->and(health_header($requests[0], 'User-Agent'))->toBe(['Forest-HealthCheck/1'])
+        ->and(health_header($requests[0], 'Cache-Control'))->toBe(['no-cache'])
+        ->and(health_header($requests[0], 'CF-Access-Client-Id'))->toBe([])
+        ->and(health_header($requests[0], 'CF-Access-Client-Secret'))->toBe([]);
+});
+
+it('appends the cache-busting probe param after an existing query string', function () {
+    $world = origin_pull_world();
+    $GLOBALS['deploy_http_requests'] = [];
+
+    [$healthy, $message] = app(SiteHealthProbe::class)->probe($world->site->id, $world->servers[0]->id, ['path' => '/up?check=1']);
+
+    expect($healthy)->toBeTrue()
+        ->and($GLOBALS['deploy_http_requests'][0]['url'])->toMatch('#^https://shop\.example\.com/up\?check=1&forest_probe=[0-9a-f]{24}$#')
+        ->and($message)->toContain('via public edge → 200');
+});
+
+it('fails closed for origin-pull routes on multi-server sites', function () {
+    $world = deploy_world(servers: 2);
+    config(['edge.origin_pull_client_cas' => ['shop.example.com' => '/etc/forest/trust/origin-pull.pem']]);
+    $world->edge->domains[$world->site->id] = ['shop.example.com'];
+    SiteSettings::for(app(SiteDirectory::class)->find($world->site->id))->forceFill(['health_retries' => 1])->save();
+
+    [$requests, $status] = health_requests($world);
+
+    expect($requests)->toBe([])
+        ->and($status)->toBe('failed')
+        ->and(Deployment::query()->latest('id')->firstOrFail()->error)->toContain('A public origin-pull route cannot attest an individual server in a multi-server site.');
+
+    [$healthy, $message] = app(SiteHealthProbe::class)->probe($world->site->id, $world->servers[0]->id, ['path' => '/up']);
+    expect($healthy)->toBeFalse()
+        ->and($message)->toBe('A public origin-pull route cannot attest an individual server in a multi-server site.');
+});
+
+it('sends both Cloudflare Access headers only for the exact host and a nonempty pair', function () {
+    $world = origin_pull_world();
+    $probe = app(SiteHealthProbe::class);
+
+    config(['deployments.health_access' => ['host' => 'shop.example.com', 'client_id' => 'access-id-123', 'client_secret' => 'access-secret-456']]);
+    $GLOBALS['deploy_http_requests'] = [];
+    [$healthy] = $probe->probe($world->site->id, $world->servers[0]->id, ['path' => '/up']);
+    expect($healthy)->toBeTrue()
+        ->and(health_header($GLOBALS['deploy_http_requests'][0], 'CF-Access-Client-Id'))->toBe(['access-id-123'])
+        ->and(health_header($GLOBALS['deploy_http_requests'][0], 'CF-Access-Client-Secret'))->toBe(['access-secret-456']);
+
+    // One credential missing: neither header is sent.
+    config(['deployments.health_access' => ['host' => 'shop.example.com', 'client_id' => 'access-id-123', 'client_secret' => '']]);
+    $GLOBALS['deploy_http_requests'] = [];
+    [$healthy] = $probe->probe($world->site->id, $world->servers[0]->id, ['path' => '/up']);
+    expect($healthy)->toBeTrue()
+        ->and(health_header($GLOBALS['deploy_http_requests'][0], 'CF-Access-Client-Id'))->toBe([])
+        ->and(health_header($GLOBALS['deploy_http_requests'][0], 'CF-Access-Client-Secret'))->toBe([]);
+
+    // A different host never receives the credentials.
+    config(['deployments.health_access' => ['host' => 'other.example.com', 'client_id' => 'access-id-123', 'client_secret' => 'access-secret-456']]);
+    $GLOBALS['deploy_http_requests'] = [];
+    [$healthy] = $probe->probe($world->site->id, $world->servers[0]->id, ['path' => '/up']);
+    expect($healthy)->toBeTrue()
+        ->and(health_header($GLOBALS['deploy_http_requests'][0], 'CF-Access-Client-Id'))->toBe([]);
+});
+
+it('checks a compose public service through the public edge when its primary domain uses origin pull', function () {
+    $world = deploy_world(site: [
+        'runtime' => 'compose', 'build_mode' => 'docker', 'framework' => 'docker', 'php_version' => null,
+        'compose_source' => 'inline', 'compose_file' => null, 'deploy_script' => '', 'app_port' => 3000,
+        'test_domain_enabled' => false,
+        'public_services' => [
+            ['service' => 'app', 'port' => 8080, 'domain' => null, 'host_port' => 3000, 'health_check_path' => '/up'],
+            ['service' => 'admin', 'port' => 9000, 'domain' => null, 'host_port' => 3001, 'health_check_path' => '/admin-up'],
+        ],
+    ]);
+    config(['edge.origin_pull_client_cas' => ['admin.example.com' => '/etc/forest/trust/origin-pull.pem']]);
+    $world->edge->domains[$world->site->id] = ['app.example.com'];
+    $world->edge->domains[$world->site->id.':admin'] = ['admin.example.com'];
+    $GLOBALS['deploy_http_requests'] = [];
+
+    [$healthy, $message] = app(SiteHealthProbe::class)->probe($world->site->id, $world->servers[0]->id, ['path' => '/up']);
+
+    expect($healthy)->toBeTrue()
+        ->and($GLOBALS['deploy_http_requests'])->toHaveCount(2)
+        ->and($GLOBALS['deploy_http_requests'][1]['url'])->toMatch('#^https://admin\.example\.com/admin-up\?forest_probe=[0-9a-f]{24}$#')
+        ->and($GLOBALS['deploy_http_requests'][1]['options'])->not->toHaveKey('curl')
+        ->and($GLOBALS['deploy_http_requests'][1]['options']['verify'])->toBeTrue()
+        ->and($message)->toContain('[admin] GET https://admin.example.com/admin-up?forest_probe=')
+        ->and($message)->toContain('via public edge → 200');
+});
+
+it('validates the AOP health path and never exposes credentials in errors', function () {
+    $world = origin_pull_world();
+    config(['deployments.health_access' => ['host' => 'shop.example.com', 'client_id' => 'access-id-123', 'client_secret' => 'super-secret-token']]);
+    $probe = app(SiteHealthProbe::class);
+
+    foreach (['@evil.example/up', '/up#fragment', "/up\\evil", "bad\n"] as $bad) {
+        $GLOBALS['deploy_http_requests'] = [];
+        [$healthy, $message] = $probe->probe($world->site->id, $world->servers[0]->id, ['path' => $bad]);
+
+        expect($healthy)->toBeFalse()
+            ->and($message)->toContain('Invalid health check path')
+            ->and($message)->not->toContain('super-secret-token')
+            ->and($GLOBALS['deploy_http_requests'])->toBe([]);
+    }
+
+    Http::fake(fn () => throw new ConnectionException('failed with super-secret-token and access-id-123'));
+    [$healthy, $message] = $probe->probe($world->site->id, $world->servers[0]->id, ['path' => '/up']);
+
+    expect($healthy)->toBeFalse()
+        ->and($message)->not->toContain('super-secret-token')
+        ->and($message)->not->toContain('access-id-123')
+        ->and($message)->toContain('[redacted]');
 });

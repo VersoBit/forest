@@ -89,7 +89,7 @@ function deploy_world(int $servers = 1, array $site = [], Role $role = Role::Own
     $GLOBALS['deploy_http'] = [];
     $GLOBALS['deploy_http_requests'] = [];
     Http::fake(function ($request, array $options = []) {
-        $GLOBALS['deploy_http_requests'][] = ['url' => $request->url(), 'options' => $options];
+        $GLOBALS['deploy_http_requests'][] = ['url' => $request->url(), 'options' => $options, 'headers' => $request->headers()];
         $resolve = $options['curl'][CURLOPT_RESOLVE][0] ?? null;
         $via = 'via '.($resolve !== null ? substr($resolve, strrpos($resolve, ':') + 1) : parse_url($request->url(), PHP_URL_HOST));
 

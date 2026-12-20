@@ -63,6 +63,11 @@ final class FakeEdgeRoutes implements EdgeRoutes
         return $this->testDomainTlsMode;
     }
 
+    public function originPullProtected(string $host): bool
+    {
+        return \Forest\Edge\Infrastructure\IngressConfig::originPullProtected($host);
+    }
+
     public function proxiesToOctane(string $siteId, string $serverId): bool
     {
         return false;

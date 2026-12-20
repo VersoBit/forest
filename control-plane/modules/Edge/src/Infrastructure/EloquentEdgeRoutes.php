@@ -129,6 +129,11 @@ final class EloquentEdgeRoutes implements EdgeRoutes
             ->all();
     }
 
+    public function originPullProtected(string $host): bool
+    {
+        return IngressConfig::originPullProtected($host);
+    }
+
     public function proxiesToOctane(string $siteId, string $serverId): bool
     {
         $state = ServerState::query()->find($serverId);
