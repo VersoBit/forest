@@ -1,0 +1,114 @@
+<?php
+
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Domain\Enums\LbPolicy;
+use Forest\Edge\Domain\Models\LoadBalancer;
+use Forest\Edge\Infrastructure\RouteCompiler;
+use Forest\Fleet\Application\PayloadCompatibility;
+use Forest\Servers\Contracts\ServerType;
+use Illuminate\Support\Str;
+
+require_once __DIR__.'/../Support/helpers.php';
+
+beforeEach(function () {
+    ['sites' => $this->sites, 'servers' => $this->servers, 'agents' => $this->agents] = edge_fakes();
+    $this->org = (string) Str::ulid();
+    $this->web = edge_server($this->servers, $this->org, ['privateIpv4' => '10.0.0.2']);
+    edge_agent_features([$this->web->id => [RouteCompiler::ORIGIN_PULL]]);
+});
+
+it('renders a per-hostname client CA on exact and wildcard TLS routes', function () {
+    config(['edge.origin_pull_client_cas' => [
+        'shop.example.test' => '/etc/forest/trust/origin-pull.pem',
+        '*.wild.example.test' => '/etc/forest/trust/wild-origin-pull.pem',
+    ]]);
+
+    $shop = edge_site($this->sites, $this->org, [$this->web->id], ['slug' => 'shop']);
+    edge_domain($this->org, $shop->id, 'shop.example.test', ['is_primary' => true]);
+    $wild = edge_site($this->sites, $this->org, [$this->web->id], ['slug' => 'wild']);
+    edge_domain($this->org, $wild->id, '*.wild.example.test', ['is_primary' => true, 'tls_mode' => TlsMode::Internal]);
+
+    $payload = edge_compile($this->web->id);
+
+    expect(edge_entry($payload, strtolower($shop->id))['tls'])->toBe([
+        'mode' => 'acme',
+        'client_ca_file' => '/etc/forest/trust/origin-pull.pem',
+    ])->and(edge_entry($payload, strtolower($wild->id))['tls'])->toBe([
+        'mode' => 'internal',
+        'client_ca_file' => '/etc/forest/trust/wild-origin-pull.pem',
+    ]);
+});
+
+it('requires the edge.origin_pull_client_auth feature on the server agent', function () {
+    config(['edge.origin_pull_client_cas' => ['shop.example.test' => '/etc/forest/trust/origin-pull.pem']]);
+    $site = edge_site($this->sites, $this->org, [$this->web->id]);
+    edge_domain($this->org, $site->id, 'shop.example.test', ['is_primary' => true]);
+
+    edge_agent_features([$this->web->id => []]);
+    expect(fn () => edge_compile($this->web->id))->toThrow(RuntimeException::class, 'edge.origin_pull_client_auth');
+
+    // Configured for another server: this server's agent needs nothing.
+    $other = edge_server($this->servers, $this->org);
+    $otherSite = edge_site($this->sites, $this->org, [$other->id]);
+    edge_domain($this->org, $otherSite->id, 'other.example.test', ['is_primary' => true]);
+    expect(edge_entry(edge_compile($other->id), strtolower($otherSite->id))['tls'])->toBe(['mode' => 'acme']);
+});
+
+it('refuses backend routes, TLS off and unavailable certificates', function () {
+    config(['edge.origin_pull_client_cas' => [
+        'off.example.test' => '/etc/forest/trust/origin-pull.pem',
+        'custom.example.test' => '/etc/forest/trust/origin-pull.pem',
+        'balanced.example.test' => '/etc/forest/trust/origin-pull.pem',
+    ]]);
+
+    $off = edge_site($this->sites, $this->org, [$this->web->id], ['slug' => 'off']);
+    edge_domain($this->org, $off->id, 'off.example.test', ['is_primary' => true, 'tls_mode' => TlsMode::Off]);
+    expect(fn () => edge_compile($this->web->id))->toThrow(RuntimeException::class, 'TLS off');
+
+    $this->sites->forget($off->id);
+
+    $custom = edge_site($this->sites, $this->org, [$this->web->id], ['slug' => 'custom']);
+    edge_domain($this->org, $custom->id, 'custom.example.test', ['is_primary' => true, 'tls_mode' => TlsMode::Custom]);
+    expect(fn () => edge_compile($this->web->id))->toThrow(RuntimeException::class, 'TLS certificate');
+
+    $this->sites->forget($custom->id);
+
+    $lb = edge_server($this->servers, $this->org, ['type' => ServerType::LoadBalancer]);
+    edge_agent_features([$this->web->id => [RouteCompiler::ORIGIN_PULL], $lb->id => [RouteCompiler::ORIGIN_PULL]]);
+    $site = edge_site($this->sites, $this->org, [$this->web->id], ['slug' => 'balanced']);
+    edge_domain($this->org, $site->id, 'balanced.example.test', ['is_primary' => true]);
+    LoadBalancer::query()->create(['organization_id' => $this->org, 'site_id' => $site->id, 'server_id' => $lb->id, 'policy' => LbPolicy::RoundRobin, 'health_uri' => null, 'backend_port' => 80, 'weights' => []]);
+    expect(fn () => edge_compile($this->web->id))->toThrow(RuntimeException::class, 'direct HTTPS route');
+
+    // The load balancer front keeps TLS and the client CA.
+    expect(edge_entry(edge_compile($lb->id), strtolower($site->id))['tls']['client_ca_file'])->toBe('/etc/forest/trust/origin-pull.pem');
+});
+
+it('rejects malformed origin pull configuration', function (mixed $value, string $message) {
+    config(['edge.origin_pull_client_cas' => $value]);
+    $site = edge_site($this->sites, $this->org, [$this->web->id]);
+    edge_domain($this->org, $site->id, 'shop.example.test', ['is_primary' => true]);
+
+    expect(fn () => edge_compile($this->web->id))->toThrow(RuntimeException::class, $message);
+})->with([
+    'string' => ['{"shop.example.test":"/etc/forest/trust/a.pem"}', 'JSON object'],
+    'numeric path' => [['shop.example.test' => 1], 'CA path'],
+    'outside trust' => [['shop.example.test' => '/etc/forest/certs/a.pem'], 'CA path'],
+    'traversal' => [['shop.example.test' => '/etc/forest/trust/../a.pem'], 'CA path'],
+    'uppercase' => [['shop.example.test' => '/etc/forest/trust/Origin.pem'], 'CA path'],
+    'newline' => [['shop.example.test' => "/etc/forest/trust/a.pem\n"], 'CA path'],
+    'wildcard key' => [['shop*' => '/etc/forest/trust/a.pem'], 'hostname key'],
+    'bad host key' => [['*.test' => '/etc/forest/trust/a.pem'], 'hostname key'],
+]);
+
+it('strips client_ca_file for agents without the feature', function () {
+    config(['edge.origin_pull_client_cas' => ['shop.example.test' => '/etc/forest/trust/origin-pull.pem']]);
+    $site = edge_site($this->sites, $this->org, [$this->web->id]);
+    edge_domain($this->org, $site->id, 'shop.example.test', ['is_primary' => true]);
+    $payload = edge_compile($this->web->id);
+
+    $adapted = PayloadCompatibility::adapt('edge.caddy.apply', json_decode(json_encode($payload)), []);
+
+    expect(json_encode($adapted))->not->toContain('client_ca_file')
+        ->and(json_encode(PayloadCompatibility::adapt('edge.caddy.apply', json_decode(json_encode($payload)), [RouteCompiler::ORIGIN_PULL])))->toContain('client_ca_file');
+});

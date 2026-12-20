@@ -605,6 +605,43 @@ func TestFactsValidate(t *testing.T) {
 	}
 }
 
+// edge.caddy.apply origin-pull client authentication: the schema validates the CA path and the executor decodes it.
+func TestEdgeOriginPullPayloads(t *testing.T) {
+	c := compiler(t)
+	sch, err := c.Compile(idBase + "commands/edge.caddy.apply.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg, cleanup := buildTestRegistry(t)
+	defer cleanup()
+	ex, _ := reg.Get("edge.caddy.apply")
+	base := `{"id":"shop","domains":["shop.example.com"],"kind":"static","root":"/srv/shop"`
+	for _, p := range []string{
+		`{"sites":[` + base + `,"tls":{"mode":"acme","client_ca_file":"/etc/forest/trust/origin-pull.pem"}}]}`,
+		`{"sites":[` + base + `,"tls":{"mode":"internal","client_ca_file":"/etc/forest/trust/a1-b.pem"}}]}`,
+	} {
+		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
+		if err := sch.Validate(v); err != nil {
+			t.Errorf("%s: %v", p, err)
+		}
+		if err := ex.(commands.PayloadChecker).CheckPayload([]byte(p)); err != nil {
+			t.Errorf("%s does not decode: %v", p, err)
+		}
+	}
+	for _, p := range []string{
+		`{"sites":[` + base + `,"tls":{"client_ca_file":"/etc/forest/certs/origin-pull.pem"}}]}`,
+		`{"sites":[` + base + `,"tls":{"client_ca_file":"/etc/forest/trust/../origin.pem"}}]}`,
+		`{"sites":[` + base + `,"tls":{"client_ca_file":"/etc/forest/trust/Origin.pem"}}]}`,
+		`{"sites":[` + base + `,"tls":{"client_ca_file":"/etc/forest/trust/a/b.pem"}}]}`,
+		`{"sites":[` + base + `,"tls":{"client_ca_file":"http://example.com/a.pem"}}]}`,
+	} {
+		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
+		if sch.Validate(v) == nil {
+			t.Errorf("%s: invalid payload accepted", p)
+		}
+	}
+}
+
 // edge.caddy.apply rate limits (edge.rate_limit): the schema and the executor's decoding agree.
 func TestEdgeRateLimitPayloads(t *testing.T) {
 	c := compiler(t)

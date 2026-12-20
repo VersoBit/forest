@@ -86,6 +86,11 @@ final class PayloadCompatibility
         'edge.rate_limit' => [
             'edge.caddy.apply' => ['sites.*.rate_limits', 'caddy_build'],
         ],
+        // Per-hostname origin-pull client authentication; the compiler requires the feature on the server's agent,
+        // stripping keeps a downgraded agent's payload valid.
+        'edge.origin_pull_client_auth' => [
+            'edge.caddy.apply' => ['sites.*.tls.client_ca_file'],
+        ],
     ];
 
     /**

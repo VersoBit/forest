@@ -24,6 +24,11 @@ return [
     // Debounce window: bursts of changes within this many seconds collapse into one apply per server.
     'apply_delay_seconds' => (int) env('FOREST_EDGE_APPLY_DELAY', 2),
 
+    // Per-hostname client certificate authentication at the TLS origin (e.g. Cloudflare Authenticated Origin Pulls):
+    // a JSON map of exact or *.wildcard hostnames to the CA bundle path on the managed server
+    // (/etc/forest/trust/<name>.pem). Empty by default.
+    'origin_pull_client_cas' => json_decode((string) env('FOREST_EDGE_ORIGIN_PULL_CLIENT_CAS', '{}'), true, 512, JSON_THROW_ON_ERROR),
+
     // Function sites: Caddy proxies them to the server's function gateway (forest-fn-gateway), which routes by the
     // X-Forest-Function header and starts instances on demand.
     'function_gateway' => '127.0.0.1:7070',

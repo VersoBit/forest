@@ -32,6 +32,7 @@ use Forest\Sites\Contracts\SiteRuntime;
 use Forest\Sites\Contracts\TargetStatus;
 use Forest\Telemetry\Contracts\RequestIdLinking;
 use Illuminate\Support\Collection;
+use RuntimeException;
 
 /**
  * Compiles the full edge.caddy.apply payload for one server from every site routed through it:
@@ -54,11 +55,17 @@ final class RouteCompiler
     /** The agent feature that installs Forest's Caddy build for DNS-01 certificates (and falls back to HTTP-01). */
     public const CADDY_DNS = 'edge.caddy_dns';
 
+    /** The agent feature that verifies a per-hostname client CA at the TLS origin. */
+    public const ORIGIN_PULL = 'edge.origin_pull_client_auth';
+
     /** @var Collection<int, CloudflareZone> managed Cloudflare zones of the server being compiled (see compile()) */
     private Collection $zones;
 
     /** The preview domain when the server being compiled is its edge with a managed wildcard certificate */
     private ?PreviewDomain $wildcard = null;
+
+    /** @var array<string, string> hostname => CA path on the managed server (edge.origin_pull_client_cas) */
+    private array $clientCAs = [];
 
     public function __construct(
         private readonly SiteDirectory $sites,
@@ -104,6 +111,13 @@ final class RouteCompiler
         return strtolower($siteId);
     }
 
+    private function requireAgentFeature(string $serverId, string $feature): void
+    {
+        if (! (app(AgentDirectory::class)->forServer($serverId)?->supports($feature) ?? false)) {
+            throw new RuntimeException("The server's agent does not support {$feature}. Update the agent before enabling this edge feature.");
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -114,6 +128,7 @@ final class RouteCompiler
         $this->zones = $organizationId !== null && self::agentKnowsCloudflare($serverId)
             ? CloudflareZone::query()->where('organization_id', $organizationId)->get()
             : collect();
+        $this->clientCAs = IngressConfig::originPullClientCas();
 
         $preview = PreviewDomain::current();
         $this->wildcard = $preview !== null && $preview->managed() && $preview->server_id === strtolower($serverId) ? $preview : null;
@@ -553,14 +568,37 @@ final class RouteCompiler
         };
 
         foreach ($domains as $domain) {
+            $ca = $this->clientCAs[$domain->name] ?? null;
+
+            if ($ca !== null && $role === 'backend') {
+                throw new RuntimeException("Origin-pull client authentication for {$domain->name} requires a direct HTTPS route; backend routes are plain HTTP behind a load balancer.");
+            }
+
             if (config('controlplane.managed', false) && ! $domain->isVerified()) {
+                if ($ca !== null) {
+                    throw new RuntimeException("Origin-pull client authentication for {$domain->name} requires a verified domain.");
+                }
+
                 continue;
             }
 
             $tls = $role === 'backend' ? ['mode' => 'off'] : $this->tls($domain, $installed);
 
             if ($tls === null) {
+                if ($ca !== null) {
+                    throw new RuntimeException("Origin-pull client authentication for {$domain->name} requires an available TLS certificate.");
+                }
+
                 continue;
+            }
+
+            if ($ca !== null) {
+                if (($tls['mode'] ?? '') === 'off') {
+                    throw new RuntimeException("Origin-pull client authentication for {$domain->name} cannot be used with TLS off.");
+                }
+
+                $this->requireAgentFeature($serverId, self::ORIGIN_PULL);
+                $tls['client_ca_file'] = $ca;
             }
 
             $add(json_encode($tls, JSON_THROW_ON_ERROR), $tls, $domain->servedHost(), $domain->redirectHost());

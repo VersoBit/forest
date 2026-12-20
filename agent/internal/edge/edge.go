@@ -254,6 +254,9 @@ func (m *Manager) Apply(ctx context.Context, p Payload, s commands.Stream) (any,
 	if _, err := Render(p, m.certDir()); err != nil {
 		return nil, &commands.PayloadError{Err: err}
 	}
+	if err := m.verifyClientCAs(p); err != nil {
+		return nil, err
+	}
 	refused, err := m.ensureCaddyModules(ctx, p, s)
 	if err != nil {
 		return nil, err
@@ -296,6 +299,40 @@ func (m *Manager) Apply(ctx context.Context, p Payload, s commands.Stream) (any,
 	res.Changed = true
 	_, err = m.persist(want)
 	return res, err
+}
+
+// verifyClientCAs checks that every per-hostname origin-pull CA bundle named by the payload exists on this host and
+// contains a usable certificate, failing closed before Caddy would refuse the whole config.
+func (m *Manager) verifyClientCAs(p Payload) error {
+	for _, s := range p.Sites {
+		if s.TLS == nil || s.TLS.ClientCAFile == "" {
+			continue
+		}
+		data, err := m.o.FS.ReadFile(s.TLS.ClientCAFile)
+		if err != nil {
+			return &commands.PayloadError{Err: fmt.Errorf("site %s: client CA %s is unavailable: %w", s.ID, s.TLS.ClientCAFile, err)}
+		}
+		rest := data
+		certs := 0
+		for {
+			var blk *pem.Block
+			blk, rest = pem.Decode(rest)
+			if blk == nil {
+				break
+			}
+			if blk.Type != "CERTIFICATE" {
+				continue
+			}
+			if _, err := x509.ParseCertificate(blk.Bytes); err != nil {
+				return &commands.PayloadError{Err: fmt.Errorf("site %s: client CA %s contains an invalid certificate: %w", s.ID, s.TLS.ClientCAFile, err)}
+			}
+			certs++
+		}
+		if certs == 0 {
+			return &commands.PayloadError{Err: fmt.Errorf("site %s: client CA %s contains no usable certificate", s.ID, s.TLS.ClientCAFile)}
+		}
+	}
+	return nil
 }
 
 // PlaceholderRelease is the release `current` points at until a site's first deploy. It is not a ULID,

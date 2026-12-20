@@ -103,6 +103,8 @@ var accessLogName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
 var wildcardSubject = regexp.MustCompile(`^\*\.[a-z0-9-]+(\.[a-z0-9-]+)+$`)
 
+var clientCAPath = regexp.MustCompile(`^/etc/forest/trust/[a-z0-9][a-z0-9-]{0,62}\.pem$`)
+
 // AccessLogger is the Caddy logger of a site's access log (http.log.access.<AccessLogger>).
 func AccessLogger(name string) string { return "forest-access-" + name }
 
@@ -117,6 +119,9 @@ type TLS struct {
 	// HTTPChallengeOnly disables TLS-ALPN-01: behind a proxy that terminates TLS (Cloudflare's orange cloud) it can
 	// never pass, and every failed attempt counts against Let's Encrypt's failed-authorization limit.
 	HTTPChallengeOnly bool `json:"http_challenge_only,omitempty"`
+	// ClientCAFile requires and verifies a client certificate signed by the CA bundle at this path on the host
+	// (per-hostname origin-pull client authentication; feature edge.origin_pull_client_auth).
+	ClientCAFile string `json:"client_ca_file,omitempty"`
 }
 
 // DNS configures the ACME DNS-01 challenge provider.
@@ -232,15 +237,47 @@ func Render(p Payload, certDir string) (obj, error) {
 	}
 	sites := append([]Site(nil), p.Sites...)
 	sort.SliceStable(sites, func(i, j int) bool { return sites[i].ID < sites[j].ID })
+	var clientAuth []clientAuthPolicy
+	var tlsHosts []string
 	for _, s := range sites {
 		if s.ID == "" || len(s.Domains) == 0 {
 			return nil, fmt.Errorf("site %q: id and domains are required", s.ID)
+		}
+		allHosts := append(append([]string{}, s.Domains...), s.RedirectDomains...)
+		exact, wildcard := false, false
+		for _, d := range allHosts {
+			if strings.HasPrefix(d, "*.") {
+				wildcard = true
+			} else {
+				exact = true
+			}
+		}
+		if exact && wildcard {
+			return nil, fmt.Errorf("site %s: exact and wildcard hosts require separate routes", s.ID)
+		}
+		if s.TLS != nil && s.TLS.ClientCAFile != "" {
+			if !clientCAPath.MatchString(s.TLS.ClientCAFile) {
+				return nil, fmt.Errorf("site %s: invalid tls.client_ca_file %q", s.ID, s.TLS.ClientCAFile)
+			}
+			if s.tlsMode() == "off" {
+				return nil, fmt.Errorf("site %s: tls.client_ca_file cannot be used with TLS off", s.ID)
+			}
 		}
 		for _, d := range append(append([]string{}, s.Domains...), s.RedirectDomains...) {
 			if other, dup := seen[d]; dup {
 				return nil, fmt.Errorf("domain %s used by sites %s and %s", d, other, s.ID)
 			}
 			seen[d] = s.ID
+		}
+		if s.tlsMode() != "off" {
+			tlsHosts = append(tlsHosts, allHosts...)
+		}
+		if s.TLS != nil && s.TLS.ClientCAFile != "" {
+			clientAuth = append(clientAuth, clientAuthPolicy{
+				hosts:    uniqueStrings(allHosts),
+				caFile:   s.TLS.ClientCAFile,
+				wildcard: slices.ContainsFunc(allHosts, func(h string) bool { return strings.HasPrefix(h, "*.") }),
+			})
 		}
 		routes, err := siteRoutes(s, p.RequestID)
 		if err != nil {
@@ -315,6 +352,10 @@ func Render(p Payload, certDir string) (obj, error) {
 			behindLocalEdge(srv, local, true)
 		}
 		trustProxies(srv, p.TrustedProxies)
+		if policies := buildTLSConnectionPolicies(clientAuth, tlsHosts); len(policies) > 0 {
+			srv["tls_connection_policies"] = policies
+			srv["strict_sni_host"] = true
+		}
 		if len(skipCerts) > 0 {
 			srv["automatic_https"] = obj{"skip_certificates": toAny(skipCerts)}
 		}
@@ -699,4 +740,91 @@ func trustProxies(srv obj, ranges []string) {
 	}
 	srv["trusted_proxies"] = obj{"source": "static", "ranges": toAny(ranges)}
 	srv["client_ip_headers"] = []any{"CF-Connecting-IP"}
+}
+
+type clientAuthPolicy struct {
+	hosts    []string
+	caFile   string
+	wildcard bool
+}
+
+// buildTLSConnectionPolicies scopes client-certificate verification to the SNI hosts that configured it. Exact SNI
+// policies precede wildcard ones (an explicitly unprotected exact host gets a plain policy before a wildcard policy
+// that would otherwise cover it), and a trailing empty policy keeps unrelated TLS hosts on ordinary TLS.
+func buildTLSConnectionPolicies(clientAuth []clientAuthPolicy, tlsHosts []string) []any {
+	if len(clientAuth) == 0 {
+		return nil
+	}
+
+	var exactPolicies, wildcardPolicies []any
+	protected := map[string]bool{}
+	var wildcardPatterns []string
+
+	for _, ca := range clientAuth {
+		for _, h := range ca.hosts {
+			protected[h] = true
+			if strings.HasPrefix(h, "*.") {
+				wildcardPatterns = append(wildcardPatterns, h)
+			}
+		}
+		policy := obj{
+			"match": obj{"sni": toAny(ca.hosts)},
+			"client_authentication": obj{
+				"mode": "require_and_verify",
+				"ca":   obj{"provider": "file", "pem_files": []any{ca.caFile}},
+			},
+		}
+		if ca.wildcard {
+			wildcardPolicies = append(wildcardPolicies, policy)
+		} else {
+			exactPolicies = append(exactPolicies, policy)
+		}
+	}
+
+	var plainExact []any
+	for _, h := range sortedUnique(tlsHosts) {
+		if strings.HasPrefix(h, "*.") || protected[h] {
+			continue
+		}
+		for _, pattern := range wildcardPatterns {
+			if wildcardPatternCovers(pattern, h) {
+				plainExact = append(plainExact, obj{"match": obj{"sni": []any{h}}})
+				break
+			}
+		}
+	}
+
+	policies := make([]any, 0, len(exactPolicies)+len(plainExact)+len(wildcardPolicies)+1)
+	policies = append(policies, exactPolicies...)
+	policies = append(policies, plainExact...)
+	policies = append(policies, wildcardPolicies...)
+	policies = append(policies, obj{})
+	return policies
+}
+
+func wildcardPatternCovers(pattern, host string) bool {
+	suffix, ok := strings.CutPrefix(pattern, "*")
+	if !ok || !strings.HasPrefix(suffix, ".") || !strings.HasSuffix(host, suffix) {
+		return false
+	}
+	label := strings.TrimSuffix(host, suffix)
+	return label != "" && !strings.Contains(label, ".")
+}
+
+func uniqueStrings(in []string) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, len(in))
+	for _, s := range in {
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func sortedUnique(in []string) []string {
+	out := uniqueStrings(in)
+	sort.Strings(out)
+	return out
 }

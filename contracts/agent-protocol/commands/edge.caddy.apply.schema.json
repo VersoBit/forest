@@ -94,6 +94,11 @@
               "http_challenge_only": {
                 "type": "boolean",
                 "description": "ACME with HTTP-01 only (TLS-ALPN-01 disabled), for hosts behind a TLS-terminating proxy such as Cloudflare"
+              },
+              "client_ca_file": {
+                "type": "string",
+                "pattern": "^/etc/forest/trust/[a-z0-9][a-z0-9-]{0,62}\\.pem$",
+                "description": "Feature edge.origin_pull_client_auth: verify a client certificate signed by this CA bundle at the host's TLS origin for this site's SNI hosts (require_and_verify)"
               }
             }
           },
