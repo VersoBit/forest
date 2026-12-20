@@ -1,5 +1,6 @@
 <?php
 
+use Carbon\CarbonImmutable;
 use Forest\Fleet\Domain\Models\CertificateAuthority;
 use Forest\Fleet\Infrastructure\Pki\CertificateAuthorityService;
 use Forest\Fleet\Infrastructure\Pki\InvalidCsr;
@@ -46,6 +47,11 @@ function opensslVerify(string $caPem, string $certPem, string $purpose, array $o
     return trim($output);
 }
 
+/*
+ * Public throwaway phpseclib 3.0.57 compatibility pair: generated once with phpseclib 3.0.57
+ * (EC P-256 key; X509::makeCA(), sign() and PKCS#8 export), not secret test credentials.
+ * Pinned validity: 2026-12-19 19:17:22 UTC to 2036-12-20 19:17:22 UTC.
+ */
 function legacyCaPem(): string
 {
     return CertificateAuthorityService::normalizePem((string) file_get_contents(__DIR__.'/../Fixtures/legacy-ca.pem'));
@@ -156,8 +162,8 @@ it('loads a CA persisted by phpseclib 3 and keeps issuing certificates from it',
         'certificate_pem' => $pem,
         'private_key' => legacyCaKey(),
         'fingerprint' => CertificateAuthorityService::fingerprint($pem),
-        'not_before' => now()->subDay(),
-        'not_after' => now()->addYears(10),
+        'not_before' => CarbonImmutable::parse('2026-12-19 19:17:22 UTC'),
+        'not_after' => CarbonImmutable::parse('2036-12-20 19:17:22 UTC'),
         'active' => true,
     ]);
 
@@ -170,7 +176,7 @@ it('loads a CA persisted by phpseclib 3 and keeps issuing certificates from it',
     [$csr] = fleet_csr();
     $issued = $ca->signAgentCsr($csr, '01JAGENT0000000000000000AA', '01JORG00000000000000000000');
 
-    expect(opensslVerify($pem, $issued->pem, 'sslclient'))->toEndWith('OK');
+    expect(opensslVerify($pem, $issued->pem, 'sslclient', ['-no_check_time']))->toEndWith('OK');
 });
 
 it('issues serverAuth certificates with SANs for the agent-facing edge', function () {
