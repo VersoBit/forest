@@ -670,12 +670,14 @@ terminates/drains, stop the services with a generous timeout, take cold backups/
 `forest-ctl backup`, so snapshot `valkey-data` separately; also snapshot `tempo-data`/`grafana-data` when installed), and
 protect/verify the files; verify a committed historical trace from the Tempo snapshot in an isolated copy before
 relying on it. Run the upgrade through the verified target release's `deploy/forest-ctl update --version "$TARGET_VERSION"
---no-auto-rollback` procedure in [SERVICE_UPGRADES.md](SERVICE_UPGRADES.md); the old installed CLI cannot supply this
-flag and its default automatic rollback starts the previous stack against upgraded volumes on health failure. The flag
-quiesces a failed upgraded stack, preserves evidence and points to cold rollback; ordinary updates keep automatic
-rollback. `forest-ctl update`'s automatic rollback does not restore Valkey/Tempo/Grafana volumes and
-does not preserve post-backup writes; deterministic rollback restores the cold pre-upgrade data with the previous
-images/configuration, retains post-upgrade data for recovery, and never deletes unrelated volumes. In short:
+--no-auto-rollback` procedure in [SERVICE_UPGRADES.md](SERVICE_UPGRADES.md); neither the panel's one-click Update nor the
+old installed CLI can perform this migration (they cannot pass this flag and default rollback starts the previous stack
+against upgraded volumes on health failure). The target procedure validates the operator-supplied repository/tag and
+separately trusted local release public key and, on health failure, attempts to quiesce the upgraded stack; investigate
+any stop/kill warning and verify it is stopped before cold rollback. Ordinary updates keep automatic rollback. `forest-ctl
+update`'s automatic rollback does not restore Valkey/Tempo/Grafana volumes and does not preserve post-backup writes;
+deterministic rollback restores the cold pre-upgrade data with the previous images/configuration, retains post-upgrade
+data for recovery, and never deletes unrelated volumes. In short:
 
 - **Registry 3.1.4** keeps the `registry-data` v2 layout (digest- and tag-preserving both ways). The control-plane
   token issuer and registry must move together because Distribution 3 resolves the signing certificate by its RFC 7638

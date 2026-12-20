@@ -32,12 +32,14 @@ files/version, `.env`, PostgreSQL dump and the volumes present in that backup, t
 the excluded service volumes (including Valkey/Tempo/Grafana) and any other state written during the failed attempt in
 place. Do not treat automatic rollback as a deterministic rollback of this service upgrade.
 
-For the four-service migration below, do not run the old installed `/usr/local/bin/forest-ctl update` alone: on a health
-failure it starts the previous stack against the already-upgraded Tempo/Grafana volumes. Section 4 instead invokes the
-**verified target release's** `deploy/forest-ctl` with `--no-auto-rollback`: on failed health after the new images start,
-that mode quiesces the upgraded stack without starting any older services, preserves the upgraded bundle, `.prev` tree,
-logs/backup/volumes and prints cold-rollback instructions, then returns nonzero. Ordinary updates keep the default
-automatic-rollback behavior; old installed CLIs do not recognize the new flag.
+For the four-service migration below, do not run the old installed `/usr/local/bin/forest-ctl update` alone or the
+panel's one-click Update: neither can pass `--no-auto-rollback`, and on a health failure they start the previous stack
+against the already-upgraded Tempo/Grafana volumes. Section 4 instead invokes the **verified target release's**
+`deploy/forest-ctl` with `--no-auto-rollback`: on failed health after the new images start, that mode attempts to quiesce
+the upgraded stack without starting any older services, preserves the upgraded bundle, `.prev` tree, logs/backup/volumes
+and prints cold-rollback instructions, then returns nonzero. If stopping/quiescing itself fails, the mode warns and the
+operator must investigate and verify the upgraded stack is stopped before any recovery step. Ordinary updates keep the
+default automatic-rollback behavior; old installed CLIs do not recognize the new flag.
 
 A cold snapshot restore is likewise a point-in-time rollback: every write after the snapshot is lost from the restored
 data, including database rows, app storage, Valkey queues/cache/sessions, Tempo traces, Grafana users/annotations and
@@ -51,9 +53,9 @@ Run both procedures as root on the host (`sudo -i`): the deployment CLI expects 
 section runs from the repository checkout at `$PWD` and writes protected backups under `/var/backups`.
 
 The snapshot/restore and Tempo verification commands require `docker` with Compose, `jq`, `tar`, `sha256sum`, `rsync`,
-`install`, `stat`, `find`, `curl` and `python3`. Run each procedure's blocks in the same root shell; the setup block
-enables `set -euo pipefail` (resumed shells re-enable it), and any failed command/status check must stop the procedure
-before proceeding. The smoke tests have additional requirements and defaults:
+`install`, `stat`, `find`, `curl`, `python3` and `openssl` 3 (for release signature verification). Run each procedure's
+blocks in the same root shell; the setup block enables `set -euo pipefail` (resumed shells re-enable it), and any failed
+command/status check must stop the procedure before proceeding. The smoke tests have additional requirements and defaults:
 
 - `observability/smoke-test.sh --stack ...` needs `docker compose`, `python3` (standard library), `curl` and `od`.
   `--stack` waits `SMOKE_ALERT_EVAL_WAIT` seconds (default 65) per backend before checking alerting logs; allow several
@@ -522,51 +524,102 @@ separate. Do not put snapshots inside a Docker volume.
 
 ### 4. Upgrade with the verified target CLI and no automatic rollback
 
-The old installed `/usr/local/bin/forest-ctl` does not know `--no-auto-rollback`; its default update would roll back
-automatically onto the upgraded volumes on health failure. Use the **verified target release's** `deploy/forest-ctl`
-from a separate directory instead, with the operator-supplied target tag in `TARGET_VERSION` (from the verified release
-notes). This verified-release flow requires /opt/forest/.env not to set `FOREST_DEPLOY_SOURCE`; if it is set, clear it
-(or use a separately verified target checkout and its `deploy/forest-ctl`).
+Neither the panel's one-click Update (host-run starts the installed old `forest-ctl update --version` without the flag)
+nor the ordinary old installed `/usr/local/bin/forest-ctl update` path can perform this migration: they cannot pass
+`--no-auto-rollback` and fall back to automatic in-place rollback. Do not use them here. Instead run the **verified
+target release's** `deploy/forest-ctl` from a separate directory, with operator-supplied `TARGET_REPO`,
+`TARGET_VERSION` (exact tag from the release notes), and a separately trusted local release public key in
+`FOREST_TRUSTED_RELEASE_PUBKEY` (readable, nonempty, independently verified from the release trust setup; never
+downloaded from the tag being executed). This flow also requires `/opt/forest/.env` not to set `FOREST_DEPLOY_SOURCE`;
+if it is set, clear it (or use a separately verified target checkout and its `deploy/forest-ctl`). Do not copy the target
+script over `/usr/local/bin/forest-ctl` first; keep it in its separate `TARGET_DIR`.
 
 ```bash
 set -euo pipefail
-: "${TARGET_VERSION:?set TARGET_VERSION to the exact verified target release tag from the release notes}"
+: "${TARGET_VERSION:?set TARGET_VERSION to the exact verified target release tag (vX.Y.Z) from the release notes}"
+: "${TARGET_REPO:?set TARGET_REPO to the intended Forest release repository (owner/repo)}"
+: "${FOREST_TRUSTED_RELEASE_PUBKEY:?set FOREST_TRUSTED_RELEASE_PUBKEY to a separately trusted local release public key file}"
 : "${PROJECT:?run steps 1-3 in this shell first}"
 umask 077
-TARGET_REPO="${TARGET_REPO:-VersoBit/forest}"
+[[ "$TARGET_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] \
+  || { echo "TARGET_REPO must be owner/repo" >&2; exit 1; }
+[[ "$TARGET_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+  || { echo "TARGET_VERSION must be an exact vX.Y.Z release tag" >&2; exit 1; }
+
+# The signature must be checked with OpenSSL 3 and a separately supplied, trusted key file.
+command -v openssl >/dev/null 2>&1 || { echo "openssl 3 is required" >&2; exit 1; }
+OPENSSL_VERSION="$(openssl version 2>/dev/null)" \
+  || { echo "could not determine openssl version" >&2; exit 1; }
+case "$OPENSSL_VERSION" in
+  OpenSSL\ 3.*) ;;
+  *) echo "OpenSSL 3 is required for release signature verification (got: $OPENSSL_VERSION)" >&2; exit 1 ;;
+esac
+[ -f "$FOREST_TRUSTED_RELEASE_PUBKEY" ] && [ -r "$FOREST_TRUSTED_RELEASE_PUBKEY" ] \
+  && [ -s "$FOREST_TRUSTED_RELEASE_PUBKEY" ] \
+  || { echo "FOREST_TRUSTED_RELEASE_PUBKEY is unavailable/unreadable/empty" >&2; exit 1; }
+if grep -Eqi 'populate with|placeholder' "$FOREST_TRUSTED_RELEASE_PUBKEY"; then
+  echo "FOREST_TRUSTED_RELEASE_PUBKEY looks like a placeholder, not a release public key" >&2
+  exit 1
+fi
+openssl pkey -pubin -in "$FOREST_TRUSTED_RELEASE_PUBKEY" -noout >/dev/null 2>&1 \
+  || { echo "FOREST_TRUSTED_RELEASE_PUBKEY is not a valid public key" >&2; exit 1; }
+
+# Verify the effective installed repository matches the operator's intended release source before fetching anything.
+if ! ENV_REPO="$(awk -F= '$1=="FOREST_REPO" {v=substr($0,index($0,"=")+1)} END {print v}' /opt/forest/.env)"; then
+  echo "could not read FOREST_REPO from /opt/forest/.env" >&2; exit 1
+fi
+ENV_REPO="${ENV_REPO%\"}"; ENV_REPO="${ENV_REPO#\"}"
+if [ -n "$ENV_REPO" ]; then
+  EFFECTIVE_REPO="$ENV_REPO"
+else
+  if ! INSTALLED_REPO_DEFAULT="$(awk -F'"' '/^FOREST_REPO_DEFAULT="/ {n++; v=$2} END {if (n==1) print v}' \
+       /opt/forest/deploy/forest-ctl)"; then
+    echo "could not read installed forest-ctl repository default" >&2; exit 1
+  fi
+  [ -n "$INSTALLED_REPO_DEFAULT" ] \
+    || { echo "installed forest-ctl has no unambiguous FOREST_REPO_DEFAULT" >&2; exit 1; }
+  EFFECTIVE_REPO="$INSTALLED_REPO_DEFAULT"
+fi
+[ "$EFFECTIVE_REPO" = "$TARGET_REPO" ] \
+  || { echo "effective Forest repository $EFFECTIVE_REPO does not match intended TARGET_REPO $TARGET_REPO" >&2; exit 1; }
+if grep -qE '^[[:space:]]*(export[[:space:]]+)?FOREST_DEPLOY_SOURCE=.+' /opt/forest/.env; then
+  echo "FOREST_DEPLOY_SOURCE is set in /opt/forest/.env; clear it or use a verified $TARGET_VERSION checkout" >&2
+  exit 1
+fi
+
 TARGET_DIR="$(mktemp -d /var/tmp/forest-target.XXXXXX)"
 TARGET_BASE="https://github.com/${TARGET_REPO}/releases/download/${TARGET_VERSION}"
 curl -fsSL -o "$TARGET_DIR/forest-deploy.tar.gz" "$TARGET_BASE/forest-deploy.tar.gz"
 curl -fsSL -o "$TARGET_DIR/SHA256SUMS" "$TARGET_BASE/SHA256SUMS"
 curl -fsSL -o "$TARGET_DIR/SHA256SUMS.sig" "$TARGET_BASE/SHA256SUMS.sig"
-curl -fsSL -o "$TARGET_DIR/release-signing.pub" \
-  "https://raw.githubusercontent.com/${TARGET_REPO}/${TARGET_VERSION}/agent/internal/cli/release-signing.pub"
-openssl pkeyutl -verify -rawin -pubin -inkey "$TARGET_DIR/release-signing.pub" \
+openssl pkeyutl -verify -rawin -pubin -inkey "$FOREST_TRUSTED_RELEASE_PUBKEY" \
   -in "$TARGET_DIR/SHA256SUMS" -sigfile "$TARGET_DIR/SHA256SUMS.sig" \
-  || { echo "SHA256SUMS signature verification failed" >&2; exit 1; }
+  || { echo "SHA256SUMS signature verification failed with FOREST_TRUSTED_RELEASE_PUBKEY" >&2; exit 1; }
 want="$(awk '$2 == "forest-deploy.tar.gz" { print $1 }' "$TARGET_DIR/SHA256SUMS")"
 case "$want" in ''|*[!0-9a-f]*) echo "SHA256SUMS has no valid forest-deploy.tar.gz checksum" >&2; exit 1 ;; esac
 [ "${#want}" -eq 64 ] || { echo "SHA256SUMS has an invalid forest-deploy.tar.gz checksum" >&2; exit 1; }
 got="$(sha256sum "$TARGET_DIR/forest-deploy.tar.gz")" || exit 1
 [ "${got%% *}" = "$want" ] || { echo "forest-deploy.tar.gz checksum mismatch" >&2; exit 1; }
 tar -xzf "$TARGET_DIR/forest-deploy.tar.gz" -C "$TARGET_DIR" deploy/forest-ctl
+TARGET_SCRIPT_REPO="$(awk -F'"' '/^FOREST_REPO_DEFAULT="/ {n++; v=$2} END {if (n==1) print v}' \
+  "$TARGET_DIR/deploy/forest-ctl")"
+[ "$TARGET_SCRIPT_REPO" = "$TARGET_REPO" ] \
+  || { echo "target release script repository default '$TARGET_SCRIPT_REPO' does not match TARGET_REPO $TARGET_REPO" >&2; exit 1; }
 grep -q -- '--no-auto-rollback' "$TARGET_DIR/deploy/forest-ctl" \
   || { echo "target release's deploy/forest-ctl does not support --no-auto-rollback" >&2; exit 1; }
-if grep -qE '^[[:space:]]*(export[[:space:]]+)?FOREST_DEPLOY_SOURCE=.+' /opt/forest/.env; then
-  echo "FOREST_DEPLOY_SOURCE is set in /opt/forest/.env; clear it or use a verified $TARGET_VERSION checkout" >&2
-  exit 1
-fi
 
-# Invoke the verified target release script (not the old installed CLI) with the operator-supplied tag.
+# Invoke the separate verified target release script (never the old installed CLI) with the operator-supplied tag.
 FOREST_DIR=/opt/forest FOREST_PROJECT="$PROJECT" \
   bash "$TARGET_DIR/deploy/forest-ctl" update --version "$TARGET_VERSION" --no-auto-rollback
 ```
 
-If the update fails health after starting the new images, `--no-auto-rollback` stops/quiesces the upgraded stack without
-starting previous services, leaves the upgraded bundle/version/volumes and `.prev` trees in place, prints the update
-log/backup paths and returns nonzero. Do not start older services on the upgraded volumes; keep that evidence and
-continue to step 5 (cold rollback) with the preserved pre-upgrade cold backups/snapshots from step 3. `--skip-backup` is
-safe only because step 3 already produced the verified cold backup; the no-auto-rollback path handles it either way.
+If the update fails health after starting the new images, `--no-auto-rollback` attempts to stop/quiesce the upgraded
+stack without starting previous services and warns if both stop and kill fail. It leaves the upgraded bundle/version/
+volumes and `.prev` trees, update log and backup paths in place and returns nonzero. Do not assume it stopped cleanly or
+that any backup succeeded: if a stop/kill warning appeared, investigate and verify every upgraded service is stopped
+before any snapshot or recovery step; never start older services on upgraded volumes. Keep the evidence and continue to
+step 5 using the pre-upgrade cold backups/snapshots that step 3 actually verified. `--skip-backup` is safe only if step 3
+completed and verified the cold backup; the no-auto-rollback path handles it either way.
 
 ```bash
 # Upgrade/verify commands for a successful update (previous Forest images are kept; third-party images stay on host).
@@ -585,8 +638,10 @@ fi
 
 Rollback restores the previous deploy/observability files, `.env`, previous images and the cold pre-upgrade data.
 First retain the current post-upgrade state separately for recovery; never overwrite the pre-upgrade snapshots. If
-`--no-auto-rollback` returned nonzero after services started, it has already quiesced the upgraded stack and preserved
-the target bundle/version, `.prev`, logs and volumes; do not rerun the old CLI or start older services. If the shell
+`--no-auto-rollback` returned nonzero after services started, it attempted to stop/quiesce the upgraded stack and preserved
+the target bundle/version, `.prev`, logs and volumes; do not assume it stopped cleanly. Investigate any stop/kill warning
+and verify every upgraded service is stopped before creating snapshots or restoring anything (the stop/check at the start
+of this block fails closed). Do not rerun the old CLI or start older services on upgraded volumes. If the shell
 exited or the update failed, re-source `/var/backups/forest-upgrade-state` and the helpers as noted above before
 continuing.
 
