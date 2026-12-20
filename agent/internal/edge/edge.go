@@ -304,8 +304,9 @@ func (m *Manager) Apply(ctx context.Context, p Payload, s commands.Stream) (any,
 }
 
 // verifyClientCAs checks that every per-hostname origin-pull CA bundle named by the payload exists on this host and
-// contains a usable certificate, failing closed before Caddy would refuse the whole config.
+// contains a currently valid signing CA certificate, failing closed before Caddy would refuse the whole config.
 func (m *Manager) verifyClientCAs(p Payload) error {
+	now := time.Now()
 	for _, s := range p.Sites {
 		if s.TLS == nil || s.TLS.ClientCAFile == "" {
 			continue
@@ -316,6 +317,7 @@ func (m *Manager) verifyClientCAs(p Payload) error {
 		}
 		rest := data
 		certs := 0
+		caCerts := 0
 		for {
 			var blk *pem.Block
 			blk, rest = pem.Decode(rest)
@@ -325,13 +327,23 @@ func (m *Manager) verifyClientCAs(p Payload) error {
 			if blk.Type != "CERTIFICATE" {
 				continue
 			}
-			if _, err := x509.ParseCertificate(blk.Bytes); err != nil {
+			cert, err := x509.ParseCertificate(blk.Bytes)
+			if err != nil {
 				return &commands.PayloadError{Err: fmt.Errorf("site %s: client CA %s contains an invalid certificate: %w", s.ID, s.TLS.ClientCAFile, err)}
 			}
 			certs++
+			signingCA := cert.IsCA &&
+				(cert.KeyUsage == 0 || cert.KeyUsage&x509.KeyUsageCertSign != 0) &&
+				!now.Before(cert.NotBefore) && !now.After(cert.NotAfter)
+			if signingCA {
+				caCerts++
+			}
 		}
 		if certs == 0 {
 			return &commands.PayloadError{Err: fmt.Errorf("site %s: client CA %s contains no usable certificate", s.ID, s.TLS.ClientCAFile)}
+		}
+		if caCerts == 0 {
+			return &commands.PayloadError{Err: fmt.Errorf("site %s: client CA %s contains no valid signing Certificate Authority certificate", s.ID, s.TLS.ClientCAFile)}
 		}
 	}
 	return nil

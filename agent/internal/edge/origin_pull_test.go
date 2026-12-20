@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"math/big"
+	"strings"
 	"testing"
 	"time"
 )
@@ -112,6 +113,16 @@ func TestApplyVerifiesClientCAOnHost(t *testing.T) {
 	}
 	if fc.loads != 0 {
 		t.Fatalf("caddy loaded with unusable CA: loads=%d", fc.loads)
+	}
+	leaf, _ := selfSigned(t, time.Now().Add(24*time.Hour))
+	if _, err := fs.WriteFile("/etc/forest/trust/origin.pem", []byte(leaf), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Apply(context.Background(), p, stream()); err == nil || !strings.Contains(err.Error(), "Certificate Authority") {
+		t.Fatalf("non-CA bundle accepted: %v", err)
+	}
+	if fc.loads != 0 {
+		t.Fatalf("caddy loaded with non-CA leaf: loads=%d", fc.loads)
 	}
 	pki := newTestPKI(t)
 	if _, err := fs.WriteFile("/etc/forest/trust/origin.pem", pki.caPEM, 0o644); err != nil {
