@@ -3,6 +3,9 @@
   "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/db.instance.update.schema.json",
   "title": "db.instance.update — converge an instance's container to the spec: settings, a new certificate and the limits apply in place (docker update + restart: forest-db renders the config at start); the container is recreated on the same volume (60 s clean shutdown) only when its image, ports, network or mounts change",
   "x-forest-redeliverable": true,
+  "x-forest-forget-secrets": [
+    "registry_auth.password"
+  ],
   "type": "object",
   "additionalProperties": false,
   "required": [

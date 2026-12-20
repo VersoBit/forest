@@ -1,5 +1,6 @@
 <?php
 
+use Forest\Builds\Application\Registry;
 use Forest\Databases\Application\Actions\ApplyInstance;
 use Forest\Databases\Application\AgentCommands;
 use Forest\Databases\Application\ImagePullCredentials;
@@ -37,12 +38,10 @@ function instances_create(object $test, array $data = []): DatabaseInstance
     return DatabaseInstance::query()->latest()->orderByDesc('id')->firstOrFail();
 }
 
-/** The claims of a scoped registry credential (a base64url JSON body, then an HMAC). */
-function instances_registry_claims(array $auth): array
+/** The token-server grant of a scoped registry credential. */
+function instances_registry_grant(array $auth): array
 {
-    [$body] = explode('.', $auth['password'], 2);
-
-    return (array) json_decode((string) base64_decode(strtr($body, '-_', '+/')), true);
+    return app(Registry::class)->grant($auth['username'], $auth['password']);
 }
 
 it('creates a PostgreSQL container on a new sized volume with a sealed password, TLS and a loopback port', function () {
@@ -99,18 +98,29 @@ it('pulls an overridden PostgreSQL 18 image with a repository-scoped pull creden
     $instance = instances_create($this, ['version' => '18']);
     $create = $this->agents->last('db.instance.create');
     $auth = $create['payload']['registry_auth'];
+    $grant = instances_registry_grant($auth);
 
     expect($instance->image)->toBe('registry.example.com/forest-postgres:18')
         ->and($auth)->toMatchArray(['server' => 'registry.example.com', 'username' => 'forest-scoped'])
-        ->and(instances_registry_claims($auth))->toMatchArray(['r' => ['forest-postgres'], 'a' => ['pull']])
         ->and($auth['password'])->not->toBe('operator-secret')
+        ->and($grant['repositories'])->toBe(['forest-postgres'])
+        ->and($grant['actions'])->toBe(['pull'])
+        ->and($grant['exact'])->toBeTrue()
+        ->and(Registry::allowed($grant, 'repository', 'forest-postgres', ['pull', 'push']))->toBe(['pull'])
+        ->and(Registry::allowed($grant, 'repository', 'forest-postgres/other', ['pull']))->toBe([])
         ->and(databases_schema_errors($create))->toBe([]);
 
-    // The container is converged later (a restart, a settings change): the pull credential travels with it.
+    // The credential is not kept once the command settled.
     $this->agents->succeed($create['handle'], ['changed' => true, 'container_id' => 'abc', 'health' => 'healthy']);
+    expect($this->agents->commands[$create['handle']->id]['payload']['registry_auth']['password'])->toBe('[forgotten]');
+
+    // The container is converged later (a restart, a settings change): the pull credential travels with it.
     $this->put("/databases/instances/{$instance->id}", ['memory_mb' => 1024])->assertSessionHasNoErrors();
-    expect($this->agents->last('db.instance.update')['payload']['registry_auth'])->toMatchArray(['username' => 'forest-scoped'])
-        ->and(databases_schema_errors($this->agents->last('db.instance.update')))->toBe([]);
+    $update = $this->agents->last('db.instance.update');
+    expect($update['payload']['registry_auth'])->toMatchArray(['username' => 'forest-scoped'])
+        ->and(databases_schema_errors($update))->toBe([]);
+    $this->agents->succeed($update['handle'], ['changed' => true, 'health' => 'healthy']);
+    expect($this->agents->commands[$update['handle']->id]['payload']['registry_auth']['password'])->toBe('[forgotten]');
 });
 
 it('does not send a registry credential for another registry or the public default', function () {
@@ -128,6 +138,21 @@ it('does not send a registry credential for another registry or the public defau
     config(['databases.registry_overrides' => []]);
     $public = instances_create($this, ['name' => 'plain', 'version' => '18']);
     expect($public->image)->toBe('ghcr.io/versobit/forest-postgres:18')
+        ->and($this->agents->last('db.instance.create')['payload'])->not->toHaveKey('registry_auth');
+});
+
+it('never issues a credential for an unoverridden major whose default registry is the built-in one', function () {
+    config([
+        'builds.registry.url' => 'registry.example.com',
+        'builds.registry.username' => 'operator',
+        'builds.registry.password' => 'operator-secret',
+        'databases.registry' => 'registry.example.com',
+        // Blank (or absent) per-major overrides fall back to the default and must not mint a credential.
+        'databases.registry_overrides' => ['postgresql' => ['18' => '  ']],
+    ]);
+
+    $instance = instances_create($this, ['version' => '18']);
+    expect($instance->image)->toBe('registry.example.com/forest-postgres:18')
         ->and($this->agents->last('db.instance.create')['payload'])->not->toHaveKey('registry_auth');
 });
 

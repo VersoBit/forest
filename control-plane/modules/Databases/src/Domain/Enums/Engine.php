@@ -74,15 +74,27 @@ enum Engine: string
     }
 
     /**
-     * The registry of a major: its override (FOREST_DB_IMAGE_REGISTRY_<ENGINE>_<MAJOR>) when set, else the default.
-     * Versions hold dots, so the map is indexed by the raw version; never a dotted config path.
+     * The explicit registry override of a major (FOREST_DB_IMAGE_REGISTRY_<ENGINE>_<MAJOR>), normalized, or null when
+     * the major uses the default registry. Versions hold dots, so the map is indexed by the raw version; never a dotted
+     * config path.
      */
-    public function registry(string $version): string
+    public function registryOverride(string $version): ?string
     {
         $override = ((array) config('databases.registry_overrides', []))[$this->value][$version] ?? null;
-        $registry = is_string($override) && $override !== '' ? $override : (string) config('databases.registry');
 
-        return rtrim($registry, '/');
+        if (! is_string($override)) {
+            return null;
+        }
+
+        $override = rtrim(trim($override), '/');
+
+        return $override !== '' ? $override : null;
+    }
+
+    /** The registry of a major: its override when set, else the default. */
+    public function registry(string $version): string
+    {
+        return $this->registryOverride($version) ?? rtrim((string) config('databases.registry'), '/');
     }
 
     /** The image tag of a major in a registry, e.g. ghcr.io/versobit/forest-postgres:17. */

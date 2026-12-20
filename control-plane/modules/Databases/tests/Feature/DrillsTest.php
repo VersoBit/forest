@@ -1,5 +1,6 @@
 <?php
 
+use Forest\Builds\Application\Registry;
 use Forest\Databases\Application\Actions\StartDrill;
 use Forest\Databases\Application\Jobs\RunDueDrills;
 use Forest\Databases\Contracts\DrillFrequency;
@@ -145,7 +146,12 @@ it('sends the scoped pull credential of an overridden image to the drill, then f
     $this->post("/databases/schedules/{$schedule->id}/drill")->assertSessionHasNoErrors();
 
     $command = $this->agents->last('db.drill');
-    expect($command['payload']['registry_auth'])->toMatchArray(['server' => 'registry.example.com', 'username' => 'forest-scoped'])
+    $auth = $command['payload']['registry_auth'];
+    $grant = app(Registry::class)->grant($auth['username'], $auth['password']);
+    expect($auth)->toMatchArray(['server' => 'registry.example.com', 'username' => 'forest-scoped'])
+        ->and($grant['repositories'])->toBe(['forest-postgres'])
+        ->and($grant['exact'])->toBeTrue()
+        ->and(Registry::allowed($grant, 'repository', 'forest-postgres/other', ['pull']))->toBe([])
         ->and(databases_schema_errors($command))->toBe([]);
 
     $this->agents->succeed($command['handle'], ['status' => 'passed', 'checks' => [], 'download_ms' => 1, 'restore_ms' => 1, 'duration_ms' => 2, 'tables' => 2]);

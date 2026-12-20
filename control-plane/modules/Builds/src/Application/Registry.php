@@ -23,7 +23,7 @@ final class Registry implements ImageRegistry
     private const SCOPED_USER = 'forest-scoped';
 
     /** A registry repository name: lowercase segments, no leading or trailing separators. */
-    private const REPOSITORY = '/^[a-z0-9]+(?:[._-][a-z0-9]+)*(?:\/[a-z0-9]+(?:[._-][a-z0-9]+)*)*$/';
+    private const REPOSITORY = '/\A[a-z0-9]+(?:[._-][a-z0-9]+)*(?:\/[a-z0-9]+(?:[._-][a-z0-9]+)*)*\z/';
 
     public function __construct(private readonly SiteDirectory $sites) {}
 
@@ -68,14 +68,14 @@ final class Registry implements ImageRegistry
     }
 
     /**
-     * A credential for the token server allowing $actions on the repositories (each with its sub-repositories) until
-     * it expires. $buildId: valid only while that build is assigned or running.
+     * A credential for the token server allowing $actions on the repositories until it expires. A repository covers
+     * its sub-repositories unless $exact. $buildId: valid only while that build is assigned or running.
      *
      * @param  list<string>  $repositories  names without the host ({@see name()})
      * @param  list<string>  $actions  pull, push
      * @return ?array{server: string, username: string, password: string} null: no registry, or nothing to allow
      */
-    public function credentials(array $repositories, array $actions, int $ttl, ?string $buildId = null): ?array
+    public function credentials(array $repositories, array $actions, int $ttl, ?string $buildId = null, bool $exact = false): ?array
     {
         if ($this->auth() === null || $repositories === []) {
             return null;
@@ -86,6 +86,7 @@ final class Registry implements ImageRegistry
             'a' => array_values($actions),
             'e' => now()->getTimestamp() + $ttl,
             'b' => $buildId,
+            'x' => $exact ? true : null,
         ], fn ($v) => $v !== null), JSON_UNESCAPED_SLASHES));
 
         return ['server' => $this->url(), 'username' => self::SCOPED_USER, 'password' => $body.'.'.$this->mac($body)];
@@ -113,8 +114,9 @@ final class Registry implements ImageRegistry
     }
 
     /**
-     * Pull-only credentials for exactly $repository when $image is an image of it in this registry: never push, and
-     * never another repository that merely shares a prefix (forest-postgres does not cover forest-postgres-custom).
+     * Pull-only credentials for exactly $repository when $image is an image of it in this registry: never push, never a
+     * sub-repository and never another repository that merely shares a prefix (forest-postgres does not cover
+     * forest-postgres-custom).
      *
      * @return ?array{server: string, username: string, password: string}
      */
@@ -127,13 +129,13 @@ final class Registry implements ImageRegistry
             return null;
         }
 
-        return $this->credentials([$repository], ['pull'], (int) config('builds.registry.credential_ttl', 3600));
+        return $this->credentials([$repository], ['pull'], (int) config('builds.registry.credential_ttl', 3600), exact: true);
     }
 
     /**
      * What a token-server login may do. null: not a valid (or an expired) credential.
      *
-     * @return ?array{repositories: ?list<string>, actions: list<string>, build: ?string} repositories null: any (operator)
+     * @return ?array{repositories: ?list<string>, actions: list<string>, build: ?string, exact: bool} repositories null: any (operator)
      */
     public function grant(string $username, #[\SensitiveParameter] string $password): ?array
     {
@@ -144,7 +146,7 @@ final class Registry implements ImageRegistry
         }
 
         if (hash_equals($auth['username'], $username) && hash_equals($auth['password'], $password)) {
-            return ['repositories' => null, 'actions' => ['*'], 'build' => null];
+            return ['repositories' => null, 'actions' => ['*'], 'build' => null, 'exact' => false];
         }
 
         [$body, $mac] = explode('.', $password, 2) + [1 => ''];
@@ -163,13 +165,15 @@ final class Registry implements ImageRegistry
             'repositories' => array_values(array_map('strval', (array) ($claims['r'] ?? []))),
             'actions' => array_values(array_map('strval', (array) ($claims['a'] ?? []))),
             'build' => isset($claims['b']) ? (string) $claims['b'] : null,
+            'exact' => ($claims['x'] ?? false) === true,
         ];
     }
 
     /**
-     * The actions of a requested scope the grant allows (the intersection; [] = none).
+     * The actions of a requested scope the grant allows (the intersection; [] = none). A sub-repository of a granted
+     * repository is allowed unless the grant is exact.
      *
-     * @param  array{repositories: ?list<string>, actions: list<string>}  $grant
+     * @param  array{repositories: ?list<string>, actions: list<string>, exact?: bool}  $grant
      * @param  list<string>  $actions
      * @return list<string>
      */
@@ -184,7 +188,7 @@ final class Registry implements ImageRegistry
         }
 
         foreach ($grant['repositories'] as $repository) {
-            if ($name === $repository || str_starts_with($name, $repository.'/')) {
+            if ($name === $repository || (($grant['exact'] ?? false) !== true && str_starts_with($name, $repository.'/'))) {
                 return array_values(array_intersect($actions, $grant['actions']));
             }
         }

@@ -56,8 +56,8 @@ final class HandleCommandOutcome implements ShouldHandleEventsAfterCommit, Shoul
     /** Payload secrets dropped once a command settled: backup keys, a customer's age identity, a scoped registry pull credential. */
     private const KEY_PATHS = ['encryption.key', 'encryption.identity', 'registry_auth.password'];
 
-    /** db.pitr.restore: every object's key, the identity, the copy's password and its certificate's key. */
-    private const PITR_RESTORE_PATHS = ['password', 'identity', 'base.encryption.key', 'segments.*.encryption.key', 'instance.tls.private_key', 'inspection.password'];
+    /** db.pitr.restore: every object's key, the identity, the copy's password, its certificate's key and its registry credential. */
+    private const PITR_RESTORE_PATHS = ['password', 'identity', 'base.encryption.key', 'segments.*.encryption.key', 'instance.tls.private_key', 'inspection.password', 'registry_auth.password'];
 
     public function __construct(
         private readonly ApplyDatabaseUser $applyUser,
@@ -75,6 +75,7 @@ final class HandleCommandOutcome implements ShouldHandleEventsAfterCommit, Shoul
     public function handleFinished(CommandFinished $event): void
     {
         $this->forgetScriptSecrets($event->type, $event->commandId, $event->idempotencyKey);
+        $this->forgetRegistryAuth($event->type, $event->commandId);
 
         if (in_array($event->type, self::TYPES, true)) {
             $this->settle($event->type, $event->commandId, $event->idempotencyKey, true, null, $event->result);
@@ -84,6 +85,7 @@ final class HandleCommandOutcome implements ShouldHandleEventsAfterCommit, Shoul
     public function handleFailed(CommandFailed $event): void
     {
         $this->forgetScriptSecrets($event->type, $event->commandId, $event->idempotencyKey);
+        $this->forgetRegistryAuth($event->type, $event->commandId);
 
         if (in_array($event->type, self::TYPES, true)) {
             $reason = $event->error ?: "Command {$event->status}".($event->exitCode !== null ? " (exit code {$event->exitCode})" : '');
@@ -96,6 +98,18 @@ final class HandleCommandOutcome implements ShouldHandleEventsAfterCommit, Shoul
     {
         if ($type === 'system.exec' && str_starts_with($key, RunDatabaseScript::KEY_PREFIX) && ! $this->agents->forgetSecrets($commandId, RunDatabaseScript::SECRET_PATHS)) {
             Log::info('Database script secrets not forgotten yet.', ['command_id' => $commandId]);
+        }
+    }
+
+    /** An instance's scoped registry pull credential is not kept once its command settled (the fleet sweep also forgets it). */
+    private function forgetRegistryAuth(string $type, string $commandId): void
+    {
+        if (! in_array($type, ['db.instance.create', 'db.instance.update'], true)) {
+            return;
+        }
+
+        if (! $this->agents->forgetSecrets($commandId, ['registry_auth.password'])) {
+            Log::info('Registry pull credential left for the fleet sweep.', ['command_id' => $commandId]);
         }
     }
 
