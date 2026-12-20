@@ -52,7 +52,7 @@ final class ProvisioningPlanBuilder
             'swap_mb' => $this->swapMb($server->memory_bytes),
             'apt' => ['packages' => $packages],
             'users' => [$this->unixUser()],
-            'runtimes' => $this->runtimes($type, $stack, $phpVersions, $defaultPhp),
+            'runtimes' => $this->runtimes($type, $stack, $phpVersions, $defaultPhp, $server->arch),
             'services' => $services,
             'docker' => $this->docker($check),
             'unattended_upgrades' => ['enabled' => true, 'auto_reboot' => false, 'reboot_time' => '04:00'],
@@ -226,7 +226,7 @@ final class ProvisioningPlanBuilder
      * @param  list<string>  $phpVersions
      * @return array<string, mixed>
      */
-    private function runtimes(ServerType $type, Stack $stack, array $phpVersions, ?string $defaultPhp): array
+    private function runtimes(ServerType $type, Stack $stack, array $phpVersions, ?string $defaultPhp, ?string $arch): array
     {
         $runtimes = [];
 
@@ -241,9 +241,11 @@ final class ProvisioningPlanBuilder
             ];
 
             if ($stack->phpRuntime === 'frankenphp') {
+                $franken = (array) ($this->config['frankenphp'] ?? []);
+                $version = (string) ($franken['version'] ?? '');
                 $runtimes['frankenphp'] = array_filter([
-                    'version' => (string) $this->config['frankenphp']['version'],
-                    'sha256' => $this->config['frankenphp']['sha256'] ?? null,
+                    'version' => $version,
+                    'sha256' => $this->frankenphpSha256($franken, $version, $arch),
                     'mirror' => $this->mirror('frankenphp'),
                 ]);
             }
@@ -260,6 +262,43 @@ final class ProvisioningPlanBuilder
         }
 
         return $runtimes;
+    }
+
+    /**
+     * Checksum the agent must verify for this server's architecture. An explicit override always wins; otherwise the
+     * verified checksums of the configured release apply only to that release. An unknown architecture yields no
+     * checksum here: the agent resolves the managed release from its own architecture and refuses unverified downloads.
+     *
+     * @param  array<string, mixed>  $franken
+     */
+    private function frankenphpSha256(array $franken, string $version, ?string $arch): ?string
+    {
+        $explicit = strtolower(trim((string) ($franken['sha256'] ?? '')));
+
+        if ($explicit !== '') {
+            return $explicit;
+        }
+
+        $arch = $this->normalizeArch($arch);
+
+        if ($arch === null) {
+            return null;
+        }
+
+        $version = ltrim($version, 'vV');
+        $byArch = (array) (($franken['sha256_by_arch'] ?? [])[$version] ?? []);
+        $sum = $byArch[$arch] ?? null;
+
+        return is_string($sum) && $sum !== '' ? strtolower($sum) : null;
+    }
+
+    private function normalizeArch(?string $arch): ?string
+    {
+        return match (strtolower(trim((string) $arch))) {
+            'amd64', 'x86_64', 'x64' => 'amd64',
+            'arm64', 'aarch64', 'armv8', 'armv8l' => 'arm64',
+            default => null,
+        };
     }
 
     private function mirror(string $runtime): ?string

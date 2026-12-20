@@ -142,3 +142,38 @@ it('uses the upstream download URLs when no mirror is configured', function () {
     expect($plan['runtimes']['frankenphp'])->not->toHaveKey('mirror')
         ->and($plan['runtimes']['node'])->not->toHaveKey('mirror');
 });
+
+it('selects the verified managed FrankenPHP checksum for the server architecture', function (?string $arch, ?string $sum) {
+    config(['servers.frankenphp.sha256' => null]);
+
+    $plan = planFor(ServerType::App, attributes: ['arch' => $arch]);
+
+    expect($plan['runtimes']['frankenphp']['version'])->toBe('1.13.6')
+        ->and($plan['runtimes']['frankenphp']['sha256'] ?? null)->toBe($sum)
+        ->and(provisionSchemaErrors($plan))->toBe([]);
+})->with([
+    'amd64' => ['amd64', '6fab090e78c2b2da0ba80877113f24d31b831a5ecbeb72ea069dd49f5e5c3174'],
+    'x86_64 alias' => ['x86_64', '6fab090e78c2b2da0ba80877113f24d31b831a5ecbeb72ea069dd49f5e5c3174'],
+    'x64 alias' => ['x64', '6fab090e78c2b2da0ba80877113f24d31b831a5ecbeb72ea069dd49f5e5c3174'],
+    'arm64' => ['arm64', 'b5e7ac2b78cf7ce806051c5c9d85fd757c126cd36e9a17767fcbd4b1c6119803'],
+    'aarch64 alias' => ['aarch64', 'b5e7ac2b78cf7ce806051c5c9d85fd757c126cd36e9a17767fcbd4b1c6119803'],
+    'unknown arch' => [null, null],
+    'unrecognized arch' => ['mips', null],
+]);
+
+it('respects explicit FrankenPHP version and checksum overrides', function () {
+    config(['servers.frankenphp.sha256' => null, 'servers.frankenphp.version' => '1.13.5']);
+    $plan = planFor(ServerType::App, attributes: ['arch' => 'arm64']);
+
+    // A different version never inherits the managed release's checksums.
+    expect($plan['runtimes']['frankenphp'])->toMatchArray(['version' => '1.13.5'])->not->toHaveKey('sha256')
+        ->and(provisionSchemaErrors($plan))->toBe([]);
+
+    $override = str_repeat('a', 64);
+    config(['servers.frankenphp.sha256' => $override]);
+    $plan = planFor(ServerType::App, attributes: ['arch' => null]);
+
+    // An explicit checksum wins for any version and even when the panel does not know the architecture.
+    expect($plan['runtimes']['frankenphp']['sha256'])->toBe($override)
+        ->and(provisionSchemaErrors($plan))->toBe([]);
+});

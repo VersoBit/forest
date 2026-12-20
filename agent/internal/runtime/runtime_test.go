@@ -432,6 +432,7 @@ func TestFrankenPHP(t *testing.T) {
 
 func TestFrankenPHPDownloadsFromThePayloadMirror(t *testing.T) {
 	bin := []byte("frankenphp-binary")
+	sum := sha256.Sum256(bin)
 	var paths []string
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, r.URL.Path)
@@ -449,7 +450,7 @@ func TestFrankenPHPDownloadsFromThePayloadMirror(t *testing.T) {
 	rt.d.Arch = "arm64"
 	rt.d.FrankenPHPBase = srv.URL + "/default-base-must-not-be-used"
 	off := false
-	r, err := rt.FrankenPHPConfigure(context.Background(), FrankenPHPPayload{Version: "1.4.0", Mirror: srv.URL + "/mirror/php/frankenphp/", AsEdge: &off}, st)
+	r, err := rt.FrankenPHPConfigure(context.Background(), FrankenPHPPayload{Version: "1.4.0", SHA256: hex.EncodeToString(sum[:]), Mirror: srv.URL + "/mirror/php/frankenphp/", AsEdge: &off}, st)
 	if err != nil || !r.(BinaryResult).Changed {
 		t.Fatal(r, err, paths)
 	}

@@ -220,7 +220,7 @@ func TestRuntimeMirrorsArePassedToTheInstallers(t *testing.T) {
 	defer srv.Close()
 	p := New(Deps{Runner: f, FS: hostfs.FS{Root: root}, HTTP: srv.Client(), Arch: "amd64", FrankenPHPBase: srv.URL + "/default"})
 	plan, err := commands.Decode[Plan](json.RawMessage(`{"runtimes": {
-		"frankenphp": {"version": "1.4.0", "mirror": "` + srv.URL + `/gh/php/frankenphp/releases/download"},
+		"frankenphp": {"version": "1.4.0", "sha256": "` + strings.Repeat("a", 64) + `", "mirror": "` + srv.URL + `/gh/php/frankenphp/releases/download"},
 		"node": {"versions": ["22.11.0"], "default": "22.11.0", "mirror": "` + srv.URL + `/nodejs"}
 	}}`))
 	if err != nil {
