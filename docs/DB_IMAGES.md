@@ -78,6 +78,25 @@ server would add a Sigstore client, network access to Rekor/Fulcio and a trust r
 to check a fact CI already established when it chose the digest. The signatures stay useful to anyone auditing an
 image (above) or a control plane built outside CI.
 
+### A private registry
+
+A major's image can come from another registry, for example a private mirror that holds the same builds. Set
+`FOREST_DB_IMAGE_REGISTRY_<ENGINE>_<MAJOR>` (dots in the major become underscores), such as
+`FOREST_DB_IMAGE_REGISTRY_POSTGRESQL_18=registry.example.com`. A blank value falls back to
+`FOREST_DB_IMAGE_REGISTRY` (default `ghcr.io/versobit`), and trailing slashes are dropped. The digest stays the one the
+release pins (`FOREST_DB_IMAGE_DIGEST_<ENGINE>_<MAJOR>`): an override only chooses where the same bytes are pulled
+from.
+
+When the override is the built-in registry (`FOREST_REGISTRY_URL`, the private registry builds push to), the control
+plane mints a short-lived, repository-scoped **pull** credential for the instance's image and sends it with
+`db.instance.create`, `db.instance.update` and `db.drill` (`registry_auth`). The credential names only that engine's
+repository (`forest-postgres`, `forest-mysql`, …) and only the `pull` action: it is never issued for another
+repository, another registry or an image that is not exactly the expected reference, and never grants push. The agent
+masks it in command output, and a settled drill forgets it.
+
+Existing instances keep the image recorded when they were created; an override applies to new instances and major
+upgrades.
+
 ## Running an image
 
 The container starts as root, like the base image; the official entrypoint drops to the engine's user (`postgres`,
@@ -88,6 +107,12 @@ The container starts as root, like the base image; the official entrypoint drops
 | Data volume | `/var/lib/postgresql/data` (15–17), `/var/lib/postgresql` (18: `PGDATA=/var/lib/postgresql/18/docker`) | `/var/lib/mysql` | `/data` |
 | Password file | `POSTGRES_PASSWORD_FILE` | `MYSQL_ROOT_PASSWORD_FILE` / `MARIADB_ROOT_PASSWORD_FILE` | `FOREST_DB_PASSWORD_FILE` |
 | Port | 5432 | 3306 | 6379 (TLS-only when TLS is on) |
+
+PostgreSQL 18 images install the native `pgvector` extension (`vector` 0.8.6) from the signed PostgreSQL archive, so
+`CREATE EXTENSION vector` works in any database. The 18 volume is mounted at `/var/lib/postgresql` while
+`PGDATA` is `/var/lib/postgresql/18/docker`: `forest-db init` hands that mount root to the engine's user without
+touching the existing data tree (a symlink or a non-directory there is refused), so the postgres user can traverse a
+root-owned volume root after dropping privileges.
 
 **Passwords only come from files.** `forest-db init` refuses to start when `POSTGRES_PASSWORD`, `MYSQL_ROOT_PASSWORD`,
 `MYSQL_PASSWORD`, `MARIADB_ROOT_PASSWORD`, `MARIADB_PASSWORD`, `*_ALLOW_EMPTY_*`, `*_RANDOM_ROOT_PASSWORD`,
