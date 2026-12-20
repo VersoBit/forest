@@ -5,6 +5,7 @@
 #   IMAGE=forest-postgres:17-ci images/db/test.sh postgres 17   # test an image that is already loaded
 #   SKIP_PITR=1 images/db/test.sh mysql 8.4       # skip physical backup + point-in-time recovery
 #   ONLY_STATS=1 images/db/test.sh redis 8         # start, healthcheck, `forest-db stats` and `observe` only
+#   ONLY_VECTOR=1 images/db/test.sh postgres 18    # PostgreSQL 18: stop after the pgvector extension check
 #
 # Checks: start with *_FILE secrets and a TLS certificate, healthcheck, config tuned to the memory limit, TLS
 # served, create a database, logical backup + restore, WAL archiving into the spool (postgres) or binlog rotation and
@@ -200,10 +201,18 @@ redis | valkey)
 	echo "$obs" | jq -e '.gauges.used_memory > 0 and .gauges.maxmemory > 0 and .labels.maxmemory_policy == "noeviction"' >/dev/null || fail "kv gauges: $obs"
 	;;
 esac
+# PostgreSQL 18 ships pgvector natively: the extension is available and installs at the pinned version.
+if [ "$engine" = postgres ] && [ "$version" -eq 18 ]; then
+	step "pgvector extension"
+	expect "pgvector available" "$(sql "$c" postgres "SELECT default_version FROM pg_available_extensions WHERE name = 'vector'")" 0.8.6
+	sql "$c" postgres 'CREATE EXTENSION IF NOT EXISTS vector' >/dev/null
+	expect "pgvector installed" "$(sql "$c" postgres "SELECT extversion FROM pg_extension WHERE extname = 'vector'")" 0.8.6
+	[ "${ONLY_VECTOR:-0}" = 1 ] && exit 0
+fi
 case "$engine" in
-postgres | mysql | mariadb)
-	docker exec "$c" forest-db reload | jq -e '.reloaded == true' >/dev/null || fail "forest-db reload"
-	;;
+	postgres | mysql | mariadb)
+		docker exec "$c" forest-db reload | jq -e '.reloaded == true' >/dev/null || fail "forest-db reload"
+		;;
 esac
 
 if [ -n "${ONLY_STATS:-}" ]; then
