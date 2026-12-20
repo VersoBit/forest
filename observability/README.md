@@ -24,16 +24,16 @@ backend is up. Choosing the compose profile is the only step needed to switch ba
 cd observability
 cp .env.example .env            # then set GRAFANA_ADMIN_PASSWORD and FOREST_OTLP_TOKEN (both required)
 docker compose --profile victoriametrics up -d
-FOREST_OTLP_TOKEN=<token> GRAFANA_ADMIN_PASSWORD=<password> ./smoke-test.sh   # traces, logs, metrics, span-metrics, Grafana provisioning/query
+FOREST_OTLP_TOKEN=<token> GRAFANA_ADMIN_PASSWORD=<password> ./smoke-test.sh   # traces, logs, metrics, span-metrics, Grafana provisioning/health/query
 open http://localhost:3000      # admin / GRAFANA_ADMIN_PASSWORD
 ```
 
 To bring the stack up, test it and tear it down (including volumes) in one run:
 `./smoke-test.sh --stack victoriametrics`, `--stack mimir` or `--stack all`. `--stack` uses a disposable compose
 project, network, named volumes and free loopback ports (override `FOREST_SMOKE_PROJECT` / `FOREST_*_PORT`), checks the
-provisioned datasources/dashboards/alert rules and queries Tempo through the Grafana datasource, then removes only its
-own project. Against an already-running stack, set `GRAFANA_ADMIN_PASSWORD` (and `GRAFANA_URL` if not loopback:3000)
-to include the Grafana checks.
+provisioned datasources, the three datasource health endpoints, dashboards, alert rules and queries Tempo through the
+Grafana datasource, then removes only its own project. Against an already-running stack, set `GRAFANA_ADMIN_PASSWORD`
+(and `GRAFANA_URL` if not loopback:3000) to include the Grafana checks.
 
 ## Switching metrics backend
 
@@ -70,9 +70,13 @@ control-plane services are in [`../docs/SERVICE_UPGRADES.md`](../docs/SERVICE_UP
   to be found by trace ID (otherwise RF1 blocks are filtered), so snapshot `tempo-data` first if history must be
   guaranteed.
 * **Grafana 13.2.8 -> 13.4.0:** the same provisioned datasources, dashboards and alert rules load cleanly;
-  `grafana/provisioning/plugins/forest.yaml` is an explicit empty app list so the provisioning loader does not report a
-  missing directory. A 13.2.8 restart on the same `grafana-data` volume worked in tests, but snapshot the volume before
-  upgrading if a guaranteed rollback is required.
+  `grafana/provisioning/plugins/forest.yaml` is an explicit empty app list so the read-only provisioning mount does
+  not report a missing directory. `GF_PLUGINS_PREINSTALL_DISABLED=true`,
+  `GF_PLUGINS_PREINSTALL_AUTO_UPDATE=false` and `GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES=false` are the defaults
+  (`FOREST_GRAFANA_PREINSTALL_DISABLED=false` restores stock plugin app downloads); the simulation sets the same.
+  The three datasource health endpoints return `OK`. A 13.2.8 restart on the same `grafana-data` volume worked in
+  tests, but snapshot the volume before upgrading if a guaranteed rollback is required. Unrelated upstream startup
+  warnings (one `x_xss_protection` deprecation and fresh-volume migrator skip warnings) are kept in logs unfiltered.
 * **Verify:** `./smoke-test.sh --stack all` exercises both metrics backends in disposable projects (unique networks,
   volumes and loopback ports) and checks Tempo trace ingest/search, span-metrics, Loki, Grafana provisioning and a Grafana
   Tempo datasource query.

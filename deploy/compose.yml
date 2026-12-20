@@ -669,10 +669,13 @@ services:
       GF_NEWS_NEWS_FEED_ENABLED: "false"
       GF_SERVER_ROOT_URL: ${FOREST_GRAFANA_PUBLIC_URL:-http://localhost:3000}
       GF_LOG_LEVEL: warn
-      # Grafana 12+ downloads its Drilldown/Advisor/Pyroscope apps on first start (+~110 MB RAM, internet
-      # access); Forest's dashboards and alert rules do not use them. FOREST_GRAFANA_PREINSTALL_DISABLED=false
-      # restores the stock behaviour. Plugins already in the grafana-data volume keep loading.
+      # Grafana 13 downloads its Drilldown/Advisor/Pyroscope apps on first start (+~110 MB RAM, internet
+      # access) and checks for plugin updates; Forest's dashboards and alert rules do not use them.
+      # FOREST_GRAFANA_PREINSTALL_DISABLED=false restores the stock preinstall behaviour. Plugins already in
+      # the grafana-data volume keep loading.
       GF_PLUGINS_PREINSTALL_DISABLED: ${FOREST_GRAFANA_PREINSTALL_DISABLED:-true}
+      GF_PLUGINS_PREINSTALL_AUTO_UPDATE: ${FOREST_GRAFANA_PREINSTALL_AUTO_UPDATE:-false}
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: ${FOREST_GRAFANA_PLUGIN_UPDATE_CHECK:-false}
       GOMEMLIMIT: ${FOREST_GRAFANA_GOMEMLIMIT:-400MiB}
       FOREST_METRICS_QUERY_URL: http://gateway:9090/prometheus
       FOREST_METRICS_PROMETHEUS_TYPE: Prometheus

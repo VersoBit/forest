@@ -150,11 +150,25 @@ TraceQL queries or span-metrics remote write (verified by `smoke-test.sh`).
 ## Grafana `13.2.8` -> `13.4.0`
 
 **Provisioning.** The provisioned datasources (`Metrics`, `Loki`, `Tempo`), the six dashboards in folder *Forest* and
-the seven Grafana-managed alert rules load unchanged in Grafana 13.4.0. `observability/grafana/provisioning/plugins/forest.yaml`
-is an explicit empty plugin-app list so the provisioning loader does not log a missing-directory error; the
-provisioning loggers emit no warnings or errors. Grafana 13.4's startup still prints an unrelated deprecation notice
-for the stock `[security]x_xss_protection` setting and, on a fresh volume, migrator warnings that already-executed
-migrations were not recorded; neither concerns provisioning and neither is a failure.
+the seven Grafana-managed alert rules load unchanged in Grafana 13.4.0, and all three built-in datasource health
+endpoints (`/api/datasources/uid/{forest-metrics,forest-loki,forest-tempo}/health`) return `status: OK`.
+`observability/grafana/provisioning/plugins/forest.yaml` is an explicit empty plugin-app list inside the read-only
+`/etc/grafana/provisioning` mount so the provisioning loader does not log a missing-directory error. Both the
+standalone `observability/compose.yml` stack (and the simulation, which includes it) and the deployment
+`deploy/compose.yml` observability profile set `GF_PLUGINS_PREINSTALL_DISABLED=true`,
+`GF_PLUGINS_PREINSTALL_AUTO_UPDATE=false` and `GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES=false` by default, so Grafana does
+not download Drilldown/Advisor/Pyroscope apps or check for plugin updates on an internal network;
+`FOREST_GRAFANA_PREINSTALL_DISABLED=false` (and the matching `FOREST_GRAFANA_PREINSTALL_AUTO_UPDATE` /
+`FOREST_GRAFANA_PLUGIN_UPDATE_CHECK` settings) restores the stock behaviour. The provisioning/plugin loggers emit no
+warnings or errors; the smoke test checks all six dashboards, seven rules, three datasource health endpoints and a
+Grafana datasource-proxied Tempo trace query.
+
+**Unrelated startup logs (recorded verbatim).** On a fresh `grafana-data` volume, Grafana 13.4.0 logs nine warnings at
+its stock `warn` level, none of them from provisioning or plugins: one `settings` deprecation notice for the stock
+`[security]x_xss_protection` setting, and eight migrator warnings that already-executed migrations were not recorded
+in the migration log (`alert_configuration`, `dashboard_public_config` x2, `file`, `file_meta`,
+`cloud_migration_snapshot_partition`, `secret_encrypted_value` and `resource_version`). Logs are not filtered or
+hidden; existing volumes may show a different migration-warning set.
 
 **Rollback.** The tested 13.2.8 -> 13.4.0 -> 13.2.8 sequence on the same `grafana-data` volume starts healthy and keeps
 all six dashboards. Grafana database migrations are not guaranteed reversible in general, so restore the

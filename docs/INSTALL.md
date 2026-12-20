@@ -673,8 +673,9 @@ needed) and read the full procedures in [SERVICE_UPGRADES.md](SERVICE_UPGRADES.m
   (RF1); rolling back to 2.10.11 needs `query_frontend.rf1_after` in the old `tempo.yaml` to find those blocks, or a
   `tempo-data` snapshot.
 - **Grafana 13.4.0** loads the same provisioned datasources, dashboards and alert rules without provisioning
-  warnings/errors. Restoring the same `grafana-data` volume on 13.2.8 works in tests; keep a volume snapshot if a
-  guaranteed rollback is required.
+  warnings/errors; plugin app preinstall, auto-update and plugin-update checks are disabled by default
+  (`FOREST_GRAFANA_PREINSTALL_DISABLED=false` restores stock preinstall). Restoring the same `grafana-data` volume on
+  13.2.8 works in tests; keep a volume snapshot if a guaranteed rollback is required.
 - **Valkey 9.2.2-alpine** keeps AOF/RDB compatibility in both directions: `valkey-data` carries queues, cache,
   sessions and locks across container replacement, and 9.1.5 still reads data written by 9.2.2.
 

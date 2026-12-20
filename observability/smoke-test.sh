@@ -159,6 +159,19 @@ assert not missing, f"missing datasources: {sorted(missing)}"
   }
   if poll "$TIMEOUT" datasources_ok; then ok "Grafana provisioned datasources: Metrics, Loki, Tempo"; else bad "Grafana datasources did not load (last: ${sources:-<none>})"; fi
 
+  ds_health_ok() {
+    local uid="$1"
+    out=$(gcurl "${GRAFANA_URL}/api/datasources/uid/${uid}/health" 2>/dev/null) || return 1
+    printf '%s' "$out" | python3 -c 'import json, sys; assert json.load(sys.stdin).get("status") == "OK"' 2>/dev/null
+  }
+  for ds_uid in forest-metrics forest-loki forest-tempo; do
+    if poll "$TIMEOUT" ds_health_ok "$ds_uid"; then
+      ok "Grafana datasource health OK: ${ds_uid}"
+    else
+      bad "Grafana datasource health failed: ${ds_uid} (last: ${out:-<none>})"
+    fi
+  done
+
   dashboards_ok() {
     dashboards=$(gcurl "${GRAFANA_URL}/api/search?type=dash-db" 2>/dev/null) || return 1
     DASHBOARD_UIDS="$expected_dashboards" python3 -c '
@@ -193,8 +206,12 @@ assert not missing, f"missing alert rules: {sorted(missing)}"
 
   if [[ -n "$project" ]]; then
     logs=$(compose_stack logs --no-log-prefix grafana 2>&1 || true)
-    provision_errors=$(grep -E 'logger=provisioning|provision' <<<"$logs" | grep -E 'level=(warn|error|fatal)' || true)
-    if [[ -z "$provision_errors" ]]; then ok "Grafana provisioning logs have no warnings/errors"; else bad "Grafana provisioning warnings/errors: ${provision_errors//$'\n'/ | }"; fi
+    provision_errors=$(grep -Ei 'level=(warn|error|fatal)' <<<"$logs" | grep -Ei 'provision|plugin|preinstall' || true)
+    if [[ -z "$provision_errors" ]]; then
+      ok "Grafana provisioning/plugin logs have no warnings/errors"
+    else
+      bad "Grafana provisioning/plugin warnings/errors: ${provision_errors//$'\n'/ | }"
+    fi
   else
     skip "Grafana provisioning log check (only with --stack; logs are not named for an external stack)"
   fi

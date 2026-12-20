@@ -136,6 +136,10 @@ done
   || fail "loki cache default: $(q '.services.loki.environment.FOREST_LOKI_EMBEDDED_CACHE_MAX_SIZE_MB')"
 pass "Go services get headroom GOMEMLIMIT defaults and Loki's cache size is parameterized"
 
+[ "$(q '.services.grafana.environment | [.GF_PLUGINS_PREINSTALL_DISABLED, .GF_PLUGINS_PREINSTALL_AUTO_UPDATE, .GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES] | join(" ")')" = "true false false" ] \
+  || fail "grafana plugin download defaults: $(q '.services.grafana.environment | [.GF_PLUGINS_PREINSTALL_DISABLED, .GF_PLUGINS_PREINSTALL_AUTO_UPDATE, .GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES] | join(" ")')"
+pass "Grafana preinstall, plugin auto-update and plugin update checks are disabled by default"
+
 render '' ''
 jq -e '.services | has("postgres") and (has("gateway") or has("loki") | not)' "$work/out.json" >/dev/null \
   || fail "default profile service selection"
