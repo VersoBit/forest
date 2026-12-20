@@ -7,6 +7,7 @@ use Forest\Builds\Application\BuildProgress;
 use Forest\Builds\Application\JobPayload;
 use Forest\Builds\Application\Jobs\ExpireBuilds;
 use Forest\Builds\Application\Jobs\PruneArtifacts;
+use Forest\Builds\Application\Registry;
 use Forest\Builds\Contracts\BuildService;
 use Forest\Builds\Contracts\BuildStatus;
 use Forest\Builds\Contracts\Data\BuildRequest;
@@ -647,4 +648,43 @@ it('rejects expired, forged and unknown registry credentials; the operator crede
         ['type' => 'registry', 'name' => 'catalog', 'actions' => ['*']],
         ['type' => 'repository', 'name' => 'forest/any', 'actions' => ['pull', 'delete']],
     ]);
+});
+
+it('rejects unreadable and non-RSA registry token keys and preserves the original RSA issuer', function () {
+    $original = config('builds.registry.token.key');
+    $work = sys_get_temp_dir().'/forest-registry-token-test-'.getmypid().'-'.bin2hex(random_bytes(6));
+    expect(mkdir($work, 0700))->toBeTrue();
+    $ecPath = $work.'/ec.key';
+    $badPath = $work.'/bad.key';
+    $access = [['type' => 'repository', 'name' => 'forest/shop', 'actions' => ['pull']]];
+
+    try {
+        $ecKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        expect($ecKey)->not->toBeFalse();
+        expect(openssl_pkey_export($ecKey, $ecPem))->toBeTrue();
+        expect(file_put_contents($ecPath, $ecPem))->not->toBeFalse();
+        chmod($ecPath, 0600);
+
+        config(['builds.registry.token.key' => $ecPath]);
+        expect(fn () => app(Registry::class)->token('forest', $access))
+            ->toThrow(RuntimeException::class, 'must be an RSA private key');
+
+        expect(file_put_contents($badPath, "not a private key\n"))->not->toBeFalse();
+        chmod($badPath, 0600);
+        config(['builds.registry.token.key' => $badPath]);
+        expect(fn () => app(Registry::class)->token('forest', $access))
+            ->toThrow(RuntimeException::class, 'missing or unreadable');
+
+        config(['builds.registry.token.key' => $work.'/missing.key']);
+        expect(fn () => app(Registry::class)->token('forest', $access))
+            ->toThrow(RuntimeException::class, 'missing or unreadable');
+    } finally {
+        config(['builds.registry.token.key' => $original]);
+        @unlink($ecPath);
+        @unlink($badPath);
+        @rmdir($work);
+    }
+
+    $token = app(Registry::class)->token('forest', $access);
+    expect(registry_access($token))->toBe($access);
 });

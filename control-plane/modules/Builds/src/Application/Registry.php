@@ -189,7 +189,16 @@ final class Registry
             throw new RuntimeException("The registry token key {$path} is missing or unreadable (forest-ctl up creates it).");
         }
 
-        $details = openssl_pkey_get_details($key);
+        $details = @openssl_pkey_get_details($key);
+
+        if (! is_array($details)
+            || ($details['type'] ?? null) !== OPENSSL_KEYTYPE_RSA
+            || ! is_array($details['rsa'] ?? null)
+            || ! is_string($details['rsa']['n'] ?? null) || $details['rsa']['n'] === ''
+            || ! is_string($details['rsa']['e'] ?? null) || $details['rsa']['e'] === '') {
+            throw new RuntimeException("The registry token key {$path} must be an RSA private key (Distribution Registry tokens use RS256).");
+        }
+
         $now = now()->getTimestamp();
         $input = self::b64((string) json_encode(['typ' => 'JWT', 'alg' => 'RS256', 'kid' => self::keyId($details)])).'.'.self::b64((string) json_encode([
             'iss' => (string) config('builds.registry.token.issuer', 'forest'),
@@ -202,7 +211,9 @@ final class Registry
             'access' => $access,
         ], JSON_UNESCAPED_SLASHES));
 
-        openssl_sign($input, $signature, $key, OPENSSL_ALGO_SHA256);
+        if (! @openssl_sign($input, $signature, $key, OPENSSL_ALGO_SHA256)) {
+            throw new RuntimeException("The registry token could not be signed with {$path}.");
+        }
 
         return $input.'.'.self::b64((string) $signature);
     }
