@@ -642,6 +642,47 @@ func TestEdgeOriginPullPayloads(t *testing.T) {
 	}
 }
 
+// edge.caddy.apply shared origin fallback fields, their conditional client CA requirement and mutual exclusion.
+func TestEdgeSharedFallbackPayloads(t *testing.T) {
+	c := compiler(t)
+	sch, err := c.Compile(idBase + "commands/edge.caddy.apply.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg, cleanup := buildTestRegistry(t)
+	defer cleanup()
+	ex, _ := reg.Get("edge.caddy.apply")
+	site := `{"id":"origin","domains":["origin.example.test"],"kind":"static","root":"/srv/origin","tls":{"mode":"acme","client_ca_file":"/etc/forest/trust/origin.pem"}`
+	for _, p := range []string{
+		`{"sites":[` + site + `,"shared_fallback_hosts":["*.tenant.example.test"]}]}`,
+		`{"sites":[` + site + `,"shared_fallback_any_host":true}]}`,
+	} {
+		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
+		if err := sch.Validate(v); err != nil {
+			t.Errorf("%s: %v", p, err)
+		}
+		if err := ex.(commands.PayloadChecker).CheckPayload([]byte(p)); err != nil {
+			t.Errorf("%s does not decode: %v", p, err)
+		}
+	}
+	withoutCA := `{"id":"origin","domains":["origin.example.test"],"kind":"static","root":"/srv/origin"`
+	for _, p := range []string{
+		`{"sites":[` + withoutCA + `,"shared_fallback_hosts":["*.tenant.example.test"]}]}`,
+		`{"sites":[` + withoutCA + `,"tls":{"mode":"acme"},"shared_fallback_hosts":["*.tenant.example.test"]}]}`,
+		`{"sites":[` + withoutCA + `,"shared_fallback_any_host":true}]}`,
+		`{"sites":[` + site + `,"shared_fallback_hosts":["*.tenant.example.test"],"shared_fallback_any_host":true}]}`,
+		`{"sites":[` + site + `,"shared_fallback_any_host":false}]}`,
+		`{"sites":[` + site + `,"shared_fallback_hosts":[]}]}`,
+		`{"sites":[` + site + `,"shared_fallback_hosts":["tenant.example.test"]}]}`,
+		`{"sites":[` + site + `,"shared_fallback_hosts":["*.tenant.example.test","*.tenant.example.test"]}]}`,
+	} {
+		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
+		if sch.Validate(v) == nil {
+			t.Errorf("%s: invalid payload accepted", p)
+		}
+	}
+}
+
 // edge.caddy.apply request_headers (compiled peer headers and function headers): strict header-name validation.
 func TestEdgeRequestHeadersSchema(t *testing.T) {
 	c := compiler(t)
