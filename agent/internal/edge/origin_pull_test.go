@@ -17,7 +17,7 @@ import (
 
 func TestRenderOriginPullClientAuthentication(t *testing.T) {
 	cfg, err := Render(Payload{Sites: []Site{
-		{ID: "exact", Domains: []string{"exact.example.test"}, Kind: "static", Root: "/srv/exact", TLS: &TLS{Mode: "internal", ClientCAFile: "/etc/forest/trust/exact.pem"}},
+		{ID: "exact", Domains: []string{"exact.example.test"}, RedirectDomains: []string{"www.exact.example.test"}, Kind: "static", Root: "/srv/exact", TLS: &TLS{Mode: "internal", ClientCAFile: "/etc/forest/trust/exact.pem"}},
 		{ID: "wild", Domains: []string{"*.wild.example.test"}, Kind: "static", Root: "/srv/wild", TLS: &TLS{Mode: "internal", ClientCAFile: "/etc/forest/trust/wild.pem"}},
 		{ID: "plain", Domains: []string{"api.wild.example.test"}, Kind: "static", Root: "/srv/plain", TLS: &TLS{Mode: "internal"}},
 		{ID: "other", Domains: []string{"other.example.test"}, Kind: "static", Root: "/srv/other", TLS: &TLS{Mode: "internal"}},
@@ -47,7 +47,7 @@ func TestRenderOriginPullClientAuthentication(t *testing.T) {
 		t.Fatalf("policies = %v", srv.TLSConnectionPolicy)
 	}
 	wantSNI := []string{
-		`{"sni":["exact.example.test"]}`,
+		`{"sni":["exact.example.test","www.exact.example.test"]}`,
 		`{"sni":["api.wild.example.test"]}`,
 		`{"sni":["*.wild.example.test"]}`,
 	}

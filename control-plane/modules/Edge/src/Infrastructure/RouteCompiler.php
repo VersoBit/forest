@@ -148,7 +148,12 @@ final class RouteCompiler
             array_push($entries, ...$this->siteEntries($site, $serverId, $role, $balancer));
         }
 
-        usort($entries, fn (array $a, array $b) => strcmp($a['id'], $b['id']));
+        usort($entries, function (array $a, array $b) {
+            $precisionA = str_contains((string) ($a['domains'][0] ?? ''), '*') ? 1 : 0;
+            $precisionB = str_contains((string) ($b['domains'][0] ?? ''), '*') ? 1 : 0;
+
+            return $precisionA <=> $precisionB ?: strcmp($a['id'], $b['id']);
+        });
 
         $anyHost = collect($entries)->filter(fn (array $entry) => ($entry['shared_fallback_any_host'] ?? false) === true)->count();
 
@@ -720,13 +725,14 @@ final class RouteCompiler
                 $this->requireAgentFeature($serverId, self::SHARED_FALLBACK);
             }
 
-            $key = json_encode($tls, JSON_THROW_ON_ERROR).($fallbackKey !== null ? ':shared:'.$fallbackKey : '');
+            $precision = $domain->isWildcard() ? ':wildcard' : ':exact';
+            $key = json_encode($tls, JSON_THROW_ON_ERROR).$precision.($fallbackKey !== null ? ':shared:'.$fallbackKey : '');
             $add($key, $tls, $domain->servedHost(), $domain->redirectHost());
         }
 
         if ($testDomain !== null) {
             $tls = ['mode' => $role === 'backend' ? 'off' : ($this->testDomainTls === 'internal' ? 'internal' : 'acme')];
-            $add(json_encode($tls, JSON_THROW_ON_ERROR), $tls, strtolower($testDomain), null);
+            $add(json_encode($tls, JSON_THROW_ON_ERROR).':exact', $tls, strtolower($testDomain), null);
         }
 
         return array_values($groups);

@@ -397,6 +397,8 @@ func Render(p Payload, certDir string) (obj, error) {
 			return nil, fmt.Errorf("site %s: unknown tls mode %q", s.ID, s.tlsMode())
 		}
 	}
+	tlsRoutes = prioritizeRoutes(tlsRoutes)
+	plainRoutes = prioritizeRoutes(plainRoutes)
 	hasFallback := len(pendingFallbacks) > 0
 	if hasFallback {
 		knownHosts := make([]string, 0, len(seen))
@@ -996,4 +998,53 @@ func addSNIHostExpression(route any) {
 			matcher["expression"] = "{http.request.tls.server_name} == {http.request.host}"
 		}
 	}
+}
+
+// prioritizeRoutes stably orders routes by host matcher precision: exact hosts before wildcard hosts (redirect routes
+// count as exact). Shared fallback routes are appended after normal routes separately.
+func prioritizeRoutes(routes []any) []any {
+	if len(routes) == 0 {
+		return routes
+	}
+	out := make([]any, 0, len(routes))
+	for _, precision := range []int{0, 1} {
+		for _, route := range routes {
+			if routePrecision(route) == precision {
+				out = append(out, route)
+			}
+		}
+	}
+	return out
+}
+
+func routePrecision(route any) int {
+	m, ok := route.(obj)
+	if !ok {
+		return 0
+	}
+	sets, ok := m["match"].([]any)
+	if !ok {
+		return 0
+	}
+	for _, set := range sets {
+		matcher, ok := set.(map[string]any)
+		if !ok {
+			continue
+		}
+		switch hosts := matcher["host"].(type) {
+		case []any:
+			for _, h := range hosts {
+				if s, ok := h.(string); ok && strings.HasPrefix(s, "*.") {
+					return 1
+				}
+			}
+		case []string:
+			for _, h := range hosts {
+				if strings.HasPrefix(h, "*.") {
+					return 1
+				}
+			}
+		}
+	}
+	return 0
 }
