@@ -90,7 +90,9 @@ mkdir -p "$FOREST_INSTALL_DIR"
 chmod 755 "$tmp/$asset"
 mv "$tmp/$asset" "$FOREST_INSTALL_DIR/forest" || die "cannot write $FOREST_INSTALL_DIR (set FOREST_INSTALL_DIR, or re-run with sudo)"
 # curl sets no quarantine flag, but clear it in case the file was fetched another way.
-[ "$os" = darwin ] && xattr -d com.apple.quarantine "$FOREST_INSTALL_DIR/forest" 2>/dev/null || true
+if [ "$os" = darwin ]; then
+  xattr -d com.apple.quarantine "$FOREST_INSTALL_DIR/forest" 2>/dev/null || true
+fi
 ok "installed $("$FOREST_INSTALL_DIR/forest" version) to $FOREST_INSTALL_DIR/forest"
 
 # shellcheck disable=SC2016  # $PATH is meant literally in the printed line

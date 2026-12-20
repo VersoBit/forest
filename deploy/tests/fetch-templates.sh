@@ -110,11 +110,15 @@ pass "unmanaged directories (including bare VERSION and symlinked marker) are re
 
 # Real fetch writes VERSION, marker and files; matching cache skips curl only when both match.
 managed="$case_dir/parent with spaces/managed"
+assert_managed_catalog() {
+    [ "$(cat "$managed/VERSION")" = 1.2.3 ] || fail "$1 (version)"
+    [ "$(cat "$managed/.forest-catalog.sha256")" = "$good_sum" ] || fail "$1 (checksum)"
+    [ "$(cat "$managed/example/meta.yaml")" = sample ] || fail "$1 (contents)"
+}
 set_lock "1.2.3 $good_sum"
 reset_calls
 expect_ok "$managed"
-[ "$(cat "$managed/VERSION")" = 1.2.3 ] && [ "$(cat "$managed/.forest-catalog.sha256")" = "$good_sum" ] \
-    && [ "$(cat "$managed/example/meta.yaml")" = sample ] || fail "managed catalog contents"
+assert_managed_catalog "invalid managed catalog"
 [ -e "$case_dir/calls" ] || fail "real fetch did not call curl"
 reset_calls
 expect_ok "$managed"
@@ -122,7 +126,8 @@ no_curl || fail "matching cache called curl"
 set_lock "1.2.3 $(printf '0%.0s' {1..64})"
 reset_calls
 expect_fail "$managed"
-[ "$(cat "$managed/example/meta.yaml")" = sample ] && [ -e "$case_dir/calls" ] || fail "wrong pin accepted from cache or lost files"
+[ -e "$case_dir/calls" ] || fail "wrong pin accepted from cache"
+assert_managed_catalog "wrong pin replaced previous catalog"
 pass "matching version+marker cache shortcut; changed pin is downloaded and refused"
 
 # Extraction/version failures never replace the previous managed copy.
@@ -133,16 +138,14 @@ cp "$work/wrong-version.tar.gz" "$case_dir/archive"
 set_lock "1.2.3 $wrong_sum"
 reset_calls
 expect_fail "$managed"
-[ "$(cat "$managed/VERSION")" = 1.2.3 ] && [ "$(cat "$managed/example/meta.yaml")" = sample ] \
-    && [ "$(cat "$managed/.forest-catalog.sha256")" = "$good_sum" ] || fail "wrong VERSION replaced previous catalog"
+assert_managed_catalog "wrong VERSION replaced previous catalog"
 
 printf 'not a tar archive\n' > "$work/corrupt.tar.gz"
 corrupt_sum="$(sha256_of "$work/corrupt.tar.gz")"
 cp "$work/corrupt.tar.gz" "$case_dir/archive"
 set_lock "1.2.3 $corrupt_sum"
 expect_fail "$managed"
-[ "$(cat "$managed/VERSION")" = 1.2.3 ] && [ "$(cat "$managed/example/meta.yaml")" = sample ] \
-    && [ "$(cat "$managed/.forest-catalog.sha256")" = "$good_sum" ] || fail "corrupt archive replaced previous catalog"
+assert_managed_catalog "corrupt archive replaced previous catalog"
 pass "extraction and VERSION mismatch failures preserve the previous catalog"
 
 # Bootstrap on a previously managed directory replaces it with an empty directory, without curl.
