@@ -139,6 +139,15 @@ only apply to names Cloudflare **proxies** (orange cloud).
 - **Stop managing** a zone: Forest stops changing it; the records it created stay, so services keep resolving.
 - **Disconnect**: every zone of the connection is released the same way, and the token is deleted from Forest.
 
+## Authenticated origin pulls and shared ingress
+
+Forest can require a client certificate from Cloudflare at the TLS origin per hostname with
+`FOREST_EDGE_ORIGIN_PULL_CLIENT_CAS`, answer additional tenant Hosts over a shared origin-pull fallback with
+`FOREST_EDGE_SHARED_ORIGIN_FALLBACKS`, forward the connection peer with `FOREST_EDGE_PEER_HEADERS`, and probe
+origin-pull fronted sites through the public edge with optional Cloudflare Access service-token headers. Configuration
+examples, required CA bundle placement on managed servers, capability rollout and deployment-worker scoping are in
+[`EDGE.md`](EDGE.md).
+
 ## Coming next
 
 "Sign in with Cloudflare" instead of pasting a token.
