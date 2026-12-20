@@ -446,7 +446,16 @@ final class RouteCompiler
     private function composeServiceEntries(SiteData $site, string $serverId, string $routeId): array
     {
         $entries = [];
-        $legacyTls = fn (string $host) => $this->acme($host);
+        $legacyTls = function (string $host) use ($serverId): array {
+            $tls = $this->acme($host);
+
+            if (isset($this->clientCAs[$host])) {
+                $this->requireAgentFeature($serverId, self::ORIGIN_PULL);
+                $tls['client_ca_file'] = $this->clientCAs[$host];
+            }
+
+            return $tls;
+        };
 
         foreach (ComposeServiceDomains::publicServices($site) as $i => $public) {
             if ($public->hostPort === null) {
@@ -664,7 +673,7 @@ final class RouteCompiler
         };
 
         foreach ($domains as $domain) {
-            $ca = $this->clientCAs[$domain->name] ?? null;
+            $ca = $this->originPullForDomain($domain);
             $fallbackKey = isset($this->fallbacks[$domain->name]) ? $domain->name : (isset($this->fallbacks[$domain->servedHost()]) ? $domain->servedHost() : null);
             $fallback = $fallbackKey !== null ? $this->fallbacks[$fallbackKey] : null;
 
@@ -731,11 +740,62 @@ final class RouteCompiler
         }
 
         if ($testDomain !== null) {
+            $testHost = strtolower($testDomain);
+            $ca = $this->clientCAs[$testHost] ?? null;
+
+            if ($ca !== null && $role === 'backend') {
+                throw new RuntimeException("Origin-pull client authentication for {$testHost} requires a direct HTTPS route; backend routes are plain HTTP behind a load balancer.");
+            }
+
             $tls = ['mode' => $role === 'backend' ? 'off' : ($this->testDomainTls === 'internal' ? 'internal' : 'acme')];
-            $add(json_encode($tls, JSON_THROW_ON_ERROR).':exact', $tls, strtolower($testDomain), null);
+
+            if ($ca !== null) {
+                if (($tls['mode'] ?? '') === 'off') {
+                    throw new RuntimeException("Origin-pull client authentication for {$testHost} cannot be used with TLS off.");
+                }
+
+                $this->requireAgentFeature($serverId, self::ORIGIN_PULL);
+                $tls['client_ca_file'] = $ca;
+            }
+
+            $add(json_encode($tls, JSON_THROW_ON_ERROR).':exact', $tls, $testHost, null);
         }
 
         return array_values($groups);
+    }
+
+    /**
+     * Origin-pull CA configured for a domain's actual served/redirect hosts. A redirect pair must be covered together
+     * with one CA bundle so the route group cannot silently weaken or ignore one hostname.
+     */
+    private function originPullForDomain(Domain $domain): ?string
+    {
+        $hosts = array_values(array_unique(array_filter([$domain->servedHost(), $domain->redirectHost()])));
+        $configured = [];
+
+        foreach ($hosts as $host) {
+            if (isset($this->clientCAs[$host])) {
+                $configured[$host] = $this->clientCAs[$host];
+            }
+        }
+
+        if ($configured === []) {
+            return null;
+        }
+
+        $missing = array_values(array_diff($hosts, array_keys($configured)));
+
+        if ($missing !== []) {
+            throw new RuntimeException('Origin-pull client authentication for '.$domain->name.' must configure both its served and redirect hostnames ('.implode(', ', $hosts).') with the same CA bundle.');
+        }
+
+        $paths = array_values(array_unique($configured));
+
+        if (count($paths) > 1) {
+            throw new RuntimeException('Origin-pull client authentication for '.$domain->name.' has conflicting CA bundles across its hostnames.');
+        }
+
+        return $paths[0];
     }
 
     /**

@@ -1,5 +1,6 @@
 <?php
 
+use Forest\Edge\Infrastructure\IngressConfig;
 use Forest\Processes\Contracts\OctaneRouting;
 use Forest\Sites\Contracts\ComposeSource;
 use Forest\Sites\Contracts\Data\ComposeConfig;
@@ -15,7 +16,7 @@ beforeEach(function () {
     ['sites' => $this->sites, 'servers' => $this->servers, 'agents' => $this->agents] = edge_fakes();
     $this->org = (string) Str::ulid();
     $this->web = edge_server($this->servers, $this->org, ['privateIpv4' => '10.0.0.2']);
-    config(['edge.peer_headers' => []]);
+    config(['edge.peer_headers' => (object) []]);
 });
 
 it('sets the peer header per exact site and wildcard, overwriting inbound values upstream', function () {
@@ -125,4 +126,13 @@ it('rejects malformed peer header configuration', function (mixed $value, string
     'too long' => [['shop' => str_repeat('A', 65)], 'valid HTTP header name'],
     'empty' => [['shop' => ''], 'valid HTTP header name'],
     'numeric value' => [['shop' => 1], 'valid HTTP header name'],
+    'empty list top level' => [[], 'JSON object'],
+    'list top level' => [['X-Peer'], 'JSON object'],
+    'null top level' => [null, 'JSON object'],
 ]);
+
+it('accepts an empty JSON object map for peer headers', function () {
+    config(['edge.peer_headers' => (object) []]);
+
+    expect(IngressConfig::peerHeaders())->toBe([]);
+});

@@ -5,8 +5,8 @@ namespace Forest\Edge\Infrastructure;
 use RuntimeException;
 
 /**
- * Validation of the edge's operator-configured ingress maps (environment JSON). Maps are decoded by the config
- * file; values are checked here so malformed shapes fail closed before they reach the compiler or an agent.
+ * Validation of the edge's operator-configured ingress maps (environment JSON). Maps are decoded as JSON objects by
+ * the config file; values are checked here so malformed shapes fail closed before they reach the compiler or an agent.
  */
 final class IngressConfig
 {
@@ -14,7 +14,7 @@ final class IngressConfig
 
     public const HOSTNAME = '/^(?=.{1,253}\z)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+\z/';
 
-    public const WILDCARD = '/^\*\.[a-z0-9-]+(?:\.[a-z0-9-]+)+\z/';
+    public const WILDCARD = '/^\*\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+\z/';
 
     public const HEADER_NAME = '/^[A-Za-z][A-Za-z0-9-]{0,63}\z/';
 
@@ -27,12 +27,7 @@ final class IngressConfig
      */
     public static function originPullClientCas(): array
     {
-        $raw = config('edge.origin_pull_client_cas', []);
-
-        if (! is_array($raw)) {
-            throw new RuntimeException('edge.origin_pull_client_cas must be a JSON object mapping hostnames to CA paths.');
-        }
-
+        $raw = self::map(config('edge.origin_pull_client_cas', (object) []), 'edge.origin_pull_client_cas');
         $out = [];
 
         foreach ($raw as $host => $path) {
@@ -57,17 +52,16 @@ final class IngressConfig
      */
     public static function sharedOriginFallbacks(): array
     {
-        $raw = config('edge.shared_origin_fallbacks', []);
-
-        if (! is_array($raw)) {
-            throw new RuntimeException('edge.shared_origin_fallbacks must be a JSON object mapping origin hostnames to fallback targets.');
-        }
-
+        $raw = self::map(config('edge.shared_origin_fallbacks', (object) []), 'edge.shared_origin_fallbacks');
         $out = [];
 
         foreach ($raw as $host => $spec) {
             if (! is_string($host) || preg_match(self::HOSTNAME, $host) !== 1) {
                 throw new RuntimeException('edge.shared_origin_fallbacks has an invalid canonical hostname key.');
+            }
+
+            if (is_object($spec)) {
+                $spec = get_object_vars($spec);
             }
 
             if (! is_array($spec)) {
@@ -119,12 +113,7 @@ final class IngressConfig
      */
     public static function peerHeaders(): array
     {
-        $raw = config('edge.peer_headers', []);
-
-        if (! is_array($raw)) {
-            throw new RuntimeException('edge.peer_headers must be a JSON object mapping site ids to header names.');
-        }
-
+        $raw = self::map(config('edge.peer_headers', (object) []), 'edge.peer_headers');
         $out = [];
 
         foreach ($raw as $site => $header) {
@@ -143,32 +132,28 @@ final class IngressConfig
     }
 
     /**
-     * Whether a hostname is covered by a configured origin-pull client CA (exact or one-label wildcard).
+     * Whether this exact hostname requires an origin-pull client CA. Wildcard entries only protect wildcard domain rows
+     * (whose name is that wildcard); explicit exact hosts stay ordinary TLS even under a configured wildcard entry,
+     * matching the compiler and agent policy exemption.
      */
     public static function originPullProtected(string $host): bool
     {
-        $cas = self::originPullClientCas();
+        return array_key_exists($host, self::originPullClientCas());
+    }
 
-        if (isset($cas[$host])) {
-            return true;
+    /**
+     * @return array<string, mixed>
+     */
+    private static function map(mixed $raw, string $name): array
+    {
+        if (is_object($raw)) {
+            return get_object_vars($raw);
         }
 
-        foreach (array_keys($cas) as $key) {
-            if (! str_starts_with($key, '*.')) {
-                continue;
-            }
-
-            $suffix = substr($key, 1);
-
-            if (str_ends_with($host, $suffix)) {
-                $label = substr($host, 0, strlen($host) - strlen($suffix));
-
-                if ($label !== '' && ! str_contains($label, '.')) {
-                    return true;
-                }
-            }
+        if (! is_array($raw) || $raw === [] || array_is_list($raw)) {
+            throw new RuntimeException("{$name} must be a JSON object (use {} for an empty map).");
         }
 
-        return false;
+        return $raw;
     }
 }

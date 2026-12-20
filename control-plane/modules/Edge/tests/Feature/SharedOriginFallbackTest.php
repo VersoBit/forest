@@ -5,6 +5,7 @@ use Forest\Edge\Domain\Enums\LbPolicy;
 use Forest\Edge\Domain\Enums\WwwRedirect;
 use Forest\Edge\Domain\Models\Domain;
 use Forest\Edge\Domain\Models\LoadBalancer;
+use Forest\Edge\Infrastructure\IngressConfig;
 use Forest\Edge\Infrastructure\RouteCompiler;
 use Forest\Fleet\Application\PayloadCompatibility;
 use Forest\Fleet\Contracts\Exceptions\InvalidCommandPayload;
@@ -24,7 +25,7 @@ beforeEach(function () {
     edge_agent_features([$this->web->id => [RouteCompiler::ORIGIN_PULL, RouteCompiler::SHARED_FALLBACK]]);
     config([
         'edge.origin_pull_client_cas' => ['origin.example.test' => '/etc/forest/trust/origin-pull.pem'],
-        'edge.shared_origin_fallbacks' => [],
+        'edge.shared_origin_fallbacks' => (object) [],
     ]);
 });
 
@@ -76,13 +77,16 @@ it('validates canonical route requirements', function () {
     config(['edge.shared_origin_fallbacks' => ['origin.example.test' => ['*.tenant.example.test']]]);
 
     // Missing origin-pull client authentication.
-    config(['edge.origin_pull_client_cas' => []]);
+    config(['edge.origin_pull_client_cas' => (object) []]);
     $site = edge_site($this->sites, $this->org, [$this->web->id], ['slug' => 'site']);
     edge_domain($this->org, $site->id, 'origin.example.test', ['is_primary' => true]);
     expect(fn () => edge_compile($this->web->id))->toThrow(RuntimeException::class, 'origin-pull client authentication');
 
-    // Redirect domains are refused.
-    config(['edge.origin_pull_client_cas' => ['origin.example.test' => '/etc/forest/trust/origin-pull.pem']]);
+    // Redirect domains are refused (both redirect pair hosts are AOP-configured so the fallback rule reports it).
+    config(['edge.origin_pull_client_cas' => [
+        'origin.example.test' => '/etc/forest/trust/origin-pull.pem',
+        'www.origin.example.test' => '/etc/forest/trust/origin-pull.pem',
+    ]]);
     Domain::query()->where('name', 'origin.example.test')->update(['www_redirect' => WwwRedirect::ToApex->value]);
     expect(fn () => edge_compile($this->web->id))->toThrow(RuntimeException::class, 'redirect domains');
 
@@ -142,7 +146,16 @@ it('rejects malformed shared fallback configuration', function (mixed $value, st
     'any_host false' => [['origin.example.test' => ['any_host' => false]], 'any_host'],
     'any_host extra key' => [['origin.example.test' => ['any_host' => true, 'extra' => true]], 'any_host'],
     'numeric spec' => [['origin.example.test' => 1], 'list of wildcard hosts'],
+    'empty list top level' => [[], 'JSON object'],
+    'list top level' => [['origin.example.test'], 'JSON object'],
+    'null top level' => [null, 'JSON object'],
 ]);
+
+it('accepts an empty JSON object map for shared origin fallbacks', function () {
+    config(['edge.shared_origin_fallbacks' => (object) []]);
+
+    expect(IngressConfig::sharedOriginFallbacks())->toBe([]);
+});
 
 it('refuses shared fallback fields for agents without the feature and leaves compatible payloads unchanged', function () {
     config(['edge.shared_origin_fallbacks' => ['origin.example.test' => ['*.tenant.example.test']]]);
@@ -161,7 +174,7 @@ it('refuses shared fallback fields for agents without the feature and leaves com
         ->and(json_encode($supported))->toContain('shared_fallback_hosts')
         ->and(json_encode($supported))->toContain('client_ca_file');
 
-    config(['edge.origin_pull_client_cas' => [], 'edge.shared_origin_fallbacks' => []]);
+    config(['edge.origin_pull_client_cas' => (object) [], 'edge.shared_origin_fallbacks' => (object) []]);
     $plain = edge_site($this->sites, $this->org, [$this->web->id], ['slug' => 'plain']);
     edge_domain($this->org, $plain->id, 'plain.example.test', ['is_primary' => true]);
     $ordinary = json_decode(json_encode(edge_compile($this->web->id)));
