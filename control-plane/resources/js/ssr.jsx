@@ -4,6 +4,7 @@ createInertiaApp
 } from '@inertiajs/react';
 import createServer from '@inertiajs/react/server';
 import ReactDOMServer from 'react-dom/server';
+import { withSsrRoutes } from './ssr-routes';
 
 const pages = import.meta.glob('./pages/**/*.tsx', { eager: true });
 const modulePages = import.meta.glob('../../modules/*/resources/js/pages/**/*.tsx', { eager: true });
@@ -23,11 +24,13 @@ function resolvePage(name) {
 }
 
 createServer((page) =>
-    createInertiaApp({
-        page,
-        render: ReactDOMServer.renderToString,
-        resolve: resolvePage,
-        // prettier-ignore
-        setup: ({ App, props }) => <App {...props} />,
-    }),
+    withSsrRoutes(page, (inertiaPage) =>
+        createInertiaApp({
+            page: inertiaPage,
+            render: ReactDOMServer.renderToString,
+            resolve: resolvePage,
+            // prettier-ignore
+            setup: ({ App, props }) => <App {...props} />,
+        }),
+    ),
 );
