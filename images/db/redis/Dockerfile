@@ -45,7 +45,7 @@ RUN mv /usr/local/bin/docker-entrypoint.sh /usr/local/bin/redis-entrypoint.sh \
       '#!/bin/sh' \
       'set -eu' \
       'if [ "$(id -u)" = 0 ] && ! /usr/bin/setpriv --bounding-set=-all /bin/true 2>/dev/null; then' \
-      '  exec /usr/bin/setpriv --reuid redis --regid redis --clear-groups /usr/local/bin/redis-entrypoint.sh "$@"' \
+      '  exec /usr/bin/setpriv --reuid redis --regid redis --clear-groups --no-new-privs --inh-caps=-all --ambient-caps=-all /usr/local/bin/redis-entrypoint.sh "$@"' \
       'fi' \
       'exec /usr/local/bin/redis-entrypoint.sh "$@"' \
       > /usr/local/bin/docker-entrypoint.sh \
