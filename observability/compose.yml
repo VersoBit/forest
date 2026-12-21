@@ -81,7 +81,7 @@ services:
       - tempo-data:/tempo
 
   tempo:
-    image: grafana/tempo:2.10.11
+    image: grafana/tempo:3.1.2
     restart: unless-stopped
     logging: *logging
     depends_on:
@@ -149,7 +149,7 @@ services:
     networks: [observability]
 
   grafana:
-    image: grafana/grafana:13.2.8
+    image: grafana/grafana:13.4.0
     restart: unless-stopped
     logging: *logging
     environment:
@@ -161,6 +161,11 @@ services:
       GF_NEWS_NEWS_FEED_ENABLED: "false"
       GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3000}
       GF_LOG_LEVEL: warn
+      # Grafana 13 preinstalls/updates bundled plugin apps from the network unless disabled; Forest's dashboards
+      # and alert rules do not use them. FOREST_GRAFANA_PREINSTALL_DISABLED=false restores stock preinstall.
+      GF_PLUGINS_PREINSTALL_DISABLED: ${FOREST_GRAFANA_PREINSTALL_DISABLED:-true}
+      GF_PLUGINS_PREINSTALL_AUTO_UPDATE: ${FOREST_GRAFANA_PREINSTALL_AUTO_UPDATE:-false}
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: ${FOREST_GRAFANA_PLUGIN_UPDATE_CHECK:-false}
       # Metrics datasource: the gateway auto-routes to whichever backend profile is up.
       # Override to hit a backend directly, e.g. http://victoriametrics:8428 or
       # http://mimir:9009/prometheus (see README).

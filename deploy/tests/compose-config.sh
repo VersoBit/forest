@@ -84,10 +84,10 @@ pass "the registry health check uses the loopback debug listener, not /v2/"
 
 # --- image pins, default resource limits and service tuning ------------------------------------------------
 render ''
-for want in "postgres postgres:17.12" "host-init postgres:17.12" "valkey valkey/valkey:9.1.5-alpine" \
-  "gateway caddy:2.11.9-alpine" "loki grafana/loki:3.7.11" "tempo grafana/tempo:2.10.11" \
-  "victoriametrics victoriametrics/victoria-metrics:v1.158.0" "grafana grafana/grafana:13.2.8" \
-  "registry registry:2.8.3"; do
+for want in "postgres postgres:17.12" "host-init postgres:17.12" "valkey valkey/valkey:9.2.2-alpine" \
+  "gateway caddy:2.11.9-alpine" "loki grafana/loki:3.7.11" "tempo grafana/tempo:3.1.2" \
+  "victoriametrics victoriametrics/victoria-metrics:v1.158.0" "grafana grafana/grafana:13.4.0" \
+  "registry registry:3.1.4"; do
   svc="${want%% *}"; image="${want#* }"
   [ "$(q ".services[\"$svc\"].image")" = "$image" ] || fail "$svc image: $(q ".services[\"$svc\"].image") (want $image)"
 done
@@ -135,6 +135,10 @@ done
 [ "$(q '.services.loki.environment.FOREST_LOKI_EMBEDDED_CACHE_MAX_SIZE_MB')" = 64 ] \
   || fail "loki cache default: $(q '.services.loki.environment.FOREST_LOKI_EMBEDDED_CACHE_MAX_SIZE_MB')"
 pass "Go services get headroom GOMEMLIMIT defaults and Loki's cache size is parameterized"
+
+[ "$(q '.services.grafana.environment | [.GF_PLUGINS_PREINSTALL_DISABLED, .GF_PLUGINS_PREINSTALL_AUTO_UPDATE, .GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES] | join(" ")')" = "true false false" ] \
+  || fail "grafana plugin download defaults: $(q '.services.grafana.environment | [.GF_PLUGINS_PREINSTALL_DISABLED, .GF_PLUGINS_PREINSTALL_AUTO_UPDATE, .GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES] | join(" ")')"
+pass "Grafana preinstall, plugin auto-update and plugin update checks are disabled by default"
 
 render '' ''
 jq -e '.services | has("postgres") and (has("gateway") or has("loki") | not)' "$work/out.json" >/dev/null \

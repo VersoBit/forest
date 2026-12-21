@@ -48,7 +48,7 @@ groups:
       severity: warning
       forest: default
     annotations:
-      summary: Disk {{ $labels.system_filesystem_mountpoint }} on {{ $labels.host_name }} is {{ humanizePercentage $values.A.Value }} full
+      summary: 'Disk {{ with $labels.system_filesystem_mountpoint }}{{ . }}{{ else }}unknown{{ end }} on {{ with $labels.host_name }}{{ . }}{{ else }}unknown host{{ end }} is {{ with $values.A }}{{ humanizePercentage .Value }} full{{ else }}unknown (no data){{ end }}'
       description: Filesystem utilisation above 85% for 5 minutes.
   - uid: forest-memory-usage
     title: Memory usage > 90% for 10m
@@ -91,7 +91,7 @@ groups:
       severity: warning
       forest: default
     annotations:
-      summary: Memory on {{ $labels.host_name }} at {{ humanizePercentage $values.A.Value }}
+      summary: 'Memory on {{ with $labels.host_name }}{{ . }}{{ else }}unknown host{{ end }} is {{ with $values.A }}at {{ humanizePercentage .Value }}{{ else }}unknown (no data){{ end }}'
       description: Used memory above 90% for 10 minutes.
   - uid: forest-host-heartbeat-missing
     title: Host heartbeat missing
@@ -134,7 +134,7 @@ groups:
       severity: critical
       forest: default
     annotations:
-      summary: No telemetry from {{ $labels.host_name }} for > 5 minutes
+      summary: 'No telemetry from {{ with $labels.host_name }}{{ . }}{{ else }}unknown host{{ end }} for > 5 minutes'
       description: forest-agent stopped shipping host metrics (host down, agent down, or network/OTLP path broken). Hosts silent for > 24h drop out of this rule.
 - orgId: 1
   name: forest-apps
@@ -182,7 +182,7 @@ groups:
       severity: critical
       forest: default
     annotations:
-      summary: 'Site {{ $labels.forest_site_id }}: {{ humanizePercentage $values.A.Value }} of requests are 5xx'
+      summary: 'Site {{ with $labels.forest_site_id }}{{ . }}{{ else }}unknown site{{ end }}: {{ with $values.A }}{{ humanizePercentage .Value }} of requests are 5xx{{ else }}5xx request share unavailable (no data){{ end }}'
       description: More than 5% of requests (and > 0.1 req/s) returned 5xx over 5 minutes.
   - uid: forest-p95-latency
     title: p95 latency above threshold
@@ -225,7 +225,7 @@ groups:
       severity: warning
       forest: default
     annotations:
-      summary: Site {{ $labels.forest_site_id }} p95 latency is {{ humanizeDuration $values.A.Value }}
+      summary: 'Site {{ with $labels.forest_site_id }}{{ . }}{{ else }}unknown site{{ end }} p95 latency is {{ with $values.A }}{{ humanizeDuration .Value }}{{ else }}unknown (no data){{ end }}'
       description: Request p95 latency above 1s for 10 minutes (default threshold; per-site thresholds live in the Insights module).
   - uid: forest-queue-failed-jobs
     title: Queue failed jobs
@@ -268,7 +268,7 @@ groups:
       severity: warning
       forest: default
     annotations:
-      summary: "{{ humanize $values.A.Value }} failed jobs on queue {{ $labels.messaging_destination_name }} (site {{ $labels.forest_site_id }})"
+      summary: '{{ with $values.A }}{{ humanize .Value }} failed jobs on queue {{ with $labels.messaging_destination_name }}{{ . }}{{ else }}unknown queue{{ end }} (site {{ with $labels.forest_site_id }}{{ . }}{{ else }}unknown site{{ end }}){{ else }}Queue {{ with $labels.messaging_destination_name }}{{ . }}{{ else }}unknown queue{{ end }} (site {{ with $labels.forest_site_id }}{{ . }}{{ else }}unknown site{{ end }}) has no data{{ end }}'
       description: At least one job failed in the last 5 minutes.
 - orgId: 1
   name: forest-deployments
@@ -315,5 +315,5 @@ groups:
       severity: critical
       forest: default
     annotations:
-      summary: Deployment {{ $labels.forest_deployment_id }} failed (site {{ $labels.forest_site_id }})
+      summary: Deployment {{ with $labels.forest_deployment_id }}{{ . }}{{ else }}unknown deployment{{ end }} failed (site {{ with $labels.forest_site_id }}{{ . }}{{ else }}unknown site{{ end }})
       description: forest-agent logged a deployment with forest.deployment.status=failed.

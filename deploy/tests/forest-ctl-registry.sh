@@ -114,6 +114,8 @@ run_gc() { : > "$calls"; gc_mode="$1"; shift; cmd_registry gc "$@" > "$work/gc.o
 run_gc ok
 [ "$rc" = 0 ] || fail "gc ok -> $rc"
 [ "$(cut -d' ' -f1 "$calls" | tr '\n' ' ')" = "exec stop run start " ] || fail "gc ok calls: $(cat "$calls")"
+grep -q 'garbage-collect --delete-untagged /etc/distribution/config.yml' "$calls" || fail "gc config path: $(cat "$calls")"
+if grep -q '/etc/docker/registry/config.yml' "$calls"; then fail "gc uses the Distribution 2 config path: $(cat "$calls")"; fi
 run_gc fail
 [ "$rc" != 0 ] || fail "failed gc exits 0"
 [ "$(tail -1 "$calls" | cut -d' ' -f1)" = start ] || fail "gc fail calls: $(cat "$calls")"

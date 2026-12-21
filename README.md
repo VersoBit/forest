@@ -249,8 +249,11 @@ cd ../agent && go vet ./... && go test -race ./... && make build
 cd ../packages/apm-laravel && composer install && vendor/bin/pest
 cd ../apm-node && bun install && bun run typecheck && bun test
 
-# Observability stack smoke test (both metrics backends)
-cd ../../observability && ./smoke-test.sh --stack all
+# Disposable service-upgrade smoke tests (Docker; unique names/volumes, loopback only)
+cd ../.. && deploy/tests/registry-smoke.sh && deploy/tests/valkey-smoke.sh
+
+# Observability stack smoke test (both metrics backends; disposable project/volumes/loopback ports)
+cd observability && ./smoke-test.sh --stack all
 ```
 
 CI runs the same in `.github/workflows/` (control-plane, agent, packages with a Laravel 12/13 matrix).

@@ -1,0 +1,4 @@
+# Grafana's provisioning loader expects a plugins directory beside datasources/dashboards/alerting;
+# Forest provisions no plugin apps, so this valid empty list keeps the loader quiet.
+apiVersion: 1
+apps: []

@@ -24,12 +24,20 @@ backend is up. Choosing the compose profile is the only step needed to switch ba
 cd observability
 cp .env.example .env            # then set GRAFANA_ADMIN_PASSWORD and FOREST_OTLP_TOKEN (both required)
 docker compose --profile victoriametrics up -d
-FOREST_OTLP_TOKEN=<token> ./smoke-test.sh   # verifies traces, logs, metrics and span-metrics end to end
+FOREST_OTLP_TOKEN=<token> GRAFANA_ADMIN_PASSWORD=<password> ./smoke-test.sh   # traces, logs, metrics, span-metrics, Grafana provisioning/health/query
 open http://localhost:3000      # admin / GRAFANA_ADMIN_PASSWORD
 ```
 
 To bring the stack up, test it and tear it down (including volumes) in one run:
-`./smoke-test.sh --stack victoriametrics`, `--stack mimir` or `--stack all`.
+`./smoke-test.sh --stack victoriametrics`, `--stack mimir` or `--stack all`. `--stack` validates the profile first,
+ignores inherited endpoints/tokens/passwords/Compose overrides and the operator `.env`, generates a unique disposable
+compose project/network (never colliding with existing configured names), binds every published port to `127.0.0.1`,
+uses fresh throwaway credentials, checks the provisioned datasources, the three datasource health endpoints,
+dashboards, alert rules and queries Tempo through the Grafana datasource, then tears down only its own project.
+It requires `docker compose`, `python3` (standard library), `curl` and `od`; allow a few minutes for `--stack all`
+because it waits `SMOKE_ALERT_EVAL_WAIT` seconds (default 65) per backend before checking alerting logs.
+Against an already-running stack, set `GRAFANA_ADMIN_PASSWORD` (and `GRAFANA_URL` if not loopback:3000) to include
+the Grafana checks.
 
 ## Switching metrics backend
 
@@ -53,16 +61,54 @@ use the same names:
 The control plane's `Telemetry\Contracts\MetricsBackend` adapter can also call a backend
 directly: `http://victoriametrics:8428` or `http://mimir:9009/prometheus`.
 
+## Upgrading
+
+This stack runs Tempo `3.1.2` and Grafana `13.4.0`. Full operator migration and rollback steps for these and the
+control-plane services are in [`../docs/SERVICE_UPGRADES.md`](../docs/SERVICE_UPGRADES.md): quiesce gateway ingress,
+Grafana queries and alert reads, shut down the Tempo 2 ingester with
+[`POST /shutdown`](https://grafana.com/docs/tempo/v2.10.x/api_docs/#shutdown) (Tempo 2.10 `/flush` only flushes to the
+WAL), confirm `ingester Terminated` and drained metrics via `/status/services` and `/metrics`, allow a generous
+stop timeout (a 2.10.11 query-frontend can hang after a recent by-ID query), take cold snapshots of `tempo-data` and
+`grafana-data` (protect and verify the files), and verify a committed historical trace from the snapshot in an isolated
+copy before upgrading. Rollback is a **cold restore** with the previous images and configuration, not an in-place
+downgrade; upstream documents no Tempo 3.x in-place downgrade
+(https://grafana.com/docs/tempo/latest/set-up-for-tracing/setup-tempo/migrate-to-3/) and requires Grafana to be shut
+down before backing up SQLite (https://grafana.com/docs/grafana/latest/administration/back-up-grafana/). In short:
+
+* **Tempo 2.10.11 -> 3.1.2:** `tempo.yaml` removes the `ingester`, `compactor` and `metrics_generator.traces_storage`
+  blocks; `FOREST_TRACES_RETENTION` now sets `backend_worker.compaction.block_retention`. Monolithic mode (`target: all`)
+  runs the live-store, backend scheduler and backend worker in-process (no Kafka). Existing 2.x blocks in `tempo-data`
+  are read automatically; 3.1 writes vParquet5 with RF1. Shut down Tempo 2 and verify the isolated restored snapshot as
+  described in [`../docs/SERVICE_UPGRADES.md`](../docs/SERVICE_UPGRADES.md); restore the cold pre-upgrade `tempo-data`
+  snapshot with the previous `tempo.yaml` and `grafana/tempo:2.10.11`. Do not rely on `/flush`, RF1 compatibility flags
+  or an in-place downgrade for the snapshot.
+* **Grafana 13.2.8 -> 13.4.0:** the same provisioned datasources, dashboards and alert rules load cleanly;
+  `grafana/provisioning/plugins/forest.yaml` is an explicit empty app list so the read-only provisioning mount does
+  not report a missing directory. `GF_PLUGINS_PREINSTALL_DISABLED=true`,
+  `GF_PLUGINS_PREINSTALL_AUTO_UPDATE=false` and `GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES=false` are the defaults
+  (`FOREST_GRAFANA_PREINSTALL_DISABLED=false` restores stock plugin app downloads); the simulation sets the same.
+  The three datasource health endpoints return `OK`. Alert annotation templates guard missing `$values.A`/`$labels`
+  so no-data evaluations produce valid summaries without `ngalert.state.manager` template errors, while real zero
+  values are preserved. Restore the cold pre-upgrade `grafana-data` snapshot with `grafana/grafana:13.2.8` and the
+  previous config; do not downgrade SQLite in place. Unrelated upstream startup warnings (one `x_xss_protection`
+  deprecation and fresh-volume migrator skip warnings) are kept in logs unfiltered.
+* **Verify:** `./smoke-test.sh --stack all` exercises both metrics backends in disposable projects (generated unique
+  projects/networks, loopback-only ports, fresh credentials) and checks Tempo trace ingest/search, span-metrics, Loki,
+  Grafana provisioning, datasource health and a Grafana Tempo datasource query; in `--stack` mode it waits
+  `SMOKE_ALERT_EVAL_WAIT` seconds (default 65) and fails on alerting template errors or provisioning/plugin warnings in
+  the unfiltered logs. It needs `docker compose`, `python3`, `curl` and `od`. The registry/Valkey deployment smoke tests
+  have their own tool/timeout requirements in [`../docs/SERVICE_UPGRADES.md`](../docs/SERVICE_UPGRADES.md).
+
 ## Sizing
 
 | Service | Image | Memory limit | Measured RSS (sim, light load) | Retention |
 |---|---|---|---|---|
 | gateway | `caddy:2.11.9-alpine` | 64 MB | ~20 MB | – |
 | Loki (monolithic) | `grafana/loki:3.7.11` | 512 MB | ~45–80 MB | 15 d (`FOREST_LOGS_RETENTION=360h`) |
-| Tempo (monolithic) | `grafana/tempo:2.10.11` | 512 MB | ~40 MB | 15 d (`FOREST_TRACES_RETENTION=360h`) |
+| Tempo (monolithic) | `grafana/tempo:3.1.2` | 512 MB | ~40 MB | 15 d (`FOREST_TRACES_RETENTION=360h`) |
 | VictoriaMetrics | `victoriametrics/victoria-metrics:v1.158.0` | 512 MB | ~80 MB | 30 d (`FOREST_METRICS_RETENTION=30d`) |
 | Mimir (monolithic) | `grafana/mimir:3.2.1` | 1 GB | ~60 MB idle (grows with series) | 30 d |
-| Grafana | `grafana/grafana:13.2.8` | 768 MB | ~300–400 MB | – |
+| Grafana | `grafana/grafana:13.4.0` | 768 MB | ~300–400 MB | – |
 
 Limits can be tuned with `FOREST_<SERVICE>_MEMORY` and `FOREST_<SERVICE>_GOMEMLIMIT`
   (for example `FOREST_LOKI_MEMORY=1g` and `FOREST_LOKI_GOMEMLIMIT=768MiB`); Loki's

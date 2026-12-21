@@ -134,11 +134,15 @@ Create these records before you install (replace the IP with your server's publi
   builds (Dockerfile sites, compose services with `build:`) push there and servers pull from it, pinned by digest.
   The control plane is the token server (`https://<panel>/api/internal/registry/token`, the registry's realm): it
   signs short-lived tokens with `secrets/registry-token.key` and the registry checks them with
-  `secrets/registry-token.crt` (both created by `forest-ctl up` / `update`). Builders and servers never get a shared
-  password: each build gets a credential that pushes only to its site's repositories while the build runs, each deploy
-  command one that pulls only the deploying organization's images, for an hour. The operator credential in `.env`
-  (`FOREST_REGISTRY_USERNAME`, `FOREST_REGISTRY_PASSWORD`) is for `forest-ctl registry` and the prune job only. With `--tls internal` its certificate is not trusted by Docker on other hosts,
-  so docker builds need `--tls acme` (or the internal root trusted in each Docker daemon).
+  `secrets/registry-token.crt` (both created by `forest-ctl up` / `update`). Distribution Registry 3 (the registry
+  image) identifies that signing key by its RFC 7638 JWK thumbprint in the token's `kid` header; this release's
+  control plane signs that form, so upgrade or roll back the control plane and registry together (see
+  [SERVICE_UPGRADES.md](SERVICE_UPGRADES.md)) — changing only the registry image tag leaves tokens rejected.
+  Builders and servers never get a shared password: each build gets a credential that pushes only to its site's
+  repositories while the build runs, each deploy command one that pulls only the deploying organization's images, for
+  an hour. The operator credential in `.env` (`FOREST_REGISTRY_USERNAME`, `FOREST_REGISTRY_PASSWORD`) is for
+  `forest-ctl registry` and the prune job only. With `--tls internal` its certificate is not trusted by Docker on other
+  hosts, so docker builds need `--tls acme` (or the internal root trusted in each Docker daemon).
 - The **agents** host does *not* use Let's Encrypt. Agents pin Forest's own Fleet CA, so the edge serves
   that host with a certificate issued by the Fleet CA, and verifies agent client certificates against it.
   Behind Cloudflare, set all records to **DNS only** (grey cloud): a proxy would terminate TLS and break mTLS.
@@ -636,7 +640,9 @@ installs `forest-host.path` and the slices.
 **Old images.** Each release pulls new `forest-control-plane`, `forest-edge` and `forest-builder` images (about 1 GB
 together), so a host that updates often fills its disk. After a successful update forest-ctl records the version it
 came from as `FOREST_PREVIOUS_VERSION` in `.env` and removes every other tag of those three images: the current and
-the previous version stay, so a manual rollback (`forest-ctl update --version <previous>`) needs no download.
+the previous version stay, so a manual Forest release rollback over the previous images needs no download (record the
+installed tag with `forest-ctl version` before upgrading if you need to pass `forest-ctl update --version` later; cold
+rollback of stateful services is a separate restore procedure in `SERVICE_UPGRADES.md`).
 Third-party images (Postgres, Valkey, Grafana, …), images still used by a container and volumes are never touched.
 Run it on its own with `forest-ctl prune-images` (`--dry-run` lists what it would remove); set
 `FOREST_PRUNE_IMAGES=0` in `.env` to keep every image. With `FOREST_PULL=0` (images built locally, e.g.
@@ -716,6 +722,55 @@ before v0.10.0 hold `APP_KEY` ciphertexts and restore as before: the migration c
 If step 3, 4 or 5 fails, `forest-ctl` **rolls back automatically**. It restores the previous deploy files and
 `FOREST_VERSION`, restores the database, storage and Fleet CA from the pre-update backup (the new migrations
 may already have run), and starts the previous version again.
+
+### Upgrading control-plane services: Registry 3.1.4, Tempo 3.1.2, Grafana 13.4.0, Valkey 9.2.2
+
+This release moves four third-party images; their volumes are reused, but **there is no supported in-place downgrade**.
+Upstream Tempo documents no in-place downgrade from 3.x and Grafana recommends a [shutdown backup of its SQLite
+database](https://grafana.com/docs/grafana/latest/administration/back-up-grafana/); see the [Tempo migration
+guide](https://grafana.com/docs/tempo/latest/set-up-for-tracing/setup-tempo/migrate-to-3/). Read the full, tested
+procedures in [SERVICE_UPGRADES.md](SERVICE_UPGRADES.md): drain writes (including queued builds/telemetry), quiesce
+ingress/queries and alert reads, shut down the Tempo 2 ingester with `POST /shutdown` (not `/flush`) and verify it
+terminates/drains, stop the services with a generous timeout, take cold backups/snapshots (Valkey is **not** in
+`forest-ctl backup`, so snapshot `valkey-data` separately; also snapshot `tempo-data`/`grafana-data` when installed), and
+protect/verify the files; verify a committed historical trace from the Tempo snapshot in an isolated copy before
+relying on it. Run the upgrade through the verified target release's `deploy/forest-ctl update --version "$TARGET_VERSION"
+--no-auto-rollback` procedure in [SERVICE_UPGRADES.md](SERVICE_UPGRADES.md); neither the panel's one-click Update nor the
+old installed CLI can perform this migration (they cannot pass this flag and default rollback starts the previous stack
+against upgraded volumes on health failure). The target procedure validates the operator-supplied repository/tag and
+separately trusted local release public key and, on health failure, attempts to quiesce the upgraded stack; investigate
+any stop/kill warning and verify it is stopped before cold rollback. Ordinary updates keep automatic rollback. `forest-ctl
+update`'s automatic rollback does not restore Valkey/Tempo/Grafana volumes and does not preserve post-backup writes;
+deterministic rollback restores the cold pre-upgrade data with the previous images/configuration, retains post-upgrade
+data for recovery, and never deletes unrelated volumes. In short:
+
+- **Registry 3.1.4** keeps the `registry-data` v2 layout (digest- and tag-preserving both ways). The control-plane
+  token issuer and registry must move together because Distribution 3 resolves the signing certificate by its RFC 7638
+  JWK thumbprint `kid`; roll back both together using the previous deploy files/images and the cold pre-upgrade
+  `registry-data` backup. `forest-ctl registry gc` uses the Distribution 3 config path `/etc/distribution/config.yml`.
+- **Tempo 3.1.2** runs everything in-process in monolithic mode (no Kafka): `tempo.yaml` drops `ingester`, `compactor`
+  and `metrics_generator.traces_storage`, and `FOREST_TRACES_RETENTION` now sets
+  `backend_worker.compaction.block_retention`. Tempo 3 reads existing blocks from `tempo-data` and writes vParquet5
+  (RF1). `/flush` only flushes to the WAL; use [`POST /shutdown`](https://grafana.com/docs/tempo/v2.10.x/api_docs/#shutdown)
+  and confirm ingester termination/drain before the cold snapshot, then verify the restored copy. Tempo 2.10.11's
+  query-frontend can hang on stop after a recent by-ID query even once ingester/metrics-generator terminate, so allow
+  a generous stop timeout. Rollback restores the snapshot
+  with the previous `tempo.yaml` and `grafana/tempo:2.10.11` image (do not use an RF1 config tweak or in-place downgrade).
+- **Grafana 13.4.0** loads the same provisioned datasources, dashboards and alert rules without provisioning
+  warnings/errors; plugin app preinstall, auto-update and plugin-update checks are disabled by default
+  (`FOREST_GRAFANA_PREINSTALL_DISABLED=false` restores stock preinstall). Rollback restores the cold pre-upgrade
+  `grafana-data` snapshot with `grafana/grafana:13.2.8` and the previous config; an in-place same-volume downgrade is
+  not supported.
+- **Valkey 9.2.2-alpine** keeps AOF/RDB compatibility in both directions: `valkey-data` carries queues, cache,
+  sessions and locks across container replacement, and 9.1.5 still reads data written by 9.2.2. A real-flight
+  replacement recovered Laravel cache, sessions, delayed/new Horizon jobs and Reverb, but Reverb restarted once: expect
+  a brief interruption and possible WebSocket reconnect/re-subscription while Valkey is replaced. Rollback restores
+  the cold pre-upgrade `valkey-data` snapshot with `valkey/valkey:9.1.5-alpine` and the previous config.
+
+Verify with `sudo forest-ctl status`, `sudo forest-ctl registry status`, and (using disposable project/volumes/loopback
+ports) `observability/smoke-test.sh --stack all` (waits `SMOKE_ALERT_EVAL_WAIT` seconds, default 65), plus
+`deploy/tests/registry-smoke.sh`, `deploy/tests/valkey-smoke.sh` and `deploy/tests/observability-smoke-stack.sh`; tool
+and timeout requirements are listed in [SERVICE_UPGRADES.md](SERVICE_UPGRADES.md).
 
 ### Upgrading to v0.10.0: databases in containers
 

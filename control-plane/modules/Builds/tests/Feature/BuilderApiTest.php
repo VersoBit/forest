@@ -7,6 +7,7 @@ use Forest\Builds\Application\BuildProgress;
 use Forest\Builds\Application\JobPayload;
 use Forest\Builds\Application\Jobs\ExpireBuilds;
 use Forest\Builds\Application\Jobs\PruneArtifacts;
+use Forest\Builds\Application\Registry;
 use Forest\Builds\Contracts\BuildService;
 use Forest\Builds\Contracts\BuildStatus;
 use Forest\Builds\Contracts\Data\BuildRequest;
@@ -573,17 +574,21 @@ function registry_token(array $auth, array $scopes)
     ]);
 }
 
-/** The `access` claim of a token, after checking its RS256 signature against the token key. */
+/** The `access` claim of a token, after checking its RS256 signature and Distribution Registry 3 `kid`. */
 function registry_access(string $jwt): array
 {
-    [$header, $claims, $signature] = explode('.', $jwt);
+    [$encodedHeader, $encodedClaims, $signature] = explode('.', $jwt);
     $decode = fn (string $part) => base64_decode(strtr($part, '-_', '+/'));
-    $public = openssl_pkey_get_details(openssl_pkey_get_private(file_get_contents(config('builds.registry.token.key'))))['key'];
+    $private = openssl_pkey_get_private(file_get_contents(config('builds.registry.token.key')));
+    $details = openssl_pkey_get_details($private);
+    $public = $details['key'];
+    $b64 = fn (string $bytes) => rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
+    $jwk = '{"e":"'.$b64(ltrim((string) $details['rsa']['e'], "\0")).'","kty":"RSA","n":"'.$b64(ltrim((string) $details['rsa']['n'], "\0")).'"}';
 
-    expect(openssl_verify("{$header}.{$claims}", $decode($signature), $public, OPENSSL_ALGO_SHA256))->toBe(1)
-        ->and(json_decode($decode($header), true)['kid'])->toMatch('/^([A-Z2-7]{4}:){11}[A-Z2-7]{4}$/');
+    expect(openssl_verify("{$encodedHeader}.{$encodedClaims}", $decode($signature), $public, OPENSSL_ALGO_SHA256))->toBe(1)
+        ->and(json_decode($decode($encodedHeader), true)['kid'])->toBe($b64(hash('sha256', $jwk, true)));
 
-    $claims = json_decode($decode($claims), true);
+    $claims = json_decode($decode($encodedClaims), true);
     expect($claims['aud'])->toBe('forest-registry')->and($claims['exp'])->toBeLessThanOrEqual(now()->getTimestamp() + 300);
 
     return $claims['access'];
@@ -643,4 +648,43 @@ it('rejects expired, forged and unknown registry credentials; the operator crede
         ['type' => 'registry', 'name' => 'catalog', 'actions' => ['*']],
         ['type' => 'repository', 'name' => 'forest/any', 'actions' => ['pull', 'delete']],
     ]);
+});
+
+it('rejects unreadable and non-RSA registry token keys and preserves the original RSA issuer', function () {
+    $original = config('builds.registry.token.key');
+    $work = sys_get_temp_dir().'/forest-registry-token-test-'.getmypid().'-'.bin2hex(random_bytes(6));
+    expect(mkdir($work, 0700))->toBeTrue();
+    $ecPath = $work.'/ec.key';
+    $badPath = $work.'/bad.key';
+    $access = [['type' => 'repository', 'name' => 'forest/shop', 'actions' => ['pull']]];
+
+    try {
+        $ecKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        expect($ecKey)->not->toBeFalse();
+        expect(openssl_pkey_export($ecKey, $ecPem))->toBeTrue();
+        expect(file_put_contents($ecPath, $ecPem))->not->toBeFalse();
+        chmod($ecPath, 0600);
+
+        config(['builds.registry.token.key' => $ecPath]);
+        expect(fn () => app(Registry::class)->token('forest', $access))
+            ->toThrow(RuntimeException::class, 'must be an RSA private key');
+
+        expect(file_put_contents($badPath, "not a private key\n"))->not->toBeFalse();
+        chmod($badPath, 0600);
+        config(['builds.registry.token.key' => $badPath]);
+        expect(fn () => app(Registry::class)->token('forest', $access))
+            ->toThrow(RuntimeException::class, 'missing or unreadable');
+
+        config(['builds.registry.token.key' => $work.'/missing.key']);
+        expect(fn () => app(Registry::class)->token('forest', $access))
+            ->toThrow(RuntimeException::class, 'missing or unreadable');
+    } finally {
+        config(['builds.registry.token.key' => $original]);
+        @unlink($ecPath);
+        @unlink($badPath);
+        @rmdir($work);
+    }
+
+    $token = app(Registry::class)->token('forest', $access);
+    expect(registry_access($token))->toBe($access);
 });

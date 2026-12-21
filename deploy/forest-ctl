@@ -4,9 +4,9 @@
 #   forest-ctl status                        containers, health, version, URLs, PHP thread usage
 #   forest-ctl logs [service] [-f]           recent logs (all services, or one)
 #   forest-ctl up | down | restart [svc]     start / stop / restart the stack
-#   forest-ctl update [--version vX.Y.Z]     backup -> pull -> migrate -> restart -> health check,
-#                                           automatic rollback (previous version + DB restore) on failure,
-#                                           then removes Forest images older than the previous version
+#   forest-ctl update [--version vX.Y.Z] [--skip-backup] [--no-auto-rollback]
+#                                           backup -> pull -> restart -> health check; default auto-rollback on failure
+#                                           and prune old images; --no-auto-rollback quiesces failed new stack (no old start)
 #   forest-ctl prune-images [--dry-run]      remove Forest images except the current and previous version
 #   forest-ctl backup [--label NAME] [--upload] [--include-registry]
 #                                           Postgres dump + app storage + Fleet CA + edge PKI + .env -> backups/
@@ -487,7 +487,8 @@ cmd_registry() {
         trap 'exit 143' TERM
         compose stop registry >/dev/null || exit 1
         # shellcheck disable=SC2086  # optional flag
-        if compose run --rm --no-deps -T registry garbage-collect --delete-untagged $dry /etc/docker/registry/config.yml \
+        # Distribution Registry 3 keeps its default config at /etc/distribution/config.yml (2.8 used /etc/docker/registry/config.yml).
+        if compose run --rm --no-deps -T registry garbage-collect --delete-untagged $dry /etc/distribution/config.yml \
           | grep -Ev ': marking (blob|manifest) ' | tail -3; then
           ok "garbage collection done"
         else warn "garbage collection failed (forest-ctl logs registry)"; exit 1; fi
@@ -2643,12 +2644,13 @@ dr_drill() {
 
 cmd_update() {
   require_install
-  local target="" skip_backup=0
+  local target="" skip_backup=0 no_auto_rollback=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --version) target="$2"; shift ;;
       --version=*) target="${1#--version=}" ;;
       --skip-backup) skip_backup=1 ;;
+      --no-auto-rollback) no_auto_rollback=1 ;;
       *) die "update: unknown option $1" ;;
     esac
     shift
@@ -2704,6 +2706,28 @@ cmd_update() {
     after_update_images "$prev" "$target"
     agents_hint
     return 0
+  fi
+
+  if [ "$no_auto_rollback" = 1 ]; then
+    bad "update to $target failed — --no-auto-rollback: quiescing the upgraded stack (no automatic rollback)"
+    compose logs --tail=200 control-plane 2>&1 | sed 's/^/    /' >&2 || true
+    compose ps 2>&1 | sed 's/^/    /' >&2 || true
+    if ! compose stop --timeout 180 >/dev/null 2>&1; then
+      warn "compose stop did not complete; forcing remaining upgraded containers down"
+      if ! compose kill >/dev/null 2>&1; then
+        warn "could not force-stop every upgraded service; inspect and stop them before any cold rollback"
+      fi
+    fi
+    warn "NO AUTOMATIC ROLLBACK: upgraded deploy/observability bundles, FOREST_VERSION=$target and upgraded data volumes are preserved for cold rollback"
+    say "  Evidence: update log $HOST_DIR/$log; previous bundle $FOREST_DIR/deploy.prev + $FOREST_DIR/observability.prev"
+    if [ -n "$backup" ]; then
+      say "  Pre-update backup: $backup"
+    else
+      warn "  No pre-update backup was taken (--skip-backup); use your separately preserved cold pre-upgrade backups."
+    fi
+    say "  Next: follow the cold rollback procedure in docs/SERVICE_UPGRADES.md using the verified pre-upgrade cold"
+    say "  snapshots, previous deploy files/images and preserved backup; do not start an older stack on upgraded volumes."
+    return 1
   fi
 
   # 4. rollback
