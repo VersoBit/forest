@@ -4,6 +4,7 @@ import { Checkbox } from '@/components/forest/checkbox';
 import { EmptyState } from '@/components/forest/empty-state';
 import { Field } from '@/components/forest/field';
 import { Input } from '@/components/forest/input';
+import { Php86Notice } from '@/components/forest/php-86-notice';
 import { PageHeader, Section } from '@/components/forest/section';
 import { Select, type SelectOption } from '@/components/forest/select';
 import { Skeleton } from '@/components/forest/skeleton';
@@ -525,6 +526,7 @@ export default function Create({ types, providers, credentials, options, sshKeys
                                                 );
                                             })}
                                         </div>
+                                        {data.stack.php?.versions.includes('8.6') && <Php86Notice className="mt-1" />}
                                         {errorBag['stack.php.versions'] && <p className="text-danger text-xs">{errorBag['stack.php.versions']}</p>}
                                     </fieldset>
                                 )}

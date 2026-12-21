@@ -8,6 +8,7 @@ import {
     Input,
     KeyValue,
     ManagedBadge,
+    Php86Notice,
     Section,
     Select,
     SkeletonRows,
@@ -349,6 +350,7 @@ export function BuildSettings({ ctx }: ServiceTabProps) {
                         </Field>
                     )
                 )}
+                {runtime.is_php && draft.php_version === '8.6' && <Php86Notice className="sm:col-span-2" />}
                 {(runtime.is_php || draft.runtime === 'static') && (
                     <Field
                         label="Web directory"

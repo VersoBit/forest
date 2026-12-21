@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/forest/empty-state';
 import { Field } from '@/components/forest/field';
 import { Input } from '@/components/forest/input';
 import { Menu } from '@/components/forest/menu';
+import { Php86Notice } from '@/components/forest/php-86-notice';
 import { Section } from '@/components/forest/section';
 import { Select } from '@/components/forest/select';
 import { StatusBadge } from '@/components/forest/status';
@@ -205,6 +206,7 @@ export default function Php({ server, runtime, php, phpOptions, can }: Props) {
     const [selected, setSelected] = useState<string | null>(() => php.find((row) => row.is_default)?.version ?? php[0]?.version ?? null);
     const busy = php.some((row) => row.status === 'installing' || row.status === 'removing');
     const active = server.status === 'active';
+    const canInstall = can.update && active && phpOptions.length > 0;
 
     usePoll(busy ? 3_000 : 60_000, { only: ['php', 'phpOptions', 'server'] });
 
@@ -255,9 +257,7 @@ export default function Php({ server, runtime, php, phpOptions, can }: Props) {
             tab="php"
             reloadOnly={['server', 'php', 'phpOptions']}
             actions={
-                can.update &&
-                active &&
-                phpOptions.length > 0 && (
+                canInstall && (
                     <div className="flex items-center gap-2">
                         <Select
                             value={install || undefined}
@@ -274,6 +274,7 @@ export default function Php({ server, runtime, php, phpOptions, can }: Props) {
                 )
             }
         >
+            {canInstall && phpOptions.includes('8.6') && install === '8.6' && <Php86Notice />}
             {php.length === 0 ? (
                 <EmptyState
                     icon={<Code2 />}

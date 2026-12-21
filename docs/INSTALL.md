@@ -412,23 +412,24 @@ on PHP 8.4 (`dunglas/frankenphp:1.14.2-php8.4-trixie`) and is not coupled to the
 remove the Sury source/preferences files on the server and stop/delete 8.6 sites; PHP 8.5 and the shared edge binary
 stay intact.
 
-PHP 8.6 is for applications that have qualified on it: Laravel 13 runs cleanly in smoke tests, while Laravel 12.77
-still works for CLI migrations, scheduler, cache, and queue workloads but its session handlers emit PHP 8.6
-`create_sid()`/`validateId()` warnings that Laravel converts into exceptions (blocking sessions and Octane) and it
-emits `spl_object_hash()` deprecations. Do not move an existing Laravel 12 application to the opt-in runtime without
-upgrading or patching it first. An isolated Ubuntu 26.04/Sury container verified side-by-side PHP 8.5.4 and 8.6.1,
-Redis/igbinary, PostgreSQL PDO and migrations, mbstring, GD, OPcache, Composer 2.11.4, scheduler, and queues; a
-separate smoke run with the pinned FrankenPHP 1.14.2 binary (PHP 8.6.1) verified Laravel 13 Octane start/reload.
+Laravel Octane on PHP 8.6 requires Laravel 13+, so keep Laravel 12 on PHP 8.4 or 8.5. Laravel 13 runs cleanly in smoke tests,
+while Laravel 12.77 still handles CLI migrations, scheduler, cache, and queue workloads, but upstream PHP 8.6 session deprecations
+(`create_sid()`/`validateId()`) become exceptions in its session handlers that block sessions and Octane, and Laravel 12 emits
+`spl_object_hash()` warnings too. Do not move an existing Laravel 12 application to the opt-in runtime without upgrading or patching
+it first. Side-by-side Ubuntu 26.04/Sury container checks verified PHP 8.5.4 and 8.6.1, Redis/igbinary, PostgreSQL PDO and
+migrations, mbstring, GD, OPcache, Composer 2.11.4, scheduler, and queues, and a separate smoke run with the pinned FrankenPHP
+1.14.2 binary (PHP 8.6.1) verified Laravel 13 Octane start/reload.
 
-Generated PHP 8.6 Dockerfiles keep `dunglas/frankenphp:1-php8.6`, whose image has no PEAR/PECL. They install bundled
-extensions (PDO MySQL/PostgreSQL, intl, mbstring, zip, bcmath, pcntl, OPcache) with `install-php-extensions` and
-build igbinary and Redis from verified, SHA-256-pinned sources before the installer run, then assert every extension
-plus `Redis::SERIALIZER_IGBINARY` is loaded. This opt-in 8.6 Docker path specifically pins a pre-release igbinary
-commit `938c05d3eb953663b20f4bcc7ca5b4cafb249b52` (package version `3.2.17RC1`; stable PECL 3.2.17RC1 does not compile
-on PHP 8.6 ZTS) and pre-release Redis `6.4.0RC3` with `--enable-redis-igbinary` (Redis 6.3.0 does not compile there).
-The upstream FrankenPHP 1.14.2 GNU static binary's embedded PHP reports different extension versions (`Redis 6.3.0RC1`
-and `igbinary 3.2.18-dev`), so the Docker path does not rely on that build's extension set. Older PHP Dockerfiles keep
-their existing `install-php-extensions ... redis ... mbstring ...` line unchanged.
+Generated PHP 8.6 Dockerfiles keep `dunglas/frankenphp:1-php8.6`, whose image has no PEAR/PECL. They verify both source archives
+against pinned SHA-256 digests, compile the prerelease igbinary commit `938c05d3eb953663b20f4bcc7ca5b4cafb249b52` first and Redis
+`6.4.0RC3` with `--enable-redis-igbinary` second, then install bundled extensions (PDO MySQL/PostgreSQL, intl, mbstring, zip,
+bcmath, pcntl, OPcache) with `install-php-extensions` and check that every extension plus `Redis::SERIALIZER_IGBINARY` loads. That
+igbinary commit reports package version 3.2.17RC1, while the PECL 3.2.17RC1 release does not build on PHP 8.6 ZTS, and Redis 6.3.0
+does not compile there either. These prerelease pins are temporary until stable PECL releases are available. Normal host packages
+for PHP 8.6 remain the Sury `php8.6-*` packages and do not use this Docker source-build path. The upstream FrankenPHP 1.14.2 GNU
+static binary's embedded PHP reports different extension versions (`Redis 6.3.0RC1` and `igbinary 3.2.18-dev`), so the Docker path
+does not rely on that build's extension set. Older PHP Dockerfiles keep their existing `install-php-extensions ... redis ...
+mbstring ...` line unchanged.
 
 Native Composer builds whose `composer.json` explicitly requires PHP 8.6 need a separately provisioned
 PHP 8.6-capable builder; the default panel builder remains PHP 8.4.
