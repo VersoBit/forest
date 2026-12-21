@@ -1,15 +1,15 @@
-import { Button } from '@/components/falak/button';
-import { Checkbox } from '@/components/falak/checkbox';
-import { CodeBlock } from '@/components/falak/code-block';
-import { Combobox } from '@/components/falak/combobox';
-import { ConfirmDestructive } from '@/components/falak/confirm-destructive';
-import { Dialog } from '@/components/falak/dialog';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { KeyValue } from '@/components/falak/key-value';
-import { Section } from '@/components/falak/section';
-import { Switch } from '@/components/falak/switch';
-import { toast } from '@/components/falak/toast';
+import { Button } from '@/components/forest/button';
+import { Checkbox } from '@/components/forest/checkbox';
+import { CodeBlock } from '@/components/forest/code-block';
+import { Combobox } from '@/components/forest/combobox';
+import { ConfirmDestructive } from '@/components/forest/confirm-destructive';
+import { Dialog } from '@/components/forest/dialog';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { KeyValue } from '@/components/forest/key-value';
+import { Section } from '@/components/forest/section';
+import { Switch } from '@/components/forest/switch';
+import { toast } from '@/components/forest/toast';
 import ServerLayout, { type ServerHeader } from '@/layouts/server-layout';
 import { router, useForm } from '@inertiajs/react';
 import { KeyRound, Trash2 } from 'lucide-react';
@@ -120,7 +120,7 @@ export default function Settings({ server, can }: Props) {
                         <Section
                             id="general"
                             title="General"
-                            description="The name is shown across Falak. The timezone is applied to the machine by the provisioning plan."
+                            description="The name is shown across Forest. The timezone is applied to the machine by the provisioning plan."
                             footer={
                                 can.update && (
                                     <>
@@ -211,7 +211,7 @@ export default function Settings({ server, can }: Props) {
                     <Section
                         id="agent"
                         title="Agent"
-                        description="The Falak agent keeps this server in sync. A new install command re-binds the server to whichever host runs it and revokes the current agent."
+                        description="The Forest agent keeps this server in sync. A new install command re-binds the server to whichever host runs it and revokes the current agent."
                         footer={
                             can.regenerateInstallCommand &&
                             server.status !== 'deleting' && (
@@ -241,7 +241,7 @@ export default function Settings({ server, can }: Props) {
                             id="danger"
                             tone="danger"
                             title="Danger zone"
-                            description="Deleting revokes the agent and removes the server from Falak. Services on it stop being managed."
+                            description="Deleting revokes the agent and removes the server from Forest. Services on it stop being managed."
                             footer={
                                 <Button variant="danger" icon={<Trash2 />} onClick={() => setDeleting(true)} disabled={server.status === 'deleting'}>
                                     Delete server
@@ -286,7 +286,7 @@ export default function Settings({ server, can }: Props) {
                     if (!open) setDeleteError(undefined);
                 }}
                 title={`Delete ${server.name}?`}
-                description="This cannot be undone. The agent is revoked and the server disappears from Falak."
+                description="This cannot be undone. The agent is revoked and the server disappears from Forest."
                 confirmText={server.name}
                 confirmLabel="Delete server"
                 onConfirm={destroy}

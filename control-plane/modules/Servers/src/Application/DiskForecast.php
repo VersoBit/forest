@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Servers\Application;
+namespace Forest\Servers\Application;
 
 /**
  * When a disk fills, from a least-squares line through its usage samples (the last six hours). Only a clear, rising

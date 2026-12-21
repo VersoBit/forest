@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Network\Domain\Enums;
+namespace Forest\Network\Domain\Enums;
 
 /**
  * Convergence state of a desired-state command (firewall ruleset, WireGuard interface).

@@ -1,28 +1,28 @@
 <?php
 
-namespace Falak\Previews\Application;
+namespace Forest\Previews\Application;
 
-use Falak\Config\Contracts\PreviewConfig;
-use Falak\Config\Contracts\PreviewFile;
-use Falak\Databases\Contracts\DatabaseDirectory;
-use Falak\Databases\Contracts\DatabaseProvisioner;
-use Falak\Deployments\Contracts\DeploymentTrigger;
-use Falak\Edge\Contracts\PreviewDomains;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Previews\Domain\Models\Preview;
-use Falak\Previews\Domain\Models\PreviewSettings;
-use Falak\Previews\Domain\Policies\PreviewPolicy;
-use Falak\Projects\Contracts\Data\ServiceData;
-use Falak\Projects\Contracts\PreviewEnvironments;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteFactory;
-use Falak\SourceControl\Contracts\Data\PullRequestData;
-use Falak\SourceControl\Contracts\Exceptions\SourceControlException;
-use Falak\SourceControl\Contracts\SourceControlGateway;
-use Falak\Volumes\Contracts\ServiceVolumes;
+use Forest\Config\Contracts\PreviewConfig;
+use Forest\Config\Contracts\PreviewFile;
+use Forest\Databases\Contracts\DatabaseDirectory;
+use Forest\Databases\Contracts\DatabaseProvisioner;
+use Forest\Deployments\Contracts\DeploymentTrigger;
+use Forest\Edge\Contracts\PreviewDomains;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Previews\Domain\Models\Preview;
+use Forest\Previews\Domain\Models\PreviewSettings;
+use Forest\Previews\Domain\Policies\PreviewPolicy;
+use Forest\Projects\Contracts\Data\ServiceData;
+use Forest\Projects\Contracts\PreviewEnvironments;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteFactory;
+use Forest\SourceControl\Contracts\Data\PullRequestData;
+use Forest\SourceControl\Contracts\Exceptions\SourceControlException;
+use Forest\SourceControl\Contracts\SourceControlGateway;
+use Forest\Volumes\Contracts\ServiceVolumes;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -43,9 +43,9 @@ use Throwable;
  * - closed → everything is deleted (sites and their volumes, databases and their volumes, DNS records, the
  *   environment), and the next queued preview starts.
  *
- * Each step reports in the pull request's one Falak comment and the `falak/preview` commit status.
+ * Each step reports in the pull request's one Forest comment and the `forest/preview` commit status.
  *
- * Projects that follow a falak.yaml build previews from the file ({@see PreviewConfig}): the pull request head's file
+ * Projects that follow a forest.yaml build previews from the file ({@see PreviewConfig}): the pull request head's file
  * (a fork's: the base branch's) is applied to the preview environment before each deploy, so the units' settings,
  * processes, schedules and limits are the file's, and units the base environment doesn't have are created there.
  */
@@ -190,13 +190,13 @@ final class PreviewLifecycle
     }
 
     /**
-     * A `/falak preview` comment approves a fork's pull request when its author connected that provider account in
-     * Falak (an OAuth or token connection of the organization) and may manage previews. Anyone else is told to ask a
-     * member, or to approve in Falak.
+     * A `/forest preview` comment approves a fork's pull request when its author connected that provider account in
+     * Forest (an OAuth or token connection of the organization) and may manage previews. Anyone else is told to ask a
+     * member, or to approve in Forest.
      */
     public function commented(string $organizationId, string $connectionId, string $provider, string $repository, int $number, ?string $author, string $body, ?string $authorId = null, ?\DateTimeImmutable $commentedAt = null): void
     {
-        if (preg_match('#^\s*/falak\s+preview\b#i', $body) !== 1) {
+        if (preg_match('#^\s*/forest\s+preview\b#i', $body) !== 1) {
             return;
         }
 
@@ -210,9 +210,9 @@ final class PreviewLifecycle
 
             if ($approver === null) {
                 $this->audit->record('previews.approval_refused', 'preview', $preview->id, ['pull_request' => $preview->label(), 'commenter' => $author], $preview->organization_id);
-                // At most one such reply per pull request and hour (a comment storm doesn't become one from Falak).
+                // At most one such reply per pull request and hour (a comment storm doesn't become one from Forest).
                 if (Cache::add("previews:refusal:{$preview->id}", true, 3600)) {
-                    $this->notifier->reply($preview, 'Only Falak project members who connected this '.ucfirst($provider).' account in Falak and may manage previews can approve with `/falak preview`. A member can also approve it in Falak (project → Previews).');
+                    $this->notifier->reply($preview, 'Only Forest project members who connected this '.ucfirst($provider).' account in Forest and may manage previews can approve with `/forest preview`. A member can also approve it in Forest (project → Previews).');
                 }
 
                 continue;
@@ -221,7 +221,7 @@ final class PreviewLifecycle
             // The approval covers the head the commenter saw: a comment older than the current head approves nothing.
             if ($commentedAt === null || $preview->head_updated_at === null || $commentedAt->getTimestamp() < $preview->head_updated_at->getTimestamp()) {
                 $this->audit->record('previews.approval_refused', 'preview', $preview->id, ['pull_request' => $preview->label(), 'commenter' => $author, 'reason' => 'stale'], $preview->organization_id);
-                $this->notifier->reply($preview, 'New commits arrived after that `/falak preview`: review the current head and approve again.');
+                $this->notifier->reply($preview, 'New commits arrived after that `/forest preview`: review the current head and approve again.');
 
                 continue;
             }
@@ -292,7 +292,7 @@ final class PreviewLifecycle
     {
         $sites = $preview->sites ?? [];
 
-        // Sites a falak.yaml created in the preview environment that a failed setup didn't record are the preview's too.
+        // Sites a forest.yaml created in the preview environment that a failed setup didn't record are the preview's too.
         if ($preview->environment_id !== null) {
             foreach ($this->projects->servicesIn($preview->environment_id) as $service) {
                 if ($service->kind === ServiceKind::Site && ! in_array($service->refId, $sites, true)) {
@@ -475,7 +475,7 @@ final class PreviewLifecycle
                 $this->config->released($preview->environment_id, $siteId);
             } catch (Throwable $e) {
                 $succeeded = false;
-                $error = 'falak.yaml couldn\'t be applied to the preview after its deployment: '.($e instanceof ValidationException ? self::message($e) : $e->getMessage());
+                $error = 'forest.yaml couldn\'t be applied to the preview after its deployment: '.($e instanceof ValidationException ? self::message($e) : $e->getMessage());
                 $preview->forceFill(['deployments' => [...$deployments, $siteId => 'failed']])->save();
             }
         }
@@ -630,7 +630,7 @@ final class PreviewLifecycle
     private function route(Preview $preview, PreviewSettings $settings, ?array $only = null): void
     {
         $domain = $this->domains->settings()
-            ?? throw ValidationException::withMessages(['domain' => 'This Falak has no preview domain (Settings → Previews).']);
+            ?? throw ValidationException::withMessages(['domain' => 'This Forest has no preview domain (Settings → Previews).']);
         $project = $this->projects->find($preview->project_id);
         $urls = $only !== null ? ($preview->urls ?? []) : [];
         $basic = $settings->access === 'basic';
@@ -711,7 +711,7 @@ final class PreviewLifecycle
     }
 
     /**
-     * The falak.yaml a preview is built from (null: the project follows none): the pull request head's, a fork's
+     * The forest.yaml a preview is built from (null: the project follows none): the pull request head's, a fork's
      * base branch's (its head commit when the provider says, so a new base commit rebuilds it).
      *
      * @throws ValidationException
@@ -931,7 +931,7 @@ final class PreviewLifecycle
         ];
     }
 
-    /** The Falak member who may manage previews and connected the provider account $accountId (null: nobody). */
+    /** The Forest member who may manage previews and connected the provider account $accountId (null: nobody). */
     private function memberFor(string $organizationId, string $provider, string $accountId): ?string
     {
         foreach ($this->sourceControl->usersWithAccount($organizationId, $provider, $accountId) as $userId) {

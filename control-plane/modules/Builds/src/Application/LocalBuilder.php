@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Builds\Application;
+namespace Forest\Builds\Application;
 
-use Falak\Builds\Domain\Models\Builder;
+use Forest\Builds\Domain\Models\Builder;
 
 /**
- * The shared builder on the control-plane host, authenticated with FALAK_LOCAL_BUILDER_TOKEN.
+ * The shared builder on the control-plane host, authenticated with FOREST_LOCAL_BUILDER_TOKEN.
  * Its row is created on first poll and follows the configured token.
  */
 final class LocalBuilder

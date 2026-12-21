@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Insights\Application\Actions;
+namespace Forest\Insights\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Insights\Domain\Models\Issue;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Insights\Domain\Models\Issue;
 use Illuminate\Validation\ValidationException;
 
 final class AssignIssue

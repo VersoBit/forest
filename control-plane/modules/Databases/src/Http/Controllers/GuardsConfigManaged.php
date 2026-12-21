@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Databases\Http\Controllers;
+namespace Forest\Databases\Http\Controllers;
 
-use Falak\Config\Contracts\ManagedFields;
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Databases\Application\Actions\UpdateInstance;
-use Falak\Databases\Domain\Models\BackupSchedule;
-use Falak\Databases\Domain\Models\DatabaseInstance;
+use Forest\Config\Contracts\ManagedFields;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Databases\Application\Actions\UpdateInstance;
+use Forest\Databases\Domain\Models\BackupSchedule;
+use Forest\Databases\Domain\Models\DatabaseInstance;
 use Illuminate\Validation\ValidationException;
 
 /**
- * What a project's falak.yaml manages here is read-only: an edit that changes a managed field answers 422 (the
- * dashboard shows those fields with the "Managed by falak.yaml" badge). Resources: database_instance (the unit's
+ * What a project's forest.yaml manages here is read-only: an edit that changes a managed field answers 422 (the
+ * dashboard shows those fields with the "Managed by forest.yaml" badge). Resources: database_instance (the unit's
  * fields, pointers relative to the unit), database (one of its `databases`), backup_schedule (its `backups`).
  */
 trait GuardsConfigManaged
@@ -68,7 +68,7 @@ trait GuardsConfigManaged
     }
 
     /**
-     * A backup schedule's fields (the `falak.yaml` schedule of a unit: `backups`).
+     * A backup schedule's fields (the `forest.yaml` schedule of a unit: `backups`).
      *
      * @param  array<string, mixed>  $input
      */

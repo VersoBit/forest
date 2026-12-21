@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Network\Infrastructure;
+namespace Forest\Network\Infrastructure;
 
-use Falak\Network\Domain\Enums\KeyStatus;
-use Falak\Network\Domain\Models\PrivateNetwork;
-use Falak\Network\Domain\Models\PrivateNetworkMember;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Network\Domain\Enums\KeyStatus;
+use Forest\Network\Domain\Models\PrivateNetwork;
+use Forest\Network\Domain\Models\PrivateNetworkMember;
+use Forest\Servers\Contracts\ServerDirectory;
 
 /**
  * Builds `net.wireguard.apply` and the key-delivery `system.write_file` payloads.
@@ -16,7 +16,7 @@ final class WireGuardPayloads
 
     public static function keyPath(PrivateNetwork $network): string
     {
-        return "/etc/falak/wireguard/{$network->interface}.key";
+        return "/etc/forest/wireguard/{$network->interface}.key";
     }
 
     /**

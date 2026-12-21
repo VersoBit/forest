@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/terminal.open.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/terminal.open.schema.json",
   "title": "terminal.open — open a PTY session; this command stays running and streams `output` events (data = base64 of raw PTY bytes, stream=stdout) until closed/idle/timeout",
-  "x-falak-forget-secrets": [
+  "x-forest-forget-secrets": [
     "relay_token"
   ],
   "type": "object",
@@ -26,7 +26,7 @@
     "cwd": {
       "type": "string",
       "pattern": "^/",
-      "description": "a cwd that doesn't exist starts in the user's home (terminal.v2 agents print `falak: <cwd> does not exist; starting in <home>` first)"
+      "description": "a cwd that doesn't exist starts in the user's home (terminal.v2 agents print `forest: <cwd> does not exist; starting in <home>` first)"
     },
     "env": {
       "type": "object",
@@ -80,7 +80,7 @@
         "name": {
           "type": "string",
           "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]+$",
-          "description": "the container (must exist and run), e.g. falak-db-<id>"
+          "description": "the container (must exist and run), e.g. forest-db-<id>"
         },
         "labels": {
           "type": "object",
@@ -93,7 +93,7 @@
             "type": "string",
             "pattern": "^[A-Za-z0-9_.:/@+-]{1,255}$"
           },
-          "description": "the newest running container carrying all of them, e.g. {\"falak.site\": \"shop\"} or the compose project and service labels"
+          "description": "the newest running container carrying all of them, e.g. {\"forest.site\": \"shop\"} or the compose project and service labels"
         },
         "user": {
           "type": "string",
@@ -113,12 +113,12 @@
       "required": [
         "id"
       ],
-      "description": "sandbox.v1 + terminal.v2: a shell in a sandbox (`runsc --root=/run/falak-sbx exec falak-sbx-<id> /bin/sh -lc 'command -v bash >/dev/null && exec bash -l; exec sh -l'`); user, shell and cwd don't apply, env is passed. Exclusive with container",
+      "description": "sandbox.v1 + terminal.v2: a shell in a sandbox (`runsc --root=/run/forest-sbx exec forest-sbx-<id> /bin/sh -lc 'command -v bash >/dev/null && exec bash -l; exec sh -l'`); user, shell and cwd don't apply, env is passed. Exclusive with container",
       "properties": {
         "id": {
           "type": "string",
           "pattern": "^[0-9a-z]{26}$",
-          "description": "the sandbox's id (lower-case ULID); runsc container falak-sbx-<id>"
+          "description": "the sandbox's id (lower-case ULID); runsc container forest-sbx-<id>"
         }
       }
     }

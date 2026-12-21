@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Recipes\Infrastructure\BuiltinRecipes;
+use Forest\Recipes\Infrastructure\BuiltinRecipes;
 
 it('ships well-formed built-in recipes', function () {
     $all = (new BuiltinRecipes)->all();

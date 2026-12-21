@@ -1,6 +1,6 @@
-import { EmptyState } from '@/components/falak/empty-state';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { Tag } from '@/components/falak/tag';
+import { EmptyState } from '@/components/forest/empty-state';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { Tag } from '@/components/forest/tag';
 import { cn } from '@/lib/utils';
 import { Link } from '@inertiajs/react';
 import { format } from 'date-fns';

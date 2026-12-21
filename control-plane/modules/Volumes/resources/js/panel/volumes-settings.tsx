@@ -1,4 +1,4 @@
-import { Button, Checkbox, Dialog, Field, Input, Section, Select, Skeleton, Tag, toast } from '@/components/falak';
+import { Button, Checkbox, Dialog, Field, Input, Section, Select, Skeleton, Tag, toast } from '@/components/forest';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { type ServiceTabProps } from '@/lib/registry';
 import { HardDrive, Plus, Unlink } from 'lucide-react';

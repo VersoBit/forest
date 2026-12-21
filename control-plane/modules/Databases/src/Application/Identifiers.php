@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Databases\Application;
+namespace Forest\Databases\Application;
 
-use Falak\Databases\Domain\Enums\Engine;
+use Forest\Databases\Domain\Enums\Engine;
 use Illuminate\Validation\ValidationException;
 
 /**

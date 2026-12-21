@@ -1,21 +1,21 @@
 <?php
 
-namespace Falak\Projects\Application\Canvas;
+namespace Forest\Projects\Application\Canvas;
 
 use DateTimeInterface;
-use Falak\Databases\Contracts\Data\DatabaseData;
-use Falak\Databases\Contracts\DatabaseDirectory;
-use Falak\Deployments\Contracts\Data\DeploymentSummary;
-use Falak\Deployments\Contracts\DeploymentDirectory;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Projects\Domain\Models\Environment;
-use Falak\Projects\Domain\Models\Favorite;
-use Falak\Projects\Domain\Models\Project;
-use Falak\Projects\Domain\Models\Service;
-use Falak\Sites\Contracts\ComposeSites;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\TargetStatus;
+use Forest\Databases\Contracts\Data\DatabaseData;
+use Forest\Databases\Contracts\DatabaseDirectory;
+use Forest\Deployments\Contracts\Data\DeploymentSummary;
+use Forest\Deployments\Contracts\DeploymentDirectory;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Projects\Domain\Models\Environment;
+use Forest\Projects\Domain\Models\Favorite;
+use Forest\Projects\Domain\Models\Project;
+use Forest\Projects\Domain\Models\Service;
+use Forest\Sites\Contracts\ComposeSites;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\TargetStatus;
 
 /**
  * Cards of the Projects dashboard (UI_DESIGN §3.1): what's inside each project (service icons of its production

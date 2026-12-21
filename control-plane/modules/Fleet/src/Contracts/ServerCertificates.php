@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Fleet\Contracts;
+namespace Forest\Fleet\Contracts;
 
-use Falak\Fleet\Contracts\Data\IssuedCertificate;
+use Forest\Fleet\Contracts\Data\IssuedCertificate;
 use InvalidArgumentException;
 
 /**
- * TLS server certificates signed by the Falak CA, for services Falak runs on servers (database containers): clients
+ * TLS server certificates signed by the Forest CA, for services Forest runs on servers (database containers): clients
  * that trust the CA verify them.
  */
 interface ServerCertificates

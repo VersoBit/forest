@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Templates\Application\Actions;
+namespace Forest\Templates\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Templates\Domain\Models\CustomTemplate;
-use Falak\Templates\Domain\Models\CustomTemplateRevision;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Templates\Domain\Models\CustomTemplate;
+use Forest\Templates\Domain\Models\CustomTemplateRevision;
 use Illuminate\Support\Facades\DB;
 
 /**

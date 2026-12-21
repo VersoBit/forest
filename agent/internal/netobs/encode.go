@@ -6,7 +6,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
@@ -25,7 +25,7 @@ func with(attrs []*commonpb.KeyValue, kv ...*commonpb.KeyValue) []*commonpb.KeyV
 }
 
 func workloadAttrs(kind, name string, extra ...*commonpb.KeyValue) []*commonpb.KeyValue {
-	return append([]*commonpb.KeyValue{str("falak.workload.kind", kind), str("falak.workload.name", name)}, extra...)
+	return append([]*commonpb.KeyValue{str("forest.workload.kind", kind), str("forest.workload.name", name)}, extra...)
 }
 
 func gauge(name, unit string, pts ...*metricspb.NumberDataPoint) *metricspb.Metric {
@@ -65,17 +65,17 @@ func (c *Collector) encode(wls []*workload, usage ConntrackUsage, haveCT bool, r
 	for _, w := range wls {
 		for _, st := range states {
 			for _, dir := range []string{dirIn, dirOut} {
-				add(w.owner, w.res, "falak.net.connections", in(int64(w.directional(st, dir)), with(w.attrs, str("falak.net.state", st), str("falak.net.direction", dir))))
+				add(w.owner, w.res, "forest.net.connections", in(int64(w.directional(st, dir)), with(w.attrs, str("forest.net.state", st), str("forest.net.direction", dir))))
 			}
 		}
-		add(w.owner, w.res, "falak.net.connections.long_lived", in(int64(w.longLived), w.attrs))
+		add(w.owner, w.res, "forest.net.connections.long_lived", in(int64(w.longLived), w.attrs))
 		keys := make([][2]string, 0, len(w.exposure))
 		for k := range w.exposure {
 			keys = append(keys, k)
 		}
 		sort.Slice(keys, func(i, j int) bool { return keys[i][0]+keys[i][1] < keys[j][0]+keys[j][1] })
 		for _, k := range keys {
-			add(w.owner, w.res, "falak.net.listeners", in(int64(w.exposure[k]), with(w.attrs, str("network.transport", k[0]), str("falak.net.exposure", k[1]))))
+			add(w.owner, w.res, "forest.net.listeners", in(int64(w.exposure[k]), with(w.attrs, str("network.transport", k[0]), str("forest.net.exposure", k[1]))))
 		}
 		if report == nil {
 			continue
@@ -98,7 +98,7 @@ func (c *Collector) encode(wls []*workload, usage ConntrackUsage, haveCT bool, r
 		}
 		sort.Slice(labels, func(i, j int) bool { return labels[i][0]+labels[i][1] < labels[j][0]+labels[j][1] })
 		for _, k := range labels {
-			add(w.owner, w.res, "falak.net.peer.connections", in(int64(conns[k]), with(w.attrs, str("falak.net.peer", k[0]), str("falak.net.direction", k[1]))))
+			add(w.owner, w.res, "forest.net.peer.connections", in(int64(conns[k]), with(w.attrs, str("forest.net.peer", k[0]), str("forest.net.direction", k[1]))))
 		}
 	}
 	if report != nil {
@@ -114,51 +114,51 @@ func (c *Collector) encode(wls []*workload, usage ConntrackUsage, haveCT bool, r
 			if res == nil {
 				continue // the workload is gone this pass
 			}
-			add(pc.owner, res, "falak.net.peer.io", in(int64(pc.rx), with(pc.attrs, str("network.io.direction", "receive"))))
-			add(pc.owner, res, "falak.net.peer.io", in(int64(pc.tx), with(pc.attrs, str("network.io.direction", "transmit"))))
+			add(pc.owner, res, "forest.net.peer.io", in(int64(pc.rx), with(pc.attrs, str("network.io.direction", "receive"))))
+			add(pc.owner, res, "forest.net.peer.io", in(int64(pc.tx), with(pc.attrs, str("network.io.direction", "transmit"))))
 		}
 		c.mu.Unlock()
 		for _, p := range report.Probes {
-			attrs := []*commonpb.KeyValue{str("falak.net.probe.target", p.Name), str("falak.net.probe.kind", p.Kind)}
+			attrs := []*commonpb.KeyValue{str("forest.net.probe.target", p.Name), str("forest.net.probe.kind", p.Kind)}
 			up := int64(0)
 			if p.OK {
 				up = 1
 			}
-			add("host", hostRes, "falak.net.probe.up", in(up, attrs))
+			add("host", hostRes, "forest.net.probe.up", in(up, attrs))
 			if p.ConnectMS != nil {
-				add("host", hostRes, "falak.net.probe.connect_time", dbl(*p.ConnectMS/1000, attrs))
+				add("host", hostRes, "forest.net.probe.connect_time", dbl(*p.ConnectMS/1000, attrs))
 			}
 		}
 		for _, r := range report.WireGuard {
-			attrs := []*commonpb.KeyValue{str("falak.net.wireguard.peer", wgPeerLabel(r)), str("network.interface.name", r.Interface)}
+			attrs := []*commonpb.KeyValue{str("forest.net.wireguard.peer", wgPeerLabel(r)), str("network.interface.name", r.Interface)}
 			if r.HandshakeAgeS != nil {
-				add("host", hostRes, "falak.net.wireguard.handshake.age", in(*r.HandshakeAgeS, attrs))
+				add("host", hostRes, "forest.net.wireguard.handshake.age", in(*r.HandshakeAgeS, attrs))
 			}
-			add("host", hostRes, "falak.net.wireguard.io", in(int64(r.RxBytes), with(attrs, str("network.io.direction", "receive"))))
-			add("host", hostRes, "falak.net.wireguard.io", in(int64(r.TxBytes), with(attrs, str("network.io.direction", "transmit"))))
+			add("host", hostRes, "forest.net.wireguard.io", in(int64(r.RxBytes), with(attrs, str("network.io.direction", "receive"))))
+			add("host", hostRes, "forest.net.wireguard.io", in(int64(r.TxBytes), with(attrs, str("network.io.direction", "transmit"))))
 		}
 	}
 	if haveCT {
-		add("host", hostRes, "falak.net.conntrack.entries", in(usage.Entries, nil))
-		add("host", hostRes, "falak.net.conntrack.limit", in(usage.Limit, nil))
+		add("host", hostRes, "forest.net.conntrack.entries", in(usage.Entries, nil))
+		add("host", hostRes, "forest.net.conntrack.limit", in(usage.Limit, nil))
 	}
 	type def struct {
 		name, unit string
 		sum        bool
 	}
 	defs := []def{
-		{"falak.net.connections", "{connection}", false},
-		{"falak.net.connections.long_lived", "{connection}", false},
-		{"falak.net.listeners", "{socket}", false},
-		{"falak.net.peer.connections", "{connection}", false},
-		{"falak.net.peer.io", "By", true},
-		{"falak.net.conntrack.entries", "{entry}", false},
-		{"falak.net.conntrack.limit", "{entry}", false},
-		{"falak.net.probe.connect_time", "s", false},
-		// No unit: "1" would become falak_net_probe_up_ratio.
-		{"falak.net.probe.up", "", false},
-		{"falak.net.wireguard.handshake.age", "s", false},
-		{"falak.net.wireguard.io", "By", true},
+		{"forest.net.connections", "{connection}", false},
+		{"forest.net.connections.long_lived", "{connection}", false},
+		{"forest.net.listeners", "{socket}", false},
+		{"forest.net.peer.connections", "{connection}", false},
+		{"forest.net.peer.io", "By", true},
+		{"forest.net.conntrack.entries", "{entry}", false},
+		{"forest.net.conntrack.limit", "{entry}", false},
+		{"forest.net.probe.connect_time", "s", false},
+		// No unit: "1" would become forest_net_probe_up_ratio.
+		{"forest.net.probe.up", "", false},
+		{"forest.net.wireguard.handshake.age", "s", false},
+		{"forest.net.wireguard.io", "By", true},
 	}
 	out := make([]*metricspb.ResourceMetrics, 0, len(all))
 	for _, owner := range sortedKeys(all) {

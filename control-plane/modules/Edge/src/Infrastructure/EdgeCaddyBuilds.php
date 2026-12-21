@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Edge\Infrastructure;
+namespace Forest\Edge\Infrastructure;
 
 /**
- * Falak's Caddy builds for servers' edges (Caddy + caddy-ratelimit + caddy-dns/cloudflare), baked into the control
- * plane image next to the agent binaries (falak-caddy-linux-<arch> with a .sha256 sidecar) and served at
+ * Forest's Caddy builds for servers' edges (Caddy + caddy-ratelimit + caddy-dns/cloudflare), baked into the control
+ * plane image next to the agent binaries (forest-caddy-linux-<arch> with a .sha256 sidecar) and served at
  * /install/edge/caddy-linux-<arch>. edge.caddy.apply carries the URL and checksum when a server needs rate limits.
  */
 final class EdgeCaddyBuilds
@@ -17,7 +17,7 @@ final class EdgeCaddyBuilds
             return null;
         }
 
-        $file = rtrim((string) (config('edge.caddy_builds_path') ?: config('fleet.agent.binaries_path')), '/')."/falak-caddy-linux-{$arch}";
+        $file = rtrim((string) (config('edge.caddy_builds_path') ?: config('fleet.agent.binaries_path')), '/')."/forest-caddy-linux-{$arch}";
 
         return is_file($file) ? $file : null;
     }

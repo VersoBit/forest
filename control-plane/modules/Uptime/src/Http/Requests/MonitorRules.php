@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Uptime\Http\Requests;
+namespace Forest\Uptime\Http\Requests;
 
 use Closure;
-use Falak\Uptime\Application\Probing\GuardedProber;
-use Falak\Uptime\Domain\Enums\MonitorType;
-use Falak\Uptime\Domain\Probing\AddressGuard;
-use Falak\Uptime\Domain\Probing\ExpectedStatus;
+use Forest\Uptime\Application\Probing\GuardedProber;
+use Forest\Uptime\Domain\Enums\MonitorType;
+use Forest\Uptime\Domain\Probing\AddressGuard;
+use Forest\Uptime\Domain\Probing\ExpectedStatus;
 use Illuminate\Validation\Rule;
 
 /**

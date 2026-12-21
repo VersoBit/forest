@@ -1,5 +1,5 @@
-==> /etc/mysql/conf.d/zz-falak.cnf (-rw-r--r--)
-# Rendered by falak-db at every container start: do not edit, changes are lost.
+==> /etc/mysql/conf.d/zz-forest.cnf (-rw-r--r--)
+# Rendered by forest-db at every container start: do not edit, changes are lost.
 # Memory limit: 2048 MiB
 
 [mysqld]
@@ -21,12 +21,12 @@ innodb_flush_log_at_trx_commit = 1
 binlog_expire_logs_seconds = 604800
 gtid_strict_mode = ON
 
-ssl_cert = /etc/falak/db/tls/server.crt
-ssl_key = /etc/falak/db/tls/server.key
+ssl_cert = /etc/forest/db/tls/server.crt
+ssl_key = /etc/forest/db/tls/server.key
 tls_version = TLSv1.2,TLSv1.3
 
 slow_query_log = ON
-slow_query_log_file = /var/log/falak-db/slow.log
+slow_query_log_file = /var/log/forest-db/slow.log
 long_query_time = 1.000
 ==> tuning
 innodb_buffer_pool_size = 1126M

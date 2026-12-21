@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Edge\Application\Actions;
+namespace Forest\Edge\Application\Actions;
 
-use Falak\Edge\Application\EdgeChanges;
-use Falak\Edge\Domain\Models\ServiceSetting;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sites\Contracts\Data\SiteData;
+use Forest\Edge\Application\EdgeChanges;
+use Forest\Edge\Domain\Models\ServiceSetting;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sites\Contracts\Data\SiteData;
 
 /**
  * IP lists of one public service of a compose site (on top of the site's: the allow list replaces the site's when set,

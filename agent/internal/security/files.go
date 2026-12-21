@@ -71,7 +71,7 @@ func (s *Security) envDir() string { return filepath.Join(s.d.RunDir, "env") }
 // directory (0700, root) is what keeps everyone else out. They are checked by containerSecretsCheck, never "fixed".
 func (s *Security) containerSecretsDir() string { return filepath.Join(s.d.RunDir, "secrets") }
 
-// exposedSecrets lists secret files under Falak's paths that other users can read or write (o+rwx bits): dotenv files
+// exposedSecrets lists secret files under Forest's paths that other users can read or write (o+rwx bits): dotenv files
 // under the sites root and the sites' env files on the tmpfs. Only regular files count, never symlinks.
 func (s *Security) exposedSecrets(ctx context.Context) (files []string, truncated bool) {
 	visit := func(all bool) func(string, fs.DirEntry) {

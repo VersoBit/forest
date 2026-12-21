@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Kernel\Security;
+namespace Forest\Kernel\Security;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -75,7 +75,7 @@ class KeyRing
 
     /**
      * Start a new data key for the purpose and retire the previous ones. They keep opening what they sealed;
-     * falak:keys:rotate-data re-encrypts that under the new key.
+     * forest:keys:rotate-data re-encrypts that under the new key.
      */
     public function rotate(string $purpose): DataKey
     {

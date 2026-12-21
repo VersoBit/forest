@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Recipes\Application\Actions;
+namespace Forest\Recipes\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Recipes\Domain\Models\Recipe;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Recipes\Domain\Models\Recipe;
 
 final class SaveRecipe
 {

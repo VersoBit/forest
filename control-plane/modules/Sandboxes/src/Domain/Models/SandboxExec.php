@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Sandboxes\Domain\Models;
+namespace Forest\Sandboxes\Domain\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;

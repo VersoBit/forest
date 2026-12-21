@@ -3,7 +3,7 @@ package relay
 import "encoding/json"
 
 // Subprotocol is accepted when a peer offers it (never required).
-const Subprotocol = "falak.terminal.v1"
+const Subprotocol = "forest.terminal.v1"
 
 // Text frame types (binary frames are raw bytes: output from the agent, keystrokes from clients).
 const (

@@ -1,10 +1,10 @@
 <?php
 
-use Falak\Config\Application\Validation\Resolver;
-use Falak\Config\ConfigServiceProvider;
-use Falak\Config\Tests\Support\ConfigCases;
+use Forest\Config\Application\Validation\Resolver;
+use Forest\Config\ConfigServiceProvider;
+use Forest\Config\Tests\Support\ConfigCases;
 
-// The shared falak.yaml cases (contracts/config/cases); agent/internal/configspec runs the same ones.
+// The shared forest.yaml cases (contracts/config/cases); agent/internal/configspec runs the same ones.
 
 $read = function (string $path): array {
     return ConfigCases::parse((string) file_get_contents($path), pathinfo($path, PATHINFO_EXTENSION) === 'json' ? 'json' : 'yaml');
@@ -79,7 +79,7 @@ test('parse case', function (string $path) use ($read) {
         ->and(ConfigCases::plain($doc))->toEqual(ConfigCases::expect($path));
 })->with(fn () => ConfigCases::inputs('parse'));
 
-// The PHP merge and reference checks (Falak\Config\Application\Validation\Resolver) against every resolve case, like
+// The PHP merge and reference checks (Forest\Config\Application\Validation\Resolver) against every resolve case, like
 // agent/internal/configspec does in Go: the resolved file, and the issues as sets of {code, pointer, source}.
 test('resolve case', function (string $path) use ($read) {
     [$doc, $error] = $read($path);

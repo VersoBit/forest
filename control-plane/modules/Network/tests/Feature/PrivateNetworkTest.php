@@ -1,17 +1,17 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Network\Application\ConvergePrivateNetwork;
-use Falak\Network\Contracts\PrivateNetwork as PrivateNetworkContract;
-use Falak\Network\Domain\Enums\ApplyStatus;
-use Falak\Network\Domain\Enums\KeyStatus;
-use Falak\Network\Domain\Models\PrivateNetwork;
-use Falak\Network\Domain\Models\PrivateNetworkMember;
-use Falak\Network\Events\PrivateNetworkChanged;
-use Falak\Network\Infrastructure\WireGuardKeys;
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Servers\Events\ServerDeleted;
+use Forest\Identity\Contracts\Role;
+use Forest\Network\Application\ConvergePrivateNetwork;
+use Forest\Network\Contracts\PrivateNetwork as PrivateNetworkContract;
+use Forest\Network\Domain\Enums\ApplyStatus;
+use Forest\Network\Domain\Enums\KeyStatus;
+use Forest\Network\Domain\Models\PrivateNetwork;
+use Forest\Network\Domain\Models\PrivateNetworkMember;
+use Forest\Network\Events\PrivateNetworkChanged;
+use Forest\Network\Infrastructure\WireGuardKeys;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Servers\Events\ServerDeleted;
 use Illuminate\Support\Facades\Event;
 use Tests\Support\FakeAgentGateway;
 
@@ -75,7 +75,7 @@ it('generates a key pair per member and installs the private key on the host onl
         ->and($member->key_status)->toBe(KeyStatus::Pending)
         ->and(WireGuardKeys::isPublicKey($member->public_key))->toBeTrue()
         ->and((new WireGuardKeys)->publicKeyFor(trim($write['payload']['content'])))->toBe($member->public_key)
-        ->and($write['payload'])->toMatchArray(['path' => "/etc/falak/wireguard/{$this->network->interface}.key", 'mode' => '0600', 'owner' => 'root'])
+        ->and($write['payload'])->toMatchArray(['path' => "/etc/forest/wireguard/{$this->network->interface}.key", 'mode' => '0600', 'owner' => 'root'])
         ->and(network_schema_errors('system.write_file', $write['payload']))->toBe([])
         ->and($member->toArray())->not->toHaveKey('private_key');
 

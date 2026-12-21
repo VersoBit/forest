@@ -16,7 +16,7 @@ import (
 // planted to make the root agent read, upload or delete a host file. So the agent never resolves spool paths by name:
 // it opens <volume>/spool and then <kind> component by component without following symlinks (os.Root, which also never
 // lets a path leave it), lists and Lstats entries through that handle, accepts only regular files with one link, opens
-// them O_NOFOLLOW and checks the opened file is the one it listed, and deletes with unlinkat on the handle. falak-db
+// them O_NOFOLLOW and checks the opened file is the one it listed, and deletes with unlinkat on the handle. forest-db
 // keeps <volume>/spool itself root's (0755): only spool/<kind> belongs to the engine.
 
 var errSpoolSymlink = errors.New("is a symlink: refused")
@@ -69,7 +69,7 @@ func regularSpoolFile(fi os.FileInfo) bool {
 	return true
 }
 
-// spoolEntries lists the shippable files of an opened spool directory: no dot-files (falak-db's), only regular files
+// spoolEntries lists the shippable files of an opened spool directory: no dot-files (forest-db's), only regular files
 // with one link, by Lstat through the handle.
 func spoolEntries(dir *os.Root) ([]spoolFile, error) {
 	d, err := dir.Open(".")
@@ -149,7 +149,7 @@ func (db *DB) dataFileInfo(volumeID, name string) (os.FileInfo, bool) {
 	return fi, true
 }
 
-// ensureRootSpool makes <volume>/spool a real directory, root's and 0755 (falak-db hands only spool/<kind> to the
+// ensureRootSpool makes <volume>/spool a real directory, root's and 0755 (forest-db hands only spool/<kind> to the
 // engine's user). A symlink in its place is refused.
 func ensureRootSpool(path string) error {
 	if fi, err := os.Lstat(path); err == nil && !fi.IsDir() {

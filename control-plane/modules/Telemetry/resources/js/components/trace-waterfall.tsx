@@ -1,10 +1,10 @@
-import { Button, IconButton } from '@/components/falak/button';
-import { CodeBlock } from '@/components/falak/code-block';
-import { CopyButton } from '@/components/falak/copy-button';
-import { EmptyState } from '@/components/falak/empty-state';
-import { SkeletonRows } from '@/components/falak/skeleton';
-import { StatusBadge } from '@/components/falak/status';
-import { Tag } from '@/components/falak/tag';
+import { Button, IconButton } from '@/components/forest/button';
+import { CodeBlock } from '@/components/forest/code-block';
+import { CopyButton } from '@/components/forest/copy-button';
+import { EmptyState } from '@/components/forest/empty-state';
+import { SkeletonRows } from '@/components/forest/skeleton';
+import { StatusBadge } from '@/components/forest/status';
+import { Tag } from '@/components/forest/tag';
 import { cn } from '@/lib/utils';
 import { Link } from '@inertiajs/react';
 import { ChevronDown, ChevronRight, SearchX, SquareArrowOutUpRight, X } from 'lucide-react';
@@ -80,7 +80,7 @@ export function buildRows(spans: SpanDto[]): { rows: WaterfallRow[]; totalMs: nu
 }
 
 export function spanCategory(span: SpanDto): string {
-    const type = span.attributes['falak.event.type'] ?? span.attributes['falak.timeline.phase'];
+    const type = span.attributes['forest.event.type'] ?? span.attributes['forest.timeline.phase'];
 
     return typeof type === 'string' ? type : span.kind.toLowerCase();
 }

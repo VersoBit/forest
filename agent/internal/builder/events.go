@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/commands"
 )
 
 // NDJSONSink writes one event per line (event.schema.json) to w.

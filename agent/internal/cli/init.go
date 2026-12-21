@@ -14,11 +14,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
-	"github.com/OthmanHaba/falak/agent/internal/configspec"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/configspec"
 )
 
-const initHead = "Written by `falak init` from the code (comments say why). Check it, then commit it.\nSchema and docs: " + configspec.SchemaID
+const initHead = "Written by `forest init` from the code (comments say why). Check it, then commit it.\nSchema and docs: " + configspec.SchemaID
 
 type initOptions struct {
 	full, force, yes, stdout, dockerfile bool
@@ -30,12 +30,12 @@ func cmdInit(ctx context.Context, a *App, args []string) error {
 	fs := a.flagSet("init")
 	var o initOptions
 	fs.BoolVar(&o.full, "full", false, "also write default values")
-	fs.BoolVar(&o.force, "force", false, "replace an existing falak.yaml")
+	fs.BoolVar(&o.force, "force", false, "replace an existing forest.yaml")
 	fs.BoolVar(&o.yes, "yes", false, "accept every default; ask nothing")
 	fs.BoolVar(&o.stdout, "stdout", false, "print the file instead of writing it")
-	fs.BoolVar(&o.dockerfile, "dockerfile", false, "write a starter Dockerfile for a language Falak doesn't build natively")
-	fs.BoolVar(&o.update, "update", false, "detect again and show what to add to the existing falak.yaml (a diff)")
-	fs.BoolVar(&o.write, "write", false, "--update: write the additions to falak.yaml")
+	fs.BoolVar(&o.dockerfile, "dockerfile", false, "write a starter Dockerfile for a language Forest doesn't build natively")
+	fs.BoolVar(&o.update, "update", false, "detect again and show what to add to the existing forest.yaml (a diff)")
+	fs.BoolVar(&o.write, "write", false, "--update: write the additions to forest.yaml")
 	projectFlag(fs, &o.project)
 	pos, err := a.parse(fs, args, 0, 1, "[dir] [--yes] [--stdout] [--json] [--full] [--force] [--dockerfile] [--update [--write]]")
 	if err != nil {
@@ -77,7 +77,7 @@ func cmdInit(ctx context.Context, a *App, args []string) error {
 			_ = a.printJSON(d)
 		}
 		u := d.Unsupported
-		return fmt.Errorf("%s (%s) isn't built natively by Falak and there is no Dockerfile: add one, or run `falak init --dockerfile` to write a starter one", langName(u.Language), u.Evidence)
+		return fmt.Errorf("%s (%s) isn't built natively by Forest and there is no Dockerfile: add one, or run `forest init --dockerfile` to write a starter one", langName(u.Language), u.Evidence)
 	}
 	if o.stdout && len(d.Dockerfiles) > 0 {
 		return usagef("--stdout can't show the starter Dockerfiles --dockerfile writes: run without --stdout (or --json)")
@@ -86,7 +86,7 @@ func cmdInit(ctx context.Context, a *App, args []string) error {
 	p := &prompter{a: a, ask: a.Interactive && !o.yes && !a.jsonOut, in: bufio.NewReader(a.Stdin)}
 	for _, off := range d.offers {
 		label := map[string]string{"database": "database", "redis": "Redis/Valkey instance"}[off.unit.Type]
-		if !p.confirm(fmt.Sprintf("Run %s (%s) as a Falak-managed %s?", off.service, off.image, label), true) {
+		if !p.confirm(fmt.Sprintf("Run %s (%s) as a Forest-managed %s?", off.service, off.image, label), true) {
 			d.declineOffer(off)
 		}
 	}
@@ -112,7 +112,7 @@ func cmdInit(ctx context.Context, a *App, args []string) error {
 	acct := &account{}
 	if a.loggedIn() {
 		if err := a.askAccount(ctx, p, o, d, dir, branch, acct); err != nil {
-			fmt.Fprintf(a.Stderr, "falak: skipped the account questions: %v\n", err)
+			fmt.Fprintf(a.Stderr, "forest: skipped the account questions: %v\n", err)
 			acct = &account{}
 		}
 	}
@@ -153,10 +153,10 @@ func cmdInit(ctx context.Context, a *App, args []string) error {
 		return err
 	}
 	content = spaceOut(content)
-	v := validateOffline(configFile{Path: "falak.yaml", Display: "falak.yaml", Format: "yaml", Raw: content}, "")
+	v := validateOffline(configFile{Path: "forest.yaml", Display: "forest.yaml", Format: "yaml", Raw: content}, "")
 	if !v.Valid {
-		printIssues(a.Stderr, "falak.yaml (generated)", v.Errors)
-		return errors.New("init generated an invalid falak.yaml (a bug: please report it); nothing written")
+		printIssues(a.Stderr, "forest.yaml (generated)", v.Errors)
+		return errors.New("init generated an invalid forest.yaml (a bug: please report it); nothing written")
 	}
 
 	if a.jsonOut {
@@ -181,7 +181,7 @@ func cmdInit(ctx context.Context, a *App, args []string) error {
 			return err
 		}
 	}
-	if err := writeInRepo(dir, "falak.yaml", content, o.force); err != nil {
+	if err := writeInRepo(dir, "forest.yaml", content, o.force); err != nil {
 		return err
 	}
 	if acct.project != nil {
@@ -218,7 +218,7 @@ func (a *App) initSummary(w io.Writer, d *detection, acct *account) {
 		}
 		parts = append(parts, fmt.Sprintf("%s (%s)", u.Key, what))
 	}
-	fmt.Fprintf(w, "Wrote falak.yaml: %s\n", strings.Join(parts, ", "))
+	fmt.Fprintf(w, "Wrote forest.yaml: %s\n", strings.Join(parts, ", "))
 	for _, df := range d.Dockerfiles {
 		fmt.Fprintf(w, "Wrote %s (a starter: check its build and start commands)\n", df.Path)
 	}
@@ -228,7 +228,7 @@ func (a *App) initSummary(w io.Writer, d *detection, acct *account) {
 	for _, n := range d.Notes {
 		fmt.Fprintln(w, "note:", n)
 	}
-	fmt.Fprintln(w, "Next: review it, `falak validate`, then `falak plan` (when logged in) and commit it.")
+	fmt.Fprintln(w, "Next: review it, `forest validate`, then `forest plan` (when logged in) and commit it.")
 }
 
 // spaceOut adds a blank line between top-level keys and between units, for reading.
@@ -371,7 +371,7 @@ func (a *App) askAccount(ctx context.Context, p *prompter, o initOptions, d *det
 	}
 	ref := o.project
 	if ref == "" {
-		ref = a.Getenv("FALAK_PROJECT")
+		ref = a.Getenv("FOREST_PROJECT")
 	}
 	pick := -1
 	for i, pr := range projects {
@@ -383,7 +383,7 @@ func (a *App) askAccount(ctx context.Context, p *prompter, o initOptions, d *det
 		return fmt.Errorf("no project %q", ref)
 	}
 	if pick < 0 {
-		// Linking needs a choice: -p, FALAK_PROJECT or an answer here; --yes never picks a project.
+		// Linking needs a choice: -p, FOREST_PROJECT or an answer here; --yes never picks a project.
 		if !p.ask {
 			d.Notes = append(d.Notes, "not linked to a project: pass -p <project> (or answer the questions without --yes) to link it")
 			return nil

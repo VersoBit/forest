@@ -1,33 +1,33 @@
 <?php
 
-namespace Falak\Builds\Application\Actions;
+namespace Forest\Builds\Application\Actions;
 
-use Falak\Builds\Domain\Models\Builder;
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Servers\Contracts\Data\ServerData;
-use Falak\Servers\Contracts\ServerType;
+use Forest\Builds\Domain\Models\Builder;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Servers\Contracts\Data\ServerData;
+use Forest\Servers\Contracts\ServerType;
 
 /**
- * Register a Falak server as a build worker: issue a builder token and let the agent install falak-builder as a
+ * Register a Forest server as a build worker: issue a builder token and let the agent install forest-builder as a
  * systemd service polling this control plane. Re-running rotates the token. A `builder` server is a pool builder
  * (any build of the organization); any other server gets a builder that only takes the builds pinned to it
  * (on-server builds). One builder per server (server_id is unique), so a server never runs two builds at once.
  *
- * The service runs in falak-build.slice, capped from the server's facts (memory, cores) so a build can't starve
+ * The service runs in forest-build.slice, capped from the server's facts (memory, cores) so a build can't starve
  * the server: see caps(). Its caps live in a separate env file, so they are re-rendered without a token rotation.
  */
 final class InstallServerBuilder
 {
-    public const ENV_PATH = '/etc/falak/builder.env';
+    public const ENV_PATH = '/etc/forest/builder.env';
 
-    public const CAPS_ENV_PATH = '/etc/falak/builder-caps.env';
+    public const CAPS_ENV_PATH = '/etc/forest/builder-caps.env';
 
-    public const UNIT_PATH = '/etc/systemd/system/falak-builder.service';
+    public const UNIT_PATH = '/etc/systemd/system/forest-builder.service';
 
-    public const SLICE = 'falak-build.slice';
+    public const SLICE = 'forest-build.slice';
 
     public const SLICE_PATH = '/etc/systemd/system/'.self::SLICE;
 
@@ -102,7 +102,7 @@ final class InstallServerBuilder
     /**
      * Re-render the caps of an installed server builder from new facts (memory / cores changed), without rotating
      * its token or restarting it (a restart would kill a running build). A builder installed before the caps existed
-     * (caps null) also gets the current unit, which joins falak-build.slice at falak-builder's next restart. The
+     * (caps null) also gets the current unit, which joins forest-build.slice at forest-builder's next restart. The
      * slice's limits apply at once (set-property --runtime, on top of the file); the BuildKit caps in the env file
      * apply at the next restart. Returns false when nothing changed or the agent is away.
      *
@@ -164,7 +164,7 @@ final class InstallServerBuilder
     }
 
     /**
-     * Limits for falak-builder on a server: MemoryMax = builds.caps.memory_percent (site servers) or
+     * Limits for forest-builder on a server: MemoryMax = builds.caps.memory_percent (site servers) or
      * dedicated_memory_percent (builder servers) of its RAM, cores − 1 (min 1) for CPU; unknown facts leave that cap out.
      *
      * @param  array<string, mixed>  $facts  agent facts (memory_bytes, cpus)
@@ -193,7 +193,7 @@ final class InstallServerBuilder
     {
         $lines = [
             '[Unit]',
-            'Description=Falak builds (capped so a build cannot take the server down)',
+            'Description=Forest builds (capped so a build cannot take the server down)',
             'Before=slices.target',
             '',
             '[Slice]',
@@ -218,18 +218,18 @@ final class InstallServerBuilder
     }
 
     /**
-     * Env for falak-builder's own caps (BuildKit memory/CPU, cgroup parent, disk guard).
+     * Env for forest-builder's own caps (BuildKit memory/CPU, cgroup parent, disk guard).
      *
      * @param  array{memory_max_bytes: ?int, cpus: ?int, tasks_max: int, io_weight: int, cpu_weight: int}  $caps
      */
     public static function capsEnvironment(array $caps): string
     {
         $env = array_filter([
-            'FALAK_BUILD_MEMORY_MB' => $caps['memory_max_bytes'] !== null ? intdiv($caps['memory_max_bytes'], 1024 ** 2) : null,
-            'FALAK_BUILD_CPUS' => $caps['cpus'],
-            'FALAK_BUILD_CGROUP_PARENT' => self::SLICE,
-            'FALAK_BUILD_MIN_FREE_GB' => is_numeric(config('builds.caps.min_free_gb')) ? (int) config('builds.caps.min_free_gb') : null,
-            'FALAK_BUILD_ABORT_FREE_GB' => is_numeric(config('builds.caps.abort_free_gb')) ? (int) config('builds.caps.abort_free_gb') : null,
+            'FOREST_BUILD_MEMORY_MB' => $caps['memory_max_bytes'] !== null ? intdiv($caps['memory_max_bytes'], 1024 ** 2) : null,
+            'FOREST_BUILD_CPUS' => $caps['cpus'],
+            'FOREST_BUILD_CGROUP_PARENT' => self::SLICE,
+            'FOREST_BUILD_MIN_FREE_GB' => is_numeric(config('builds.caps.min_free_gb')) ? (int) config('builds.caps.min_free_gb') : null,
+            'FOREST_BUILD_ABORT_FREE_GB' => is_numeric(config('builds.caps.abort_free_gb')) ? (int) config('builds.caps.abort_free_gb') : null,
         ], fn ($value) => $value !== null);
 
         return implode('', array_map(fn ($key, $value) => "{$key}={$value}\n", array_keys($env), $env));
@@ -253,10 +253,10 @@ final class InstallServerBuilder
         $url = rtrim((string) (config('fleet.panel_url') ?: config('app.url')), '/');
 
         return implode("\n", [
-            "FALAK_URL={$url}",
-            "FALAK_BUILDER_TOKEN={$token}",
-            'FALAK_BUILDER_NAME='.preg_replace('/[^A-Za-z0-9._-]/', '-', $builder->name),
-            'FALAK_BUILDER_DIR=/var/lib/falak-builder',
+            "FOREST_URL={$url}",
+            "FOREST_BUILDER_TOKEN={$token}",
+            'FOREST_BUILDER_NAME='.preg_replace('/[^A-Za-z0-9._-]/', '-', $builder->name),
+            'FOREST_BUILDER_DIR=/var/lib/forest-builder',
             '',
         ]);
     }
@@ -276,12 +276,12 @@ final class InstallServerBuilder
             set -euo pipefail
             arch=\$(uname -m); case "\$arch" in x86_64) arch=amd64 ;; aarch64|arm64) arch=arm64 ;; esac
             url={$url}; url="\${url//\{arch\}/\$arch}"
-            curl -fsSL --retry 3 -o /usr/local/bin/falak-builder.tmp "\$url"
-            chmod 0755 /usr/local/bin/falak-builder.tmp && mv /usr/local/bin/falak-builder.tmp /usr/local/bin/falak-builder
-            mkdir -p /var/lib/falak-builder
+            curl -fsSL --retry 3 -o /usr/local/bin/forest-builder.tmp "\$url"
+            chmod 0755 /usr/local/bin/forest-builder.tmp && mv /usr/local/bin/forest-builder.tmp /usr/local/bin/forest-builder
+            mkdir -p /var/lib/forest-builder
             systemctl daemon-reload
-            systemctl enable falak-builder >/dev/null
-            systemctl restart falak-builder
+            systemctl enable forest-builder >/dev/null
+            systemctl restart forest-builder
             SH;
     }
 
@@ -289,15 +289,15 @@ final class InstallServerBuilder
     {
         return <<<'UNIT'
             [Unit]
-            Description=Falak build worker
+            Description=Forest build worker
             After=network-online.target docker.service
             Wants=network-online.target
 
             [Service]
-            Slice=falak-build.slice
-            EnvironmentFile=/etc/falak/builder.env
-            EnvironmentFile=-/etc/falak/builder-caps.env
-            ExecStart=/usr/local/bin/falak-builder serve
+            Slice=forest-build.slice
+            EnvironmentFile=/etc/forest/builder.env
+            EnvironmentFile=-/etc/forest/builder-caps.env
+            ExecStart=/usr/local/bin/forest-builder serve
             Restart=always
             RestartSec=5
             KillMode=mixed

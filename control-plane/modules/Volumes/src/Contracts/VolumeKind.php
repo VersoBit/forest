@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Volumes\Contracts;
+namespace Forest\Volumes\Contracts;
 
 /**
  * Where a volume's data lives on its server.
@@ -10,13 +10,13 @@ enum VolumeKind: string
     /** A Docker named volume (compose stacks declare them). */
     case Docker = 'docker';
 
-    /** An ext4 image file loop-mounted under /var/lib/falak/volumes/<id>: a hard size limit, grown online. */
+    /** An ext4 image file loop-mounted under /var/lib/forest/volumes/<id>: a hard size limit, grown online. */
     case Sized = 'sized';
 
     /** A host path from the agent's allowlist (admins only). */
     case Bind = 'bind';
 
-    /** A classic site's shared path (/srv/falak/sites/<slug>/shared/<path>), on every server of the site. */
+    /** A classic site's shared path (/srv/forest/sites/<slug>/shared/<path>), on every server of the site. */
     case SharedPath = 'shared_path';
 
     public function label(): string

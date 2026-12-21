@@ -1,4 +1,4 @@
-import { type MetricPoint } from '@/components/falak/metric-chart';
+import { type MetricPoint } from '@/components/forest/metric-chart';
 import { combine } from './site-metrics';
 import { type MetricSeriesDto } from './types';
 

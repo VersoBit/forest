@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Deployments\Infrastructure;
+namespace Forest\Deployments\Infrastructure;
 
 use DateTimeImmutable;
-use Falak\Deployments\Contracts\Data\DeploymentSummary;
-use Falak\Deployments\Contracts\DeploymentDirectory;
-use Falak\Deployments\Domain\Enums\DeploymentStatus;
-use Falak\Deployments\Domain\Enums\StepStatus;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Deployments\Domain\Models\DeploymentStep;
-use Falak\Deployments\Domain\Models\Release;
+use Forest\Deployments\Contracts\Data\DeploymentSummary;
+use Forest\Deployments\Contracts\DeploymentDirectory;
+use Forest\Deployments\Domain\Enums\DeploymentStatus;
+use Forest\Deployments\Domain\Enums\StepStatus;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Deployments\Domain\Models\DeploymentStep;
+use Forest\Deployments\Domain\Models\Release;
 use Illuminate\Support\Carbon;
 
 final class EloquentDeploymentDirectory implements DeploymentDirectory

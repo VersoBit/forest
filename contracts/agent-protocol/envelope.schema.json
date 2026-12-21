@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/envelope.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/envelope.schema.json",
   "title": "Command envelope sent from control plane to agent",
   "type": "object",
   "required": ["id", "type", "timeout_s", "idempotency_key", "payload"],

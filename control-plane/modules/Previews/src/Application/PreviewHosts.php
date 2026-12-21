@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Previews\Application;
+namespace Forest\Previews\Application;
 
 use Closure;
 use Illuminate\Support\Str;

@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/transport"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/transport"
 )
 
 const testCaptureID = "01JA2B3C4D5E6F7G8H9J0K1M2N"
@@ -26,7 +26,7 @@ func TestCaptureSpecValidate(t *testing.T) {
 	ok := []CaptureSpec{
 		{CaptureID: testCaptureID},
 		{CaptureID: testCaptureID, Interface: "wireguard", DurationS: 60, MaxBytes: MaxCaptureBytes, Snaplen: FullSnaplen},
-		{CaptureID: testCaptureID, Container: &Container{Name: "falak-db-1"}, Filter: &CaptureFilter{Host: "10.0.0.0/8", Port: 5432, Protocol: "tcp", Direction: "in"}},
+		{CaptureID: testCaptureID, Container: &Container{Name: "forest-db-1"}, Filter: &CaptureFilter{Host: "10.0.0.0/8", Port: 5432, Protocol: "tcp", Direction: "in"}},
 		{CaptureID: testCaptureID, Filter: &CaptureFilter{Host: "2001:db8::1", Protocol: "icmp"}},
 	}
 	for _, s := range ok {
@@ -285,7 +285,7 @@ func TestUploadCaptureChunksAndRetries(t *testing.T) {
 		t.Errorf("path %s", cp.paths[3])
 	}
 	last := sha256.Sum256(data[3000:])
-	if h := cp.headers[3]; h["X-Falak-Chunk-Sha256"] != hex.EncodeToString(last[:]) || h["X-Falak-Upload-Size"] != "3504" || h["X-Falak-Upload-Sha256"] != hex.EncodeToString(sum[:]) {
+	if h := cp.headers[3]; h["X-Forest-Chunk-Sha256"] != hex.EncodeToString(last[:]) || h["X-Forest-Upload-Size"] != "3504" || h["X-Forest-Upload-Sha256"] != hex.EncodeToString(sum[:]) {
 		t.Errorf("headers %v", h)
 	}
 	if err := New(Options{CP: &fakeCP{status: 409}, RetryUnit: time.Millisecond}).uploadCapture(context.Background(), testCaptureID, path, int64(len(data)), "x"); err == nil {

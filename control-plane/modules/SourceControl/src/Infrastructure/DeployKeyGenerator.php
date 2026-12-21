@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\SourceControl\Infrastructure;
+namespace Forest\SourceControl\Infrastructure;
 
-use phpseclib3\Crypt\EC;
+use phpseclib4\Crypt\EC;
 
 /**
  * ed25519 deploy keys in OpenSSH formats.
@@ -15,7 +15,7 @@ class DeployKeyGenerator
     public function generate(string $comment): array
     {
         $key = EC::createKey('Ed25519');
-        $comment = preg_replace('/[^A-Za-z0-9@._:-]+/', '-', $comment) ?: 'falak';
+        $comment = preg_replace('/[^A-Za-z0-9@._:-]+/', '-', $comment) ?: 'forest';
         $public = trim($key->getPublicKey()->toString('OpenSSH', ['comment' => $comment]));
 
         return [

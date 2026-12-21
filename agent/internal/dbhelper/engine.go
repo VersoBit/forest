@@ -1,5 +1,5 @@
-// Package dbhelper is falak-db, the helper inside every Falak database image (images/db). The agent drives it with
-// `docker exec <ctr> falak-db <op>`: config rendering, health, backups and restores, and spooling WAL segments and
+// Package dbhelper is forest-db, the helper inside every Forest database image (images/db). The agent drives it with
+// `docker exec <ctr> forest-db <op>`: config rendering, health, backups and restores, and spooling WAL segments and
 // binlogs for point-in-time recovery. See docs/DB_IMAGES.md for the CLI contract.
 package dbhelper
 
@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 )
 
-// Engine is a database engine an image is built for (FALAK_DB_ENGINE in the image).
+// Engine is a database engine an image is built for (FOREST_DB_ENGINE in the image).
 type Engine string
 
 const (
@@ -93,24 +93,24 @@ func (e Engine) kvCLI() string {
 
 // Fixed paths inside the image. The ports are the container's: publishing is the agent's business.
 const (
-	ConfigDir    = "/etc/falak/db"
+	ConfigDir    = "/etc/forest/db"
 	pgConfPath   = ConfigDir + "/postgresql.conf"
 	pgHBAPath    = ConfigDir + "/pg_hba.conf"
-	myConfPath   = "/etc/mysql/conf.d/zz-falak.cnf"
+	myConfPath   = "/etc/mysql/conf.d/zz-forest.cnf"
 	kvConfPath   = ConfigDir + "/kv/server.conf"
 	kvACLPath    = ConfigDir + "/kv-acl/users.acl"
 	tlsDir       = ConfigDir + "/tls"
-	runDir       = "/run/falak-db"
+	runDir       = "/run/forest-db"
 	kvSocket     = runDir + "/server.sock"
 	pgSocketDir  = "/var/run/postgresql"
 	mySocket     = "/var/run/mysqld/mysqld.sock"
-	mySlowLog    = "/var/log/falak-db/slow.log" // mysqld cannot log to /dev/stderr (a pipe)
+	mySlowLog    = "/var/log/forest-db/slow.log" // mysqld cannot log to /dev/stderr (a pipe)
 	pgPort       = 5432
 	myPort       = 3306
 	kvPort       = 6379
-	defaultSpool = "/var/lib/falak/db/spool"
-	defaultTLS   = "/run/falak/db/tls"
-	recoveryConf = "falak-recovery.conf"
+	defaultSpool = "/var/lib/forest/db/spool"
+	defaultTLS   = "/run/forest/db/tls"
+	recoveryConf = "forest-recovery.conf"
 )
 
 // Env is the process environment (os.Getenv in production, a map in tests).
@@ -130,17 +130,17 @@ func dataDir(e Engine, env Env) string {
 	case Postgres:
 		return env.or("PGDATA", "/var/lib/postgresql/data")
 	case MySQL, MariaDB:
-		return env.or("FALAK_DB_DATA_DIR", "/var/lib/mysql")
+		return env.or("FOREST_DB_DATA_DIR", "/var/lib/mysql")
 	}
-	return env.or("FALAK_DB_DATA_DIR", "/data")
+	return env.or("FOREST_DB_DATA_DIR", "/data")
 }
 
-func spoolDir(env Env) string { return env.or("FALAK_DB_SPOOL", defaultSpool) }
+func spoolDir(env Env) string { return env.or("FOREST_DB_SPOOL", defaultSpool) }
 
 // passwordFile is where the superuser password lives. Passwords only ever come from files (Docker secrets or a
 // mounted tmpfs), never from environment values.
 func passwordFile(e Engine, env Env) string {
-	if f := env("FALAK_DB_PASSWORD_FILE"); f != "" {
+	if f := env("FOREST_DB_PASSWORD_FILE"); f != "" {
 		return f
 	}
 	switch e {
@@ -158,7 +158,7 @@ func passwordFile(e Engine, env Env) string {
 func readPassword(e Engine, env Env) (string, error) {
 	f := passwordFile(e, env)
 	if f == "" {
-		return "", fmt.Errorf("no password file: set FALAK_DB_PASSWORD_FILE")
+		return "", fmt.Errorf("no password file: set FOREST_DB_PASSWORD_FILE")
 	}
 	b, err := os.ReadFile(filepath.Clean(f))
 	if err != nil {
@@ -190,7 +190,7 @@ var forbiddenEnv = []string{
 func checkEnv(env Env) error {
 	for _, k := range forbiddenEnv {
 		if env(k) != "" {
-			return fmt.Errorf("%s is set: pass passwords as files (%s_FILE / FALAK_DB_PASSWORD_FILE), never as values", k, k)
+			return fmt.Errorf("%s is set: pass passwords as files (%s_FILE / FOREST_DB_PASSWORD_FILE), never as values", k, k)
 		}
 	}
 	return nil

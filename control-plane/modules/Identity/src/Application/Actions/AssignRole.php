@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Identity\Application\Actions;
+namespace Forest\Identity\Application\Actions;
 
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\User;
-use Falak\Identity\Infrastructure\SpatieOrganizationAccess;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\User;
+use Forest\Identity\Infrastructure\SpatieOrganizationAccess;
 use Spatie\Permission\PermissionRegistrar;
 
 /**

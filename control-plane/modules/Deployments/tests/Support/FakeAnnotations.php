@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Deployments\Tests\Support;
+namespace Forest\Deployments\Tests\Support;
 
 use DateTimeInterface;
-use Falak\Telemetry\Contracts\Annotations;
+use Forest\Telemetry\Contracts\Annotations;
 
 final class FakeAnnotations implements Annotations
 {

@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Servers\Application\Actions;
+namespace Forest\Servers\Application\Actions;
 
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Servers\Application\MachineChecks;
-use Falak\Servers\Application\ServerStatusUpdater;
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Domain\Models\MachineInspection;
-use Falak\Servers\Domain\Models\Server;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Servers\Application\MachineChecks;
+use Forest\Servers\Application\ServerStatusUpdater;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Domain\Models\MachineInspection;
+use Forest\Servers\Domain\Models\Server;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 

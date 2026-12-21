@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Volumes\Domain\Models;
+namespace Forest\Volumes\Domain\Models;
 
-use Falak\Databases\Contracts\DrillFrequency;
-use Falak\Volumes\Domain\Enums\Consistency;
+use Forest\Databases\Contracts\DrillFrequency;
+use Forest\Volumes\Domain\Enums\Consistency;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

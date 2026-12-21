@@ -21,7 +21,7 @@ import {
     Textarea,
     Tooltip,
     toast,
-} from '@/components/falak';
+} from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { HttpError, errorMessage, requestJson, type HttpMethod } from '@/lib/http';
 import { type ServiceTabProps } from '@/lib/registry';
@@ -194,7 +194,7 @@ function DomainDialog({
             open={open}
             onOpenChange={onOpenChange}
             title={domain ? `Edit ${domain.name}` : service ? `Add a domain for ${service}` : 'Add domain'}
-            description="Bring your own domain (Falak shows the DNS record and checks it), or generate one that works right away."
+            description="Bring your own domain (Forest shows the DNS record and checks it), or generate one that works right away."
             footer={
                 <>
                     <Button variant="ghost" onClick={() => onOpenChange(false)}>
@@ -456,7 +456,7 @@ function ZoneRateLimitText({ rule }: { rule: ZoneRateLimit }) {
     );
 }
 
-/** A domain's Cloudflare rate limit: Falak's edge (Caddy) has none, so the rule lives in the zone's rate limiting rules. */
+/** A domain's Cloudflare rate limit: Forest's edge (Caddy) has none, so the rule lives in the zone's rate limiting rules. */
 function RateLimitDialog({
     siteId,
     domain,
@@ -553,7 +553,7 @@ function RateLimitDialog({
                 <form id="rate-limit-form" onSubmit={save} className="grid gap-4">
                     {!data.proxied && (
                         <Callout tone="warning">
-                            Needs the Cloudflare proxy (orange cloud): Falak’s edge (Caddy) has no rate limiting, so a rule only applies to names
+                            Needs the Cloudflare proxy (orange cloud): Forest’s edge (Caddy) has no rate limiting, so a rule only applies to names
                             Cloudflare proxies.
                         </Callout>
                     )}
@@ -739,9 +739,9 @@ export function DomainsSettings({ ctx }: ServiceTabProps) {
                                                 <div className="flex flex-wrap items-center gap-2">
                                                     <span>Pending verification — add a TXT record, then click Verify:</span>
                                                     <span className="flex items-center gap-1">
-                                                        <code className="font-mono text-xs">{`_falak-challenge.${domain.name.replace(/^\*\./, '')}`}</code>
+                                                        <code className="font-mono text-xs">{`_forest-challenge.${domain.name.replace(/^\*\./, '')}`}</code>
                                                         <CopyButton
-                                                            value={`_falak-challenge.${domain.name.replace(/^\*\./, '')}`}
+                                                            value={`_forest-challenge.${domain.name.replace(/^\*\./, '')}`}
                                                             label="Copy name"
                                                             size="xs"
                                                         />
@@ -1554,7 +1554,7 @@ export function RoutingSettings({ ctx }: ServiceTabProps) {
                         error={errors.limits?.tailnet_only}
                         hint={
                             data.tailnet.configured || limits.tailnet_only
-                                ? 'Only your tailnet devices (plus the Allow only entries and Falak’s own checks) reach the site; everyone else gets 403. Keep the domains DNS only (not proxied by Cloudflare).'
+                                ? 'Only your tailnet devices (plus the Allow only entries and Forest’s own checks) reach the site; everyone else gets 403. Keep the domains DNS only (not proxied by Cloudflare).'
                                 : 'Save a Tailscale auth key in Settings → Tailscale and put the site’s servers on the tailnet first.'
                         }
                     >
@@ -1582,8 +1582,8 @@ function CloudflareTag({ cloudflare }: { cloudflare: NonNullable<EdgeDomain['clo
             content={
                 problem?.error ??
                 (pending
-                    ? `Falak is creating the DNS record in ${cloudflare.zone}.`
-                    : `DNS managed by Falak in ${cloudflare.zone}: ${cloudflare.records.map((record) => `${record.type} ${record.content}`).join(', ')}`)
+                    ? `Forest is creating the DNS record in ${cloudflare.zone}.`
+                    : `DNS managed by Forest in ${cloudflare.zone}: ${cloudflare.records.map((record) => `${record.type} ${record.content}`).join(', ')}`)
             }
         >
             <span>

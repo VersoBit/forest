@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Kernel\Support;
+namespace Forest\Kernel\Support;
 
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;

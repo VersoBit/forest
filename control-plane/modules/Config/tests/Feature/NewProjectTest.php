@@ -1,19 +1,19 @@
 <?php
 
-use Falak\Config\Domain\Enums\RunStatus;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Config\Domain\Models\ConfigSource;
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Identity\Contracts\Role;
-use Falak\Processes\Domain\Models\Worker;
-use Falak\Projects\Application\Actions\CreateProject;
-use Falak\Projects\Domain\Models\Environment;
-use Falak\Secrets\Application\Actions\CreateSecret;
-use Falak\Secrets\Contracts\SecretScope;
-use Falak\Servers\Domain\Enums\PhpVersionStatus;
-use Falak\Servers\Domain\Models\PhpVersion;
-use Falak\Sites\Contracts\Framework;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Config\Domain\Enums\RunStatus;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Config\Domain\Models\ConfigSource;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Identity\Contracts\Role;
+use Forest\Processes\Domain\Models\Worker;
+use Forest\Projects\Application\Actions\CreateProject;
+use Forest\Projects\Domain\Models\Environment;
+use Forest\Secrets\Application\Actions\CreateSecret;
+use Forest\Secrets\Contracts\SecretScope;
+use Forest\Servers\Domain\Enums\PhpVersionStatus;
+use Forest\Servers\Domain\Models\PhpVersion;
+use Forest\Sites\Contracts\Framework;
+use Forest\Sites\Domain\Models\Site;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -29,7 +29,7 @@ function config_new_project(): array
     $environment = $project->production();
     ConfigSource::query()->create([
         'organization_id' => $world->deploy->organization->id, 'project_id' => $project->id,
-        'source_connection_id' => $world->source->source_connection_id, 'repository' => 'acme/fresh', 'path' => 'falak.yaml', 'enabled' => true,
+        'source_connection_id' => $world->source->source_connection_id, 'repository' => 'acme/fresh', 'path' => 'forest.yaml', 'enabled' => true,
     ]);
 
     return [$world, $environment, $world->deploy->servers[0]->name];
@@ -79,9 +79,9 @@ it('only admins change the allowed servers, and only to servers of the organizat
         ->assertStatus(422)->assertJsonValidationErrors(['allowed_servers']);
 });
 
-// What `falak init` writes for a Laravel repository validates on the server too (they diverged in rc.1: a new unit's
+// What `forest init` writes for a Laravel repository validates on the server too (they diverged in rc.1: a new unit's
 // queue worker was refused because the unit wasn't known to be Laravel).
-it('validates falak init\'s Laravel files on a new project', function (string $golden) {
+it('validates forest init\'s Laravel files on a new project', function (string $golden) {
     [$world, $environment, $server] = config_new_project();
     ConfigSource::query()->where('project_id', $environment->project_id)->update(['allowed_servers' => json_encode([$world->deploy->servers[0]->id])]);
     $this->withToken(app(CreateApiToken::class)($world->deploy->user, $world->deploy->organization->id, 'cli', ['*'])->plainTextToken);
@@ -105,13 +105,13 @@ it('validates falak init\'s Laravel files on a new project', function (string $g
     $response = $this->postJson("/api/v1/projects/{$environment->project_id}/config/validate", ['file' => $file, 'environment' => 'production'])->assertOk();
 
     expect($response->json('data.errors'))->toBe([]);
-})->with(fn () => array_map(fn (string $f) => [$f], glob(__DIR__.'/../../../../../agent/internal/cli/testdata/init/*laravel*/expected.falak.yaml') ?: []));
+})->with(fn () => array_map(fn (string $f) => [$f], glob(__DIR__.'/../../../../../agent/internal/cli/testdata/init/*laravel*/expected.forest.yaml') ?: []));
 
 it('creates a unit with a `laravel` block on a PHP runtime as Laravel, with its queue worker', function () {
     [$world, $environment, $server] = config_new_project();
     ConfigSource::query()->where('project_id', $environment->project_id)->update(['allowed_servers' => json_encode([$world->deploy->servers[0]->id])]);
     $this->withToken(app(CreateApiToken::class)($world->deploy->user, $world->deploy->organization->id, 'cli', ['*'])->plainTextToken);
-    // What rc.1's `falak init` wrote: no `framework`.
+    // What rc.1's `forest init` wrote: no `framework`.
     $file = "version: 1\nunits:\n  web:\n    type: app\n    runtime: frankenphp\n    php: \"8.4\"\n    laravel: { scheduler: true }\n"
         ."    workers:\n      queue: { connection: database }\nenvironments:\n  production: { branch: main, servers: [{$server}] }\n";
 

@@ -2,7 +2,7 @@
   "environments": {
     "production": {
       "resolved": {
-        "$schema": "https://falak.sh/schema/v1.json",
+        "$schema": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/config/v1.schema.json",
         "version": 1,
         "units": {
           "web": {
@@ -24,7 +24,7 @@
     },
     "staging": {
       "resolved": {
-        "$schema": "https://falak.sh/schema/v1.json",
+        "$schema": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/config/v1.schema.json",
         "version": 1,
         "units": {
           "web": {

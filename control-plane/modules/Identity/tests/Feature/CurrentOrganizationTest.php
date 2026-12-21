@@ -1,11 +1,11 @@
 <?php
 
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Identity\Application\Actions\CreateOrganization;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\Exceptions\NoCurrentOrganization;
-use Falak\Identity\Domain\Models\User;
-use Falak\Identity\Infrastructure\ResolvedCurrentOrganization;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Identity\Application\Actions\CreateOrganization;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\Exceptions\NoCurrentOrganization;
+use Forest\Identity\Domain\Models\User;
+use Forest\Identity\Infrastructure\ResolvedCurrentOrganization;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;

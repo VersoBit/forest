@@ -1,17 +1,17 @@
-import { Button } from '@/components/falak/button';
-import { Callout } from '@/components/falak/callout';
-import { Checkbox } from '@/components/falak/checkbox';
-import { CodeBlock } from '@/components/falak/code-block';
-import { ConfirmDestructive } from '@/components/falak/confirm-destructive';
-import { DataTable, type DataTableColumn } from '@/components/falak/data-table';
-import { EmptyState } from '@/components/falak/empty-state';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { type MenuAction } from '@/components/falak/menu';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { Section } from '@/components/falak/section';
-import { StatusBadge, StatusDot } from '@/components/falak/status';
-import { Tag } from '@/components/falak/tag';
+import { Button } from '@/components/forest/button';
+import { Callout } from '@/components/forest/callout';
+import { Checkbox } from '@/components/forest/checkbox';
+import { CodeBlock } from '@/components/forest/code-block';
+import { ConfirmDestructive } from '@/components/forest/confirm-destructive';
+import { DataTable, type DataTableColumn } from '@/components/forest/data-table';
+import { EmptyState } from '@/components/forest/empty-state';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { type MenuAction } from '@/components/forest/menu';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { Section } from '@/components/forest/section';
+import { StatusBadge, StatusDot } from '@/components/forest/status';
+import { Tag } from '@/components/forest/tag';
 import SettingsLayout from '@/layouts/settings/layout';
 import { formatBytes } from '@/lib/utils';
 import { Link, router, useForm } from '@inertiajs/react';
@@ -164,8 +164,8 @@ export default function Builders({ builders, localConfigured, panelUrl, plainTok
         { label: 'Remove', icon: <Trash2 />, danger: true, onSelect: () => setRemoving(builder) },
     ];
 
-    const serveCommand = plainToken ? `FALAK_URL=${panelUrl} FALAK_BUILDER_TOKEN=${plainToken} falak-builder serve` : '';
-    const installCommand = `curl -fsSL ${panelUrl}/install/builder/linux-amd64 -o /usr/local/bin/falak-builder && chmod +x /usr/local/bin/falak-builder`;
+    const serveCommand = plainToken ? `FOREST_URL=${panelUrl} FOREST_BUILDER_TOKEN=${plainToken} forest-builder serve` : '';
+    const installCommand = `curl -fsSL ${panelUrl}/install/builder/linux-amd64 -o /usr/local/bin/forest-builder && chmod +x /usr/local/bin/forest-builder`;
 
     return (
         <SettingsLayout
@@ -187,7 +187,7 @@ export default function Builders({ builders, localConfigured, panelUrl, plainTok
                             'The token is set, but the builder process has not checked in yet. Start it next to the control plane.'
                         ) : (
                             <>
-                                Set <code className="font-mono text-xs">FALAK_LOCAL_BUILDER_TOKEN</code> to build on the control-plane host, or add a
+                                Set <code className="font-mono text-xs">FOREST_LOCAL_BUILDER_TOKEN</code> to build on the control-plane host, or add a
                                 builder server below.
                             </>
                         )}
@@ -199,7 +199,7 @@ export default function Builders({ builders, localConfigured, panelUrl, plainTok
 
             <Section
                 title="Builder servers"
-                description="Falak servers of type Builder. Falak installs and upgrades falak-builder on them for you."
+                description="Forest servers of type Builder. Forest installs and upgrades forest-builder on them for you."
                 aside={
                     can.manage && (
                         <Button asChild size="sm">
@@ -244,7 +244,7 @@ export default function Builders({ builders, localConfigured, panelUrl, plainTok
 
             <Section
                 title="External builders"
-                description="Run falak-builder on any machine with Docker (a CI runner, a spare box). It builds only this organization's sites."
+                description="Run forest-builder on any machine with Docker (a CI runner, a spare box). It builds only this organization's sites."
                 bare
             >
                 {plainToken && (
@@ -266,7 +266,7 @@ export default function Builders({ builders, localConfigured, panelUrl, plainTok
                         size: 'sm',
                         title: 'No external builders',
                         description: can.manage
-                            ? 'Create a token below, then start falak-builder with it.'
+                            ? 'Create a token below, then start forest-builder with it.'
                             : 'Ask an admin to create a builder token.',
                     }}
                 />

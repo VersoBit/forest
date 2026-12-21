@@ -1,19 +1,20 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
-use Falak\Databases\Application\AgentCommands;
-use Falak\Databases\Contracts\DrillStatus;
-use Falak\Databases\Domain\Enums\BackupStatus;
-use Falak\Databases\Domain\Models\Backup;
-use Falak\Databases\Domain\Models\BackupSchedule;
-use Falak\Databases\Domain\Models\Drill;
-use Falak\Databases\Infrastructure\CommandPayloads;
-use Falak\Databases\Infrastructure\ObjectStorage\ObjectStores;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Kernel\Security\BackupKeys;
-use Falak\Kernel\Security\DecryptionFailed;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Databases\Application\AgentCommands;
+use Forest\Databases\Application\ImagePullCredentials;
+use Forest\Databases\Contracts\DrillStatus;
+use Forest\Databases\Domain\Enums\BackupStatus;
+use Forest\Databases\Domain\Models\Backup;
+use Forest\Databases\Domain\Models\BackupSchedule;
+use Forest\Databases\Domain\Models\Drill;
+use Forest\Databases\Infrastructure\CommandPayloads;
+use Forest\Databases\Infrastructure\ObjectStorage\ObjectStores;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Kernel\Security\BackupKeys;
+use Forest\Kernel\Security\DecryptionFailed;
+use Forest\Servers\Contracts\ServerDirectory;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -23,7 +24,7 @@ use Throwable;
  * verified is restored into a throwaway container of the instance's image digest, on the instance's server or the
  * schedule's drill server, and checked. The agent skips it when the server lacks the memory or disk.
  *
- * Customer-held backups can't be drilled: the key never reaches Falak. Those drills are recorded as skipped.
+ * Customer-held backups can't be drilled: the key never reaches Forest. Those drills are recorded as skipped.
  */
 final class StartDrill
 {
@@ -33,6 +34,7 @@ final class StartDrill
         private readonly BackupKeys $keys,
         private readonly ServerDirectory $servers,
         private readonly AuditLog $audit,
+        private readonly ImagePullCredentials $pullCredentials,
     ) {}
 
     /**
@@ -60,7 +62,7 @@ final class StartDrill
 
         $skip = match (true) {
             $backup === null => 'No successful backup of this schedule to restore yet.',
-            $backup->isCustomerHeld() => 'The backups\' keys are customer-held: Falak cannot restore them to check (restore one yourself with your age identity).',
+            $backup->isCustomerHeld() => 'The backups\' keys are customer-held: Forest cannot restore them to check (restore one yourself with your age identity).',
             $instance->image_digest === null => 'The instance has no pinned image to restore into.',
             default => null,
         };
@@ -79,7 +81,7 @@ final class StartDrill
         }
 
         $drill->save();
-        $payload = CommandPayloads::drill($drill, $instance, $backup, $encryption, $url, $schedule->drill_query);
+        $payload = CommandPayloads::drill($drill, $instance, $backup, $encryption, $url, $schedule->drill_query, $this->pullCredentials->forInstance($instance));
         $key = "db.drill:{$drill->id}";
         $timeout = (int) config('databases.timeouts.drill', 7200);
 

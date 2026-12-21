@@ -1,4 +1,4 @@
-# Starter Dockerfile written by `falak init --dockerfile`: check the build and start commands.
+# Starter Dockerfile written by `forest init --dockerfile`: check the build and start commands.
 FROM golang:1.25 AS build
 WORKDIR /src
 COPY go.mod go.sum* ./

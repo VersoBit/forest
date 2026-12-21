@@ -12,11 +12,11 @@ import (
 	"log/slog"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/facts"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/system"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/facts"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/system"
 )
 
 // ReportVersion is the shape version of Report (bumped on incompatible changes).
@@ -151,7 +151,7 @@ type PublishedPort struct {
 type Binary struct {
 	Path    string `json:"path"`
 	Version string `json:"version,omitempty"`
-	// Source: falak, archive, vendor, nodesource, nvm, snap, manual.
+	// Source: forest, archive, vendor, nodesource, nvm, snap, manual.
 	Source  string `json:"source"`
 	Package string `json:"package,omitempty"`
 	Repo    string `json:"repo,omitempty"`

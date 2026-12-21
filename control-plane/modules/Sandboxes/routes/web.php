@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Sandboxes\Http\Controllers\Api\SandboxApiController;
-use Falak\Sandboxes\Http\Controllers\SandboxPageController;
+use Forest\Sandboxes\Http\Controllers\Api\SandboxApiController;
+use Forest\Sandboxes\Http\Controllers\SandboxPageController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'org'])->group(function () {

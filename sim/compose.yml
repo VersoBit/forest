@@ -1,32 +1,32 @@
-# Falak end-to-end simulation.
+# Forest end-to-end simulation.
 #
-#   make up        (= docker compose -p falak-sim --env-file sim.env --profile victoriametrics up -d --build)
+#   make up        (= docker compose -p forest-sim --env-file sim.env --profile victoriametrics up -d --build)
 #
 #   host ──https :8443──► edge (Caddy, internal CA TLS + agent mTLS) ──► control-plane (panel, FrankenPHP worker mode)
 #                                                                      ├► agent-api (/agent/*, /install/*, /api/internal/*)
 #                                                                      ├► reverb
 #                                                                      └► relay (terminal relay, Go)
-#   srv-app-1, srv-app-2, srv-db-1 (Ubuntu 24.04 + systemd) ── fleet network ──► edge as https://falak.test
+#   srv-app-1, srv-app-2, srv-db-1 (Ubuntu 24.04 + systemd) ── fleet network ──► edge as https://forest.test
 #                                                          └─ observability network ──► gateway:4318 (OTLP)
 #   control-plane, agent-api, horizon, reverb ── backend network ──► postgres, valkey
 # control-plane and agent-api run the production runtime (deploy/control-plane: Caddyfile, entrypoint, php.ini):
 # agents and the builder long-poll agent-api, which has its own PHP thread pool, so they never starve the panel.
 #
 # Caches (make up creates them; they survive `make reset`, `make clean-cache` / `make reset-all` wipe them):
-#   sim-apt-cache (apt-cacher-ng)    HTTP apt proxy of the servers (Proxy-Auto-Detect)       volume falak-sim-cache-apt
-#   sim-downloads (nginx)            runtime release mirror (FALAK_*_MIRROR) + ondrej PPA      volume falak-sim-cache-downloads
-#   sim-hub-mirror (registry proxy)  Docker Hub registry-mirror for srv-app-2 + BuildKit     volume falak-sim-cache-hub
-#   sim-ghcr-mirror (registry proxy) ghcr.io for srv-app-2 (via the edge, servers' /etc/hosts) volume falak-sim-cache-ghcr
+#   sim-apt-cache (apt-cacher-ng)    HTTP apt proxy of the servers (Proxy-Auto-Detect)       volume forest-sim-cache-apt
+#   sim-downloads (nginx)            runtime release mirror (FOREST_*_MIRROR) + ondrej PPA      volume forest-sim-cache-downloads
+#   sim-hub-mirror (registry proxy)  Docker Hub registry-mirror for srv-app-2 + BuildKit     volume forest-sim-cache-hub
+#   sim-ghcr-mirror (registry proxy) ghcr.io for srv-app-2 (via the edge, servers' /etc/hosts) volume forest-sim-cache-ghcr
 #   sim-prefetch (crane)             warms both registry caches with the E2E's images in the background
-#   builder-cache                    falak-builder composer/npm/bun/BuildKit caches           volume falak-sim-cache-builder
+#   builder-cache                    forest-builder composer/npm/bun/BuildKit caches           volume forest-sim-cache-builder
 # The product code paths are unchanged: apt, runtime downloads (sha256-verified), docker pulls and builds all
 # still run for real; only the bytes come from a local cache after the first run.
 #
-# Integration point: the Fleet module writes its CA certificate to $FALAK_CA_PATH/ca.pem
-# (= /falak/ca/ca.pem on the shared `falak-ca` volume); the edge watches that file and uses it
+# Integration point: the Fleet module writes its CA certificate to $FOREST_CA_PATH/ca.pem
+# (= /forest/ca/ca.pem on the shared `forest-ca` volume); the edge watches that file and uses it
 # to verify agent client certificates.
 
-name: falak-sim
+name: forest-sim
 
 include:
   - path: [../observability/compose.yml, ./observability.override.yml]
@@ -37,23 +37,23 @@ x-logging: &logging
   options: { max-size: "10m", max-file: "3" }
 
 x-control-plane: &control-plane
-  image: falak-sim/control-plane:dev
+  image: forest-sim/control-plane:dev
   logging: *logging
   restart: unless-stopped
   environment: &cp-env
-    APP_NAME: Falak
+    APP_NAME: Forest
     APP_ENV: local
     APP_DEBUG: "true"
     APP_KEY: ${APP_KEY}
-    APP_URL: https://falak.test
+    APP_URL: https://forest.test
     LOG_CHANNEL: stderr
     LOG_LEVEL: info
     DB_CONNECTION: pgsql
     DB_HOST: postgres
     DB_PORT: "5432"
-    DB_DATABASE: falak
-    DB_USERNAME: falak
-    DB_PASSWORD: falak
+    DB_DATABASE: forest
+    DB_USERNAME: forest
+    DB_PASSWORD: forest
     REDIS_CLIENT: phpredis
     REDIS_HOST: valkey
     REDIS_PORT: "6379"
@@ -61,7 +61,7 @@ x-control-plane: &control-plane
     QUEUE_CONNECTION: redis
     SESSION_DRIVER: redis
     BROADCAST_CONNECTION: reverb
-    FALAK_TERMINAL_RELAY: "1"
+    FOREST_TERMINAL_RELAY: "1"
     REVERB_APP_ID: ${REVERB_APP_ID}
     REVERB_APP_KEY: ${REVERB_APP_KEY}
     REVERB_APP_SECRET: ${REVERB_APP_SECRET}
@@ -72,48 +72,48 @@ x-control-plane: &control-plane
     REVERB_SCHEME: http
     REVERB_SERVER_PORT: "8080"
     # Fleet
-    FALAK_LOCAL_BUILDER_TOKEN: ${FALAK_LOCAL_BUILDER_TOKEN}
+    FOREST_LOCAL_BUILDER_TOKEN: ${FOREST_LOCAL_BUILDER_TOKEN}
     # The sim builder reaches a Docker daemon (host socket), so it also takes docker / compose builds, pushed to
     # the sim registry (plain HTTP on the fleet network; servers trust it as an insecure registry).
-    FALAK_LOCAL_BUILDER_MODES: native,docker
-    FALAK_REGISTRY_URL: sim-registry:5000
-    FALAK_REGISTRY_NAMESPACE: falak
-    # Hosted test domains <slug>.sites.falak.test, with Caddy's internal CA (no public ACME in the sim).
-    FALAK_TEST_DOMAIN: sites.falak.test
-    FALAK_TEST_DOMAIN_TLS: internal
-    FALAK_CA_PATH: /falak/ca
+    FOREST_LOCAL_BUILDER_MODES: native,docker
+    FOREST_REGISTRY_URL: sim-registry:5000
+    FOREST_REGISTRY_NAMESPACE: forest
+    # Hosted test domains <slug>.sites.forest.test, with Caddy's internal CA (no public ACME in the sim).
+    FOREST_TEST_DOMAIN: sites.forest.test
+    FOREST_TEST_DOMAIN_TLS: internal
+    FOREST_CA_PATH: /forest/ca
     # Key-encryption key: generated by the web role into the storage volume on first start (`make reset` drops it
-    # with the database). Production mounts /opt/falak/secrets/kek from the host instead.
-    FALAK_KEK_PATH: /app/storage/falak/kek
-    FALAK_KEK_PREVIOUS_PATH: /app/storage/falak/kek.previous
-    FALAK_KEK_GENERATE: "1"
-    FALAK_AGENT_TRUSTED_PROXIES: 10.77.10.0/24  # backend network: only the edge sets the fingerprint header
+    # with the database). Production mounts /opt/forest/secrets/kek from the host instead.
+    FOREST_KEK_PATH: /app/storage/forest/kek
+    FOREST_KEK_PREVIOUS_PATH: /app/storage/forest/kek.previous
+    FOREST_KEK_GENERATE: "1"
+    FOREST_AGENT_TRUSTED_PROXIES: 10.77.10.0/24  # backend network: only the edge sets the fingerprint header
     TRUSTED_PROXIES: 10.77.10.0/24              # trust the edge's X-Forwarded-Proto/Host (https URLs, client IPs)
-    FALAK_PANEL_URL: https://falak.test
-    FALAK_AGENT_API_URL: https://agents.falak.test/agent/v1   # mTLS API; server cert from the Falak CA
-    FALAK_EDGE_AGENT_API_HOST: agents.falak.test              # entrypoint issues that cert into /falak/ca
-    FALAK_OTLP_ENDPOINT: http://gateway:4318
-    FALAK_AGENT_BINARIES_PATH: /opt/falak/src/agent/bin
-    FALAK_AGENT_SCHEMAS_PATH: /opt/falak/src/contracts/agent-protocol
-    FALAK_TEMPLATES_PATH: /opt/falak/src/templates
-    FALAK_AGENT_WAKE_DRIVER: redis
+    FOREST_PANEL_URL: https://forest.test
+    FOREST_AGENT_API_URL: https://agents.forest.test/agent/v1   # mTLS API; server cert from the Forest CA
+    FOREST_EDGE_AGENT_API_HOST: agents.forest.test              # entrypoint issues that cert into /forest/ca
+    FOREST_OTLP_ENDPOINT: http://gateway:4318
+    FOREST_AGENT_BINARIES_PATH: /opt/forest/src/agent/bin
+    FOREST_AGENT_SCHEMAS_PATH: /opt/forest/src/contracts/agent-protocol
+    FOREST_TEMPLATES_PATH: /opt/forest/src/templates
+    FOREST_AGENT_WAKE_DRIVER: redis
     # The sim's servers are custom servers on one fleet network: Redis instances may use their private IPv4s (off in
     # production, where custom servers' private addresses can be NATed or on different networks).
-    FALAK_REDIS_CUSTOM_PRIVATE_NETWORK: "true"
+    FOREST_REDIS_CUSTOM_PRIVATE_NETWORK: "true"
     # Runtime release binaries through the sim's caching mirror (product feature, see docs/INSTALL.md).
-    FALAK_FRANKENPHP_MIRROR: https://downloads.falak.test/github/php/frankenphp/releases/download
-    FALAK_NODE_MIRROR: https://downloads.falak.test/nodejs
-    FALAK_BUN_MIRROR: https://downloads.falak.test/github/oven-sh/bun/releases/download
-    FALAK_DENO_MIRROR: https://downloads.falak.test/github/denoland/deno/releases/download
+    FOREST_FRANKENPHP_MIRROR: https://downloads.forest.test/github/php/frankenphp/releases/download
+    FOREST_NODE_MIRROR: https://downloads.forest.test/nodejs
+    FOREST_BUN_MIRROR: https://downloads.forest.test/github/oven-sh/bun/releases/download
+    FOREST_DENO_MIRROR: https://downloads.forest.test/github/denoland/deno/releases/download
     # Telemetry module -> observability stack
-    FALAK_GRAFANA_URL: http://grafana:3000
-    FALAK_LOKI_URL: http://loki:3100
-    FALAK_TEMPO_URL: http://tempo:3200
-    FALAK_METRICS_QUERY_URL: http://gateway:9090/prometheus
+    FOREST_GRAFANA_URL: http://grafana:3000
+    FOREST_LOKI_URL: http://loki:3100
+    FOREST_TEMPO_URL: http://tempo:3200
+    FOREST_METRICS_QUERY_URL: http://gateway:9090/prometheus
   volumes:
-    - falak-ca:/falak/ca
+    - forest-ca:/forest/ca
     - cp-storage:/app/storage
-    - ..:/opt/falak/src:ro
+    - ..:/opt/forest/src:ro
   # fleet: the control plane (web + Horizon workers running health checks) reaches servers directly,
   # as it would over their public addresses in production.
   networks: [backend, observability, fleet]
@@ -122,7 +122,7 @@ x-control-plane: &control-plane
       limits: { memory: 512m }
 
 x-server: &server
-  image: falak-sim/server:dev
+  image: forest-sim/server:dev
   build:
     context: .
     dockerfile: server.Dockerfile
@@ -133,13 +133,13 @@ x-server: &server
   environment: &server-env
     SIM_AGENT_ARCH: ${SIM_AGENT_ARCH:-arm64}
     SIM_SSH_PUBKEY: ${SIM_SSH_PUBKEY:-}
-    SIM_PANEL_URL: https://falak.test
+    SIM_PANEL_URL: https://forest.test
     SIM_OTLP_ENDPOINT: http://gateway:4318
     SIM_SERVER_ROLE: app
     SIM_APT_PROXY: http://sim-apt-cache:3142   # empty: apt goes direct
   volumes:
-    - ..:/opt/falak/src:ro                   # agent binary: /opt/falak/src/agent/bin/falak-agent-linux-$SIM_AGENT_ARCH
-    - edge-pki:/etc/falak/edge-pki:ro        # edge TLS root CA (trusted at boot)
+    - ..:/opt/forest/src:ro                   # agent binary: /opt/forest/src/agent/bin/forest-agent-linux-$SIM_AGENT_ARCH
+    - edge-pki:/etc/forest/edge-pki:ro        # edge TLS root CA (trusted at boot)
   networks: [fleet, observability]
   # Only on the servers: the ondrej/php PPA and GHCR resolve to the edge, which fronts pull-through caches of the
   # real upstreams (see the edge Caddyfile). Everything else (the caches themselves, BuildKit) resolves normally.
@@ -169,14 +169,14 @@ services:
     logging: *logging
     restart: unless-stopped
     environment:
-      POSTGRES_DB: falak
-      POSTGRES_USER: falak
-      POSTGRES_PASSWORD: falak
+      POSTGRES_DB: forest
+      POSTGRES_USER: forest
+      POSTGRES_PASSWORD: forest
     volumes:
       - pg-data:/var/lib/postgresql/data
     networks: [backend]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U falak -d falak"]
+      test: ["CMD-SHELL", "pg_isready -U forest -d forest"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -215,7 +215,7 @@ services:
     command: ["web"]
     environment:
       <<: *cp-env
-      FALAK_MIGRATE: "1"
+      FOREST_MIGRATE: "1"
     depends_on:
       postgres: { condition: service_healthy }
       valkey: { condition: service_healthy }
@@ -269,7 +269,7 @@ services:
 
   # Terminal relay (docs/plans/CONSOLE.md); production runs it from the control-plane image (role `relay`).
   relay:
-    image: falak-sim/relay:dev
+    image: forest-sim/relay:dev
     build:
       context: ../agent
       dockerfile: ../sim/relay.Dockerfile
@@ -288,29 +288,29 @@ services:
       start_interval: 1s
 
   edge:
-    image: falak-sim/edge:dev
+    image: forest-sim/edge:dev
     build: ./edge
     logging: *logging
     restart: unless-stopped
     init: true
     environment:
-      FALAK_EDGE_CA_FILE: /falak/ca/ca.pem
-      FALAK_AGENT_API_HOST: agents.falak.test
-      FALAK_EDGE_PKI_OUT: /falak/edge-pki
+      FOREST_EDGE_CA_FILE: /forest/ca/ca.pem
+      FOREST_AGENT_API_HOST: agents.forest.test
+      FOREST_EDGE_PKI_OUT: /forest/edge-pki
     volumes:
-      - falak-ca:/falak/ca:ro
-      - edge-pki:/falak/edge-pki
+      - forest-ca:/forest/ca:ro
+      - edge-pki:/forest/edge-pki
       - edge-data:/data
     ports:
       - "127.0.0.1:${SIM_EDGE_HTTPS_PORT:-8443}:443"
     networks:
       backend: {}
       fleet:
-        aliases: [falak.test, agents.falak.test, downloads.falak.test]
+        aliases: [forest.test, agents.forest.test, downloads.forest.test]
         ipv4_address: ${SIM_EDGE_FLEET_IP:-10.77.20.250}   # static: the servers' extra_hosts point here
     healthcheck:
       # Caddy is serving TLS and has published its root CA for the servers.
-      test: ["CMD-SHELL", "test -s /falak/edge-pki/root.crt && curl -fsS -o /dev/null http://localhost:2019/config/"]
+      test: ["CMD-SHELL", "test -s /forest/edge-pki/root.crt && curl -fsS -o /dev/null http://localhost:2019/config/"]
       interval: 3s
       timeout: 3s
       retries: 20
@@ -334,8 +334,8 @@ services:
       SIM_SERVER_ROLE: app
     # Docker Compose sites run here (nested dockerd): /var/lib/docker must not be on the container's overlayfs.
     volumes:
-      - ..:/opt/falak/src:ro
-      - edge-pki:/etc/falak/edge-pki:ro
+      - ..:/opt/forest/src:ro
+      - edge-pki:/etc/forest/edge-pki:ro
       - srv-app-2-docker:/var/lib/docker
       - srv-app-2-containerd:/var/lib/containerd
     deploy:
@@ -348,23 +348,23 @@ services:
       <<: *server-env
       SIM_SERVER_ROLE: db
 
-  # The control-plane host's shared builder (FALAK_LOCAL_BUILDER_TOKEN), polling the internal builder API.
+  # The control-plane host's shared builder (FOREST_LOCAL_BUILDER_TOKEN), polling the internal builder API.
   # Native builds run in the container; docker/compose builds use BuildKit through the host Docker socket
   # (a buildx docker-container builder attached to the fleet network, pushing to sim-registry).
   builder:
     build: ./builder
     environment:
-      FALAK_URL: https://falak.test
-      FALAK_BUILDER_TOKEN: ${FALAK_LOCAL_BUILDER_TOKEN}
-      FALAK_BUILDER_NAME: control-plane
-      SIM_BUILDKIT_NETWORK: falak-sim_fleet
+      FOREST_URL: https://forest.test
+      FOREST_BUILDER_TOKEN: ${FOREST_LOCAL_BUILDER_TOKEN}
+      FOREST_BUILDER_NAME: control-plane
+      SIM_BUILDKIT_NETWORK: forest-sim_fleet
       SIM_REGISTRY: sim-registry:5000
       SIM_HUB_MIRROR: sim-hub-mirror:5000
       # composer / npm / bun / BuildKit caches on the persistent builder-cache volume (default is under /tmp).
-      FALAK_BUILDER_CACHE_DIR: /root/.cache/falak-builder
+      FOREST_BUILDER_CACHE_DIR: /root/.cache/forest-builder
     volumes:
-      - ../agent/bin/falak-builder-linux-${SIM_AGENT_ARCH:-arm64}:/opt/falak/falak-builder:ro
-      - edge-pki:/falak/edge-pki:ro
+      - ../agent/bin/forest-builder-linux-${SIM_AGENT_ARCH:-arm64}:/opt/forest/forest-builder:ro
+      - edge-pki:/forest/edge-pki:ro
       - builder-cache:/root/.cache
       - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
@@ -395,7 +395,7 @@ services:
 
   # ---- persistent caches (see the header) -------------------------------------------------------------
   sim-apt-cache:
-    image: falak-sim/apt-cache:dev
+    image: forest-sim/apt-cache:dev
     build:
       context: ./caches
       dockerfile: apt-cache.Dockerfile
@@ -502,15 +502,15 @@ services:
 
 volumes:
   # Caches: external, so `docker compose down -v` (make reset) keeps them. Created by `make up`.
-  cache-apt: { name: falak-sim-cache-apt, external: true }
-  cache-downloads: { name: falak-sim-cache-downloads, external: true }
-  cache-hub: { name: falak-sim-cache-hub, external: true }
-  cache-ghcr: { name: falak-sim-cache-ghcr, external: true }
-  builder-cache: { name: falak-sim-cache-builder, external: true }
+  cache-apt: { name: forest-sim-cache-apt, external: true }
+  cache-downloads: { name: forest-sim-cache-downloads, external: true }
+  cache-hub: { name: forest-sim-cache-hub, external: true }
+  cache-ghcr: { name: forest-sim-cache-ghcr, external: true }
+  builder-cache: { name: forest-sim-cache-builder, external: true }
   pg-data:
   valkey-data:
   cp-storage:
-  falak-ca:
+  forest-ca:
   edge-pki:
   edge-data:
   registry-data:

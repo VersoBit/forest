@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Alerting\Infrastructure\Senders;
+namespace Forest\Alerting\Infrastructure\Senders;
 
 use Closure;
-use Falak\Alerting\Application\AlertMessage;
-use Falak\Alerting\Domain\Enums\ChannelType;
-use Falak\Kernel\Network\EndpointGuard;
+use Forest\Alerting\Application\AlertMessage;
+use Forest\Alerting\Domain\Enums\ChannelType;
+use Forest\Kernel\Network\EndpointGuard;
 
 /**
  * Generic JSON webhook signed with HMAC-SHA256. Config: {url, secret}.
  *
- * Receivers verify: `X-Falak-Signature == "sha256=" . hmac_sha256(secret, X-Falak-Timestamp . "." . raw_body)`
+ * Receivers verify: `X-Forest-Signature == "sha256=" . hmac_sha256(secret, X-Forest-Timestamp . "." . raw_body)`
  * and reject stale timestamps.
  */
 final class WebhookSender extends HttpSender
@@ -42,10 +42,10 @@ final class WebhookSender extends HttpSender
         $timestamp = (string) now()->getTimestamp();
 
         $this->post($url, $body, [
-            'X-Falak-Event' => $message->type,
-            'X-Falak-Delivery' => $message->id,
-            'X-Falak-Timestamp' => $timestamp,
-            'X-Falak-Signature' => self::signature($secret, $timestamp, $body),
+            'X-Forest-Event' => $message->type,
+            'X-Forest-Delivery' => $message->id,
+            'X-Forest-Timestamp' => $timestamp,
+            'X-Forest-Signature' => self::signature($secret, $timestamp, $body),
         ], [$secret], guarded: true);
     }
 

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Uptime\Domain\Models;
+namespace Forest\Uptime\Domain\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -25,7 +25,7 @@ class StatusPage extends Model
 
     /** Addresses nobody gets: the product's own words and brands a page could impersonate. */
     public const RESERVED = [
-        'falak', 'admin', 'api', 'status', 'login', 'logout', 'signup', 'register', 'www', 'support', 'help', 'billing',
+        'forest', 'admin', 'api', 'status', 'login', 'logout', 'signup', 'register', 'www', 'support', 'help', 'billing',
         'security', 'account', 'dashboard', 'app', 'docs', 'mail', 'root', 'system', 'official',
         'stripe', 'google', 'github', 'gitlab', 'paypal', 'apple', 'microsoft', 'amazon', 'aws', 'cloudflare', 'facebook',
         'meta', 'twitter', 'slack', 'discord', 'azure', 'openai', 'anthropic', 'netflix', 'shopify', 'visa', 'mastercard',

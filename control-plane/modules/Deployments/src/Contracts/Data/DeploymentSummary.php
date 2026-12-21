@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Deployments\Contracts\Data;
+namespace Forest\Deployments\Contracts\Data;
 
 use DateTimeImmutable;
 

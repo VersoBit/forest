@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Kernel\Security\Casts;
+namespace Forest\Kernel\Security\Casts;
 
 use Illuminate\Database\Eloquent\Model;
 

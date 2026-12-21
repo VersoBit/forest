@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Identity\Events;
+namespace Forest\Identity\Events;
 
 use Illuminate\Foundation\Events\Dispatchable;
 

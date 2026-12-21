@@ -7,12 +7,12 @@ import (
 	"testing"
 )
 
-// With FALAK_CADDY_BIN pointing at a Caddy build with caddy-ratelimit (the control plane image's edge-caddy stage, or
+// With FOREST_CADDY_BIN pointing at a Caddy build with caddy-ratelimit (the control plane image's edge-caddy stage, or
 // `xcaddy build --with github.com/mholt/caddy-ratelimit`), the rendered rate limits pass `caddy validate`.
 func TestRateLimitConfigValidatesWithCaddy(t *testing.T) {
-	bin := os.Getenv("FALAK_CADDY_BIN")
+	bin := os.Getenv("FOREST_CADDY_BIN")
 	if bin == "" {
-		t.Skip("FALAK_CADDY_BIN not set")
+		t.Skip("FOREST_CADDY_BIN not set")
 	}
 	p := Payload{Sites: []Site{
 		{ID: "shop", Domains: []string{"shop.example.com"}, Kind: "static", Root: t.TempDir(), TLS: &TLS{Mode: "off"},

@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Identity\Http\Middleware;
+namespace Forest\Identity\Http\Middleware;
 
 use Closure;
-use Falak\Identity\Contracts\Reauthentication;
+use Forest\Identity\Contracts\Reauthentication;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 

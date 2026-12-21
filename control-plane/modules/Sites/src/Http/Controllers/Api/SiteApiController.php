@@ -1,27 +1,27 @@
 <?php
 
-namespace Falak\Sites\Http\Controllers\Api;
+namespace Forest\Sites\Http\Controllers\Api;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Application\Actions\CreateSite;
-use Falak\Sites\Application\Actions\DeleteSite;
-use Falak\Sites\Application\Actions\SaveEnvironment;
-use Falak\Sites\Application\Actions\UpdateLaravelSettings;
-use Falak\Sites\Contracts\Data\LaravelSettings;
-use Falak\Sites\Contracts\OctaneServer;
-use Falak\Sites\Contracts\SiteDomains;
-use Falak\Sites\Contracts\SiteResourceExtension;
-use Falak\Sites\Domain\Dotenv;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Http\Controllers\GuardsManagedFields;
-use Falak\Sites\Http\Controllers\PresentsSites;
-use Falak\Sites\Http\Requests\StoreSiteRequest;
-use Falak\Volumes\Contracts\VolumeMounts;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Application\Actions\CreateSite;
+use Forest\Sites\Application\Actions\DeleteSite;
+use Forest\Sites\Application\Actions\SaveEnvironment;
+use Forest\Sites\Application\Actions\UpdateLaravelSettings;
+use Forest\Sites\Contracts\Data\LaravelSettings;
+use Forest\Sites\Contracts\OctaneServer;
+use Forest\Sites\Contracts\SiteDomains;
+use Forest\Sites\Contracts\SiteResourceExtension;
+use Forest\Sites\Domain\Dotenv;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Http\Controllers\GuardsManagedFields;
+use Forest\Sites\Http\Controllers\PresentsSites;
+use Forest\Sites\Http\Requests\StoreSiteRequest;
+use Forest\Volumes\Contracts\VolumeMounts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -84,7 +84,7 @@ final class SiteApiController extends Controller
     /**
      * DELETE /api/v1/sites/{site} {delete_volumes?: volume ids} → 202. The site is gone at once; stopping its PHP pools /
      * containers on the servers runs as agent commands afterwards (like DELETE /servers). Files under
-     * /srv/falak/sites/<slug> stay on the servers, and its volumes too except those listed in delete_volumes.
+     * /srv/forest/sites/<slug> stay on the servers, and its volumes too except those listed in delete_volumes.
      */
     public function destroy(Request $request, string $site, DeleteSite $delete): Response
     {

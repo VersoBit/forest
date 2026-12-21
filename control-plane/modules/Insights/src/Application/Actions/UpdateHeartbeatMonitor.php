@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Insights\Application\Actions;
+namespace Forest\Insights\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Insights\Domain\Models\HeartbeatMonitor;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Insights\Domain\Models\HeartbeatMonitor;
 
 final class UpdateHeartbeatMonitor
 {

@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Secrets\Contracts\Data;
+namespace Forest\Secrets\Contracts\Data;
 
-use Falak\Secrets\Contracts\SecretScope;
+use Forest\Secrets\Contracts\SecretScope;
 
 /**
  * The scopes whose secrets a consumer sees: its service, environment, project and organization (ids of

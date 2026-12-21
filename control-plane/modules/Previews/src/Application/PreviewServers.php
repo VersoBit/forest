@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Previews\Application;
+namespace Forest\Previews\Application;
 
-use Falak\Databases\Contracts\DatabaseDirectory;
-use Falak\Edge\Contracts\PreviewDomains;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteRuntime;
+use Forest\Databases\Contracts\DatabaseDirectory;
+use Forest\Edge\Contracts\PreviewDomains;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteRuntime;
 
 /**
  * Where a fork's pull request may run. Its code is untrusted: only on a server that hosts nothing but previews (no

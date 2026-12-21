@@ -11,7 +11,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // Network modes.
@@ -22,16 +22,16 @@ const (
 )
 
 // The sandboxes' bridge: every sandbox with a network has a veth on it, as an isolated bridge port (sandboxes can't
-// reach each other at L2), and reaches the outside only through the FALAK-SBX chain.
+// reach each other at L2), and reaches the outside only through the FOREST-SBX chain.
 const (
 	bridge    = "br-sbx"
 	subnet    = "10.88.0.0/16"
 	gatewayIP = "10.88.0.1"
 	proxyPort = "3128"
-	chain     = "FALAK-SBX"
-	natChain  = "FALAK-SBX-NAT"
-	rawChain  = "FALAK-SBX-PRE"
-	nftTable  = "falak_sbx"
+	chain     = "FOREST-SBX"
+	natChain  = "FOREST-SBX-NAT"
+	rawChain  = "FOREST-SBX-PRE"
+	nftTable  = "forest_sbx"
 )
 
 // blocked are the destinations no sandbox reaches (cloud metadata, private, CGNAT, "this network", IETF protocol
@@ -42,7 +42,7 @@ var blocked = []string{"169.254.0.0/16", "10.0.0.0/8", "172.16.0.0/12", "192.168
 
 // netnsName and vethName are derived from the id's random tail (a ULID's first 10 characters are its timestamp);
 // interface names are limited to 15 characters.
-func netnsName(id string) string { return "falak-sbx-" + id[len(id)-12:] }
+func netnsName(id string) string { return "forest-sbx-" + id[len(id)-12:] }
 func vethName(id string) string  { return "sbx" + id[len(id)-12:] }
 
 // allocator hands out sandbox addresses from the bridge's subnet, persisted in a JSON file (address → sandbox id).
@@ -178,7 +178,7 @@ func (s *Service) teardownNetns(ctx context.Context, id string) {
 	_, _ = s.d.Runner.Run(ctx, runner.Cmd{Name: "ip", Args: []string{"link", "del", vethName(id)}})
 }
 
-// rules renders the FALAK-SBX chains for iptables-restore --noflush: declaring a chain flushes it, so the whole set is
+// rules renders the FOREST-SBX chains for iptables-restore --noflush: declaring a chain flushes it, so the whole set is
 // replaced atomically and re-applying it is a no-op. internet lists the addresses of the sandboxes that may go out
 // (with NAT); everything else from the bridge is dropped, apart from allowlist sandboxes' egress proxy.
 func rules(internet []string) string {
@@ -282,7 +282,7 @@ func jumpsOnTop(listing, chain string, want [][]string) bool {
 }
 
 // antiSpoof renders the bridge table that drops a sandbox's frames carrying another address than its own (so the
-// per-address accepts and NAT in FALAK-SBX can trust the source) and anything that isn't IPv4 or ARP. sandboxes maps
+// per-address accepts and NAT in FOREST-SBX can trust the source) and anything that isn't IPv4 or ARP. sandboxes maps
 // veth → address.
 func antiSpoof(sandboxes map[string]string) string {
 	var b strings.Builder
@@ -316,7 +316,7 @@ func resolvConf(network string) string {
 	return "# no DNS in this sandbox (network: " + network + ")\n"
 }
 
-const hostsFile = "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\tfalak-sbx\n"
+const hostsFile = "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\tforest-sbx\n"
 
 // proxyEnv points an allowlisted sandbox's tools at the egress proxy.
 func proxyEnv() []string {

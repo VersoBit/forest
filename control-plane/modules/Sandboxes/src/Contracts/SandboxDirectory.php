@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Sandboxes\Contracts;
+namespace Forest\Sandboxes\Contracts;
 
-use Falak\Sandboxes\Contracts\Data\SandboxData;
+use Forest\Sandboxes\Contracts\Data\SandboxData;
 
 /**
  * Read-only sandbox lookups for other modules (Terminal opens consoles in them).

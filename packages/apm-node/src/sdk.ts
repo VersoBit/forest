@@ -18,15 +18,16 @@ import {
   type SpanProcessor,
 } from '@opentelemetry/sdk-trace-base';
 import type { Context } from '@opentelemetry/api';
-import { resolveOptions, type FalakOptions, type ResolvedOptions } from './config.js';
+import { resolveOptions, type ForestOptions, type ResolvedOptions } from './config.js';
 import { runtime } from './env.js';
 import { installProcessHandlers } from './exceptions.js';
 import { nodeInstrumentations } from './instrumentations.js';
-import { FalakSpanProcessor } from './mapping.js';
+import { ForestSpanProcessor } from './mapping.js';
 import { REDACTED, Redactor } from './redact.js';
-import { falakResourceAttributes } from './resource.js';
+import { forestResourceAttributes } from './resource.js';
+import { UNIX_EXPORT_ENDPOINT, unixSocketAgentFactory } from './transport.js';
 
-export interface FalakHandle {
+export interface ForestHandle {
   readonly options: ResolvedOptions;
   /** Export everything buffered. Bounded in time; never rejects. */
   forceFlush(): Promise<void>;
@@ -43,7 +44,7 @@ export interface StartOverrides {
   mode?: 'node' | 'basic';
 }
 
-let active: FalakHandle | undefined;
+let active: ForestHandle | undefined;
 
 /** Per-export budget; the agent is local, so anything slower means it is down. */
 const EXPORT_TIMEOUT_MS = 2_000;
@@ -64,7 +65,7 @@ function bounded(promise: Promise<unknown>, ms: number): Promise<void> {
 }
 
 /** Redacts log attributes by the same denylist as spans. */
-class FalakLogProcessor implements LogRecordProcessor {
+class ForestLogProcessor implements LogRecordProcessor {
   constructor(
     private readonly delegate: LogRecordProcessor,
     private readonly redactor: Redactor,
@@ -90,32 +91,34 @@ class FalakLogProcessor implements LogRecordProcessor {
   }
 }
 
-const noop: FalakHandle = {
+const noop: ForestHandle = {
   options: resolveOptions({ enabled: false }),
   forceFlush: async () => {},
   shutdown: async () => {},
 };
 
 /**
- * Start Falak APM. Idempotent: a second call returns the running handle.
+ * Start Forest APM. Idempotent: a second call returns the running handle.
  *
  * Node: NodeSDK + auto-instrumentations. Bun / Deno: a BasicTracerProvider with the same
- * exporters and processors (instrument handlers with `withFalakRequest`).
+ * exporters and processors (instrument handlers with `withForestRequest`).
  */
-export function start(options: FalakOptions = {}, overrides: StartOverrides = {}): FalakHandle {
+export function start(options: ForestOptions = {}, overrides: StartOverrides = {}): ForestHandle {
   if (active) return active;
 
   const opts = resolveOptions(options);
   if (!opts.enabled) return noop;
 
   const redactor = new Redactor(opts.redactKeys, opts.redactQueryLiterals);
-  const resource = resourceFromAttributes(falakResourceAttributes(opts));
+  const resource = resourceFromAttributes(forestResourceAttributes(opts));
   const sampler = new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(opts.sampleRate) });
-  const exporter = overrides.spanExporter ?? new OTLPTraceExporter({ url: `${opts.endpoint}/v1/traces`, timeoutMillis: EXPORT_TIMEOUT_MS });
+  const exportEndpoint = opts.transport === 'unix' ? UNIX_EXPORT_ENDPOINT : opts.endpoint;
+  const transportOptions = opts.transport === 'unix' ? { httpAgentOptions: unixSocketAgentFactory(opts.socket) } : {};
+  const exporter = overrides.spanExporter ?? new OTLPTraceExporter({ url: `${exportEndpoint}/v1/traces`, timeoutMillis: EXPORT_TIMEOUT_MS, ...transportOptions });
   const inner = overrides.spanProcessorFactory?.(exporter) ?? new BatchSpanProcessor(exporter);
-  const spanProcessor = new FalakSpanProcessor(inner, redactor, opts.redact);
+  const spanProcessor = new ForestSpanProcessor(inner, redactor, opts.redact);
   const logProcessor = opts.logs
-    ? new FalakLogProcessor(new BatchLogRecordProcessor({ exporter: new OTLPLogExporter({ url: `${opts.endpoint}/v1/logs`, timeoutMillis: EXPORT_TIMEOUT_MS }) }), redactor)
+    ? new ForestLogProcessor(new BatchLogRecordProcessor({ exporter: new OTLPLogExporter({ url: `${exportEndpoint}/v1/logs`, timeoutMillis: EXPORT_TIMEOUT_MS, ...transportOptions }) }), redactor)
     : undefined;
 
   const mode = overrides.mode ?? (runtime() === 'node' ? 'node' : 'basic');
@@ -138,7 +141,7 @@ export function start(options: FalakOptions = {}, overrides: StartOverrides = {}
         ? {
             metricReaders: [
               new PeriodicExportingMetricReader({
-                exporter: new OTLPMetricExporter({ url: `${opts.endpoint}/v1/metrics`, timeoutMillis: EXPORT_TIMEOUT_MS }),
+                exporter: new OTLPMetricExporter({ url: `${exportEndpoint}/v1/metrics`, timeoutMillis: EXPORT_TIMEOUT_MS, ...transportOptions }),
                 exportIntervalMillis: 60_000,
               }),
             ],
@@ -187,7 +190,7 @@ export function start(options: FalakOptions = {}, overrides: StartOverrides = {}
     });
   }
 
-  const handle: FalakHandle = {
+  const handle: ForestHandle = {
     options: opts,
     forceFlush: () => bounded(flush(), EXPORT_TIMEOUT_MS + 500),
     shutdown: async () => {
@@ -202,7 +205,7 @@ export function start(options: FalakOptions = {}, overrides: StartOverrides = {}
 }
 
 /** The running handle, if started. */
-export function current(): FalakHandle | undefined {
+export function current(): ForestHandle | undefined {
   return active;
 }
 

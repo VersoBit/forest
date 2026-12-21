@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Sites\Contracts;
+namespace Forest\Sites\Contracts;
 
 /**
  * The `site` prop every /sites/{id}/* Inertia page passes to the shared SiteLayout

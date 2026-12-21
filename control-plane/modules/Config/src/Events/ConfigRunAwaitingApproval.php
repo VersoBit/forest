@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Config\Events;
+namespace Forest\Config\Events;
 
-use Falak\Alerting\Contracts\Alertable;
-use Falak\Alerting\Contracts\Data\AlertData;
-use Falak\Alerting\Contracts\Severity;
+use Forest\Alerting\Contracts\Alertable;
+use Forest\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Contracts\Severity;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**
@@ -29,7 +29,7 @@ final class ConfigRunAwaitingApproval implements Alertable
 
     public function toAlert(): AlertData
     {
-        return new AlertData($this->organizationId, self::TYPE, Severity::Warning, "falak.yaml for {$this->environment} waits for an approval", "Its plan has risky changes: {$this->rules}.", $this->url,
+        return new AlertData($this->organizationId, self::TYPE, Severity::Warning, "forest.yaml for {$this->environment} waits for an approval", "Its plan has risky changes: {$this->rules}.", $this->url,
             dedupKey: "config-run:{$this->runId}:".self::TYPE.":{$this->planHash}", context: ['project_id' => $this->projectId, 'run_id' => $this->runId, 'environment' => $this->environment]);
     }
 }

@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Fleet\Contracts;
+namespace Forest\Fleet\Contracts;
 
-use Falak\Fleet\Contracts\Data\AgentUpgradeData;
-use Falak\Fleet\Contracts\Data\AgentVersionInfo;
-use Falak\Fleet\Contracts\Exceptions\AgentUpgradeUnavailable;
-use Falak\Fleet\Events\AgentUpgradeFailed;
-use Falak\Fleet\Events\AgentUpgradeSucceeded;
+use Forest\Fleet\Contracts\Data\AgentUpgradeData;
+use Forest\Fleet\Contracts\Data\AgentVersionInfo;
+use Forest\Fleet\Contracts\Exceptions\AgentUpgradeUnavailable;
+use Forest\Fleet\Events\AgentUpgradeFailed;
+use Forest\Fleet\Events\AgentUpgradeSucceeded;
 
 /**
  * Fleet agent upgrades: which servers run an older agent than the control plane ships, and `system.upgrade_agent`

@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Secrets\Application;
+namespace Forest\Secrets\Application;
 
-use Falak\Secrets\Contracts\AccessorType;
-use Falak\Secrets\Contracts\Data\SecretAccessor;
-use Falak\Secrets\Domain\Models\AccessLogEntry;
-use Falak\Secrets\Domain\Models\Secret;
+use Forest\Secrets\Contracts\AccessorType;
+use Forest\Secrets\Contracts\Data\SecretAccessor;
+use Forest\Secrets\Domain\Models\AccessLogEntry;
+use Forest\Secrets\Domain\Models\Secret;
 
 /**
  * Writes the secret access log. A deployment resolves its variables once per step (a build several times); each

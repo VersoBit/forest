@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Identity\Http\Controllers\Organizations;
+namespace Forest\Identity\Http\Controllers\Organizations;
 
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Kernel\Http\Controller;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;

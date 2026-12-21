@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Edge\Application;
+namespace Forest\Edge\Application;
 
-use Falak\Edge\Domain\Enums\InstallStatus;
-use Falak\Edge\Domain\Models\Certificate;
-use Falak\Edge\Domain\Models\CertificateInstall;
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Edge\Domain\Enums\InstallStatus;
+use Forest\Edge\Domain\Models\Certificate;
+use Forest\Edge\Domain\Models\CertificateInstall;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
 use Illuminate\Support\Str;
 
 /**

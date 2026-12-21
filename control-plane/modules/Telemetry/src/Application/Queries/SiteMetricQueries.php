@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Telemetry\Application\Queries;
+namespace Forest\Telemetry\Application\Queries;
 
-use Falak\Telemetry\Contracts\PromQl;
+use Forest\Telemetry\Contracts\PromQl;
 
 /**
  * Queries behind a site's Metrics tab (docs/plans/OBSERVABILITY.md, "The Metrics tab").
  *
- * - Traffic: request rate, 5xx rate and p95 latency from Tempo span metrics (`falak_site_id`), matching the
- *   falak-laravel-site dashboard; sites that send no spans get the same three from their edge access logs in Loki
+ * - Traffic: request rate, 5xx rate and p95 latency from Tempo span metrics (`forest_site_id`), matching the
+ *   forest-laravel-site dashboard; sites that send no spans get the same three from their edge access logs in Loki
  *   ({@see self::edge()}).
- * - Workload: the agent's `falak_workload_*` series of the site (its containers, its cgroup slice or the processes of
+ * - Workload: the agent's `forest_workload_*` series of the site (its containers, its cgroup slice or the processes of
  *   its unix user), against its limits and the capacity of its servers. "Rest of the server" is the host's usage minus
  *   the site's, so the two stack to the server's real usage. Usage and capacity are summed over the selected servers;
  *   limits are per server (a limit applies on each server, it does not add up).
@@ -34,8 +34,8 @@ final class SiteMetricQueries
     {
         $step = max(1, $step);
         $w = max(self::MIN_WINDOW, $step).'s';
-        $site = PromQl::label('falak_site_id', strtoupper($siteId));
-        $request = $site.',falak_event_type="request"';
+        $site = PromQl::label('forest_site_id', strtoupper($siteId));
+        $request = $site.',forest_event_type="request"';
         $queries = [
             'requests' => "sum(rate(traces_spanmetrics_calls_total{{$request}}[{$w}]))",
             'errors' => "sum(rate(traces_spanmetrics_calls_total{{$request},http_response_status_code=~\"5..\"}[{$w}]))",
@@ -47,54 +47,54 @@ final class SiteMetricQueries
         }
 
         $pattern = implode('|', array_map(fn (string $id) => preg_quote(strtoupper($id), '/'), $serverIds));
-        $servers = 'falak_server_id=~'.PromQl::quote($pattern);
+        $servers = 'forest_server_id=~'.PromQl::quote($pattern);
         $workload = "{$site},{$servers}";
         // OOM kills per step, over windows that do not overlap: the panel adds the points up into the range's total.
         $oomWindow = $step;
 
-        $siteCores = "sum(rate(falak_workload_cpu_time_seconds_total{{$workload}}[{$w}]))";
-        $siteUsed = "sum(falak_workload_memory_usage_bytes{{$workload},falak_memory_type=\"used\"})";
+        $siteCores = "sum(rate(forest_workload_cpu_time_seconds_total{{$workload}}[{$w}]))";
+        $siteUsed = "sum(forest_workload_memory_usage_bytes{{$workload},forest_memory_type=\"used\"})";
         // Busy host CPU time: everything but idle, iowait (a waiting CPU is free to run something else) and steal (time
         // the hypervisor gave to another guest: not this server's work).
         $hostCores = "sum(rate(system_cpu_time_seconds_total{{$servers},cpu_mode!~\"idle|iowait|steal\"}[{$w}]))";
         $hostUsed = "sum(system_memory_usage_bytes{{$servers},system_memory_state=\"used\"})";
-        $service = 'falak_server_id, service_name, falak_compose_service, falak_workload_name';
+        $service = 'forest_server_id, service_name, forest_compose_service, forest_workload_name';
 
         return $queries + [
             // Host utilisation (%) per server.
-            'cpu' => "avg by (falak_server_id) (system_cpu_utilization_ratio{{$servers}}) * 100",
-            'memory' => "avg by (falak_server_id) (system_memory_utilization_ratio{{$servers}}) * 100",
+            'cpu' => "avg by (forest_server_id) (system_cpu_utilization_ratio{{$servers}}) * 100",
+            'memory' => "avg by (forest_server_id) (system_memory_utilization_ratio{{$servers}}) * 100",
 
             // CPU, in cores.
             'site_cpu' => $siteCores,
             'site_cpu_rest' => "clamp_min({$hostCores} - ({$siteCores} or vector(0)), 0)",
-            'site_cpu_limit' => "sum by (falak_server_id) (falak_workload_cpu_limit{{$workload}})",
+            'site_cpu_limit' => "sum by (forest_server_id) (forest_workload_cpu_limit{{$workload}})",
             'server_cores' => "sum(system_cpu_logical_count{{$servers}})",
-            'site_cpu_throttled' => "sum(rate(falak_workload_cpu_throttled_periods_total{{$workload}}[{$w}])) / sum(rate(falak_workload_cpu_periods_total{{$workload}}[{$w}])) * 100",
+            'site_cpu_throttled' => "sum(rate(forest_workload_cpu_throttled_periods_total{{$workload}}[{$w}])) / sum(rate(forest_workload_cpu_periods_total{{$workload}}[{$w}])) * 100",
 
             // Memory, in bytes ("used" is anon + kernel; the page cache is reclaimable and shown apart, not stacked: the
             // host's "used" (total - available) leaves the cache out too, so used + rest = the server's used memory).
-            'site_memory' => "sum by (falak_memory_type) (falak_workload_memory_usage_bytes{{$workload}})",
+            'site_memory' => "sum by (forest_memory_type) (forest_workload_memory_usage_bytes{{$workload}})",
             'site_memory_rest' => "clamp_min({$hostUsed} - ({$siteUsed} or vector(0)), 0)",
-            'site_memory_limit' => "sum by (falak_server_id) (falak_workload_memory_limit_bytes{{$workload}})",
+            'site_memory_limit' => "sum by (forest_server_id) (forest_workload_memory_limit_bytes{{$workload}})",
             'server_memory' => "sum(system_memory_limit_bytes{{$servers}})",
-            'site_oom_kills' => "sum(increase(falak_workload_memory_oom_kills_total{{$workload}}[{$oomWindow}s]))",
+            'site_oom_kills' => "sum(increase(forest_workload_memory_oom_kills_total{{$workload}}[{$oomWindow}s]))",
 
             // I/O, in bytes / s. Native sites have no network of their own (not attributable without eBPF).
-            'site_disk_io' => "sum by (disk_io_direction) (rate(falak_workload_disk_io_bytes_total{{$workload}}[{$w}]))",
+            'site_disk_io' => "sum by (disk_io_direction) (rate(forest_workload_disk_io_bytes_total{{$workload}}[{$w}]))",
             ...($containers
-                ? ['site_network' => "sum by (network_io_direction) (rate(falak_workload_network_io_bytes_total{{$workload}}[{$w}]))"]
+                ? ['site_network' => "sum by (network_io_direction) (rate(forest_workload_network_io_bytes_total{{$workload}}[{$w}]))"]
                 : ['server_network' => "sum by (network_io_direction) (rate(system_network_io_bytes_total{{$servers},network_interface_name!=\"lo\"}[{$w}]))"]),
 
             // Processes.
-            'site_pids' => "sum(falak_workload_pids{{$workload}})",
-            'site_pids_limit' => "sum by (falak_server_id) (falak_workload_pids_limit{{$workload}})",
+            'site_pids' => "sum(forest_workload_pids{{$workload}})",
+            'site_pids_limit' => "sum by (forest_server_id) (forest_workload_pids_limit{{$workload}})",
 
             // One row per compose service / container (per server).
-            'services_cpu' => "sum by ({$service}) (rate(falak_workload_cpu_time_seconds_total{{$workload}}[{$w}]))",
-            'services_cpu_limit' => "sum by ({$service}) (falak_workload_cpu_limit{{$workload}})",
-            'services_memory' => "sum by ({$service}) (falak_workload_memory_usage_bytes{{$workload},falak_memory_type=\"used\"})",
-            'services_memory_limit' => "sum by ({$service}) (falak_workload_memory_limit_bytes{{$workload}})",
+            'services_cpu' => "sum by ({$service}) (rate(forest_workload_cpu_time_seconds_total{{$workload}}[{$w}]))",
+            'services_cpu_limit' => "sum by ({$service}) (forest_workload_cpu_limit{{$workload}})",
+            'services_memory' => "sum by ({$service}) (forest_workload_memory_usage_bytes{{$workload},forest_memory_type=\"used\"})",
+            'services_memory_limit' => "sum by ({$service}) (forest_workload_memory_limit_bytes{{$workload}})",
         ];
     }
 

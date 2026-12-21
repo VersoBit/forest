@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Network\Application\Listeners;
+namespace Forest\Network\Application\Listeners;
 
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\SkipsSandboxCommands;
-use Falak\Fleet\Events\CommandFailed;
-use Falak\Fleet\Events\CommandFinished;
-use Falak\Network\Domain\Models\TailscaleNode;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\SkipsSandboxCommands;
+use Forest\Fleet\Events\CommandFailed;
+use Forest\Fleet\Events\CommandFinished;
+use Forest\Network\Domain\Models\TailscaleNode;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Str;
 
@@ -46,7 +46,7 @@ final class HandleTailscaleOutcome implements ShouldQueue
 
         $node->forceFill([
             'status' => $running ? TailscaleNode::ACTIVE : TailscaleNode::ERROR,
-            'error' => $running ? null : (self::MESSAGES[$state] ?? "Tailscale is {$state} (journalctl -u falak-tailscaled)."),
+            'error' => $running ? null : (self::MESSAGES[$state] ?? "Tailscale is {$state} (journalctl -u forest-tailscaled)."),
             'hostname' => $string('hostname', 63) ?? $node->hostname,
             'ipv4' => $string('ipv4', 45),
             'ipv6' => $string('ipv6', 45),

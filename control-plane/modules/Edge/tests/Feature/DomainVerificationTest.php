@@ -1,18 +1,18 @@
 <?php
 
-use Falak\Edge\Application\Actions\AddDomain;
-use Falak\Edge\Application\Actions\VerifyDomain;
-use Falak\Edge\Application\EdgeChanges;
-use Falak\Edge\Application\Jobs\RecheckDomainVerification;
-use Falak\Edge\Contracts\EdgeRoutes;
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Edge\Domain\Enums\WwwRedirect;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Edge\Events\DomainAdded;
-use Falak\Edge\Infrastructure\Dns\DnsAnswer;
-use Falak\Edge\Infrastructure\Dns\DnsLookupFailed;
-use Falak\Edge\Infrastructure\Dns\DnsResolver;
-use Falak\Identity\Contracts\Role;
+use Forest\Edge\Application\Actions\AddDomain;
+use Forest\Edge\Application\Actions\VerifyDomain;
+use Forest\Edge\Application\EdgeChanges;
+use Forest\Edge\Application\Jobs\RecheckDomainVerification;
+use Forest\Edge\Contracts\EdgeRoutes;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Domain\Enums\WwwRedirect;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Edge\Events\DomainAdded;
+use Forest\Edge\Infrastructure\Dns\DnsAnswer;
+use Forest\Edge\Infrastructure\Dns\DnsLookupFailed;
+use Forest\Edge\Infrastructure\Dns\DnsResolver;
+use Forest\Identity\Contracts\Role;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;

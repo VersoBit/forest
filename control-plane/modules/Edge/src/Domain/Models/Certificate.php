@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Edge\Domain\Models;
+namespace Forest\Edge\Domain\Models;
 
-use Falak\Kernel\Security\Casts\Sealed;
+use Forest\Kernel\Security\Casts\Sealed;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * An uploaded TLS certificate, installed on servers with edge.cert.install as /etc/falak/certs/<name>.{crt,key}.
+ * An uploaded TLS certificate, installed on servers with edge.cert.install as /etc/forest/certs/<name>.{crt,key}.
  *
  * @property string $id
  * @property string $organization_id

@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Limits\Contracts;
+namespace Forest\Limits\Contracts;
 
-use Falak\Limits\Contracts\Data\CapacityItem;
+use Forest\Limits\Contracts\Data\CapacityItem;
 
 /**
  * Something that runs services on servers and knows their limits (Sites, Processes, Databases, Functions). Register

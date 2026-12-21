@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Databases\Application\Jobs;
+namespace Forest\Databases\Application\Jobs;
 
-use Falak\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Models\DatabaseInstance;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/deploy"
+	"github.com/VersoBit/forest/agent/internal/deploy"
 )
 
 func tarEntries(t *testing.T, b []byte) []*tar.Header {

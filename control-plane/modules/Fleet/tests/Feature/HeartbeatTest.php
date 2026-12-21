@@ -1,23 +1,23 @@
 <?php
 
-use Falak\Fleet\Application\Jobs\SweepFleet;
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Fleet\Contracts\AgentStatus;
-use Falak\Fleet\Domain\Models\AgentMetric;
-use Falak\Fleet\Events\AgentCameOnline;
-use Falak\Fleet\Events\AgentDatabasesReported;
-use Falak\Fleet\Events\AgentFactsReported;
-use Falak\Fleet\Events\AgentSecretsMissing;
-use Falak\Fleet\Events\AgentServiceEventsReported;
-use Falak\Fleet\Events\AgentVersionChanged;
-use Falak\Fleet\Events\AgentWentOffline;
+use Forest\Fleet\Application\Jobs\SweepFleet;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Fleet\Contracts\AgentStatus;
+use Forest\Fleet\Domain\Models\AgentMetric;
+use Forest\Fleet\Events\AgentCameOnline;
+use Forest\Fleet\Events\AgentDatabasesReported;
+use Forest\Fleet\Events\AgentFactsReported;
+use Forest\Fleet\Events\AgentSecretsMissing;
+use Forest\Fleet\Events\AgentServiceEventsReported;
+use Forest\Fleet\Events\AgentVersionChanged;
+use Forest\Fleet\Events\AgentWentOffline;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 
 require_once __DIR__.'/../Support/helpers.php';
 
 beforeEach(function () {
-    config(['fleet.ca_path' => sys_get_temp_dir().'/falak-ca-test']);
+    config(['fleet.ca_path' => sys_get_temp_dir().'/forest-ca-test']);
     [, $organization] = memberOf();
     $this->serverId = (string) Str::ulid();
     $this->enrolled = fleet_enroll($organization->id, $this->serverId);
@@ -173,9 +173,9 @@ it('reports OOM kills and restarts (service_events)', function () {
     Event::assertNotDispatched(AgentServiceEventsReported::class);
 
     $heartbeat = fleet_heartbeat(['service_events' => [
-        ['kind' => 'oom_kill', 'source' => 'container', 'name' => 'falak-shop-blue', 'site' => 'shop', 'count' => 1, 'at' => now()->toIso8601ZuluString()],
+        ['kind' => 'oom_kill', 'source' => 'container', 'name' => 'forest-shop-blue', 'site' => 'shop', 'count' => 1, 'at' => now()->toIso8601ZuluString()],
         ['kind' => 'restart', 'source' => 'slice', 'name' => 'worker_01j9z8y7x6w5v4t3s2r1q0p9na', 'count' => 3, 'at' => now()->toIso8601ZuluString()],
-        ['kind' => 'oom_kill', 'source' => 'container', 'name' => 'falak-db-x', 'instance' => '01HZYINST00000000000000001', 'count' => 2, 'at' => now()->toIso8601ZuluString()],
+        ['kind' => 'oom_kill', 'source' => 'container', 'name' => 'forest-db-x', 'instance' => '01HZYINST00000000000000001', 'count' => 2, 'at' => now()->toIso8601ZuluString()],
     ]]);
     expect(fleet_schema_errors('heartbeat.schema.json', $heartbeat))->toBe([])
         ->and(fleet_schema_errors('heartbeat.schema.json', fleet_heartbeat(['service_events' => [['kind' => 'panic', 'source' => 'container', 'name' => 'x', 'count' => 1, 'at' => now()->toIso8601ZuluString()]]])))->not->toBe([]);

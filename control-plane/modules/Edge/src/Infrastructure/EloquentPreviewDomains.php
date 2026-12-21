@@ -1,32 +1,32 @@
 <?php
 
-namespace Falak\Edge\Infrastructure;
+namespace Forest\Edge\Infrastructure;
 
-use Falak\Edge\Application\Actions\AddDomain;
-use Falak\Edge\Application\Actions\AddSecurityRule;
-use Falak\Edge\Application\PreviewRecords;
-use Falak\Edge\Contracts\Data\PreviewDomainData;
-use Falak\Edge\Contracts\EdgeRoutes;
-use Falak\Edge\Contracts\PreviewDomains;
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Edge\Domain\Enums\WwwRedirect;
-use Falak\Edge\Domain\Models\CloudflareZone;
-use Falak\Edge\Domain\Models\DnsCredential;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Edge\Domain\Models\PreviewDomain;
-use Falak\Edge\Domain\Models\PreviewRecord;
-use Falak\Edge\Infrastructure\Cloudflare\CloudflareApi;
-use Falak\Edge\Infrastructure\Cloudflare\CloudflareError;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Edge\Application\Actions\AddDomain;
+use Forest\Edge\Application\Actions\AddSecurityRule;
+use Forest\Edge\Application\PreviewRecords;
+use Forest\Edge\Contracts\Data\PreviewDomainData;
+use Forest\Edge\Contracts\EdgeRoutes;
+use Forest\Edge\Contracts\PreviewDomains;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Domain\Enums\WwwRedirect;
+use Forest\Edge\Domain\Models\CloudflareZone;
+use Forest\Edge\Domain\Models\DnsCredential;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Edge\Domain\Models\PreviewDomain;
+use Forest\Edge\Domain\Models\PreviewRecord;
+use Forest\Edge\Infrastructure\Cloudflare\CloudflareApi;
+use Forest\Edge\Infrastructure\Cloudflare\CloudflareError;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class EloquentPreviewDomains implements PreviewDomains
 {
-    /** Tag of the records Falak creates for previews (comments in Cloudflare). */
-    public const TAG = 'falak:preview';
+    /** Tag of the records Forest creates for previews (comments in Cloudflare). */
+    public const TAG = 'forest:preview';
 
     public function __construct(
         private readonly ServerDirectory $servers,
@@ -143,7 +143,7 @@ final class EloquentPreviewDomains implements PreviewDomains
         $needsRecord = $server->id !== $preview->server_id && ! $this->orgZoneCovers($site->organizationId, $host);
 
         if ($needsRecord && ! $preview->managed()) {
-            throw ValidationException::withMessages(['server_id' => 'Previews run on the preview edge server unless Falak manages the preview domain\'s DNS (Cloudflare).']);
+            throw ValidationException::withMessages(['server_id' => 'Previews run on the preview edge server unless Forest manages the preview domain\'s DNS (Cloudflare).']);
         }
 
         if ($needsRecord && ($server->ipv4 === null || $server->ipv4 === '')) {
@@ -195,12 +195,12 @@ final class EloquentPreviewDomains implements PreviewDomains
             $foreign = $existing->first(fn (array $r) => ! str_starts_with((string) ($r['comment'] ?? ''), self::TAG) && in_array($r['type'] ?? '', ['A', 'AAAA', 'CNAME'], true));
 
             if ($foreign !== null) {
-                throw new CloudflareError("{$name} already has a {$foreign['type']} record that Falak did not create: delete it in Cloudflare, then save again.", 409);
+                throw new CloudflareError("{$name} already has a {$foreign['type']} record that Forest did not create: delete it in Cloudflare, then save again.", 409);
             }
 
             $record = $ours !== null
                 ? $api->updateRecord($zone['id'], (string) $ours['id'], ['type' => 'A', 'content' => $ipv4, 'proxied' => false])
-                : $api->createRecord($zone['id'], ['type' => 'A', 'name' => $name, 'content' => $ipv4, 'proxied' => false, 'comment' => self::TAG.' wildcard (managed by Falak)']);
+                : $api->createRecord($zone['id'], ['type' => 'A', 'name' => $name, 'content' => $ipv4, 'proxied' => false, 'comment' => self::TAG.' wildcard (managed by Forest)']);
 
             $preview->forceFill(['zone_id' => $zone['id'], 'record_id' => (string) $record['id'], 'status' => 'active', 'error' => null])->save();
         } catch (CloudflareError $e) {
@@ -243,7 +243,7 @@ final class EloquentPreviewDomains implements PreviewDomains
             $api = CloudflareApi::with($preview->dnsCredential->api_token);
             $created = $record->record_id !== null
                 ? $api->updateRecord($preview->zone_id, $record->record_id, ['content' => $ipv4])
-                : $api->createRecord($preview->zone_id, ['type' => 'A', 'name' => $host, 'content' => $ipv4, 'proxied' => false, 'comment' => self::TAG.':'.$siteId.' (managed by Falak)']);
+                : $api->createRecord($preview->zone_id, ['type' => 'A', 'name' => $host, 'content' => $ipv4, 'proxied' => false, 'comment' => self::TAG.':'.$siteId.' (managed by Forest)']);
             $record->forceFill(['record_id' => (string) $created['id']])->save();
         } catch (CloudflareError $e) {
             throw ValidationException::withMessages(['domain' => "The DNS record for {$host} could not be created: {$e->getMessage()}"]);

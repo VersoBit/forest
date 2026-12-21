@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Edge\Domain\Models;
+namespace Forest\Edge\Domain\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * A DNS record Falak created for one preview host on a server other than the preview edge server.
+ * A DNS record Forest created for one preview host on a server other than the preview edge server.
  *
  * @property string $id
  * @property string $organization_id the preview site's

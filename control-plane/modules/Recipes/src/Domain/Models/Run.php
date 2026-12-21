@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Recipes\Domain\Models;
+namespace Forest\Recipes\Domain\Models;
 
-use Falak\Kernel\Security\Casts\SealedArray;
-use Falak\Recipes\Domain\Enums\RunStatus;
+use Forest\Kernel\Security\Casts\SealedArray;
+use Forest\Recipes\Domain\Enums\RunStatus;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;

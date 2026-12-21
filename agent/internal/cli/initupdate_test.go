@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// TestInitUpdateGolden runs `falak init --update` on testdata/update/<case>: the repository is the init fixture named
-// in its `repo` file, the existing falak.yaml is the case's; expected.diff is the proposed diff, expected.falak.yaml
+// TestInitUpdateGolden runs `forest init --update` on testdata/update/<case>: the repository is the init fixture named
+// in its `repo` file, the existing forest.yaml is the case's; expected.diff is the proposed diff, expected.forest.yaml
 // the file after --write.
 func TestInitUpdateGolden(t *testing.T) {
 	cases, err := os.ReadDir(filepath.Join("testdata", "update"))
@@ -24,26 +24,26 @@ func TestInitUpdateGolden(t *testing.T) {
 			}
 			h := newHarness(t, nil)
 			h.wd = copyRepo(t, filepath.Join("testdata", "init", strings.TrimSpace(string(repo))))
-			before, err := os.ReadFile(filepath.Join(src, "falak.yaml"))
+			before, err := os.ReadFile(filepath.Join(src, "forest.yaml"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			writeFile(t, h.wd, "falak.yaml", string(before))
+			writeFile(t, h.wd, "forest.yaml", string(before))
 
 			if code := h.run("init", "--update"); code != 0 {
 				t.Fatalf("update: %d %s", code, h.err.String())
 			}
 			golden(t, filepath.Join(src, "expected.diff"), h.out.Bytes())
 			golden(t, filepath.Join(src, "expected.notes"), h.err.Bytes())
-			if b, _ := os.ReadFile(filepath.Join(h.wd, "falak.yaml")); string(b) != string(before) {
+			if b, _ := os.ReadFile(filepath.Join(h.wd, "forest.yaml")); string(b) != string(before) {
 				t.Fatal("--update without --write changed the file")
 			}
 
 			if code := h.run("init", "--update", "--write"); code != 0 {
 				t.Fatalf("write: %d %s", code, h.err.String())
 			}
-			after, _ := os.ReadFile(filepath.Join(h.wd, "falak.yaml"))
-			golden(t, filepath.Join(src, "expected.falak.yaml"), after)
+			after, _ := os.ReadFile(filepath.Join(h.wd, "forest.yaml"))
+			golden(t, filepath.Join(src, "expected.forest.yaml"), after)
 
 			// Nothing the user wrote is gone: every line of the old file is still there, in order.
 			rest := string(after)
@@ -54,7 +54,7 @@ func TestInitUpdateGolden(t *testing.T) {
 				}
 				rest = rest[i+len(strings.TrimRight(line, " ")):]
 			}
-			if v := validateOffline(configFile{Path: "falak.yaml", Display: "falak.yaml", Format: "yaml", Raw: after}, ""); !v.Valid {
+			if v := validateOffline(configFile{Path: "forest.yaml", Display: "forest.yaml", Format: "yaml", Raw: after}, ""); !v.Valid {
 				t.Fatalf("invalid after update: %+v", v.Errors)
 			}
 
@@ -69,13 +69,13 @@ func TestInitUpdateGolden(t *testing.T) {
 func TestInitUpdateErrors(t *testing.T) {
 	h := newHarness(t, nil)
 	h.wd = copyRepo(t, filepath.Join("testdata", "init", "nextjs"))
-	if code := h.run("init", "--update"); code != ExitError || !strings.Contains(h.err.String(), "run `falak init` first") {
+	if code := h.run("init", "--update"); code != ExitError || !strings.Contains(h.err.String(), "run `forest init` first") {
 		t.Fatalf("no file: %d %s", code, h.err.String())
 	}
 	if code := h.run("init", "--write"); code != ExitUsage {
 		t.Fatalf("--write alone: %d", code)
 	}
-	writeFile(t, h.wd, "falak.yaml", "version: 2\nunits: {}\n")
+	writeFile(t, h.wd, "forest.yaml", "version: 2\nunits: {}\n")
 	if code := h.run("init", "--update"); code != ExitInvalid {
 		t.Fatalf("invalid file: %d %s", code, h.err.String())
 	}
@@ -96,7 +96,7 @@ func TestUnifiedDiff(t *testing.T) {
 func TestInitUpdateJSONWritten(t *testing.T) {
 	h := newHarness(t, nil)
 	h.wd = copyRepo(t, filepath.Join("testdata", "init", "node-express"))
-	writeFile(t, h.wd, "falak.yaml", "version: 1\nunits:\n  web:\n    type: app\n    runtime: node\n")
+	writeFile(t, h.wd, "forest.yaml", "version: 1\nunits:\n  web:\n    type: app\n    runtime: node\n")
 	for _, c := range []struct {
 		args    []string
 		written string
@@ -105,7 +105,7 @@ func TestInitUpdateJSONWritten(t *testing.T) {
 			t.Fatalf("%v: %d %s", c.args, code, h.out.String())
 		}
 	}
-	if b, _ := os.ReadFile(filepath.Join(h.wd, "falak.yaml")); !strings.Contains(string(b), "redis:") {
+	if b, _ := os.ReadFile(filepath.Join(h.wd, "forest.yaml")); !strings.Contains(string(b), "redis:") {
 		t.Fatalf("--write --json didn't write:\n%s", b)
 	}
 	if code := h.run("init", "--update", "--write", "--json"); code != 0 || !strings.Contains(h.out.String(), `"written": false`) {

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Telemetry\Tests\Support;
+namespace Forest\Telemetry\Tests\Support;
 
 /**
  * Writes tiny MaxMind DB files for tests (an IPv6 tree, IPv4 under ::/96, as DB-IP's files are): networks map to

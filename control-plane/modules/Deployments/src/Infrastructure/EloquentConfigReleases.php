@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Deployments\Infrastructure;
+namespace Forest\Deployments\Infrastructure;
 
-use Falak\Deployments\Application\Actions\TriggerDeployment;
-use Falak\Deployments\Application\Orchestration\Orchestrator;
-use Falak\Deployments\Contracts\ConfigReleases;
-use Falak\Deployments\Contracts\Exceptions\DeploymentTriggerBusy;
-use Falak\Deployments\Domain\Enums\DeploymentStatus;
-use Falak\Deployments\Domain\Enums\Trigger;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Deployments\Domain\Models\Release;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Deployments\Application\Actions\TriggerDeployment;
+use Forest\Deployments\Application\Orchestration\Orchestrator;
+use Forest\Deployments\Contracts\ConfigReleases;
+use Forest\Deployments\Contracts\Exceptions\DeploymentTriggerBusy;
+use Forest\Deployments\Domain\Enums\DeploymentStatus;
+use Forest\Deployments\Domain\Enums\Trigger;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Deployments\Domain\Models\Release;
+use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Validation\ValidationException;
 
 final class EloquentConfigReleases implements ConfigReleases

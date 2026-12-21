@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Secrets\Application\Actions;
+namespace Forest\Secrets\Application\Actions;
 
-use Falak\Alerting\Contracts\Alerts;
-use Falak\Alerting\Contracts\Data\AlertData;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\OrganizationDirectory;
-use Falak\Secrets\Application\AccessRecorder;
-use Falak\Secrets\Application\SecretCipher;
-use Falak\Secrets\Contracts\Data\SecretAccessor;
-use Falak\Secrets\Domain\Models\Secret;
-use Falak\Secrets\Domain\Models\SecretVersion;
+use Forest\Alerting\Contracts\Alerts;
+use Forest\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\OrganizationDirectory;
+use Forest\Secrets\Application\AccessRecorder;
+use Forest\Secrets\Application\SecretCipher;
+use Forest\Secrets\Contracts\Data\SecretAccessor;
+use Forest\Secrets\Domain\Models\Secret;
+use Forest\Secrets\Domain\Models\SecretVersion;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;

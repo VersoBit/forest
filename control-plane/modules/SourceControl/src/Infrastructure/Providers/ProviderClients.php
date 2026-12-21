@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\SourceControl\Infrastructure\Providers;
+namespace Forest\SourceControl\Infrastructure\Providers;
 
-use Falak\SourceControl\Contracts\ProviderType;
+use Forest\SourceControl\Contracts\ProviderType;
 use Illuminate\Contracts\Container\Container;
 
 class ProviderClients

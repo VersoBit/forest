@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Config\Contracts\ConfigScope;
-use Falak\Limits\Contracts\ResourceLimits;
-use Falak\Limits\Infrastructure\Config\LimitsReconciler;
+use Forest\Config\Contracts\ConfigScope;
+use Forest\Limits\Contracts\ResourceLimits;
+use Forest\Limits\Infrastructure\Config\LimitsReconciler;
 
 $scope = fn () => new ConfigScope('org', 'project', 'env', 'production');
 $today = ['units' => ['web' => ['type' => 'app', 'limits' => ['memory' => '1g', 'cpus' => 1.0, 'log' => ['max_files' => 5]]]]];

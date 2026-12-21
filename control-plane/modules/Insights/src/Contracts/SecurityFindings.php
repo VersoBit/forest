@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Insights\Contracts;
+namespace Forest\Insights\Contracts;
 
 use DateTimeInterface;
-use Falak\Insights\Contracts\Data\IssueData;
+use Forest\Insights\Contracts\Data\IssueData;
 
 /**
  * Security Issues (kind `security`, docs/plans/OBSERVABILITY.md phase 4): what an analysis of the traffic, the

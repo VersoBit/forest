@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // PeerStats is one WireGuard peer's health as `wg show` reports it (docs/plans/network/connections.md).

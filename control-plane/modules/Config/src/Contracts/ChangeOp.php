@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Config\Contracts;
+namespace Forest\Config\Contracts;
 
 /**
  * What a planned {@see Change} does to a resource or a field.

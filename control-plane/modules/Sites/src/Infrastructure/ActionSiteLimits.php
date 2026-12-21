@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Sites\Infrastructure;
+namespace Forest\Sites\Infrastructure;
 
-use Falak\Sites\Application\Actions\UpdateSiteLimits;
-use Falak\Sites\Contracts\SiteLimits;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Sites\Application\Actions\UpdateSiteLimits;
+use Forest\Sites\Contracts\SiteLimits;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Validation\ValidationException;
 
 final class ActionSiteLimits implements SiteLimits

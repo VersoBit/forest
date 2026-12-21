@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Insights\Application;
+namespace Forest\Insights\Application;
 
 use Carbon\CarbonInterface;
-use Falak\Insights\Contracts\IssueKind;
-use Falak\Insights\Contracts\IssueStatus;
-use Falak\Insights\Domain\Models\Issue;
-use Falak\Insights\Events\IssueOpened;
-use Falak\Insights\Events\IssueRegressed;
-use Falak\Insights\Events\IssueResolved;
+use Forest\Insights\Contracts\IssueKind;
+use Forest\Insights\Contracts\IssueStatus;
+use Forest\Insights\Domain\Models\Issue;
+use Forest\Insights\Events\IssueOpened;
+use Forest\Insights\Events\IssueRegressed;
+use Forest\Insights\Events\IssueResolved;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 

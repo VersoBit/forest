@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Fleet\Http\Controllers\CommandController;
+use Forest\Fleet\Http\Controllers\CommandController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'org'])->group(function () {

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// MariaDB 11 clients require TLS by default, even on the private socket: falak-db's option files turn it off there
+// MariaDB 11 clients require TLS by default, even on the private socket: forest-db's option files turn it off there
 // (a drill's server has no certificate). MySQL's are left alone.
 func TestMariaDBClientSkipsTLSOnTheSocket(t *testing.T) {
 	b, err := newTestHelper(t, MariaDB).mysqlDefaults()

@@ -24,16 +24,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/localedge"
-	"github.com/OthmanHaba/falak/agent/internal/logs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/localedge"
+	"github.com/VersoBit/forest/agent/internal/logs"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // Client is a minimal Caddy admin API client.
 type Client struct {
-	// Base is unix:///run/falak-edge/admin.sock (the admin socket) or an http:// URL (tests).
+	// Base is unix:///run/forest-edge/admin.sock (the admin socket) or an http:// URL (tests).
 	Base string
 	// Fallback is used while the socket does not exist yet: a Caddy started from an older config, before the first
 	// edge.caddy.apply moves its admin API to the socket.
@@ -155,11 +155,11 @@ func (c *Client) ReloadFrankenPHP(ctx context.Context) error {
 type Options struct {
 	Client *Client
 	FS     hostfs.FS
-	EtcDir string // /etc/falak (certs/ and caddy/bootstrap.json live here)
+	EtcDir string // /etc/forest (certs/ and caddy/bootstrap.json live here)
 	Logger *slog.Logger
-	// RestartEdge restarts falak-edge.service: its environment (DNS provider tokens, EdgeEnv) is only read at start.
+	// RestartEdge restarts forest-edge.service: its environment (DNS provider tokens, EdgeEnv) is only read at start.
 	RestartEdge func(ctx context.Context) error
-	// Runner and HTTP install Falak's Caddy build when a config needs the rate_limit module (ratelimit.go).
+	// Runner and HTTP install Forest's Caddy build when a config needs the rate_limit module (ratelimit.go).
 	Runner runner.Runner
 	HTTP   *http.Client
 	// AdminWait is how long the admin API may take to answer after a restart (0 = 30 s).
@@ -170,6 +170,8 @@ type Options struct {
 type Manager struct {
 	o  Options
 	mu sync.Mutex
+	// persistSwap overrides the bootstrap write for SetUpstreams in tests (rollback paths).
+	persistSwap func([]byte) (bool, error)
 }
 
 // New creates a Manager.
@@ -178,7 +180,7 @@ func New(o Options) *Manager {
 		o.Logger = slog.Default()
 	}
 	if o.EtcDir == "" {
-		o.EtcDir = "/etc/falak"
+		o.EtcDir = "/etc/forest"
 	}
 	return &Manager{o: o}
 }
@@ -186,7 +188,7 @@ func New(o Options) *Manager {
 func (m *Manager) certDir() string       { return path.Join(m.o.EtcDir, "certs") }
 func (m *Manager) bootstrapPath() string { return path.Join(m.o.EtcDir, "caddy", "bootstrap.json") }
 
-// EnvPath is the edge service's environment file (falak-edge.service EnvironmentFile): DNS provider tokens.
+// EnvPath is the edge service's environment file (forest-edge.service EnvironmentFile): DNS provider tokens.
 func (m *Manager) EnvPath() string { return path.Join(m.o.EtcDir, "caddy", "edge.env") }
 
 // syncEnv writes the tokens the config refers to into the edge's environment file (root only, read by systemd when
@@ -198,7 +200,7 @@ func (m *Manager) syncEnv(ctx context.Context, p Payload, s commands.Stream) err
 	}
 	fmt.Fprintln(s.Stdout(), "DNS provider tokens changed: restarting the edge")
 	if err := m.o.RestartEdge(ctx); err != nil {
-		return fmt.Errorf("restart falak-edge: %w", err)
+		return fmt.Errorf("restart forest-edge: %w", err)
 	}
 	return m.waitAdmin(ctx)
 }
@@ -242,7 +244,7 @@ type ApplyResult struct {
 func (m *Manager) Apply(ctx context.Context, p Payload, s commands.Stream) (any, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	// Read on every apply: falak-ctl writes it when the control-plane machine becomes a server (localedge.Path).
+	// Read on every apply: forest-ctl writes it when the control-plane machine becomes a server (localedge.Path).
 	local, err := localedge.Load(m.o.FS, path.Join(m.o.EtcDir, "local-edge.env"))
 	if err != nil {
 		return nil, err
@@ -254,13 +256,16 @@ func (m *Manager) Apply(ctx context.Context, p Payload, s commands.Stream) (any,
 	if _, err := Render(p, m.certDir()); err != nil {
 		return nil, &commands.PayloadError{Err: err}
 	}
+	if err := m.verifyClientCAs(p); err != nil {
+		return nil, err
+	}
 	refused, err := m.ensureCaddyModules(ctx, p, s)
 	if err != nil {
 		return nil, err
 	}
 	if refused != "" {
 		fmt.Fprintf(s.Stderr(), "rate limits and DNS-01 certificates not applied (HTTP-01 instead): %s\n", refused)
-		p = p.withoutFalakModules()
+		p = p.withoutForestModules()
 	}
 	cfg, err := Render(p, m.certDir())
 	if err != nil {
@@ -298,9 +303,55 @@ func (m *Manager) Apply(ctx context.Context, p Payload, s commands.Stream) (any,
 	return res, err
 }
 
+// verifyClientCAs checks that every per-hostname origin-pull CA bundle named by the payload exists on this host and
+// contains a currently valid signing CA certificate, failing closed before Caddy would refuse the whole config.
+func (m *Manager) verifyClientCAs(p Payload) error {
+	now := time.Now()
+	for _, s := range p.Sites {
+		if s.TLS == nil || s.TLS.ClientCAFile == "" {
+			continue
+		}
+		data, err := m.o.FS.ReadFile(s.TLS.ClientCAFile)
+		if err != nil {
+			return &commands.PayloadError{Err: fmt.Errorf("site %s: client CA %s is unavailable: %w", s.ID, s.TLS.ClientCAFile, err)}
+		}
+		rest := data
+		certs := 0
+		caCerts := 0
+		for {
+			var blk *pem.Block
+			blk, rest = pem.Decode(rest)
+			if blk == nil {
+				break
+			}
+			if blk.Type != "CERTIFICATE" {
+				continue
+			}
+			cert, err := x509.ParseCertificate(blk.Bytes)
+			if err != nil {
+				return &commands.PayloadError{Err: fmt.Errorf("site %s: client CA %s contains an invalid certificate: %w", s.ID, s.TLS.ClientCAFile, err)}
+			}
+			certs++
+			signingCA := cert.IsCA &&
+				(cert.KeyUsage == 0 || cert.KeyUsage&x509.KeyUsageCertSign != 0) &&
+				!now.Before(cert.NotBefore) && !now.After(cert.NotAfter)
+			if signingCA {
+				caCerts++
+			}
+		}
+		if certs == 0 {
+			return &commands.PayloadError{Err: fmt.Errorf("site %s: client CA %s contains no usable certificate", s.ID, s.TLS.ClientCAFile)}
+		}
+		if caCerts == 0 {
+			return &commands.PayloadError{Err: fmt.Errorf("site %s: client CA %s contains no valid signing Certificate Authority certificate", s.ID, s.TLS.ClientCAFile)}
+		}
+	}
+	return nil
+}
+
 // PlaceholderRelease is the release `current` points at until a site's first deploy. It is not a ULID,
 // so deploy's release listing, pruning and rollback never treat it as a release.
-const PlaceholderRelease = ".falak-placeholder"
+const PlaceholderRelease = ".forest-placeholder"
 
 const placeholderPage = `<?php
 http_response_code(503);
@@ -380,12 +431,130 @@ func (m *Manager) PersistRunning(ctx context.Context) error {
 	return err
 }
 
-// SetUpstreams patches upstreams live and persists the resulting config so a restart keeps them.
+// SetUpstreams swaps the upstreams of a site's reverse_proxy handler (and its shared origin fallback handler, when
+// present) in one atomic Caddy load, then persists the config. If persistence fails both the running config and the
+// previous bootstrap.json are restored.
 func (m *Manager) SetUpstreams(ctx context.Context, routeID string, dials []string) error {
-	if err := m.o.Client.SetUpstreams(ctx, routeID, dials); err != nil {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	cur, err := m.o.Client.Config(ctx)
+	if err != nil {
 		return err
 	}
-	return m.PersistRunning(ctx)
+	prior, err := canonicalBytes(cur)
+	if err != nil {
+		return err
+	}
+	cfg, err := decodeConfig(cur)
+	if err != nil {
+		return fmt.Errorf("decode running caddy config: %w", err)
+	}
+	covered, err := coveredSiteRoutes(cfg, routeID)
+	if err != nil {
+		return err
+	}
+	fallbacks, err := markedFallbackHandlers(cfg, covered)
+	if err != nil {
+		return err
+	}
+
+	ups := make([]any, 0, len(dials))
+	for _, d := range dials {
+		ups = append(ups, obj{"dial": d})
+	}
+	for _, group := range covered {
+		group.handler["upstreams"] = ups
+	}
+	for _, fallback := range fallbacks {
+		fallback["upstreams"] = ups
+	}
+	want, err := canonical(cfg)
+	if err != nil {
+		return err
+	}
+
+	priorBootstrap, bootErr := m.o.FS.ReadFile(m.bootstrapPath())
+	hadBootstrap := bootErr == nil
+	if bootErr != nil && !errors.Is(bootErr, fs.ErrNotExist) {
+		return fmt.Errorf("read bootstrap config: %w", bootErr)
+	}
+
+	if err := m.o.Client.Load(ctx, want); err != nil {
+		return err
+	}
+
+	write := m.persist
+	if m.persistSwap != nil {
+		write = m.persistSwap
+	}
+	if _, err := write(want); err != nil {
+		if rb := m.rollbackSwap(prior, priorBootstrap, hadBootstrap); rb != nil {
+			return fmt.Errorf("persist caddy config: %w; rollback failed: %v", err, rb)
+		}
+		return fmt.Errorf("persist caddy config: %w; rolled back running and bootstrap config", err)
+	}
+	return nil
+}
+
+func decodeConfig(cfg []byte) (any, error) {
+	dec := json.NewDecoder(bytes.NewReader(cfg))
+	dec.UseNumber()
+	var v any
+	if err := dec.Decode(&v); err != nil {
+		return nil, err
+	}
+	return v, nil
+}
+
+func findConfigObject(v any, id string) obj {
+	switch t := v.(type) {
+	case map[string]any:
+		if t["@id"] == id {
+			return t
+		}
+		for _, child := range t {
+			if found := findConfigObject(child, id); found != nil {
+				return found
+			}
+		}
+	case []any:
+		for _, child := range t {
+			if found := findConfigObject(child, id); found != nil {
+				return found
+			}
+		}
+	}
+	return nil
+}
+
+// rollbackSwap restores the running Caddy config and bootstrap.json with a bounded context independent of the
+// caller's, reporting every recovery error.
+func (m *Manager) rollbackSwap(running, bootstrap []byte, hadBootstrap bool) error {
+	rctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	var errs []string
+	if running != nil {
+		if err := m.o.Client.Load(rctx, running); err != nil {
+			errs = append(errs, "running config: "+err.Error())
+		}
+	}
+	if hadBootstrap {
+		if _, err := m.o.FS.WriteFile(m.bootstrapPath(), bootstrap, 0o640); err != nil {
+			errs = append(errs, "bootstrap.json: "+err.Error())
+		} else if g := m.edgeGroup(); g != "" {
+			if err := m.o.FS.Chown(m.bootstrapPath(), "root", g); err != nil {
+				errs = append(errs, "bootstrap.json ownership: "+err.Error())
+			}
+		}
+	} else if _, err := m.o.FS.Remove(m.bootstrapPath()); err != nil {
+		errs = append(errs, "bootstrap.json: "+err.Error())
+	}
+	if len(errs) > 0 {
+		return errors.New(strings.Join(errs, "; "))
+	}
+	return nil
 }
 
 func (m *Manager) persist(cfg []byte) (bool, error) {
@@ -396,7 +565,7 @@ func (m *Manager) persist(cfg []byte) (bool, error) {
 	if err != nil {
 		return changed, err
 	}
-	// falak-edge.service runs as the caddy user and reads this file at boot.
+	// forest-edge.service runs as the caddy user and reads this file at boot.
 	if g := m.edgeGroup(); g != "" {
 		return changed, m.o.FS.Chown(m.bootstrapPath(), "root", g)
 	}

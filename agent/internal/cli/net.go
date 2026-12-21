@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
 )
 
-// Exit codes of `falak net` beyond the tool's own: a run stopped by its timeout (as timeout(1)).
+// Exit codes of `forest net` beyond the tool's own: a run stopped by its timeout (as timeout(1)).
 const netExitTimeout = 124
 
 const netWhere = "--server NAME|ID | --site SITE [--on SERVER] [--service NAME] | --db INSTANCE [--timeout S]"
@@ -99,7 +99,7 @@ func cmdNet(tool string) func(ctx context.Context, a *App, args []string) error 
 	}
 }
 
-// netAPI is what `falak net` needs of the client (not part of api.API: one implementation, nothing to fake).
+// netAPI is what `forest net` needs of the client (not part of api.API: one implementation, nothing to fake).
 type netAPI interface {
 	StartNetTool(ctx context.Context, path string, r api.NetToolRequest) (api.NetToolRun, error)
 	NetToolRun(ctx context.Context, id string, after int64) (api.NetToolRun, error)
@@ -141,7 +141,7 @@ func (a *App) followNet(ctx context.Context, c netAPI, run api.NetToolRun) error
 			if errs++; errs > 5 {
 				return err
 			}
-			fmt.Fprintf(a.Stderr, "falak: %v (retrying)\n", err)
+			fmt.Fprintf(a.Stderr, "forest: %v (retrying)\n", err)
 		} else {
 			errs = 0
 			if r.LastSeq > after {

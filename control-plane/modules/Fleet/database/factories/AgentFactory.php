@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Fleet\Database\Factories;
+namespace Forest\Fleet\Database\Factories;
 
-use Falak\Fleet\Contracts\AgentStatus;
-use Falak\Fleet\Domain\Models\Agent;
+use Forest\Fleet\Contracts\AgentStatus;
+use Forest\Fleet\Domain\Models\Agent;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 

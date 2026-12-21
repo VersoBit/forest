@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Builds\Infrastructure\Artifacts;
+namespace Forest\Builds\Infrastructure\Artifacts;
 
 use DateTimeImmutable;
 use DateTimeInterface;

@@ -1,15 +1,15 @@
 <?php
 
-use Falak\Alerting\Domain\Models\Alert;
-use Falak\Databases\Application\Actions\ApplyInstance;
-use Falak\Databases\Application\Jobs\PruneObservations;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Fleet\Domain\Models\Certificate;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Insights\Contracts\IssueKind;
-use Falak\Insights\Contracts\IssueStatus;
-use Falak\Insights\Domain\Models\Issue;
+use Forest\Alerting\Domain\Models\Alert;
+use Forest\Databases\Application\Actions\ApplyInstance;
+use Forest\Databases\Application\Jobs\PruneObservations;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Fleet\Domain\Models\Certificate;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Insights\Contracts\IssueKind;
+use Forest\Insights\Contracts\IssueStatus;
+use Forest\Insights\Domain\Models\Issue;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +22,7 @@ require_once __DIR__.'/../../../Fleet/tests/Support/helpers.php';
 
 beforeEach(function () {
     databases_fake_dns();
-    config(['fleet.ca_path' => sys_get_temp_dir().'/falak-ca-test']);
+    config(['fleet.ca_path' => sys_get_temp_dir().'/forest-ca-test']);
     Carbon::setTestNow('2026-10-09 12:00:00');
     [$this->user, $this->organization] = actingAsMember(Role::Admin);
     $this->server = databases_server($this->organization);
@@ -183,11 +183,11 @@ it('lets viewers read the tabs but not enable query insights; other organization
     config(['telemetry.metrics.backend' => 'victoriametrics', 'telemetry.metrics.query_url' => 'http://vm:8428', 'telemetry.loki.url' => 'http://loki:3100']);
     Http::fake([
         'vm:8428/api/v1/query_range' => Http::response(['status' => 'success', 'data' => ['resultType' => 'matrix', 'result' => [
-            ['metric' => ['falak_db_connection_state' => 'active'], 'values' => [[1_790_000_000, '3']]],
+            ['metric' => ['forest_db_connection_state' => 'active'], 'values' => [[1_790_000_000, '3']]],
         ]]]),
         'loki:3100/loki/api/v1/query_range*' => Http::response(['status' => 'success', 'data' => ['resultType' => 'streams', 'result' => [
-            ['stream' => ['service_name' => $this->pg->container(), 'falak_log_kind' => 'db.slow'], 'values' => [
-                ['1790000000000000002', '1500 ms SELECT * FROM orders WHERE id = ?', ['falak_db_duration_ms' => '1500', 'db_namespace' => 'shop']],
+            ['stream' => ['service_name' => $this->pg->container(), 'forest_log_kind' => 'db.slow'], 'values' => [
+                ['1790000000000000002', '1500 ms SELECT * FROM orders WHERE id = ?', ['forest_db_duration_ms' => '1500', 'db_namespace' => 'shop']],
             ]],
         ]]]),
     ]);
@@ -196,13 +196,13 @@ it('lets viewers read the tabs but not enable query insights; other organization
     $this->getJson("/databases/instances/{$this->pg->id}/metrics/data?range=6h")->assertOk()
         ->assertJsonPath('step', 120)
         ->assertJsonPath('charts.connections.0.points.0', [1_790_000_000, 3]);
-    Http::assertSent(fn (Request $r) => str_contains((string) $r['query'], 'falak_db_instance_id="'.$this->pg->id.'"'));
+    Http::assertSent(fn (Request $r) => str_contains((string) $r['query'], 'forest_db_instance_id="'.$this->pg->id.'"'));
 
     $this->getJson("/databases/instances/{$this->pg->id}/logs/data?kind=slow&search=orders")->assertOk()
         ->assertJsonPath('lines.0.kind', 'slow')
         ->assertJsonPath('lines.0.duration_ms', 1500)
         ->assertJsonPath('lines.0.database', 'shop');
-    Http::assertSent(fn (Request $r) => str_contains((string) $r['query'], 'service_name="'.$this->pg->container().'", falak_log_kind="db.slow"} |= "orders"'));
+    Http::assertSent(fn (Request $r) => str_contains((string) $r['query'], 'service_name="'.$this->pg->container().'", forest_log_kind="db.slow"} |= "orders"'));
 
     $this->getJson("/databases/instances/{$this->pg->id}/insights")->assertOk();
     $this->postJson("/databases/instances/{$this->pg->id}/query-insights")->assertForbidden();
@@ -288,7 +288,7 @@ it('creates PostgreSQL and MariaDB (from 1 GiB) instances with query insights th
 
 it('keeps query insights through a major upgrade where the agent applies it', function () {
     $agents = FakeAgentGateway::install();
-    [, , $instance] = databases_service($this->organization, 'postgresql', 'shop', $this->server, ['version' => '16', 'image' => 'ghcr.io/falak-sh/falak-postgres:16', 'query_insights' => true]);
+    [, , $instance] = databases_service($this->organization, 'postgresql', 'shop', $this->server, ['version' => '16', 'image' => 'ghcr.io/versobit/forest-postgres:16', 'query_insights' => true]);
     fleet_enroll($this->organization->id, $this->server->id, ['features' => ['db.observability']]);
 
     $this->post("/databases/instances/{$instance->id}/upgrade", ['version' => '17'])->assertSessionHasNoErrors();

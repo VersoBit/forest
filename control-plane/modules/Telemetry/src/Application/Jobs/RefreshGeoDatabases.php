@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Telemetry\Application\Jobs;
+namespace Forest\Telemetry\Application\Jobs;
 
-use Falak\Telemetry\Infrastructure\Geo\GeoDatabases;
+use Forest\Telemetry\Infrastructure\Geo\GeoDatabases;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -11,7 +11,7 @@ use RuntimeException;
 
 /**
  * Daily: downloads the DB-IP Lite databases that are missing or older than telemetry.geoip.max_age_days (DB-IP
- * publishes monthly). Off with FALAK_GEOIP_ENABLED=false.
+ * publishes monthly). Off with FOREST_GEOIP_ENABLED=false.
  */
 final class RefreshGeoDatabases implements ShouldQueue
 {

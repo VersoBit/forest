@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Fleet\Contracts;
+namespace Forest\Fleet\Contracts;
 
 /**
  * Raw uploads from agents (POST /agent/v1/uploads/<type>/<id>?offset=N, application/octet-stream): Fleet authenticates
- * the agent, bounds the chunk (fleet.upload_chunk_bytes), checks its X-Falak-Chunk-Sha256 and hands it to the module
+ * the agent, bounds the chunk (fleet.upload_chunk_bytes), checks its X-Forest-Chunk-Sha256 and hands it to the module
  * that registered the type. Example: Terminal takes packet captures (net.capture).
  */
 interface AgentUploads

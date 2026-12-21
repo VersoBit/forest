@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// SandboxTarget is terminal.open's sandbox (docs/plans/SANDBOXES.md): a shell in runsc container falak-sbx-<id>.
+// SandboxTarget is terminal.open's sandbox (docs/plans/SANDBOXES.md): a shell in runsc container forest-sbx-<id>.
 type SandboxTarget struct {
 	ID string `json:"id"`
 }
@@ -34,17 +34,17 @@ func (p OpenPayload) validateSandbox() error {
 // non-interactive sh, so an image without bash got no shell at all.)
 const sandboxShell = "command -v bash >/dev/null 2>&1 && exec bash -l; exec sh -l"
 
-// runscExecArgs: --root=/run/falak-sbx exec --internal-pid-file=<pidFile> --env=TERM=xterm-256color [--env=K=V sorted]
-// falak-sbx-<id> /bin/sh -lc <shell>. runsc exec has no -t flag: it gives the process a terminal when its stdio is a
+// runscExecArgs: --root=/run/forest-sbx exec --internal-pid-file=<pidFile> --env=TERM=xterm-256color [--env=K=V sorted]
+// forest-sbx-<id> /bin/sh -lc <shell>. runsc exec has no -t flag: it gives the process a terminal when its stdio is a
 // pty, as here.
 func runscExecArgs(id, pidFile string, env map[string]string) []string {
-	args := []string{"--root=/run/falak-sbx", "exec", "--internal-pid-file=" + pidFile, "--env=TERM=xterm-256color"}
+	args := []string{"--root=/run/forest-sbx", "exec", "--internal-pid-file=" + pidFile, "--env=TERM=xterm-256color"}
 	for _, kv := range sortedEnv(env) {
 		if !strings.HasPrefix(kv, "TERM=") {
 			args = append(args, "--env="+kv)
 		}
 	}
-	return append(args, "falak-sbx-"+id, "/bin/sh", "-lc", sandboxShell)
+	return append(args, "forest-sbx-"+id, "/bin/sh", "-lc", sandboxShell)
 }
 
 // sandboxPIDFile is where runsc exec writes the shell's pid inside the sandbox (the session's id there): a root-only
@@ -97,7 +97,7 @@ func (m *Manager) hangUpSandbox(p OpenPayload) {
 			time.Sleep(time.Second)
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), hangupTimeout)
-		cmd := exec.CommandContext(ctx, m.opts.Runsc, "--root=/run/falak-sbx", "exec", "falak-sbx-"+p.Sandbox.ID,
+		cmd := exec.CommandContext(ctx, m.opts.Runsc, "--root=/run/forest-sbx", "exec", "forest-sbx-"+p.Sandbox.ID,
 			"/bin/sh", "-c", sandboxHangup, "_", strconv.Itoa(sid), sig)
 		// Killing runsc on the timeout doesn't close its output pipe while something it started still holds it:
 		// without a WaitDelay, CombinedOutput (and the session's close) would wait for that forever.

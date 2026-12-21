@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Alerting\Application\Actions;
+namespace Forest\Alerting\Application\Actions;
 
-use Falak\Alerting\Application\DefaultRulePack;
-use Falak\Alerting\Domain\Models\Channel;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Alerting\Application\DefaultRulePack;
+use Forest\Alerting\Domain\Models\Channel;
+use Forest\Identity\Contracts\AuditLog;
 use Illuminate\Support\Facades\DB;
 
 final class DeleteChannel

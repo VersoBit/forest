@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Uptime\Application\Jobs;
+namespace Forest\Uptime\Application\Jobs;
 
-use Falak\Identity\Contracts\OrganizationDirectory;
-use Falak\Uptime\Application\Actions\SyncSiteMonitors;
+use Forest\Identity\Contracts\OrganizationDirectory;
+use Forest\Uptime\Application\Actions\SyncSiteMonitors;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;

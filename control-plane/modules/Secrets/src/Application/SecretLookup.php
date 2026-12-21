@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Secrets\Application;
+namespace Forest\Secrets\Application;
 
-use Falak\Secrets\Contracts\Data\ScopeChain;
-use Falak\Secrets\Domain\Models\Secret;
+use Forest\Secrets\Contracts\Data\ScopeChain;
+use Forest\Secrets\Domain\Models\Secret;
 use Illuminate\Database\Eloquent\Builder;
 
 /**

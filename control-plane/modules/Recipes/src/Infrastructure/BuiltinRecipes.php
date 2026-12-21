@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Recipes\Infrastructure;
+namespace Forest\Recipes\Infrastructure;
 
-use Falak\Recipes\Domain\BuiltinRecipe;
+use Forest\Recipes\Domain\BuiltinRecipe;
 
 /**
  * Starter recipes available to every organization (runnable as-is, or copied and customised).

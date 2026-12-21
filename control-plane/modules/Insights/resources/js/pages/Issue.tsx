@@ -1,16 +1,16 @@
-import { Avatar } from '@/components/falak/avatar';
-import { Button } from '@/components/falak/button';
-import { CodeBlock } from '@/components/falak/code-block';
-import { DataTable, type DataTableColumn } from '@/components/falak/data-table';
-import { Field } from '@/components/falak/field';
-import { Textarea } from '@/components/falak/input';
-import { KeyValue } from '@/components/falak/key-value';
-import { MetricChart, type MetricPoint } from '@/components/falak/metric-chart';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { Select } from '@/components/falak/select';
-import { StatusBadge } from '@/components/falak/status';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/falak/tabs';
-import { Tag } from '@/components/falak/tag';
+import { Avatar } from '@/components/forest/avatar';
+import { Button } from '@/components/forest/button';
+import { CodeBlock } from '@/components/forest/code-block';
+import { DataTable, type DataTableColumn } from '@/components/forest/data-table';
+import { Field } from '@/components/forest/field';
+import { Textarea } from '@/components/forest/input';
+import { KeyValue } from '@/components/forest/key-value';
+import { MetricChart, type MetricPoint } from '@/components/forest/metric-chart';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { Select } from '@/components/forest/select';
+import { StatusBadge } from '@/components/forest/status';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/forest/tabs';
+import { Tag } from '@/components/forest/tag';
 import ObservabilityLayout from '@/layouts/observability-layout';
 import { Link, router, useForm } from '@inertiajs/react';
 import { format } from 'date-fns';
@@ -104,7 +104,7 @@ interface Props {
 const UNASSIGNED = '__none__';
 
 function describeActivity(entry: ActivityEntry, members: Member[]): string {
-    const who = entry.user ?? 'Falak';
+    const who = entry.user ?? 'Forest';
 
     switch (entry.type) {
         case 'opened':

@@ -1,22 +1,22 @@
 <?php
 
-namespace Falak\Edge\Application;
+namespace Forest\Edge\Application;
 
-use Falak\Edge\Application\Jobs\SyncCloudflareDns;
-use Falak\Edge\Contracts\EdgeRoutes;
-use Falak\Edge\Domain\Models\CloudflareTunnel;
-use Falak\Edge\Domain\Models\CloudflareZone;
-use Falak\Edge\Domain\Models\DnsCredential;
-use Falak\Edge\Domain\Models\OriginLock;
-use Falak\Edge\Infrastructure\Cloudflare\CloudflareApi;
-use Falak\Edge\Infrastructure\Cloudflare\CloudflareError;
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Network\Contracts\Firewalls;
-use Falak\Servers\Contracts\Data\ServerData;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Edge\Application\Jobs\SyncCloudflareDns;
+use Forest\Edge\Contracts\EdgeRoutes;
+use Forest\Edge\Domain\Models\CloudflareTunnel;
+use Forest\Edge\Domain\Models\CloudflareZone;
+use Forest\Edge\Domain\Models\DnsCredential;
+use Forest\Edge\Domain\Models\OriginLock;
+use Forest\Edge\Infrastructure\Cloudflare\CloudflareApi;
+use Forest\Edge\Infrastructure\Cloudflare\CloudflareError;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Network\Contracts\Firewalls;
+use Forest\Servers\Contracts\Data\ServerData;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -54,7 +54,7 @@ final class CloudflareTunnels
         }
 
         $api = CloudflareApi::with($credential->api_token);
-        $name = 'falak-'.Str::slug($server->name).'-'.substr($server->id, -6);
+        $name = 'forest-'.Str::slug($server->name).'-'.substr($server->id, -6);
 
         try {
             $tunnelId = $api->createTunnel($credential->account_id, $name);

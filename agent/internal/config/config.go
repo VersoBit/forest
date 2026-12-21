@@ -1,4 +1,4 @@
-// Package config holds agent configuration from flags and FALAK_* environment variables.
+// Package config holds agent configuration from flags and FOREST_* environment variables.
 package config
 
 import (
@@ -9,24 +9,24 @@ import (
 	"time"
 )
 
-// Config is the runtime configuration of falak-agent.
+// Config is the runtime configuration of forest-agent.
 type Config struct {
 	PanelURL   string // https://panel.example — used for enrollment only
 	Token      string // one-time enrollment token
-	EtcDir     string // /etc/falak: agent.key, agent.crt, ca.crt, agent.json, telemetry.json, certs/
-	StateDir   string // /var/lib/falak: proc/cron state, otlp disk buffer
-	RunDir     string // /run/falak: otlp.sock
-	LogDir     string // /var/log/falak: supervised program logs
-	SitesRoot  string // /srv/falak/sites
+	EtcDir     string // /etc/forest: agent.key, agent.crt, ca.crt, agent.json, telemetry.json, certs/
+	StateDir   string // /var/lib/forest: proc/cron state, otlp disk buffer
+	RunDir     string // /run/forest: otlp.sock
+	LogDir     string // /var/log/forest: supervised program logs
+	SitesRoot  string // /srv/forest/sites
 	HostRoot   string // "/" in production; tests re-root the host fs
 	OTLPHTTP   string // 127.0.0.1:4318 ("" disables)
-	OTLPSocket string // /run/falak/otlp.sock ("" disables)
+	OTLPSocket string // /run/forest/otlp.sock ("" disables)
 	Heartbeat  time.Duration
 	PollWait   int // seconds for GET /commands?wait=
 	CaddyAdmin string
 	DockerSock string
 	Insecure   bool // skip TLS verification for enrollment (sim/dev only)
-	// VolumeBindAllow lists the host directories `bind` volumes may use (colon-separated in FALAK_VOLUME_BIND_ALLOW);
+	// VolumeBindAllow lists the host directories `bind` volumes may use (colon-separated in FOREST_VOLUME_BIND_ALLOW);
 	// empty refuses every bind volume.
 	VolumeBindAllow string
 }
@@ -45,43 +45,43 @@ func (c Config) BindAllow() []string {
 // Default returns production defaults.
 func Default() Config {
 	return Config{
-		EtcDir:     "/etc/falak",
-		StateDir:   "/var/lib/falak",
-		RunDir:     "/run/falak",
-		LogDir:     "/var/log/falak",
-		SitesRoot:  "/srv/falak/sites",
+		EtcDir:     "/etc/forest",
+		StateDir:   "/var/lib/forest",
+		RunDir:     "/run/forest",
+		LogDir:     "/var/log/forest",
+		SitesRoot:  "/srv/forest/sites",
 		HostRoot:   "/",
 		OTLPHTTP:   "127.0.0.1:4318",
-		OTLPSocket: "/run/falak/otlp.sock",
+		OTLPSocket: "/run/forest/otlp.sock",
 		Heartbeat:  15 * time.Second,
 		PollWait:   30,
-		CaddyAdmin: "unix:///run/falak-edge/admin.sock",
+		CaddyAdmin: "unix:///run/forest-edge/admin.sock",
 		DockerSock: "/var/run/docker.sock",
 	}
 }
 
-// Bind registers flags on fs; defaults come from env (FALAK_*) overlaid on Default().
+// Bind registers flags on fs; defaults come from env (FOREST_*) overlaid on Default().
 func (c *Config) Bind(fs *flag.FlagSet) {
 	d := Default()
 	s := func(p *string, name, env, def, usage string) {
 		fs.StringVar(p, name, envOr(env, def), usage+" (env "+env+")")
 	}
-	s(&c.PanelURL, "panel", "FALAK_PANEL_URL", "", "control-plane base URL for enrollment")
-	s(&c.Token, "token", "FALAK_TOKEN", "", "one-time enrollment token")
-	s(&c.EtcDir, "etc-dir", "FALAK_ETC_DIR", d.EtcDir, "config + credentials directory")
-	s(&c.StateDir, "state-dir", "FALAK_STATE_DIR", d.StateDir, "state directory")
-	s(&c.RunDir, "run-dir", "FALAK_RUN_DIR", d.RunDir, "runtime directory")
-	s(&c.LogDir, "log-dir", "FALAK_LOG_DIR", d.LogDir, "program log directory")
-	s(&c.SitesRoot, "sites-root", "FALAK_SITES_ROOT", d.SitesRoot, "sites root")
-	s(&c.HostRoot, "host-root", "FALAK_HOST_ROOT", d.HostRoot, "host filesystem root (testing)")
-	s(&c.OTLPHTTP, "otlp-http", "FALAK_OTLP_HTTP", d.OTLPHTTP, "OTLP/HTTP listen address (empty disables)")
-	s(&c.OTLPSocket, "otlp-socket", "FALAK_OTLP_SOCKET", d.OTLPSocket, "OTLP unix socket (empty disables)")
-	s(&c.CaddyAdmin, "caddy-admin", "FALAK_CADDY_ADMIN", d.CaddyAdmin, "Caddy admin API URL")
-	s(&c.DockerSock, "docker-socket", "FALAK_DOCKER_SOCKET", d.DockerSock, "Docker Engine socket")
-	s(&c.VolumeBindAllow, "volume-bind-allow", "FALAK_VOLUME_BIND_ALLOW", "", "host directories bind volumes may use, colon-separated (empty refuses bind volumes)")
-	fs.DurationVar(&c.Heartbeat, "heartbeat", envDur("FALAK_HEARTBEAT", d.Heartbeat), "heartbeat interval (env FALAK_HEARTBEAT)")
-	fs.IntVar(&c.PollWait, "poll-wait", envInt("FALAK_POLL_WAIT", d.PollWait), "long-poll wait seconds (env FALAK_POLL_WAIT)")
-	fs.BoolVar(&c.Insecure, "insecure-enroll", os.Getenv("FALAK_INSECURE_ENROLL") == "1", "skip TLS verify during enrollment (dev only)")
+	s(&c.PanelURL, "panel", "FOREST_PANEL_URL", "", "control-plane base URL for enrollment")
+	s(&c.Token, "token", "FOREST_TOKEN", "", "one-time enrollment token")
+	s(&c.EtcDir, "etc-dir", "FOREST_ETC_DIR", d.EtcDir, "config + credentials directory")
+	s(&c.StateDir, "state-dir", "FOREST_STATE_DIR", d.StateDir, "state directory")
+	s(&c.RunDir, "run-dir", "FOREST_RUN_DIR", d.RunDir, "runtime directory")
+	s(&c.LogDir, "log-dir", "FOREST_LOG_DIR", d.LogDir, "program log directory")
+	s(&c.SitesRoot, "sites-root", "FOREST_SITES_ROOT", d.SitesRoot, "sites root")
+	s(&c.HostRoot, "host-root", "FOREST_HOST_ROOT", d.HostRoot, "host filesystem root (testing)")
+	s(&c.OTLPHTTP, "otlp-http", "FOREST_OTLP_HTTP", d.OTLPHTTP, "OTLP/HTTP listen address (empty disables)")
+	s(&c.OTLPSocket, "otlp-socket", "FOREST_OTLP_SOCKET", d.OTLPSocket, "OTLP unix socket (empty disables)")
+	s(&c.CaddyAdmin, "caddy-admin", "FOREST_CADDY_ADMIN", d.CaddyAdmin, "Caddy admin API URL")
+	s(&c.DockerSock, "docker-socket", "FOREST_DOCKER_SOCKET", d.DockerSock, "Docker Engine socket")
+	s(&c.VolumeBindAllow, "volume-bind-allow", "FOREST_VOLUME_BIND_ALLOW", "", "host directories bind volumes may use, colon-separated (empty refuses bind volumes)")
+	fs.DurationVar(&c.Heartbeat, "heartbeat", envDur("FOREST_HEARTBEAT", d.Heartbeat), "heartbeat interval (env FOREST_HEARTBEAT)")
+	fs.IntVar(&c.PollWait, "poll-wait", envInt("FOREST_POLL_WAIT", d.PollWait), "long-poll wait seconds (env FOREST_POLL_WAIT)")
+	fs.BoolVar(&c.Insecure, "insecure-enroll", os.Getenv("FOREST_INSECURE_ENROLL") == "1", "skip TLS verify during enrollment (dev only)")
 }
 
 // Credential paths.

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Builds\Domain\Models;
+namespace Forest\Builds\Domain\Models;
 
 use DateTimeImmutable;
-use Falak\Builds\Contracts\BuildStatus;
-use Falak\Builds\Contracts\Data\BuildData;
+use Forest\Builds\Contracts\BuildStatus;
+use Forest\Builds\Contracts\Data\BuildData;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -42,8 +42,8 @@ use Illuminate\Support\Carbon;
  * @property ?string $error
  * @property ?int $duration_ms
  * @property ?string $requested_by
- * @property ?string $builder_name name the claiming falak-builder reported (--name)
- * @property ?string $builder_run_id run id of the claiming falak-builder process (null: builder without run ids)
+ * @property ?string $builder_name name the claiming forest-builder reported (--name)
+ * @property ?string $builder_run_id run id of the claiming forest-builder process (null: builder without run ids)
  * @property ?Carbon $heartbeat_at last heartbeat or event from the builder
  * @property ?Carbon $assigned_at
  * @property ?Carbon $started_at

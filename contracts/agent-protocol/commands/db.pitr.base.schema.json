@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/db.pitr.base.schema.json",
-  "title": "db.pitr.base — a physical base backup for point-in-time recovery (`falak-db backup physical`: pg_basebackup -Ft -X none, xtrabackup / mariadb-backup xbstream) through zstd and AES-256-GCM (FKB1) to a presigned URL; mysql/mariadb close the binlog being written first, and after a binlog reset spooling restarts (`binlog-rotate --restart`)",
-  "x-falak-forget-secrets": [
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/db.pitr.base.schema.json",
+  "title": "db.pitr.base — a physical base backup for point-in-time recovery (`forest-db backup physical`: pg_basebackup -Ft -X none, xtrabackup / mariadb-backup xbstream) through zstd and AES-256-GCM (FKB1) to a presigned URL; mysql/mariadb close the binlog being written first, and after a binlog reset spooling restarts (`binlog-rotate --restart`)",
+  "x-forest-forget-secrets": [
     "encryption.key"
   ],
   "type": "object",
@@ -117,7 +117,7 @@
         },
         "started_at": {
           "type": "string",
-          "description": "falak-db's start (the server's clock, like the segments' end times)"
+          "description": "forest-db's start (the server's clock, like the segments' end times)"
         },
         "finished_at": {
           "type": "string"

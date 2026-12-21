@@ -1,19 +1,19 @@
 <?php
 
-namespace Falak\Databases\Http\Controllers;
+namespace Forest\Databases\Http\Controllers;
 
-use Falak\Databases\Application\Actions\DeleteBackup;
-use Falak\Databases\Application\Actions\RestoreBackup;
-use Falak\Databases\Domain\Enums\BackupStatus;
-use Falak\Databases\Domain\Models\Backup;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Domain\Policies\DatabasesPolicy;
-use Falak\Databases\Infrastructure\ObjectStorage\ObjectStores;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Kernel\Security\BackupKeys;
+use Forest\Databases\Application\Actions\DeleteBackup;
+use Forest\Databases\Application\Actions\RestoreBackup;
+use Forest\Databases\Domain\Enums\BackupStatus;
+use Forest\Databases\Domain\Models\Backup;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Policies\DatabasesPolicy;
+use Forest\Databases\Infrastructure\ObjectStorage\ObjectStores;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Kernel\Security\BackupKeys;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -80,8 +80,8 @@ final class BackupController extends Controller
     }
 
     /**
-     * POST /databases/backups/{backup}/key: the backup's data key as a falak-restore key file, for restoring it without
-     * Falak. Holding it opens the backup, so it takes the restore permission and a recent re-authentication, and is
+     * POST /databases/backups/{backup}/key: the backup's data key as a forest-restore key file, for restoring it without
+     * Forest. Holding it opens the backup, so it takes the restore permission and a recent re-authentication, and is
      * audited. Customer-held keys were never here.
      */
     public function exportKey(Backup $backup, BackupKeys $keys, AuditLog $audit): JsonResponse
@@ -90,7 +90,7 @@ final class BackupController extends Controller
 
         if ($backup->isCustomerHeld() || $backup->wrapped_key === null || $backup->encryption_mode !== BackupKeys::CP) {
             throw ValidationException::withMessages(['backup' => $backup->isCustomerHeld()
-                ? 'This backup\'s key is customer-held: Falak never had it. Use your age identity with falak-restore.'
+                ? 'This backup\'s key is customer-held: Forest never had it. Use your age identity with forest-restore.'
                 : 'This backup has no key to export.']);
         }
 
@@ -107,7 +107,7 @@ final class BackupController extends Controller
             'server_id' => $backup->server_id,
         ], $backup->organization_id);
 
-        return response()->json(['key_id' => $backup->id, 'filename' => "falak-backup-{$backup->id}.key", 'content' => $file])
+        return response()->json(['key_id' => $backup->id, 'filename' => "forest-backup-{$backup->id}.key", 'content' => $file])
             ->header('Cache-Control', 'no-store');
     }
 

@@ -13,8 +13,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
-	"github.com/OthmanHaba/falak/agent/internal/configspec"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/configspec"
 )
 
 // Exit codes of the config commands (docs/plans/CONFIG_AS_CODE.md, "CLI").
@@ -24,10 +24,10 @@ const (
 )
 
 // configFileNames are looked up in this order when no file is given.
-var configFileNames = []string{"falak.yaml", "falak.yml", "falak.json"}
+var configFileNames = []string{"forest.yaml", "forest.yml", "forest.json"}
 
-// projectLinkFile links a repository to a project (written by `falak init` when logged in).
-const projectLinkFile = ".falak/project.json"
+// projectLinkFile links a repository to a project (written by `forest init` when logged in).
+const projectLinkFile = ".forest/project.json"
 
 type projectLink struct {
 	Project string `json:"project"`
@@ -35,7 +35,7 @@ type projectLink struct {
 	URL     string `json:"url,omitempty"`
 }
 
-// configFile is a falak.yaml read from disk.
+// configFile is a forest.yaml read from disk.
 type configFile struct {
 	Path    string // as given or found (shown in issues)
 	Display string // the name issues print
@@ -61,7 +61,7 @@ func (a *App) abs(p string) string {
 	return filepath.Join(a.workDir(), p)
 }
 
-// readConfigFile reads [file], else falak.yaml, falak.yml or falak.json in the working directory.
+// readConfigFile reads [file], else forest.yaml, forest.yml or forest.json in the working directory.
 func (a *App) readConfigFile(arg, format string) (configFile, error) {
 	var f configFile
 	if arg != "" {
@@ -74,7 +74,7 @@ func (a *App) readConfigFile(arg, format string) (configFile, error) {
 			}
 		}
 		if f.Path == "" {
-			return f, usagef("no falak.yaml, falak.yml or falak.json here (run `falak init`, or give the file)")
+			return f, usagef("no forest.yaml, forest.yml or forest.json here (run `forest init`, or give the file)")
 		}
 	}
 	raw, err := os.ReadFile(a.abs(f.Path))
@@ -272,7 +272,7 @@ func lookup(doc any, ptr string) bool {
 	return true
 }
 
-// printIssues writes issues as `falak.yaml:12:17: schema: /units/web/deploy/strategy: message`.
+// printIssues writes issues as `forest.yaml:12:17: schema: /units/web/deploy/strategy: message`.
 func printIssues(w io.Writer, file string, issues []api.ConfigIssue) {
 	for _, i := range issues {
 		loc := file
@@ -327,12 +327,12 @@ func findUp(dir, rel string) string {
 	}
 }
 
-// projectRef is -p, else FALAK_PROJECT, else .falak/project.json of the repository ("" when none).
+// projectRef is -p, else FOREST_PROJECT, else .forest/project.json of the repository ("" when none).
 func (a *App) projectRef(flagValue, near string) (string, error) {
 	if flagValue != "" {
 		return flagValue, nil
 	}
-	if v := a.Getenv("FALAK_PROJECT"); v != "" {
+	if v := a.Getenv("FOREST_PROJECT"); v != "" {
 		return v, nil
 	}
 	start := a.workDir()
@@ -380,7 +380,7 @@ func (a *App) requireProject(ctx context.Context, c api.API, flagValue, near str
 		return "", err
 	}
 	if ref == "" {
-		return "", usagef("which project? pass -p <project>, set FALAK_PROJECT, or run `falak init` to link this repository (%s)", projectLinkFile)
+		return "", usagef("which project? pass -p <project>, set FOREST_PROJECT, or run `forest init` to link this repository (%s)", projectLinkFile)
 	}
 	return resolveProject(ctx, c, ref)
 }

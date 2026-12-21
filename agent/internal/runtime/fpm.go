@@ -7,10 +7,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/cgroup"
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/localedge"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/cgroup"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/localedge"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // FPMPoolPayload is runtime.fpm.pool.
@@ -29,10 +29,10 @@ type FPMPoolPayload struct {
 	PHPAdminValues  map[string]string `json:"php_admin_values"`
 	Env             map[string]string `json:"env"`
 	State           string            `json:"state"`
-	// Slice runs the pool in its own master inside falak-<slice>.slice (the site's limits).
+	// Slice runs the pool in its own master inside forest-<slice>.slice (the site's limits).
 	Slice string `json:"slice"`
 	// SliceUnit is where a pool without a slice runs on the control-plane machine (set by the agent): its own master
-	// in falak.slice, capped with every workload, never the distro's shared master in system.slice.
+	// in forest.slice, capped with every workload, never the distro's shared master in system.slice.
 	SliceUnit string `json:"-"`
 	// OomScoreAdj is the own master's OOM preference (OOMScoreAdjust=).
 	OomScoreAdj int `json:"oom_score_adj"`
@@ -42,7 +42,7 @@ type FPMPoolPayload struct {
 }
 
 // FPMSlowlogDir holds the pools' slow logs (<pool>.log), shipped as the site's php_fpm_slow logs.
-const FPMSlowlogDir = "/var/log/falak/php-fpm-slow"
+const FPMSlowlogDir = "/var/log/forest/php-fpm-slow"
 
 // FPMSlowlog is the slow log of a pool.
 func FPMSlowlog(pool string) string { return FPMSlowlogDir + "/" + pool + ".log" }
@@ -52,10 +52,10 @@ func FPMSlowlog(pool string) string { return FPMSlowlogDir + "/" + pool + ".log"
 // site's own), so a postrotate would have to find and signal all of them; truncating in place needs no signal and the
 // tailer handles truncation (the lines written between the copy and the truncation can be lost, as with any
 // copytruncate).
-const fpmLogrotate = "/etc/logrotate.d/falak-php-fpm"
+const fpmLogrotate = "/etc/logrotate.d/forest-php-fpm"
 
-const fpmLogrotateConf = `# Managed by Falak — do not edit
-/var/log/falak/fpm-*.log ` + FPMSlowlogDir + `/*.log {
+const fpmLogrotateConf = `# Managed by Forest — do not edit
+/var/log/forest/fpm-*.log ` + FPMSlowlogDir + `/*.log {
 	daily
 	rotate 7
 	maxsize 50M
@@ -82,7 +82,7 @@ func def(v, d int) int {
 
 // FPMPoolName is the name of a site's PHP-FPM pool (its section in the pool file): PHP-FPM titles the pool's workers
 // "php-fpm: pool <name>", which the workload collector attributes them by.
-func FPMPoolName(pool string) string { return "falak-" + pool }
+func FPMPoolName(pool string) string { return "forest-" + pool }
 
 // RenderPool renders a pool file; listenGroup is the edge user's group so Caddy can connect.
 func RenderPool(p FPMPoolPayload, listenGroup string) string {
@@ -99,7 +99,7 @@ func RenderPool(p FPMPoolPayload, listenGroup string) string {
 		maxReq = *p.MaxRequests
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "; Managed by Falak — do not edit\n[%s]\nuser = %s\ngroup = %s\n", FPMPoolName(p.Pool), p.User, group)
+	fmt.Fprintf(&b, "; Managed by Forest — do not edit\n[%s]\nuser = %s\ngroup = %s\n", FPMPoolName(p.Pool), p.User, group)
 	fmt.Fprintf(&b, "listen = %s\nlisten.owner = %s\nlisten.group = %s\nlisten.mode = 0660\n", p.Listen, p.User, listenGroup)
 	fmt.Fprintf(&b, "pm = %s\npm.max_children = %d\n", pm, def(p.MaxChildren, 5))
 	if pm == "dynamic" {
@@ -132,7 +132,7 @@ func sortedKeys(m map[string]string) []string {
 }
 
 // FPMPool converges a per-site PHP-FPM pool. A pool with a slice (the site has memory, CPU or process limits) runs
-// in its own PHP-FPM master, falak-fpm-<pool>.service in that slice: the pools of one shared master are forked by it
+// in its own PHP-FPM master, forest-fpm-<pool>.service in that slice: the pools of one shared master are forked by it
 // and share its cgroup, so no per-pool limit is possible there. The socket path is the same either way (the edge
 // needs no change); switching moves the pool out of one master before the other starts, so the socket is free.
 func (rt *Runtime) FPMPool(ctx context.Context, p FPMPoolPayload, st commands.Stream) (any, error) {
@@ -146,9 +146,9 @@ func (rt *Runtime) FPMPool(ctx context.Context, p FPMPoolPayload, st commands.St
 		return nil, &commands.PayloadError{Err: fmt.Errorf("slowlog_timeout must be within [0,3600]")}
 	}
 	if p.Listen == "" {
-		p.Listen = fmt.Sprintf("/run/php/falak-%s-%s.sock", p.Pool, p.PHPVersion)
+		p.Listen = fmt.Sprintf("/run/php/forest-%s-%s.sock", p.Pool, p.PHPVersion)
 	}
-	shared := fmt.Sprintf("/etc/php/%s/fpm/pool.d/falak-%s.conf", p.PHPVersion, p.Pool)
+	shared := fmt.Sprintf("/etc/php/%s/fpm/pool.d/forest-%s.conf", p.PHPVersion, p.Pool)
 	svc := "php" + p.PHPVersion + "-fpm"
 	if p.State == "absent" {
 		ownChanged, err := rt.removeOwnFPM(ctx, st, p.Pool)
@@ -213,19 +213,19 @@ func (rt *Runtime) FPMPool(ctx context.Context, p FPMPoolPayload, st commands.St
 var poolRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
 // ownFPMDir holds the configuration of pools running in their own master (pools with a slice).
-const ownFPMDir = "/etc/falak/fpm"
+const ownFPMDir = "/etc/forest/fpm"
 
-func ownFPMUnit(pool string) string { return "falak-fpm-" + pool + ".service" }
+func ownFPMUnit(pool string) string { return "forest-fpm-" + pool + ".service" }
 
 func ownFPMConf(pool string) string { return ownFPMDir + "/" + pool + ".conf" }
 
 // RenderOwnFPM renders the configuration of a pool's own master: a [global] section, then the pool.
 func RenderOwnFPM(p FPMPoolPayload, listenGroup string) string {
 	_, pool, _ := strings.Cut(RenderPool(p, listenGroup), "\n") // without the pool's own header line
-	return fmt.Sprintf("; Managed by Falak — do not edit\n[global]\npid = /run/php/falak-fpm-%[1]s.pid\nerror_log = /var/log/falak/fpm-%[1]s.log\ndaemonize = no\n\n%[2]s", p.Pool, pool)
+	return fmt.Sprintf("; Managed by Forest — do not edit\n[global]\npid = /run/php/forest-fpm-%[1]s.pid\nerror_log = /var/log/forest/fpm-%[1]s.log\ndaemonize = no\n\n%[2]s", p.Pool, pool)
 }
 
-// RenderOwnFPMUnit renders falak-fpm-<pool>.service. OOMPolicy=continue: when the slice's memory limit OOM-kills a
+// RenderOwnFPMUnit renders forest-fpm-<pool>.service. OOMPolicy=continue: when the slice's memory limit OOM-kills a
 // worker, the master replaces it instead of systemd stopping the whole site.
 func RenderOwnFPMUnit(p FPMPoolPayload) string {
 	slice := p.SliceUnit
@@ -236,9 +236,9 @@ func RenderOwnFPMUnit(p FPMPoolPayload) string {
 	if p.OomScoreAdj != 0 {
 		oom = fmt.Sprintf("OOMScoreAdjust=%d\n", p.OomScoreAdj)
 	}
-	return fmt.Sprintf(`# Managed by Falak — do not edit
+	return fmt.Sprintf(`# Managed by Forest — do not edit
 [Unit]
-Description=PHP %[1]s FastCGI for site %[2]s (Falak)
+Description=PHP %[1]s FastCGI for site %[2]s (Forest)
 After=network.target
 
 [Service]

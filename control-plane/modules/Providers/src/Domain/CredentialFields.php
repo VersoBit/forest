@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Providers\Domain;
+namespace Forest\Providers\Domain;
 
-use Falak\Providers\Contracts\ProviderType;
+use Forest\Providers\Contracts\ProviderType;
 
 /**
  * Provider-specific credential fields (used for validation and to render the "add credential" form).
@@ -33,7 +33,7 @@ final class CredentialFields
                 ['name' => 'region', 'label' => 'Default region', 'secret' => false, 'help' => 'Used for account-level calls and SSH key pairs, e.g. us-east-1.'],
             ],
             ProviderType::Contabo => [
-                ['name' => 'api_details', 'label' => 'API details', 'secret' => true, 'multiline' => true, 'help' => 'On my.contabo.com → Account → API: set an API password, then copy the "cntb config set-credentials …" line (or the Client ID, Client Secret, API User and API Password) and paste it here. Falak picks out the four values. Contabo bills monthly: deleting a server cancels it, and it keeps running until the paid month ends.'],
+                ['name' => 'api_details', 'label' => 'API details', 'secret' => true, 'multiline' => true, 'help' => 'On my.contabo.com → Account → API: set an API password, then copy the "cntb config set-credentials …" line (or the Client ID, Client Secret, API User and API Password) and paste it here. Forest picks out the four values. Contabo bills monthly: deleting a server cancels it, and it keeps running until the paid month ends.'],
             ],
             ProviderType::Custom => [],
         };

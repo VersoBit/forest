@@ -1,4 +1,4 @@
-import { Button, Section } from '@/components/falak';
+import { Button, Section } from '@/components/forest';
 import { type ServerSectionProps } from '@/lib/registry';
 import { Link } from '@inertiajs/react';
 import { LifeBuoy } from 'lucide-react';

@@ -1,24 +1,24 @@
 <?php
 
-namespace Falak\Sites\Infrastructure\Compose;
+namespace Forest\Sites\Infrastructure\Compose;
 
 use DateTimeImmutable;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Sites\Application\Compose\ComposeNetworks;
-use Falak\Sites\Application\Compose\FalakAdjustments;
-use Falak\Sites\Contracts\ComposeServiceExtraction;
-use Falak\Sites\Contracts\ComposeSites;
-use Falak\Sites\Contracts\ComposeSource;
-use Falak\Sites\Contracts\Data\ComposeServiceState;
-use Falak\Sites\Contracts\Data\ComposeVersionData;
-use Falak\Sites\Contracts\Data\RenderedCompose;
-use Falak\Sites\Contracts\Exceptions\ComposeRenderException;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Domain\Models\ComposeState;
-use Falak\Sites\Domain\Models\ComposeVersion;
-use Falak\Sites\Domain\Models\OrganizationSettings;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Sites\Application\Compose\ComposeNetworks;
+use Forest\Sites\Application\Compose\ForestAdjustments;
+use Forest\Sites\Contracts\ComposeServiceExtraction;
+use Forest\Sites\Contracts\ComposeSites;
+use Forest\Sites\Contracts\ComposeSource;
+use Forest\Sites\Contracts\Data\ComposeServiceState;
+use Forest\Sites\Contracts\Data\ComposeVersionData;
+use Forest\Sites\Contracts\Data\RenderedCompose;
+use Forest\Sites\Contracts\Exceptions\ComposeRenderException;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Domain\Models\ComposeState;
+use Forest\Sites\Domain\Models\ComposeVersion;
+use Forest\Sites\Domain\Models\OrganizationSettings;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 use Symfony\Component\Yaml\Exception\ParseException;
@@ -180,7 +180,7 @@ final class EloquentComposeSites implements ComposeSites
             Site::withoutEvents(fn () => $site->forceFill(['compose_snapshot' => $yaml])->save());
         }
 
-        // Falak's adjustments (docs/plans/COMPOSE_APPS.md), at every deploy (an inline file is stored as written):
+        // Forest's adjustments (docs/plans/COMPOSE_APPS.md), at every deploy (an inline file is stored as written):
         // extracted services out, their variables rewritten, a restart policy where none is set and, for repository
         // projects, mounted repository files pointed at <release>/repo/.
         $config = $site->composeConfig();
@@ -194,7 +194,7 @@ final class EloquentComposeSites implements ComposeSites
             }
 
             if (is_array($loaded)) {
-                $adjusted = FalakAdjustments::apply($loaded, $config, $repoFiles, $this->extraction()->rewrites($site->id), array_map(fn ($p) => $p->service, $site->publicServices()));
+                $adjusted = ForestAdjustments::apply($loaded, $config, $repoFiles, $this->extraction()->rewrites($site->id), array_map(fn ($p) => $p->service, $site->publicServices()));
 
                 if ($adjusted['errors'] !== []) {
                     throw new ComposeRenderException(implode(' ', $adjusted['errors']));
@@ -276,13 +276,13 @@ final class EloquentComposeSites implements ComposeSites
                 $argv = self::argv($labels[YamlComposeInspector::LEADER_COMMAND_LABEL]);
 
                 if ($argv === null) {
-                    throw new ComposeRenderException("Service {$name}: falak.deploy.leader_command has unbalanced quotes.");
+                    throw new ComposeRenderException("Service {$name}: forest.deploy.leader_command has unbalanced quotes.");
                 }
 
                 $leader[$name] = $argv;
             }
 
-            $service['labels'] = [...$labels, 'falak.site' => $site->slug, 'falak.release' => $release, 'falak.service' => $name];
+            $service['labels'] = [...$labels, 'forest.site' => $site->slug, 'forest.release' => $release, 'forest.service' => $name];
             $doc['services'][$name] = $service;
         }
 

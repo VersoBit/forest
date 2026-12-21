@@ -1,14 +1,16 @@
 <?php
 
-namespace Falak\Servers\Http\Controllers;
+namespace Forest\Servers\Http\Controllers;
 
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Servers\Application\Queries\ServerServices;
-use Falak\Servers\Contracts\ServerHeaders;
-use Falak\Servers\Domain\Models\PhpVersion;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Domain\Models\SshKey;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Servers\Application\Queries\ServerServices;
+use Forest\Servers\Contracts\PhpRuntime;
+use Forest\Servers\Contracts\ServerHeaders;
+use Forest\Servers\Domain\Models\PhpVersion;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Domain\Models\SshKey;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -25,6 +27,7 @@ final class ServerTabController extends Controller
     public function __construct(
         private readonly ServerHeaders $headers,
         private readonly OrganizationAccess $access,
+        private readonly AgentDirectory $agents,
     ) {}
 
     public function overview(Server $server): RedirectResponse
@@ -78,7 +81,7 @@ final class ServerTabController extends Controller
                 'attached_at' => $key->getRelationValue('pivot')?->getAttribute('created_at')?->toIso8601String(),
             ])->values(),
             'availableSshKeys' => SshKey::query()->where('organization_id', $server->organization_id)->orderBy('name')->get(['id', 'name', 'fingerprint']),
-            'unixUser' => (string) config('servers.unix_user', 'falak'),
+            'unixUser' => (string) config('servers.unix_user', 'forest'),
             'can' => [
                 'update' => $request->user()?->can('update', $server) ?? false,
                 'manageKeys' => $this->access->can($request->user(), $server->organization_id, 'ssh_keys.manage'),
@@ -91,11 +94,13 @@ final class ServerTabController extends Controller
         $this->authorize('view', $server);
         $server->load('phpVersions');
 
+        $installable = PhpRuntime::installable($server->installablePhpVersions(), (string) $server->os, $server->arch, $this->agents->forServer($server->id));
+
         return Inertia::render('Servers/Tabs/Php', [
             'server' => $this->headers->for($server->id),
             'runtime' => $server->stack->phpRuntime,
             'php' => $server->phpVersions->map(fn (PhpVersion $php) => $this->phpVersion($php))->values(),
-            'phpOptions' => array_values(array_diff($server->installablePhpVersions(), $server->phpVersions->pluck('version')->all())),
+            'phpOptions' => array_values(array_diff($installable, $server->phpVersions->pluck('version')->all())),
             'can' => ['update' => $request->user()?->can('update', $server) ?? false],
         ]);
     }

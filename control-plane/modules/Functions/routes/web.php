@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Functions\Http\Controllers\CreateFunctionController;
-use Falak\Functions\Http\Controllers\FunctionController;
-use Falak\Functions\Http\Controllers\ScheduleController;
+use Forest\Functions\Http\Controllers\CreateFunctionController;
+use Forest\Functions\Http\Controllers\FunctionController;
+use Forest\Functions\Http\Controllers\ScheduleController;
 use Illuminate\Support\Facades\Route;
 
 $ulid = '[0-9A-Za-z]{26}';

@@ -10,8 +10,8 @@ import (
 )
 
 func TestSkillCopyMatchesRepository(t *testing.T) {
-	repo := os.DirFS(filepath.Join("..", "..", "..", "skills", "falak"))
-	embedded, err := fs.Sub(skillFiles, "skill/falak")
+	repo := os.DirFS(filepath.Join("..", "..", "..", "skills", "forest"))
+	embedded, err := fs.Sub(skillFiles, "skill/forest")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,14 +31,14 @@ func TestSkillCopyMatchesRepository(t *testing.T) {
 	}
 	want, got := list(repo), list(embedded)
 	if len(want) == 0 || len(want) != len(got) {
-		t.Fatalf("skills/falak has %d files, agent/internal/cli/skill/falak %d: copy it again", len(want), len(got))
+		t.Fatalf("skills/forest has %d files, agent/internal/cli/skill/forest %d: copy it again", len(want), len(got))
 	}
 	for p, b := range want {
 		if !bytes.Equal(b, got[p]) {
-			t.Fatalf("agent/internal/cli/skill/falak/%s differs from skills/falak/%s: copy it again", p, p)
+			t.Fatalf("agent/internal/cli/skill/forest/%s differs from skills/forest/%s: copy it again", p, p)
 		}
 	}
-	if !bytes.HasPrefix(want["SKILL.md"], []byte("---\nname: falak\ndescription: ")) {
+	if !bytes.HasPrefix(want["SKILL.md"], []byte("---\nname: forest\ndescription: ")) {
 		t.Fatal("SKILL.md must start with the frontmatter (name, description)")
 	}
 }
@@ -47,19 +47,19 @@ func TestSkillInstall(t *testing.T) {
 	h := newHarness(t, nil)
 	home := t.TempDir()
 	h.env["HOME"] = home
-	userDir := filepath.Join(home, ".claude", "skills", "falak")
+	userDir := filepath.Join(home, ".claude", "skills", "forest")
 
 	if code := h.run("skill", "install"); code != 0 {
 		t.Fatalf("exit %d: %s", code, h.err.String())
 	}
 	b, err := os.ReadFile(filepath.Join(userDir, "SKILL.md"))
-	if err != nil || !bytes.HasPrefix(b, []byte("---\nname: falak\n")) {
+	if err != nil || !bytes.HasPrefix(b, []byte("---\nname: forest\n")) {
 		t.Fatalf("SKILL.md: %v %q", err, b)
 	}
 	if _, err := os.Stat(filepath.Join(userDir, "references", "cli.md")); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(h.out.String(), "Installed the Falak skill in "+userDir) {
+	if !strings.Contains(h.out.String(), "Installed the Forest skill in "+userDir) {
 		t.Fatalf("output: %s", h.out.String())
 	}
 
@@ -85,10 +85,10 @@ func TestSkillInstall(t *testing.T) {
 	if code := h.run("skill", "install", "--project"); code != 0 {
 		t.Fatalf("exit %d: %s", code, h.err.String())
 	}
-	if _, err := os.Stat(filepath.Join(h.wd, ".claude", "skills", "falak", "SKILL.md")); err != nil {
+	if _, err := os.Stat(filepath.Join(h.wd, ".claude", "skills", "forest", "SKILL.md")); err != nil {
 		t.Fatal(err)
 	}
-	other := filepath.Join(t.TempDir(), "codex", "falak")
+	other := filepath.Join(t.TempDir(), "codex", "forest")
 	if code := h.run("--json", "skill", "install", "--dir", other); code != 0 || !strings.Contains(h.out.String(), `"SKILL.md"`) {
 		t.Fatalf("exit %d: %s %s", code, h.out.String(), h.err.String())
 	}

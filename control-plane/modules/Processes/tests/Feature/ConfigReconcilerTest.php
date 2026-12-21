@@ -1,25 +1,25 @@
 <?php
 
-use Falak\Config\Contracts\ApplyContext;
-use Falak\Config\Contracts\ApplyPhase;
-use Falak\Config\Contracts\Change;
-use Falak\Config\Contracts\ConfigScope;
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Config\Domain\Models\ConfigDetached;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Config\Domain\Models\ConfigSource;
-use Falak\Identity\Contracts\Role;
-use Falak\Processes\Domain\Models\Daemon;
-use Falak\Processes\Domain\Models\Schedule;
-use Falak\Processes\Domain\Models\Worker;
-use Falak\Processes\Infrastructure\Config\ProcessesReconciler;
-use Falak\Projects\Domain\Models\Project;
+use Forest\Config\Contracts\ApplyContext;
+use Forest\Config\Contracts\ApplyPhase;
+use Forest\Config\Contracts\Change;
+use Forest\Config\Contracts\ConfigScope;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Config\Domain\Models\ConfigDetached;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Config\Domain\Models\ConfigSource;
+use Forest\Identity\Contracts\Role;
+use Forest\Processes\Domain\Models\Daemon;
+use Forest\Processes\Domain\Models\Schedule;
+use Forest\Processes\Domain\Models\Worker;
+use Forest\Processes\Infrastructure\Config\ProcessesReconciler;
+use Forest\Projects\Domain\Models\Project;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 require_once __DIR__.'/../Support/helpers.php';
 
-// falak.yaml's workers, daemons and schedules (Processes' Reconcilable): current → desired → ChangeSet tables, apply,
+// forest.yaml's workers, daemons and schedules (Processes' Reconcilable): current → desired → ChangeSet tables, apply,
 // ownership, and the dashboard's read-only signal.
 
 beforeEach(function () {
@@ -31,7 +31,7 @@ beforeEach(function () {
     $environment = $project->production();
     ConfigSource::query()->create([
         'organization_id' => $this->organization->id, 'project_id' => $project->id, 'source_connection_id' => strtolower((string) Str::ulid()),
-        'repository' => 'acme/shop', 'path' => 'falak.yaml',
+        'repository' => 'acme/shop', 'path' => 'forest.yaml',
     ]);
     $this->scope = new ConfigScope($this->organization->id, $project->id, $environment->id, $environment->slug, true, str_repeat('a', 40),
         ['web' => ['kind' => 'site', 'ref_id' => $this->site->id]], [$this->server->name => $this->server->id], [$this->server->id]);
@@ -251,7 +251,7 @@ it('shows managed processes read-only and refuses edits of them', function () {
 
     $items = collect($this->getJson("/sites/{$this->site->id}/processes")->assertOk()->json('data.items'));
 
-    expect($items->firstWhere('id', $managed->id)['managed'])->toMatchArray(['badge' => 'Managed by falak.yaml @ aaaaaaa', 'paths' => ['/workers/queue']])
+    expect($items->firstWhere('id', $managed->id)['managed'])->toMatchArray(['badge' => 'Managed by forest.yaml @ aaaaaaa', 'paths' => ['/workers/queue']])
         ->and($items->firstWhere('id', $free->id)['managed'])->toBeNull();
 
     $input = ['processes' => 3, 'timeout' => 60, 'sleep' => 3, 'tries' => 1, 'memory' => 128];

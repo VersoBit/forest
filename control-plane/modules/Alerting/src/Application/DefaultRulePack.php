@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Alerting\Application;
+namespace Forest\Alerting\Application;
 
-use Falak\Alerting\Contracts\AlertTypes;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Alerting\Domain\Models\Channel;
-use Falak\Alerting\Domain\Models\Rule;
-use Falak\Alerting\Domain\Models\RulePack;
-use Falak\Identity\Contracts\OrganizationDirectory;
+use Forest\Alerting\Contracts\AlertTypes;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Alerting\Domain\Models\Channel;
+use Forest\Alerting\Domain\Models\Rule;
+use Forest\Alerting\Domain\Models\RulePack;
+use Forest\Identity\Contracts\OrganizationDirectory;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;

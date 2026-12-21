@@ -1,15 +1,15 @@
 <?php
 
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Identity\Application\Actions\CreateOrganization;
-use Falak\Identity\Application\Actions\CreateTeam;
-use Falak\Identity\Application\Actions\SyncTeamMembers;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Identity\Domain\Models\PersonalAccessToken;
-use Falak\Identity\Events\MemberRemoved;
-use Falak\Identity\Events\MemberRoleChanged;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Identity\Application\Actions\CreateOrganization;
+use Forest\Identity\Application\Actions\CreateTeam;
+use Forest\Identity\Application\Actions\SyncTeamMembers;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Identity\Domain\Models\PersonalAccessToken;
+use Forest\Identity\Events\MemberRemoved;
+use Forest\Identity\Events\MemberRoleChanged;
 use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
 

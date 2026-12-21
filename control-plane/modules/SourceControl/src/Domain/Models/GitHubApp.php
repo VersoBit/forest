@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\SourceControl\Domain\Models;
+namespace Forest\SourceControl\Domain\Models;
 
-use Falak\Kernel\Security\Casts\Sealed;
+use Forest\Kernel\Security\Casts\Sealed;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 /**
- * A GitHub App registered for a Falak organization through the manifest flow. Every credential GitHub returned
+ * A GitHub App registered for a Forest organization through the manifest flow. Every credential GitHub returned
  * is stored encrypted; the private key and secrets never leave SourceControl.
  *
  * @property string $id

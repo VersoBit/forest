@@ -1,12 +1,12 @@
 <?php
 
-use Falak\Databases\Contracts\DatabaseConnections;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Identity\Contracts\Role;
-use Falak\Projects\Contracts\VariableReferences;
-use Falak\Projects\Domain\Models\Service;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Databases\Contracts\DatabaseConnections;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Identity\Contracts\Role;
+use Forest\Projects\Contracts\VariableReferences;
+use Forest\Projects\Domain\Models\Service;
+use Forest\Sites\Domain\Models\Site;
 use Tests\Support\FakeAgentGateway;
 
 require_once __DIR__.'/../Support/helpers.php';
@@ -74,8 +74,8 @@ it('creates a database container with a user through the Databases contract and 
             'engine' => 'postgres',
             'version' => '16',
             'memory_bytes' => 1024 * 1024 ** 2,
-            'network' => "falak-env-{$this->staging->id}",
-            'aliases' => ["falak-db-{$instance->id}"],
+            'network' => "forest-env-{$this->staging->id}",
+            'aliases' => ["forest-db-{$instance->id}"],
             'host_port' => $instance->host_port,
             'volume_id' => $instance->volume_id,
         ])
@@ -134,7 +134,7 @@ it('creates a Redis container from the canvas: card, REDIS_* keys and references
     $box = projects_site($this->organization, 'Box', [], $this->staging, [$server], ['runtime' => 'docker', 'framework' => 'docker', 'php_version' => null]);
     $result = app(VariableReferences::class)->resolve($this->staging->id, $box->id, ['REDIS_HOST' => '${{ cache.REDIS_HOST }}', 'REDIS_PORT' => '${{ cache.REDIS_PORT }}']);
     expect($result->errors)->toBe([])
-        ->and($result->variables)->toBe(['REDIS_HOST' => "falak-db-{$instance->id}", 'REDIS_PORT' => '6379']);
+        ->and($result->variables)->toBe(['REDIS_HOST' => "forest-db-{$instance->id}", 'REDIS_PORT' => '6379']);
 
     // A site on another server gets the reason instead of a host it cannot reach.
     $other = projects_site($this->organization, 'Elsewhere', [], $this->staging, [sites_server($this->organization->id, ['name' => 'web-9'])]);

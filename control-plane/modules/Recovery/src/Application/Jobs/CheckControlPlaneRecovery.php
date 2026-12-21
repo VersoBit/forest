@@ -1,19 +1,19 @@
 <?php
 
-namespace Falak\Recovery\Application\Jobs;
+namespace Forest\Recovery\Application\Jobs;
 
-use Falak\Alerting\Contracts\Alerts;
-use Falak\Alerting\Contracts\Data\AlertData;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Recovery\Application\ControlPlaneNotice;
-use Falak\Recovery\Application\ControlPlaneStatus;
+use Forest\Alerting\Contracts\Alerts;
+use Forest\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Recovery\Application\ControlPlaneNotice;
+use Forest\Recovery\Application\ControlPlaneStatus;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
 /**
  * Hourly (scheduler): the control plane's DR status file turned into the operator organization's alerts.
  *
- * - dr.not_configured: a reminder every recovery.reminder_days until falak-ctl dr setup ran.
+ * - dr.not_configured: a reminder every recovery.reminder_days until forest-ctl dr setup ran.
  * - dr.backup_failed: once per failed scheduled backup.
  * - dr.backup_missing: no backup within twice the schedule; resolved by the next backup.
  * - dr.drill_failed: once per failed drill.
@@ -44,7 +44,7 @@ final class CheckControlPlaneRecovery implements ShouldQueue
             $period = intdiv(now()->getTimestamp(), 86400 * max(1, (int) config('recovery.reminder_days', 7)));
             $alerts->raise(new AlertData($organizationId, self::NOT_CONFIGURED, Severity::Warning,
                 'Disaster recovery for the control plane is not configured',
-                'Backups of the control plane stay on its own host. Run `falak-ctl dr setup` on it to send encrypted backups to a bucket every few hours.',
+                'Backups of the control plane stay on its own host. Run `forest-ctl dr setup` on it to send encrypted backups to a bucket every few hours.',
                 url(self::URL), self::NOT_CONFIGURED.":{$period}"));
 
             return;

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Sites\Domain;
+namespace Forest\Sites\Domain;
 
 use InvalidArgumentException;
 

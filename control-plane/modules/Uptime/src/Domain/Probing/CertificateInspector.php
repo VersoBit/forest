@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Uptime\Domain\Probing;
+namespace Forest\Uptime\Domain\Probing;
 
 use DateTimeImmutable;
 
@@ -60,7 +60,7 @@ final class CertificateInspector
         $untrusted = null;
 
         if ($intermediates !== []) {
-            $untrusted = tempnam(sys_get_temp_dir(), 'falak-chain-');
+            $untrusted = tempnam(sys_get_temp_dir(), 'forest-chain-');
 
             if ($untrusted === false) {
                 return false;

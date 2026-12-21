@@ -1,22 +1,22 @@
-# Database images and `falak-db`
+# Database images and `forest-db`
 
-Every managed database runs in a container built from a Falak image (plan: `docs/plans/V0_10_PRODUCTION.md` §3, §5).
-Each image is the official image, pinned by digest, plus `falak-db`: a small static Go binary (`agent/cmd/falak-db`,
+Every managed database runs in a container built from a Forest image (plan: `docs/plans/V0_10_PRODUCTION.md` §3, §5).
+Each image is the official image, pinned by digest, plus `forest-db`: a small static Go binary (`agent/cmd/forest-db`,
 logic in `agent/internal/dbhelper`). It is the container's entrypoint and healthcheck, and the one thing the agent
 runs with `docker exec` for backups, restores, and WAL or binlog spooling. The agent never builds shell strings.
 
 ## Images
 
-`ghcr.io/falak-sh/falak-<engine>`, built by `.github/workflows/db-images.yml` from `images/db/<engine>/Dockerfile`
+`ghcr.io/versobit/forest-<engine>`, built by `.github/workflows/db-images.yml` from `images/db/<engine>/Dockerfile`
 and `images/db/versions.json`.
 
 | Engine | Tags | Base (pinned by digest) | Added | Arch |
 |---|---|---|---|---|
-| PostgreSQL | `15`, `16`, `17`, `18` | `postgres:<v>-bookworm` | `falak-db` | amd64, arm64 |
-| MySQL | `8.0`, `8.4` | `mysql:<v>` (Oracle Linux 9) | Percona XtraBackup 8.0.35-36 / 8.4.0-7, `mysqlbinlog`, `falak-db` | amd64, arm64 |
-| MariaDB | `10.11`, `11.4` | `mariadb:<v>` (Ubuntu) | `falak-db` (mariadb-backup is in the base) | amd64, arm64 |
-| Redis | `7.4`, `8` | `redis:<v>` | `falak-db` | amd64, arm64 |
-| Valkey | `8.1` | `valkey/valkey:<v>` | `falak-db` | amd64, arm64 |
+| PostgreSQL | `15`, `16`, `17`, `18` | `postgres:<v>-bookworm` | `forest-db` | amd64, arm64 |
+| MySQL | `8.0`, `8.4` | `mysql:<v>` (Oracle Linux 9) | Percona XtraBackup 8.0.35-36 / 8.4.0-7, `mysqlbinlog`, `forest-db` | amd64, arm64 |
+| MariaDB | `10.11`, `11.4` | `mariadb:<v>` (Ubuntu) | `forest-db` (mariadb-backup is in the base) | amd64, arm64 |
+| Redis | `7.4`, `8` | `redis:<v>` | `forest-db` | amd64, arm64 |
+| Valkey | `8.1` | `valkey/valkey:<v>` | `forest-db` | amd64, arm64 |
 
 Percona publishes XtraBackup for Oracle Linux 9 on both x86_64 and aarch64, so every tag is multi-arch.
 
@@ -28,13 +28,36 @@ applies the distribution's pending security updates on top of the pinned base.
 
 | Built from | Tags |
 |---|---|
-| `main`, and the weekly rebuild (Mondays) | `<version>`, `<version>-falak<run>` |
-| `release/**` branches | `<version>-rc`, `<version>-rc-falak<run>` |
+| `main`, and the weekly rebuild (Mondays) | `<version>`, `<version>-forest<run>` |
+| `release/**` branches | `<version>-rc`, `<version>-rc-forest<run>` |
 | tags `vX.Y.Z` | `<version>-vX.Y.Z` |
 | pull requests | nothing: build, test and scan only |
 
-`<run>` is the workflow's run number, so a weekly rebuild produces a new `-falak<run>` tag, which is offered as a
+`<run>` is the workflow's run number, so a weekly rebuild produces a new `-forest<run>` tag, which is offered as a
 minor upgrade. Instances record the image **digest**; tags are only for discovery.
+
+### Keeping base digests current
+
+A weekly GitHub Actions workflow (`.github/workflows/update-db-images.yml`, Mondays) and manual `workflow_dispatch`
+on the default branch run `images/db/bump.sh` and open or update a pull request on the `automation/update-db-images`
+branch only when `images/db/versions.json` changes. The workflow checks out the default branch and stops if
+the checkout or the proposed update branch contains changes outside the image manifest. It leaves the branch
+unchanged when the digests already match.
+It never pushes to `main`, tags, deploys, auto-merges or publishes images; the pull request goes through review and
+the normal CI. Repository prerequisites:
+
+- Actions workflow permissions allow `contents: write` and `pull-requests: write`, and the repository setting
+  **Allow GitHub Actions to create and approve pull requests** is enabled so the workflow's `GITHUB_TOKEN` can open
+  the pull request;
+- the default branch stays protected: the workflow pushes only its own automation branch;
+- maintainers may need to approve workflow runs on a pull request created with `GITHUB_TOKEN`: GitHub can hold the
+  pull request's checks until a maintainer approves them, as described in
+  [Triggering a workflow](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow);
+- runners can query Docker Hub's anonymous registry API (`docker buildx imagetools inspect`); a rate-limited run can
+  simply be re-dispatched from the default branch.
+
+`.github/dependabot.yml` additionally checks Actions, Go modules, Composer, Docker and the production npm/Bun
+manifests weekly. Bun lockfile updates use the `bun` ecosystem; the npm entries remain for security advisories.
 
 **What is published is what was tested.** Each architecture is built once, on a native runner, into an OCI archive;
 that archive's image is smoke-tested and scanned, then pushed by digest (skopeo, digests preserved). The multi-arch
@@ -45,13 +68,13 @@ The index and its platform images are signed with cosign keyless (GitHub OIDC), 
 SPDX SBOM attestation (generated by Trivy from the published archive). To check an image:
 
 ```sh
-id='^https://github.com/falak-sh/falak/\.github/workflows/db-images\.yml@refs/(heads/main|heads/release/.+|tags/v.+)$'
-cosign verify ghcr.io/falak-sh/falak-postgres:17 \
+id='^https://github.com/VersoBit/forest/\.github/workflows/db-images\.yml@refs/(heads/main|heads/release/.+|tags/v.+)$'
+cosign verify ghcr.io/versobit/forest-postgres:17 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity-regexp "$id"
 # The SBOM is attached to each platform image:
-digest=$(docker buildx imagetools inspect ghcr.io/falak-sh/falak-postgres:17 --format '{{json .Manifest}}' |
+digest=$(docker buildx imagetools inspect ghcr.io/versobit/forest-postgres:17 --format '{{json .Manifest}}' |
   jq -r '.manifests[] | select(.platform.architecture == "amd64") | .digest')
-cosign verify-attestation --type spdxjson "ghcr.io/falak-sh/falak-postgres@$digest" \
+cosign verify-attestation --type spdxjson "ghcr.io/versobit/forest-postgres@$digest" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity-regexp "$id"
 ```
 
@@ -63,7 +86,7 @@ digests from `control-plane/modules/Databases/config/db-image-digests.json` (`{"
 refuses to create or upgrade to a major missing there. That file is written in CI:
 
 - `release.yml` (tags `vX.Y.Z`, `vX.Y.Z-rc.N`): its `db-digests` job runs `tools/db-image-digests.sh -<tag>`, which
-  resolves the multi-arch index digest of `ghcr.io/falak-sh/falak-<engine>:<version>-<tag>` for every entry of
+  resolves the multi-arch index digest of `ghcr.io/versobit/forest-<engine>:<version>-<tag>` for every entry of
   `images/db/versions.json`. The db-images run of the same tag pushes those tags only after building, testing, scanning
   and signing them, so the job waits for them (up to 2 h, `--wait`); any image still missing fails the release. The
   control-plane image is then built with the file.
@@ -78,6 +101,26 @@ server would add a Sigstore client, network access to Rekor/Fulcio and a trust r
 to check a fact CI already established when it chose the digest. The signatures stay useful to anyone auditing an
 image (above) or a control plane built outside CI.
 
+### A private registry
+
+A major's image can come from another registry, for example a private mirror that holds the same builds. Set
+`FOREST_DB_IMAGE_REGISTRY_<ENGINE>_<MAJOR>` (dots in the major become underscores), such as
+`FOREST_DB_IMAGE_REGISTRY_POSTGRESQL_18=registry.example.com`. A blank value falls back to
+`FOREST_DB_IMAGE_REGISTRY` (default `ghcr.io/versobit`), and trailing slashes are dropped. The digest stays the one the
+release pins (`FOREST_DB_IMAGE_DIGEST_<ENGINE>_<MAJOR>`): an override only chooses where the same bytes are pulled
+from.
+
+When the override is the built-in registry (`FOREST_REGISTRY_URL`, the private registry builds push to), the control
+plane mints a short-lived, repository-scoped **pull** credential for the instance's image and sends it with
+`db.instance.create`, `db.instance.update`, `db.drill` and `db.pitr.restore` (`registry_auth`). The credential names
+only that engine's repository (`forest-postgres`, `forest-mysql`, …) and only the `pull` action: it is never issued for
+another repository, another registry or an image that is not exactly the expected reference, and never grants push. The
+agent masks it in command output, and a settled command forgets it. Agents older than the `db.pitr.registry_auth`
+feature get a point-in-time restore without the field and pull the copy's image as they did before.
+
+Existing instances keep the image recorded when they were created; an override applies to new instances and major
+upgrades.
+
 ## Running an image
 
 The container starts as root, like the base image; the official entrypoint drops to the engine's user (`postgres`,
@@ -86,14 +129,20 @@ The container starts as root, like the base image; the official entrypoint drops
 | | PostgreSQL | MySQL / MariaDB | Redis / Valkey |
 |---|---|---|---|
 | Data volume | `/var/lib/postgresql/data` (15–17), `/var/lib/postgresql` (18: `PGDATA=/var/lib/postgresql/18/docker`) | `/var/lib/mysql` | `/data` |
-| Password file | `POSTGRES_PASSWORD_FILE` | `MYSQL_ROOT_PASSWORD_FILE` / `MARIADB_ROOT_PASSWORD_FILE` | `FALAK_DB_PASSWORD_FILE` |
+| Password file | `POSTGRES_PASSWORD_FILE` | `MYSQL_ROOT_PASSWORD_FILE` / `MARIADB_ROOT_PASSWORD_FILE` | `FOREST_DB_PASSWORD_FILE` |
 | Port | 5432 | 3306 | 6379 (TLS-only when TLS is on) |
 
-**Passwords only come from files.** `falak-db init` refuses to start when `POSTGRES_PASSWORD`, `MYSQL_ROOT_PASSWORD`,
+PostgreSQL 18 images install the native `pgvector` extension (`vector` 0.8.6) from the signed PostgreSQL archive, so
+`CREATE EXTENSION vector` works in any database. The 18 volume is mounted at `/var/lib/postgresql` while
+`PGDATA` is `/var/lib/postgresql/18/docker`: `forest-db init` hands that mount root to the engine's user without
+touching the existing data tree (a symlink or a non-directory there is refused), so the postgres user can traverse a
+root-owned volume root after dropping privileges.
+
+**Passwords only come from files.** `forest-db init` refuses to start when `POSTGRES_PASSWORD`, `MYSQL_ROOT_PASSWORD`,
 `MYSQL_PASSWORD`, `MARIADB_ROOT_PASSWORD`, `MARIADB_PASSWORD`, `*_ALLOW_EMPTY_*`, `*_RANDOM_ROOT_PASSWORD`,
 `POSTGRES_HOST_AUTH_METHOD`, `MARIADB_ROOT_PASSWORD_HASH`, `MARIADB_PASSWORD_HASH`, `REDIS_PASSWORD` or
 `VALKEY_PASSWORD` is set. The file must be readable by the engine's user (the postgres entrypoint reads it after
-dropping privileges), and the password must not contain a line break or NUL. `FALAK_DB_PASSWORD_FILE` works for
+dropping privileges), and the password must not contain a line break or NUL. `FOREST_DB_PASSWORD_FILE` works for
 every engine: when the engine's own variable is not set, init hands it to the official entrypoint under that name,
 so first-time initialisation uses it too.
 
@@ -103,21 +152,21 @@ get a 0600 file in a private directory on the container's tmpfs (`/dev/shm`), re
 
 | Variable | Default | |
 |---|---|---|
-| `FALAK_DB_ENGINE` | set by the image | |
-| `FALAK_DB_SETTINGS` | `{}` | settings JSON, below; not secret |
-| `FALAK_DB_SETTINGS_FILE` | unset | a file holding the settings JSON, read at every start instead of `FALAK_DB_SETTINGS` (the agent rewrites it, so a change is a restart, not a new container) |
-| `FALAK_DB_PREVIOUS_PASSWORD_FILE` | unset | redis/valkey: a previous password that stays valid next to the current one (a rotation's overlap) |
-| `FALAK_DB_MEMORY_BYTES` | the cgroup limit (v2, then v1), else the host's RAM | what the config is tuned to |
-| `FALAK_DB_TLS_DIR` | `/run/falak/db/tls` | `server.crt`, `server.key`, optional `ca.crt` (read-only mount) |
-| `FALAK_DB_SPOOL` | `/var/lib/falak/db/spool` | mount the instance volume's spool directory here |
-| `FALAK_DB_QUERY_INSIGHTS` | unset | `1`: load what top queries need at start (PostgreSQL `pg_stat_statements`, MariaDB `performance_schema`). The agent writes `query-insights.json` (`{"enabled": true}`) next to `FALAK_DB_SETTINGS_FILE` instead, which wins. Not a setting: images before v0.16.0 reject unknown settings |
+| `FOREST_DB_ENGINE` | set by the image | |
+| `FOREST_DB_SETTINGS` | `{}` | settings JSON, below; not secret |
+| `FOREST_DB_SETTINGS_FILE` | unset | a file holding the settings JSON, read at every start instead of `FOREST_DB_SETTINGS` (the agent rewrites it, so a change is a restart, not a new container) |
+| `FOREST_DB_PREVIOUS_PASSWORD_FILE` | unset | redis/valkey: a previous password that stays valid next to the current one (a rotation's overlap) |
+| `FOREST_DB_MEMORY_BYTES` | the cgroup limit (v2, then v1), else the host's RAM | what the config is tuned to |
+| `FOREST_DB_TLS_DIR` | `/run/forest/db/tls` | `server.crt`, `server.key`, optional `ca.crt` (read-only mount) |
+| `FOREST_DB_SPOOL` | `/var/lib/forest/db/spool` | mount the instance volume's spool directory here |
+| `FOREST_DB_QUERY_INSIGHTS` | unset | `1`: load what top queries need at start (PostgreSQL `pg_stat_statements`, MariaDB `performance_schema`). The agent writes `query-insights.json` (`{"enabled": true}`) next to `FOREST_DB_SETTINGS_FILE` instead, which wins. Not a setting: images before v0.16.0 reject unknown settings |
 
 ```sh
-docker run -d --name falak-db-x --memory 1g --stop-timeout 60 \
-  -v x-data:/var/lib/postgresql/data -v x-spool:/var/lib/falak/db/spool \
-  -v /etc/falak/db/x/secrets:/run/secrets:ro -v /etc/falak/db/x/tls:/run/falak/db/tls:ro \
-  -e POSTGRES_PASSWORD_FILE=/run/secrets/password -e FALAK_DB_SETTINGS='{"max_connections": 200}' \
-  ghcr.io/falak-sh/falak-postgres:17
+docker run -d --name forest-db-x --memory 1g --stop-timeout 60 \
+  -v x-data:/var/lib/postgresql/data -v x-spool:/var/lib/forest/db/spool \
+  -v /etc/forest/db/x/secrets:/run/secrets:ro -v /etc/forest/db/x/tls:/run/forest/db/tls:ro \
+  -e POSTGRES_PASSWORD_FILE=/run/secrets/password -e FOREST_DB_SETTINGS='{"max_connections": 200}' \
+  ghcr.io/versobit/forest-postgres:17
 ```
 
 ### Settings
@@ -135,35 +184,35 @@ Unknown fields are rejected. Zero values take the defaults.
 | `eviction` | redis, valkey | `noeviction` | `maxmemory-policy` |
 | `persistence` | redis, valkey | `rdb` | `rdb`, `aof` or `none` |
 | `bind` | redis, valkey | `["*", "-::*"]` | |
-| `read_only` | postgres, mysql, mariadb | `false` | refuse writes from the config, so it holds across restarts (a point-in-time restore's copy): postgres `default_transaction_read_only`, MySQL `super_read_only` + `read_only`, MariaDB `read_only` (not root). falak-db's own sessions are not held back |
+| `read_only` | postgres, mysql, mariadb | `false` | refuse writes from the config, so it holds across restarts (a point-in-time restore's copy): postgres `default_transaction_read_only`, MySQL `super_read_only` + `read_only`, MariaDB `read_only` (not root). forest-db's own sessions are not held back |
 | `event_scheduler` | mysql, mariadb | `true` | `false`: no scheduled events (binlog replay, inspection) |
 
 ### Rendered config (at every start)
 
 | Engine | File | Tuned to the memory limit | Always |
 |---|---|---|---|
-| PostgreSQL | `/etc/falak/db/postgresql.conf`, `pg_hba.conf` (passed as `-c config_file=`) | `shared_buffers` 25%, `effective_cache_size` 75%, `work_mem` (memory − shared buffers) / (4 × connections) in 4–256 MB, `maintenance_work_mem` 1/16 in 16 MB–2 GB | `wal_level=replica`, `archive_mode=on`, `archive_command='falak-db wal-push %p'`, `archive_timeout=60`, SCRAM, TLS, `log_min_duration_statement`, `include_if_exists` of the data directory's `falak-recovery.conf` |
-| MySQL | `/etc/mysql/conf.d/zz-falak.cnf` | InnoDB buffer pool 55% (chunk size = pool below 1 GiB, so MySQL does not round it up to 128 MiB; whole chunks above), `performance_schema=OFF` below 1 GiB | `log_bin`, `binlog_format=ROW`, `binlog_row_image=FULL`, `sync_binlog=1`, `innodb_flush_log_at_trx_commit=1`, `gtid_mode=ON`, `enforce_gtid_consistency=ON`, slow log |
+| PostgreSQL | `/etc/forest/db/postgresql.conf`, `pg_hba.conf` (passed as `-c config_file=`) | `shared_buffers` 25%, `effective_cache_size` 75%, `work_mem` (memory − shared buffers) / (4 × connections) in 4–256 MB, `maintenance_work_mem` 1/16 in 16 MB–2 GB | `wal_level=replica`, `archive_mode=on`, `archive_command='forest-db wal-push %p'`, `archive_timeout=60`, SCRAM, TLS, `log_min_duration_statement`, `include_if_exists` of the data directory's `forest-recovery.conf` |
+| MySQL | `/etc/mysql/conf.d/zz-forest.cnf` | InnoDB buffer pool 55% (chunk size = pool below 1 GiB, so MySQL does not round it up to 128 MiB; whole chunks above), `performance_schema=OFF` below 1 GiB | `log_bin`, `binlog_format=ROW`, `binlog_row_image=FULL`, `sync_binlog=1`, `innodb_flush_log_at_trx_commit=1`, `gtid_mode=ON`, `enforce_gtid_consistency=ON`, slow log |
 | MariaDB | same file | buffer pool 55% | the same, with `gtid_strict_mode=ON` (GTID is native) |
-| Redis / Valkey | `/etc/falak/db/kv/server.conf` + ACL file | `maxmemory` 80% | persistence, TLS, a private Unix socket for falak-db (`/run/falak-db/server.sock`, 0700), an ACL file holding the password's SHA-256 (never the plaintext). The default user has `+@all -config -debug -module`. |
+| Redis / Valkey | `/etc/forest/db/kv/server.conf` + ACL file | `maxmemory` 80% | persistence, TLS, a private Unix socket for forest-db (`/run/forest-db/server.sock`, 0700), an ACL file holding the password's SHA-256 (never the plaintext). The default user has `+@all -config -debug -module`. |
 
-pg_hba: the Unix socket is `trust` (only processes in the container reach it; falak-db and the official entrypoint
+pg_hba: the Unix socket is `trust` (only processes in the container reach it; forest-db and the official entrypoint
 use it); TCP is `scram-sha-256` (`hostssl` with `require_tls`).
 
-The MySQL/MariaDB slow log is `/var/log/falak-db/slow.log` in the container (mysqld can't log to a pipe such as
+The MySQL/MariaDB slow log is `/var/log/forest-db/slow.log` in the container (mysqld can't log to a pipe such as
 `/dev/stderr`). Everything else logs to stderr.
 
-## `falak-db` CLI
+## `forest-db` CLI
 
 ```
-falak-db <command> [flags]      (--engine overrides FALAK_DB_ENGINE on every command)
+forest-db <command> [flags]      (--engine overrides FOREST_DB_ENGINE on every command)
 ```
 
 SQL and passwords never travel in arguments: `psql` and `mysql` read their statements on stdin.
 
 **Output.** A command prints one JSON object on stdout. Commands whose stdout is a data stream (`backup ...`) print
-their JSON result as the last stderr line, prefixed with `falak-db-result: `. Errors go to stderr as
-`falak-db: <message>`; secrets never appear in arguments, output or errors.
+their JSON result as the last stderr line, prefixed with `forest-db-result: `. Errors go to stderr as
+`forest-db: <message>`; secrets never appear in arguments, output or errors.
 
 **Exit codes.** `0` done · `1` failed · `2` usage (bad flags or settings) · `3` not supported for this engine ·
 `4` conflict (a spooled file with different content, a non-empty target directory, a running Redis on restore) ·
@@ -178,19 +227,19 @@ their JSON result as the last stderr line, prefixed with `falak-db-result: `. Er
 | `observe [--detail] [--cursor JSON]` | running | Engine figures for the agent's once-a-minute pass (docs/plans/OBSERVABILITY.md phase 3): cumulative `counters`, `gauges`, `labels`, `settings`, the container's cgroup `memory`, `query_insights` (`on` / `off` / `unavailable` with a reason), new `slow` entries since `--cursor` (MySQL / MariaDB slow log file from an inode + offset, truncated past 64 MiB; Redis / Valkey `SLOWLOG GET`), and with `--detail` `statements` (`pg_stat_statements` / statement digests, 100 by total time), `databases`, `tables`, unused `indexes`. Query text is normalized (no literals); Redis commands keep their name and key count. Best effort per section (`warnings`). Images built before v0.16.0 answer exit 2. |
 | `reload` | running, SQL engines | renders the config again and applies the slow query threshold in place (PostgreSQL `pg_reload_conf()`, MySQL / MariaDB `SET GLOBAL slow_query_log` / `long_query_time`, new sessions); `{"reloaded","applied","slow_query_ms"}`. Redis / Valkey: exit 3 (`CONFIG` is denied to the default user) |
 | `backup logical --database DB --out -` | running | postgres `pg_dump -Fc`; mysql `mysqldump --single-transaction --routines --triggers --events --hex-blob --set-gtid-purged=OFF`; mariadb `mariadb-dump` (same flags); redis/valkey `BGSAVE` (waits for a new `rdb_saves`), then the RDB (no `--database`). Result: `{"kind":"logical","format","database","bytes","sha256","started_at","finished_at"}` |
-| `restore logical --database DB --in - [--clean \| --swap] [--owner ROLE]` | running (redis/valkey: **stopped**) | `pg_restore --no-owner --no-acl --exit-on-error` (`--clean --if-exists` with `--clean`) into an existing database; `mysql --binary-mode --system-command=OFF DB` (MySQL clients older than 8.0.40 / 8.4.3 are refused), `mariadb --binary-mode --sandbox DB`, so client commands in a dump (`\!`, `system`, `source`) can't reach the container; postgres `--swap`: into a scratch database (`<db>__falak_restore`), renamed into place only when complete (the old one moved aside, then dropped); `--owner`: every object handed to ROLE (`reassign`); redis/valkey: replaces `dump.rdb` and moves an AOF directory aside (`appendonlydir.before-restore-<time>`) |
+| `restore logical --database DB --in - [--clean \| --swap] [--owner ROLE]` | running (redis/valkey: **stopped**) | `pg_restore --no-owner --no-acl --exit-on-error` (`--clean --if-exists` with `--clean`) into an existing database; `mysql --binary-mode --system-command=OFF DB` (MySQL clients older than 8.0.40 / 8.4.3 are refused), `mariadb --binary-mode --sandbox DB`, so client commands in a dump (`\!`, `system`, `source`) can't reach the container; postgres `--swap`: into a scratch database (`<db>__forest_restore`), renamed into place only when complete (the old one moved aside, then dropped); `--owner`: every object handed to ROLE (`reassign`); redis/valkey: replaces `dump.rdb` and moves an AOF directory aside (`appendonlydir.before-restore-<time>`) |
 | `backup physical --out -` | running | postgres: `pg_basebackup -D - -Ft -X none --checkpoint=fast` (one tar, no WAL); result adds `start_wal`, `stop_wal`, `label`. mysql: `xtrabackup --backup --stream=xbstream`; mariadb: `mariadb-backup --backup --stream=xbstream` |
 | `restore physical --in -` | **stopped**, empty data dir | postgres: unpacks the tar (files and directories only; links, devices, absolute paths and `..` are refused); mysql/mariadb: `xbstream`/`mbstream -x`, then `--prepare`. Then chowns to the engine's user. `{"data_dir","files","bytes","start_wal"|"prepared"}` |
-| `recover --wal-dir DIR [--target-time T [--action promote\|pause\|shutdown]]` | postgres, **stopped**, after `restore physical` | writes `recovery.signal` and `falak-recovery.conf` (`restore_command = 'falak-db wal-fetch %f %p --from DIR'`, `recovery_target_time`, `recovery_target_action`); recovery happens on the next start. `DIR` must be `/replay`, the spool, or under one of them; only the directory and the WAL files directly in it are handed to postgres. `--action` needs `--target-time`. Once postgres has promoted (no `recovery.signal` left), the next `init` removes `falak-recovery.conf`. `{"mode":"on-start",...}` |
+| `recover --wal-dir DIR [--target-time T [--action promote\|pause\|shutdown]]` | postgres, **stopped**, after `restore physical` | writes `recovery.signal` and `forest-recovery.conf` (`restore_command = 'forest-db wal-fetch %f %p --from DIR'`, `recovery_target_time`, `recovery_target_action`); recovery happens on the next start. `DIR` must be `/replay`, the spool, or under one of them; only the directory and the WAL files directly in it are handed to postgres. `--action` needs `--target-time`. Once postgres has promoted (no `recovery.signal` left), the next `init` removes `forest-recovery.conf`. `{"mode":"on-start",...}` |
 | `recover --binlog-dir DIR [--target-time T]` | mysql/mariadb, **running**, after `restore physical` and a start | replays `mysqlbinlog --start-position=<backup position> --stop-datetime=T <binlogs from the backup's file on> \| mysql --binary-mode` (sandboxed as above; UTC); `DIR` is restricted like `--wal-dir`; refuses gaps in the binlog sequence. T is rounded **down** to the second: binlog timestamps have whole seconds, and replay stops before the first event at or after T. `{"mode":"replayed","binlogs","start_position"}` |
-| `promote` | postgres, paused recovery | `pg_promote()`, then removes `falak-recovery.conf` |
+| `promote` | postgres, paused recovery | `pg_promote()`, then removes `forest-recovery.conf` |
 | `wal-push PATH` | postgres (its `archive_command`) | spools the segment; silent on success |
 | `wal-fetch NAME DEST --from DIR` | postgres (its `restore_command`) | copies `DIR/NAME` to `DEST`; exit 5 when absent (the end of the archive for postgres) |
 | `binlog-rotate [--no-flush] [--restart]` | mysql/mariadb, running | `FLUSH BINARY LOGS`, then spools every closed binlog not spooled yet, oldest first. `{"flushed","current","spooled":[{"name","path","bytes","sha256","existed"}],"gaps":[{"kind","from","to","detail"}]}`. A break in the chain prints the result and **exits 4**: `missing` (binlogs purged before they were spooled; what remains is spooled, reported once) or `reset` (the numbering went backwards; nothing is spooled until `--restart`, after a new base backup). Either way PITR cannot cross the gap: alert and take a new base backup. |
 | `database create --name N [--charset C] [--collation X] [--owner O]` | running, SQL engines | creates the database when missing (postgres: `ENCODING 'UTF8' TEMPLATE template0`, converges the owner; mysql/mariadb: `utf8mb4` unless given). `{"changed"}` |
 | `database drop --name N` | running, SQL engines | drops it when present (postgres `WITH (FORCE)`). `{"changed"}` |
 | `user apply --spec FILE` | running, SQL engines | the user's full desired state from a JSON file the agent puts in the secrets directory (`{"username","password","host","grants":[{"database","privileges"}],"state":"present"\|"absent"}`): creates or alters the user and its password, grants the listed databases and revokes the others. The engine's own accounts are refused. `{"changed"}` |
-| `password set --file FILE [--keep-current]` | running | the superuser's (postgres), root's (every `root@host`, mysql/mariadb) or the default user's (redis/valkey: `ACL SETUSER default resetpass #<sha256>`, and the ACL file rewritten) new password, read from FILE. falak-db connects with the current password file (mysql/mariadb: with the new one when the engine already has it, so a retry finishes); the agent replaces that file afterwards. redis/valkey `--keep-current`: the new password is added, the current one stays valid. `{"changed": true}` |
+| `password set --file FILE [--keep-current]` | running | the superuser's (postgres), root's (every `root@host`, mysql/mariadb) or the default user's (redis/valkey: `ACL SETUSER default resetpass #<sha256>`, and the ACL file rewritten) new password, read from FILE. forest-db connects with the current password file (mysql/mariadb: with the new one when the engine already has it, so a retry finishes); the agent replaces that file afterwards. redis/valkey `--keep-current`: the new password is added, the current one stays valid. `{"changed": true}` |
 | `readonly on\|off` | running, SQL engines | postgres: `default_transaction_read_only` on every database, and the open client sessions are ended; mysql: `super_read_only`; mariadb: `read_only`. `{"read_only"}` |
 | `table-counts --database DB` | running | the exact row count of every table: `{"database","tables":{"schema.table":n}}` (a copy is checked against its source; restore drills compare with the counts taken at backup time). Redis / Valkey: the keys of every logical database, `{"tables":{"db0":n}}` (no `--database`) |
 | `query --database DB` | running, SQL engines | a restore drill's check query, on stdin: one `SELECT` (or `WITH … SELECT`), no `;`, comments or `\`, line breaks become spaces; run as `SELECT count(*) FROM (<query>)` in a read-only transaction as a temporary role dropped afterwards: postgres a login role with `pg_read_all_data`, `statement_timeout = 60s` and read-only transactions set on it; mysql/mariadb a user with `SELECT` on the database, a 60 s statement limit and the sandboxed client flags of `restore logical`. `{"database","rows"}` |
@@ -202,12 +251,12 @@ second.
 
 ### The spool
 
-`$FALAK_DB_SPOOL/wal/` (postgres) and `$FALAK_DB_SPOOL/binlog/` (mysql/mariadb) on the instance's volume. falak-db
+`$FOREST_DB_SPOOL/wal/` (postgres) and `$FOREST_DB_SPOOL/binlog/` (mysql/mariadb) on the instance's volume. forest-db
 **only adds files**: each one is written to a temporary file, fsynced, hard-linked into place (never replacing a file)
 and the directory is fsynced. Spooling the same file twice is fine; different content under an existing name is exit
-4 and the spooled file stays as it was. falak-db never deletes from the spool: shipping it (presigned URLs from the
+4 and the spooled file stays as it was. forest-db never deletes from the spool: shipping it (presigned URLs from the
 CP, encrypted like backups: docs/BACKUPS.md) and removing what was shipped is the host agent's job. Names starting with `.` are
-falak-db's own (temporary files, `.binlog-last`, the last binlog spooled, so shipped binlogs are not spooled again)
+forest-db's own (temporary files, `.binlog-last`, the last binlog spooled, so shipped binlogs are not spooled again)
 and must not be shipped or deleted.
 
 Postgres pushes a segment at least every 60 s (`archive_timeout`). Binlogs are closed by `binlog-rotate`, which the
@@ -224,15 +273,15 @@ server ends a base backup only once every WAL segment it needs is archived, so w
 
 Restore to a time T, in a **new instance** (the running one is never touched):
 
-1. Create the new volume. With the server stopped (`docker run --rm --entrypoint falak-db ... restore physical --in -`),
+1. Create the new volume. With the server stopped (`docker run --rm --entrypoint forest-db ... restore physical --in -`),
    unpack the newest base taken before T.
 2. Put the WAL from `start_wal` up to T (the agent fetches and decrypts it) into a directory mounted under `/replay`, and run
-   `falak-db recover --wal-dir DIR --target-time T`.
+   `forest-db recover --wal-dir DIR --target-time T`.
 3. Start the instance. It replays to T, then (default `--action promote`) opens on a new timeline. The original is
    untouched, so promoting is safe, and read-only inspection is enforced by the agent (for example
    `ALTER SYSTEM SET default_transaction_read_only = on`). `--action pause` keeps it in recovery for read-only
    queries, but a paused standby still holds the locks of transactions in flight at T: the table a later
-   `DROP TABLE` touched can't even be read until `falak-db promote`. If T is past the last WAL available, postgres
+   `DROP TABLE` touched can't even be read until `forest-db promote`. If T is past the last WAL available, postgres
    refuses to start ("recovery ended before configured recovery target was reached").
 
 **MySQL / MariaDB: xtrabackup / mariadb-backup + binlogs.** A base backup is an xbstream on stdout; it records the
@@ -241,19 +290,19 @@ binlog file and position it is consistent with (`xtrabackup_binlog_info` / `mari
 1. With the server stopped, `restore physical --in -` into the new, empty volume (extract and `--prepare`).
 2. Start the instance (the restored data keeps the source's users and root password).
 3. Put the spooled binlogs (from the backup's file on) in a directory mounted under `/replay` and run
-   `falak-db recover --binlog-dir DIR --target-time T`: `mysqlbinlog --stop-datetime` replays up to T (rounded down to the
+   `forest-db recover --binlog-dir DIR --target-time T`: `mysqlbinlog --stop-datetime` replays up to T (rounded down to the
    second) into the server.
 
 ## Building and testing locally
 
 ```sh
-images/db/build.sh postgres 17                # -> falak-postgres:17-local (add --platform linux/amd64 to cross-build)
+images/db/build.sh postgres 17                # -> forest-postgres:17-local (add --platform linux/amd64 to cross-build)
 images/db/test.sh postgres 17                 # build, then the smoke tests against real containers
-IMAGE=falak-postgres:17-local images/db/test.sh postgres 17   # test an existing image
-IMAGE=falak-postgres:17-local images/db/drill-test.sh postgres 17   # a restore drill's hardening: cap-drop ALL + the
+IMAGE=forest-postgres:17-local images/db/test.sh postgres 17   # test an existing image
+IMAGE=forest-postgres:17-local images/db/drill-test.sh postgres 17   # a restore drill's hardening: cap-drop ALL + the
                                               # entrypoint's capabilities, no-new-privileges, pids, no network
 SKIP_PITR=1 images/db/test.sh mysql 8.4       # skip physical backup + PITR
-IMAGE=falak-mysql:8.4-local images/db/pitr-test.sh mysql 8.4   # the agent's whole PITR flow: shipping, a base, a restore
+IMAGE=forest-mysql:8.4-local images/db/pitr-test.sh mysql 8.4   # the agent's whole PITR flow: shipping, a base, a restore
                                               # to a time into a new instance (docs/BACKUPS.md)
 cd agent && go test ./internal/dbhelper       # unit tests (config golden files: go test ./internal/dbhelper -update)
 ```

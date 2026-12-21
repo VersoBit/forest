@@ -1,14 +1,14 @@
 <?php
 
-use Falak\Fleet\Contracts\Enrollment;
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Fleet\Domain\Models\Certificate;
-use Falak\Fleet\Infrastructure\ProtocolSchemas;
+use Forest\Fleet\Contracts\Enrollment;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Fleet\Domain\Models\Certificate;
+use Forest\Fleet\Infrastructure\ProtocolSchemas;
 use Illuminate\Testing\TestResponse;
-use phpseclib3\Crypt\Common\PrivateKey;
-use phpseclib3\Crypt\EC;
-use phpseclib3\Crypt\RSA;
-use phpseclib3\File\X509;
+use phpseclib4\Crypt\Common\PrivateKey;
+use phpseclib4\Crypt\EC;
+use phpseclib4\Crypt\RSA;
+use phpseclib4\File\CSR;
 
 /**
  * @return array{0: string, 1: PrivateKey} [csr pem, private key]
@@ -16,11 +16,11 @@ use phpseclib3\File\X509;
 function fleet_csr(string $cn = 'web-1', string $algorithm = 'ec'): array
 {
     $key = $algorithm === 'rsa' ? RSA::createKey(2048) : EC::createKey($algorithm === 'ec' ? 'nistp256' : $algorithm);
-    $x509 = new X509;
-    $x509->setPrivateKey($key);
-    $x509->setDNProp('id-at-commonName', $cn);
+    $csr = new CSR($key->getPublicKey());
+    $csr->setSubjectDN(['id-at-commonName' => $cn]);
+    $key->sign($csr);
 
-    return [$x509->saveCSR($x509->signCSR()), $key];
+    return [(string) $csr, $key];
 }
 
 /**
@@ -89,7 +89,7 @@ function fleet_enroll(string $organizationId, ?string $serverId, array $facts = 
  */
 function fleet_mtls(string $fingerprint): array
 {
-    return ['X-Falak-Client-Cert-Fingerprint' => $fingerprint, 'Accept' => 'application/json'];
+    return ['X-Forest-Client-Cert-Fingerprint' => $fingerprint, 'Accept' => 'application/json'];
 }
 
 function fleet_ndjson(array $events): string

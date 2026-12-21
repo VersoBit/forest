@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
-use Falak\Databases\Application\AgentCommands;
-use Falak\Databases\Application\Identifiers;
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Databases\Domain\Enums\ResourceStatus;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Infrastructure\CommandPayloads;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Databases\Application\AgentCommands;
+use Forest\Databases\Application\Identifiers;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Databases\Domain\Enums\ResourceStatus;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Infrastructure\CommandPayloads;
+use Forest\Identity\Contracts\AuditLog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -80,7 +80,7 @@ final class CreateDatabase
     }
 
     /**
-     * Another database for falak.yaml's `databases`: the instance's owner (its oldest user, created with it) gets all
+     * Another database for forest.yaml's `databases`: the instance's owner (its oldest user, created with it) gets all
      * privileges on it. While the instance is still starting, the row waits (pending): db.create and the grant follow
      * its first start (HandleCommandOutcome), as for its default database.
      *

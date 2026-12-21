@@ -14,13 +14,13 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
-// resultPrefix starts the stderr line carrying a streaming falak-db command's JSON result.
-const resultPrefix = "falak-db-result: "
+// resultPrefix starts the stderr line carrying a streaming forest-db command's JSON result.
+const resultPrefix = "forest-db-result: "
 
-// exec runs `docker exec [-i] falak-db-<id> falak-db <args>` and returns its stdout (one JSON object). stdin, when
+// exec runs `docker exec [-i] forest-db-<id> forest-db <args>` and returns its stdout (one JSON object). stdin, when
 // set, is streamed to it; stdout, when set, receives the data stream instead (backups). args never hold a secret: they
 // name files in the secrets directory.
 func (db *DB) exec(ctx context.Context, id string, stdin io.Reader, stdout io.Writer, stderr io.Writer, args ...string) (string, string, error) {
@@ -33,7 +33,7 @@ func (db *DB) execIn(ctx context.Context, container string, stdin io.Reader, std
 	if stdin != nil {
 		argv = append(argv, "-i")
 	}
-	argv = append(argv, container, "falak-db")
+	argv = append(argv, container, "forest-db")
 	argv = append(argv, args...)
 	var out, errBuf bytes.Buffer
 	c := runner.Cmd{Name: "docker", Args: argv, Stdin: stdin, Stdout: &out, Stderr: &errBuf}
@@ -45,12 +45,12 @@ func (db *DB) execIn(ctx context.Context, container string, stdin io.Reader, std
 	}
 	res, err := db.d.Runner.Run(ctx, c)
 	if err == nil && res.ExitCode != 0 {
-		err = fmt.Errorf("falak-db %s: exit %d: %s", strings.Join(args[:min(2, len(args))], " "), res.ExitCode, lastLines(errBuf.String(), 5))
+		err = fmt.Errorf("forest-db %s: exit %d: %s", strings.Join(args[:min(2, len(args))], " "), res.ExitCode, lastLines(errBuf.String(), 5))
 	}
 	return out.String(), errBuf.String(), err
 }
 
-// changed parses falak-db's {"changed": bool} result.
+// changed parses forest-db's {"changed": bool} result.
 func changed(out string) bool {
 	var r struct {
 		Changed bool `json:"changed"`
@@ -59,14 +59,14 @@ func changed(out string) bool {
 	return r.Changed
 }
 
-// streamResult finds the JSON result line a streaming falak-db command printed on stderr.
+// streamResult finds the JSON result line a streaming forest-db command printed on stderr.
 func streamResult(stderr string, v any) error {
 	for _, l := range strings.Split(stderr, "\n") {
 		if strings.HasPrefix(l, resultPrefix) {
 			return json.Unmarshal([]byte(strings.TrimPrefix(l, resultPrefix)), v)
 		}
 	}
-	return errors.New("falak-db printed no result")
+	return errors.New("forest-db printed no result")
 }
 
 // lastLines keeps the last n non-empty lines (minus result lines) of a tool's stderr for an error message.

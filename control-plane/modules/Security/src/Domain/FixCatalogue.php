@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Security\Domain;
+namespace Forest\Security\Domain;
 
 /**
  * The fixes the control plane offers, mirroring the agent's compiled-in allowlist (agent/internal/security/fixes.go)
@@ -13,13 +13,13 @@ final class FixCatalogue
      * @var array<string, array{label: string, disruptive: bool, agent: bool, undoable: bool}>
      */
     public const FIXES = [
-        'ssh.harden' => ['label' => 'Harden SSH: no root or password logins (50-falak.conf, checked with sshd -t)', 'disruptive' => true, 'agent' => true, 'undoable' => true],
+        'ssh.harden' => ['label' => 'Harden SSH: no root or password logins (50-forest.conf, checked with sshd -t)', 'disruptive' => true, 'agent' => true, 'undoable' => true],
         'updates.unattended' => ['label' => 'Turn on unattended security updates', 'disruptive' => false, 'agent' => true, 'undoable' => true],
         'updates.install' => ['label' => 'Install the pending security updates now (services may restart)', 'disruptive' => true, 'agent' => true, 'undoable' => false],
         'updates.reboot' => ['label' => 'Reboot in the maintenance window', 'disruptive' => true, 'agent' => true, 'undoable' => true],
         'fail2ban.sshd' => ['label' => 'Guard SSH with fail2ban', 'disruptive' => false, 'agent' => true, 'undoable' => true],
         'docker.tcp_off' => ['label' => 'Turn off the Docker TCP socket (restarts Docker; without live-restore every container restarts)', 'disruptive' => true, 'agent' => true, 'undoable' => true],
-        'kernel.sysctl' => ['label' => 'Harden kernel network settings (90-falak-hardening.conf)', 'disruptive' => false, 'agent' => true, 'undoable' => true],
+        'kernel.sysctl' => ['label' => 'Harden kernel network settings (90-forest-hardening.conf)', 'disruptive' => false, 'agent' => true, 'undoable' => true],
         'files.secret_permissions' => ['label' => 'Make secret files private', 'disruptive' => false, 'agent' => true, 'undoable' => true],
         'time.sync' => ['label' => 'Keep the clock in sync (systemd-timesyncd)', 'disruptive' => false, 'agent' => true, 'undoable' => true],
         'firewall.apply' => ['label' => 'Apply the firewall again', 'disruptive' => false, 'agent' => false, 'undoable' => false],

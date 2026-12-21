@@ -1,8 +1,8 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Alerting\Domain\QuietHours;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Alerting\Domain\QuietHours;
 
 it('handles same-day windows', function () {
     $quiet = QuietHours::fromArray(['start' => '12:00', 'end' => '13:30', 'timezone' => 'UTC']);

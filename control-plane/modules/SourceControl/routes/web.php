@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Kernel\Http\LegacyRedirect;
-use Falak\SourceControl\Http\Controllers\ConnectionController;
-use Falak\SourceControl\Http\Controllers\GitHubAppController;
-use Falak\SourceControl\Http\Controllers\OAuthController;
+use Forest\Kernel\Http\LegacyRedirect;
+use Forest\SourceControl\Http\Controllers\ConnectionController;
+use Forest\SourceControl\Http\Controllers\GitHubAppController;
+use Forest\SourceControl\Http\Controllers\OAuthController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'org'])->group(function () {

@@ -1,4 +1,4 @@
-// Package api is the typed client for the Falak control-plane public REST API.
+// Package api is the typed client for the Forest control-plane public REST API.
 package api
 
 import (
@@ -123,7 +123,7 @@ func (e *Error) Error() string {
 	s := fmt.Sprintf("%s %s: HTTP %d: %s", e.Method, e.Path, e.Status, msg)
 	switch e.Status {
 	case http.StatusUnauthorized:
-		s += " — run `falak login` or set FALAK_TOKEN"
+		s += " — run `forest login` or set FOREST_TOKEN"
 	case http.StatusForbidden:
 		// The token's abilities, unless the server said why (e.g. an approval's blocked reason).
 		if e.Message == "" || e.Message == "This action is unauthorized." || e.Message == "Invalid ability provided." {

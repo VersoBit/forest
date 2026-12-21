@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Processes\Infrastructure;
+namespace Forest\Processes\Infrastructure;
 
-use Falak\Processes\Contracts\OctaneRouting;
-use Falak\Processes\Domain\Enums\OctaneRouteStatus;
-use Falak\Processes\Domain\Models\OctaneRoute;
+use Forest\Processes\Contracts\OctaneRouting;
+use Forest\Processes\Domain\Enums\OctaneRouteStatus;
+use Forest\Processes\Domain\Models\OctaneRoute;
 
 final class EloquentOctaneRouting implements OctaneRouting
 {

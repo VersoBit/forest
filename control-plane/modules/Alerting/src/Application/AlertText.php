@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Alerting\Application;
+namespace Forest\Alerting\Application;
 
 /**
  * Scrubs credentials out of alert text before it is stored or sent: error messages quote URLs, and a presigned or

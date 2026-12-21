@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Kernel\Network\EndpointGuard;
-use Falak\Kernel\Support\Aws\SigV4Signer;
+use Forest\Kernel\Network\EndpointGuard;
+use Forest\Kernel\Support\Aws\SigV4Signer;
 
 /*
 | Vectors from the AWS documentation:

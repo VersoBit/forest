@@ -1,5 +1,5 @@
-import { LogViewer, type LogLine } from '@/components/falak/log-viewer';
-import { StatusBadge } from '@/components/falak/status';
+import { LogViewer, type LogLine } from '@/components/forest/log-viewer';
+import { StatusBadge } from '@/components/forest/status';
 import { useEchoChannel } from '@/hooks/use-echo-channel';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 

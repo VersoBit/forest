@@ -1,21 +1,21 @@
 <?php
 
-use Falak\Fleet\Contracts\AgentStatus;
-use Falak\Fleet\Contracts\Enrollment;
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Fleet\Domain\Models\InstallToken;
-use Falak\Fleet\Events\AgentEnrolled;
-use Falak\Fleet\Events\AgentRevoked;
-use Falak\Fleet\Infrastructure\Pki\CertificateAuthorityService;
-use Falak\Identity\Domain\Models\AuditEntry;
+use Forest\Fleet\Contracts\AgentStatus;
+use Forest\Fleet\Contracts\Enrollment;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Fleet\Domain\Models\InstallToken;
+use Forest\Fleet\Events\AgentEnrolled;
+use Forest\Fleet\Events\AgentRevoked;
+use Forest\Fleet\Infrastructure\Pki\CertificateAuthorityService;
+use Forest\Identity\Domain\Models\AuditEntry;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
-use phpseclib3\File\X509;
+use phpseclib4\File\X509;
 
 require_once __DIR__.'/../Support/helpers.php';
 
 beforeEach(function () {
-    config(['fleet.ca_path' => sys_get_temp_dir().'/falak-ca-test', 'app.url' => 'https://panel.falak.test', 'fleet.otlp_endpoint' => 'https://otlp.falak.test']);
+    config(['fleet.ca_path' => sys_get_temp_dir().'/forest-ca-test', 'app.url' => 'https://panel.forest.test', 'fleet.otlp_endpoint' => 'https://otlp.forest.test']);
     [, $this->organization] = memberOf();
     $this->serverId = (string) Str::ulid();
 });
@@ -30,7 +30,7 @@ it('enrolls an agent with a one-time token and returns a schema-valid response',
         ->and($response->json('ca_pem'))->toBe(app(CertificateAuthorityService::class)->caPem())
         ->and($response->json('ca_pem'))->toEndWith("-----END CERTIFICATE-----\n")
         ->and($response->json('cert_pem'))->toEndWith("-----END CERTIFICATE-----\n")
-        ->and($response->json('endpoints'))->toBe(['api' => 'https://panel.falak.test/agent/v1', 'otlp' => 'https://otlp.falak.test']);
+        ->and($response->json('endpoints'))->toBe(['api' => 'https://panel.forest.test/agent/v1', 'otlp' => 'https://otlp.forest.test']);
 
     expect($agent->organization_id)->toBe($this->organization->id)
         ->and($agent->server_id)->toBe($this->serverId)
@@ -38,9 +38,8 @@ it('enrolls an agent with a one-time token and returns a schema-valid response',
         ->and($agent->hostname)->toBe('web-1')
         ->and($agent->facts['os'])->toBe(['id' => 'ubuntu', 'version' => '24.04']);
 
-    $x509 = new X509;
-    $x509->loadX509($response->json('cert_pem'));
-    expect($x509->getDNProp('id-at-commonName'))->toBe([$agent->id]);
+    $x509 = X509::load($response->json('cert_pem'));
+    expect(array_map('strval', $x509->getSubjectDNProps('id-at-commonName')))->toBe([$agent->id]);
 
     Event::assertDispatched(AgentEnrolled::class, fn (AgentEnrolled $e) => $e->agentId === $agent->id
         && $e->serverId === $this->serverId
@@ -118,7 +117,7 @@ it('issuing a new install token invalidates the previous unused one for the serv
     $new = app(Enrollment::class)->issueInstallToken($this->organization->id, $this->serverId);
 
     expect(InstallToken::query()->usable()->count())->toBe(1)
-        ->and($new->command)->toBe("curl -fsSL https://panel.falak.test/install/{$new->token} | sudo sh")
+        ->and($new->command)->toBe("curl -fsSL https://panel.forest.test/install/{$new->token} | sudo sh")
         ->and($old->token)->not->toBe($new->token);
 
     [$csr] = fleet_csr();

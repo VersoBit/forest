@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Builds\Http\Controllers\BuildController;
-use Falak\Builds\Http\Controllers\BuilderBinaryController;
-use Falak\Builds\Http\Controllers\BuilderController;
-use Falak\Kernel\Http\LegacyRedirect;
+use Forest\Builds\Http\Controllers\BuildController;
+use Forest\Builds\Http\Controllers\BuilderBinaryController;
+use Forest\Builds\Http\Controllers\BuilderController;
+use Forest\Kernel\Http\LegacyRedirect;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'org'])->group(function () {

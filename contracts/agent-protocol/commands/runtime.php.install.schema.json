@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/runtime.php.install.schema.json",
-  "title": "runtime.php.install — install PHP from ppa:ondrej/php",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/runtime.php.install.schema.json",
+  "title": "runtime.php.install — install PHP (PPA, Ubuntu archive, or Sury for opt-in 8.6)",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -16,7 +16,8 @@
         "8.2",
         "8.3",
         "8.4",
-        "8.5"
+        "8.5",
+        "8.6"
       ]
     },
     "extensions": {
@@ -35,8 +36,58 @@
       "type": "boolean",
       "default": false,
       "description": "update-alternatives php -> this version"
+    },
+    "frankenphp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version"
+      ],
+      "description": "Opt-in PHP 8.6 on a FrankenPHP server: install the versioned, isolated FrankenPHP executable for this embedded PHP release under /opt/forest/frankenphp/<version>/ (feature runtime.php86). The shared edge executable /usr/local/bin/frankenphp is never replaced.",
+      "properties": {
+        "version": {
+          "type": "string",
+          "pattern": "^v?[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "mirror": {
+          "type": "string",
+          "format": "uri",
+          "description": "Release download base: <mirror>/v<version>/frankenphp-linux-<arch>-gnu"
+        },
+        "ini": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          },
+          "description": "php.ini directives written for the versioned FrankenPHP process under /etc/forest/frankenphp/<php_version>/php.ini"
+        }
+      }
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "frankenphp"
+        ]
+      },
+      "then": {
+        "properties": {
+          "version": {
+            "const": "8.6"
+          }
+        }
+      }
+    }
+  ],
   "$defs": {
     "result": {
       "type": "object",

@@ -1,6 +1,6 @@
 # The example of docs/plans/CONFIG_AS_CODE.md, in the phase 0 contract's shape (schedules by name,
 # ${{ db.DATABASE_URL }}, previews.domain_pattern).
-$schema: https://falak.sh/schema/v1.json
+$schema: https://raw.githubusercontent.com/VersoBit/forest/main/contracts/config/v1.schema.json
 version: 1
 
 units:

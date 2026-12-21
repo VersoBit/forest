@@ -1,27 +1,27 @@
 <?php
 
-namespace Falak\Previews\Infrastructure\Config;
+namespace Forest\Previews\Infrastructure\Config;
 
-use Falak\Config\Contracts\ApplyContext;
-use Falak\Config\Contracts\ApplyPhase;
-use Falak\Config\Contracts\Change;
-use Falak\Config\Contracts\ChangeOp;
-use Falak\Config\Contracts\ChangeSet;
-use Falak\Config\Contracts\ConfigIssue;
-use Falak\Config\Contracts\ConfigScope;
-use Falak\Config\Contracts\Diff;
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Config\Contracts\Reconcilable;
-use Falak\Config\Contracts\Units;
-use Falak\Config\Contracts\ValidatesConfig;
-use Falak\Previews\Application\Actions\SavePreviewSettings;
-use Falak\Previews\Domain\Models\PreviewSettings;
-use Falak\Projects\Contracts\Data\EnvironmentData;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Config\Contracts\ApplyContext;
+use Forest\Config\Contracts\ApplyPhase;
+use Forest\Config\Contracts\Change;
+use Forest\Config\Contracts\ChangeOp;
+use Forest\Config\Contracts\ChangeSet;
+use Forest\Config\Contracts\ConfigIssue;
+use Forest\Config\Contracts\ConfigScope;
+use Forest\Config\Contracts\Diff;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Config\Contracts\Reconcilable;
+use Forest\Config\Contracts\Units;
+use Forest\Config\Contracts\ValidatesConfig;
+use Forest\Previews\Application\Actions\SavePreviewSettings;
+use Forest\Previews\Domain\Models\PreviewSettings;
+use Forest\Projects\Contracts\Data\EnvironmentData;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Servers\Contracts\ServerDirectory;
 
 /**
- * falak.yaml's `previews` (phase A): the project's preview settings ({@see PreviewSettings} is the stored copy of the
+ * forest.yaml's `previews` (phase A): the project's preview settings ({@see PreviewSettings} is the stored copy of the
  * block). **[decision]** One file, several environments: the block is applied by the run of its `base` environment
  * (the production environment when it names none), and planned as nothing in the others. Fields the file doesn't set
  * keep today's value; a block removed from the file only stops being managed (previews are not turned off).

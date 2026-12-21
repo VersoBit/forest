@@ -1,21 +1,21 @@
 <?php
 
-use Falak\Edge\Contracts\DomainRecords;
-use Falak\Edge\Events\DomainAdded;
-use Falak\Edge\Tests\Support\FakeSiteDirectory;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Events\SiteDeleted;
-use Falak\Uptime\Application\Actions\RecordCheck;
-use Falak\Uptime\Application\Actions\SyncSiteMonitors;
-use Falak\Uptime\Domain\Enums\ErrorKind;
-use Falak\Uptime\Domain\Enums\MonitorStatus;
-use Falak\Uptime\Domain\Models\Check;
-use Falak\Uptime\Domain\Models\Monitor;
-use Falak\Uptime\Domain\Probing\AddressGuard;
-use Falak\Uptime\Domain\Probing\ProbeResult;
-use Falak\Uptime\Tests\Support\FakeDomainRecords;
+use Forest\Edge\Contracts\DomainRecords;
+use Forest\Edge\Events\DomainAdded;
+use Forest\Edge\Tests\Support\FakeSiteDirectory;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Events\SiteDeleted;
+use Forest\Uptime\Application\Actions\RecordCheck;
+use Forest\Uptime\Application\Actions\SyncSiteMonitors;
+use Forest\Uptime\Domain\Enums\ErrorKind;
+use Forest\Uptime\Domain\Enums\MonitorStatus;
+use Forest\Uptime\Domain\Models\Check;
+use Forest\Uptime\Domain\Models\Monitor;
+use Forest\Uptime\Domain\Probing\AddressGuard;
+use Forest\Uptime\Domain\Probing\ProbeResult;
+use Forest\Uptime\Tests\Support\FakeDomainRecords;
 
 require_once __DIR__.'/../Support/helpers.php';
 require_once __DIR__.'/../../../Edge/tests/Support/helpers.php';
@@ -27,7 +27,7 @@ beforeEach(function () {
     app()->instance(SiteDirectory::class, $this->sites);
     $this->domains = new FakeDomainRecords;
     app()->instance(DomainRecords::class, $this->domains);
-    $this->site = edge_site($this->sites, $this->organization->id, [], ['name' => 'Shop', 'testDomain' => 'shop.test.falak.dev']);
+    $this->site = edge_site($this->sites, $this->organization->id, [], ['name' => 'Shop', 'testDomain' => 'shop.preview.forest.test']);
 });
 
 it('redirects /uptime to the Observability page', function () {
@@ -42,13 +42,13 @@ it('creates one monitor per site domain and removes those whose domain is gone',
     app(SyncSiteMonitors::class)->organization($this->organization->id);
     app(SyncSiteMonitors::class)->organization($this->organization->id);
 
-    expect(Monitor::query()->orderBy('url')->pluck('url')->all())->toBe(['https://shop.example.com/', 'https://shop.test.falak.dev/'])
+    expect(Monitor::query()->orderBy('url')->pluck('url')->all())->toBe(['https://shop.example.com/', 'https://shop.preview.forest.test/'])
         ->and(Monitor::query()->where('url', 'https://shop.example.com/')->sole()->toArray())->toMatchArray(['name' => 'Shop (shop.example.com)', 'source' => 'auto', 'site_id' => $this->site->id]);
 
     $this->domains->domains = [];
     DomainAdded::dispatch('dom', $this->site->id, $this->organization->id, 'x', false); // queued sync (sync queue in tests)
 
-    expect(Monitor::query()->pluck('url')->all())->toBe(['https://shop.test.falak.dev/']);
+    expect(Monitor::query()->pluck('url')->all())->toBe(['https://shop.preview.forest.test/']);
 });
 
 it('drops automatic monitors with their site and detaches user ones', function () {
@@ -139,7 +139,7 @@ it('keeps site monitors from being deleted, only paused', function () {
 
     $this->deleteJson("/uptime/monitors/{$auto->id}")->assertUnprocessable();
     $this->putJson("/uptime/monitors/{$auto->id}", ['url' => 'https://evil.example.com/', 'keyword' => 'Shop'])->assertOk();
-    expect($auto->refresh()->url)->toBe('https://shop.test.falak.dev/')->and($auto->keyword)->toBe('Shop');
+    expect($auto->refresh()->url)->toBe('https://shop.preview.forest.test/')->and($auto->keyword)->toBe('Shop');
 });
 
 it('pausing closes the open incident without a recovery alert storm', function () {

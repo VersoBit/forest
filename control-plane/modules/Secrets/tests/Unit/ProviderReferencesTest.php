@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Secrets\Domain\Enums\ProviderType;
-use Falak\Secrets\Infrastructure\Providers\References;
+use Forest\Secrets\Domain\Enums\ProviderType;
+use Forest\Secrets\Infrastructure\Providers\References;
 
 it('parses each provider\'s references', function (ProviderType $type, string $reference, array $parts, array $config = []) {
     expect(References::parse($type, $reference, $config !== [] ? $config : null))->toBe($parts);

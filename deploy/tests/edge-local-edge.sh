@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test for FALAK_LOCAL_EDGE in the edge image (deploy/edge): the image builds with caddy-l4; unset, the
+# End-to-end test for FOREST_LOCAL_EDGE in the edge image (deploy/edge): the image builds with caddy-l4; unset, the
 # entrypoint renders no local-edge file (the config is the one without the feature); set, every host the edge serves
 # itself (the panel, operator files in /etc/caddy/custom, wildcards included) stays local and any other host goes, TLS
 # untouched, to a back edge with PROXY protocol v2 (the client address arrives); plain HTTP of the edge's own hosts
@@ -13,7 +13,7 @@ fail() { printf 'FAIL: %s\n' "$*" >&2; dump; exit 1; }
 pass() { printf 'ok - %s\n' "$*"; }
 if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then echo "skip - no docker"; exit 0; fi
 
-img="falak-edge:local-edge-test"; net="falak-le-test-$$"; p="fle$$"
+img="forest-edge:local-edge-test"; net="forest-le-test-$$"; p="fle$$"
 work="$(mktemp -d "${TMPDIR:-/tmp}/edge-local-edge.XXXXXX")"
 dump() { docker logs "$p-off" 2>&1 | tail -5 >&2 || true; docker logs "$p-front" 2>&1 | tail -20 >&2 || true; }
 cleanup() { docker rm -f "$p-front" "$p-off" "$p-back" "$p-bad" >/dev/null 2>&1 || true; docker network rm "$net" >/dev/null 2>&1 || true; rm -rf "$work"; }
@@ -35,28 +35,32 @@ ready() { # ready CONTAINER
   done
   return 1
 }
-common=(-e FALAK_DOMAIN=panel.test -e FALAK_ACME_EMAIL=ops@panel.test -e FALAK_TLS=internal -e FALAK_EDGE_CA_POLL=1)
+common=(-e FOREST_DOMAIN=panel.test -e FOREST_ACME_EMAIL=ops@panel.test -e FOREST_TLS=internal -e FOREST_EDGE_CA_POLL=1)
 
 # --- unset: nothing rendered, no wrapper in the running config ----------------------------------------------
 docker run -d --name "$p-off" --network "$net" "${common[@]}" "$img" >/dev/null
-ready "$p-off" || fail "the edge did not start without FALAK_LOCAL_EDGE"
+ready "$p-off" || fail "the edge did not start without FOREST_LOCAL_EDGE"
 [ "$(docker exec "$p-off" ls /etc/caddy/global /etc/caddy/sites | tr '\n' ' ')" = "/etc/caddy/global: tls.caddyfile  /etc/caddy/sites: " ] \
-  || fail "files rendered without FALAK_LOCAL_EDGE: $(docker exec "$p-off" ls /etc/caddy/global /etc/caddy/sites | tr '\n' ' ')"
-docker exec "$p-off" curl -fsS http://localhost:2019/config/ | grep -q 'layer4\|proxy_protocol' && fail "listener wrappers without FALAK_LOCAL_EDGE"
-pass "FALAK_LOCAL_EDGE unset: no local-edge file, no listener wrapper"
+  || fail "files rendered without FOREST_LOCAL_EDGE: $(docker exec "$p-off" ls /etc/caddy/global /etc/caddy/sites | tr '\n' ' ')"
+off_config="$(docker exec "$p-off" curl -fsS http://localhost:2019/config/)" \
+  || fail "could not read the running config without FOREST_LOCAL_EDGE"
+if grep -q 'layer4\|proxy_protocol' <<<"$off_config"; then
+  fail "listener wrappers without FOREST_LOCAL_EDGE"
+fi
+pass "FOREST_LOCAL_EDGE unset: no local-edge file, no listener wrapper"
 
 # --- a bad upstream refuses to start ------------------------------------------------------------------------
-if docker run --name "$p-bad" "${common[@]}" -e FALAK_LOCAL_EDGE=1 -e 'FALAK_LOCAL_EDGE_UPSTREAM_HTTPS=x:1 } evil {' \
-  -e FALAK_LOCAL_EDGE_UPSTREAM_HTTP=x:2 "$img" >/dev/null 2>&1; then fail "a bad upstream was accepted"; fi
-pass "FALAK_LOCAL_EDGE=1 with a malformed upstream refuses to start"
+if docker run --name "$p-bad" "${common[@]}" -e FOREST_LOCAL_EDGE=1 -e 'FOREST_LOCAL_EDGE_UPSTREAM_HTTPS=x:1 } evil {' \
+  -e FOREST_LOCAL_EDGE_UPSTREAM_HTTP=x:2 "$img" >/dev/null 2>&1; then fail "a bad upstream was accepted"; fi
+pass "FOREST_LOCAL_EDGE=1 with a malformed upstream refuses to start"
 
 # --- set: front (this image) + back (stock caddy with proxy_protocol) ------------------------------------------
 mkdir -p "$work/custom"
 printf 'custom.test {\n\trespond "front custom"\n}\n*.wild.test {\n\trespond "front wild"\n}\nUpper.Test {\n\trespond "front upper"\n}\n' > "$work/custom/ops.caddyfile"
-docker run -d --name "$p-front" --network "$net" "${common[@]}" -e FALAK_LOCAL_EDGE=1 -e FALAK_REGISTRY_HOST=registry.panel.test -e FALAK_DOMAIN_ALIASES=Old.Panel.test \
-  -e FALAK_LOCAL_EDGE_UPSTREAM_HTTPS="$p-back:8443" -e FALAK_LOCAL_EDGE_UPSTREAM_HTTP="$p-back:8080" \
+docker run -d --name "$p-front" --network "$net" "${common[@]}" -e FOREST_LOCAL_EDGE=1 -e FOREST_REGISTRY_HOST=registry.panel.test -e FOREST_DOMAIN_ALIASES=Old.Panel.test \
+  -e FOREST_LOCAL_EDGE_UPSTREAM_HTTPS="$p-back:8443" -e FOREST_LOCAL_EDGE_UPSTREAM_HTTP="$p-back:8080" \
   -v "$work/custom:/etc/caddy/custom:ro" "$img" >/dev/null
-ready "$p-front" || fail "the edge did not start with FALAK_LOCAL_EDGE=1"
+ready "$p-front" || fail "the edge did not start with FOREST_LOCAL_EDGE=1"
 front="$(ip_of "$p-front")"
 cat > "$work/back.caddyfile" <<'CONF'
 {
@@ -82,7 +86,7 @@ http://plain.test {
 	respond "plain {remote_host}"
 }
 CONF
-docker run -d --name "$p-back" --network "$net" -e FRONT_IP="$front" -v "$work/back.caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.11.4-alpine >/dev/null
+docker run -d --name "$p-back" --network "$net" -e FRONT_IP="$front" -v "$work/back.caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.11.9-alpine >/dev/null
 sleep 3
 
 keep="$(docker exec "$p-front" cat /etc/caddy/global/local-edge.caddyfile)"

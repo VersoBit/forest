@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Identity\Contracts;
+namespace Forest\Identity\Contracts;
 
 use DateTimeInterface;
-use Falak\Identity\Contracts\Data\OrganizationData;
-use Falak\Identity\Contracts\Data\UserData;
+use Forest\Identity\Contracts\Data\OrganizationData;
+use Forest\Identity\Contracts\Data\UserData;
 
 /**
  * Read-only lookups of organizations and users for other modules.

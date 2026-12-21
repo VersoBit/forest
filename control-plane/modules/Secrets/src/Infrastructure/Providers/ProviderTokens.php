@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Secrets\Infrastructure\Providers;
+namespace Forest\Secrets\Infrastructure\Providers;
 
-use Falak\Kernel\Security\DecryptionFailed;
-use Falak\Kernel\Security\KeyUnavailable;
-use Falak\Kernel\Security\Sealer;
-use Falak\Secrets\Domain\Models\SecretProvider;
+use Forest\Kernel\Security\DecryptionFailed;
+use Forest\Kernel\Security\KeyUnavailable;
+use Forest\Kernel\Security\Sealer;
+use Forest\Secrets\Domain\Models\SecretProvider;
 use Illuminate\Support\Facades\Cache;
 
 /**

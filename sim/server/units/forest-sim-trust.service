@@ -1,0 +1,11 @@
+[Unit]
+Description=Forest sim: trust the edge TLS CA
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/forest-sim-trust
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

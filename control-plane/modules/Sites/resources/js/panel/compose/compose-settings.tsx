@@ -15,7 +15,7 @@ import {
     managedCovers,
     pointer,
     toast,
-} from '@/components/falak';
+} from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { type ComposeServiceChoice, type ServiceTabProps } from '@/lib/registry';
@@ -162,7 +162,7 @@ export function ComposeSettings({ ctx }: ServiceTabProps) {
     if (!data) return error ? <Callout tone="danger">{error}</Callout> : <SkeletonRows rows={8} />;
 
     const canUpdate = data.can.update;
-    // Fields falak.yaml manages are read-only (the server refuses changing them).
+    // Fields forest.yaml manages are read-only (the server refuses changing them).
     const filesManaged = managedCovers(data.managed, '/files') || managedCovers(data.managed, '/profiles');
     const servicesManaged = (data.managed?.paths ?? []).some((path) => /^\/services\/[^/]+\/(port|health_path|replace_with)$/.test(path));
     const managedField = (service: string, field: string) => service !== '' && managedCovers(data.managed, pointer('services', service, field));
@@ -266,8 +266,8 @@ export function ComposeSettings({ ctx }: ServiceTabProps) {
                 title="Compose file"
                 description={
                     source === 'repo'
-                        ? 'Read from the repository on every deploy; services with build: are built by falak-builder and pinned by digest.'
-                        : 'Stored in Falak and versioned. Interpolation stays Compose-native: ${VAR} reads the site variables.'
+                        ? 'Read from the repository on every deploy; services with build: are built by forest-builder and pinned by digest.'
+                        : 'Stored in Forest and versioned. Interpolation stays Compose-native: ${VAR} reads the site variables.'
                 }
                 aside={
                     <>
@@ -345,7 +345,7 @@ export function ComposeSettings({ ctx }: ServiceTabProps) {
                         )}
                         {inspection?.no_api && (
                             <p className="text-fg-muted text-xs">
-                                Falak can’t read files from this git server; the builder reads them at deploy time.
+                                Forest can’t read files from this git server; the builder reads them at deploy time.
                             </p>
                         )}
                         {data.repository ? (
@@ -395,7 +395,7 @@ export function ComposeSettings({ ctx }: ServiceTabProps) {
                     <Section title="Variables" description="What the stack reads; set the values in the Variables tab.">
                         <VariablesList variables={inspection.variables} />
                     </Section>
-                    <Section title="Falak adjustments" description="Applied when the stack runs; the repository is never changed.">
+                    <Section title="Forest adjustments" description="Applied when the stack runs; the repository is never changed.">
                         <AdjustmentsList inspection={inspection} />
                     </Section>
                 </>
@@ -403,7 +403,7 @@ export function ComposeSettings({ ctx }: ServiceTabProps) {
 
             <Section
                 title="Public services"
-                description="Falak publishes each on 127.0.0.1 and routes it through the edge. The first one gets the site's domains; other host ports are not published."
+                description="Forest publishes each on 127.0.0.1 and routes it through the edge. The first one gets the site's domains; other host ports are not published."
                 aside={
                     <>
                         {servicesManaged && <ManagedBadge config={data.managed} />}

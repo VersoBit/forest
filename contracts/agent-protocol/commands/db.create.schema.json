@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/db.create.schema.json",
-  "title": "db.create — create a database in an instance if missing (falak-db database create)",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/db.create.schema.json",
+  "title": "db.create — create a database in an instance if missing (forest-db database create)",
   "type": "object",
   "additionalProperties": false,
   "required": [

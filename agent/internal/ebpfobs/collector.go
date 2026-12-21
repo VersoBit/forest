@@ -18,16 +18,16 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/metrics"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/metrics"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 )
 
 const (
-	scope        = "falak-agent/ebpf"
-	hostService  = "falak-host"
-	dbService    = "falak-db"
+	scope        = "forest-agent/ebpf"
+	hostService  = "forest-host"
+	dbService    = "forest-db"
 	maxPeers     = 20 // per workload and direction, the rest is "other"
 	maxNames     = 10 // DNS names per workload, the rest is "other"
 	otherLabel   = "other"
@@ -77,7 +77,7 @@ type Emitter interface {
 	EmitMetrics(*metricspb.ResourceMetrics)
 }
 
-// PeerNamer names remote endpoints like falak.net.peer (netobs.Collector.Namer).
+// PeerNamer names remote endpoints like forest.net.peer (netobs.Collector.Namer).
 type PeerNamer func(snap metrics.NetSnapshot) func(inHost bool, dir string, a netip.Addr, port uint16) string
 
 // Options configure a Collector. Workloads and Names may be nil (everything is the server's; peers are buckets).
@@ -440,11 +440,11 @@ func attribution(fs hostfs.FS, snap metrics.NetSnapshot) *attributor {
 	for _, ct := range snap.Containers {
 		attrs := workloadAttrs("container", ct.Name, str("container.id", ct.ID))
 		if ct.Service != "" {
-			attrs = append(attrs, str("falak.compose.service", ct.Service))
+			attrs = append(attrs, str("forest.compose.service", ct.Service))
 		}
 		w := &workload{id: "ct/" + ct.ID, attrs: attrs}
 		if ct.DBInstance != "" {
-			w.owner, w.res = "db/"+ct.DBInstance, []*commonpb.KeyValue{str("service.name", dbService), str("falak.db.instance.id", ct.DBInstance)}
+			w.owner, w.res = "db/"+ct.DBInstance, []*commonpb.KeyValue{str("service.name", dbService), str("forest.db.instance.id", ct.DBInstance)}
 		} else {
 			w.owner, w.res = "site/"+ct.Site, []*commonpb.KeyValue{str("service.name", ct.Site)}
 		}
@@ -596,15 +596,15 @@ func (c *Collector) collectLocked() []*metricspb.ResourceMetrics {
 	}
 	c.prevPeers = prevPeers
 	for _, a := range foldPeers(aggs) {
-		kv := []*commonpb.KeyValue{str("falak.net.peer", a.label), str("falak.net.direction", a.dir)}
-		c.add(a.w, "falak.net.tcp.retransmits", float64(a.d.Retrans), now, true, kv...)
-		c.add(a.w, "falak.net.tcp.resets", float64(a.d.RstSent), now, true, append(kv, str("falak.net.reset.direction", "sent"))...)
-		c.add(a.w, "falak.net.tcp.resets", float64(a.d.RstRecv), now, true, append(kv, str("falak.net.reset.direction", "received"))...)
-		peer := str("falak.net.peer", a.label)
-		c.add(a.w, "falak.net.tcp.connects", float64(a.d.Connects), now, true, peer, str("falak.net.outcome", "ok"))
-		c.add(a.w, "falak.net.tcp.connects", float64(a.d.ConnectFail), now, true, peer, str("falak.net.outcome", "failed"))
+		kv := []*commonpb.KeyValue{str("forest.net.peer", a.label), str("forest.net.direction", a.dir)}
+		c.add(a.w, "forest.net.tcp.retransmits", float64(a.d.Retrans), now, true, kv...)
+		c.add(a.w, "forest.net.tcp.resets", float64(a.d.RstSent), now, true, append(kv, str("forest.net.reset.direction", "sent"))...)
+		c.add(a.w, "forest.net.tcp.resets", float64(a.d.RstRecv), now, true, append(kv, str("forest.net.reset.direction", "received"))...)
+		peer := str("forest.net.peer", a.label)
+		c.add(a.w, "forest.net.tcp.connects", float64(a.d.Connects), now, true, peer, str("forest.net.outcome", "ok"))
+		c.add(a.w, "forest.net.tcp.connects", float64(a.d.ConnectFail), now, true, peer, str("forest.net.outcome", "failed"))
 		if a.d.RTTCount > 0 {
-			gauges = append(gauges, gaugePoint{w: a.w, name: "falak.net.tcp.peer.rtt",
+			gauges = append(gauges, gaugePoint{w: a.w, name: "forest.net.tcp.peer.rtt",
 				v: float64(a.d.RTTSumUS) / float64(a.d.RTTCount) / 1e6, attrs: with(a.w.attrs, kv...)})
 		}
 	}
@@ -642,13 +642,13 @@ func (c *Collector) collectLocked() []*metricspb.ResourceMetrics {
 			return
 		}
 		w := at.of(owner{CgID: k.CgID, UID: k.UID})
-		c.add(w, "falak.net.dns.queries", float64(d.Queries), now, false)
+		c.add(w, "forest.net.dns.queries", float64(d.Queries), now, false)
 		for _, f := range []struct {
 			kind string
 			n    uint64
 		}{{"nxdomain", d.NXDomain}, {"servfail", d.ServFail}, {"refused", d.Refused}, {"other", d.OtherErr}} {
 			if f.n > 0 {
-				c.add(w, "falak.net.dns.failures", float64(f.n), now, false, str("falak.net.dns.error", f.kind))
+				c.add(w, "forest.net.dns.failures", float64(f.n), now, false, str("forest.net.dns.error", f.kind))
 			}
 		}
 		if d.Queries > 0 {
@@ -673,7 +673,7 @@ func (c *Collector) collectLocked() []*metricspb.ResourceMetrics {
 	// Unanswered after dnsTimeout: a resolver that did not answer, or an answer the probe could not match (a reply from
 	// another socket). Counted apart (error "timeout"), never part of the failure alert.
 	for _, p := range late {
-		c.add(at.of(owner{CgID: p.K.CgID, UID: p.K.UID}), "falak.net.dns.failures", 1, now, false, str("falak.net.dns.error", "timeout"))
+		c.add(at.of(owner{CgID: p.K.CgID, UID: p.K.UID}), "forest.net.dns.failures", 1, now, false, str("forest.net.dns.error", "timeout"))
 	}
 	byW := map[string]map[string]uint64{}
 	wls := map[string]*workload{}
@@ -691,7 +691,7 @@ func (c *Collector) collectLocked() []*metricspb.ResourceMetrics {
 			folded[c.names.label(id, name)] += q
 		}
 		for label, q := range folded {
-			c.add(wls[id], "falak.net.dns.name.queries", float64(q), now, true, str("falak.net.dns.name", label))
+			c.add(wls[id], "forest.net.dns.name.queries", float64(q), now, true, str("forest.net.dns.name", label))
 		}
 	}
 	if n, err := c.src.SweepRunq(runqStale); err == nil && n > 0 {
@@ -701,13 +701,13 @@ func (c *Collector) collectLocked() []*metricspb.ResourceMetrics {
 	// The probe's own cost and the budget.
 	rt := c.src.Runtime()
 	spent := time.Since(start)
-	c.add(at.host, "falak.ebpf.cpu.time", spent.Seconds(), now, false, str("falak.ebpf.component", "agent"))
+	c.add(at.host, "forest.ebpf.cpu.time", spent.Seconds(), now, false, str("forest.ebpf.component", "agent"))
 	for g, d := range rt {
 		prev := c.prevRuntime[g]
 		if d < prev {
 			prev = 0
 		}
-		c.add(at.host, "falak.ebpf.cpu.time", (d - prev).Seconds(), now, false, str("falak.ebpf.component", g))
+		c.add(at.host, "forest.ebpf.cpu.time", (d - prev).Seconds(), now, false, str("forest.ebpf.component", g))
 		spent += d - prev
 	}
 	c.prevRuntime = rt
@@ -720,7 +720,7 @@ func (c *Collector) collectLocked() []*metricspb.ResourceMetrics {
 		if active[g] {
 			v = 1
 		}
-		gauges = append(gauges, gaugePoint{w: at.host, name: "falak.ebpf.active", v: v, attrs: []*commonpb.KeyValue{str("falak.ebpf.component", g)}})
+		gauges = append(gauges, gaugePoint{w: at.host, name: "forest.ebpf.active", v: v, attrs: []*commonpb.KeyValue{str("forest.ebpf.component", g)}})
 	}
 	wall := now.Sub(c.lastPass)
 	c.lastPass = now
@@ -777,13 +777,13 @@ func foldPeers(aggs map[string]*peerAgg) []*peerAgg {
 func histMetric(kind uint32) string {
 	switch kind {
 	case kindConnect:
-		return "falak.net.tcp.connect.duration"
+		return "forest.net.tcp.connect.duration"
 	case kindRTT:
-		return "falak.net.tcp.rtt"
+		return "forest.net.tcp.rtt"
 	case kindDNS:
-		return "falak.net.dns.duration"
+		return "forest.net.dns.duration"
 	case kindRunq:
-		return "falak.workload.runqueue.delay"
+		return "forest.workload.runqueue.delay"
 	}
 	return ""
 }

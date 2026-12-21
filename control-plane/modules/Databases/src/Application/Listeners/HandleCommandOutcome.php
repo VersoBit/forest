@@ -1,39 +1,39 @@
 <?php
 
-namespace Falak\Databases\Application\Listeners;
+namespace Forest\Databases\Application\Listeners;
 
-use Falak\Databases\Application\Actions\ApplyDatabaseUser;
-use Falak\Databases\Application\Actions\ApplyInstance;
-use Falak\Databases\Application\Actions\CreateDatabase;
-use Falak\Databases\Application\Actions\RunDatabaseScript;
-use Falak\Databases\Application\Actions\SettleDrill;
-use Falak\Databases\Application\Actions\SettlePitr;
-use Falak\Databases\Application\Actions\TakeOverInstance;
-use Falak\Databases\Application\AgentCommands;
-use Falak\Databases\Application\Jobs\ForgetPitrHistory;
-use Falak\Databases\Application\Jobs\PruneScheduleBackups;
-use Falak\Databases\Domain\Enums\BackupStatus;
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Databases\Domain\Enums\ResourceStatus;
-use Falak\Databases\Domain\Enums\RestoreStatus;
-use Falak\Databases\Domain\Models\Backup;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Domain\Models\DatabaseUser;
-use Falak\Databases\Domain\Models\Grant;
-use Falak\Databases\Domain\Models\Restore;
-use Falak\Databases\Events\BackupFailed;
-use Falak\Databases\Events\BackupSucceeded;
-use Falak\Databases\Events\DatabaseCreated;
-use Falak\Databases\Events\DatabaseDeleted;
-use Falak\Databases\Events\RestoreFinished;
-use Falak\Databases\Infrastructure\CommandPayloads;
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\SkipsSandboxCommands;
-use Falak\Fleet\Events\CommandFailed;
-use Falak\Fleet\Events\CommandFinished;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Volumes\Contracts\ServiceVolumes;
+use Forest\Databases\Application\Actions\ApplyDatabaseUser;
+use Forest\Databases\Application\Actions\ApplyInstance;
+use Forest\Databases\Application\Actions\CreateDatabase;
+use Forest\Databases\Application\Actions\RunDatabaseScript;
+use Forest\Databases\Application\Actions\SettleDrill;
+use Forest\Databases\Application\Actions\SettlePitr;
+use Forest\Databases\Application\Actions\TakeOverInstance;
+use Forest\Databases\Application\AgentCommands;
+use Forest\Databases\Application\Jobs\ForgetPitrHistory;
+use Forest\Databases\Application\Jobs\PruneScheduleBackups;
+use Forest\Databases\Domain\Enums\BackupStatus;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Databases\Domain\Enums\ResourceStatus;
+use Forest\Databases\Domain\Enums\RestoreStatus;
+use Forest\Databases\Domain\Models\Backup;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Models\DatabaseUser;
+use Forest\Databases\Domain\Models\Grant;
+use Forest\Databases\Domain\Models\Restore;
+use Forest\Databases\Events\BackupFailed;
+use Forest\Databases\Events\BackupSucceeded;
+use Forest\Databases\Events\DatabaseCreated;
+use Forest\Databases\Events\DatabaseDeleted;
+use Forest\Databases\Events\RestoreFinished;
+use Forest\Databases\Infrastructure\CommandPayloads;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\SkipsSandboxCommands;
+use Forest\Fleet\Events\CommandFailed;
+use Forest\Fleet\Events\CommandFinished;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Volumes\Contracts\ServiceVolumes;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\DB;
@@ -53,11 +53,11 @@ final class HandleCommandOutcome implements ShouldHandleEventsAfterCommit, Shoul
 
     private const TYPES = ['db.create', 'db.drop', 'db.user.apply', 'db.backup', 'db.restore', 'db.drill', 'db.pitr.base', 'db.pitr.restore', 'db.pitr.promote', ...self::INSTANCE_TYPES];
 
-    /** Payload secrets dropped once a command settled: backup keys, a customer's age identity. */
-    private const KEY_PATHS = ['encryption.key', 'encryption.identity'];
+    /** Payload secrets dropped once a command settled: backup keys, a customer's age identity, a scoped registry pull credential. */
+    private const KEY_PATHS = ['encryption.key', 'encryption.identity', 'registry_auth.password'];
 
-    /** db.pitr.restore: every object's key, the identity, the copy's password and its certificate's key. */
-    private const PITR_RESTORE_PATHS = ['password', 'identity', 'base.encryption.key', 'segments.*.encryption.key', 'instance.tls.private_key', 'inspection.password'];
+    /** db.pitr.restore: every object's key, the identity, the copy's password, its certificate's key and its registry credential. */
+    private const PITR_RESTORE_PATHS = ['password', 'identity', 'base.encryption.key', 'segments.*.encryption.key', 'instance.tls.private_key', 'inspection.password', 'registry_auth.password'];
 
     public function __construct(
         private readonly ApplyDatabaseUser $applyUser,
@@ -75,6 +75,7 @@ final class HandleCommandOutcome implements ShouldHandleEventsAfterCommit, Shoul
     public function handleFinished(CommandFinished $event): void
     {
         $this->forgetScriptSecrets($event->type, $event->commandId, $event->idempotencyKey);
+        $this->forgetRegistryAuth($event->type, $event->commandId);
 
         if (in_array($event->type, self::TYPES, true)) {
             $this->settle($event->type, $event->commandId, $event->idempotencyKey, true, null, $event->result);
@@ -84,6 +85,7 @@ final class HandleCommandOutcome implements ShouldHandleEventsAfterCommit, Shoul
     public function handleFailed(CommandFailed $event): void
     {
         $this->forgetScriptSecrets($event->type, $event->commandId, $event->idempotencyKey);
+        $this->forgetRegistryAuth($event->type, $event->commandId);
 
         if (in_array($event->type, self::TYPES, true)) {
             $reason = $event->error ?: "Command {$event->status}".($event->exitCode !== null ? " (exit code {$event->exitCode})" : '');
@@ -96,6 +98,18 @@ final class HandleCommandOutcome implements ShouldHandleEventsAfterCommit, Shoul
     {
         if ($type === 'system.exec' && str_starts_with($key, RunDatabaseScript::KEY_PREFIX) && ! $this->agents->forgetSecrets($commandId, RunDatabaseScript::SECRET_PATHS)) {
             Log::info('Database script secrets not forgotten yet.', ['command_id' => $commandId]);
+        }
+    }
+
+    /** An instance's scoped registry pull credential is not kept once its command settled (the fleet sweep also forgets it). */
+    private function forgetRegistryAuth(string $type, string $commandId): void
+    {
+        if (! in_array($type, ['db.instance.create', 'db.instance.update'], true)) {
+            return;
+        }
+
+        if (! $this->agents->forgetSecrets($commandId, ['registry_auth.password'])) {
+            Log::info('Registry pull credential left for the fleet sweep.', ['command_id' => $commandId]);
         }
     }
 

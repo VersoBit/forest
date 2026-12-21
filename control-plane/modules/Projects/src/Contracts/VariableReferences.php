@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Projects\Contracts;
+namespace Forest\Projects\Contracts;
 
-use Falak\Projects\Contracts\Data\ResolvedVariables;
+use Forest\Projects\Contracts\Data\ResolvedVariables;
 
 /**
  * Resolves `${{ <service-name>.<KEY> }}` references in a site's variables against the other services of

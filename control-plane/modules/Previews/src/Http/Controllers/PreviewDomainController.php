@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Previews\Http\Controllers;
+namespace Forest\Previews\Http\Controllers;
 
-use Falak\Edge\Contracts\PreviewDomains;
-use Falak\Kernel\Http\Controller;
-use Falak\Previews\Application\InstanceOperator;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Edge\Contracts\PreviewDomains;
+use Forest\Kernel\Http\Controller;
+use Forest\Previews\Application\InstanceOperator;
+use Forest\Servers\Contracts\ServerDirectory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -60,6 +60,6 @@ final class PreviewDomainController extends Controller
         abort_unless($this->operator->isAdmin($request->user()), 403);
         $domains->clear();
 
-        return back()->with('success', 'Previews are off on this Falak.');
+        return back()->with('success', 'Previews are off on this Forest.');
     }
 }

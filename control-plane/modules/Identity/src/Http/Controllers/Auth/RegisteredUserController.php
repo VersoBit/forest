@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Identity\Http\Controllers\Auth;
+namespace Forest\Identity\Http\Controllers\Auth;
 
-use Falak\Identity\Application\Actions\AcceptInvitation;
-use Falak\Identity\Application\Actions\RegisterUser;
-use Falak\Identity\Application\Registration;
-use Falak\Identity\Domain\Models\User;
-use Falak\Kernel\Http\Controller;
+use Forest\Identity\Application\Actions\AcceptInvitation;
+use Forest\Identity\Application\Actions\RegisterUser;
+use Forest\Identity\Application\Registration;
+use Forest\Identity\Domain\Models\User;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -23,7 +23,7 @@ class RegisteredUserController extends Controller
     public function create(Request $request, Registration $registration): Response|RedirectResponse
     {
         if ($registration->mode() === Registration::CLOSED) {
-            return redirect()->route('login')->with('status', 'Sign-up is disabled on this Falak. Ask an administrator for an account.');
+            return redirect()->route('login')->with('status', 'Sign-up is disabled on this Forest. Ask an administrator for an account.');
         }
 
         // ?invitation=<token> from the invitation link: carried through the form; the address it was sent to is
@@ -44,7 +44,7 @@ class RegisteredUserController extends Controller
      */
     public function store(Request $request, RegisterUser $register, Registration $registration, AcceptInvitation $accept): RedirectResponse
     {
-        abort_if($registration->mode() === Registration::CLOSED, 403, 'Sign-up is disabled on this Falak.');
+        abort_if($registration->mode() === Registration::CLOSED, 403, 'Sign-up is disabled on this Forest.');
 
         $request->validate([
             'name' => 'required|string|max:255',
@@ -58,11 +58,11 @@ class RegisteredUserController extends Controller
 
         // Checked again, with the account created, under the sign-up lock: the panel may have got its first user meanwhile.
         $user = $registration->exclusively(function () use ($request, $register, $registration, $email, $token) {
-            abort_if($registration->mode() === Registration::CLOSED, 403, 'Sign-up is disabled on this Falak.');
+            abort_if($registration->mode() === Registration::CLOSED, 403, 'Sign-up is disabled on this Forest.');
 
             // One message for every refusal: it must not tell whether an address has been invited.
             if (! $registration->allows($email, $token)) {
-                throw ValidationException::withMessages(['email' => 'Sign-up on this Falak needs an invitation: open the link in your invitation email and use the address it was sent to.']);
+                throw ValidationException::withMessages(['email' => 'Sign-up on this Forest needs an invitation: open the link in your invitation email and use the address it was sent to.']);
             }
 
             return $register($request->string('name')->toString(), $email, $request->string('password')->toString());

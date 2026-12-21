@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Edge\Application\Actions;
+namespace Forest\Edge\Application\Actions;
 
-use Falak\Edge\Application\CertificateInstaller;
-use Falak\Edge\Application\EdgeChanges;
-use Falak\Edge\Application\Jobs\SyncCloudflareDns;
-use Falak\Edge\Domain\Enums\LbPolicy;
-use Falak\Edge\Domain\Models\Certificate;
-use Falak\Edge\Domain\Models\LoadBalancer;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Sites\Contracts\Data\SiteData;
+use Forest\Edge\Application\CertificateInstaller;
+use Forest\Edge\Application\EdgeChanges;
+use Forest\Edge\Application\Jobs\SyncCloudflareDns;
+use Forest\Edge\Domain\Enums\LbPolicy;
+use Forest\Edge\Domain\Models\Certificate;
+use Forest\Edge\Domain\Models\LoadBalancer;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Sites\Contracts\Data\SiteData;
 use Illuminate\Validation\ValidationException;
 
 final class ConfigureLoadBalancer

@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
-use Falak\Databases\Application\AgentCommands;
-use Falak\Databases\Domain\Enums\ResourceStatus;
-use Falak\Databases\Domain\Enums\RestoreStatus;
-use Falak\Databases\Domain\Models\Backup;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Domain\Models\Restore;
-use Falak\Databases\Infrastructure\CommandPayloads;
-use Falak\Databases\Infrastructure\ObjectStorage\ObjectStores;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Kernel\Security\BackupKeys;
-use Falak\Kernel\Security\DecryptionFailed;
+use Forest\Databases\Application\AgentCommands;
+use Forest\Databases\Domain\Enums\ResourceStatus;
+use Forest\Databases\Domain\Enums\RestoreStatus;
+use Forest\Databases\Domain\Models\Backup;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Models\Restore;
+use Forest\Databases\Infrastructure\CommandPayloads;
+use Forest\Databases\Infrastructure\ObjectStorage\ObjectStores;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Kernel\Security\BackupKeys;
+use Forest\Kernel\Security\DecryptionFailed;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -21,7 +21,7 @@ use Illuminate\Validation\ValidationException;
  * PostgreSQL (same or newer major), MySQL / MariaDB dumps into either, Redis / Valkey snapshots into a Redis / Valkey
  * instance (the engine refuses an RDB version it can't load; the agent stops the container for it). The agent
  * downloads the file with a presigned GET URL, verifies its SHA-256, decrypts it (FKB1) and checks the dump's SHA-256
- * while `falak-db restore logical` loads it.
+ * while `forest-db restore logical` loads it.
  *
  * The key: cp backups' is unwrapped here and travels in the payload; customer-held ones need the customer's age
  * identity, given for this restore only (the payload forgets it once the command settled, nothing else keeps it).

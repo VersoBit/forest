@@ -1,4 +1,4 @@
-import { Button, Callout, CodeBlock, KeyValue, RelativeTime, Section, StatusBadge } from '@/components/falak';
+import { Button, Callout, CodeBlock, KeyValue, RelativeTime, Section, StatusBadge } from '@/components/forest';
 import SettingsLayout from '@/layouts/settings/layout';
 import { router } from '@inertiajs/react';
 import { bytesLabel, type ControlPlaneStatus } from '../types';
@@ -10,8 +10,8 @@ interface Props {
 }
 
 /**
- * Settings → Disaster recovery (the install's owners and admins): the control plane's backups as falak-ctl reports
- * them. Configuration happens on the host with falak-ctl; the panel never sees the bucket keys or the passphrase.
+ * Settings → Disaster recovery (the install's owners and admins): the control plane's backups as forest-ctl reports
+ * them. Configuration happens on the host with forest-ctl; the panel never sees the bucket keys or the passphrase.
  */
 export default function Settings({ status, dismissed_until, commands }: Props) {
     const backup = status.last_backup;
@@ -23,9 +23,9 @@ export default function Settings({ status, dismissed_until, commands }: Props) {
             description="Encrypted backups of the control plane itself, off this host, on a schedule, proven by restore drills."
         >
             {!status.available && (
-                <Callout tone="warning" title="No status from falak-ctl yet">
-                    The control plane's host has not reported its disaster recovery (state/dr.json). Run <code>falak-ctl up</code> or{' '}
-                    <code>falak-ctl dr status</code> on it.
+                <Callout tone="warning" title="No status from forest-ctl yet">
+                    The control plane's host has not reported its disaster recovery (state/dr.json). Run <code>forest-ctl up</code> or{' '}
+                    <code>forest-ctl dr status</code> on it.
                 </Callout>
             )}
 
@@ -53,13 +53,13 @@ export default function Settings({ status, dismissed_until, commands }: Props) {
 
             {status.backup_failing && status.last_failure && (
                 <Callout tone="danger" title="The last scheduled backup failed">
-                    <RelativeTime value={status.last_failure.at} />: {status.last_failure.error ?? 'see journalctl -u falak-backup'}
+                    <RelativeTime value={status.last_failure.at} />: {status.last_failure.error ?? 'see journalctl -u forest-backup'}
                 </Callout>
             )}
             {status.configured && status.backup_missing && (
                 <Callout tone="danger" title="No recent backup">
                     Nothing in more than twice the {status.schedule_hours} h schedule. Check the timer on the host:{' '}
-                    <code>systemctl status falak-backup.timer</code>.
+                    <code>systemctl status forest-backup.timer</code>.
                 </Callout>
             )}
             {drill && !drill.ok && (
@@ -68,7 +68,7 @@ export default function Settings({ status, dismissed_until, commands }: Props) {
                 </Callout>
             )}
 
-            <Section title="Status" description="As falak-ctl last wrote it on the host.">
+            <Section title="Status" description="As forest-ctl last wrote it on the host.">
                 <KeyValue
                     items={[
                         {
@@ -110,14 +110,14 @@ export default function Settings({ status, dismissed_until, commands }: Props) {
                                 'Never'
                             ),
                         },
-                        { label: 'Drill schedule', value: status.drill_schedule === 'monthly' ? 'Monthly (falak-drill.timer)' : 'Off' },
+                        { label: 'Drill schedule', value: status.drill_schedule === 'monthly' ? 'Monthly (forest-drill.timer)' : 'Off' },
                     ]}
                 />
             </Section>
 
             <Section
                 title="Configure on the host"
-                description="Run these on the control plane's host as root. The bucket keys and the DR passphrase stay in /opt/falak/dr (root only); keep the passphrase in your password manager: without it no backup can be restored."
+                description="Run these on the control plane's host as root. The bucket keys and the DR passphrase stay in /opt/forest/dr (root only); keep the passphrase in your password manager: without it no backup can be restored."
             >
                 <div className="grid gap-3">
                     <CodeBlock title="Set up (S3 bucket, passphrase, schedule, monthly drill)" code={commands.setup} />

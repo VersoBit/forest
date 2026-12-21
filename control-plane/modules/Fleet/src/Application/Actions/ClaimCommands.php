@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Fleet\Application\Actions;
+namespace Forest\Fleet\Application\Actions;
 
-use Falak\Fleet\Contracts\CommandStatus;
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Fleet\Domain\Models\Command;
+use Forest\Fleet\Contracts\CommandStatus;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Fleet\Domain\Models\Command;
 use Illuminate\Support\Facades\DB;
 
 /**

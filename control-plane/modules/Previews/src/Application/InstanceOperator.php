@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Previews\Application;
+namespace Forest\Previews\Application;
 
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Identity\Contracts\OrganizationDirectory;
-use Falak\Identity\Contracts\Role;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\OrganizationDirectory;
+use Forest\Identity\Contracts\Role;
 use Illuminate\Contracts\Auth\Authenticatable;
 
 /**
  * The organization that operates the instance and owns its preview domain (its DNS credential and edge server): the
- * one install.sh records (FALAK_DR_ORGANIZATION, like disaster recovery; its id only: a slug can be taken by
+ * one install.sh records (FOREST_DR_ORGANIZATION, like disaster recovery; its id only: a slug can be taken by
  * anyone who creates an organization first), else the only organization
  * of a single-organization install, else none. Its owners and admins edit Settings → Previews; everyone else only
  * sees whether previews are available.

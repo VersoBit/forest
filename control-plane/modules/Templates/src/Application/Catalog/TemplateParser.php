@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Templates\Application\Catalog;
+namespace Forest\Templates\Application\Catalog;
 
-use Falak\Templates\Domain\Category;
-use Falak\Templates\Domain\Generator;
-use Falak\Templates\Domain\InputType;
-use Falak\Templates\Domain\InvalidTemplate;
-use Falak\Templates\Domain\Template;
-use Falak\Templates\Domain\TemplateInput;
+use Forest\Templates\Domain\Category;
+use Forest\Templates\Domain\Generator;
+use Forest\Templates\Domain\InputType;
+use Forest\Templates\Domain\InvalidTemplate;
+use Forest\Templates\Domain\Template;
+use Forest\Templates\Domain\TemplateInput;
 use InvalidArgumentException;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
@@ -21,12 +21,12 @@ final class TemplateParser
 {
     public const SLUG_PATTERN = '/^[a-z0-9][a-z0-9-]{0,49}$/';
 
-    /** A Cool Icons key (coolicon.falak.sh): slug or slug/variant — the same keys the canvas icon picker stores. */
+    /** A Cool Icons-compatible key served by the configured icon server: slug or slug/variant — the same keys the canvas icon picker stores. */
     public const ICON_PATTERN = '/^[a-z0-9][a-z0-9-]{0,63}(\/[a-z0-9][a-z0-9-]{0,47})?$/';
 
     public const KEY_PATTERN = '/^[A-Z_][A-Z0-9_]{0,127}$/';
 
-    private const KEYS = ['name', 'slug', 'version', 'description', 'category', 'icon', 'docs', 'stateful', 'min_memory_mb', 'min_falak', 'popular', 'tags', 'public', 'inputs', 'compose'];
+    private const KEYS = ['name', 'slug', 'version', 'description', 'category', 'icon', 'docs', 'stateful', 'min_memory_mb', 'min_forest', 'popular', 'tags', 'public', 'inputs', 'compose'];
 
     private const INPUT_KEYS = ['key', 'type', 'label', 'description', 'default', 'generate', 'options', 'required', 'placeholder'];
 
@@ -102,9 +102,9 @@ final class TemplateParser
             }
         }
 
-        $minFalak = $this->string($doc, 'min_falak', 32, required: false);
-        if ($minFalak !== null && preg_match('/^\d+\.\d+\.\d+$/', $minFalak) !== 1) {
-            $this->error('min_falak', 'must be a version like 1.2.0');
+        $minForest = $this->string($doc, 'min_forest', 32, required: false);
+        if ($minForest !== null && preg_match('/^\d+\.\d+\.\d+$/', $minForest) !== 1) {
+            $this->error('min_forest', 'must be a version like 1.2.0');
         }
 
         $tags = [];
@@ -141,7 +141,7 @@ final class TemplateParser
             inputs: $inputs,
             templateYaml: $composeYaml === null ? $this->withoutCompose($templateYaml) : $templateYaml,
             composeYaml: $compose,
-            minFalak: $minFalak,
+            minForest: $minForest,
         );
     }
 
@@ -285,8 +285,8 @@ final class TemplateParser
 
             $at = "inputs.{$key}";
 
-            if (str_starts_with($key, 'FALAK_')) {
-                $this->error("{$at}.key", 'FALAK_* variables are reserved');
+            if (str_starts_with($key, 'FOREST_')) {
+                $this->error("{$at}.key", 'FOREST_* variables are reserved');
             }
 
             if (isset($keys[$key])) {

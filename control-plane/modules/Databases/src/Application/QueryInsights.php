@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Databases\Application;
+namespace Forest\Databases\Application;
 
-use Falak\Databases\Domain\Enums\Engine;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Fleet\Contracts\AgentDirectory;
+use Forest\Databases\Domain\Enums\Engine;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Fleet\Contracts\AgentDirectory;
 
 /**
  * Who may get query insights (docs/plans/OBSERVABILITY.md phase 3): PostgreSQL (pg_stat_statements) and MariaDB from
@@ -44,7 +44,7 @@ final class QueryInsights
 
     /**
      * Why an existing instance can't be switched on now, or null when it can: the engine, its agent, and its image (a
-     * report from `falak-db observe` says the helper reads the flag).
+     * report from `forest-db observe` says the helper reads the flag).
      */
     public function refusal(DatabaseInstance $instance): ?string
     {

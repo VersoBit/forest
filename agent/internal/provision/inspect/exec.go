@@ -11,8 +11,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/system"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/system"
 )
 
 // The inspector runs as root and looks at software other users may have installed. It never executes a file a

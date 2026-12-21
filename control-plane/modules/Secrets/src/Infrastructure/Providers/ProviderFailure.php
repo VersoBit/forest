@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Secrets\Infrastructure\Providers;
+namespace Forest\Secrets\Infrastructure\Providers;
 
 use RuntimeException;
 

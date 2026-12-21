@@ -1,12 +1,12 @@
-# Falak HTTP API
+# Forest HTTP API
 
 Three surfaces:
 
 | Surface | Base | Auth | Consumers |
 |---|---|---|---|
-| Public REST API v1 | `/api/v1` | Sanctum bearer token (`Authorization: Bearer <token>`) | `falak` CLI (`agent/internal/cli/api`), CI, scripts |
+| Public REST API v1 | `/api/v1` | Sanctum bearer token (`Authorization: Bearer <token>`) | `forest` CLI (`agent/internal/cli/api`), CI, scripts |
 | Deploy hooks | `/api/deploy/{token}` | the unguessable token in the URL | CI / chat ops |
-| Internal builder API | `/api/internal` | builder token (`Authorization: Bearer kbt_…`) or signed URLs | `falak-builder serve` (`agent/internal/builder`) |
+| Internal builder API | `/api/internal` | builder token (`Authorization: Bearer kbt_…`) or signed URLs | `forest-builder serve` (`agent/internal/builder`) |
 
 The agent protocol (`/agent/v1`, mTLS) is documented in `contracts/agent-protocol/README.md`.
 
@@ -48,8 +48,8 @@ The agent protocol (`/agent/v1`, mTLS) is documented in `contracts/agent-protoco
 | `secrets.reveal` | admin, developer | read a non-sensitive value; a token needs this ability **by name** (`*` is not enough) |
 | `security.view` | admin, developer, viewer | servers' security baseline reports |
 | `security.fix` | admin | run audits, apply and undo baseline fixes |
-| `config.view` | admin, developer, viewer | validate and plan falak.yaml, export it, read config runs |
-| `config.apply` | admin, developer | create config runs (`falak apply`), cancel them, connect the config source (UI) |
+| `config.view` | admin, developer, viewer | validate and plan forest.yaml, export it, read config runs |
+| `config.apply` | admin, developer | create config runs (`forest apply`), cancel them, connect the config source (UI) |
 | `config.approve` | admin | approve config runs with risky changes |
 | `config.destroy` | admin | `allow_destroy`: let a run delete databases and volumes the file removed |
 
@@ -63,15 +63,15 @@ The agent protocol (`/agent/v1`, mTLS) is documented in `contracts/agent-protoco
 ```
 
 ### `DELETE /api/v1/me/token`
-Revokes the token making the request (`falak logout`). `204`.
+Revokes the token making the request (`forest logout`). `204`.
 
 ### `POST /api/v1/cli/login` · `POST /api/v1/cli/login/token` — no token
-`falak login` in the browser, the [RFC 8628](https://www.rfc-editor.org/rfc/rfc8628) device flow. Start with
+`forest login` in the browser, the [RFC 8628](https://www.rfc-editor.org/rfc/rfc8628) device flow. Start with
 `{"client_name": "ada-laptop"}` (rate-limited per address, 10/min):
 ```json
 {"data": {"device_code": "…48 chars…", "user_code": "WDJB-MJHT", "expires_in": 600, "interval": 5,
-          "verification_uri": "https://falak.example.com/cli/authorize",
-          "verification_uri_complete": "https://falak.example.com/cli/authorize/WDJB-MJHT"}}
+          "verification_uri": "https://forest.example.com/cli/authorize",
+          "verification_uri_complete": "https://forest.example.com/cli/authorize/WDJB-MJHT"}}
 ```
 The person opens `verification_uri_complete`, signs in, confirms their password (and 2FA code) and approves for one
 of their organizations. Poll `/cli/login/token` with `{"device_code": "…"}` every `interval` seconds: `400
@@ -92,7 +92,7 @@ Token requests return the token's organization only; session requests every memb
 `status`: `creating`, `provisioning` (machine check and plan), `needs_attention` (the machine check found a conflict;
 nothing was applied; `status_message` lists the conflicts), `active`, `error`, `deleting`. Only `active` servers are
 deploy targets.
-Addresses: `ipv4`, `private_ipv4` (the server's address on its private network, `null` when it has none; `falak ssh
+Addresses: `ipv4`, `private_ipv4` (the server's address on its private network, `null` when it has none; `forest ssh
 --private` uses it) and `ssh_port`.
 `agent` (null until an agent enrolled) carries `status`, `last_heartbeat_at`, `version`, `available_version` (the
 build this control plane ships), `update_available` and `upgrade` (the latest upgrade: `status`
@@ -102,7 +102,7 @@ build this control plane ships), `update_available` and `upgrade` (the latest up
 Upgrades the server's agent to the shipped build (`system.upgrade_agent` with the panel download URL and its
 SHA-256). `202` with the upgrade (`status: running`; the same upgrade when one is already in progress); it succeeds
 once the restarted agent reports the new build, fails on a download/checksum/pre-flight error or after
-`FALAK_AGENT_UPGRADE_TIMEOUT`. `409` with `message` when it cannot run: no agent, agent offline, no verifiable build
+`FOREST_AGENT_UPGRADE_TIMEOUT`. `409` with `message` when it cannot run: no agent, agent offline, no verifiable build
 for the server's architecture, or the agent already runs it.
 ```json
 {"data": {"id": "01k…", "server_id": "01k…", "status": "running", "from_version": "v0.3.0", "to_version": "v0.4.0",
@@ -114,7 +114,7 @@ Before provisioning (after enrollment, on Re-provision), servers whose agent has
 read-only machine check (`provision.inspect`): what is already installed and where it came from. Each component
 (`base`, `docker`, `database`, `cache`, `edge`, `php`, `node`, `ssh`, `firewall`, `swap`, `hostname`,
 `unattended_upgrades`, `fail2ban`) gets a decision: `install`, `adopt` (use what is there), `complete` (install only
-the missing pieces from the same source), `block` (a conflict Falak won't resolve) or `skip` (found, not part of the
+the missing pieces from the same source), `block` (a conflict Forest won't resolve) or `skip` (found, not part of the
 stack). When something blocks, the server's `status` is `needs_attention` and nothing is applied. Rules:
 `docs/plans/MACHINE_CHECK.md`.
 
@@ -124,9 +124,9 @@ without `provision.v2`, or not enrolled yet).
 ```json
 {"data": {"supported": true, "status": "finished", "purpose": "provision", "checked_at": "2026-10-13T09:12:00+00:00",
   "agent_version": "v0.6.0", "error": null, "command_id": "01k…", "blocking": true,
-  "summary": "Machine check: 1 conflict to fix before provisioning. Port 80 is in use by nginx, which Falak's edge needs.",
+  "summary": "Machine check: 1 conflict to fix before provisioning. Port 80 is in use by nginx, which Forest's edge needs.",
   "components": [{"component": "edge", "label": "Web server", "decision": "block", "decision_label": "Blocked",
-    "severity": "block", "reason": "Port 80 is in use by nginx, which Falak's edge needs.",
+    "severity": "block", "reason": "Port 80 is in use by nginx, which Forest's edge needs.",
     "hint": "Stop and disable it (systemctl disable --now nginx.service) or move it to another port, then re-check.",
     "found": [{"name": "nginx", "version": "1.24.0", "source": "Ubuntu archive"}], "install": [], "keep": [],
     "service": null, "notes": [{"severity": "block", "message": "…", "hint": "…"}]}, …],
@@ -161,15 +161,19 @@ Adds PHP and/or Node.js to a server created without them, then re-provisions it 
 them. `php.runtime` is `fpm` or `frankenphp` on app, web and worker servers, and `cli` on builders (the PHP CLI that
 Composer builds need; a builder never serves HTTP). `php.version` defaults to the installation's default. Add-only:
 `422` for a runtime the server already has (more PHP versions: `POST …/php`), a runtime its type can't have, or a server
-not provisioned yet. → `202 {"data": {"stack": {"php": {"runtime", "versions", "default"}, "node"}, "status",
-"status_message", "command_id"}}`; audited as `server.stack_runtimes_added`. CLI: `falak servers stack <server> --php 8.4
+not provisioned yet. Node majors include the opt-in `26` (isolated npm 12.2.3 + Corepack 0.37.0 toolchain; requires an
+agent with the `runtime.node26` feature, else `422`). → `202 {"data": {"stack": {"php": {"runtime", "versions", "default"}, "node"}, "status",
+"status_message", "command_id"}}`; audited as `server.stack_runtimes_added`. CLI: `forest servers stack <server> --php 8.4
 [--php-runtime fpm|frankenphp|cli] [--node 22]`.
 
 ### `POST /api/v1/servers/{server}/php` `{"version": "8.3"}` — update permission on the server (`servers.manage`)
-Installs a PHP version (Servers → server → PHP → Install), e.g. one a falak.yaml unit's `php` needs. The agent installs
+Installs a PHP version (Servers → server → PHP → Install), e.g. one a forest.yaml unit's `php` needs. The agent installs
 it (`runtime.php.install`); `202 {"data": {"version": "8.3", "status": "installing", "command_id": "01k…"}}`. `422` on
-`version` for a version Falak doesn't offer or the server's OS can't install, one already installed or installing, a
-server that doesn't run PHP or isn't active. `404` for a server of another organization. Rate limited to 10/min.
+`version` for a version Forest doesn't offer or the server's OS can't install, one already installed or installing, a
+server that doesn't run PHP or isn't active. Opt-in PHP 8.6 also requires an agent with `runtime.php86`, available
+packages (reported by the agent or preparable on Ubuntu), and on FrankenPHP servers installs the versioned FrankenPHP
+executable alongside the CLI (`frankenphp` in the payload; the shared PHP 8.5 edge binary stays untouched). `404` for a
+server of another organization. Rate limited to 10/min.
 
 ### `GET /api/v1/servers/{server}/capacity` — `servers.view`
 What every service on the server may use against what it has (the agent's facts): each site, compose service,
@@ -217,9 +221,10 @@ undone from the server's Security tab for 7 days.
   "id": "01k…", "name": "Shop", "slug": "shop", "status": "ready",
   "framework": "laravel", "runtime": "frankenphp", "build_mode": "native",
   "php_version": "8.4", "node_version": null,
+  // Node sites take 18/20/22/24/26; Node 22 stays the default and 26 is opt-in per site (needs runtime.node26 agent).
   "repository": "acme/shop", "branch": "main", "push_to_deploy": true,
   "domain": "shop.example.com", "url": "https://shop.example.com",
-  "web_directory": "public", "root_path": "/srv/falak/sites/shop", "app_port": null, "container_port": null, "test_domain": null,
+  "web_directory": "public", "root_path": "/srv/forest/sites/shop", "app_port": null, "container_port": null, "test_domain": null,
   "server_ids": ["01k…"],
   "targets": [{"id": "…", "server_id": "…", "server_name": "web-1", "server_ip": "203.0.113.1", "role": "leader", "status": "ready", "status_message": null, "command_id": null}],
   "strategy": "zero-downtime",
@@ -236,7 +241,7 @@ Same body and validation as the web form (`name`, `framework`, `server_ids[]`, o
 `build_mode`, `source_connection_id` + `repository` + `branch`, `push_to_deploy`, `php_version`, `web_directory`,
 `app_port`, `container_port`, `health_check_path`, …). `201` with the site resource plus `warnings[]` from the git provider;
 `422` on errors. Docker sites take `container_port` (the port the app listens on inside its container, default 3000, may
-repeat across sites; an `app_port` sent for a docker site is read as it); their `app_port` is the loopback host port Falak
+repeat across sites; an `app_port` sent for a docker site is read as it); their `app_port` is the loopback host port Forest
 allocates. Changing a docker site's `container_port` (site settings) redeploys it. Deleting a site
 ([`DELETE /api/v1/sites/{site}`](#delete-apiv1sitessite--sitesdelete)) stops its containers.
 Optional `root_directory` (git sites, also `PATCH`): the repository subfolder the app lives in (monorepos), e.g.
@@ -253,9 +258,9 @@ as the site's primary domain with automatic TLS, and `APP_URL` in the initial en
 site only gets its test domain (as before). A name used by another site is a `422`.
 
 Docker Compose sites (`runtime: compose`, `framework` optional — defaults to `docker`; docs/COMPOSE_TEMPLATES.md §5):
-`compose_source` `repo` (`compose_file`, default `compose.yaml` then `docker-compose.yml`, built by falak-builder) or
+`compose_source` `repo` (`compose_file`, default `compose.yaml` then `docker-compose.yml`, built by forest-builder) or
 `inline` (`compose_content`, versioned; no `build:`), `public_services` `[{service, port, domain?, health_check_path?}]`
-(Falak allocates a loopback host port per service; `domain` is a name or a domain choice — generated names are
+(Forest allocates a loopback host port per service; `domain` is a name or a domain choice — generated names are
 `<service>-<slug>.<ip-with-dashes>.<suffix>`, `null` / `{"type": "test"}` means the test domain; `health_check_path`
 is the path the deploy health check requests through the service's domain — without it the first service uses the
 site's check path and the others accept any answer below 500), `variables` `{KEY: value}` (initial environment; `${{ service.KEY }}` allowed) and
@@ -274,7 +279,7 @@ repository, branch, compose_files, …}` → services, variables, adjustments, t
 for plain git servers), and `POST /sites/{site}/compose/inspect` for existing sites.
 
 A service running the official `redis` or `valkey/valkey` image (any tag; not `redis/redis-stack`, `bitnami/redis` or
-other registries) has `database_engine: redis|valkey` and can become a Falak Redis / Valkey instance (`mode: database`,
+other registries) has `database_engine: redis|valkey` and can become a Forest Redis / Valkey instance (`mode: database`,
 `engine` = the image's): `<slug>-<service>` on the stack's leader, which must run that engine (else the service stays
 in the stack with a warning: the other cache engine runs there, it isn't installed yet, or Valkey isn't offered for
 its OS). `--maxmemory`, `--maxmemory-policy` and `--appendonly yes` in its `command` carry over. The other services'
@@ -297,7 +302,7 @@ Optional body `{"delete_volumes": true}`. `202` with no body: the site is delete
 routes, its queue workers stop, the repository's webhook / deploy key are unlinked); stopping what it runs on its
 servers follows as agent commands, as with `DELETE /api/v1/servers/{server}`. PHP sites lose their PHP-FPM pool,
 docker sites their blue and green containers, compose sites run `docker compose down` (`delete_volumes: true` also
-removes the named volumes; kept by default). Files under `/srv/falak/sites/<slug>` stay on the servers. The token
+removes the named volumes; kept by default). Files under `/srv/forest/sites/<slug>` stay on the servers. The token
 needs `sites.view` as well; `404` for a site of another organization, `422` when `delete_volumes` is not a boolean.
 
 ### `GET /api/v1/sites/{site}/env` — `sites.env.view`
@@ -316,7 +321,7 @@ Body `{"content": "<dotenv>"}` replaces all variables (deploy-script exposure of
 ### `PUT /api/v1/sites/{site}/laravel` — `sites.manage`
 Laravel toggles, each optional (unchanged when omitted): `scheduler`, `horizon`, `octane`, `maintenance`, and
 `octane_server` (`frankenphp` — FrankenPHP runtime only, the default there — `swoole` (default on PHP-FPM) or
-`roadrunner`). The Octane port is allocated by Falak (unique on every server of the site, persisted) and returned; it
+`roadrunner`). The Octane port is allocated by Forest (unique on every server of the site, persisted) and returned; it
 cannot be set. `422` for a Laravel toggle on a non-Laravel site, an unavailable server, or no free port.
 ```json
 {"data": {"scheduler": true, "horizon": false, "octane": true, "maintenance": false, "octane_server": "frankenphp", "octane_port": 8412}}
@@ -368,15 +373,15 @@ the load balancer in front of them. Query: `since`, `limit`, `cursor` as above; 
 A **domain choice** is `{"type": "generated" | "test" | "custom", "name"?: string}` (a plain string is a custom
 domain). It is accepted by `POST /api/v1/sites` (`domain`), compose `public_services[].domain` and template deploys
 (`domains.<service>`; a service without a choice gets the organization default: the test domain when
-`FALAK_TEST_DOMAIN` is set, else a generated name, else a domain is required).
+`FOREST_TEST_DOMAIN` is set, else a generated name, else a domain is required).
 
 - **generated** — `<label>.<ipv4-with-dashes>.<suffix>`, e.g. `minio-files.63-182-218-247.sslip.io`. The label is the
   site slug (compose: `<service>-<slug>`); the IP is the leader server's public IPv4 (a site behind a load balancer: the
   `lb` server's). Wildcard DNS services (`sslip.io` by default, `nip.io`, or a self-hosted one via
-  `FALAK_GENERATED_DOMAIN_SUFFIX`; per organization in Settings → Domains) resolve it to that IP, so it works without DNS
+  `FOREST_GENERATED_DOMAIN_SUFFIX`; per organization in Settings → Domains) resolve it to that IP, so it works without DNS
   setup and Let's Encrypt issues its certificate over HTTP-01. `422` when generated names are off or the server has no
   public IPv4 yet. One name per endpoint: sites on several servers without a load balancer are reached on the leader.
-- **test** — `<slug>.<FALAK_TEST_DOMAIN>` (compose: `<service>-<slug>.…` after the first service).
+- **test** — `<slug>.<FOREST_TEST_DOMAIN>` (compose: `<service>-<slug>.…` after the first service).
 - **custom** — your domain, routed with automatic TLS once DNS points at the server (see the check below).
 
 ### `GET|PUT|DELETE /api/v1/sites/{site}/domains/{domain}/rate-limit` — `edge.view` / `edge.manage`
@@ -394,7 +399,7 @@ What a create form offers: `{test_domain, generated: {suffix, ipv4, target, avai
 server, leader first). `server` may repeat (`server[]=`) or be comma-separated; `site` uses the site's servers.
 
 ### `GET /api/v1/dns/check?name=<domain>&server=<id>…` · `&site=<site>` — `edge.view` (60/min)
-Resolves `name` from the control plane (DNS-over-HTTPS, `FALAK_DNS_RESOLVER=doh|system`, 3 s timeout) and compares it
+Resolves `name` from the control plane (DNS-over-HTTPS, `FOREST_DNS_RESOLVER=doh|system`, 3 s timeout) and compares it
 with the targets:
 
 ```json
@@ -438,16 +443,16 @@ With `from_environment_id` (also needs `sites.create`), every site is copied thr
 position and service name; databases are not copied. `201 {data, warnings[]}`.
 ### `POST /api/v1/projects/{project}/environments/{environment}/services` — `projects.manage` + `databases.manage` / `sites.create`
 The canvas' Create. Databases: `{kind: "database", engine: postgresql|mysql|mariadb|redis|valkey, server_id, name,
-version?, memory_mb?, disk_gb?, eviction?, persistence?}`: a database container on the server (a Falak image of the
+version?, memory_mb?, disk_gb?, eviction?, persistence?}`: a database container on the server (a Forest image of the
 major, default the engine's first; memory default 512 MB, 128 MB for Redis / Valkey; disk default 10 GB, 2 GB), joined
 to the environment's network. SQL engines get a database and a user named after it; Redis / Valkey their keyspace and
 `default` user (`eviction`: `noeviction` default, `allkeys-lru`, …; `persistence`: `rdb` default, `aof`, `none`). A
 major this release ships no pinned image of is a `422` on `version`. Sites: the `POST /sites` body with
 `kind: "site"`. `201 {data: <canvas service>, warnings[]}`; the service is `provisioning` until the container runs.
 ### `PATCH /api/v1/projects/{project}/environments/{environment}/services/{service}` `{name?, icon?}` — `projects.manage`
-Rename a canvas service, or set its icon: a [Cool Icons](https://coolicon.falak.sh) slug, optionally with a variant
+Rename a canvas service, or set its icon: a Cool Icons-compatible icon key (from the configured icon server), optionally with a variant
 (`docker`, `docker/svgl-dark`); `null` brings back the icon derived from the site or engine. Projects take the same
-`icon` (`PATCH /api/v1/projects/{project}`). Icons are canvas-only: `falak.yaml` ignores them.
+`icon` (`PATCH /api/v1/projects/{project}`). Icons are canvas-only: `forest.yaml` ignores them.
 `200 {data: {id, name, icon}}`.
 
 Database containers can be listed, read and deleted over `/api/v1` (see Databases); the rest of their lifecycle and
@@ -464,7 +469,7 @@ drill_server_id?}` · `PUT|DELETE /databases/schedules/{schedule}` · `POST /dat
 `POST /databases/backups/{backup}/restore {database_instance_id, database, confirm, identity?}` (`databases.restore`;
 into an existing database of a running instance of the same family; `identity`: the age private key of a
 customer-held backup, used once), `POST /databases/backups/{backup}/key` (`databases.restore` and a re-authentication
-within 5 minutes, else `423`: the backup's data key as a `falak-restore` key file, audited), `GET
+within 5 minutes, else `423`: the backup's data key as a `forest-restore` key file, audited), `GET
 /databases/backups/{backup}/download` (the encrypted FKB1 file), `DELETE /databases/backups/{backup}`, `GET
 /databases/databases/{database}` (JSON: the panel). Volumes: `POST /volumes/{volume}/schedules` and `PUT
 /volumes/schedules/{schedule}` take the same `encryption_mode`, `age_recipient`, `drill` and `drill_server_id`; `POST
@@ -476,7 +481,7 @@ window_days? (1–35), base_interval_days?}` (`databases.manage`; turning it on 
 {target_time | "latest", identity?}` (JSON, `databases.restore`: `202 {data: {id, restored_instance_id}}`, a new read-only
 instance at the time), `POST /databases/pitr-restores/{restore}/decision {decision: swap|keep|discard}`
 (`databases.restore`), `POST /databases/pitr-restores/{restore}/inspection` (`databases.restore`: the read-only copy's
-`falak_inspect` password). Turning PITR off or shortening the window takes `databases.restore`. Backups, drills and PITR:
+`forest_inspect` password). Turning PITR off or shortening the window takes `databases.restore`. Backups, drills and PITR:
 docs/BACKUPS.md.
 ### `PATCH|DELETE /api/v1/projects/{project}/environments/{environment}` — `projects.manage`
 Rename (the slug follows). Only empty, non-production environments can be deleted.
@@ -489,10 +494,10 @@ case-insensitively with spaces/dots/underscores as dashes. Database services exp
 database); Redis and Valkey services `REDIS_URL` (`redis://default:<password>@<host>:<port>`), `REDIS_HOST`,
 `REDIS_PORT`, `REDIS_PASSWORD` and `REDIS_CLIENT` (`phpredis`); site services their own variables. The host and port
 depend on the site:
-- a container on the database's server (Docker site, compose stack): `falak-db-<id>` and the engine's port, on the
+- a container on the database's server (Docker site, compose stack): `forest-db-<id>` and the engine's port, on the
   environment's Docker network;
 - a native site there: `127.0.0.1` and the container's host port;
-- a site on another server of the environment: the database server's address on a private network they share (a Falak
+- a site on another server of the environment: the database server's address on a private network they share (a Forest
   private network first, else the provider private network where both servers are on it for sure) and the host port,
   once that address is published (a restart someone applies). **Never a public address**: otherwise the reference
   fails with the reason (`… shares no private network with <server> …`, `… is not published on <address> yet …`).
@@ -513,30 +518,30 @@ only say a rotation is pending.
 {"data": {
   "id": "01k…", "name": "shop", "server_id": "01k…", "server_name": "db-1", "environment_id": "01k…",
   "engine": "postgresql", "engine_label": "PostgreSQL", "kind": "sql", "version": "17",
-  "image": "ghcr.io/falak-sh/falak-postgres:17", "image_digest": "sha256:…",
-  "hostname": "falak-db-01k…", "port": 5432, "host_port": 20000, "published_addresses": [], "public_access": false,
+  "image": "ghcr.io/versobit/forest-postgres:17", "image_digest": "sha256:…",
+  "hostname": "forest-db-01k…", "port": 5432, "host_port": 20000, "published_addresses": [], "public_access": false,
   "require_tls": true, "memory_mb": 512, "cpus": null, "settings": {}, "pitr_enabled": false, "volume_id": "01k…",
   "status": "active", "status_message": null, "health": "healthy", "rotating_password": false,
   "databases_count": 1, "users_count": 1, "managed": null, "created_at": "2026-10-01T10:00:00+00:00", "…": "…"
 }}
 ```
 The list is the organization's instances by name; `404` for an instance of another organization. `managed` is what
-`falak.yaml` manages on it (`null` when nothing).
+`forest.yaml` manages on it (`null` when nothing).
 
 ### `DELETE /api/v1/databases/instances/{instance}` `{"confirm": "<name>", "delete_volume": false}` — `databases.manage`
 The dashboard's delete: `confirm` must be the instance's name (`422` otherwise). `202 {data: <instance>}` with
 `status: deleting`; the agent removes the container, then the instance is gone. Its data volume stays unless
-`delete_volume: true`. `422` on `confirm` when a `falak.yaml` declares the instance (remove it from the file first),
+`delete_volume: true`. `422` on `confirm` when a `forest.yaml` declares the instance (remove it from the file first),
 `422` on `instance` during a major upgrade or when the server's agent is not connected. The token needs
 `databases.view` as well.
 
 ## Consoles
 
 Shells where a site runs (its container, or its current release as the site user), in database containers and on
-servers. `falak console` uses these. The answer carries a `ws(s)://` relay URL with a single-use ticket valid for 60
+servers. `forest console` uses these. The answer carries a `ws(s)://` relay URL with a single-use ticket valid for 60
 seconds; the client dials it and exchanges bytes as in `docs/plans/CONSOLE.md` ("Relay HTTP API"). Every console is a
 terminal session: audited, recorded and listed under Terminal. All routes answer `409 {"message": "The terminal relay
-is off on this installation."}` when the relay is off (`FALAK_TERMINAL_RELAY`), and `422` on `server` when the
+is off on this installation."}` when the relay is off (`FOREST_TERMINAL_RELAY`), and `422` on `server` when the
 server's agent is too old (no `terminal.v2`), not connected or not active.
 
 ### `POST /api/v1/sites/{site}/console` `{server_id?, service?, cols?, rows?}` — `terminal.open` + `sites.view`
@@ -544,7 +549,7 @@ server's agent is too old (no `terminal.v2`), not connected or not active.
 ### `POST /api/v1/servers/{server}/console` `{user?, cols?, rows?}` — `terminal.open`
 ```json
 {"data": {
-  "session_id": "01k…", "url": "wss://falak.example.com/terminal/v1/sessions/01k…?ticket=…", "writable": true,
+  "session_id": "01k…", "url": "wss://forest.example.com/terminal/v1/sessions/01k…?ticket=…", "writable": true,
   "server_id": "01k…", "server_name": "app-1", "target_type": "site", "target_name": "shop",
   "container": "compose:web"
 }}
@@ -557,7 +562,7 @@ server's agent is too old (no `terminal.v2`), not connected or not active.
 | Compose site | the `service`'s running container (`compose:<service>`); `422` on `service` listing the services when the stack has several and none is given |
 | Native site (PHP, Node, Bun, Deno, static) | a shell as the site user in its current release, with its variables (`container: null`) |
 | Function | `422` on `site`: functions have no console |
-| Database instance | its container (`docker:falak-db-<id>`); `422` on `instance` unless it is running |
+| Database instance | its container (`docker:forest-db-<id>`); `422` on `instance` unless it is running |
 | Server | a shell as `user` (default root); `target_name` and `container` are `null` |
 
 `server_id` picks one of the site's servers (id or name; default: the leader). `cols`/`rows` default to 80×24.
@@ -623,7 +628,7 @@ cache_ttl_seconds? (0–86400, default 300)}`. `config` per type:
 - `http`: `base_url, header_name?, header_value?, ca_pem?`
 
 URLs are `https://` and must resolve to public addresses unless `allow_private_network` (self-hostable types only, and
-only when the instance sets `FALAK_SECRETS_PROVIDERS_ALLOW_PRIVATE=true`). With `auth_method: instance_profile`,
+only when the instance sets `FOREST_SECRETS_PROVIDERS_ALLOW_PRIVATE=true`). With `auth_method: instance_profile`,
 `role_arn` is required and the external ID is always the organization id.
 ### `PATCH /api/v1/secrets/providers/{provider}` — `secrets.providers.manage`
 Same fields but `type`; without `config` the settings stay as they are. Credentials left empty keep their stored value,
@@ -647,12 +652,12 @@ GitHub App connections (`auth_type: app`) are created only through the browser f
 Connect GitHub), since GitHub asks the user to confirm the app and pick repositories; they are listed like any
 other connection and can be used as `source_connection_id` for sites.
 
-## Config as code (`falak.yaml`)
+## Config as code (`forest.yaml`)
 
-A project can follow one file in its repository (`falak.yaml`, `falak.yml` or `falak.json`; schema
-`https://falak.sh/schema/v1.json`; guide: [CONFIG_AS_CODE.md](CONFIG_AS_CODE.md), design: [plans/CONFIG_AS_CODE.md](plans/CONFIG_AS_CODE.md)). The source (connection,
+A project can follow one file in its repository (`forest.yaml`, `forest.yml` or `forest.json`; schema
+`https://raw.githubusercontent.com/VersoBit/forest/main/contracts/config/v1.schema.json`; guide: [CONFIG_AS_CODE.md](CONFIG_AS_CODE.md), design: [plans/CONFIG_AS_CODE.md](plans/CONFIG_AS_CODE.md)). The source (connection,
 repository, path, on/off) is set in the dashboard (Project settings → Config as code) or with `PUT …/config/source`
-(`falak config source set`). A push to a branch an
+(`forest config source set`). A push to a branch an
 environment of the file names (`environments.<slug>.branch`) creates one **config run** per environment: the file is read
 at the pushed commit, validated, planned, applied, and the units that changed (their files, or their config) are
 deployed; phase B (workers, schedules, domains…) is applied when each unit's release goes live. A plan with risky
@@ -675,7 +680,7 @@ says where the value is in the file); `line`/`column` are 1-based, `null` when u
 An invalid file answers **422** in Laravel's shape plus the issues:
 
 ```json
-{"message": "falak.yaml is invalid (2 errors).",
+{"message": "forest.yaml is invalid (2 errors).",
  "errors": {"file": ["/units/web/deploy/strategy: The data should match one item from enum."]},
  "config_errors": [ConfigIssue], "config_warnings": [ConfigIssue]}
 ```
@@ -685,20 +690,20 @@ An invalid file answers **422** in Laravel's shape plus the issues:
 none.
 
 ```json
-{"id": "01j…", "connection_id": "01j…", "repository": "acme/shop", "path": "falak.yaml", "enabled": true,
+{"id": "01j…", "connection_id": "01j…", "repository": "acme/shop", "path": "forest.yaml", "enabled": true,
  "experimental": false, "separate_approver": false, "allowed_credentials": [], "allowed_servers": [],
  "created_at": "…", "updated_at": "…"}
 ```
 
 ### `PUT /api/v1/projects/{project}/config/source` — `config.apply` (30/min)
 Connects, changes, enables or disables the source, exactly as the dashboard does. Body `{"connection_id", "repository":
-"owner/name", "path"?: "falak.yaml", "enabled": true, "separate_approver"?: bool, "allowed_credentials"?: [name], "allowed_servers"?: [name]}`
-(`path` defaults to `falak.yaml`; `falak.yml`/`falak.json`, in a folder or not). → `200 {"data": ConfigSource}`.
+"owner/name", "path"?: "forest.yaml", "enabled": true, "separate_approver"?: bool, "allowed_credentials"?: [name], "allowed_servers"?: [name]}`
+(`path` defaults to `forest.yaml`; `forest.yml`/`forest.json`, in a folder or not). → `200 {"data": ConfigSource}`.
 `separate_approver`, `allowed_credentials` and `allowed_servers` (server names the file may place units on besides those
 hosting the project's services: a new project hosts none) can only be changed with `config.approve` (`403` otherwise;
 sending the current value is fine). While either list is non-empty, changing `repository` or `connection_id` needs
 `config.approve` too (`403`): the grants were given to that repository's file. `422` for a server name the organization lacks, an unknown connection (or one of a plain git server), a repository not `owner/name`
-or a path not named `falak.*`. `enabled: false` keeps every resource, makes every field editable again and cancels the
+or a path not named `forest.*`. `enabled: false` keeps every resource, makes every field editable again and cancels the
 runs `planning` or `awaiting_approval` (`cancel_reason: source_disabled`). Enabling registers the repository's webhook.
 
 ### `POST /api/v1/projects/{project}/config/validate` — `config.view` (60/min)
@@ -747,7 +752,7 @@ failed or was cancelled: the entries with `status: failed` / `cancelled`).
 
 ### `GET /api/v1/projects/{project}/config/runs[?environment=&per_page=&page=]` · `GET /api/v1/config/runs/{run}` — `config.view`
 Newest first, `{"data": [ConfigRun], "links": {"next", "prev"}, "meta": {"current_page", "last_page", "total", "per_page"}}`
-(`per_page` 1–100, default 25; `page` from 1) / `{"data": ConfigRun}` (`falak apply --wait` polls it).
+(`per_page` 1–100, default 25; `page` from 1) / `{"data": ConfigRun}` (`forest apply --wait` polls it).
 
 A run that needed an approval carries `approval` (null otherwise), and a cancelled run its `cancel_reason`:
 
@@ -809,7 +814,7 @@ values are left out (references are kept).
  "branch": "main", "commit": "a1b2c3…", "message": "Fix checkout", "author": "Ada",
  "release_id": "01k…", "build_id": "01k…", "rolled_back": false,
  "rolled_back_reason": null, "rolled_back_at": null, "auto_rollback_of": null, "watch": null,
- "url": "https://falak.example.com/sites/01k…/deployments/01k…", "error": null,
+ "url": "https://forest.example.com/sites/01k…/deployments/01k…", "error": null,
  "waiting_reason": null, "waiting_since": null,
  "created_at": "…", "started_at": "…", "finished_at": "…"}
 ```
@@ -835,13 +840,13 @@ PHP-FPM pool, Bun/Deno runtime). It holds the site's queue, `waiting_reason` say
 (`"Waiting for 2 servers to finish preparing: web-1, web-2"`) and `waiting_since` when it began; it starts on its
 own once every preparing server is ready (`started_at` is set then). Servers whose preparation failed are skipped
 with a warning in the output as long as another server is ready; it fails (`error` says why) when the leader's
-preparation fails, when no server can be prepared, or after `FALAK_DEPLOY_WAIT_TIMEOUT_MINUTES` (default 30).
+preparation fails, when no server can be prepared, or after `FOREST_DEPLOY_WAIT_TIMEOUT_MINUTES` (default 30).
 
 ### Watch after deploy — `GET|PUT /api/v1/sites/{site}/release-watch` — `deployments.view` / `deployments.manage`
 Rollback after a release goes live, opt-in per site (suggested for production services). `PUT` takes any of
 `{"enabled": true, "minutes": 5, "health": true, "health_failures": 3, "crashes": true, "errors": true,
 "issues": false, "on_trigger": "rollback|alert_only"}` (`minutes` 1–60, `health_failures` 1–20); both return those
-fields plus `migrations` (the deploy script, or a compose `falak.deploy.leader_command`, runs database migrations,
+fields plus `migrations` (the deploy script, or a compose `forest.deploy.leader_command`, runs database migrations,
 which a rollback doesn't reverse) and `production` (the site's environment). Changes apply from the next deployment.
 
 After a successful deployment (not the site's first, not a rollback, not a function) a window opens for `minutes`.
@@ -910,7 +915,7 @@ Retained releases, current first.
 ## Functions
 
 Cloud Functions are sites with the `function` runtime (docs/FUNCTIONS.md); `{site}` is the function's id or slug.
-The `falak fn` commands use these endpoints.
+The `forest fn` commands use these endpoints.
 
 ### `GET /api/v1/functions` — `functions.view`
 ```json
@@ -954,42 +959,61 @@ The URL is shown (and regenerated) under *Site → Deploy settings*. Reserved qu
 
 | Parameter | Meaning |
 |---|---|
-| `falak_deploy_branch` | branch to deploy (default: the site branch) |
-| `falak_deploy_commit` | exact commit SHA (7–64 hex) |
-| `falak_deploy_author` | author shown in the UI / `FALAK_COMMIT_AUTHOR` |
-| `falak_deploy_message` | message shown in the UI / `FALAK_COMMIT_MESSAGE` |
+| `forest_deploy_branch` | branch to deploy (default: the site branch) |
+| `forest_deploy_commit` | exact commit SHA (7–64 hex) |
+| `forest_deploy_author` | author shown in the UI / `FOREST_COMMIT_AUTHOR` |
+| `forest_deploy_message` | message shown in the UI / `FOREST_COMMIT_MESSAGE` |
 
-Every other parameter becomes `FALAK_VAR_<NAME>` in the deploy script environment (name upper-cased,
+Every other parameter becomes `FOREST_VAR_<NAME>` in the deploy script environment (name upper-cased,
 non-alphanumerics → `_`; ≤ 50 variables, ≤ 4 KiB each; stored encrypted). → `202`
 `{"data": {"id", "status", "number", "url"}}`; `404` for unknown/rotated tokens; `422` for an invalid commit.
 Rate limited to 30/min.
 
 ## Internal builder API
 
-`falak-builder serve --url https://falak.example.com --token kbt_…` (env `FALAK_URL`, `FALAK_BUILDER_TOKEN`,
-`FALAK_BUILDER_NAME`). Tokens: the control-plane host builder uses `FALAK_LOCAL_BUILDER_TOKEN` (serves every
+`forest-builder serve --url https://forest.example.com --token kbt_…` (env `FOREST_URL`, `FOREST_BUILDER_TOKEN`,
+`FOREST_BUILDER_NAME`). Tokens: the control-plane host builder uses `FOREST_LOCAL_BUILDER_TOKEN` (serves every
 organization); builder servers get one installed automatically when they finish provisioning; external
 builders are created under *Builds → Builders* (organization-scoped). `401` for unknown/disabled tokens.
 
-Docker-mode builds run in a BuildKit container (buildx `docker-container` driver) that falak-builder creates and
-recreates, keeping its cache, when these change: `FALAK_BUILD_MEMORY_MB`, `FALAK_BUILD_CPUS`,
-`FALAK_BUILD_CGROUP_PARENT` (its limits) and `FALAK_BUILD_NETWORK` (its network: `host`, `bridge` or a Docker
+Docker-mode builds run in a BuildKit container (buildx `docker-container` driver) that forest-builder creates and
+recreates, keeping its cache, when these change: `FOREST_BUILD_MEMORY_MB`, `FOREST_BUILD_CPUS`,
+`FOREST_BUILD_CGROUP_PARENT` (its limits) and `FOREST_BUILD_NETWORK` (its network: `host`, `bridge` or a Docker
 network name). That container resolves names on its own Docker network, not through the host's `/etc/hosts`, and it
 is what pushes to the registry: on a builder that reaches the registry host under a private address (split DNS, a
-private network), set `FALAK_BUILD_NETWORK=host` so the push takes the same route as the host.
+private network), set `FOREST_BUILD_NETWORK=host` so the push takes the same route as the host.
 
 ### `GET /api/internal/builds/next?wait=<s>&builder=<name>&run=<run id>`
-`run` identifies the falak-builder process (random, new at every start). A poll with a new run id first fails the
+`run` identifies the forest-builder process (random, new at every start). A poll with a new run id first fails the
 builds that an earlier run with the same `builder` name had claimed (`Builder <name> restarted during the build.`),
-so a restarted builder (e.g. `falak-ctl update` recreating the container) does not leave them running until the
+so a restarted builder (e.g. `forest-ctl update` recreating the container) does not leave them running until the
 build timeout. Long-poll (≤ 25 s). `204` when nothing is queued for the builder (organization + mode eligibility), else
-`200` with a job (`agent/internal/builder/job.go` `Job`):
+`200` with a job (`agent/internal/builder/job.go` `Job`).
+
+Polling builders advertise optional job support with the comma-separated `X-Forest-Builder-Features` header; the
+current feature is `runtime.node26` for builders that decode the `node_version` job field. Older pollers omit the
+header (panels ignore it) and continue to receive ordinary 22/24 and non-Node jobs. Builds whose site currently selects
+an opt-in Node major are skipped while an old poller scans bounded keyset pages of queued builds, so they do not block
+regular queued jobs, and they are skipped without fetching credentials, logging, incrementing attempts or being
+failed. A site switching to Node 26 after candidate selection rechecks the claim before and after payload preparation
+and returns the build to `queued` untouched. Supporting pollers receive `node_version` (with `FOREST_NODE_VERSION` in
+`env`/`docker.build_args`) in queue order; the server-side polling gate is what keeps old pollers away from those jobs.
+
+**Rollout order and observability.** Upgrade and restart every polling builder (control-plane host builder, builder
+servers, external builders) before switching sites to Node 26. Until a supporting poller advertises the header, Node 26
+builds stay visibly `queued` with `attempts: 0`, no assigned builder and no error or log lines — the Builds list/API is
+the observability signal, and `forest-builder version` identifies stale worker binaries. Once an upgraded poller starts
+sending the header, pending Node 26 builds are handed out normally. Standalone `forest-builder run --job` users must
+upgrade too: `DecodeJob` reports the unknown-field error but returns the partial job, and the CLI proceeds to `Build`
+when `id` is present, so older binaries can build with Node 22 instead of reliably rejecting `node_version`; newer
+binaries decode ordinary 22/24 jobs unchanged. Older binaries' behavior cannot be changed, which is why Node 26 jobs
+are gated at the poll endpoint rather than relying on old workers to reject them.
 ```json
 {"id": "01k…", "mode": "native", "timeout_s": 1800, "runtime": "php",
  "repo": {"url": "git@github.com:acme/shop.git", "ref": "main", "commit": "a1b2…",
           "deploy_key": "-----BEGIN OPENSSH PRIVATE KEY-----…", "known_hosts": "…"},
  "env": {"VITE_APP_NAME": "Shop"},
- "native": {"upload": {"url": "https://falak.example.com/api/internal/artifacts/…?expires=…&signature=…",
+ "native": {"upload": {"url": "https://forest.example.com/api/internal/artifacts/…?expires=…&signature=…",
                        "headers": {"Content-Type": "application/octet-stream"}}}}
 ```
 Jobs of a site with a `root_directory` carry it as `"subdir"`: the app root inside the checkout (a subdir resolving
@@ -1000,7 +1024,7 @@ Clone credentials come from SourceControl at hand-out time and are never stored.
 `token`/`username` instead of `deploy_key`. `env` holds site variables with public front-end prefixes
 (`builds.env_prefixes`) plus the variables exposed to the deploy script (the per-variable opt-in for other
 build-time settings, e.g. Astro's `SITE_URL`). Native jobs carry `native.install_command` / `native.build_command`
-when the site defines the variables `FALAK_INSTALL_COMMAND` / `FALAK_BUILD_COMMAND` (run with `sh -c`, replacing the
+when the site defines the variables `FOREST_INSTALL_COMMAND` / `FOREST_BUILD_COMMAND` (run with `sh -c`, replacing the
 detected install / build step).
 
 ### `POST /api/internal/builds/{build}/events`
@@ -1015,13 +1039,13 @@ Responses: `204`; `404` build unknown or assigned to another builder; `413` batc
 ### `POST /api/internal/builds/{build}/heartbeat`
 Sent every 20 s while a build runs. `204`; `404` unknown build or another builder's; `410` the build is over on the
 control plane (cancelled, failed by the watchdog, reaped) — the builder aborts it. A running build of a builder that
-reports run ids fails after `FALAK_BUILD_HEARTBEAT_TIMEOUT` seconds (default 90) without a heartbeat or event.
+reports run ids fails after `FOREST_BUILD_HEARTBEAT_TIMEOUT` seconds (default 90) without a heartbeat or event.
 
 ### Artifacts (local driver)
 `PUT /api/internal/artifacts/{key}` (builder upload) and `GET /api/internal/artifacts/{key}` (agent
 `deploy.fetch`) are authorized by the signed, expiring URL alone (`403` otherwise). URLs are always `https`
-(`FALAK_ARTIFACTS_URL`, default `APP_URL`). With `FALAK_ARTIFACTS_DRIVER=s3` the builder and agents talk to the
+(`FOREST_ARTIFACTS_URL`, default `APP_URL`). With `FOREST_ARTIFACTS_DRIVER=s3` the builder and agents talk to the
 bucket directly through SigV4-presigned URLs instead.
 
 ### `GET /install/builder/linux-{amd64|arm64}`
-falak-builder binary for builder servers (from `FALAK_BUILDER_BINARIES_PATH`, or `FALAK_BUILDER_DOWNLOAD_URL`).
+forest-builder binary for builder servers (from `FOREST_BUILDER_BINARIES_PATH`, or `FOREST_BUILDER_DOWNLOAD_URL`).

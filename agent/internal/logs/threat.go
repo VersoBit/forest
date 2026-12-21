@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Threat categories (falak.threat.category), docs/plans/network/http.md "Threat rules".
+// Threat categories (forest.threat.category), docs/plans/network/http.md "Threat rules".
 const (
 	ThreatProbe     = "probe"
 	ThreatTraversal = "traversal"

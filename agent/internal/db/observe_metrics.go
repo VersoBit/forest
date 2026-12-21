@@ -1,7 +1,7 @@
 package db
 
 import (
-	"github.com/OthmanHaba/falak/agent/internal/version"
+	"github.com/VersoBit/forest/agent/internal/version"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
@@ -56,11 +56,11 @@ func kv(k, v string) *commonpb.KeyValue {
 	return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: v}}}
 }
 
-// resource is an instance's: service.name falak-db and the instance id in lowercase, as the phase 1 container metrics
+// resource is an instance's: service.name forest-db and the instance id in lowercase, as the phase 1 container metrics
 // (the relay adds the server, organization and host).
 func resource(id, engine string) *resourcepb.Resource {
 	return &resourcepb.Resource{Attributes: []*commonpb.KeyValue{
-		kv("service.name", "falak-db"), kv("falak.db.instance.id", id), kv("db.system.name", systemName(engine)),
+		kv("service.name", "forest-db"), kv("forest.db.instance.id", id), kv("db.system.name", systemName(engine)),
 	}}
 }
 

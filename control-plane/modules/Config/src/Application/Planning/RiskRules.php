@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Config\Application\Planning;
+namespace Forest\Config\Application\Planning;
 
-use Falak\Config\ConfigServiceProvider;
-use Falak\Config\Contracts\Change;
-use Falak\Config\Contracts\ChangeSet;
-use Falak\Config\Contracts\Pointer;
-use Falak\Config\Contracts\Units;
+use Forest\Config\ConfigServiceProvider;
+use Forest\Config\Contracts\Change;
+use Forest\Config\Contracts\ChangeSet;
+use Forest\Config\Contracts\Pointer;
+use Forest\Config\Contracts\Units;
 
 /**
  * contracts/config/risky-changes.json: flags the changes of a plan that wait for an approval (or, while the source is

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/net.capture.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/net.capture.schema.json",
   "title": "net.capture — capture packets with tcpdump on a host interface or in a container's network namespace, then upload the pcap (feature net.capture, docs/plans/network/capture.md)",
   "description": "The agent runs tcpdump (fixed argv, the BPF expression built from `filter`), reports progress with the net.capture.progress request (whose reply may cancel it), then uploads the file in chunks to POST /agent/v1/uploads/net.capture/<capture_id>?offset=N and deletes it. A cancelled capture fails with exit 130 and uploads nothing; 127 when tcpdump is missing and can't be installed.",
   "type": "object",

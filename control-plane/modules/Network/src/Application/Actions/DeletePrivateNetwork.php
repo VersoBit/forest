@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Network\Application\Actions;
+namespace Forest\Network\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Network\Application\ApplyFirewalls;
-use Falak\Network\Domain\Models\PrivateNetwork;
-use Falak\Network\Domain\Models\PrivateNetworkMember;
-use Falak\Network\Events\PrivateNetworkChanged;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Network\Application\ApplyFirewalls;
+use Forest\Network\Domain\Models\PrivateNetwork;
+use Forest\Network\Domain\Models\PrivateNetworkMember;
+use Forest\Network\Events\PrivateNetworkChanged;
 
 final class DeletePrivateNetwork
 {

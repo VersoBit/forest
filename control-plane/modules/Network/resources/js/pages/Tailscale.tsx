@@ -1,11 +1,11 @@
-import { Button } from '@/components/falak/button';
-import { Callout } from '@/components/falak/callout';
-import { ConfirmDestructive } from '@/components/falak/confirm-destructive';
-import { CopyButton } from '@/components/falak/copy-button';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { Section } from '@/components/falak/section';
+import { Button } from '@/components/forest/button';
+import { Callout } from '@/components/forest/callout';
+import { ConfirmDestructive } from '@/components/forest/confirm-destructive';
+import { CopyButton } from '@/components/forest/copy-button';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { Section } from '@/components/forest/section';
 import SettingsLayout from '@/layouts/settings/layout';
 import { Link, router, useForm } from '@inertiajs/react';
 import { ExternalLink, KeyRound, Trash2 } from 'lucide-react';
@@ -19,7 +19,7 @@ interface Props {
     can: { manage: boolean };
 }
 
-const AUTO_APPROVERS = JSON.stringify({ autoApprovers: { routes: { '0.0.0.0/0': ['tag:falak'], '::/0': ['tag:falak'] } } }, null, 2);
+const AUTO_APPROVERS = JSON.stringify({ autoApprovers: { routes: { '0.0.0.0/0': ['tag:forest'], '::/0': ['tag:forest'] } } }, null, 2);
 
 const options = { preserveScroll: true };
 
@@ -48,7 +48,7 @@ export default function Tailscale({ saved_key: saved, nodes, version, can }: Pro
                         >
                             Generate an auth key <ExternalLink className="size-3.5" aria-hidden />
                         </a>{' '}
-                        — reusable and pre-approved, ideally tagged <span className="text-fg font-mono">tag:falak</span>.
+                        — reusable and pre-approved, ideally tagged <span className="text-fg font-mono">tag:forest</span>.
                     </li>
                     <li className="grid gap-1.5">
                         <span>

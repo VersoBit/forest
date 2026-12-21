@@ -1,4 +1,4 @@
-import { toast } from '@/components/falak/toast';
+import { toast } from '@/components/forest/toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
-use Falak\Databases\Application\Passwords;
-use Falak\Databases\Domain\Models\DatabaseUser;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Databases\Application\Passwords;
+use Forest\Databases\Domain\Models\DatabaseUser;
+use Forest\Identity\Contracts\AuditLog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 

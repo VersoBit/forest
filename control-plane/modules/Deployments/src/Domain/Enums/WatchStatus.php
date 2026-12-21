@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Deployments\Domain\Enums;
+namespace Forest\Deployments\Domain\Enums;
 
 /**
  * The watch window after a release went live.

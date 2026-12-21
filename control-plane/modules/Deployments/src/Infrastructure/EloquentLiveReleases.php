@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Deployments\Infrastructure;
+namespace Forest\Deployments\Infrastructure;
 
-use Falak\Deployments\Contracts\Data\LiveRelease;
-use Falak\Deployments\Contracts\LiveReleases;
-use Falak\Deployments\Domain\Models\Release;
-use Falak\Deployments\Domain\Models\ServerRelease;
+use Forest\Deployments\Contracts\Data\LiveRelease;
+use Forest\Deployments\Contracts\LiveReleases;
+use Forest\Deployments\Domain\Models\Release;
+use Forest\Deployments\Domain\Models\ServerRelease;
 
 final class EloquentLiveReleases implements LiveReleases
 {

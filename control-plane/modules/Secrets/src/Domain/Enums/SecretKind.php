@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Secrets\Domain\Enums;
+namespace Forest\Secrets\Domain\Enums;
 
 enum SecretKind: string
 {

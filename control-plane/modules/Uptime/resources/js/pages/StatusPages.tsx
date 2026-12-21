@@ -1,4 +1,4 @@
-import { Button, Callout, CopyButton, Field, Input, Section, Select, Switch, Textarea } from '@/components/falak';
+import { Button, Callout, CopyButton, Field, Input, Section, Select, Switch, Textarea } from '@/components/forest';
 import ObservabilityLayout from '@/layouts/observability-layout';
 import { HttpError, requestJson } from '@/lib/http';
 import { router } from '@inertiajs/react';

@@ -1,17 +1,17 @@
 <?php
 
-use Falak\Terminal\Domain\Models\TerminalSession;
-use Falak\Terminal\Infrastructure\RelayTokens;
+use Forest\Terminal\Domain\Models\TerminalSession;
+use Forest\Terminal\Infrastructure\RelayTokens;
 
 // docs/plans/CONSOLE.md "Tokens": the relay (Go) has the same vector.
 const RELAY_VECTOR_KEY = 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
 const RELAY_VECTOR_PAYLOAD = '{"v":1,"sid":"01JTESTSESSION0000000000000","aud":"client","sub":"01JTESTUSER00000000000000000","w":true,"exp":1900000000,"n":"abc123"}';
-const RELAY_VECTOR_TOKEN = 'eyJ2IjoxLCJzaWQiOiIwMUpURVNUU0VTU0lPTjAwMDAwMDAwMDAwMDAiLCJhdWQiOiJjbGllbnQiLCJzdWIiOiIwMUpURVNUVVNFUjAwMDAwMDAwMDAwMDAwMDAwIiwidyI6dHJ1ZSwiZXhwIjoxOTAwMDAwMDAwLCJuIjoiYWJjMTIzIn0.PtCiVt0KkqNOxHVpYCgRJumDkqjyxeKI2TIuZEm8x7E';
+const RELAY_VECTOR_TOKEN = 'eyJ2IjoxLCJzaWQiOiIwMUpURVNUU0VTU0lPTjAwMDAwMDAwMDAwMDAiLCJhdWQiOiJjbGllbnQiLCJzdWIiOiIwMUpURVNUVVNFUjAwMDAwMDAwMDAwMDAwMDAwIiwidyI6dHJ1ZSwiZXhwIjoxOTAwMDAwMDAwLCJuIjoiYWJjMTIzIn0.suon2JXPCiYwyPa95ZHauBbUDayKEnH4aiOTP3f5HKQ';
 
 it('derives the key and signs the test vector', function () {
     $tokens = new RelayTokens(RELAY_VECTOR_KEY);
 
-    expect(bin2hex($tokens->key()))->toBe('0f39093fd3813fb62ac265d353c61a32221cded696810b5a38c87671d252bc9e')
+    expect(bin2hex($tokens->key()))->toBe('191e84fdfeac820a820d272a85083cf11d70f1867f97e94fcd02a581d2340666')
         ->and($tokens->signJson(RELAY_VECTOR_PAYLOAD))->toBe(RELAY_VECTOR_TOKEN)
         ->and($tokens->sign(json_decode(RELAY_VECTOR_PAYLOAD, true)))->toBe(RELAY_VECTOR_TOKEN);
 });

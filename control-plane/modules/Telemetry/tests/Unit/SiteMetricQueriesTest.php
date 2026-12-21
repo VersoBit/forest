@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Telemetry\Application\Queries\SiteMetricQueries;
+use Forest\Telemetry\Application\Queries\SiteMetricQueries;
 
 const QUERIES_SITE = '01jsqte000000000000000000a';
 const QUERIES_SERVER_A = '01jsrva000000000000000000a';
@@ -12,23 +12,23 @@ it('asks only for the traffic of a site on no server', function () {
 
 it('reads the site\'s workload against its limits and its servers', function () {
     $q = SiteMetricQueries::for(QUERIES_SITE, [QUERIES_SERVER_A, QUERIES_SERVER_B], step: 300);
-    $workload = '{falak_site_id="01JSQTE000000000000000000A",falak_server_id=~"01JSRVA000000000000000000A|01JSRVB000000000000000000B"}';
-    $servers = '{falak_server_id=~"01JSRVA000000000000000000A|01JSRVB000000000000000000B"';
+    $workload = '{forest_site_id="01JSQTE000000000000000000A",forest_server_id=~"01JSRVA000000000000000000A|01JSRVB000000000000000000B"}';
+    $servers = '{forest_server_id=~"01JSRVA000000000000000000A|01JSRVB000000000000000000B"';
 
-    expect($q['site_cpu'])->toBe("sum(rate(falak_workload_cpu_time_seconds_total{$workload}[300s]))")
+    expect($q['site_cpu'])->toBe("sum(rate(forest_workload_cpu_time_seconds_total{$workload}[300s]))")
         // The rest of the server is the host's busy CPU minus the site's (zero when the site reports nothing yet).
-        ->and($q['site_cpu_rest'])->toBe("clamp_min(sum(rate(system_cpu_time_seconds_total{$servers},cpu_mode!~\"idle|iowait|steal\"}[300s])) - (sum(rate(falak_workload_cpu_time_seconds_total{$workload}[300s])) or vector(0)), 0)")
+        ->and($q['site_cpu_rest'])->toBe("clamp_min(sum(rate(system_cpu_time_seconds_total{$servers},cpu_mode!~\"idle|iowait|steal\"}[300s])) - (sum(rate(forest_workload_cpu_time_seconds_total{$workload}[300s])) or vector(0)), 0)")
         // Limits apply per server; capacity adds up.
-        ->and($q['site_cpu_limit'])->toBe("sum by (falak_server_id) (falak_workload_cpu_limit{$workload})")
+        ->and($q['site_cpu_limit'])->toBe("sum by (forest_server_id) (forest_workload_cpu_limit{$workload})")
         ->and($q['server_cores'])->toBe("sum(system_cpu_logical_count{$servers}})")
-        ->and($q['site_cpu_throttled'])->toBe("sum(rate(falak_workload_cpu_throttled_periods_total{$workload}[300s])) / sum(rate(falak_workload_cpu_periods_total{$workload}[300s])) * 100")
-        ->and($q['site_memory'])->toBe("sum by (falak_memory_type) (falak_workload_memory_usage_bytes{$workload})")
+        ->and($q['site_cpu_throttled'])->toBe("sum(rate(forest_workload_cpu_throttled_periods_total{$workload}[300s])) / sum(rate(forest_workload_cpu_periods_total{$workload}[300s])) * 100")
+        ->and($q['site_memory'])->toBe("sum by (forest_memory_type) (forest_workload_memory_usage_bytes{$workload})")
         ->and($q['site_memory_rest'])->toContain("sum(system_memory_usage_bytes{$servers},system_memory_state=\"used\"})")
         ->and($q['server_memory'])->toBe("sum(system_memory_limit_bytes{$servers}})")
-        ->and($q['site_oom_kills'])->toBe("sum(increase(falak_workload_memory_oom_kills_total{$workload}[300s]))")
-        ->and($q['site_disk_io'])->toBe("sum by (disk_io_direction) (rate(falak_workload_disk_io_bytes_total{$workload}[300s]))")
-        ->and($q['site_pids_limit'])->toBe("sum by (falak_server_id) (falak_workload_pids_limit{$workload})")
-        ->and($q['services_memory'])->toBe('sum by (falak_server_id, service_name, falak_compose_service, falak_workload_name) (falak_workload_memory_usage_bytes'.substr($workload, 0, -1).',falak_memory_type="used"})');
+        ->and($q['site_oom_kills'])->toBe("sum(increase(forest_workload_memory_oom_kills_total{$workload}[300s]))")
+        ->and($q['site_disk_io'])->toBe("sum by (disk_io_direction) (rate(forest_workload_disk_io_bytes_total{$workload}[300s]))")
+        ->and($q['site_pids_limit'])->toBe("sum by (forest_server_id) (forest_workload_pids_limit{$workload})")
+        ->and($q['services_memory'])->toBe('sum by (forest_server_id, service_name, forest_compose_service, forest_workload_name) (forest_workload_memory_usage_bytes'.substr($workload, 0, -1).',forest_memory_type="used"})');
 });
 
 it('widens rate windows to the step and counts OOM kills over windows that do not overlap', function () {
@@ -57,14 +57,14 @@ it('shows a native site the server\'s network and a container site its own', fun
     $containers = SiteMetricQueries::for(QUERIES_SITE, [QUERIES_SERVER_A], containers: true);
 
     expect($native)->toHaveKey('server_network')->not->toHaveKey('site_network')
-        ->and($native['server_network'])->toBe('sum by (network_io_direction) (rate(system_network_io_bytes_total{falak_server_id=~"01JSRVA000000000000000000A",network_interface_name!="lo"}[300s]))')
+        ->and($native['server_network'])->toBe('sum by (network_io_direction) (rate(system_network_io_bytes_total{forest_server_id=~"01JSRVA000000000000000000A",network_interface_name!="lo"}[300s]))')
         ->and($containers)->toHaveKey('site_network')->not->toHaveKey('server_network')
-        ->and($containers['site_network'])->toBe('sum by (network_io_direction) (rate(falak_workload_network_io_bytes_total{falak_site_id="01JSQTE000000000000000000A",falak_server_id=~"01JSRVA000000000000000000A"}[300s]))');
+        ->and($containers['site_network'])->toBe('sum by (network_io_direction) (rate(forest_workload_network_io_bytes_total{forest_site_id="01JSQTE000000000000000000A",forest_server_id=~"01JSRVA000000000000000000A"}[300s]))');
 });
 
 it('counts edge requests per step and leaves health checks out', function () {
-    $q = SiteMetricQueries::edge('01jorg0000000000000000000a', 'shop', null, 30, 'Falak-HealthCheck/');
-    $selector = '{falak_org_id="01JORG0000000000000000000A", service_name="shop", falak_log_kind="access"} | user_agent_original!~"Falak-HealthCheck/.*"';
+    $q = SiteMetricQueries::edge('01jorg0000000000000000000a', 'shop', null, 30, 'Forest-HealthCheck/');
+    $selector = '{forest_org_id="01JORG0000000000000000000A", service_name="shop", forest_log_kind="access"} | user_agent_original!~"Forest-HealthCheck/.*"';
 
     expect($q)->toBe([
         'requests' => "sum(count_over_time({$selector} [30s])) / 30",

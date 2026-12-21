@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Sandboxes\Application\Actions;
+namespace Forest\Sandboxes\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sandboxes\Application\SandboxAgent;
-use Falak\Sandboxes\Domain\Models\SandboxSnapshot;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sandboxes\Application\SandboxAgent;
+use Forest\Sandboxes\Domain\Models\SandboxSnapshot;
 
 /**
  * Delete a snapshot: the row is deleted at once and sandbox.snapshot.delete (idempotent, redeliverable) removes it from

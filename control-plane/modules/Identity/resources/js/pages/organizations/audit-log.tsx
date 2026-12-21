@@ -1,10 +1,10 @@
-import { Button } from '@/components/falak/button';
-import { CodeBlock } from '@/components/falak/code-block';
-import { EmptyState } from '@/components/falak/empty-state';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { Select } from '@/components/falak/select';
-import { Tag } from '@/components/falak/tag';
+import { Button } from '@/components/forest/button';
+import { CodeBlock } from '@/components/forest/code-block';
+import { EmptyState } from '@/components/forest/empty-state';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { Select } from '@/components/forest/select';
+import { Tag } from '@/components/forest/tag';
 import SettingsLayout from '@/layouts/settings/layout';
 import { cn } from '@/lib/utils';
 import { type Paginated } from '@/types';

@@ -4,7 +4,7 @@ import (
 	"net/netip"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/metrics"
+	"github.com/VersoBit/forest/agent/internal/metrics"
 )
 
 func TestNamerForEBPF(t *testing.T) {

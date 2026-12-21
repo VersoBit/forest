@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Edge\Domain\Models;
+namespace Forest\Edge\Domain\Models;
 
-use Falak\Edge\Contracts\Data\PreviewDomainData;
+use Forest\Edge\Contracts\Data\PreviewDomainData;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -44,7 +44,7 @@ class PreviewDomain extends Model
         return $this->belongsTo(DnsCredential::class);
     }
 
-    /** Falak manages the DNS (Cloudflare): the wildcard record and the DNS-01 wildcard certificate. */
+    /** Forest manages the DNS (Cloudflare): the wildcard record and the DNS-01 wildcard certificate. */
     public function managed(): bool
     {
         return $this->dnsCredential !== null && $this->dnsCredential->provider === 'cloudflare';

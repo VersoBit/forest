@@ -1,8 +1,8 @@
 # Secret providers (linked secrets)
 
-A **linked** secret keeps a *reference* to a value held by an external provider instead of the value itself. Falak
+A **linked** secret keeps a *reference* to a value held by an external provider instead of the value itself. Forest
 resolves it on the control plane when a deployment (or a build) needs it, so the value never has to be copied into
-Falak by hand. Add providers under **Settings → Secret providers**; create a linked secret on any Secrets page
+Forest by hand. Add providers under **Settings → Secret providers**; create a linked secret on any Secrets page
 (**Source: Linked to a provider**).
 
 ## Providers and references
@@ -17,16 +17,16 @@ Falak by hand. Add providers under **Settings → Secret providers**; create a l
 | Infisical | `infisical://<project id>/<environment>[/<path>…]/<NAME>` | machine identity, universal auth (client id + secret); cloud or self-hosted URL |
 | HTTPS webhook | `https://<base URL>/<name>` | optional header (`Authorization: Bearer …`, `X-Api-Key: …`) |
 
-- A reference must match its provider's type; Falak checks it when the secret is saved. When an organization has
+- A reference must match its provider's type; Forest checks it when the secret is saved. When an organization has
   exactly one provider of a reference's type, the provider can be left out and that one is used.
 - Values are text. Vault and AWS JSON values pick one key (`#key`); numbers and booleans become their JSON text.
 - **1Password service accounts** only work through 1Password's SDKs and CLI. Run a
-  [Connect server](https://developer.1password.com/docs/connect/) (it can use the same vaults) and give Falak its URL
+  [Connect server](https://developer.1password.com/docs/connect/) (it can use the same vaults) and give Forest its URL
   and token.
 - 1Password lookups must be unambiguous: two vaults, items or fields with the same name (and no section to tell the
   fields apart) are an error, as is an empty field.
 - **AWS instance profile.** On an instance where the control plane runs on EC2, the operator can let AWS providers use
-  the control plane's own role (IMDSv2) with `FALAK_SECRETS_PROVIDERS_ALLOW_INSTANCE_PROFILE=true`. It is off by
+  the control plane's own role (IMDSv2) with `FOREST_SECRETS_PROVIDERS_ALLOW_INSTANCE_PROFILE=true`. It is off by
   default. The instance profile is only ever used to **assume a role of the organization's** (the role ARN is
   required), and the `ExternalId` sent is always the **organization's id** (any external ID entered is ignored). Pin
   it in the role's trust policy, so no other organization of the instance can assume the role:
@@ -55,7 +55,7 @@ Accept: application/json
   string, number or boolean. Redirects are not followed.
 - The auth header can't be a header that controls the request itself (`Host`, `Content-Length`, `Transfer-Encoding`,
   `Connection` and the other hop-by-hop headers, `Cookie`, …).
-- **Test connection** asks for `ref=__falak_connection_test__`: any `2xx` or `404` passes, `401`/`403` fails.
+- **Test connection** asks for `ref=__forest_connection_test__`: any `2xx` or `404` passes, `401`/`403` fails.
 
 ## Caching and outages
 
@@ -66,7 +66,7 @@ Accept: application/json
   used, a warning is logged (provider and error only), the provider's status turns *Failing*, and the
   `secrets.provider_unreachable` alert fires (once until the provider answers again, which sends
   `secrets.provider_recovered`).
-- The last good value is a fallback for at most `FALAK_SECRETS_PROVIDERS_MAX_STALE_SECONDS` (default 24 hours) after
+- The last good value is a fallback for at most `FOREST_SECRETS_PROVIDERS_MAX_STALE_SECONDS` (default 24 hours) after
   it was fetched. Past that, deployments fail with the reason (and the alert) instead of using it.
 - Within one deployment (or build, or job), once a provider failed its other secrets go straight to their last good
   values instead of waiting for the provider again.
@@ -81,11 +81,11 @@ Accept: application/json
 
 ## Watching for changes
 
-A linked secret can be **watched**: every N minutes (at least 1) Falak asks the provider and compares the answer with
-the last value it saw. Falak does not store that value for the comparison, only an HMAC of it under a key derived from
+A linked secret can be **watched**: every N minutes (at least 1) Forest asks the provider and compares the answer with
+the last value it saw. Forest does not store that value for the comparison, only an HMAC of it under a key derived from
 the organization's data key.
 
-On a change, Falak:
+On a change, Forest:
 1. records a **new version** (same reference, note *Changed upstream*) holding the new value as a sealed **snapshot**;
 2. fires the `secrets.linked_changed` alert (names only);
 3. per the secret's *When it changes* setting: does nothing more, **restarts** the processes of the services that use
@@ -93,7 +93,7 @@ On a change, Falak:
    environment variables; *restart* suits apps that read the secret from the provider themselves on boot.
 
 Polls run on the queue, one job per secret (never two at once for the same secret), at most
-`FALAK_SECRETS_POLL_CONCURRENCY_PER_ORGANIZATION` (default 3) per organization at a time. A poll whose secret changed
+`FOREST_SECRETS_POLL_CONCURRENCY_PER_ORGANIZATION` (default 3) per organization at a time. A poll whose secret changed
 while the provider answered (a rollback, a new reference) records nothing.
 
 The first poll records the baseline (and a snapshot of the current version) without creating a version. A failed poll
@@ -111,7 +111,7 @@ to a version without a snapshot only restores its reference.
 - Endpoints must be `https://`; TLS is always verified (add a CA certificate for a private CA). Connect timeout 5 s,
   10 s in total, one retry on connection errors, `429` and `5xx`.
 - Endpoints must resolve to public addresses. Private, loopback and CGNAT addresses need **both** the instance setting
-  `FALAK_SECRETS_PROVIDERS_ALLOW_PRIVATE=true` (off by default: the control plane's own network stays out of reach)
+  `FOREST_SECRETS_PROVIDERS_ALLOW_PRIVATE=true` (off by default: the control plane's own network stays out of reach)
   **and** the provider's **Allow private network** (Vault, OpenBao, Infisical, 1Password Connect and webhooks), checked
   when the provider is saved and again on every request. Link-local and cloud metadata addresses (`169.254.0.0/16`,
   `fd00:ec2::254`, `100.100.100.200`, site-local `fec0::/10`, …) are always refused, including when they are embedded

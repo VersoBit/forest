@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 )
 
 // procfs files look regular (size 0): a log path linked to one is opened, then refused by its filesystem.
@@ -38,7 +38,7 @@ func TestProcfsFilesAreRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	sink := &memSink{}
-	tl := NewTailer(fs, "/var/lib/falak", sink, nil)
+	tl := NewTailer(fs, "/var/lib/forest", sink, nil)
 	tl.SetSources([]Source{{Path: "/srv/logs/*.log", Site: "shop"}})
 	pollWithin(t, tl, 2*time.Second)
 	pollWithin(t, tl, 2*time.Second)

@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Templates\Infrastructure;
+namespace Forest\Templates\Infrastructure;
 
-use Falak\Templates\Application\Import\HostResolver;
+use Forest\Templates\Application\Import\HostResolver;
 
 final class DnsHostResolver implements HostResolver
 {

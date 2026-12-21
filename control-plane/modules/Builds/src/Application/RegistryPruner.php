@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Builds\Application;
+namespace Forest\Builds\Application;
 
-use Falak\Builds\Contracts\BuildStatus;
-use Falak\Builds\Domain\Models\Build;
-use Falak\Deployments\Contracts\RetainedImages;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Builds\Contracts\BuildStatus;
+use Forest\Builds\Domain\Models\Build;
+use Forest\Deployments\Contracts\RetainedImages;
+use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -16,11 +16,11 @@ use RuntimeException;
  * Deletes images of the built-in registry that nothing needs any more (docs/INSTALL.md → Registry storage).
  *
  * Tags are build ids (`<ns>/<site>:<build>`, `<ns>/<site>/<service>:<build>`). A tag stays when its build still has
- * its artifact (the newest FALAK_ARTIFACTS_KEEP per site, see PruneArtifacts), is not finished, is younger than a day,
+ * its artifact (the newest FOREST_ARTIFACTS_KEEP per site, see PruneArtifacts), is not finished, is younger than a day,
  * or a release may still run it (Deployments' RetainedImages: pending, live and rollback releases); a deleted site's
  * builds go after the grace period. Manifests are deleted by digest, and never a digest a kept tag points at: a
  * repository with a tag whose digest can't be read is left alone, and a digest is re-read right before its delete.
- * Space comes back with the registry's garbage collection (`falak-ctl registry gc`, weekly).
+ * Space comes back with the registry's garbage collection (`forest-ctl registry gc`, weekly).
  */
 final class RegistryPruner
 {
@@ -39,10 +39,10 @@ final class RegistryPruner
     public function prune(bool $dryRun = false): array
     {
         if ($this->registry->auth() === null) {
-            return ['deleted' => [], 'kept' => 0, 'skipped' => 'The built-in registry has no credentials (FALAK_REGISTRY_USERNAME / FALAK_REGISTRY_PASSWORD).'];
+            return ['deleted' => [], 'kept' => 0, 'skipped' => 'The built-in registry has no credentials (FOREST_REGISTRY_USERNAME / FOREST_REGISTRY_PASSWORD).'];
         }
 
-        $namespace = trim((string) config('builds.registry.namespace', 'falak'), '/');
+        $namespace = trim((string) config('builds.registry.namespace', 'forest'), '/');
         [$inUseTags, $inUseDigests] = $this->inUse();
         $deleted = [];
         $kept = 0;
@@ -261,7 +261,7 @@ final class RegistryPruner
             ? ['type' => 'registry', 'name' => 'catalog', 'actions' => ['*']]
             : ['type' => 'repository', 'name' => $repository, 'actions' => ['pull', 'delete']];
 
-        return Http::withToken($this->registry->token('falak-prune', [$access]))->timeout(30)->acceptJson();
+        return Http::withToken($this->registry->token('forest-prune', [$access]))->timeout(30)->acceptJson();
     }
 
     private function url(string $path): string

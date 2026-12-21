@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Functions\Http\Controllers\Api\FunctionApiController;
+use Forest\Functions\Http\Controllers\Api\FunctionApiController;
 use Illuminate\Support\Facades\Route;
 
-// Mounted under /api; used by `falak fn …`.
+// Mounted under /api; used by `forest fn …`.
 Route::middleware(['auth:sanctum', 'org'])->prefix('v1')->name('api.v1.')->group(function () {
     Route::get('functions', [FunctionApiController::class, 'index'])->name('functions.index');
     Route::get('functions/{site}', [FunctionApiController::class, 'show'])->name('functions.show');

@@ -1,7 +1,7 @@
-import { DataTable, type DataTableColumn } from '@/components/falak/data-table';
-import { type EmptyStateProps } from '@/components/falak/empty-state';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { Tag } from '@/components/falak/tag';
+import { DataTable, type DataTableColumn } from '@/components/forest/data-table';
+import { type EmptyStateProps } from '@/components/forest/empty-state';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { Tag } from '@/components/forest/tag';
 import { type SharedData } from '@/types';
 import { Link, router, usePage } from '@inertiajs/react';
 import { Box, Database, Download, Film, Share2, SquareTerminal } from 'lucide-react';

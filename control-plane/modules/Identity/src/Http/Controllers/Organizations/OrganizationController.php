@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Identity\Http\Controllers\Organizations;
+namespace Forest\Identity\Http\Controllers\Organizations;
 
-use Falak\Identity\Application\Actions\CreateOrganization;
-use Falak\Identity\Application\Actions\DeleteOrganization;
-use Falak\Identity\Application\Actions\SwitchOrganization;
-use Falak\Identity\Application\Actions\TransferOwnership;
-use Falak\Identity\Application\Actions\UpdateOrganization;
-use Falak\Identity\Domain\Models\User;
-use Falak\Kernel\Http\Controller;
+use Forest\Identity\Application\Actions\CreateOrganization;
+use Forest\Identity\Application\Actions\DeleteOrganization;
+use Forest\Identity\Application\Actions\SwitchOrganization;
+use Forest\Identity\Application\Actions\TransferOwnership;
+use Forest\Identity\Application\Actions\UpdateOrganization;
+use Forest\Identity\Domain\Models\User;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Edge\Application;
+namespace Forest\Edge\Application;
 
-use Falak\Edge\Contracts\Data\DnsTarget;
-use Falak\Edge\Domain\Models\LoadBalancer;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Edge\Contracts\Data\DnsTarget;
+use Forest\Edge\Domain\Models\LoadBalancer;
+use Forest\Servers\Contracts\ServerDirectory;
 
 /**
  * Where a site's domains must point. A load-balanced site: its `lb` server only. Otherwise every server the site

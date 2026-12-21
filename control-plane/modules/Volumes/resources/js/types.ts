@@ -1,7 +1,7 @@
 import { type DrillFrequency, type DrillRow, type DrillStatus, type EncryptionMode } from '@/components/backup-protection';
-import { type ManagedConfig } from '@/components/falak';
+import { type ManagedConfig } from '@/components/forest';
 
-/** Volumes read models (Falak\Volumes\Http\Controllers\PresentsVolumes). */
+/** Volumes read models (Forest\Volumes\Http\Controllers\PresentsVolumes). */
 
 export type VolumeKind = 'docker' | 'sized' | 'bind' | 'shared_path';
 export type VolumeStatus = 'pending' | 'active' | 'failed' | 'deleting';
@@ -44,7 +44,7 @@ export interface Volume {
     created_at: string | null;
     schedules: number;
     last_backup_at: string | null;
-    /** What the project's falak.yaml manages (read-only here), null when nothing. */
+    /** What the project's forest.yaml manages (read-only here), null when nothing. */
     managed?: ManagedConfig | null;
 }
 
@@ -79,7 +79,7 @@ export interface VolumeBackup {
 
 export interface BackupSchedule {
     id: string;
-    /** The volume's `backups` in falak.yaml: read-only here. */
+    /** The volume's `backups` in forest.yaml: read-only here. */
     managed?: ManagedConfig | null;
     storage_provider_id: string | null;
     cron: string;

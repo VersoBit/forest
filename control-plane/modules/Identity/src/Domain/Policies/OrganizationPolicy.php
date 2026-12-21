@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Identity\Domain\Policies;
+namespace Forest\Identity\Domain\Policies;
 
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Identity\Domain\Models\User;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Identity\Domain\Models\User;
 
 final class OrganizationPolicy
 {

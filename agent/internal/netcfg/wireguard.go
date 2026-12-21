@@ -13,9 +13,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/system"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/system"
 )
 
 // Peer is a WireGuard peer.
@@ -40,6 +40,8 @@ type WireGuardResult struct {
 	Changed   bool   `json:"changed"`
 	PublicKey string `json:"public_key,omitempty"`
 }
+
+const DefaultInterface = "wg-forest"
 
 var (
 	wgIfRe  = regexp.MustCompile(`^[a-z0-9-]{1,15}$`)
@@ -68,7 +70,7 @@ func PublicKey(priv []byte) (string, error) {
 
 // loadOrCreateKey keeps the private key on the host; it never leaves it.
 func (n *Net) loadOrCreateKey(iface string) ([]byte, bool, error) {
-	path := "/etc/falak/wireguard/" + iface + ".key"
+	path := "/etc/forest/wireguard/" + iface + ".key"
 	if b, err := n.d.FS.ReadFile(path); err == nil {
 		k, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(b)))
 		if err == nil && len(k) == 32 {
@@ -80,7 +82,7 @@ func (n *Net) loadOrCreateKey(iface string) ([]byte, bool, error) {
 	if err != nil {
 		return nil, false, err
 	}
-	if err := n.d.FS.MkdirAll("/etc/falak/wireguard", 0o700); err != nil {
+	if err := n.d.FS.MkdirAll("/etc/forest/wireguard", 0o700); err != nil {
 		return nil, false, err
 	}
 	_, err = n.d.FS.WriteFile(path, []byte(base64.StdEncoding.EncodeToString(k)+"\n"), 0o600)
@@ -97,7 +99,7 @@ func RenderWireGuard(p WireGuardPayload, priv []byte) (string, error) {
 		port = 51820
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Managed by Falak (net.wireguard.apply) — do not edit\n[Interface]\nPrivateKey = %s\nAddress = %s\nListenPort = %d\n",
+	fmt.Fprintf(&b, "# Managed by Forest (net.wireguard.apply) — do not edit\n[Interface]\nPrivateKey = %s\nAddress = %s\nListenPort = %d\n",
 		base64.StdEncoding.EncodeToString(priv), p.Address, port)
 	for _, peer := range p.Peers {
 		if !wgKeyRe.MatchString(peer.PublicKey) {
@@ -175,7 +177,7 @@ func (n *Net) ensureWireGuardTools(ctx context.Context, st commands.Stream) erro
 func (n *Net) WireGuardApply(ctx context.Context, p WireGuardPayload, st commands.Stream) (any, error) {
 	iface := p.Interface
 	if iface == "" {
-		iface = "wg-falak"
+		iface = DefaultInterface
 	}
 	if !wgIfRe.MatchString(iface) {
 		return nil, perr("invalid interface %q", iface)

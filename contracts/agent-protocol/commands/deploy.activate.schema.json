@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/deploy.activate.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/deploy.activate.schema.json",
   "title": "deploy.activate — atomic `current` symlink swap (symlink tmp + rename)",
   "type": "object",
   "additionalProperties": false,
@@ -12,7 +12,7 @@
     "site": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
-      "description": "Site slug (directory name under /srv/falak/sites)"
+      "description": "Site slug (directory name under /srv/forest/sites)"
     },
     "release_id": {
       "type": "string",
@@ -26,7 +26,7 @@
           "pattern": "^/"
         }
       ],
-      "default": "/srv/falak/sites"
+      "default": "/srv/forest/sites"
     },
     "reload": {
       "type": "array",
@@ -90,7 +90,7 @@
           "description": "e.g. /usr/bin/php8.4 or 'frankenphp php-cli'"
         }
       },
-      "description": "Deployment context. Labels the deployment lifecycle OTLP log events (falak.event.type=deployment, falak.deployment.id, falak.site.id, falak.release.id, falak.deployment.phase, falak.deployment.status); in deploy.hook also exposed to scripts as FALAK_SITE_ID, FALAK_DEPLOYMENT_ID, FALAK_COMMIT, FALAK_AUTHOR, FALAK_BRANCH, FALAK_TRIGGER, FALAK_PHP_BINARY"
+      "description": "Deployment context. Labels the deployment lifecycle OTLP log events (forest.event.type=deployment, forest.deployment.id, forest.site.id, forest.release.id, forest.deployment.phase, forest.deployment.status); in deploy.hook also exposed to scripts as FOREST_SITE_ID, FOREST_DEPLOYMENT_ID, FOREST_COMMIT, FOREST_AUTHOR, FOREST_BRANCH, FOREST_TRIGGER, FOREST_PHP_BINARY"
     }
   },
   "$defs": {

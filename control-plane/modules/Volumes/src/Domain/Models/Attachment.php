@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Volumes\Domain\Models;
+namespace Forest\Volumes\Domain\Models;
 
-use Falak\Volumes\Contracts\AttachableType;
+use Forest\Volumes\Contracts\AttachableType;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

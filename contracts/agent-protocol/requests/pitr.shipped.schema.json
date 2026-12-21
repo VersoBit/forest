@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/requests/pitr.shipped.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/requests/pitr.shipped.schema.json",
   "title": "POST /agent/v1/requests/pitr.shipped — segments uploaded; the agent deletes a spool file only once its id is acknowledged",
   "type": "object",
   "additionalProperties": false,
@@ -65,7 +65,7 @@
           "end_time": {
             "type": "string",
             "format": "date-time",
-            "description": "when falak-db spooled it (the spool file's mtime): the segment ends no later"
+            "description": "when forest-db spooled it (the spool file's mtime): the segment ends no later"
           }
         }
       }

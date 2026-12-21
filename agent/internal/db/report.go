@@ -19,12 +19,12 @@ type InstanceReport struct {
 	SecretsMissing bool `json:"secrets_missing"`
 	// PITR is the shipping of its spool (instances with point-in-time recovery on).
 	PITR *PITRReport `json:"pitr,omitempty"`
-	// Connections are the open client connections and the server's limit (`falak-db stats`, at most once per
+	// Connections are the open client connections and the server's limit (`forest-db stats`, at most once per
 	// StatsEvery); nil until known, or when the image predates the command.
 	Connections *Connections `json:"connections,omitempty"`
 }
 
-// Connections is `falak-db stats`.
+// Connections is `forest-db stats`.
 type Connections struct {
 	Used int64 `json:"used"`
 	Max  int64 `json:"max"`
@@ -102,7 +102,7 @@ func healthFromStatus(status string) string {
 
 // connections returns the instance's cached connection figures, refreshing them in the background when stale.
 func (db *DB) connections(id string) *Connections {
-	// The observer's last pass has them (an image with `falak-db observe`): no `stats` exec needed.
+	// The observer's last pass has them (an image with `forest-db observe`): no `stats` exec needed.
 	if c := db.observer.Load().Connections(id); c != nil {
 		return c
 	}

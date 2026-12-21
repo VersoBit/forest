@@ -14,7 +14,7 @@ import {
     Tag,
     Tooltip,
     toast,
-} from '@/components/falak';
+} from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { errorMessage, requestJson } from '@/lib/http';
 import { type ServiceTabProps } from '@/lib/registry';
@@ -278,7 +278,7 @@ export function ProcessesTab({ ctx }: ServiceTabProps) {
                         const beatState = beat ? heartbeatState(beat) : null;
                         const editing = form?.item?.program === item.program;
                         const configurable = item.kind === 'worker' || item.kind === 'daemon' || item.kind === 'cron';
-                        // Managed by the project's falak.yaml: read-only here.
+                        // Managed by the project's forest.yaml: read-only here.
                         const locked = Boolean(item.managed);
                         const editable = configurable && !locked;
                         const disabled = item.kind === 'cron' && item.config && 'enabled' in item.config && !item.config.enabled;

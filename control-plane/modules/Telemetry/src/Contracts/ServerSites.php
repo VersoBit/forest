@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Telemetry\Contracts;
+namespace Forest\Telemetry\Contracts;
 
-use Falak\Telemetry\Contracts\Data\SiteTelemetryTarget;
+use Forest\Telemetry\Contracts\Data\SiteTelemetryTarget;
 
 /**
  * Sites hosted on a server, for the `sites` / `log_sources` part of telemetry.configure.

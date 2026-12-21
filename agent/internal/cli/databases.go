@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
 )
 
 func cmdDBList(ctx context.Context, a *App, args []string) error {

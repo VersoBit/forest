@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Alerting\Domain\Models\Channel;
-use Falak\Kernel\Security\SealedColumns;
-use Falak\Kernel\Security\Sealer;
+use Forest\Alerting\Domain\Models\Channel;
+use Forest\Kernel\Security\SealedColumns;
+use Forest\Kernel\Security\Sealer;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;

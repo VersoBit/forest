@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Deployments\Events;
+namespace Forest\Deployments\Events;
 
 use Illuminate\Foundation\Events\Dispatchable;
 

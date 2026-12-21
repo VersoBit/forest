@@ -1,20 +1,20 @@
 <?php
 
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\AgentStatus;
-use Falak\Fleet\Contracts\Data\AgentInfo;
-use Falak\Fleet\Events\CommandFailed;
-use Falak\Fleet\Events\CommandFinished;
-use Falak\Fleet\Infrastructure\ProtocolSchemas;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Servers\Domain\Enums\PhpVersionStatus;
-use Falak\Servers\Domain\Models\PhpVersion;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Domain\Stack\Stack;
-use Falak\Sites\Tests\Support\FakeSourceControlGateway;
-use Falak\Sites\Tests\Support\RecordingAgentGateway;
-use Falak\SourceControl\Contracts\SourceControlGateway;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\AgentStatus;
+use Forest\Fleet\Contracts\Data\AgentInfo;
+use Forest\Fleet\Events\CommandFailed;
+use Forest\Fleet\Events\CommandFinished;
+use Forest\Fleet\Infrastructure\ProtocolSchemas;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Servers\Domain\Enums\PhpVersionStatus;
+use Forest\Servers\Domain\Models\PhpVersion;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Domain\Stack\Stack;
+use Forest\Sites\Tests\Support\FakeSourceControlGateway;
+use Forest\Sites\Tests\Support\RecordingAgentGateway;
+use Forest\SourceControl\Contracts\SourceControlGateway;
 
 /**
  * Bind an AgentGateway double that schema-validates every dispatched payload.
@@ -56,6 +56,38 @@ function sites_fake_agent_memory(array $memory): void
             return isset($this->memory[$serverId])
                 ? new AgentInfo('agent', $serverId, AgentStatus::Online, '1.0.0', 'host', 'amd64', ['memory_bytes' => $this->memory[$serverId]], [], new DateTimeImmutable, null, null)
                 : null;
+        }
+
+        public function forServers(array $serverIds): array
+        {
+            return array_filter(array_combine($serverIds, array_map(fn ($id) => $this->forServer($id), $serverIds)));
+        }
+
+        public function metrics(string $serverId, DateTimeInterface $since): array
+        {
+            return [];
+        }
+    });
+}
+
+/**
+ * Agent facts (features, runtimes, frankenphp, php_available) for fake agents; optionally only for given servers.
+ */
+function sites_fake_agent_facts(array $facts, string ...$serverIds): void
+{
+    app()->instance(AgentDirectory::class, new class($facts, $serverIds) implements AgentDirectory
+    {
+        /** @param array<string, mixed> $facts */
+        /** @param list<string> $serverIds */
+        public function __construct(private array $facts, private array $serverIds) {}
+
+        public function forServer(string $serverId): ?AgentInfo
+        {
+            if ($this->serverIds !== [] && ! in_array($serverId, $this->serverIds, true)) {
+                return null;
+            }
+
+            return new AgentInfo('agent', $serverId, AgentStatus::Online, '1.0.0', 'host', 'amd64', $this->facts, [], new DateTimeImmutable, null, null);
         }
 
         public function forServers(array $serverIds): array

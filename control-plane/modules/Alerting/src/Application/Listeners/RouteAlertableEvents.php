@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Alerting\Application\Listeners;
+namespace Forest\Alerting\Application\Listeners;
 
-use Falak\Alerting\Contracts\Alertable;
-use Falak\Alerting\Contracts\Alerts;
+use Forest\Alerting\Contracts\Alertable;
+use Forest\Alerting\Contracts\Alerts;
 use Illuminate\Contracts\Container\Container;
 
 /**

@@ -1,4 +1,4 @@
-import { ManagedBadge, managedCovers } from '@/components/falak';
+import { ManagedBadge, managedCovers } from '@/components/forest';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -33,7 +33,7 @@ export function InstanceCard({ instance, options, canManage }: Props) {
     const [open, setOpen] = useState<Open>(null);
     const keyValue = instance.kind === 'key_value';
     const running = instance.status === 'active';
-    // Fields falak.yaml sets are read-only here (the server answers 422 to a change).
+    // Fields forest.yaml sets are read-only here (the server answers 422 to a change).
     const managed = (path: string) => managedCovers(instance.managed, path);
 
     const limits = useForm({
@@ -339,7 +339,7 @@ export function InstanceCard({ instance, options, canManage }: Props) {
                                 Public access
                                 <span className="text-muted-foreground block text-xs">
                                     Publishes the port on every address of the server, TLS required. Only the networks allowed below get through
-                                    Falak's firewall.
+                                    Forest's firewall.
                                 </span>
                             </span>
                         </label>
@@ -418,7 +418,7 @@ export function InstanceCard({ instance, options, canManage }: Props) {
                             <DialogDescription>
                                 {keyValue
                                     ? 'The running instance takes the new password right away. Sites get it through their references on their next deploy.'
-                                    : 'Only Falak uses the superuser; application users keep their passwords.'}
+                                    : 'Only Forest uses the superuser; application users keep their passwords.'}
                             </DialogDescription>
                         </DialogHeader>
                         <div className="grid gap-2">

@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Projects\Application\Listeners;
+namespace Forest\Projects\Application\Listeners;
 
-use Falak\Databases\Events\DatabaseCreated;
-use Falak\Databases\Events\DatabaseDeleted;
-use Falak\Projects\Application\Actions\PlaceService;
-use Falak\Projects\Application\Actions\UnlinkService;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Events\ComposeServiceExtracted;
-use Falak\Sites\Events\SiteCreated;
-use Falak\Sites\Events\SiteDeleted;
+use Forest\Databases\Events\DatabaseCreated;
+use Forest\Databases\Events\DatabaseDeleted;
+use Forest\Projects\Application\Actions\PlaceService;
+use Forest\Projects\Application\Actions\UnlinkService;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Events\ComposeServiceExtracted;
+use Forest\Sites\Events\SiteCreated;
+use Forest\Sites\Events\SiteDeleted;
 
 /**
  * Keeps services in sync with Sites and Databases. Runs synchronously so a site created from the
@@ -58,7 +58,7 @@ final class PlaceCreatedServices
     }
 
     /**
-     * A compose stack's database service now runs as a Falak database: place it next to the stack, in its environment
+     * A compose stack's database service now runs as a Forest database: place it next to the stack, in its environment
      * (its `${{ name.KEY }}` references resolve there). Split-out sites are placed by SiteCreated.
      */
     public function composeServiceExtracted(ComposeServiceExtracted $event): void

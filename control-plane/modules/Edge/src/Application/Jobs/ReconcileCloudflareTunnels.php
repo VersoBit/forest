@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Edge\Application\Jobs;
+namespace Forest\Edge\Application\Jobs;
 
-use Falak\Edge\Application\CloudflareTunnels;
-use Falak\Edge\Domain\Models\CloudflareTunnel;
-use Falak\Edge\Domain\Models\OriginLock;
-use Falak\Network\Contracts\Firewalls;
+use Forest\Edge\Application\CloudflareTunnels;
+use Forest\Edge\Domain\Models\CloudflareTunnel;
+use Forest\Edge\Domain\Models\OriginLock;
+use Forest\Network\Contracts\Firewalls;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -42,7 +42,7 @@ final class ReconcileCloudflareTunnels implements ShouldQueue
 
             $tunnel->forceFill($up
                 ? ['status' => CloudflareTunnel::ACTIVE, 'error' => null]
-                : ['status' => CloudflareTunnel::ERROR, 'error' => "Cloudflare reports the tunnel {$health['status']} ({$health['connections']} connections): is cloudflared running? (journalctl -u falak-cloudflared)"])->save();
+                : ['status' => CloudflareTunnel::ERROR, 'error' => "Cloudflare reports the tunnel {$health['status']} ({$health['connections']} connections): is cloudflared running? (journalctl -u forest-cloudflared)"])->save();
 
             if (OriginLock::query()->whereKey($tunnel->server_id)->exists()) {
                 $firewalls->converge($tunnel->server_id);

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/resources"
+	"github.com/VersoBit/forest/agent/internal/resources"
 )
 
 func TestLimitsMapToHostConfig(t *testing.T) {
@@ -88,7 +88,7 @@ func TestRunAndSwapCarryLimits(t *testing.T) {
 	if fin.Error != "" {
 		t.Fatal(fin.Error, col.Output(""))
 	}
-	hc := e.byName("falak-shop-blue").body.HostConfig
+	hc := e.byName("forest-shop-blue").body.HostConfig
 	if hc.Memory != 128<<20 || hc.RestartPolicy.Name != "on-failure" || hc.RestartPolicy.MaximumRetryCount != 4 {
 		t.Fatalf("%+v", hc)
 	}
@@ -96,17 +96,17 @@ func TestRunAndSwapCarryLimits(t *testing.T) {
 
 func TestUpdateChangesLiveLimits(t *testing.T) {
 	s, e, _, _, _ := newSvc(t)
-	exec1(t, s, "docker.run", RunPayload{Name: "falak-shop-blue", Image: "shop:1", Labels: map[string]string{LabelSite: "shop"}})
-	exec1(t, s, "docker.run", RunPayload{Name: "falak-other-blue", Image: "other:1", Labels: map[string]string{LabelSite: "other"}})
+	exec1(t, s, "docker.run", RunPayload{Name: "forest-shop-blue", Image: "shop:1", Labels: map[string]string{LabelSite: "shop"}})
+	exec1(t, s, "docker.run", RunPayload{Name: "forest-other-blue", Image: "other:1", Labels: map[string]string{LabelSite: "other"}})
 	exec1(t, s, "docker.run", RunPayload{Name: "stack-db-1", Image: "pg", Labels: map[string]string{labelComposeProject: "stack", labelComposeService: "db"}})
 
 	fin, _ := exec1(t, s, "docker.update", UpdatePayload{Site: "shop", MemoryBytes: 256 << 20, CPUs: 2, RestartPolicy: "always"})
 	r := fin.Result.(UpdateResult)
-	if fin.Error != "" || !r.Changed || strings.Join(r.Containers, ",") != "falak-shop-blue" {
+	if fin.Error != "" || !r.Changed || strings.Join(r.Containers, ",") != "forest-shop-blue" {
 		t.Fatalf("%+v %s", r, fin.Error)
 	}
-	u := e.updates["falak-shop-blue"][0]
-	if u.Memory != 256<<20 || u.MemorySwap != 256<<20 || u.NanoCPUs != 2e9 || u.RestartPolicy.Name != "always" || len(e.updates["falak-other-blue"]) != 0 {
+	u := e.updates["forest-shop-blue"][0]
+	if u.Memory != 256<<20 || u.MemorySwap != 256<<20 || u.NanoCPUs != 2e9 || u.RestartPolicy.Name != "always" || len(e.updates["forest-other-blue"]) != 0 {
 		t.Fatalf("%+v", e.updates)
 	}
 
@@ -135,9 +135,9 @@ func TestWatchReportsOOMKillsAndRestarts(t *testing.T) {
 	}
 	e.events = []EngineEvent{
 		oom("unmanaged", nil),
-		oom("falak-shop-green", map[string]string{LabelSite: "shop"}),
+		oom("forest-shop-green", map[string]string{LabelSite: "shop"}),
 		oom("stack-db-1", map[string]string{labelComposeProject: "stack", labelComposeService: "db"}),
-		oom("falak-db-01hzyinst00000000000000001", map[string]string{labelDBInstance: "01hzyinst00000000000000001"}),
+		oom("forest-db-01hzyinst00000000000000001", map[string]string{labelDBInstance: "01hzyinst00000000000000001"}),
 	}
 	got := make(chan resources.Event, 10)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -153,19 +153,19 @@ func TestWatchReportsOOMKillsAndRestarts(t *testing.T) {
 		}
 	}
 	cancel()
-	if evs[0].Kind != resources.KindOOMKill || evs[0].Site != "shop" || evs[0].Name != "falak-shop-green" || evs[0].At.Unix() != 1760000000 ||
+	if evs[0].Kind != resources.KindOOMKill || evs[0].Site != "shop" || evs[0].Name != "forest-shop-green" || evs[0].At.Unix() != 1760000000 ||
 		evs[1].Project != "stack" || evs[1].Service != "db" || evs[2].Instance != "01hzyinst00000000000000001" {
 		t.Fatalf("%+v", evs)
 	}
 
 	// Restart counts: the first read is a baseline, increases are reported, unmanaged containers ignored.
-	exec1(t, s, "docker.run", RunPayload{Name: "falak-shop-blue", Image: "shop:1", Labels: map[string]string{LabelSite: "shop"}})
+	exec1(t, s, "docker.run", RunPayload{Name: "forest-shop-blue", Image: "shop:1", Labels: map[string]string{LabelSite: "shop"}})
 	exec1(t, s, "docker.run", RunPayload{Name: "plain", Image: "x"})
 	var counts resources.Counter
 	var restarts []resources.Event
 	collect := func(ev resources.Event) { restarts = append(restarts, ev) }
 	s.restartsOnce(context.Background(), &counts, collect)
-	e.byName("falak-shop-blue").restarts = 3
+	e.byName("forest-shop-blue").restarts = 3
 	e.byName("plain").restarts = 9
 	s.restartsOnce(context.Background(), &counts, collect)
 	if len(restarts) != 1 || restarts[0].Kind != resources.KindRestart || restarts[0].Count != 3 || restarts[0].Site != "shop" {

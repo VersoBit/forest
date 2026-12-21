@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Identity\Infrastructure;
+namespace Forest\Identity\Infrastructure;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Identity\Domain\Models\PersonalAccessToken;
-use Falak\Identity\Domain\Models\User;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Identity\Domain\Models\PersonalAccessToken;
+use Forest\Identity\Domain\Models\User;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Http\Request;

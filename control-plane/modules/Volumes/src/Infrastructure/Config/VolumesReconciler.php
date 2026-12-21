@@ -1,45 +1,45 @@
 <?php
 
-namespace Falak\Volumes\Infrastructure\Config;
+namespace Forest\Volumes\Infrastructure\Config;
 
-use Falak\Config\Contracts\ApplyContext;
-use Falak\Config\Contracts\ApplyPhase;
-use Falak\Config\Contracts\Change;
-use Falak\Config\Contracts\ChangeOp;
-use Falak\Config\Contracts\ChangeSet;
-use Falak\Config\Contracts\ConfigIssue;
-use Falak\Config\Contracts\ConfigScope;
-use Falak\Config\Contracts\Diff;
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Config\Contracts\Pointer;
-use Falak\Config\Contracts\Reconcilable;
-use Falak\Config\Contracts\Units;
-use Falak\Config\Contracts\ValidatesConfig;
-use Falak\Databases\Contracts\BackupStorage;
-use Falak\Deployments\Contracts\DeploymentDirectory;
-use Falak\Kernel\Security\BackupKeys;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Volumes\Application\Actions\AttachVolume;
-use Falak\Volumes\Application\Actions\CreateVolume;
-use Falak\Volumes\Application\Actions\DeleteVolume;
-use Falak\Volumes\Application\Actions\DetachVolume;
-use Falak\Volumes\Application\Actions\ResizeVolume;
-use Falak\Volumes\Application\Actions\SaveBackupSchedule;
-use Falak\Volumes\Application\Actions\UpdateVolume;
-use Falak\Volumes\Contracts\AttachableType;
-use Falak\Volumes\Contracts\VolumeKind;
-use Falak\Volumes\Domain\Enums\Consistency;
-use Falak\Volumes\Domain\Enums\VolumeStatus;
-use Falak\Volumes\Domain\Models\Attachment;
-use Falak\Volumes\Domain\Models\BackupSchedule;
-use Falak\Volumes\Domain\Models\Volume;
+use Forest\Config\Contracts\ApplyContext;
+use Forest\Config\Contracts\ApplyPhase;
+use Forest\Config\Contracts\Change;
+use Forest\Config\Contracts\ChangeOp;
+use Forest\Config\Contracts\ChangeSet;
+use Forest\Config\Contracts\ConfigIssue;
+use Forest\Config\Contracts\ConfigScope;
+use Forest\Config\Contracts\Diff;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Config\Contracts\Pointer;
+use Forest\Config\Contracts\Reconcilable;
+use Forest\Config\Contracts\Units;
+use Forest\Config\Contracts\ValidatesConfig;
+use Forest\Databases\Contracts\BackupStorage;
+use Forest\Deployments\Contracts\DeploymentDirectory;
+use Forest\Kernel\Security\BackupKeys;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Volumes\Application\Actions\AttachVolume;
+use Forest\Volumes\Application\Actions\CreateVolume;
+use Forest\Volumes\Application\Actions\DeleteVolume;
+use Forest\Volumes\Application\Actions\DetachVolume;
+use Forest\Volumes\Application\Actions\ResizeVolume;
+use Forest\Volumes\Application\Actions\SaveBackupSchedule;
+use Forest\Volumes\Application\Actions\UpdateVolume;
+use Forest\Volumes\Contracts\AttachableType;
+use Forest\Volumes\Contracts\VolumeKind;
+use Forest\Volumes\Domain\Enums\Consistency;
+use Forest\Volumes\Domain\Enums\VolumeStatus;
+use Forest\Volumes\Domain\Models\Attachment;
+use Forest\Volumes\Domain\Models\BackupSchedule;
+use Forest\Volumes\Domain\Models\Volume;
 use Illuminate\Validation\ValidationException;
 
 /**
- * falak.yaml's `units.<app>.volumes` (phase A, after Sites so a unit the file adds has its site): docker and sized
+ * forest.yaml's `units.<app>.volumes` (phase A, after Sites so a unit the file adds has its site): docker and sized
  * volumes mounted into the unit's container, their protection and their backup schedule.
  *
  * A volume of a unit is a docker or sized volume attached to the unit's site; its key is the one the file manages it
@@ -49,7 +49,7 @@ use Illuminate\Validation\ValidationException;
  * Volumes page.
  *
  * [decision] Compose units' volumes are declared by their compose file (SyncComposeVolumes attaches them when the stack
- * goes live): `volumes` of compose units stays unsupported (a warning) until compose stacks can mount Falak volumes.
+ * goes live): `volumes` of compose units stays unsupported (a warning) until compose stacks can mount Forest volumes.
  */
 final class VolumesReconciler implements Reconcilable, ValidatesConfig
 {
@@ -128,7 +128,7 @@ final class VolumesReconciler implements Reconcilable, ValidatesConfig
 
     /**
      * A volume in the file's shape (defaults left out: docker, read-write, unprotected, enabled, consistency none,
-     * Falak-held keys).
+     * Forest-held keys).
      *
      * @return array<string, mixed>
      */
@@ -575,7 +575,7 @@ final class VolumesReconciler implements Reconcilable, ValidatesConfig
 
             $volume->forceFill([
                 'options' => [...(array) $volume->options, 'config_delete' => ['unit' => $unit, 'environment_id' => $scope->environmentId, 'unmounted_at' => now()->toIso8601String()]],
-                'status_message' => "Unmounted from falak.yaml (unit {$unit}): a later run with allow_destroy deletes it once {$unit} runs without it.",
+                'status_message' => "Unmounted from forest.yaml (unit {$unit}): a later run with allow_destroy deletes it once {$unit} runs without it.",
             ])->save();
 
             return; // still managed: the deletion is pending
@@ -589,7 +589,7 @@ final class VolumesReconciler implements Reconcilable, ValidatesConfig
             app(DeleteVolume::class)($volume->refresh(), $ctx->actorId);
             $this->managed->forget('volume', $volume->id, $scope->environmentId);
         } else {
-            $volume->forceFill(['status_message' => "Detached from falak.yaml (unit {$unit}): its data is kept; it is no longer managed by the file."
+            $volume->forceFill(['status_message' => "Detached from forest.yaml (unit {$unit}): its data is kept; it is no longer managed by the file."
                 .($others !== [] ? ' Not deleted: it is still mounted by '.implode(', ', $others).'.' : '')])->save();
             $this->managed->detach($scope, $ctx, $unit, 'volume', $volume->id, "Volume {$volume->name} ({$unit})",
                 route('volumes.destroy', ['volume' => $volume->id], false), deleteBody: ['confirm' => $volume->name]);

@@ -1,4 +1,4 @@
-# Strategies are Falak's (Deployments Strategy enum).
+# Strategies are Forest's (Deployments Strategy enum).
 version: 1
 units:
   web:

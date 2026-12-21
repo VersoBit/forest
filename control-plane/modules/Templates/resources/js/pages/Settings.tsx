@@ -11,7 +11,7 @@ import {
     Tag,
     toast,
     type DataTableColumn,
-} from '@/components/falak';
+} from '@/components/forest';
 import SettingsLayout from '@/layouts/settings/layout';
 import { errorMessage, requestJson } from '@/lib/http';
 import { router } from '@inertiajs/react';
@@ -26,7 +26,7 @@ interface Props {
     categories: Category[];
     limits: { max_kb: number };
     can: { manage: boolean };
-    /** The curated catalog this panel serves: synced from falak-sh/templates, or the copy baked into the image. */
+    /** The curated catalog this panel serves: synced from VersoBit/forest-templates, or the copy baked into the image. */
     catalog: { version: string | null; source: 'remote' | 'built-in'; synced_at: string | null };
 }
 
@@ -161,7 +161,7 @@ function ImportDialog({ open, onOpenChange, maxKb }: { open: boolean; onOpenChan
                 {mode === 'url' && (
                     <Field
                         label="URL"
-                        hint="An https URL of a bundle, or of a template.yaml with compose.yaml next to it (e.g. a raw GitHub file). Fetched by Falak; private addresses are refused."
+                        hint="An https URL of a bundle, or of a template.yaml with compose.yaml next to it (e.g. a raw GitHub file). Fetched by Forest; private addresses are refused."
                         error={urlError}
                     >
                         <div className="flex gap-2">

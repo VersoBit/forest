@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Identity\Contracts;
+namespace Forest\Identity\Contracts;
 
 /**
  * A registered permission. Modules register their own through {@see PermissionRegistry}.

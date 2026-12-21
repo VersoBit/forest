@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Insights\Contracts;
+namespace Forest\Insights\Contracts;
 
 use DateTimeInterface;
-use Falak\Insights\Contracts\Data\IssueData;
+use Forest\Insights\Contracts\Data\IssueData;
 
 /**
  * Security findings on a server (kind `security`, docs/plans/network/connections.md): an exposed port (stream A,

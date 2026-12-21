@@ -1,5 +1,5 @@
 {
   "project": "analytics",
-  "directory": "/srv/falak/compose/analytics",
+  "directory": "/srv/forest/compose/analytics",
   "volumes": false
 }

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Builds\Http\Channels;
+namespace Forest\Builds\Http\Channels;
 
-use Falak\Builds\Domain\Models\Build;
-use Falak\Builds\Domain\Policies\BuildPolicy;
-use Falak\Identity\Contracts\OrganizationAccess;
+use Forest\Builds\Domain\Models\Build;
+use Forest\Builds\Domain\Policies\BuildPolicy;
+use Forest\Identity\Contracts\OrganizationAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
 
 /**

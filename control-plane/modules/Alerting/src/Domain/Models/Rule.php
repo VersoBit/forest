@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Alerting\Domain\Models;
+namespace Forest\Alerting\Domain\Models;
 
-use Falak\Alerting\Contracts\Severity;
-use Falak\Alerting\Domain\QuietHours;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Alerting\Domain\QuietHours;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;

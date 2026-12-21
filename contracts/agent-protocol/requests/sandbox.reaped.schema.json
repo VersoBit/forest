@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/requests/sandbox.reaped.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/requests/sandbox.reaped.schema.json",
   "title": "POST /agent/v1/requests/sandbox.reaped — the agent removed a sandbox on its own: past expires_at, killed by its memory limit, or its init process exited (docs/plans/SANDBOXES.md). Feature sandbox.v1.",
   "type": "object",
   "additionalProperties": false,
@@ -12,7 +12,7 @@
     "id": {
       "type": "string",
       "pattern": "^[0-9a-z]{26}$",
-      "description": "the sandbox's id (lower-case ULID); runsc container falak-sbx-<id>"
+      "description": "the sandbox's id (lower-case ULID); runsc container forest-sbx-<id>"
     },
     "reason": {
       "enum": [

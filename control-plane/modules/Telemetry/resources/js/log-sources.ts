@@ -3,7 +3,7 @@
  * the options per runtime and the saved shape are tested without rendering.
  */
 
-/** Where a site's records come from: Falak\Telemetry\Application\Queries\LogQueryBuilder::ORIGINS, plus the edge's requests. */
+/** Where a site's records come from: Forest\Telemetry\Application\Queries\LogQueryBuilder::ORIGINS, plus the edge's requests. */
 export type LogOrigin = 'output' | 'file' | 'container_file' | 'php_fpm' | 'php_fpm_slow';
 
 export type SourceChoice = 'all' | LogOrigin | 'access';

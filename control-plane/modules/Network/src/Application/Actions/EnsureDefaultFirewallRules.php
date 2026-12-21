@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Network\Application\Actions;
+namespace Forest\Network\Application\Actions;
 
-use Falak\Network\Domain\Enums\ApplyStatus;
-use Falak\Network\Domain\Enums\RuleAction;
-use Falak\Network\Domain\Enums\RuleProtocol;
-use Falak\Network\Domain\Models\FirewallRule;
-use Falak\Network\Domain\Models\FirewallState;
-use Falak\Servers\Contracts\Data\ServerData;
+use Forest\Network\Domain\Enums\ApplyStatus;
+use Forest\Network\Domain\Enums\RuleAction;
+use Forest\Network\Domain\Enums\RuleProtocol;
+use Forest\Network\Domain\Models\FirewallRule;
+use Forest\Network\Domain\Models\FirewallState;
+use Forest\Servers\Contracts\Data\ServerData;
 use Illuminate\Support\Facades\DB;
 
 /**

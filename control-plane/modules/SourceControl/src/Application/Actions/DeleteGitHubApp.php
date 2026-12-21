@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\SourceControl\Application\Actions;
+namespace Forest\SourceControl\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\SourceControl\Domain\Models\Connection;
-use Falak\SourceControl\Domain\Models\GitHubApp;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\SourceControl\Domain\Models\Connection;
+use Forest\SourceControl\Domain\Models\GitHubApp;
 
 /**
  * Forget a registered GitHub App: uninstall it from every account (best effort), disconnect its connections and

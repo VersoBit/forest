@@ -6,8 +6,8 @@
  * consecutive requests through it, asserting nothing from one request leaks into the next.
  */
 
-use Falak\Identity\Application\Actions\CreateOrganization;
-use Falak\Identity\Application\Actions\RegisterUser;
+use Forest\Identity\Application\Actions\CreateOrganization;
+use Forest\Identity\Application\Actions\RegisterUser;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Foundation\Application;
@@ -27,7 +27,7 @@ use Symfony\Component\HttpFoundation\Response;
 const WORKER_ENV = ['DB_CONNECTION' => 'sqlite', 'SESSION_DRIVER' => 'cookie', 'CACHE_STORE' => 'array', 'APP_RUNNING_IN_CONSOLE' => false];
 
 beforeEach(function () {
-    $this->database = tempnam(sys_get_temp_dir(), 'falak-worker-').'.sqlite';
+    $this->database = tempnam(sys_get_temp_dir(), 'forest-worker-').'.sqlite';
     touch($this->database);
     $this->savedEnv = [];
 
@@ -136,9 +136,9 @@ function through(object $test, string $who, string $method, string $uri, array $
 function page(Response $response): array
 {
     expect($response->getStatusCode())->toBe(200);
-    preg_match('/data-page="([^"]+)"/', (string) $response->getContent(), $m);
+    preg_match('/<script data-page="app"[^>]*>(.*?)<\/script>/s', (string) $response->getContent(), $m);
 
-    return json_decode(html_entity_decode($m[1] ?? '{}', ENT_QUOTES), true, flags: JSON_THROW_ON_ERROR);
+    return json_decode($m[1] ?? '{}', true, flags: JSON_THROW_ON_ERROR);
 }
 
 it('keeps the signed-in user, organization and team permissions per request', function () {
@@ -179,7 +179,7 @@ it('keeps module shared props and the Ziggy route() function on every full page 
         $response = through($this, 'alice', 'GET', '/settings/profile');
         $props = page($response)['props'];
 
-        expect($props)->toHaveKeys(['organization', 'falak', 'auth', 'flash'])
+        expect($props)->toHaveKeys(['organization', 'forest', 'auth', 'flash'])
             ->and((string) $response->getContent())->toContain('const Ziggy=');
     }
 });

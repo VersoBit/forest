@@ -1,16 +1,17 @@
 import { CommandLog } from '@/components/command-log';
-import { Button, IconButton } from '@/components/falak/button';
-import { ChangesBar } from '@/components/falak/changes-bar';
-import { ConfirmDestructive } from '@/components/falak/confirm-destructive';
-import { EmptyState } from '@/components/falak/empty-state';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { Menu } from '@/components/falak/menu';
-import { Section } from '@/components/falak/section';
-import { Select } from '@/components/falak/select';
-import { StatusBadge } from '@/components/falak/status';
-import { Tag } from '@/components/falak/tag';
-import { toast } from '@/components/falak/toast';
+import { Button, IconButton } from '@/components/forest/button';
+import { ChangesBar } from '@/components/forest/changes-bar';
+import { ConfirmDestructive } from '@/components/forest/confirm-destructive';
+import { EmptyState } from '@/components/forest/empty-state';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { Menu } from '@/components/forest/menu';
+import { Php86Notice } from '@/components/forest/php-86-notice';
+import { Section } from '@/components/forest/section';
+import { Select } from '@/components/forest/select';
+import { StatusBadge } from '@/components/forest/status';
+import { Tag } from '@/components/forest/tag';
+import { toast } from '@/components/forest/toast';
 import ServerLayout, { type ServerHeader } from '@/layouts/server-layout';
 import { cn } from '@/lib/utils';
 import { router, useForm, usePoll } from '@inertiajs/react';
@@ -155,7 +156,7 @@ function VersionSettings({ server, php, canUpdate }: { server: ServerHeader; php
                 {errorBag.ini && <p className="text-danger text-xs">{errorBag.ini}</p>}
             </Section>
 
-            <Section title="FPM pool defaults" description="Used when Falak creates a new site pool on this version.">
+            <Section title="FPM pool defaults" description="Used when Forest creates a new site pool on this version.">
                 <div className="grid gap-4 sm:grid-cols-3">
                     <Field label="Process manager" hint="How the pool scales workers.">
                         <Select
@@ -205,6 +206,7 @@ export default function Php({ server, runtime, php, phpOptions, can }: Props) {
     const [selected, setSelected] = useState<string | null>(() => php.find((row) => row.is_default)?.version ?? php[0]?.version ?? null);
     const busy = php.some((row) => row.status === 'installing' || row.status === 'removing');
     const active = server.status === 'active';
+    const canInstall = can.update && active && phpOptions.length > 0;
 
     usePoll(busy ? 3_000 : 60_000, { only: ['php', 'phpOptions', 'server'] });
 
@@ -255,9 +257,7 @@ export default function Php({ server, runtime, php, phpOptions, can }: Props) {
             tab="php"
             reloadOnly={['server', 'php', 'phpOptions']}
             actions={
-                can.update &&
-                active &&
-                phpOptions.length > 0 && (
+                canInstall && (
                     <div className="flex items-center gap-2">
                         <Select
                             value={install || undefined}
@@ -274,6 +274,7 @@ export default function Php({ server, runtime, php, phpOptions, can }: Props) {
                 )
             }
         >
+            {canInstall && phpOptions.includes('8.6') && install === '8.6' && <Php86Notice />}
             {php.length === 0 ? (
                 <EmptyState
                     icon={<Code2 />}

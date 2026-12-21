@@ -1,11 +1,11 @@
-# @othmanhaba/apm-node
+# @versobit/forest-apm-node
 
-Falak APM for **Node.js 20+, Bun and Deno**. It is a thin preset over the official OpenTelemetry JS SDK. It exports traces, logs and metrics as OTLP/HTTP JSON to the local `falak-agent` (`http://127.0.0.1:4318`). Spans are normalised to the [Falak telemetry contract](../../contracts/telemetry/README.md) (`falak.event.type` = `request` / `outgoing_request` / `query` / `cache`).
+Forest APM for **Node.js 20+, Bun and Deno**. It is a thin preset over the official OpenTelemetry JS SDK. It exports traces, logs and metrics as OTLP/HTTP JSON to the local `forest-agent` — over its Unix socket on Node, or HTTP (`http://127.0.0.1:4318`) when the socket is absent or an explicit endpoint is set. Spans are normalised to the [Forest telemetry contract](../../contracts/telemetry/README.md) (`forest.event.type` = `request` / `outgoing_request` / `query` / `cache`).
 
 ## Install
 
 ```bash
-npm i @othmanhaba/apm-node      # or: bun add @othmanhaba/apm-node / pnpm add @othmanhaba/apm-node
+npm i @versobit/forest-apm-node      # or: bun add @versobit/forest-apm-node / pnpm add @versobit/forest-apm-node
 ```
 
 ## Node.js
@@ -13,18 +13,18 @@ npm i @othmanhaba/apm-node      # or: bun add @othmanhaba/apm-node / pnpm add @o
 Load it before your app so that auto-instrumentation can patch modules as they are imported:
 
 ```bash
-node --import @othmanhaba/apm-node/register server.js
-# or: NODE_OPTIONS="--import @othmanhaba/apm-node/register"
+node --import @versobit/forest-apm-node/register server.js
+# or: NODE_OPTIONS="--import @versobit/forest-apm-node/register"
 ```
 
-You can also put `import '@othmanhaba/apm-node/register';` on the first line of the entry file. That covers CommonJS modules and Node built-ins. Use `--import` when the app loads `pg`/`express`/… through ESM `import`.
+You can also put `import '@versobit/forest-apm-node/register';` on the first line of the entry file. That covers CommonJS modules and Node built-ins. Use `--import` when the app loads `pg`/`express`/… through ESM `import`.
 
 Auto-instrumented: `http`/`https` (incoming and outgoing), `undici`/global `fetch`, `pg`, `mysql2`, `ioredis`, `express` and `fastify`. Each instrumentation turns on only when its module is loaded.
 
 Programmatic setup:
 
 ```ts
-import { start, shutdown } from '@othmanhaba/apm-node';
+import { start, shutdown } from '@versobit/forest-apm-node';
 
 start({ serviceName: 'shop', sampleRate: 0.5, redactKeys: ['password', 'token', 'ssn'] });
 process.on('SIGTERM', () => shutdown().finally(() => process.exit(0)));
@@ -36,8 +36,8 @@ process.on('SIGTERM', () => shutdown().finally(() => process.exit(0)));
 
 ```ts
 export async function register() {
-  const { registerFalak } = await import('@othmanhaba/apm-node/next');
-  await registerFalak();
+  const { registerForest } = await import('@versobit/forest-apm-node/next');
+  await registerForest();
 }
 ```
 
@@ -46,9 +46,9 @@ Only the Node.js runtime is instrumented. Next's own spans are exported and mapp
 ## Nuxt / Nitro
 
 ```ts
-// server/plugins/falak.ts
-import falak from '@othmanhaba/apm-node/nitro';
-export default defineNitroPlugin(falak);
+// server/plugins/forest.ts
+import forest from '@versobit/forest-apm-node/nitro';
+export default defineNitroPlugin(forest);
 ```
 
 The plugin starts the SDK and records errors from Nitro's `error` hook as unhandled. It also sets `http.route` from the matched route. On presets without Node http instrumentation (Bun, Deno), it opens a `request` span per request.
@@ -58,12 +58,12 @@ The plugin starts the SDK and records errors from Nitro's `error` hook as unhand
 Node's auto-instrumentation does not hook `Bun.serve` or `Deno.serve`. On those runtimes `start()` uses a lightweight tracer provider with the same exporters, and you wrap your handler:
 
 ```ts
-import { start, withFalakRequest, setUser, recordException } from '@othmanhaba/apm-node';
+import { start, withForestRequest, setUser, recordException } from '@versobit/forest-apm-node';
 
 start();
 
 Bun.serve({
-  fetch: withFalakRequest(handler, {
+  fetch: withForestRequest(handler, {
     route: (req) => '/users/:id',          // low-cardinality route template
     user: (req) => session(req)?.userId,   // enduser.id
     captureHeaders: ['x-request-id'],
@@ -71,49 +71,52 @@ Bun.serve({
 });
 ```
 
-The wrapper continues an incoming `traceparent`. It records thrown errors as `falak.exception.handled=false` with an ERROR status and rethrows them. Responses with status 5xx also mark the span ERROR. The same wrapper works for Hono (`withFalakRequest(app.fetch)`), Deno and Next route handlers. See `examples/`.
+The wrapper continues an incoming `traceparent`. It records thrown errors as `forest.exception.handled=false` with an ERROR status and rethrows them. Responses with status 5xx also mark the span ERROR. The same wrapper works for Hono (`withForestRequest(app.fetch)`), Deno and Next route handlers. See `examples/`.
 
 ## Exceptions
 
 ```ts
-import { recordException } from '@othmanhaba/apm-node';
+import { recordException } from '@versobit/forest-apm-node';
 
 try { await charge(); } catch (e) { recordException(e); /* handled=true, span status untouched */ }
 recordException(err, { handled: false }); // span → ERROR
 ```
 
-- Every `exception` span event carries `falak.exception.handled`. For exceptions recorded by instrumentations, the flag comes from the span status: an ERROR status means the exception escaped.
+- Every `exception` span event carries `forest.exception.handled`. For exceptions recorded by instrumentations, the flag comes from the span status: an ERROR status means the exception escaped.
 - Uncaught exceptions are captured through `uncaughtExceptionMonitor`, and unhandled rejections are captured too. Both are recorded as `handled=false`. The process still crashes as it would by default. Set `captureProcessErrors: false` to opt out.
 
 ## Configuration
 
+On Node, traces, logs and metrics use the agent's Unix socket at `/run/forest/otlp.sock` (env `FOREST_APM_OTLP_SOCKET`). If that socket is absent the SDK falls back to `http://127.0.0.1:4318`. Setting `endpoint`, `FOREST_APM_OTLP_ENDPOINT` or `OTEL_EXPORTER_OTLP_ENDPOINT` always selects HTTP and takes precedence over the socket. Bun and Deno use HTTP.
+
 | Option | Env | Default |
 |---|---|---|
-| `enabled` | `FALAK_APM_ENABLED` | `true` |
-| `endpoint` | `FALAK_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://127.0.0.1:4318` |
-| `serviceName` | `FALAK_SERVICE_NAME`, `OTEL_SERVICE_NAME` | `npm_package_name` (the agent overrides it with the site slug) |
-| `sampleRate` (root, parent-based) | `FALAK_SAMPLE_RATE` | `1` |
-| `autoInstrument` | `FALAK_APM_AUTO_INSTRUMENT` | `true` (Node only) |
-| `logs` | `FALAK_APM_LOGS` | `true` |
-| `metrics` | `FALAK_APM_METRICS` | `true` (Node only, 60 s interval) |
+| `enabled` | `FOREST_APM_ENABLED` | `true` |
+| `endpoint` | `FOREST_APM_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://127.0.0.1:4318` when the Unix socket is absent |
+| `socket` | `FOREST_APM_OTLP_SOCKET` | `/run/forest/otlp.sock` on Node |
+| `serviceName` | `FOREST_APM_SERVICE_NAME`, `OTEL_SERVICE_NAME` | `npm_package_name` (the agent overrides it with the site slug) |
+| `sampleRate` (root, parent-based) | `FOREST_APM_SAMPLE_RATE` | `1` |
+| `autoInstrument` | `FOREST_APM_AUTO_INSTRUMENT` | `true` (Node only) |
+| `logs` | `FOREST_APM_LOGS` | `true` |
+| `metrics` | `FOREST_APM_METRICS` | `true` (Node only, 60 s interval) |
 | `redactKeys` | | `password, token, secret, authorization, cookie, api_key` |
 | `redactQueryLiterals` | | `true` |
 | `redact(attributes, eventType)` | | none |
 | `captureRequestHeaders` | | `['user-agent']` |
 | `captureProcessErrors` | | `true` |
 
-Resource attributes are read from `FALAK_SITE_ID`, `FALAK_SERVER_ID`, `FALAK_DEPLOYMENT_ID`, `FALAK_RELEASE_ID`, `FALAK_ORG_ID` and `FALAK_ENVIRONMENT` (falling back to `NODE_ENV`). Deployments inject them, and the agent also sets them authoritatively.
+Resource identity attributes are read from `FOREST_ORG_ID`, `FOREST_SITE_ID`, `FOREST_SERVER_ID`, `FOREST_DEPLOYMENT_ID` and `FOREST_RELEASE_ID`; `deployment.environment.name` comes from `FOREST_APM_ENVIRONMENT` (falling back to `NODE_ENV`). Deployments inject the identity ids, and the agent also sets them authoritatively.
 
 ## Mapping and redaction
 
-The Falak span processor runs before export and does the following:
+The Forest span processor runs before export and does the following:
 
-| Span | `falak.event.type` | Normalised attributes |
+| Span | `forest.event.type` | Normalised attributes |
 |---|---|---|
 | SERVER + HTTP | `request` | `http.request.method`, `http.route`, `http.response.status_code`, `url.path` (from old `http.*` names when needed); 5xx → ERROR |
 | CLIENT + HTTP | `outgoing_request` | `http.request.method`, `url.full`, `http.response.status_code` |
-| `db.system` = sql | `query` | `db.system.name`, `db.query.text`, `db.namespace`, `falak.query.connection` (`host:port`) |
-| ioredis key/value commands | `cache` | `falak.cache.op` (`hit`/`miss` from the reply, `write`, `forget`), `falak.cache.key`, `falak.cache.store` |
+| `db.system` = sql | `query` | `db.system.name`, `db.query.text`, `db.namespace`, `forest.query.connection` (`host:port`) |
+| ioredis key/value commands | `cache` | `forest.cache.op` (`hit`/`miss` from the reply, `write`, `forget`), `forest.cache.key`, `forest.cache.store` |
 
 Redaction then applies:
 
@@ -131,3 +134,9 @@ bun install
 bun run typecheck && bun run build   # tsc → dist/*.js + .d.ts
 bun test                             # includes a real `node --import dist/register.js` roundtrip
 ```
+
+## Credits & Attribution
+
+Forest APM for Node.js is maintained by Rylea Stark and VersoBit.
+
+Forest APM for Node.js is a fork of Falak (https://github.com/falak-sh/falak), originally created by Othman Haba and the Falak contributors (including Abdurahman Ibrahem), licensed under the Apache License, Version 2.0. We are grateful for their work.

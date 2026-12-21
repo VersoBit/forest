@@ -1,21 +1,21 @@
 <?php
 
-namespace Falak\Volumes\Application\Actions;
+namespace Forest\Volumes\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sites\Contracts\Data\SharedPath;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Volumes\Contracts\AttachableType;
-use Falak\Volumes\Contracts\VolumeKind;
-use Falak\Volumes\Domain\Enums\VolumeStatus;
-use Falak\Volumes\Domain\Models\Attachment;
-use Falak\Volumes\Domain\Models\Volume;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sites\Contracts\Data\SharedPath;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Volumes\Contracts\AttachableType;
+use Forest\Volumes\Contracts\VolumeKind;
+use Forest\Volumes\Domain\Enums\VolumeStatus;
+use Forest\Volumes\Domain\Models\Attachment;
+use Forest\Volumes\Domain\Models\Volume;
 use Illuminate\Support\Facades\DB;
 
 /**
  * A classic site's shared paths are volumes of kind shared_path, one per path, attached to the site at the path
  * (relative to the release). They have no server: deploy.prepare creates and links them on every server of the site,
- * under /srv/falak/sites/<slug>/shared/<path>.
+ * under /srv/forest/sites/<slug>/shared/<path>.
  */
 final class SyncSharedPaths
 {

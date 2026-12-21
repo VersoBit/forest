@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Volumes\Application\Actions;
+namespace Forest\Volumes\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Volumes\Domain\Models\Volume;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Volumes\Domain\Models\Volume;
 use Illuminate\Validation\ValidationException;
 
 /**

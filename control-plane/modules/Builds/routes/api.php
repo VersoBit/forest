@@ -1,14 +1,14 @@
 <?php
 
-use Falak\Builds\Http\Controllers\Internal\ArtifactController;
-use Falak\Builds\Http\Controllers\Internal\BuildEventsController;
-use Falak\Builds\Http\Controllers\Internal\BuildHeartbeatController;
-use Falak\Builds\Http\Controllers\Internal\NextBuildController;
-use Falak\Builds\Http\Controllers\Internal\RegistryTokenController;
-use Falak\Builds\Http\Middleware\AuthenticateBuilder;
+use Forest\Builds\Http\Controllers\Internal\ArtifactController;
+use Forest\Builds\Http\Controllers\Internal\BuildEventsController;
+use Forest\Builds\Http\Controllers\Internal\BuildHeartbeatController;
+use Forest\Builds\Http\Controllers\Internal\NextBuildController;
+use Forest\Builds\Http\Controllers\Internal\RegistryTokenController;
+use Forest\Builds\Http\Middleware\AuthenticateBuilder;
 use Illuminate\Support\Facades\Route;
 
-// Internal API for falak-builder (agent/internal/builder/endpoints.go). Mounted under /api.
+// Internal API for forest-builder (agent/internal/builder/endpoints.go). Mounted under /api.
 Route::prefix('internal')->group(function () {
     Route::middleware(AuthenticateBuilder::class)->group(function () {
         Route::get('builds/next', NextBuildController::class)->name('builds.internal.next');

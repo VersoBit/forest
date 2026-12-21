@@ -1,21 +1,21 @@
 <?php
 
-namespace Falak\Terminal\Http\Controllers;
+namespace Forest\Terminal\Http\Controllers;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Identity\Contracts\OrganizationDirectory;
-use Falak\Kernel\Http\Controller;
-use Falak\Servers\Contracts\Data\ServerData;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Servers\Contracts\ServerHeaders;
-use Falak\Terminal\Application\Actions\CloseSession;
-use Falak\Terminal\Application\Actions\OpenSession;
-use Falak\Terminal\Application\Actions\ShareSession;
-use Falak\Terminal\Domain\Enums\SessionStatus;
-use Falak\Terminal\Domain\Models\TerminalSession;
-use Falak\Terminal\Domain\Policies\TerminalSessionPolicy;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\OrganizationDirectory;
+use Forest\Kernel\Http\Controller;
+use Forest\Servers\Contracts\Data\ServerData;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Servers\Contracts\ServerHeaders;
+use Forest\Terminal\Application\Actions\CloseSession;
+use Forest\Terminal\Application\Actions\OpenSession;
+use Forest\Terminal\Application\Actions\ShareSession;
+use Forest\Terminal\Domain\Enums\SessionStatus;
+use Forest\Terminal\Domain\Models\TerminalSession;
+use Forest\Terminal\Domain\Policies\TerminalSessionPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;

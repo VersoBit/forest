@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Identity\Application\Console;
+namespace Forest\Identity\Application\Console;
 
-use Falak\Identity\Application\Actions\SyncPermissions;
+use Forest\Identity\Application\Actions\SyncPermissions;
 use Illuminate\Console\Command;
 
 final class SyncPermissionsCommand extends Command

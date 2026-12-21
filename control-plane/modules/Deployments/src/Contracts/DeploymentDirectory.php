@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Deployments\Contracts;
+namespace Forest\Deployments\Contracts;
 
-use Falak\Deployments\Contracts\Data\DeploymentSummary;
+use Forest\Deployments\Contracts\Data\DeploymentSummary;
 
 /**
  * Read-only deployment lookups for other modules (e.g. the Projects canvas status).

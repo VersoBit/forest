@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/net.tailscale.apply.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/net.tailscale.apply.schema.json",
   "title": "net.tailscale.apply — Tailscale: install (pinned, sha256-verified) tailscale + tailscaled and join the tailnet advertising the server's own public IPs as host routes, or log out and remove it (docs/plans/TAILSCALE.md). Feature net.tailscale",
-  "x-falak-forget-secrets": [
+  "x-forest-forget-secrets": [
     "auth_key"
   ],
   "type": "object",

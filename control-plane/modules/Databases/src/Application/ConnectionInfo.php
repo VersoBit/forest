@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Databases\Application;
+namespace Forest\Databases\Application;
 
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Servers\Contracts\ServerDirectory;
 
 /**
  * Where applications reach a database container, most private first, and who of its environment connects how.

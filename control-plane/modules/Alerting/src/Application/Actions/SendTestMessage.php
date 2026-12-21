@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Alerting\Application\Actions;
+namespace Forest\Alerting\Application\Actions;
 
-use Falak\Alerting\Application\AlertMessage;
-use Falak\Alerting\Domain\Models\Channel;
-use Falak\Alerting\Infrastructure\Senders\DeliveryFailed;
-use Falak\Alerting\Infrastructure\Senders\SenderRegistry;
+use Forest\Alerting\Application\AlertMessage;
+use Forest\Alerting\Domain\Models\Channel;
+use Forest\Alerting\Infrastructure\Senders\DeliveryFailed;
+use Forest\Alerting\Infrastructure\Senders\SenderRegistry;
 
 /**
  * Sends a test message synchronously. Returns null on success, else the (secret-free) error.

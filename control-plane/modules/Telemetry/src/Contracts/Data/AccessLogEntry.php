@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Telemetry\Contracts\Data;
+namespace Forest\Telemetry\Contracts\Data;
 
 use DateTimeImmutable;
 
@@ -49,9 +49,9 @@ final readonly class AccessLogEntry
             clientIp: $str('client_address'),
             userAgent: $str('user_agent_original'),
             host: $str('server_address'),
-            serverId: isset($m['falak_server_id']) ? strtolower((string) $m['falak_server_id']) : null,
-            deploymentId: isset($m['falak_deployment_id']) ? strtolower((string) $m['falak_deployment_id']) : null,
-            releaseId: isset($m['falak_release_id']) ? strtolower((string) $m['falak_release_id']) : null,
+            serverId: isset($m['forest_server_id']) ? strtolower((string) $m['forest_server_id']) : null,
+            deploymentId: isset($m['forest_deployment_id']) ? strtolower((string) $m['forest_deployment_id']) : null,
+            releaseId: isset($m['forest_release_id']) ? strtolower((string) $m['forest_release_id']) : null,
             requestId: $str('http_request_id'),
             traceId: $line->traceId(),
         );

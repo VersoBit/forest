@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/obs"
+	"github.com/VersoBit/forest/agent/internal/obs"
 )
 
-// caddyAccess is the part of Caddy's JSON access log entry ("handled request") that Falak keeps. Request and
+// caddyAccess is the part of Caddy's JSON access log entry ("handled request") that Forest keeps. Request and
 // response headers other than the user agent are dropped (they may carry cookies or tokens).
 type caddyAccess struct {
 	TS      float64 `json:"ts"`
@@ -164,8 +164,8 @@ func ParseAccessLine(line []byte) obs.LogRecord {
 		rec.TraceID, _ = hex.DecodeString(m[1])
 	}
 	if category, rule := ClassifyThreat(e.Request.Method, e.Request.URI, e.Status); category != "" {
-		rec.Attrs["falak.threat.category"] = category
-		rec.Attrs["falak.threat.rule"] = rule
+		rec.Attrs["forest.threat.category"] = category
+		rec.Attrs["forest.threat.rule"] = rule
 	}
 	return rec
 }

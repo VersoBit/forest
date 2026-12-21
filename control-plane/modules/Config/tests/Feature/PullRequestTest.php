@@ -1,10 +1,10 @@
 <?php
 
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\SourceControl\Contracts\Data\PullRequestData;
-use Falak\SourceControl\Events\PullRequestOpened;
-use Falak\SourceControl\Events\PullRequestUpdated;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\SourceControl\Contracts\Data\PullRequestData;
+use Forest\SourceControl\Events\PullRequestOpened;
+use Forest\SourceControl\Events\PullRequestUpdated;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -17,7 +17,7 @@ function config_pr(ConfigWorld $world, string $sha, bool $fork = false, string $
 
 const CONFIG_PR_GOOD = "version: 1\nunits:\n  web: { type: app, runtime: frankenphp, php: \"8.4\" }\nenvironments:\n  production: { branch: main }\n";
 
-it('posts one plan comment and a falak/config status, edited on later updates, and never applies', function () {
+it('posts one plan comment and a forest/config status, edited on later updates, and never applies', function () {
     $world = config_world();
     $world->file(CONFIG_PR_GOOD, config_sha('b'));
 
@@ -26,8 +26,8 @@ it('posts one plan comment and a falak/config status, edited on later updates, a
     $comments = $world->deploy->sourceControl->comments;
     expect($comments)->toHaveCount(1)
         ->and(array_values($comments)[0]['number'])->toBe(7)
-        ->and(array_values($comments)[0]['body'])->toContain('Falak config plan')->toMatch('/### production/i')
-        ->and($world->deploy->sourceControl->statuses[0])->toMatchArray(['sha' => config_sha('b'), 'state' => 'success', 'context' => 'falak/config']);
+        ->and(array_values($comments)[0]['body'])->toContain('Forest config plan')->toMatch('/### production/i')
+        ->and($world->deploy->sourceControl->statuses[0])->toMatchArray(['sha' => config_sha('b'), 'state' => 'success', 'context' => 'forest/config']);
 
     // A new head with an invalid file: the same comment is edited, the status fails.
     $world->file("version: 1\nunits:\n  web: { type: app, runtime: nope }\nenvironments:\n  production: { branch: main }\n", config_sha('c'));
@@ -35,7 +35,7 @@ it('posts one plan comment and a falak/config status, edited on later updates, a
 
     $comments = $world->deploy->sourceControl->comments;
     expect($comments)->toHaveCount(1)
-        ->and(array_values($comments)[0]['body'])->toContain('is invalid')->toContain('falak.yaml:3:')
+        ->and(array_values($comments)[0]['body'])->toContain('is invalid')->toContain('forest.yaml:3:')
         ->and(end($world->deploy->sourceControl->statuses))->toMatchArray(['sha' => config_sha('c'), 'state' => 'failure'])
         ->and(ConfigRun::query()->count())->toBe(0)
         ->and(Deployment::query()->count())->toBe(0);

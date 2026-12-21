@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Databases\Infrastructure\ObjectStorage;
+namespace Forest\Databases\Infrastructure\ObjectStorage;
 
-use Falak\Databases\Domain\Enums\StorageDriver;
-use Falak\Databases\Domain\Models\StorageProvider;
-use Falak\Kernel\Network\EndpointGuard;
-use Falak\Kernel\Network\EndpointRefused;
-use Falak\Kernel\Support\Aws\SigV4Signer;
+use Forest\Databases\Domain\Enums\StorageDriver;
+use Forest\Databases\Domain\Models\StorageProvider;
+use Forest\Kernel\Network\EndpointGuard;
+use Forest\Kernel\Network\EndpointRefused;
+use Forest\Kernel\Support\Aws\SigV4Signer;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\PendingRequest;

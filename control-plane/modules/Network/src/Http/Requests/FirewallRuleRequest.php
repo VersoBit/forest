@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Network\Http\Requests;
+namespace Forest\Network\Http\Requests;
 
 use Closure;
-use Falak\Network\Domain\Enums\RuleAction;
-use Falak\Network\Domain\Enums\RuleProtocol;
-use Falak\Network\Domain\Support\AddressRules;
+use Forest\Network\Domain\Enums\RuleAction;
+use Forest\Network\Domain\Enums\RuleProtocol;
+use Forest\Network\Domain\Support\AddressRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 

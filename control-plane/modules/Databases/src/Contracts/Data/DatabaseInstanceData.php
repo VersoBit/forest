@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Databases\Contracts\Data;
+namespace Forest\Databases\Contracts\Data;
 
 /**
- * A database container (`falak-db-<id>`) on a server, for other modules (e.g. Terminal's database consoles).
+ * A database container (`forest-db-<id>`) on a server, for other modules (e.g. Terminal's database consoles).
  */
 final readonly class DatabaseInstanceData
 {

@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Projects\Application\Canvas;
+namespace Forest\Projects\Application\Canvas;
 
 use DateTimeInterface;
-use Falak\Deployments\Contracts\DeploymentDirectory;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Projects\Domain\Models\Environment;
-use Falak\Projects\Domain\Models\Service;
+use Forest\Deployments\Contracts\DeploymentDirectory;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Projects\Domain\Models\Environment;
+use Forest\Projects\Domain\Models\Service;
 
 /**
  * The canvas Activity rail (UI_DESIGN §4): recent deployments of the environment's sites and services added

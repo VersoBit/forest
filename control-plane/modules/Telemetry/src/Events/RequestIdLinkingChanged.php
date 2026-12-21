@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Telemetry\Events;
+namespace Forest\Telemetry\Events;
 
 use Illuminate\Foundation\Events\Dispatchable;
 

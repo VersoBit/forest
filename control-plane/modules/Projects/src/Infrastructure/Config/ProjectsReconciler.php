@@ -1,23 +1,23 @@
 <?php
 
-namespace Falak\Projects\Infrastructure\Config;
+namespace Forest\Projects\Infrastructure\Config;
 
-use Falak\Config\Contracts\ApplyContext;
-use Falak\Config\Contracts\ApplyPhase;
-use Falak\Config\Contracts\Change;
-use Falak\Config\Contracts\ChangeOp;
-use Falak\Config\Contracts\ChangeSet;
-use Falak\Config\Contracts\ConfigIssue;
-use Falak\Config\Contracts\ConfigScope;
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Config\Contracts\Pointer;
-use Falak\Config\Contracts\Reconcilable;
-use Falak\Config\Contracts\ValidatesConfig;
-use Falak\Projects\Contracts\ConfigEnvironments;
-use Falak\Projects\Domain\Models\Environment;
+use Forest\Config\Contracts\ApplyContext;
+use Forest\Config\Contracts\ApplyPhase;
+use Forest\Config\Contracts\Change;
+use Forest\Config\Contracts\ChangeOp;
+use Forest\Config\Contracts\ChangeSet;
+use Forest\Config\Contracts\ConfigIssue;
+use Forest\Config\Contracts\ConfigScope;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Config\Contracts\Pointer;
+use Forest\Config\Contracts\Reconcilable;
+use Forest\Config\Contracts\ValidatesConfig;
+use Forest\Projects\Contracts\ConfigEnvironments;
+use Forest\Projects\Domain\Models\Environment;
 
 /**
- * falak.yaml's `environments.<slug>` (phase A, first): the environment a run applies to. Config creates a declared
+ * forest.yaml's `environments.<slug>` (phase A, first): the environment a run applies to. Config creates a declared
  * environment the project doesn't have before its run ({@see ConfigEnvironments::create()}); this reconciler manages
  * its `production` flag (always a risky change: rule `environment.production`). `branch` is read from the file only
  * and `servers` are the units' default servers: neither has a column. An environment is never deleted by the file.

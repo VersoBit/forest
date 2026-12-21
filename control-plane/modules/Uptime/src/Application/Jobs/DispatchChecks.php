@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Uptime\Application\Jobs;
+namespace Forest\Uptime\Application\Jobs;
 
 use Carbon\CarbonImmutable;
-use Falak\Alerting\Contracts\AlertConditions;
-use Falak\Alerting\Contracts\Data\AlertData;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Uptime\Domain\Models\Monitor;
+use Forest\Alerting\Contracts\AlertConditions;
+use Forest\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Uptime\Domain\Models\Monitor;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -91,7 +91,7 @@ final class DispatchChecks implements ShouldQueue
 
         $conditions->observe($organizationId, self::ALERT_DELAYED, $holds, fn () => new AlertData(
             $organizationId, self::ALERT_DELAYED, Severity::Warning, 'Uptime checks are delayed',
-            "Checks wait {$lag} s past their time: too many monitors time out for the uptime workers. Lower timeouts, raise intervals or add workers (FALAK_UPTIME_WORKERS).",
+            "Checks wait {$lag} s past their time: too many monitors time out for the uptime workers. Lower timeouts, raise intervals or add workers (FOREST_UPTIME_WORKERS).",
             '/observability/uptime', context: ['lag_seconds' => $lag],
         ), forSeconds: 300);
     }

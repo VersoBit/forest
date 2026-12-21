@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Identity\Http\Controllers\Organizations;
+namespace Forest\Identity\Http\Controllers\Organizations;
 
-use Falak\Identity\Application\Actions\ChangeMemberRole;
-use Falak\Identity\Application\Actions\RemoveMember;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\Invitation;
-use Falak\Identity\Domain\Models\User;
-use Falak\Kernel\Http\Controller;
+use Forest\Identity\Application\Actions\ChangeMemberRole;
+use Forest\Identity\Application\Actions\RemoveMember;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\Invitation;
+use Forest\Identity\Domain\Models\User;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;

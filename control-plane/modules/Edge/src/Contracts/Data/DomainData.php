@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Edge\Contracts\Data;
+namespace Forest\Edge\Contracts\Data;
 
-use Falak\Edge\Contracts\TlsMode;
+use Forest\Edge\Contracts\TlsMode;
 
 final readonly class DomainData
 {

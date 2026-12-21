@@ -1,4 +1,4 @@
-import { Button, Callout, Dialog, Field, Input, SecretInput, Segmented, Select, Switch, Textarea } from '@/components/falak';
+import { Button, Callout, Dialog, Field, Input, SecretInput, Segmented, Select, Switch, Textarea } from '@/components/forest';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { Link } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -145,7 +145,7 @@ export function CreateSecretDialog({
                         value={form.kind}
                         onValueChange={(value) => set('kind', value)}
                         options={[
-                            { value: 'managed', label: 'Stored in Falak' },
+                            { value: 'managed', label: 'Stored in Forest' },
                             { value: 'linked', label: 'Linked to a provider' },
                         ]}
                     />

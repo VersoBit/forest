@@ -1,20 +1,20 @@
 <?php
 
-use Falak\Config\Application\Validation\FileCheck;
-use Falak\Config\Contracts\ChangeSet;
-use Falak\Config\Domain\Models\ConfigOwnership;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Edge\Infrastructure\Config\EdgeReconciler;
-use Falak\Identity\Contracts\Role;
-use Falak\Limits\Infrastructure\Config\LimitsReconciler;
-use Falak\Sites\Domain\Models\ComposeVersion;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Infrastructure\Config\SitesReconciler;
+use Forest\Config\Application\Validation\FileCheck;
+use Forest\Config\Contracts\ChangeSet;
+use Forest\Config\Domain\Models\ConfigOwnership;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Edge\Infrastructure\Config\EdgeReconciler;
+use Forest\Identity\Contracts\Role;
+use Forest\Limits\Infrastructure\Config\LimitsReconciler;
+use Forest\Sites\Domain\Models\ComposeVersion;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Infrastructure\Config\SitesReconciler;
 
 require_once __DIR__.'/../../Support/config.php';
 
 /*
-| falak.yaml's compose units: the stack's files, profiles and services (public port and health path, a database unit
+| forest.yaml's compose units: the stack's files, profiles and services (public port and health path, a database unit
 | replacing a service), per-service limits and routes.
 */
 

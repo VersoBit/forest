@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Edge\Infrastructure;
+namespace Forest\Edge\Infrastructure;
 
-use Falak\Edge\Application\Actions\AddDomain;
-use Falak\Edge\Application\Actions\MakePrimaryDomain;
-use Falak\Edge\Application\Actions\RemoveDomain;
-use Falak\Edge\Contracts\DomainRecords;
-use Falak\Edge\Domain\Models\CloudflareZone;
-use Falak\Edge\Domain\Models\DnsRecord;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Edge\Application\Actions\AddDomain;
+use Forest\Edge\Application\Actions\MakePrimaryDomain;
+use Forest\Edge\Application\Actions\RemoveDomain;
+use Forest\Edge\Contracts\DomainRecords;
+use Forest\Edge\Domain\Models\CloudflareZone;
+use Forest\Edge\Domain\Models\DnsRecord;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Sites\Contracts\SiteDirectory;
 
 final class EloquentDomainRecords implements DomainRecords
 {

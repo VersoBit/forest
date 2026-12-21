@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Telemetry\Contracts\Exceptions;
+namespace Forest\Telemetry\Contracts\Exceptions;
 
 use RuntimeException;
 

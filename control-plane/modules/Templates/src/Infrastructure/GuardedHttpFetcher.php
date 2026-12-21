@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Templates\Infrastructure;
+namespace Forest\Templates\Infrastructure;
 
-use Falak\Templates\Application\Import\FetchFailed;
-use Falak\Templates\Application\Import\HostResolver;
-use Falak\Templates\Application\Import\RemoteFetcher;
+use Forest\Templates\Application\Import\FetchFailed;
+use Forest\Templates\Application\Import\HostResolver;
+use Forest\Templates\Application\Import\RemoteFetcher;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as Http;
 

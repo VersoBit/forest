@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Uptime\Domain\Probing;
+namespace Forest\Uptime\Domain\Probing;
 
 /**
  * SSRF guard: which resolved addresses a check may connect to. Refuses loopback, private (RFC 1918, ULA), CGNAT,

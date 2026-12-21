@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Alerting\Events;
+namespace Forest\Alerting\Events;
 
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;

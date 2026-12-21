@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Config\Contracts\ConfigScope;
-use Falak\Sites\Infrastructure\Config\SitesReconciler;
+use Forest\Config\Contracts\ConfigScope;
+use Forest\Sites\Infrastructure\Config\SitesReconciler;
 
 // Units the environment doesn't have yet are one `create` change (no database read).
 

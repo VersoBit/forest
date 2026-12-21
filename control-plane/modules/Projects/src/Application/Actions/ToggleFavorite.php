@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Projects\Application\Actions;
+namespace Forest\Projects\Application\Actions;
 
-use Falak\Projects\Domain\Models\Favorite;
-use Falak\Projects\Domain\Models\Project;
+use Forest\Projects\Domain\Models\Favorite;
+use Forest\Projects\Domain\Models\Project;
 
 /**
  * Star / unstar a project for one user (Projects dashboard: favorites are pinned first).

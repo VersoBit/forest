@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Servers\Application\Listeners;
+namespace Forest\Servers\Application\Listeners;
 
-use Falak\Fleet\Events\AgentFactsReported;
-use Falak\Servers\Application\ServerFacts;
-use Falak\Servers\Domain\Models\Server;
+use Forest\Fleet\Events\AgentFactsReported;
+use Forest\Servers\Application\ServerFacts;
+use Forest\Servers\Domain\Models\Server;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 final class RecordReportedFacts implements ShouldQueue

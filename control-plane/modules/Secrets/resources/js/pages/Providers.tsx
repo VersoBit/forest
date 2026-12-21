@@ -14,8 +14,8 @@ import {
     Switch,
     Textarea,
     toast,
-} from '@/components/falak';
-import { IntegrationTile } from '@/components/falak/integration-icon';
+} from '@/components/forest';
+import { IntegrationTile } from '@/components/forest/integration-icon';
 import SettingsLayout from '@/layouts/settings/layout';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { cn } from '@/lib/utils';
@@ -161,7 +161,7 @@ export default function Providers({ providers, types, allow_private_network, can
                 <EmptyState
                     icon={<Waypoints />}
                     title="No secret providers yet"
-                    description="Add a provider, then create a linked secret with a reference such as vault://kv/data/app#DB_PASS. Deployments resolve it; nothing is copied into Falak except an encrypted cache."
+                    description="Add a provider, then create a linked secret with a reference such as vault://kv/data/app#DB_PASS. Deployments resolve it; nothing is copied into Forest except an encrypted cache."
                     action={
                         can.manage && (
                             <Button variant="primary" icon={<Plus />} onClick={() => open('new')}>

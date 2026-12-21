@@ -22,8 +22,8 @@ import (
 
 	cpty "github.com/creack/pty"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // Options configures the session manager.
@@ -41,7 +41,7 @@ type Options struct {
 	// DockerCLI is the docker binary container sessions run (default "docker"; tests use a stand-in).
 	DockerCLI string
 	// Runsc is the runsc binary sandbox sessions run (default "runsc"). SandboxPIDDir holds their pid files (default
-	// /run/falak/terminals, root-only).
+	// /run/forest/terminals, root-only).
 	Runsc         string
 	SandboxPIDDir string
 	// ProcRoot is the host's /proc (default "/proc"), where a closed container session's processes are found;
@@ -74,7 +74,7 @@ func New(o Options) *Manager {
 		o.Runsc = "runsc"
 	}
 	if o.SandboxPIDDir == "" {
-		o.SandboxPIDDir = "/run/falak/terminals"
+		o.SandboxPIDDir = "/run/forest/terminals"
 	}
 	if o.ProcRoot == "" {
 		o.ProcRoot = "/proc"
@@ -369,7 +369,7 @@ func hostCmd(p OpenPayload) (*exec.Cmd, string, error) {
 		if fi, err := os.Stat(p.Cwd); err == nil && fi.IsDir() {
 			cmd.Dir = p.Cwd
 		} else {
-			note = fmt.Sprintf("falak: %s does not exist; starting in %s\r\n", p.Cwd, home)
+			note = fmt.Sprintf("forest: %s does not exist; starting in %s\r\n", p.Cwd, home)
 			cmd.Dir = home
 		}
 	case p.User != "":

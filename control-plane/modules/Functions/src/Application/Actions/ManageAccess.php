@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Functions\Application\Actions;
+namespace Forest\Functions\Application\Actions;
 
-use Falak\Deployments\Contracts\DeploymentDirectory;
-use Falak\Deployments\Contracts\DeploymentTrigger;
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Functions\Domain\Models\CloudFunction;
-use Falak\Functions\Domain\Models\FunctionApiKey;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sites\Contracts\Data\SiteData;
+use Forest\Deployments\Contracts\DeploymentDirectory;
+use Forest\Deployments\Contracts\DeploymentTrigger;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Functions\Domain\Models\CloudFunction;
+use Forest\Functions\Domain\Models\FunctionApiKey;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sites\Contracts\Data\SiteData;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -130,7 +130,7 @@ final class ManageAccess
     {
         foreach ($site->serverIds() as $serverId) {
             if (! ($this->agents->forServer($serverId)?->supports('fn.v2') ?? false)) {
-                throw ValidationException::withMessages(['access' => 'Update the Falak agent on the function’s server first: it is too old to enforce access rules.']);
+                throw ValidationException::withMessages(['access' => 'Update the Forest agent on the function’s server first: it is too old to enforce access rules.']);
             }
         }
     }

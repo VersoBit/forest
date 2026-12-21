@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Providers;
+namespace Forest\Providers;
 
-use Falak\Identity\Contracts\PermissionRegistry;
-use Falak\Identity\Contracts\Role;
-use Falak\Kernel\Support\ModuleServiceProvider;
-use Falak\Providers\Contracts\ProviderGateway;
-use Falak\Providers\Domain\Models\ProviderCredential;
-use Falak\Providers\Domain\Policies\ProviderCredentialPolicy;
-use Falak\Providers\Infrastructure\AdapterFactory;
-use Falak\Providers\Infrastructure\EloquentProviderGateway;
+use Forest\Identity\Contracts\PermissionRegistry;
+use Forest\Identity\Contracts\Role;
+use Forest\Kernel\Support\ModuleServiceProvider;
+use Forest\Providers\Contracts\ProviderGateway;
+use Forest\Providers\Domain\Models\ProviderCredential;
+use Forest\Providers\Domain\Policies\ProviderCredentialPolicy;
+use Forest\Providers\Infrastructure\AdapterFactory;
+use Forest\Providers\Infrastructure\EloquentProviderGateway;
 use Illuminate\Support\Facades\Gate;
 
 class ProvidersServiceProvider extends ModuleServiceProvider

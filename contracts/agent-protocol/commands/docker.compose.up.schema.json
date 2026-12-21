@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/docker.compose.up.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/docker.compose.up.schema.json",
   "title": "docker.compose.up \u2014 docker compose up -d for a project (optionally waiting for healthy services)",
   "type": "object",
   "additionalProperties": false,
@@ -151,9 +151,9 @@
       "uniqueItems": true,
       "items": {
         "type": "string",
-        "pattern": "^falak-env-[0-9a-z]{26}$"
+        "pattern": "^forest-env-[0-9a-z]{26}$"
       },
-      "description": "feature db.instances: environment networks where the environment's databases answer by name, created before `up` (labels falak.managed / falak.network=environment): the control plane's override file (compose.falak.yaml) declares them as external networks of every service, so containers start on them; containers still missing one join it after `up`"
+      "description": "feature db.instances: environment networks where the environment's databases answer by name, created before `up` (labels forest.managed / forest.network=environment): the control plane's override file (compose.forest.yaml) declares them as external networks of every service, so containers start on them; containers still missing one join it after `up`"
     }
   },
   "$defs": {

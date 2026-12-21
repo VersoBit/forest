@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Sandboxes\Http\Controllers\Api\SandboxApiController;
+use Forest\Sandboxes\Http\Controllers\Api\SandboxApiController;
 use Illuminate\Support\Facades\Route;
 
-// Mounted under /api; used by `falak sandbox …` and `falak mcp` (docs/plans/SANDBOXES.md "HTTP API"). The console
+// Mounted under /api; used by `forest sandbox …` and `forest mcp` (docs/plans/SANDBOXES.md "HTTP API"). The console
 // route (POST v1/sandboxes/{sandbox}/console) is Terminal's.
 Route::middleware(['auth:sanctum', 'org'])->prefix('v1')->name('api.v1.')->group(function () {
     // Snapshots first: {sandbox} must never capture "snapshots".

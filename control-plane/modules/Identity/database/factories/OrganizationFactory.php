@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Identity\Database\Factories;
+namespace Forest\Identity\Database\Factories;
 
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Identity\Domain\Models\User;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Identity\Domain\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 

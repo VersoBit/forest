@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Volumes\Application;
+namespace Forest\Volumes\Application;
 
-use Falak\Deployments\Contracts\DeploymentDirectory;
-use Falak\Deployments\Contracts\DeploymentTrigger;
+use Forest\Deployments\Contracts\DeploymentDirectory;
+use Forest\Deployments\Contracts\DeploymentTrigger;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 

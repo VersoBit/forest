@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Config\Infrastructure;
+namespace Forest\Config\Infrastructure;
 
-use Falak\Config\Application\FileLinks;
-use Falak\Config\Contracts\ApplyContext;
-use Falak\Config\Contracts\ConfigScope;
-use Falak\Config\Contracts\ManagedFields;
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Config\Domain\Models\ConfigDetached;
-use Falak\Config\Domain\Models\ConfigOwnership;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Config\Domain\Models\ConfigSource;
+use Forest\Config\Application\FileLinks;
+use Forest\Config\Contracts\ApplyContext;
+use Forest\Config\Contracts\ConfigScope;
+use Forest\Config\Contracts\ManagedFields;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Config\Domain\Models\ConfigDetached;
+use Forest\Config\Domain\Models\ConfigOwnership;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Config\Domain\Models\ConfigSource;
 
 final class EloquentManagedResources implements ManagedResources
 {

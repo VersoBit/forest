@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/net.firewall.apply.schema.json",
-  "title": "net.firewall.apply — full nftables ruleset for table inet falak (rendered to /etc/falak/nftables.conf, checked with nft -c, applied with nft -f)",
-  "x-falak-redeliverable": true,
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/net.firewall.apply.schema.json",
+  "title": "net.firewall.apply — full nftables ruleset for table inet forest (rendered to /etc/forest/nftables.conf, checked with nft -c, applied with nft -f)",
+  "x-forest-redeliverable": true,
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -30,7 +30,7 @@
     "counters": {
       "type": "boolean",
       "default": false,
-      "description": "Feature net.protection: an nftables counter on the SSH rule and every rule (read back as falak.net.firewall.*)"
+      "description": "Feature net.protection: an nftables counter on the SSH rule and every rule (read back as forest.net.firewall.*)"
     },
     "rules": {
       "type": "array",

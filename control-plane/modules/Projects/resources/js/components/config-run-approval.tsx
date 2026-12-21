@@ -1,4 +1,4 @@
-import { Button, Callout, RelativeTime, Tag, Textarea } from '@/components/falak';
+import { Button, Callout, RelativeTime, Tag, Textarea } from '@/components/forest';
 import { HttpError, requestJson } from '@/lib/http';
 import { useState } from 'react';
 

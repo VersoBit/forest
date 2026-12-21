@@ -1,15 +1,15 @@
 <?php
 
-use Falak\Templates\Application\Catalog\Catalog;
-use Falak\Templates\Application\Catalog\CatalogLocation;
-use Falak\Templates\Application\Catalog\CatalogSync;
+use Forest\Templates\Application\Catalog\Catalog;
+use Forest\Templates\Application\Catalog\CatalogLocation;
+use Forest\Templates\Application\Catalog\CatalogSync;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 
 require_once __DIR__.'/../Support/helpers.php';
 
-const SYNC_URL = 'https://github.com/falak-sh/templates/releases/latest/download';
+const SYNC_URL = 'https://github.com/VersoBit/forest-templates/releases/latest/download';
 
 /** One tar entry (ustar header + padded body): lets a test build archives PharData itself would never write. */
 function sync_tar_entry(string $name, string $body, string $type = '0', string $link = ''): string
@@ -59,11 +59,26 @@ function sync_slugs(): array
 }
 
 beforeEach(function () {
-    $this->synced = sys_get_temp_dir().'/falak-synced-'.bin2hex(random_bytes(6));
+    $this->synced = sys_get_temp_dir().'/forest-synced-'.bin2hex(random_bytes(6));
     $baked = templates_fixture_catalog(['baked' => [str_replace('slug: hello', 'slug: baked', TEMPLATES_FIXTURE_TEMPLATE), TEMPLATES_FIXTURE_COMPOSE]]);
     file_put_contents("{$baked}/VERSION", "2026.10.01.1\n");
     $this->baked = $baked;
     config(['templates.synced_path' => $this->synced, 'templates.remote_url' => SYNC_URL]);
+});
+
+it('serves an empty baked catalog while templates.lock pins bootstrap, then serves the first sync', function () {
+    $empty = sys_get_temp_dir().'/forest-bootstrap-'.bin2hex(random_bytes(6));
+    mkdir($empty);
+    config(['templates.catalog_path' => $empty]);
+    app()->forgetInstance(Catalog::class);
+
+    expect(app(CatalogLocation::class)->current())->toMatchArray(['version' => null, 'source' => 'built-in'])
+        ->and(sync_slugs())->toBe([]);
+
+    sync_release('2026.10.20.3', ['hello']);
+    expect(app(CatalogSync::class)->sync())->toBe('updated:2026.10.20.3')
+        ->and(sync_slugs())->toBe(['hello'])
+        ->and(app(CatalogLocation::class)->current())->toMatchArray(['version' => '2026.10.20.3', 'source' => 'remote']);
 });
 
 it('downloads a new catalog and serves it, also to a catalog that is already loaded', function () {
@@ -115,7 +130,7 @@ it('keeps the last good catalog when a download is bad', function (string $case)
 })->with(['a wrong checksum', 'no release (404)', 'an HTML page', 'a version that is not a version', 'an archive over the size limit', 'no connection', 'an archive that unpacks too large', 'an archive without templates']);
 
 it('never writes outside its directory, whatever the archive names', function () {
-    $outside = dirname($this->synced).'/falak-escape-'.bin2hex(random_bytes(4));
+    $outside = dirname($this->synced).'/forest-escape-'.bin2hex(random_bytes(4));
     $archive = sync_archive(['hello/template.yaml' => TEMPLATES_FIXTURE_TEMPLATE, 'hello/compose.yaml' => TEMPLATES_FIXTURE_COMPOSE],
         sync_tar_entry('../'.basename($outside).'/x', 'x').sync_tar_entry($outside.'/y', 'y').sync_tar_entry('hello/icon.svg', '', '2', '/etc/passwd'));
     sync_release('2026.10.20.3', archive: $archive);
@@ -135,7 +150,7 @@ it('prefers a newer baked catalog over an older sync (an upgraded image)', funct
         ->and(sync_slugs())->toBe(['baked']);
 });
 
-it('drops the synced copy when FALAK_TEMPLATES_URL changes or is cleared', function () {
+it('drops the synced copy when FOREST_TEMPLATES_URL changes or is cleared', function () {
     sync_release('2026.10.20.3');
     app(CatalogSync::class)->sync();
 

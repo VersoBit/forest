@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/obs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/obs"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 func mustLoc(t *testing.T, name string) *time.Location {
@@ -139,7 +139,16 @@ func (c *fakeClock) Advance(d time.Duration) {
 	c.waiters = keep
 	c.mu.Unlock()
 }
-func (c *fakeClock) numWaiters() int { c.mu.Lock(); defer c.mu.Unlock(); return len(c.waiters) }
+func (c *fakeClock) waitingAt(at time.Time) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, w := range c.waiters {
+		if w.at.Equal(at) {
+			return true
+		}
+	}
+	return false
+}
 
 type fakeInsights struct {
 	mu    sync.Mutex
@@ -196,6 +205,11 @@ func TestSchedulerLoopWithFakeClock(t *testing.T) {
 	if err := s.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
+	// Abandoned fake timers linger in waiters until they fire, so first wait for
+	// the loop to park on its idle one-hour timer. Otherwise Apply's buffered
+	// wake can let the test observe an already-abandoned timer and advance the
+	// clock while the loop is still arming the next one from a stale Now().
+	waitFor(t, func() bool { return clk.waitingAt(time.Date(2026, 9, 26, 11, 0, 30, 0, time.UTC)) }, "loop idle")
 	res, err := s.Apply([]Job{
 		{Name: "every-minute", Schedule: "* * * * *", Command: "php artisan schedule:run", User: "", Cwd: "/srv", Site: "shop", Env: map[string]string{"A": "1"}},
 		{Name: "failing", Schedule: "*/2 * * * *", Command: "exit 2"},
@@ -203,10 +217,17 @@ func TestSchedulerLoopWithFakeClock(t *testing.T) {
 	if err != nil || !res.Changed || res.Jobs[0].Name != "every-minute" || !res.Jobs[0].NextRun.Equal(time.Date(2026, 9, 26, 10, 1, 0, 0, time.UTC)) {
 		t.Fatalf("%v %+v", err, res)
 	}
-	waitFor(t, func() bool { return clk.numWaiters() > 0 }, "loop waiting")
+	waitFor(t, func() bool { return clk.waitingAt(time.Date(2026, 9, 26, 10, 1, 0, 0, time.UTC)) }, "loop waiting")
 	clk.Advance(30 * time.Second) // 10:01:00 → every-minute runs
 	waitFor(t, func() bool { return len(ins.get()) == 1 }, "first heartbeat")
-	waitFor(t, func() bool { return clk.numWaiters() > 0 }, "loop waiting again")
+	waitFor(t, func() bool { return clk.waitingAt(time.Date(2026, 9, 26, 10, 2, 0, 0, time.UTC)) }, "loop waiting again")
+	// The heartbeat is posted before the run goroutine clears its in-flight
+	// count; wait so the next tick does not report the first run as overlapping.
+	waitFor(t, func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.running["every-minute"] == 0
+	}, "first run cleared")
 	clk.Advance(time.Minute) // 10:02 → both
 	waitFor(t, func() bool { return len(ins.get()) == 3 }, "three heartbeats")
 
@@ -239,7 +260,7 @@ func TestSchedulerLoopWithFakeClock(t *testing.T) {
 	spans.mu.Lock()
 	sp := spans.spans[0]
 	spans.mu.Unlock()
-	if sp.Attrs["falak.event.type"] != "scheduled_task" || sp.Attrs["falak.schedule.expression"] == nil {
+	if sp.Attrs["forest.event.type"] != "scheduled_task" || sp.Attrs["forest.schedule.expression"] == nil {
 		t.Fatalf("span %+v", sp)
 	}
 

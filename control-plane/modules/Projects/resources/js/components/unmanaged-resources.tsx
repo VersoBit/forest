@@ -1,4 +1,4 @@
-import { Button, ConfirmDestructive, RelativeTime, Tag } from '@/components/falak';
+import { Button, ConfirmDestructive, RelativeTime, Tag } from '@/components/forest';
 import { HttpError, requestJson } from '@/lib/http';
 import { Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -24,7 +24,7 @@ const REASONS: Record<UnmanagedResource['reason'], string> = {
 };
 
 /**
- * Resources falak.yaml no longer manages but kept (gone from the file, or released with their environment). Deleting
+ * Resources forest.yaml no longer manages but kept (gone from the file, or released with their environment). Deleting
  * one goes through its own module (its permissions and confirmation); adopting one means adding it back to the file.
  */
 export function UnmanagedResources({ projectId, canDismiss }: { projectId: string; canDismiss: boolean }) {
@@ -70,7 +70,7 @@ export function UnmanagedResources({ projectId, canDismiss }: { projectId: strin
         <div className="grid gap-2" data-testid="config-unmanaged">
             <h3 className="text-fg text-sm font-medium">Unmanaged resources</h3>
             <p className="text-fg-muted text-sm">
-                The file no longer manages these; they are kept as they are. Adopt one into falak.yaml by adding its unit or key back to the file, or
+                The file no longer manages these; they are kept as they are. Adopt one into forest.yaml by adding its unit or key back to the file, or
                 delete it here (with its own permissions).
             </p>
             {environments.map((environment) => (

@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Sites\Infrastructure;
+namespace Forest\Sites\Infrastructure;
 
-use Falak\Sites\Application\ComposeSettings;
-use Falak\Sites\Contracts\Data\DomainChoice;
-use Falak\Sites\Contracts\DomainType;
-use Falak\Sites\Contracts\SiteDomains;
+use Forest\Sites\Application\ComposeSettings;
+use Forest\Sites\Contracts\Data\DomainChoice;
+use Forest\Sites\Contracts\DomainType;
+use Forest\Sites\Contracts\SiteDomains;
 use Illuminate\Validation\ValidationException;
 
 /**

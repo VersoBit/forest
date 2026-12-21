@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Identity\Http\Requests\Settings;
+namespace Forest\Identity\Http\Requests\Settings;
 
-use Falak\Identity\Domain\Models\User;
+use Forest\Identity\Domain\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;

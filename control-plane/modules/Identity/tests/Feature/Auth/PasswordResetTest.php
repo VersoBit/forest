@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Identity\Tests\Feature\Auth;
+namespace Forest\Identity\Tests\Feature\Auth;
 
-use Falak\Identity\Application\Notifications\QueuedResetPassword as ResetPassword;
-use Falak\Identity\Domain\Models\User;
+use Forest\Identity\Application\Notifications\QueuedResetPassword as ResetPassword;
+use Forest\Identity\Domain\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;

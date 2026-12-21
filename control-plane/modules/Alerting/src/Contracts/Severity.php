@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Alerting\Contracts;
+namespace Forest\Alerting\Contracts;
 
 enum Severity: string
 {

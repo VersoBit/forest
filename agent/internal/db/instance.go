@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/docker"
 )
 
 // stopGrace is how long an engine gets to shut down cleanly.
@@ -60,7 +60,7 @@ func (db *DB) InstanceCreate(ctx context.Context, p InstancePayload, st commands
 }
 
 // InstanceUpdate converges an instance to the spec. Settings, a new certificate and the limits change in place (the
-// limits with `docker update`, then a restart so falak-db renders the config again); the container is only recreated,
+// limits with `docker update`, then a restart so forest-db renders the config again); the container is only recreated,
 // on the same volume, when its image, ports, network or mounts change.
 func (db *DB) InstanceUpdate(ctx context.Context, p InstancePayload, st commands.Stream) (any, error) {
 	return db.apply(ctx, p, st)
@@ -148,10 +148,10 @@ func (db *DB) apply(ctx context.Context, p InstancePayload, st commands.Stream) 
 		switch {
 		case cur.State.Running && settingsChanged && !limits && !tlsChanged && !qiApply && !isKeyValue(s.Engine) &&
 			onlySlowQueryChanged(prevSettings, s.settingsJSON(tls)) && db.reload(ctx, s.ID, st):
-			// The slow query threshold applies without a restart (falak-db reload); an older image restarts instead.
+			// The slow query threshold applies without a restart (forest-db reload); an older image restarts instead.
 			res.Changed = true
 		case cur.State.Running && (limits || settingsChanged || tlsChanged || qiApply):
-			// falak-db renders the config (tuned to the memory limit) and installs the certificate at every start.
+			// forest-db renders the config (tuned to the memory limit) and installs the certificate at every start.
 			fmt.Fprintf(st.Stdout(), "restarting %s for its new settings\n", name)
 			if err := db.d.Docker.ContainerRestart(ctx, cur.ID, stopGrace); err != nil {
 				return nil, err
@@ -192,8 +192,8 @@ func (db *DB) recreate(ctx context.Context, cur *docker.Container, name, why str
 	return db.d.Docker.ContainerRemove(ctx, cur.ID)
 }
 
-// writeSettings writes the settings file falak-db renders the config from at every start (TLS off when no certificate
-// is installed: falak-db refuses TLS without one) and reports whether it changed, with the previous content.
+// writeSettings writes the settings file forest-db renders the config from at every start (TLS off when no certificate
+// is installed: forest-db refuses TLS without one) and reports whether it changed, with the previous content.
 func (db *DB) writeSettings(s InstanceSpec, tls bool) (string, bool, error) {
 	dir := db.d.FS.P(db.confDir(s.ID))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -211,7 +211,7 @@ func (db *DB) writeSettings(s InstanceSpec, tls bool) (string, bool, error) {
 	return string(cur), true, os.Rename(p+".tmp", p)
 }
 
-// queryInsightsFile is read by falak-db v0.16.0+ next to the settings file (dbhelper.queryInsightsFile); older images
+// queryInsightsFile is read by forest-db v0.16.0+ next to the settings file (dbhelper.queryInsightsFile); older images
 // never look at it.
 const queryInsightsFile = "query-insights.json"
 
@@ -260,7 +260,7 @@ func onlySlowQueryChanged(prev, next string) bool {
 	return bytes.Equal(pa, pb)
 }
 
-// reload applies a new slow query threshold to the running engine (`falak-db reload`); false when it could not (an
+// reload applies a new slow query threshold to the running engine (`forest-db reload`); false when it could not (an
 // older image without the command, or a failure): the caller restarts instead.
 func (db *DB) reload(ctx context.Context, id string, st commands.Stream) bool {
 	if _, _, err := db.exec(ctx, id, nil, nil, nil, "reload"); err != nil {
@@ -316,7 +316,7 @@ func (db *DB) ensureImage(ctx context.Context, s InstanceSpec, auth *docker.Auth
 	return s.Digest, nil
 }
 
-// writeTLS installs the instance's certificate (/etc/falak/db/<id>/tls, root only, mounted read-only) when the payload
+// writeTLS installs the instance's certificate (/etc/forest/db/<id>/tls, root only, mounted read-only) when the payload
 // has one. It reports whether the installed files changed and whether a certificate is installed (TLS on).
 func (db *DB) writeTLS(s InstanceSpec) (changed, installed bool, err error) {
 	dir := db.d.FS.P(db.tlsDir(s.ID))
@@ -363,7 +363,7 @@ func (db *DB) ensureNetwork(ctx context.Context, name string) error {
 	if err != nil || ok {
 		return err
 	}
-	return db.d.Docker.NetworkCreate(ctx, name, map[string]string{docker.LabelManaged: "true", "falak.network": "environment"})
+	return db.d.Docker.NetworkCreate(ctx, name, map[string]string{docker.LabelManaged: "true", "forest.network": "environment"})
 }
 
 // awaitHealthy waits for the container's healthcheck; a container that stops (or stays unhealthy) fails with the end
@@ -523,10 +523,10 @@ func (p PasswordPayload) validate() error {
 }
 
 // InstancePassword rotates the superuser / root / default password through files in the secrets directory, never
-// argv. replace: falak-db sets the new one, then it replaces the password file. add: the new one becomes the password
+// argv. replace: forest-db sets the new one, then it replaces the password file. add: the new one becomes the password
 // file, the current one password.previous (both valid). retire: password.previous goes and the engine forgets it.
 //
-// It is idempotent: a retry after a failed file swap finds the engine already on the new password (falak-db then
+// It is idempotent: a retry after a failed file swap finds the engine already on the new password (forest-db then
 // connects with it) and finishes the swap.
 func (db *DB) InstancePassword(ctx context.Context, p PasswordPayload, _ commands.Stream) (any, error) {
 	if err := p.validate(); err != nil {
@@ -673,7 +673,7 @@ type CopiedDatabase struct {
 }
 
 // InstanceUpgrade copies every database from the source to the target instance without losing a write: the source is
-// put in read-only mode first (PostgreSQL ends its sessions), each database is piped from `falak-db backup logical`
+// put in read-only mode first (PostgreSQL ends its sessions), each database is piped from `forest-db backup logical`
 // into `restore logical` (ownership to the application's user, applied before) and its row counts compared table by
 // table. Only then does the target take over the DNS name and the source stop, read-only. Any failure puts the source
 // back in read-write mode and leaves it serving.
@@ -778,7 +778,7 @@ func (db *DB) InstanceUpgrade(ctx context.Context, p UpgradePayload, st commands
 	return res, nil
 }
 
-// tableCounts is `falak-db table-counts` of a database.
+// tableCounts is `forest-db table-counts` of a database.
 func (db *DB) tableCounts(ctx context.Context, id, database string) (map[string]int64, error) {
 	out, _, err := db.exec(ctx, id, nil, nil, nil, "table-counts", "--database", database)
 	if err != nil {

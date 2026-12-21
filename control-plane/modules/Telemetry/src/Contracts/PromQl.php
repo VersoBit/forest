@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Telemetry\Contracts;
+namespace Forest\Telemetry\Contracts;
 
 /**
  * Helpers for building PromQL / LogQL / TraceQL safely from untrusted values.

@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Alerting\Tests\Feature;
+namespace Forest\Alerting\Tests\Feature;
 
-use Falak\Alerting\Application\AlertMessage;
-use Falak\Alerting\Application\Jobs\PruneAlerting;
-use Falak\Alerting\Contracts\AlertConditions;
-use Falak\Alerting\Contracts\Alerts;
-use Falak\Alerting\Contracts\Data\AlertData;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Alerting\Domain\Enums\AlertOutcome;
-use Falak\Alerting\Domain\Models\Alert;
-use Falak\Alerting\Domain\Models\Condition;
-use Falak\Alerting\Domain\Models\DedupState;
-use Falak\Alerting\Domain\Models\Notification;
+use Forest\Alerting\Application\AlertMessage;
+use Forest\Alerting\Application\Jobs\PruneAlerting;
+use Forest\Alerting\Contracts\AlertConditions;
+use Forest\Alerting\Contracts\Alerts;
+use Forest\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Alerting\Domain\Enums\AlertOutcome;
+use Forest\Alerting\Domain\Models\Alert;
+use Forest\Alerting\Domain\Models\Condition;
+use Forest\Alerting\Domain\Models\DedupState;
+use Forest\Alerting\Domain\Models\Notification;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 

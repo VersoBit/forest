@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Deployments\Infrastructure;
+namespace Forest\Deployments\Infrastructure;
 
-use Falak\Deployments\Contracts\Data\FunctionSource;
-use Falak\Deployments\Contracts\FunctionSources;
+use Forest\Deployments\Contracts\Data\FunctionSource;
+use Forest\Deployments\Contracts\FunctionSources;
 
 /** Default until the Functions module binds its own: no function has code. */
 final class NoFunctionSources implements FunctionSources

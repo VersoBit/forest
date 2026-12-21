@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Databases\Application\DatabaseMetricQueries;
-use Falak\Databases\Application\Recommendations;
-use Falak\Databases\Domain\Enums\Engine;
+use Forest\Databases\Application\DatabaseMetricQueries;
+use Forest\Databases\Application\Recommendations;
+use Forest\Databases\Domain\Enums\Engine;
 
 const RECO_MB = 1024 ** 2;
 
@@ -80,8 +80,8 @@ it('orders recommendations by severity and offers query insights where it is off
 it('matches database series by the lowercase instance id and the uppercase server id', function () {
     $queries = DatabaseMetricQueries::for('01HZYINST00000000000000001', '01hzysrv000000000000000001', Engine::PostgreSql, 120);
 
-    expect($queries['connections'])->toContain('falak_db_instance_id="01hzyinst00000000000000001"')
-        ->and($queries['cpu_rest'])->toContain('falak_server_id="01HZYSRV000000000000000001"')
+    expect($queries['connections'])->toContain('forest_db_instance_id="01hzyinst00000000000000001"')
+        ->and($queries['cpu_rest'])->toContain('forest_server_id="01HZYSRV000000000000000001"')
         ->and($queries['deadlocks'])->toContain('[120s]')
         ->and($queries['cache_hit'])->toContain('[300s]')
         ->and($queries)->toHaveKeys(['transactions', 'locks_waiting', 'sizes', 'memory_limit'])

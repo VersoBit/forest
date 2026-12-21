@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Security\Domain;
+namespace Forest\Security\Domain;
 
 /**
  * A server's baseline score: 100 minus what its findings cost, never below 0.

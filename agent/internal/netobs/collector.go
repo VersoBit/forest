@@ -13,11 +13,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/metrics"
-	"github.com/OthmanHaba/falak/agent/internal/netcfg"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/transport"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/metrics"
+	"github.com/VersoBit/forest/agent/internal/netcfg"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/transport"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 )
@@ -39,15 +39,15 @@ var (
 )
 
 const (
-	scope       = "falak-agent/network"
-	hostService = "falak-host"
-	dbService   = "falak-db"
+	scope       = "forest-agent/network"
+	hostService = "forest-host"
+	dbService   = "forest-db"
 	dirIn       = "inbound"
 	dirOut      = "outbound"
 	otherPeer   = "other"
 )
 
-// states are the falak.net.state values, every one reported (0 included) so the series are continuous.
+// states are the forest.net.state values, every one reported (0 included) so the series are continuous.
 var states = []string{"established", "syn_sent", "syn_recv", "fin_wait", "time_wait", "close_wait", "last_ack", "closing"}
 
 // Snapshotter is the workload collector's last pass (containers, native sites' processes).
@@ -102,7 +102,7 @@ type Collector struct {
 	cpMissing     bool
 }
 
-// peerCounter is a monotonic per-peer byte counter (falak.net.peer.io).
+// peerCounter is a monotonic per-peer byte counter (forest.net.peer.io).
 type peerCounter struct {
 	owner, workload string
 	attrs           []*commonpb.KeyValue
@@ -353,12 +353,12 @@ func (c *Collector) Collect(ctx context.Context) ([]*metricspb.ResourceMetrics, 
 		}
 		attrs := workloadAttrs("container", ct.Name, str("container.id", ct.ID))
 		if ct.Service != "" {
-			attrs = append(attrs, str("falak.compose.service", ct.Service))
+			attrs = append(attrs, str("forest.compose.service", ct.Service))
 		}
 		w := &workload{key: "ct/" + ct.ID, ns: ns, socks: socks, listening: listeningOf(socks), attrs: attrs,
 			rep: ReportWorkload{Kind: "container", Name: ct.Name, ContainerID: ct.ID, ComposeService: ct.Service}}
 		if ct.DBInstance != "" {
-			w.owner, w.res = "db/"+ct.DBInstance, []*commonpb.KeyValue{str("service.name", dbService), str("falak.db.instance.id", ct.DBInstance)}
+			w.owner, w.res = "db/"+ct.DBInstance, []*commonpb.KeyValue{str("service.name", dbService), str("forest.db.instance.id", ct.DBInstance)}
 			w.rep.DBInstance = ct.DBInstance
 		} else {
 			w.owner, w.res = "site/"+ct.Site, []*commonpb.KeyValue{str("service.name", ct.Site)}
@@ -859,7 +859,7 @@ func (c *Collector) peerCounter(w *workload, label, dir string) *peerCounter {
 	k := w.key + "|" + label + "|" + dir
 	pc := c.peerIO[k]
 	if pc == nil {
-		pc = &peerCounter{owner: w.owner, workload: w.key, attrs: with(w.attrs, str("falak.net.peer", label), str("falak.net.direction", dir))}
+		pc = &peerCounter{owner: w.owner, workload: w.key, attrs: with(w.attrs, str("forest.net.peer", label), str("forest.net.direction", dir))}
 		c.peerIO[k] = pc
 	}
 	return pc

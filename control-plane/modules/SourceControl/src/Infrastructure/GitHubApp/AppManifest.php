@@ -1,19 +1,19 @@
 <?php
 
-namespace Falak\SourceControl\Infrastructure\GitHubApp;
+namespace Forest\SourceControl\Infrastructure\GitHubApp;
 
-use Falak\SourceControl\Contracts\Exceptions\SourceControlException;
+use Forest\SourceControl\Contracts\Exceptions\SourceControlException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 /**
- * GitHub App Manifest flow (docs.github.com → "Registering a GitHub App from a manifest"): Falak POSTs a manifest
+ * GitHub App Manifest flow (docs.github.com → "Registering a GitHub App from a manifest"): Forest POSTs a manifest
  * to github.com/settings/apps/new (or an organization's), the user confirms, GitHub redirects back with a
  * one-hour code that {@see convert()} exchanges for the app's id, private key and webhook secret.
  *
  * Least privilege: contents + metadata read (clone, list repositories and branches, read commits); for preview
- * environments, pull requests and issues write (the one comment per pull request, `/falak preview` approvals arrive as
+ * environments, pull requests and issues write (the one comment per pull request, `/forest preview` approvals arrive as
  * issue comments) and commit statuses write. The `installation` and `installation_repositories` events are delivered
  * to every app without subscribing.
  */
@@ -38,9 +38,9 @@ class AppManifest
         $appUrl = rtrim((string) config('app.url'), '/');
 
         return [
-            'name' => self::name((string) (parse_url($appUrl, PHP_URL_HOST) ?: 'Falak'), $suffix ?? Str::lower(Str::random(4))),
+            'name' => self::name((string) (parse_url($appUrl, PHP_URL_HOST) ?: 'Forest'), $suffix ?? Str::lower(Str::random(4))),
             'url' => $appUrl,
-            'description' => "Deploys your repositories with Falak ({$appUrl}).",
+            'description' => "Deploys your repositories with Forest ({$appUrl}).",
             'hook_attributes' => ['url' => self::webhookUrl($appKey), 'active' => true],
             'redirect_url' => route('source-control.github-app.manifest.callback'),
             'setup_url' => route('source-control.github-app.setup'),
@@ -97,7 +97,7 @@ class AppManifest
         return [
             'id' => (string) $body['id'],
             'slug' => (string) ($body['slug'] ?? ''),
-            'name' => (string) ($body['name'] ?? $body['slug'] ?? 'Falak'),
+            'name' => (string) ($body['name'] ?? $body['slug'] ?? 'Forest'),
             'owner_login' => isset($body['owner']['login']) ? (string) $body['owner']['login'] : null,
             'owner_type' => isset($body['owner']['type']) ? (string) $body['owner']['type'] : null,
             'html_url' => isset($body['html_url']) ? (string) $body['html_url'] : null,
@@ -111,8 +111,8 @@ class AppManifest
     private static function name(string $host, string $suffix): string
     {
         $tail = ") {$suffix}";
-        $host = mb_substr($host, 0, self::NAME_LIMIT - mb_strlen('Falak (') - mb_strlen($tail));
+        $host = mb_substr($host, 0, self::NAME_LIMIT - mb_strlen('Forest (') - mb_strlen($tail));
 
-        return "Falak ({$host}{$tail}";
+        return "Forest ({$host}{$tail}";
     }
 }

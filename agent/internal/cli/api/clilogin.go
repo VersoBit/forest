@@ -7,7 +7,7 @@ import (
 	"net/http"
 )
 
-// Browser login (`falak login`, RFC 8628 device authorization) and `falak logout`'s revoke.
+// Browser login (`forest login`, RFC 8628 device authorization) and `forest logout`'s revoke.
 const (
 	PathCliLogin      = "/api/v1/cli/login"       // POST {client_name} → 201 {data:CliLoginStart} (no token)
 	PathCliLoginToken = "/api/v1/cli/login/token" // POST {device_code} → {data:CliLoginResult} | 400 {error}

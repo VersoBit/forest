@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Templates\Application\Catalog;
+namespace Forest\Templates\Application\Catalog;
 
-use Falak\Templates\Domain\InvalidTemplate;
-use Falak\Templates\Domain\Models\CustomTemplate;
-use Falak\Templates\Domain\Template;
-use Falak\Templates\Domain\TemplateSource;
+use Forest\Templates\Domain\InvalidTemplate;
+use Forest\Templates\Domain\Models\CustomTemplate;
+use Forest\Templates\Domain\Template;
+use Forest\Templates\Domain\TemplateSource;
 use Illuminate\Support\Facades\Log;
 
 /**

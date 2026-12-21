@@ -1,28 +1,28 @@
 <?php
 
-namespace Falak\Sites\Application\Actions;
+namespace Forest\Sites\Application\Actions;
 
 use Closure;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sites\Application\ComposeSettings;
-use Falak\Sites\Application\SiteRules;
-use Falak\Sites\Application\SourceControlLinker;
-use Falak\Sites\Application\TargetProvisioner;
-use Falak\Sites\Contracts\BuildMode;
-use Falak\Sites\Contracts\ComposeSource;
-use Falak\Sites\Contracts\Data\DomainChoice;
-use Falak\Sites\Contracts\Data\SitePlacement;
-use Falak\Sites\Contracts\Framework;
-use Falak\Sites\Contracts\SiteDomains;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetRole;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\Sites\Domain\Presets\Preset;
-use Falak\Sites\Events\SiteCreated;
-use Falak\Volumes\Contracts\ServiceVolumes;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sites\Application\ComposeSettings;
+use Forest\Sites\Application\SiteRules;
+use Forest\Sites\Application\SourceControlLinker;
+use Forest\Sites\Application\TargetProvisioner;
+use Forest\Sites\Contracts\BuildMode;
+use Forest\Sites\Contracts\ComposeSource;
+use Forest\Sites\Contracts\Data\DomainChoice;
+use Forest\Sites\Contracts\Data\SitePlacement;
+use Forest\Sites\Contracts\Framework;
+use Forest\Sites\Contracts\SiteDomains;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetRole;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\Sites\Domain\Presets\Preset;
+use Forest\Sites\Events\SiteCreated;
+use Forest\Volumes\Contracts\ServiceVolumes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -32,11 +32,11 @@ final class CreateSite
     public const SLUG_PATTERN = '/^[a-z0-9][a-z0-9-]{0,62}$/';
 
     /**
-     * Slugs a new site never gets: `falak` and anything starting with `falak-`. A compose site's project is its slug and
-     * the control plane's own compose project is `falak` (deploy/compose.yml); its containers, networks and volumes are
-     * falak-* / falak_*, and slug + "-" + service could otherwise name one of them. Existing sites keep their slugs.
+     * Slugs a new site never gets: `forest` and anything starting with `forest-`. A compose site's project is its slug and
+     * the control plane's own compose project is `forest` (deploy/compose.yml); its containers, networks and volumes are
+     * forest-* / forest_*, and slug + "-" + service could otherwise name one of them. Existing sites keep their slugs.
      */
-    public const RESERVED_SLUG_PATTERN = '/^falak(-|$)/';
+    public const RESERVED_SLUG_PATTERN = '/^forest(-|$)/';
 
     /** @var list<string> warnings from the source control provider */
     public array $warnings = [];
@@ -71,12 +71,12 @@ final class CreateSite
         $project = $source === ComposeSource::Repo ? $this->composeSettings->project($data) : null;
 
         if ($source === ComposeSource::Inline && ($data['compose_services'] ?? []) !== []) {
-            // An inline stack's services can run as Falak services too (the file is stored, so extraction reads it).
+            // An inline stack's services can run as Forest services too (the file is stored, so extraction reads it).
             $project = ['files' => [], 'profiles' => [], 'services' => [], 'adjustments' => [], 'extract' => $this->composeSettings->project($data)['extract']];
         }
 
         if (($project['extract'] ?? []) !== []) {
-            // A service that runs as a Falak database or its own site is not public in the stack.
+            // A service that runs as a Forest database or its own site is not public in the stack.
             $leaving = array_column($project['extract'], 'service');
             $data['public_services'] = array_values(array_filter((array) ($data['public_services'] ?? []), fn ($p) => ! in_array((string) ($p['service'] ?? ''), $leaving, true)));
         }
@@ -140,6 +140,7 @@ final class CreateSite
         if ($phpVersion === '') {
             $phpVersion = $this->rules->defaultPhpVersion($organizationId, $serverIds);
         }
+        $data['node_version'] = $runtime->isPhp() || $runtime->usesDocker() ? ($data['node_version'] ?? null) : ($data['node_version'] ?? (string) config('sites.default_node', '22'));
         $leaderId = (string) ($data['leader_server_id'] ?? $serverIds[0] ?? '');
 
         if ($serverIds !== [] && ! in_array($leaderId, $serverIds, true)) {
@@ -149,11 +150,13 @@ final class CreateSite
         $this->rules->runtimeAndFramework($framework, $runtime, $buildMode);
         if ($requireServers || $serverIds !== []) {
             $this->rules->targets($organizationId, $serverIds, $runtime, $phpVersion, $buildMode, leaderId: $leaderId);
+            $this->rules->nodeTargets($organizationId, $serverIds, $runtime, $data['node_version']);
         }
 
         $this->rules->connection($organizationId, $data['source_connection_id'] ?? null);
 
         $appPort = null;
+        $phpPort = null;
         $containerPort = null;
         $compose = null;
         $slug = $this->slug((string) ($data['slug'] ?? '') ?: (string) $data['name']);
@@ -176,19 +179,22 @@ final class CreateSite
             $appPort = $compose['public_services'][0]['host_port'] ?? null;
         } elseif ($runtime === SiteRuntime::Docker) {
             // The container listens on its own port (any value, repeated freely across sites); Caddy reaches it on a
-            // loopback host port Falak allocates. app_port from older clients meant the container port.
+            // loopback host port Forest allocates. app_port from older clients meant the container port.
             $containerPort = (int) ($data['container_port'] ?? $data['app_port'] ?? config('sites.default_container_port', 3000));
             $appPort = $this->rules->freePort($serverIds);
         } elseif ($runtime->proxiesToPort()) {
             $appPort = isset($data['app_port']) ? (int) $data['app_port'] : $this->rules->freePort($serverIds);
             $this->rules->portAvailable($appPort, $serverIds);
+        } elseif ($this->rules->requiresDedicatedFrankenPhp($runtime, $phpVersion)) {
+            // Opt-in PHP (8.6) served by FrankenPHP runs in its own versioned process; the edge proxies to its loopback port.
+            $phpPort = $this->rules->freePhpPort($serverIds);
         }
 
         $isolated = (bool) ($data['isolated'] ?? false);
 
         $variables = $this->variables($data['variables'] ?? null);
 
-        $site = DB::transaction(function () use ($organizationId, $userId, $data, $framework, $preset, $runtime, $buildMode, $phpVersion, $serverIds, $leaderId, $appPort, $containerPort, $slug, $isolated, $configure, $compose, $variables, $domain) {
+        $site = DB::transaction(function () use ($organizationId, $userId, $data, $framework, $preset, $runtime, $buildMode, $phpVersion, $serverIds, $leaderId, $appPort, $phpPort, $containerPort, $slug, $isolated, $configure, $compose, $variables, $domain) {
             $site = Site::query()->create([
                 'organization_id' => $organizationId,
                 'name' => $data['name'],
@@ -197,16 +203,17 @@ final class CreateSite
                 'build_mode' => $buildMode,
                 'framework' => $framework,
                 'php_version' => $phpVersion,
-                'node_version' => $runtime->isPhp() || $runtime->usesDocker() ? ($data['node_version'] ?? null) : ($data['node_version'] ?? (string) config('sites.default_node', '22')),
+                'node_version' => $data['node_version'],
                 'source_connection_id' => $data['source_connection_id'] ?? null,
                 'repository' => $data['repository'] ?? null,
                 'branch' => $data['branch'] ?? null,
                 'root_directory' => self::rootDirectory($data['root_directory'] ?? null),
                 'push_to_deploy' => (bool) ($data['push_to_deploy'] ?? false),
                 'web_directory' => trim((string) ($data['web_directory'] ?? $preset->webDirectory), '/'),
-                'unix_user' => $isolated ? $this->unixUser($slug) : (string) config('sites.unix_user', 'falak'),
+                'unix_user' => $isolated ? $this->unixUser($slug) : (string) config('sites.unix_user', 'forest'),
                 'isolated' => $isolated,
                 'app_port' => $appPort,
+                'php_port' => $phpPort,
                 'container_port' => $containerPort,
                 'docker_image' => $data['docker_image'] ?? null,
                 'dockerfile' => $runtime === SiteRuntime::Docker ? ($data['dockerfile'] ?? (isset($data['docker_image']) ? null : 'Dockerfile')) : null,
@@ -285,7 +292,7 @@ final class CreateSite
 
         SiteCreated::dispatch($site->id, $organizationId, $site->slug, $runtime->value, $serverIds, $placement);
 
-        // Services the user moved out of the stack (Falak databases, own sites) are created once the site is placed.
+        // Services the user moved out of the stack (Forest databases, own sites) are created once the site is placed.
         if (($compose['project']['extract'] ?? []) !== []) {
             array_push($this->warnings, ...$this->composeSettings->extract($site, $compose['project']['extract'], $compose['project']['yaml'] ?? null));
         }
@@ -316,15 +323,15 @@ final class CreateSite
     }
 
     /**
-     * Linux user for an isolated site: ^[a-z_][a-z0-9_-]{0,31}$, unique among sites. Names starting with "falak" are
-     * Falak's own (the shared deploy user, Redis / Valkey instance users falak-redis-* / falak-valkey-*): such slugs get
+     * Linux user for an isolated site: ^[a-z_][a-z0-9_-]{0,31}$, unique among sites. Names starting with "forest" are
+     * Forest's own (the shared deploy user, Redis / Valkey instance users forest-redis-* / forest-valkey-*): such slugs get
      * an "s-" prefix. Existing sites keep their users.
      */
     private function unixUser(string $slug): string
     {
         $base = substr(match (true) {
             ctype_digit($slug[0]) => "s{$slug}",
-            str_starts_with($slug, 'falak') => "s-{$slug}",
+            str_starts_with($slug, 'forest') => "s-{$slug}",
             default => $slug,
         }, 0, 28);
         $user = rtrim($base, '-');

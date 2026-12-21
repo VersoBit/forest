@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Templates\Infrastructure;
+namespace Forest\Templates\Infrastructure;
 
 use Closure;
-use Falak\Templates\Application\Catalog\Catalog;
-use Falak\Templates\Application\Catalog\CatalogLocation;
-use Falak\Templates\Application\Catalog\TemplateParser;
-use Falak\Templates\Domain\InvalidTemplate;
-use Falak\Templates\Domain\Template;
-use Falak\Templates\Domain\TemplateSource;
+use Forest\Templates\Application\Catalog\Catalog;
+use Forest\Templates\Application\Catalog\CatalogLocation;
+use Forest\Templates\Application\Catalog\TemplateParser;
+use Forest\Templates\Domain\InvalidTemplate;
+use Forest\Templates\Domain\Template;
+use Forest\Templates\Domain\TemplateSource;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\Yaml\Exception\ParseException;
@@ -122,7 +122,7 @@ final class FilesystemCatalog implements Catalog
 
     /**
      * Whether a panel of version $panel (null: development, no release) can run the template. Reads only
-     * min_falak, before strict parsing: a template for a newer Falak may use keys this panel does not know yet.
+     * min_forest, before strict parsing: a template for a newer Forest may use keys this panel does not know yet.
      */
     public static function supported(string $templateYaml, ?string $panel): bool
     {
@@ -132,7 +132,7 @@ final class FilesystemCatalog implements Catalog
         }
 
         try {
-            $min = Yaml::parse($templateYaml)['min_falak'] ?? null;
+            $min = Yaml::parse($templateYaml)['min_forest'] ?? null;
         } catch (ParseException) {
             return true; // reported by the parser
         }

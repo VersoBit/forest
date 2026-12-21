@@ -15,7 +15,7 @@ import (
 
 // proxy is the egress proxy of allowlist sandboxes (CONNECT and plain HTTP), listening on the bridge's gateway. A
 // sandbox is known by its source address; it reaches only the hosts of its allowlist, and never a private, link-local
-// or local address whatever those hosts resolve to (the proxy runs on the host, outside FALAK-SBX).
+// or local address whatever those hosts resolve to (the proxy runs on the host, outside FOREST-SBX).
 type proxy struct {
 	mu    sync.RWMutex
 	allow map[string][]string // sandbox address → allowed hosts
@@ -107,7 +107,7 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		host, _, _ = net.SplitHostPort(r.Host)
 	}
 	if !p.allowed(src, host) {
-		http.Error(w, "falak sandbox: "+host+" is not in this sandbox's allowlist", http.StatusForbidden)
+		http.Error(w, "forest sandbox: "+host+" is not in this sandbox's allowlist", http.StatusForbidden)
 		return
 	}
 	if r.Method == http.MethodConnect {
@@ -115,7 +115,7 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !r.URL.IsAbs() {
-		http.Error(w, "falak sandbox: this is an HTTP proxy", http.StatusBadRequest)
+		http.Error(w, "forest sandbox: this is an HTTP proxy", http.StatusBadRequest)
 		return
 	}
 	out := r.Clone(r.Context())

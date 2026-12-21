@@ -1,0 +1,319 @@
+# Grafana-managed default alert rules (provisioned). Generated structure; edit freely.
+# Contact points / notification policies are managed by the control plane Alerting module.
+apiVersion: 1
+groups:
+- orgId: 1
+  name: forest-hosts
+  folder: Forest
+  interval: 1m
+  rules:
+  - uid: forest-disk-usage
+    title: Disk usage > 85%
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: forest-metrics
+      model:
+        refId: A
+        expr: max by (host_name, system_filesystem_mountpoint) (system_filesystem_utilization_ratio)
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: C
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        datasource:
+          type: __expr__
+          uid: __expr__
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0.85
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    isPaused: false
+    labels:
+      severity: warning
+      forest: default
+    annotations:
+      summary: 'Disk {{ with $labels.system_filesystem_mountpoint }}{{ . }}{{ else }}unknown{{ end }} on {{ with $labels.host_name }}{{ . }}{{ else }}unknown host{{ end }} is {{ with $values.A }}{{ humanizePercentage .Value }} full{{ else }}unknown (no data){{ end }}'
+      description: Filesystem utilisation above 85% for 5 minutes.
+  - uid: forest-memory-usage
+    title: Memory usage > 90% for 10m
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: forest-metrics
+      model:
+        refId: A
+        expr: max by (host_name) (system_memory_utilization_ratio)
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: C
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        datasource:
+          type: __expr__
+          uid: __expr__
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0.9
+    for: 10m
+    noDataState: OK
+    execErrState: Error
+    isPaused: false
+    labels:
+      severity: warning
+      forest: default
+    annotations:
+      summary: 'Memory on {{ with $labels.host_name }}{{ . }}{{ else }}unknown host{{ end }} is {{ with $values.A }}at {{ humanizePercentage .Value }}{{ else }}unknown (no data){{ end }}'
+      description: Used memory above 90% for 10 minutes.
+  - uid: forest-host-heartbeat-missing
+    title: Host heartbeat missing
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: forest-metrics
+      model:
+        refId: A
+        expr: group by (host_name) (last_over_time(system_memory_usage_bytes[24h])) unless group by (host_name) (last_over_time(system_memory_usage_bytes[3m]))
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: C
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        datasource:
+          type: __expr__
+          uid: __expr__
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+    for: 2m
+    noDataState: OK
+    execErrState: Error
+    isPaused: false
+    labels:
+      severity: critical
+      forest: default
+    annotations:
+      summary: 'No telemetry from {{ with $labels.host_name }}{{ . }}{{ else }}unknown host{{ end }} for > 5 minutes'
+      description: forest-agent stopped shipping host metrics (host down, agent down, or network/OTLP path broken). Hosts silent for > 24h drop out of this rule.
+- orgId: 1
+  name: forest-apps
+  folder: Forest
+  interval: 1m
+  rules:
+  - uid: forest-5xx-spike
+    title: 5xx rate spike
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: forest-metrics
+      model:
+        refId: A
+        expr: (sum by (forest_site_id) (rate(traces_spanmetrics_calls_total{forest_event_type="request",http_response_status_code=~"5.."}[5m])) / sum by (forest_site_id) (rate(traces_spanmetrics_calls_total{forest_event_type="request"}[5m])) > 0.05) and (sum by (forest_site_id) (rate(traces_spanmetrics_calls_total{forest_event_type="request",http_response_status_code=~"5.."}[5m])) > 0.1)
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: C
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        datasource:
+          type: __expr__
+          uid: __expr__
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+    for: 3m
+    noDataState: OK
+    execErrState: Error
+    isPaused: false
+    labels:
+      severity: critical
+      forest: default
+    annotations:
+      summary: 'Site {{ with $labels.forest_site_id }}{{ . }}{{ else }}unknown site{{ end }}: {{ with $values.A }}{{ humanizePercentage .Value }} of requests are 5xx{{ else }}5xx request share unavailable (no data){{ end }}'
+      description: More than 5% of requests (and > 0.1 req/s) returned 5xx over 5 minutes.
+  - uid: forest-p95-latency
+    title: p95 latency above threshold
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: forest-metrics
+      model:
+        refId: A
+        expr: histogram_quantile(0.95, sum by (forest_site_id, le) (rate(traces_spanmetrics_latency_bucket{forest_event_type="request"}[5m])))
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: C
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        datasource:
+          type: __expr__
+          uid: __expr__
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 1
+    for: 10m
+    noDataState: OK
+    execErrState: Error
+    isPaused: false
+    labels:
+      severity: warning
+      forest: default
+    annotations:
+      summary: 'Site {{ with $labels.forest_site_id }}{{ . }}{{ else }}unknown site{{ end }} p95 latency is {{ with $values.A }}{{ humanizeDuration .Value }}{{ else }}unknown (no data){{ end }}'
+      description: Request p95 latency above 1s for 10 minutes (default threshold; per-site thresholds live in the Insights module).
+  - uid: forest-queue-failed-jobs
+    title: Queue failed jobs
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: forest-metrics
+      model:
+        refId: A
+        expr: sum by (forest_site_id, messaging_destination_name) (increase(traces_spanmetrics_calls_total{forest_event_type="job",forest_job_status="failed"}[5m]))
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: C
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        datasource:
+          type: __expr__
+          uid: __expr__
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    isPaused: false
+    labels:
+      severity: warning
+      forest: default
+    annotations:
+      summary: '{{ with $values.A }}{{ humanize .Value }} failed jobs on queue {{ with $labels.messaging_destination_name }}{{ . }}{{ else }}unknown queue{{ end }} (site {{ with $labels.forest_site_id }}{{ . }}{{ else }}unknown site{{ end }}){{ else }}Queue {{ with $labels.messaging_destination_name }}{{ . }}{{ else }}unknown queue{{ end }} (site {{ with $labels.forest_site_id }}{{ . }}{{ else }}unknown site{{ end }}) has no data{{ end }}'
+      description: At least one job failed in the last 5 minutes.
+- orgId: 1
+  name: forest-deployments
+  folder: Forest
+  interval: 1m
+  rules:
+  - uid: forest-deployment-failed
+    title: Deployment failed
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: forest-loki
+      model:
+        refId: A
+        expr: sum by (forest_site_id, forest_deployment_id) (count_over_time({service_name="forest-agent"} | forest_event_type="deployment" | forest_deployment_status="failed" [5m]))
+        queryType: instant
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: C
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        datasource:
+          type: __expr__
+          uid: __expr__
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    isPaused: false
+    labels:
+      severity: critical
+      forest: default
+    annotations:
+      summary: Deployment {{ with $labels.forest_deployment_id }}{{ . }}{{ else }}unknown deployment{{ end }} failed (site {{ with $labels.forest_site_id }}{{ . }}{{ else }}unknown site{{ end }})
+      description: forest-agent logged a deployment with forest.deployment.status=failed.

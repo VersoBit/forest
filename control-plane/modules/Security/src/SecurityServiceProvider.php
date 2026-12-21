@@ -1,23 +1,23 @@
 <?php
 
-namespace Falak\Security;
+namespace Forest\Security;
 
-use Falak\Alerting\Contracts\AlertTypes;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Fleet\Events\CommandFailed;
-use Falak\Fleet\Events\CommandFinished;
-use Falak\Identity\Contracts\PermissionRegistry;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Events\OrganizationDeleted;
-use Falak\Kernel\Support\ModuleServiceProvider;
-use Falak\Security\Application\Jobs\RunDueAudits;
-use Falak\Security\Application\Listeners\HandleCommandOutcome;
-use Falak\Security\Application\Listeners\LifecycleListener;
-use Falak\Security\Events\CriticalFindingDetected;
-use Falak\Security\Events\SecurityScoreDropped;
-use Falak\Security\Events\UnexpectedPortDetected;
-use Falak\Servers\Events\ServerDeleted;
-use Falak\Servers\Events\ServerProvisioned;
+use Forest\Alerting\Contracts\AlertTypes;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Fleet\Events\CommandFailed;
+use Forest\Fleet\Events\CommandFinished;
+use Forest\Identity\Contracts\PermissionRegistry;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Events\OrganizationDeleted;
+use Forest\Kernel\Support\ModuleServiceProvider;
+use Forest\Security\Application\Jobs\RunDueAudits;
+use Forest\Security\Application\Listeners\HandleCommandOutcome;
+use Forest\Security\Application\Listeners\LifecycleListener;
+use Forest\Security\Events\CriticalFindingDetected;
+use Forest\Security\Events\SecurityScoreDropped;
+use Forest\Security\Events\UnexpectedPortDetected;
+use Forest\Servers\Events\ServerDeleted;
+use Forest\Servers\Events\ServerProvisioned;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
 

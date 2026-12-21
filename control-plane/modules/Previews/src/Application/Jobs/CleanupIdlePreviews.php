@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Previews\Application\Jobs;
+namespace Forest\Previews\Application\Jobs;
 
-use Falak\Previews\Application\PreviewLifecycle;
+use Forest\Previews\Application\PreviewLifecycle;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 

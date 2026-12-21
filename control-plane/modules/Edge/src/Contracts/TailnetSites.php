@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Edge\Contracts;
+namespace Forest\Edge\Contracts;
 
 /**
  * "Tailscale only" sites (docs/plans/TAILSCALE.md), for Network: a server serving one must stay on the tailnet.

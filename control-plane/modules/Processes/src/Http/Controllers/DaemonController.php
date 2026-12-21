@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Processes\Http\Controllers;
+namespace Forest\Processes\Http\Controllers;
 
-use Falak\Config\Contracts\ItemKey;
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Kernel\Http\Controller;
-use Falak\Processes\Application\Actions\DeleteProcess;
-use Falak\Processes\Application\Actions\SaveDaemon;
-use Falak\Processes\Domain\Models\Daemon;
-use Falak\Processes\Http\Requests\ProcessRules;
-use Falak\Sites\Contracts\Data\SiteData;
+use Forest\Config\Contracts\ItemKey;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Kernel\Http\Controller;
+use Forest\Processes\Application\Actions\DeleteProcess;
+use Forest\Processes\Application\Actions\SaveDaemon;
+use Forest\Processes\Domain\Models\Daemon;
+use Forest\Processes\Http\Requests\ProcessRules;
+use Forest\Sites\Contracts\Data\SiteData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -29,7 +29,7 @@ final class DaemonController extends Controller
         $site = $this->site($request, $site, 'processes.manage');
         $data = $request->validate(ProcessRules::daemon($site));
 
-        // A name falak.yaml uses is its daemon's identity: another one by that name (or reading as its key) would be
+        // A name forest.yaml uses is its daemon's identity: another one by that name (or reading as its key) would be
         // ambiguous.
         $name = trim((string) $data['name']);
 
@@ -66,7 +66,7 @@ final class DaemonController extends Controller
     {
         $model = Daemon::query()->where('site_id', $site->id)->findOrFail(strtolower($id));
 
-        // Managed by the project's falak.yaml: changed through the file only.
+        // Managed by the project's forest.yaml: changed through the file only.
         app(ManagedResources::class)->managed('daemon', $model->id)->guardWhole('daemon', '/daemons');
 
         return $model;

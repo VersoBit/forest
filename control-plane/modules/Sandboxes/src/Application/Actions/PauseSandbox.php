@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Sandboxes\Application\Actions;
+namespace Forest\Sandboxes\Application\Actions;
 
-use Falak\Sandboxes\Application\SandboxAgent;
-use Falak\Sandboxes\Domain\Models\Sandbox;
+use Forest\Sandboxes\Application\SandboxAgent;
+use Forest\Sandboxes\Domain\Models\Sandbox;
 
 /**
  * Pause and resume a sandbox (`runsc pause/resume`, sandbox.v2), waiting for the agent. A paused sandbox uses no CPU;

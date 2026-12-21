@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * The instance's preview domain (one row): pull request previews are served as <label>.<domain>. With a Cloudflare
- * credential Falak keeps `*.<domain>` pointing at the preview edge server, which holds a DNS-01 wildcard certificate;
+ * credential Forest keeps `*.<domain>` pointing at the preview edge server, which holds a DNS-01 wildcard certificate;
  * previews on other servers get a record per host (edge_preview_records).
  */
 return new class extends Migration

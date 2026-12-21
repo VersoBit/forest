@@ -1,11 +1,11 @@
 <?php
 
-use Falak\Terminal\Http\Controllers\Api\ConsoleApiController;
-use Falak\Terminal\Http\Controllers\NetCaptureController;
-use Falak\Terminal\Http\Controllers\NetToolController;
+use Forest\Terminal\Http\Controllers\Api\ConsoleApiController;
+use Forest\Terminal\Http\Controllers\NetCaptureController;
+use Forest\Terminal\Http\Controllers\NetToolController;
 use Illuminate\Support\Facades\Route;
 
-// `falak console` (docs/plans/CONSOLE.md): open a console and dial the relay URL it answers with.
+// `forest console` (docs/plans/CONSOLE.md): open a console and dial the relay URL it answers with.
 Route::middleware(['auth:sanctum', 'org'])->prefix('v1')->name('api.v1.')->group(function () {
     Route::get('sites/{site}/console', [ConsoleApiController::class, 'siteOptions'])->name('sites.console.options');
     Route::post('sites/{site}/console', [ConsoleApiController::class, 'site'])->middleware('throttle:30,1')->name('sites.console');
@@ -16,7 +16,7 @@ Route::middleware(['auth:sanctum', 'org'])->prefix('v1')->name('api.v1.')->group
     Route::delete('terminal/sessions/{session}', [ConsoleApiController::class, 'destroy'])->name('terminal.sessions.destroy');
 });
 
-// `falak net` (docs/plans/network/tools.md): run a tool, then poll the run for its output.
+// `forest net` (docs/plans/network/tools.md): run a tool, then poll the run for its output.
 Route::middleware(['auth:sanctum', 'org'])->prefix('v1')->name('api.v1.')->group(function () {
     Route::get('net-tools/runs/{run}', [NetToolController::class, 'show'])->name('net-tools.runs.show');
 
@@ -27,7 +27,7 @@ Route::middleware(['auth:sanctum', 'org'])->prefix('v1')->name('api.v1.')->group
     });
 });
 
-// `falak net capture` (docs/plans/network/capture.md): start, follow, cancel, download.
+// `forest net capture` (docs/plans/network/capture.md): start, follow, cancel, download.
 Route::middleware(['auth:sanctum', 'org'])->prefix('v1')->name('api.v1.')->group(function () {
     Route::get('net-captures', [NetCaptureController::class, 'index'])->name('net-captures.index');
     Route::get('net-captures/{capture}', [NetCaptureController::class, 'show'])->name('net-captures.show');

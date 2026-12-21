@@ -20,7 +20,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/localedge"
+	"github.com/VersoBit/forest/agent/internal/localedge"
 )
 
 // DefaultAPIVersion is the highest API version this client speaks (Docker Engine 24+).
@@ -539,7 +539,7 @@ type HostConfig struct {
 }
 
 // Local is the control-plane machine's local-edge.env (zero elsewhere), set once at agent start (agent.Build):
-//   - every container the agent creates, and every compose service, is put under Local.Slice() (falak.slice,
+//   - every container the agent creates, and every compose service, is put under Local.Slice() (forest.slice,
 //     capped so workloads can never starve the panel);
 //   - workloads may not share the host's network or PID namespace, nor run privileged (they would reach the control
 //     plane's own services);

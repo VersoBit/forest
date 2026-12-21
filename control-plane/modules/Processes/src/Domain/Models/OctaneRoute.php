@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Processes\Domain\Models;
+namespace Forest\Processes\Domain\Models;
 
-use Falak\Processes\Domain\Enums\OctaneRouteStatus;
-use Falak\Sites\Contracts\OctaneServer;
+use Forest\Processes\Domain\Enums\OctaneRouteStatus;
+use Forest\Sites\Contracts\OctaneServer;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;

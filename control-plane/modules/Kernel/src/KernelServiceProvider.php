@@ -1,19 +1,19 @@
 <?php
 
-namespace Falak\Kernel;
+namespace Forest\Kernel;
 
-use Falak\Kernel\Http\HostSessionGuard;
-use Falak\Kernel\Network\EndpointGuard;
-use Falak\Kernel\Security\Casts\SealedGuard;
-use Falak\Kernel\Security\Console\CheckKeysCommand;
-use Falak\Kernel\Security\Console\GenerateKekCommand;
-use Falak\Kernel\Security\Console\RotateDataKeyCommand;
-use Falak\Kernel\Security\Console\RotateKekCommand;
-use Falak\Kernel\Security\KeyEncryptionKeys;
-use Falak\Kernel\Security\KeyRing;
-use Falak\Kernel\Security\SealedColumns;
-use Falak\Kernel\Security\Sealer;
-use Falak\Kernel\Support\ModuleServiceProvider;
+use Forest\Kernel\Http\HostSessionGuard;
+use Forest\Kernel\Network\EndpointGuard;
+use Forest\Kernel\Security\Casts\SealedGuard;
+use Forest\Kernel\Security\Console\CheckKeysCommand;
+use Forest\Kernel\Security\Console\GenerateKekCommand;
+use Forest\Kernel\Security\Console\RotateDataKeyCommand;
+use Forest\Kernel\Security\Console\RotateKekCommand;
+use Forest\Kernel\Security\KeyEncryptionKeys;
+use Forest\Kernel\Security\KeyRing;
+use Forest\Kernel\Security\SealedColumns;
+use Forest\Kernel\Security\Sealer;
+use Forest\Kernel\Support\ModuleServiceProvider;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 
@@ -40,7 +40,7 @@ class KernelServiceProvider extends ModuleServiceProvider
     protected function bootModule(): void
     {
         // The session guard with a `__Host-` remember-me cookie (config/auth.php guards.web.driver).
-        Auth::extend('falak-session', function ($app, string $name, array $config) {
+        Auth::extend('forest-session', function ($app, string $name, array $config) {
             $guard = new HostSessionGuard(
                 $name,
                 Auth::createUserProvider($config['provider'] ?? null),

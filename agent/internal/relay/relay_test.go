@@ -18,8 +18,8 @@ import (
 
 const (
 	vectorKey   = "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-	vectorHex   = "0f39093fd3813fb62ac265d353c61a32221cded696810b5a38c87671d252bc9e"
-	vectorToken = "eyJ2IjoxLCJzaWQiOiIwMUpURVNUU0VTU0lPTjAwMDAwMDAwMDAwMDAiLCJhdWQiOiJjbGllbnQiLCJzdWIiOiIwMUpURVNUVVNFUjAwMDAwMDAwMDAwMDAwMDAwIiwidyI6dHJ1ZSwiZXhwIjoxOTAwMDAwMDAwLCJuIjoiYWJjMTIzIn0.PtCiVt0KkqNOxHVpYCgRJumDkqjyxeKI2TIuZEm8x7E"
+	vectorHex   = "191e84fdfeac820a820d272a85083cf11d70f1867f97e94fcd02a581d2340666"
+	vectorToken = "eyJ2IjoxLCJzaWQiOiIwMUpURVNUU0VTU0lPTjAwMDAwMDAwMDAwMDAiLCJhdWQiOiJjbGllbnQiLCJzdWIiOiIwMUpURVNUVVNFUjAwMDAwMDAwMDAwMDAwMDAwIiwidyI6dHJ1ZSwiZXhwIjoxOTAwMDAwMDAwLCJuIjoiYWJjMTIzIn0.suon2JXPCiYwyPa95ZHauBbUDayKEnH4aiOTP3f5HKQ"
 	vectorSID   = "01JTESTSESSION0000000000000"
 )
 
@@ -137,11 +137,41 @@ func (h *harness) ws(path string) string { return "ws" + strings.TrimPrefix(h.sr
 
 func (h *harness) agent(sid string) *websocket.Conn {
 	h.t.Helper()
+	before := h.agentAttaches(sid)
 	c, resp, err := h.dialAgent(sid, true)
 	if err != nil {
 		h.t.Fatalf("agent dial: %v %v", err, resp)
 	}
-	return c
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		h.s.mu.Lock()
+		hb := h.s.hubs[sid]
+		h.s.mu.Unlock()
+		if hb != nil {
+			hb.mu.Lock()
+			attached := hb.agent != nil && hb.attaches > before
+			hb.mu.Unlock()
+			if attached {
+				return c
+			}
+		}
+		if time.Now().After(deadline) {
+			h.t.Fatal("agent did not attach")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func (h *harness) agentAttaches(sid string) int {
+	h.s.mu.Lock()
+	hb := h.s.hubs[sid]
+	h.s.mu.Unlock()
+	if hb == nil {
+		return 0
+	}
+	hb.mu.Lock()
+	defer hb.mu.Unlock()
+	return hb.attaches
 }
 
 func (h *harness) dialAgent(sid string, fingerprint bool) (*websocket.Conn, *http.Response, error) {
@@ -248,11 +278,19 @@ func TestClientWaitsThenAgentAttaches(t *testing.T) {
 			t.Fatalf("close: %v", err)
 		}
 	}
-	h.s.mu.Lock()
-	n := len(h.s.hubs)
-	h.s.mu.Unlock()
-	if n != 0 {
-		t.Fatalf("hubs left: %d", n)
+	// Peer writers may finish sending the close frames before hub.end removes the hub.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		h.s.mu.Lock()
+		n := len(h.s.hubs)
+		h.s.mu.Unlock()
+		if n == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("hubs left: %d", n)
+		}
+		time.Sleep(time.Millisecond)
 	}
 }
 

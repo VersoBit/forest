@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\SourceControl\Events;
+namespace Forest\SourceControl\Events;
 
-use Falak\SourceControl\Contracts\Data\PullRequestData;
+use Forest\SourceControl\Contracts\Data\PullRequestData;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**

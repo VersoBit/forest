@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Network\Application\Jobs;
+namespace Forest\Network\Application\Jobs;
 
-use Falak\Network\Infrastructure\PtrResolver;
+use Forest\Network\Infrastructure\PtrResolver;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;

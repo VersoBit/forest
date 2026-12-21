@@ -1,7 +1,7 @@
-import { Button, IconButton } from '@/components/falak/button';
-import { CopyButton } from '@/components/falak/copy-button';
-import { LogViewer, type LogLine } from '@/components/falak/log-viewer';
-import { Tag } from '@/components/falak/tag';
+import { Button, IconButton } from '@/components/forest/button';
+import { CopyButton } from '@/components/forest/copy-button';
+import { LogViewer, type LogLine } from '@/components/forest/log-viewer';
+import { Tag } from '@/components/forest/tag';
 import { cn } from '@/lib/utils';
 import { Link } from '@inertiajs/react';
 import { format } from 'date-fns';
@@ -152,7 +152,7 @@ export function useLogStream(filters: LogFilters, { enabled = true, follow = tru
     return { lines, state, live, olderCursor, loadingOlder, loadOlder, retry: () => setAttempt((value) => value + 1) };
 }
 
-/** Log stream rendered in the Falak LogViewer with follow/pause, load older and a line details drawer (→ trace). */
+/** Log stream rendered in the Forest LogViewer with follow/pause, load older and a line details drawer (→ trace). */
 export function LogStreamView({
     lines,
     live,
@@ -240,8 +240,8 @@ export function LogStreamView({
                             </Tag>
                             <span className="text-fg-muted tabular font-mono text-xs">{format(new Date(detail.at), 'yyyy-MM-dd HH:mm:ss.SSS')}</span>
                             {detail.labels.service_name && <Tag>{detail.labels.service_name}</Tag>}
-                            {detail.labels.falak_server_id && (
-                                <Tag>{serverNames[detail.labels.falak_server_id.toLowerCase()] ?? detail.labels.falak_server_id}</Tag>
+                            {detail.labels.forest_server_id && (
+                                <Tag>{serverNames[detail.labels.forest_server_id.toLowerCase()] ?? detail.labels.forest_server_id}</Tag>
                             )}
                         </div>
                         <div className="flex items-center gap-1">

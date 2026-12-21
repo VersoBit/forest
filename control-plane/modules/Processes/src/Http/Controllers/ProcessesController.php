@@ -1,19 +1,19 @@
 <?php
 
-namespace Falak\Processes\Http\Controllers;
+namespace Forest\Processes\Http\Controllers;
 
 use DateTimeZone;
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Kernel\Http\Controller;
-use Falak\Processes\Domain\Models\Daemon;
-use Falak\Processes\Domain\Models\Schedule;
-use Falak\Processes\Domain\Models\ServerState;
-use Falak\Processes\Domain\Models\Worker;
-use Falak\Processes\Infrastructure\ProgramNames;
-use Falak\Processes\Infrastructure\StateCompiler;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Sites\Contracts\SiteRuntime;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Kernel\Http\Controller;
+use Forest\Processes\Domain\Models\Daemon;
+use Forest\Processes\Domain\Models\Schedule;
+use Forest\Processes\Domain\Models\ServerState;
+use Forest\Processes\Domain\Models\Worker;
+use Forest\Processes\Infrastructure\ProgramNames;
+use Forest\Processes\Infrastructure\StateCompiler;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Sites\Contracts\SiteRuntime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,6 +53,16 @@ final class ProcessesController extends Controller
             $items[] = ['kind' => 'web', 'id' => null, 'program' => ProgramNames::app($site->slug), 'label' => 'Web process', 'command' => $start, 'detail' => $site->appPort !== null ? "PORT={$site->appPort}" : null, 'instances' => 1, 'server_ids' => []];
         }
 
+        if ($site->usesDedicatedFrankenPhp() && $site->phpPort !== null && $site->dedicatedFrankenPhpBinary() !== null) {
+            $items[] = [
+                'kind' => 'web', 'id' => null, 'program' => ProgramNames::frankenphp($site->slug),
+                'label' => 'FrankenPHP PHP '.$site->phpVersion,
+                'command' => (string) $site->dedicatedFrankenPhpBinary().' php-server',
+                'detail' => "127.0.0.1:{$site->phpPort}",
+                'instances' => 1, 'server_ids' => [],
+            ];
+        }
+
         if ($laravel && $site->laravel->horizon) {
             $items[] = ['kind' => 'horizon', 'id' => null, 'program' => ProgramNames::horizon($site->slug), 'label' => 'Horizon', 'command' => $site->phpBinary().' artisan horizon', 'detail' => null, 'instances' => 1, 'server_ids' => []];
         }
@@ -72,7 +82,7 @@ final class ProcessesController extends Controller
                 'detail' => null,
                 'instances' => $worker->processes,
                 'server_ids' => $worker->server_ids ?? [],
-                // What the project's falak.yaml manages of it (read-only in the panel), null when nothing.
+                // What the project's forest.yaml manages of it (read-only in the panel), null when nothing.
                 'managed' => $managed->managed('worker', $worker->id)->toArray(),
                 'config' => [
                     'connection' => $worker->connection,
@@ -103,7 +113,7 @@ final class ProcessesController extends Controller
                 'detail' => null,
                 'instances' => $daemon->instances,
                 'server_ids' => $daemon->server_ids ?? [],
-                // What the project's falak.yaml manages of it (read-only in the panel), null when nothing.
+                // What the project's forest.yaml manages of it (read-only in the panel), null when nothing.
                 'managed' => $managed->managed('daemon', $daemon->id)->toArray(),
                 'config' => [
                     'name' => $daemon->name,
@@ -138,7 +148,7 @@ final class ProcessesController extends Controller
                 'instances' => 1,
                 'server_ids' => [],
                 'deployed' => isset($jobs[$job]),
-                // What the project's falak.yaml manages of it (read-only in the panel), null when nothing.
+                // What the project's forest.yaml manages of it (read-only in the panel), null when nothing.
                 'managed' => $managed->managed('schedule', $schedule->id)->toArray(),
                 'config' => [
                     'name' => $schedule->name,

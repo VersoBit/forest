@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/volume.restore.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/volume.restore.schema.json",
   "title": "volume.restore — download a volume.archive snapshot (sha256 checked) into a new or empty volume, created when missing",
-  "x-falak-forget-secrets": [
+  "x-forest-forget-secrets": [
     "encryption.key",
     "encryption.identity"
   ],
@@ -45,7 +45,7 @@
           "type": "string",
           "pattern": "^/[^\\x00]*$",
           "maxLength": 4096,
-          "description": "bind: the host path (within the agent's FALAK_VOLUME_BIND_ALLOW); shared_path: the site's shared path (under the sites root). sized volumes live at /var/lib/falak/volumes/<id>"
+          "description": "bind: the host path (within the agent's FOREST_VOLUME_BIND_ALLOW); shared_path: the site's shared path (under the sites root). sized volumes live at /var/lib/forest/volumes/<id>"
         }
       },
       "allOf": [

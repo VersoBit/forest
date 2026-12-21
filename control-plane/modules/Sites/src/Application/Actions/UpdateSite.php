@@ -1,17 +1,18 @@
 <?php
 
-namespace Falak\Sites\Application\Actions;
+namespace Forest\Sites\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sites\Application\SiteRules;
-use Falak\Sites\Application\SourceControlLinker;
-use Falak\Sites\Application\TargetProvisioner;
-use Falak\Sites\Contracts\BuildMode;
-use Falak\Sites\Contracts\OctaneServer;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\Sites\Events\SiteUpdated;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sites\Application\SiteRules;
+use Forest\Sites\Application\SourceControlLinker;
+use Forest\Sites\Application\TargetProvisioner;
+use Forest\Sites\Contracts\BuildMode;
+use Forest\Sites\Contracts\NodeRuntime;
+use Forest\Sites\Contracts\OctaneServer;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\Sites\Events\SiteUpdated;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -47,6 +48,7 @@ final class UpdateSite
         $runtime = isset($data['runtime']) ? SiteRuntime::from((string) $data['runtime']) : $site->runtime;
         $buildMode = isset($data['build_mode']) ? BuildMode::from((string) $data['build_mode']) : $site->build_mode;
         $phpVersion = $runtime->isPhp() ? (string) ($data['php_version'] ?? $site->php_version ?? '') : null;
+        $nodeVersion = array_key_exists('node_version', $data) ? ($data['node_version'] !== null ? (string) $data['node_version'] : null) : $site->node_version;
 
         if ($runtime->isPhp() && $phpVersion === '') {
             throw ValidationException::withMessages(['php_version' => 'Pick a PHP version.']);
@@ -62,6 +64,7 @@ final class UpdateSite
 
         $this->rules->runtimeAndFramework($site->framework, $runtime, $buildMode);
         $this->rules->targets($site->organization_id, $site->serverIds(), $runtime, $phpVersion, $buildMode, leaderId: $site->leaderTarget()?->server_id);
+        $this->rules->nodeTargets($site->organization_id, $site->serverIds(), $runtime, $nodeVersion);
 
         if (array_key_exists('source_connection_id', $data)) {
             $this->rules->connection($site->organization_id, $data['source_connection_id']);
@@ -85,7 +88,7 @@ final class UpdateSite
             unset($attributes['app_port']);
             $attributes['container_port'] = null;
         } elseif ($runtime === SiteRuntime::Docker) {
-            // Users set the container port only (app_port from older clients meant it); the loopback host port stays Falak's.
+            // Users set the container port only (app_port from older clients meant it); the loopback host port stays Forest's.
             $listen = $attributes['container_port'] ?? $attributes['app_port'] ?? $site->container_port ?? $site->app_port ?? config('sites.default_container_port', 3000);
             $attributes['container_port'] = (int) $listen;
             $attributes['app_port'] = $site->app_port ?? $this->rules->freePort($site->serverIds(), $site->id);
@@ -99,6 +102,13 @@ final class UpdateSite
 
         if ($runtime !== SiteRuntime::Docker) {
             $attributes['container_port'] = null;
+        }
+
+        if ($this->rules->requiresDedicatedFrankenPhp($runtime, $phpVersion)) {
+            $attributes['php_port'] = $site->php_port ?? $this->rules->freePhpPort($site->serverIds(), $site->id);
+            $this->rules->portAvailable((int) $attributes['php_port'], $site->serverIds(), $site->id, 'php_port');
+        } else {
+            $attributes['php_port'] = null;
         }
 
         $site->fill($attributes);
@@ -145,10 +155,14 @@ final class UpdateSite
             }
         }
 
-        // PHP-FPM pools follow the runtime and PHP version.
+        // PHP-FPM pools follow the runtime and PHP version. Opt-in Node (26+) installs its isolated toolchain on
+        // each target when the site switches to it.
         $poolChanged = array_intersect(['runtime', 'php_version'], $changed) !== [];
+        $nodeChanged = $site->runtime === SiteRuntime::Node
+            && NodeRuntime::isIsolated($site->node_version)
+            && array_intersect(['runtime', 'node_version'], $changed) !== [];
 
-        if (! $poolChanged) {
+        if (! $poolChanged && ! $nodeChanged) {
             return;
         }
 

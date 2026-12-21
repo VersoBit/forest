@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Edge\Contracts;
+namespace Forest\Edge\Contracts;
 
-use Falak\Edge\Contracts\Data\PreviewDomainData;
+use Forest\Edge\Contracts\Data\PreviewDomainData;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
  * TLS: with Cloudflare, the preview edge server holds one `*.<domain>` certificate (ACME DNS-01) that serves every
  * preview host there; a preview on another server gets an A record for its host and its own certificate (HTTP-01).
  * Without a managed DNS provider the user keeps `*.<domain>` pointing at the edge server and each live preview host
- * gets an HTTP-01 certificate as it is routed: only hosts Falak routes ever get one (never on demand for any name).
+ * gets an HTTP-01 certificate as it is routed: only hosts Forest routes ever get one (never on demand for any name).
  */
 interface PreviewDomains
 {
@@ -32,7 +32,7 @@ interface PreviewDomains
      */
     public function configure(string $organizationId, string $domain, ?string $dnsCredentialId, string $serverId, ?string $actorId = null): PreviewDomainData;
 
-    /** Stop serving previews under the domain (the wildcard record Falak created is deleted). */
+    /** Stop serving previews under the domain (the wildcard record Forest created is deleted). */
     public function clear(): void;
 
     /**
@@ -43,7 +43,7 @@ interface PreviewDomains
      */
     public function route(string $siteId, string $host, ?string $service = null): void;
 
-    /** Delete the DNS records Falak made for the site's preview hosts (its domains go with the site). */
+    /** Delete the DNS records Forest made for the site's preview hosts (its domains go with the site). */
     public function release(string $siteId): void;
 
     /** Whether a name is free (no domain row, no preview record). */

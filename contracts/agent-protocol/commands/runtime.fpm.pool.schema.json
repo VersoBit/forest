@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/runtime.fpm.pool.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/runtime.fpm.pool.schema.json",
   "title": "runtime.fpm.pool — PHP-FPM pool for one site",
   "type": "object",
   "additionalProperties": false,
@@ -18,13 +18,14 @@
         "8.2",
         "8.3",
         "8.4",
-        "8.5"
+        "8.5",
+        "8.6"
       ]
     },
     "pool": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
-      "description": "Site slug (directory name under /srv/falak/sites)"
+      "description": "Site slug (directory name under /srv/forest/sites)"
     },
     "user": {
       "type": "string",
@@ -37,7 +38,7 @@
     "listen": {
       "type": "string",
       "pattern": "^/",
-      "description": "Unix socket; default /run/php/falak-<pool>-<php_version>.sock"
+      "description": "Unix socket; default /run/php/forest-<pool>-<php_version>.sock"
     },
     "pm": {
       "enum": [
@@ -97,7 +98,7 @@
     "slice": {
       "type": "string",
       "pattern": "^[a-z0-9_]{1,80}$",
-      "description": "Run the pool in its own PHP-FPM master (falak-fpm-<pool>.service, Slice=falak-<slice>.slice) — one shared master's pools share its cgroup, so per-site limits need their own master. Omitted: the shared phpX.Y-fpm master. The socket path is the same either way."
+      "description": "Run the pool in its own PHP-FPM master (forest-fpm-<pool>.service, Slice=forest-<slice>.slice) — one shared master's pools share its cgroup, so per-site limits need their own master. Omitted: the shared phpX.Y-fpm master. The socket path is the same either way."
     },
     "oom_score_adj": {
       "type": "integer",
@@ -111,7 +112,7 @@
       "minimum": 0,
       "maximum": 3600,
       "default": 0,
-      "description": "Seconds after which a request's backtrace is written to the pool's slow log, /var/log/falak/php-fpm-slow/<pool>.log (request_slowlog_timeout, slowlog); 0 = off. A pool setting: works in the shared master and in an own one alike (feature runtime.fpm.slowlog)"
+      "description": "Seconds after which a request's backtrace is written to the pool's slow log, /var/log/forest/php-fpm-slow/<pool>.log (request_slowlog_timeout, slowlog); 0 = off. A pool setting: works in the shared master and in an own one alike (feature runtime.fpm.slowlog)"
     }
   },
   "$defs": {

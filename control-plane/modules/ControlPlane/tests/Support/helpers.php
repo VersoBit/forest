@@ -1,12 +1,12 @@
 <?php
 
 /**
- * A fresh temporary host channel directory, set as controlplane.host_channel_dir (as falak-ctl mounts /falak/host),
- * with the channel.json falak-ctl writes once its units are installed.
+ * A fresh temporary host channel directory, set as controlplane.host_channel_dir (as forest-ctl mounts /forest/host),
+ * with the channel.json forest-ctl writes once its units are installed.
  */
 function host_channel(): string
 {
-    $dir = sys_get_temp_dir().'/falak-host-'.getmypid().'-'.bin2hex(random_bytes(4));
+    $dir = sys_get_temp_dir().'/forest-host-'.getmypid().'-'.bin2hex(random_bytes(4));
     mkdir($dir, 0700, true);
     config(['controlplane.host_channel_dir' => $dir]);
 
@@ -41,7 +41,7 @@ function github_release(array $overrides = []): array
 {
     return [
         'tag_name' => 'v0.24.0',
-        'html_url' => 'https://github.com/falak-sh/falak/releases/tag/v0.24.0',
+        'html_url' => 'https://github.com/VersoBit/forest/releases/tag/v0.24.0',
         'published_at' => '2026-10-17T10:00:00Z',
         'draft' => false,
         'prerelease' => false,

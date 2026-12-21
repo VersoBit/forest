@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Secrets\Domain\Models;
+namespace Forest\Secrets\Domain\Models;
 
-use Falak\Secrets\Application\SecretCipher;
+use Forest\Secrets\Application\SecretCipher;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

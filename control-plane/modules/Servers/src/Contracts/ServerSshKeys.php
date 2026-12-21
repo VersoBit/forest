@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Servers\Contracts;
+namespace Forest\Servers\Contracts;
 
 /**
- * What Falak lets log in to a server over SSH (Security's baseline report compares the server against it).
+ * What Forest lets log in to a server over SSH (Security's baseline report compares the server against it).
  */
 interface ServerSshKeys
 {
     /**
-     * The public keys Falak installs, per unix user (the falak and root users), as OpenSSH lines.
+     * The public keys Forest installs, per unix user (the forest and root users), as OpenSSH lines.
      *
      * @return array<string, list<string>>
      */

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Servers\Application;
+namespace Forest\Servers\Application;
 
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Events\ServerUpdated;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Events\ServerUpdated;
 
 final class ServerStatusUpdater
 {

@@ -1,10 +1,10 @@
 <?php
 
-use Falak\Config\Domain\Enums\RunStatus;
-use Falak\Config\Domain\Enums\RunTrigger;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Edge\Domain\Models\Domain;
+use Forest\Config\Domain\Enums\RunStatus;
+use Forest\Config\Domain\Enums\RunTrigger;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Edge\Domain\Models\Domain;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -100,7 +100,7 @@ it('records a failed run only for branches the applied file binds, when the file
     $world->file(CONFIG_PUSH_FILE);
     $world->push(config_sha('b'));
     $world->settle();
-    unset($world->deploy->sourceControl->files['falak.yaml']);
+    unset($world->deploy->sourceControl->files['forest.yaml']);
 
     $world->push(config_sha('c'), 'feature');
     expect(ConfigRun::query()->where('commit', config_sha('c'))->exists())->toBeFalse();
@@ -110,7 +110,7 @@ it('records a failed run only for branches the applied file binds, when the file
     expect($missing->status)->toBe(RunStatus::Failed)
         ->and($missing->trigger)->toBe(RunTrigger::Push)
         ->and($missing->environment)->toBe('production')
-        ->and($missing->error)->toContain("falak.yaml doesn't exist at dddddddddddd")
+        ->and($missing->error)->toContain("forest.yaml doesn't exist at dddddddddddd")
         ->and(Deployment::query()->where('commit', config_sha('d'))->count())->toBe(1); // push to deploy fallback
 
     $world->file("version: 1\nunits:\n  web:\n    type: app\n    runtime: frankenphp\n    php: 8.4\nenvironments:\n  production: { branch: main }\n");

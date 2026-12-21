@@ -1,4 +1,4 @@
-import { Button, Callout } from '@/components/falak';
+import { Button, Callout } from '@/components/forest';
 import { requestJson } from '@/lib/http';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -13,7 +13,7 @@ export interface ConfigDrift {
 }
 
 /**
- * A banner on the canvas when the environment no longer matches the falak.yaml last applied to it. Renders nothing
+ * A banner on the canvas when the environment no longer matches the forest.yaml last applied to it. Renders nothing
  * for projects without a file, environments in sync, or when the user can't read config.
  */
 export function ConfigDriftBanner({ projectId, environment }: { projectId: string; environment: string }) {
@@ -51,7 +51,7 @@ export function ConfigDriftBanner({ projectId, environment }: { projectId: strin
         <div className="max-w-md" data-testid="config-drift-banner">
             <Callout
                 tone="warning"
-                title={`${drift.environment} drifted from falak.yaml`}
+                title={`${drift.environment} drifted from forest.yaml`}
                 action={
                     <div className="flex gap-2">
                         <Button size="sm" variant="ghost" loading={checking} onClick={check}>

@@ -1,26 +1,26 @@
 <?php
 
-namespace Falak\SourceControl\Infrastructure;
+namespace Forest\SourceControl\Infrastructure;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\SourceControl\Contracts\Data\CheckoutCredentials;
-use Falak\SourceControl\Contracts\Data\CommitData;
-use Falak\SourceControl\Contracts\Data\ConnectionData;
-use Falak\SourceControl\Contracts\Data\DeployKeyData;
-use Falak\SourceControl\Contracts\Data\RepositoryData;
-use Falak\SourceControl\Contracts\Data\WebhookData;
-use Falak\SourceControl\Contracts\Exceptions\ConnectionNotFound;
-use Falak\SourceControl\Contracts\Exceptions\SourceControlException;
-use Falak\SourceControl\Contracts\Exceptions\TreeTruncated;
-use Falak\SourceControl\Contracts\SourceControlGateway;
-use Falak\SourceControl\Domain\Models\Connection;
-use Falak\SourceControl\Domain\Models\DeployKey;
-use Falak\SourceControl\Domain\Models\Webhook;
-use Falak\SourceControl\Infrastructure\GitHubApp\AppCredentials;
-use Falak\SourceControl\Infrastructure\GitHubApp\AppManifest;
-use Falak\SourceControl\Infrastructure\Providers\CustomGitClient;
-use Falak\SourceControl\Infrastructure\Providers\ProviderClient;
-use Falak\SourceControl\Infrastructure\Providers\ProviderClients;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\SourceControl\Contracts\Data\CheckoutCredentials;
+use Forest\SourceControl\Contracts\Data\CommitData;
+use Forest\SourceControl\Contracts\Data\ConnectionData;
+use Forest\SourceControl\Contracts\Data\DeployKeyData;
+use Forest\SourceControl\Contracts\Data\RepositoryData;
+use Forest\SourceControl\Contracts\Data\WebhookData;
+use Forest\SourceControl\Contracts\Exceptions\ConnectionNotFound;
+use Forest\SourceControl\Contracts\Exceptions\SourceControlException;
+use Forest\SourceControl\Contracts\Exceptions\TreeTruncated;
+use Forest\SourceControl\Contracts\SourceControlGateway;
+use Forest\SourceControl\Domain\Models\Connection;
+use Forest\SourceControl\Domain\Models\DeployKey;
+use Forest\SourceControl\Domain\Models\Webhook;
+use Forest\SourceControl\Infrastructure\GitHubApp\AppCredentials;
+use Forest\SourceControl\Infrastructure\GitHubApp\AppManifest;
+use Forest\SourceControl\Infrastructure\Providers\CustomGitClient;
+use Forest\SourceControl\Infrastructure\Providers\ProviderClient;
+use Forest\SourceControl\Infrastructure\Providers\ProviderClients;
 use Illuminate\Support\Str;
 
 final class EloquentSourceControlGateway implements SourceControlGateway
@@ -217,7 +217,7 @@ final class EloquentSourceControlGateway implements SourceControlGateway
 
         if ($connection->isApp()) {
             // The app's own webhook delivers pushes for every repository of the installation; the row only marks
-            // the repository as one Falak deploys from.
+            // the repository as one Forest deploys from.
             if (! $webhook->installed) {
                 $webhook->forceFill(['installed' => true, 'install_error' => null])->save();
             }

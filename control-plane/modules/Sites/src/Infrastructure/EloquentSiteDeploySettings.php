@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Sites\Infrastructure;
+namespace Forest\Sites\Infrastructure;
 
-use Falak\Sites\Application\Actions\UpdateSite;
-use Falak\Sites\Contracts\SiteDeploySettings;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Sites\Application\Actions\UpdateSite;
+use Forest\Sites\Contracts\SiteDeploySettings;
+use Forest\Sites\Domain\Models\Site;
 
 final class EloquentSiteDeploySettings implements SiteDeploySettings
 {

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Edge\Domain\Models;
+namespace Forest\Edge\Domain\Models;
 
 use Illuminate\Database\Eloquent\Model;
 

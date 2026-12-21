@@ -1,26 +1,26 @@
 <?php
 
-namespace Falak\Templates\Application\Actions;
+namespace Forest\Templates\Application\Actions;
 
-use Falak\Deployments\Contracts\DeploymentTrigger;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Projects\Contracts\Data\EnvironmentData;
-use Falak\Sites\Contracts\Data\CreatedSite;
-use Falak\Sites\Contracts\Data\DomainChoice;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\Data\SitePlacement;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteDomains;
-use Falak\Sites\Contracts\SiteFactory;
-use Falak\Templates\Application\Compose\FalakPlaceholders;
-use Falak\Templates\Application\Inputs\InputResolver;
-use Falak\Templates\Domain\Template;
+use Forest\Deployments\Contracts\DeploymentTrigger;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Projects\Contracts\Data\EnvironmentData;
+use Forest\Sites\Contracts\Data\CreatedSite;
+use Forest\Sites\Contracts\Data\DomainChoice;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\Data\SitePlacement;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteDomains;
+use Forest\Sites\Contracts\SiteFactory;
+use Forest\Templates\Application\Compose\ForestPlaceholders;
+use Forest\Templates\Application\Inputs\InputResolver;
+use Forest\Templates\Domain\Template;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Create a compose site from a template and start its first deployment (docs/COMPOSE_TEMPLATES.md §3, §5):
- * resolve inputs (generated once), pick domains (generated, test or the user's), render the Falak placeholders,
+ * resolve inputs (generated once), pick domains (generated, test or the user's), render the Forest placeholders,
  * then SiteFactory::create with the §5 compose fields, placed in the environment at the given position.
  */
 final class DeployTemplate
@@ -109,7 +109,7 @@ final class DeployTemplate
      */
     private function create(EnvironmentData $environment, ?string $userId, Template $template, string $name, string $slug, array $values, array $customDomains, array $effective, array $serverIds, ?int $x, ?int $y): CreatedSite
     {
-        $render = fn (string $text) => FalakPlaceholders::render($text, $effective, $slug);
+        $render = fn (string $text) => ForestPlaceholders::render($text, $effective, $slug);
 
         return $this->sites->create($environment->organizationId, $userId, [
             'name' => $name,
@@ -211,7 +211,7 @@ final class DeployTemplate
     }
 
     /**
-     * Domains Falak placeholders render to: the custom domain, else the test domain (`<slug>.<base>` for the first
+     * Domains Forest placeholders render to: the custom domain, else the test domain (`<slug>.<base>` for the first
      * public service, `<service>-<slug>.<base>` for the others — docs/COMPOSE_TEMPLATES.md §1.3).
      *
      * @param  array<string, ?string>  $custom

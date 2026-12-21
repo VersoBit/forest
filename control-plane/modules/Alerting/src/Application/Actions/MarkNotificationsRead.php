@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Alerting\Application\Actions;
+namespace Forest\Alerting\Application\Actions;
 
-use Falak\Alerting\Domain\Models\Notification;
+use Forest\Alerting\Domain\Models\Notification;
 
 final class MarkNotificationsRead
 {

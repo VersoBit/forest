@@ -14,8 +14,8 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
-	"github.com/OthmanHaba/falak/agent/internal/relay"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/relay"
 )
 
 // fakeTerminal records raw mode and serves a fixed size; resize() fires a window change.
@@ -172,7 +172,7 @@ func send(c *websocket.Conn, typ websocket.MessageType, s string) {
 
 func (f *consoleFixture) app(stdin io.Reader, term Terminal) (*App, *bytes.Buffer, *bytes.Buffer) {
 	out, errb := &bytes.Buffer{}, &bytes.Buffer{}
-	env := map[string]string{"FALAK_URL": f.api.URL, "FALAK_TOKEN": token, "FALAK_CONFIG_DIR": f.t.TempDir()}
+	env := map[string]string{"FOREST_URL": f.api.URL, "FOREST_TOKEN": token, "FOREST_CONFIG_DIR": f.t.TempDir()}
 	return &App{Stdout: out, Stderr: errb, Stdin: stdin, Getenv: func(k string) string { return env[k] }, Version: "test", Terminal: term}, out, errb
 }
 
@@ -212,7 +212,7 @@ func TestConsoleRelayFramesAndReconnect(t *testing.T) {
 	if got := out.String(); got != "replay$ ls\r\nfile\r\nbye\r\n" {
 		t.Fatalf("stdout %q", got)
 	}
-	if !strings.Contains(errb.String(), "Connected to acme (container web) on web-1. Exit the shell to close the session.") || strings.Contains(errb.String(), "falak:") {
+	if !strings.Contains(errb.String(), "Connected to acme (container web) on web-1. Exit the shell to close the session.") || strings.Contains(errb.String(), "forest:") {
 		t.Fatalf("stderr %q", errb.String())
 	}
 	want := []string{`t:{"t":"resize","cols":100,"rows":30}`, "b:ls\r", `t:{"t":"resize","cols":120,"rows":40}`, `t:{"t":"resize","cols":120,"rows":40}`}
@@ -252,7 +252,7 @@ func TestConsoleTargetsAndErrors(t *testing.T) {
 	// The relay is off: the API's message, as is.
 	f.status, f.errBody = 409, map[string]any{"message": "The terminal relay is off on this installation."}
 	a, _, errb = f.app(nil, nil)
-	if code := a.Run(context.Background(), []string{"console", "acme"}); code != 1 || errb.String() != "falak: The terminal relay is off on this installation.\n" {
+	if code := a.Run(context.Background(), []string{"console", "acme"}); code != 1 || errb.String() != "forest: The terminal relay is off on this installation.\n" {
 		t.Fatalf("409: %d %q", code, errb.String())
 	}
 	// A compose stack with several services: the choices.
@@ -270,7 +270,7 @@ func TestConsoleTargetsAndErrors(t *testing.T) {
 		_, _, _ = c.Read(context.Background())
 	})
 	a, _, errb = f.app(nil, nil)
-	if code := a.Run(context.Background(), []string{"console", "acme"}); code != 1 || !strings.Contains(errb.String(), "falak: The server did not attach to this session.") {
+	if code := a.Run(context.Background(), []string{"console", "acme"}); code != 1 || !strings.Contains(errb.String(), "forest: The server did not attach to this session.") {
 		t.Fatalf("error frame: %d %q", code, errb.String())
 	}
 	if f.tickets != 0 || f.closed != 1 {

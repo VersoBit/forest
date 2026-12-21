@@ -50,7 +50,7 @@ func TestQueryPostgresAsATemporaryReadOnlyRole(t *testing.T) {
 	th.run.handle = func(c Cmd) (string, error) {
 		calls = append(calls, c)
 		stdins = append(stdins, th.run.stdins[c.Name])
-		if strings.Contains(th.run.stdins[c.Name], "falak_check") && strings.Contains(th.run.stdins[c.Name], "SELECT count(*)") {
+		if strings.Contains(th.run.stdins[c.Name], "forest_check") && strings.Contains(th.run.stdins[c.Name], "SELECT count(*)") {
 			return "3\n", nil
 		}
 		return "", nil
@@ -64,7 +64,7 @@ func TestQueryPostgresAsATemporaryReadOnlyRole(t *testing.T) {
 	}
 	create, run, drop := stdins[0], stdins[1], stdins[4]
 	role := strings.Fields(create)[2]
-	if !strings.HasPrefix(role, `"falak_check_`) || !strings.Contains(create, "NOSUPERUSER") || !strings.Contains(create, "GRANT pg_read_all_data") ||
+	if !strings.HasPrefix(role, `"forest_check_`) || !strings.Contains(create, "NOSUPERUSER") || !strings.Contains(create, "GRANT pg_read_all_data") ||
 		!strings.Contains(create, "statement_timeout = '60s'") || !strings.Contains(create, "default_transaction_read_only = on") {
 		t.Errorf("create %q", create)
 	}
@@ -72,7 +72,7 @@ func TestQueryPostgresAsATemporaryReadOnlyRole(t *testing.T) {
 	if u := calls[1].Args[slices.Index(calls[1].Args, "-U")+1]; `"`+u+`"` != role || !slices.Contains(calls[1].Args, "app") {
 		t.Errorf("psql args %v (role %s)", calls[1].Args, role)
 	}
-	if !strings.HasPrefix(run, "BEGIN TRANSACTION READ ONLY;") || !strings.Contains(run, "SELECT count(*) FROM (SELECT id FROM users WHERE admin) AS falak_check;") {
+	if !strings.HasPrefix(run, "BEGIN TRANSACTION READ ONLY;") || !strings.Contains(run, "SELECT count(*) FROM (SELECT id FROM users WHERE admin) AS forest_check;") {
 		t.Errorf("sql %q", run)
 	}
 	if !strings.Contains(drop, "DROP ROLE IF EXISTS "+role) {
@@ -103,8 +103,8 @@ func TestQueryMySQLAsASelectOnlyUser(t *testing.T) {
 	if err := th.Query(context.Background(), "shop"); err != nil {
 		t.Fatal(err)
 	}
-	if len(stdins) != 3 || !strings.Contains(stdins[0], "CREATE USER 'falak_check_") || !strings.Contains(stdins[0], "GRANT SELECT ON `shop`.*") ||
-		!strings.HasPrefix(stdins[2], "DROP USER IF EXISTS 'falak_check_") {
+	if len(stdins) != 3 || !strings.Contains(stdins[0], "CREATE USER 'forest_check_") || !strings.Contains(stdins[0], "GRANT SELECT ON `shop`.*") ||
+		!strings.HasPrefix(stdins[2], "DROP USER IF EXISTS 'forest_check_") {
 		t.Fatalf("stdins %q", stdins)
 	}
 	run := stdins[1]
@@ -112,7 +112,7 @@ func TestQueryMySQLAsASelectOnlyUser(t *testing.T) {
 		t.Errorf("stdin %q", run)
 	}
 	// The check's credentials are the temporary user's, never root's, and the client is sandboxed.
-	if !slices.Contains(check.Args, "--system-command=OFF") || !strings.Contains(string(check.Fd3), "user=falak_check_") || strings.Contains(string(check.Fd3), "user=root") {
+	if !slices.Contains(check.Args, "--system-command=OFF") || !strings.Contains(string(check.Fd3), "user=forest_check_") || strings.Contains(string(check.Fd3), "user=root") {
 		t.Errorf("check cmd %v creds %q", check.Args, check.Fd3)
 	}
 	if m := decode(t, th.out.String()); m["rows"] != float64(0) {
@@ -158,14 +158,14 @@ func TestPostgresRoleDropClearsEveryDatabaseFirst(t *testing.T) {
 		}
 		return "", nil
 	}
-	if err := th.pgDropRole(context.Background(), "falak_inspect"); err != nil {
+	if err := th.pgDropRole(context.Background(), "forest_inspect"); err != nil {
 		t.Fatal(err)
 	}
 	// Sessions ended, databases listed, each cleared in itself (REASSIGN / DROP OWNED act per database), then the role.
 	if len(sqls) != 5 || !strings.Contains(sqls[0], "pg_terminate_backend") ||
 		dbs[2] != "app" || dbs[3] != "postgres" ||
-		!strings.Contains(sqls[2], `REASSIGN OWNED BY "falak_inspect" TO CURRENT_USER;`) || !strings.Contains(sqls[2], `DROP OWNED BY "falak_inspect";`) ||
-		sqls[4] != `DROP ROLE IF EXISTS "falak_inspect";` {
+		!strings.Contains(sqls[2], `REASSIGN OWNED BY "forest_inspect" TO CURRENT_USER;`) || !strings.Contains(sqls[2], `DROP OWNED BY "forest_inspect";`) ||
+		sqls[4] != `DROP ROLE IF EXISTS "forest_inspect";` {
 		t.Fatalf("sql %q dbs %v", sqls, dbs)
 	}
 }

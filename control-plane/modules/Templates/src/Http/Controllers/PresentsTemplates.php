@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Templates\Http\Controllers;
+namespace Forest\Templates\Http\Controllers;
 
-use Falak\Templates\Application\Compose\ComposeDocument;
-use Falak\Templates\Domain\Category;
-use Falak\Templates\Domain\InvalidTemplate;
-use Falak\Templates\Domain\Template;
-use Falak\Templates\Domain\TemplateInput;
-use Falak\Templates\Domain\TemplateSource;
+use Forest\Templates\Application\Compose\ComposeDocument;
+use Forest\Templates\Domain\Category;
+use Forest\Templates\Domain\InvalidTemplate;
+use Forest\Templates\Domain\Template;
+use Forest\Templates\Domain\TemplateInput;
+use Forest\Templates\Domain\TemplateSource;
 
 trait PresentsTemplates
 {

@@ -23,7 +23,7 @@ import {
     Tag,
     formatDuration,
     toast,
-} from '@/components/falak';
+} from '@/components/forest';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { type ServiceTabProps } from '@/lib/registry';
 import { Link } from '@inertiajs/react';
@@ -446,7 +446,7 @@ export function DatabaseBackupsTab({ ctx }: ServiceTabProps) {
                                 const last = schedule.drills[0];
                                 return (
                                     <span className="flex flex-wrap items-center gap-1">
-                                        <Tag icon={<KeyRound />}>{schedule.encryption_mode === 'customer' ? 'your key' : 'Falak'}</Tag>
+                                        <Tag icon={<KeyRound />}>{schedule.encryption_mode === 'customer' ? 'your key' : 'Forest'}</Tag>
                                         <Tag>{schedule.drill === 'off' ? 'no drills' : `${schedule.drill} drills`}</Tag>
                                         {last && (
                                             <Tag tone={last.status === 'passed' ? 'success' : last.status === 'failed' ? 'danger' : 'faint'}>

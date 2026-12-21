@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Config\Contracts;
+namespace Forest\Config\Contracts;
 
 /**
  * Helpers reconcilers share to turn section documents into changes.

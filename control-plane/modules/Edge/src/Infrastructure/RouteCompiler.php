@@ -1,37 +1,38 @@
 <?php
 
-namespace Falak\Edge\Infrastructure;
+namespace Forest\Edge\Infrastructure;
 
-use Falak\Edge\Application\ComposeServiceDomains;
-use Falak\Edge\Contracts\CloudflareRanges;
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Edge\Domain\Enums\InstallStatus;
-use Falak\Edge\Domain\Models\Certificate;
-use Falak\Edge\Domain\Models\CertificateInstall;
-use Falak\Edge\Domain\Models\CloudflareTunnel;
-use Falak\Edge\Domain\Models\CloudflareZone;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Edge\Domain\Models\Header;
-use Falak\Edge\Domain\Models\LoadBalancer;
-use Falak\Edge\Domain\Models\Mount;
-use Falak\Edge\Domain\Models\PathRateLimit;
-use Falak\Edge\Domain\Models\PreviewDomain;
-use Falak\Edge\Domain\Models\Redirect;
-use Falak\Edge\Domain\Models\SecurityRule;
-use Falak\Edge\Domain\Models\ServiceSetting;
-use Falak\Edge\Domain\Models\SiteSetting;
-use Falak\Edge\Domain\Models\Upstream;
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Fleet\Contracts\AgentUpgrades;
-use Falak\Network\Contracts\Tailnet;
-use Falak\Processes\Contracts\OctaneRouting;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Telemetry\Contracts\RequestIdLinking;
+use Forest\Edge\Application\ComposeServiceDomains;
+use Forest\Edge\Contracts\CloudflareRanges;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Domain\Enums\InstallStatus;
+use Forest\Edge\Domain\Models\Certificate;
+use Forest\Edge\Domain\Models\CertificateInstall;
+use Forest\Edge\Domain\Models\CloudflareTunnel;
+use Forest\Edge\Domain\Models\CloudflareZone;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Edge\Domain\Models\Header;
+use Forest\Edge\Domain\Models\LoadBalancer;
+use Forest\Edge\Domain\Models\Mount;
+use Forest\Edge\Domain\Models\PathRateLimit;
+use Forest\Edge\Domain\Models\PreviewDomain;
+use Forest\Edge\Domain\Models\Redirect;
+use Forest\Edge\Domain\Models\SecurityRule;
+use Forest\Edge\Domain\Models\ServiceSetting;
+use Forest\Edge\Domain\Models\SiteSetting;
+use Forest\Edge\Domain\Models\Upstream;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Fleet\Contracts\AgentUpgrades;
+use Forest\Network\Contracts\Tailnet;
+use Forest\Processes\Contracts\OctaneRouting;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Telemetry\Contracts\RequestIdLinking;
 use Illuminate\Support\Collection;
+use RuntimeException;
 
 /**
  * Compiles the full edge.caddy.apply payload for one server from every site routed through it:
@@ -51,14 +52,29 @@ use Illuminate\Support\Collection;
  */
 final class RouteCompiler
 {
-    /** The agent feature that installs Falak's Caddy build for DNS-01 certificates (and falls back to HTTP-01). */
+    /** The agent feature that installs Forest's Caddy build for DNS-01 certificates (and falls back to HTTP-01). */
     public const CADDY_DNS = 'edge.caddy_dns';
+
+    /** The agent feature that verifies a per-hostname client CA at the TLS origin. */
+    public const ORIGIN_PULL = 'edge.origin_pull_client_auth';
+
+    /** The agent feature that renders shared origin fallback routes and swaps both upstream handlers atomically. */
+    public const SHARED_FALLBACK = 'edge.shared_origin_fallback';
 
     /** @var Collection<int, CloudflareZone> managed Cloudflare zones of the server being compiled (see compile()) */
     private Collection $zones;
 
     /** The preview domain when the server being compiled is its edge with a managed wildcard certificate */
     private ?PreviewDomain $wildcard = null;
+
+    /** @var array<string, string> hostname => CA path on the managed server (edge.origin_pull_client_cas) */
+    private array $clientCAs = [];
+
+    /** @var array<string, array{hosts: ?list<string>, any_host: bool}> canonical host => fallback targets */
+    private array $fallbacks = [];
+
+    /** @var array<string, string> exact site id (or "*") => request header name carrying the connection peer */
+    private array $peerHeaders = [];
 
     public function __construct(
         private readonly SiteDirectory $sites,
@@ -104,6 +120,13 @@ final class RouteCompiler
         return strtolower($siteId);
     }
 
+    private function requireAgentFeature(string $serverId, string $feature): void
+    {
+        if (! (app(AgentDirectory::class)->forServer($serverId)?->supports($feature) ?? false)) {
+            throw new RuntimeException("The server's agent does not support {$feature}. Update the agent before enabling this edge feature.");
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -114,6 +137,9 @@ final class RouteCompiler
         $this->zones = $organizationId !== null && self::agentKnowsCloudflare($serverId)
             ? CloudflareZone::query()->where('organization_id', $organizationId)->get()
             : collect();
+        $this->clientCAs = IngressConfig::originPullClientCas();
+        $this->fallbacks = IngressConfig::sharedOriginFallbacks();
+        $this->peerHeaders = IngressConfig::peerHeaders();
 
         $preview = PreviewDomain::current();
         $this->wildcard = $preview !== null && $preview->managed() && $preview->server_id === strtolower($serverId) ? $preview : null;
@@ -122,7 +148,18 @@ final class RouteCompiler
             array_push($entries, ...$this->siteEntries($site, $serverId, $role, $balancer));
         }
 
-        usort($entries, fn (array $a, array $b) => strcmp($a['id'], $b['id']));
+        usort($entries, function (array $a, array $b) {
+            $precisionA = str_contains((string) ($a['domains'][0] ?? ''), '*') ? 1 : 0;
+            $precisionB = str_contains((string) ($b['domains'][0] ?? ''), '*') ? 1 : 0;
+
+            return $precisionA <=> $precisionB ?: strcmp($a['id'], $b['id']);
+        });
+
+        $anyHost = collect($entries)->filter(fn (array $entry) => ($entry['shared_fallback_any_host'] ?? false) === true)->count();
+
+        if ($anyHost > 1) {
+            throw new RuntimeException('At most one shared origin fallback may use any_host per edge.');
+        }
 
         // A FrankenPHP edge has no rate_limit module (its binary is FrankenPHP's own build): its routes never carry
         // rate limits, whichever site they serve (a site that moved onto it, a load balancer of one).
@@ -134,7 +171,7 @@ final class RouteCompiler
             }, $entries);
         }
 
-        // Falak's Caddy build (rate_limit and caddy-dns modules), with rate limits or DNS-01 certificates: the agent
+        // Forest's Caddy build (rate_limit and caddy-dns modules), with rate limits or DNS-01 certificates: the agent
         // installs it when the edge lacks a module the config uses. Stock Caddy has no DNS provider, and one DNS-01
         // domain made it refuse every route of the server (v0.25). Agents before edge.caddy_dns refuse a build sent
         // without rate limits, so they only get it with them.
@@ -222,8 +259,13 @@ final class RouteCompiler
     private function siteEntries(SiteData $site, string $serverId, string $role, ?LoadBalancer $balancer): array
     {
         $base = $role === 'lb' ? $this->balancerHandler($site, $balancer) : $this->siteHandler($site, $serverId);
+        $base = $this->withPeerHeader($site->id, $base);
 
         if ($base === null) {
+            if ($this->fallbackKeysForSite($site) !== []) {
+                throw new RuntimeException("Shared origin fallback for {$site->id} requires a routable site handler.");
+            }
+
             return [];
         }
 
@@ -242,12 +284,77 @@ final class RouteCompiler
                 $entry['redirect_domains'] = $group['redirect_domains'];
             }
 
+            foreach ($group['domains'] as $host) {
+                if (! isset($this->fallbacks[$host])) {
+                    continue;
+                }
+
+                if (count($group['domains']) !== 1) {
+                    throw new RuntimeException("Shared origin fallback for {$host} requires a single domain in its TLS group.");
+                }
+
+                if ($group['redirect_domains'] !== []) {
+                    throw new RuntimeException("Shared origin fallback for {$host} cannot have redirect domains.");
+                }
+
+                $this->requireAgentFeature($serverId, self::SHARED_FALLBACK);
+                $fallback = $this->fallbacks[$host];
+
+                if ($fallback['any_host']) {
+                    $entry['shared_fallback_any_host'] = true;
+                } else {
+                    $entry['shared_fallback_hosts'] = $fallback['hosts'];
+                }
+            }
+
             $entry['tls'] = $group['tls'];
             $entries[] = $entry + $base + $rules;
             $n++;
         }
 
         return $entries;
+    }
+
+    /**
+     * Adds the configured connection-peer request header to a reverse_proxy handler, preserving its other headers.
+     * Caddy overwrites any incoming value with {http.request.remote.host}.
+     *
+     * @param  array<string, mixed>|null  $handler
+     * @return array<string, mixed>|null
+     */
+    private function withPeerHeader(string $siteId, ?array $handler): ?array
+    {
+        if ($handler === null || ($handler['kind'] ?? null) !== 'reverse_proxy') {
+            return $handler;
+        }
+
+        $site = strtolower($siteId);
+        $name = $this->peerHeaders[$site] ?? ($this->peerHeaders['*'] ?? null);
+
+        if ($name === null) {
+            return $handler;
+        }
+
+        $headers = is_array($handler['request_headers'] ?? null) ? $handler['request_headers'] : [];
+        $headers[$name] = '{http.request.remote.host}';
+        $handler['request_headers'] = $headers;
+
+        return $handler;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function fallbackKeysForSite(SiteData $site): array
+    {
+        if ($this->fallbacks === []) {
+            return [];
+        }
+
+        return Domain::query()->where('site_id', $site->id)->get()
+            ->flatMap(fn (Domain $domain) => [$domain->name, $domain->servedHost()])
+            ->filter(fn (string $host) => isset($this->fallbacks[$host]))
+            ->unique()->values()->all();
     }
 
     /**
@@ -297,7 +404,7 @@ final class RouteCompiler
                 continue;
             }
 
-            $headers = ['X-Falak-Function' => $function->slug, 'X-Falak-Client-IP' => '{http.vars.client_ip}'];
+            $headers = ['X-Forest-Function' => $function->slug, 'X-Forest-Client-IP' => '{http.vars.client_ip}'];
 
             if ($function->target($serverId)?->status === TargetStatus::Ready) {
                 $out[] = ['path_prefix' => $mount->path_prefix, 'strip_prefix' => $mount->strip_prefix, 'dial' => (string) config('edge.function_gateway', '127.0.0.1:7070'), 'request_headers' => $headers];
@@ -339,7 +446,16 @@ final class RouteCompiler
     private function composeServiceEntries(SiteData $site, string $serverId, string $routeId): array
     {
         $entries = [];
-        $legacyTls = fn (string $host) => $this->acme($host);
+        $legacyTls = function (string $host) use ($serverId): array {
+            $tls = $this->acme($host);
+
+            if (isset($this->clientCAs[$host])) {
+                $this->requireAgentFeature($serverId, self::ORIGIN_PULL);
+                $tls['client_ca_file'] = $this->clientCAs[$host];
+            }
+
+            return $tls;
+        };
 
         foreach (ComposeServiceDomains::publicServices($site) as $i => $public) {
             if ($public->hostPort === null) {
@@ -347,8 +463,12 @@ final class RouteCompiler
             }
 
             $label = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($public->service)), '-') ?: 'svc';
-            $handler = ['kind' => 'reverse_proxy', 'upstreams' => [['dial' => "127.0.0.1:{$public->hostPort}"]]];
+            $handler = $this->withPeerHeader($site->id, ['kind' => 'reverse_proxy', 'upstreams' => [['dial' => "127.0.0.1:{$public->hostPort}"]]]);
             $legacy = $public->domain !== null && ! Domain::query()->where('name', $public->domain)->exists() ? $public->domain : null;
+
+            if ($legacy !== null && isset($this->fallbacks[$legacy])) {
+                throw new RuntimeException("Shared origin fallback for {$legacy} requires a configured domain route, not a legacy compose service domain.");
+            }
 
             if ($i === 0) {
                 if ($legacy !== null) {
@@ -407,12 +527,25 @@ final class RouteCompiler
 
         $local = $site->appPort ? "127.0.0.1:{$site->appPort}" : null;
 
+        // A dedicated opt-in PHP site has no usable versioned binary path: drop its route, including Octane routing,
+        // instead of falling back to the shared edge (which runs a different PHP version).
+        if ($site->usesDedicatedFrankenPhp() && $site->dedicatedFrankenPhpBinary() === null) {
+            return null;
+        }
+
         if ($site->runtime->isPhp() && ($octane = $this->octaneHandler($site, $serverId)) !== null) {
             return $octane;
         }
 
         return match ($site->runtime) {
-            SiteRuntime::FrankenPhp => ['kind' => 'frankenphp', 'root' => $site->documentRoot()],
+            // Opt-in PHP (8.6) FrankenPHP sites are served by a dedicated versioned process, never by the shared
+            // PHP 8.5 edge interpreter; without its loopback port or versioned binary path the route fails closed
+            // (no route).
+            SiteRuntime::FrankenPhp => $site->usesDedicatedFrankenPhp()
+                ? ($site->dedicatedFrankenPhpBinary() !== null && $site->dedicatedFrankenPhpDial() !== null
+                    ? ['kind' => 'reverse_proxy', 'root' => $site->documentRoot(), 'upstreams' => [['dial' => $site->dedicatedFrankenPhpDial()]]]
+                    : null)
+                : ['kind' => 'frankenphp', 'root' => $site->documentRoot()],
             SiteRuntime::PhpFpm => $site->fpmSocket() ? ['kind' => 'php_fpm', 'root' => $site->documentRoot(), 'php_fpm_socket' => $site->fpmSocket()] : null,
             SiteRuntime::Static => ['kind' => 'static', 'root' => $site->documentRoot()],
             SiteRuntime::Node, SiteRuntime::Bun, SiteRuntime::Deno => $proxy($local),
@@ -425,7 +558,7 @@ final class RouteCompiler
                 'kind' => 'reverse_proxy',
                 'upstreams' => [['dial' => (string) config('edge.function_gateway', '127.0.0.1:7070')]],
                 // The client IP Caddy resolved (Cloudflare's trusted proxies included), for the gateway's IP allowlist.
-                'request_headers' => ['X-Falak-Function' => $site->slug, 'X-Falak-Client-IP' => '{http.vars.client_ip}'],
+                'request_headers' => ['X-Forest-Function' => $site->slug, 'X-Forest-Client-IP' => '{http.vars.client_ip}'],
             ],
         };
     }
@@ -553,25 +686,129 @@ final class RouteCompiler
         };
 
         foreach ($domains as $domain) {
+            $ca = $this->originPullForDomain($domain);
+            $fallbackKey = isset($this->fallbacks[$domain->name]) ? $domain->name : (isset($this->fallbacks[$domain->servedHost()]) ? $domain->servedHost() : null);
+            $fallback = $fallbackKey !== null ? $this->fallbacks[$fallbackKey] : null;
+
+            if ($ca !== null && $role === 'backend') {
+                throw new RuntimeException("Origin-pull client authentication for {$domain->name} requires a direct HTTPS route; backend routes are plain HTTP behind a load balancer.");
+            }
+
+            if ($fallback !== null) {
+                if ($role !== 'direct') {
+                    throw new RuntimeException("Shared origin fallback for {$fallbackKey} requires a direct HTTPS site route.");
+                }
+
+                if ($service !== null && $service !== ComposeServiceDomains::primaryService($site)) {
+                    throw new RuntimeException("Shared origin fallback for {$fallbackKey} must be the site's own route, not a secondary compose service.");
+                }
+            }
+
             if (config('controlplane.managed', false) && ! $domain->isVerified()) {
+                if ($ca !== null || $fallback !== null) {
+                    throw new RuntimeException("Origin-pull ingress for {$domain->name} requires a verified domain.");
+                }
+
                 continue;
             }
 
             $tls = $role === 'backend' ? ['mode' => 'off'] : $this->tls($domain, $installed);
 
             if ($tls === null) {
+                if ($ca !== null || $fallback !== null) {
+                    throw new RuntimeException("Origin-pull ingress for {$domain->name} requires an available TLS certificate.");
+                }
+
                 continue;
             }
 
-            $add(json_encode($tls, JSON_THROW_ON_ERROR), $tls, $domain->servedHost(), $domain->redirectHost());
+            if ($ca !== null) {
+                if (($tls['mode'] ?? '') === 'off') {
+                    throw new RuntimeException("Origin-pull client authentication for {$domain->name} cannot be used with TLS off.");
+                }
+
+                $this->requireAgentFeature($serverId, self::ORIGIN_PULL);
+                $tls['client_ca_file'] = $ca;
+            }
+
+            if ($fallback !== null) {
+                if (($tls['mode'] ?? '') === 'off') {
+                    throw new RuntimeException("Shared origin fallback for {$fallbackKey} cannot be used with TLS off.");
+                }
+
+                if (empty($tls['client_ca_file'])) {
+                    throw new RuntimeException("Shared origin fallback for {$fallbackKey} requires origin-pull client authentication.");
+                }
+
+                if ($domain->redirectHost() !== null) {
+                    throw new RuntimeException("Shared origin fallback for {$fallbackKey} cannot have redirect domains.");
+                }
+
+                $this->requireAgentFeature($serverId, self::SHARED_FALLBACK);
+            }
+
+            $precision = $domain->isWildcard() ? ':wildcard' : ':exact';
+            $key = json_encode($tls, JSON_THROW_ON_ERROR).$precision.($fallbackKey !== null ? ':shared:'.$fallbackKey : '');
+            $add($key, $tls, $domain->servedHost(), $domain->redirectHost());
         }
 
         if ($testDomain !== null) {
+            $testHost = strtolower($testDomain);
+            $ca = $this->clientCAs[$testHost] ?? null;
+
+            if ($ca !== null && $role === 'backend') {
+                throw new RuntimeException("Origin-pull client authentication for {$testHost} requires a direct HTTPS route; backend routes are plain HTTP behind a load balancer.");
+            }
+
             $tls = ['mode' => $role === 'backend' ? 'off' : ($this->testDomainTls === 'internal' ? 'internal' : 'acme')];
-            $add(json_encode($tls, JSON_THROW_ON_ERROR), $tls, strtolower($testDomain), null);
+
+            if ($ca !== null) {
+                if (($tls['mode'] ?? '') === 'off') {
+                    throw new RuntimeException("Origin-pull client authentication for {$testHost} cannot be used with TLS off.");
+                }
+
+                $this->requireAgentFeature($serverId, self::ORIGIN_PULL);
+                $tls['client_ca_file'] = $ca;
+            }
+
+            $add(json_encode($tls, JSON_THROW_ON_ERROR).':exact', $tls, $testHost, null);
         }
 
         return array_values($groups);
+    }
+
+    /**
+     * Origin-pull CA configured for a domain's actual served/redirect hosts. A redirect pair must be covered together
+     * with one CA bundle so the route group cannot silently weaken or ignore one hostname.
+     */
+    private function originPullForDomain(Domain $domain): ?string
+    {
+        $hosts = array_values(array_unique(array_filter([$domain->servedHost(), $domain->redirectHost()])));
+        $configured = [];
+
+        foreach ($hosts as $host) {
+            if (isset($this->clientCAs[$host])) {
+                $configured[$host] = $this->clientCAs[$host];
+            }
+        }
+
+        if ($configured === []) {
+            return null;
+        }
+
+        $missing = array_values(array_diff($hosts, array_keys($configured)));
+
+        if ($missing !== []) {
+            throw new RuntimeException('Origin-pull client authentication for '.$domain->name.' must configure both its served and redirect hostnames ('.implode(', ', $hosts).') with the same CA bundle.');
+        }
+
+        $paths = array_values(array_unique($configured));
+
+        if (count($paths) > 1) {
+            throw new RuntimeException('Origin-pull client authentication for '.$domain->name.' has conflicting CA bundles across its hostnames.');
+        }
+
+        return $paths[0];
     }
 
     /**

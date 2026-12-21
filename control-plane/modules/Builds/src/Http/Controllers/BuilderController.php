@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Builds\Http\Controllers;
+namespace Forest\Builds\Http\Controllers;
 
-use Falak\Builds\Application\Actions\CreateExternalBuilder;
-use Falak\Builds\Application\Actions\InstallServerBuilder;
-use Falak\Builds\Domain\Models\Builder;
-use Falak\Builds\Domain\Policies\BuildPolicy;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Builds\Application\Actions\CreateExternalBuilder;
+use Forest\Builds\Application\Actions\InstallServerBuilder;
+use Forest\Builds\Domain\Models\Builder;
+use Forest\Builds\Domain\Policies\BuildPolicy;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Servers\Contracts\ServerDirectory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -76,7 +76,7 @@ final class BuilderController extends Controller
         $server = $model->server_id ? $servers->find($model->server_id) : null;
 
         if (! $server) {
-            throw ValidationException::withMessages(['builder' => 'Only builders running on a Falak server can be reinstalled.']);
+            throw ValidationException::withMessages(['builder' => 'Only builders running on a Forest server can be reinstalled.']);
         }
 
         $install($server, (string) $request->user()?->getAuthIdentifier());

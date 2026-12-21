@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Edge\Application\Actions;
+namespace Forest\Edge\Application\Actions;
 
-use Falak\Edge\Application\CertificateInstaller;
-use Falak\Edge\Domain\Models\Certificate;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Edge\Application\CertificateInstaller;
+use Forest\Edge\Domain\Models\Certificate;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Identity\Contracts\AuditLog;
 use Illuminate\Validation\ValidationException;
 
 final class DeleteCertificate

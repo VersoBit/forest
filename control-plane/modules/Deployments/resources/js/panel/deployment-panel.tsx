@@ -18,8 +18,8 @@ import {
     TabsTrigger,
     toast,
     type MenuAction,
-} from '@/components/falak';
-import { timeZoneLabel } from '@/components/falak/log-viewer';
+} from '@/components/forest';
+import { timeZoneLabel } from '@/components/forest/log-viewer';
 import { useJson } from '@/hooks/use-json';
 import { errorMessage, requestJson } from '@/lib/http';
 import { type ServiceLayerProps } from '@/lib/registry';

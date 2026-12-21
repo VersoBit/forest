@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Servers\Http\Controllers;
+namespace Forest\Servers\Http\Controllers;
 
-use Falak\Kernel\Http\Controller;
-use Falak\Servers\Application\Actions\InstallPhpVersion;
-use Falak\Servers\Application\Actions\RemovePhpVersion;
-use Falak\Servers\Application\Actions\SetDefaultPhpVersion;
-use Falak\Servers\Application\Actions\UpdatePhpSettings;
-use Falak\Servers\Domain\Models\PhpVersion;
-use Falak\Servers\Domain\Models\Server;
+use Forest\Kernel\Http\Controller;
+use Forest\Servers\Application\Actions\InstallPhpVersion;
+use Forest\Servers\Application\Actions\RemovePhpVersion;
+use Forest\Servers\Application\Actions\SetDefaultPhpVersion;
+use Forest\Servers\Application\Actions\UpdatePhpSettings;
+use Forest\Servers\Domain\Models\PhpVersion;
+use Forest\Servers\Domain\Models\Server;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;

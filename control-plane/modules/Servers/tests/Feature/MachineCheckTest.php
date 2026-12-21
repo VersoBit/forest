@@ -1,18 +1,18 @@
 <?php
 
-use Falak\Alerting\Domain\Enums\AlertOutcome;
-use Falak\Alerting\Domain\Models\Alert;
-use Falak\Alerting\Domain\Models\DedupState;
-use Falak\Fleet\Infrastructure\ProtocolSchemas;
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Domain\Models\MachineInspection;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Events\ServerNeedsAttention;
-use Falak\Servers\Events\ServerProvisioned;
+use Forest\Alerting\Domain\Enums\AlertOutcome;
+use Forest\Alerting\Domain\Models\Alert;
+use Forest\Alerting\Domain\Models\DedupState;
+use Forest\Fleet\Infrastructure\ProtocolSchemas;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Domain\Models\MachineInspection;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Events\ServerNeedsAttention;
+use Forest\Servers\Events\ServerProvisioned;
 use Illuminate\Support\Facades\Event;
 
 require_once __DIR__.'/../Support/helpers.php';
@@ -20,7 +20,7 @@ require_once __DIR__.'/../Support/machine_reports.php';
 require_once __DIR__.'/../../../Alerting/tests/Support/helpers.php';
 
 beforeEach(function () {
-    config(['fleet.ca_path' => sys_get_temp_dir().'/falak-ca-test', 'app.url' => 'https://panel.falak.test']);
+    config(['fleet.ca_path' => sys_get_temp_dir().'/forest-ca-test', 'app.url' => 'https://panel.forest.test']);
     [$this->user, $this->organization] = actingAsMember(Role::Developer);
 });
 
@@ -94,10 +94,10 @@ it('stops at needs_attention when something blocks, re-checks and provisions onc
 
     $server->refresh();
     expect($server->status)->toBe(ServerStatus::NeedsAttention)
-        ->and($server->status_message)->toBe("Machine check: 1 conflict to fix before provisioning. Port 80 is in use by nginx, which Falak's edge needs.")
+        ->and($server->status_message)->toBe("Machine check: 1 conflict to fix before provisioning. Port 80 is in use by nginx, which Forest's edge needs.")
         ->and($server->provision_attempts)->toBe(0)
         ->and(servers_poll($headers))->toBe([]);
-    Event::assertDispatched(ServerNeedsAttention::class, fn (ServerNeedsAttention $e) => $e->serverId === $server->id && $e->blocks === ["Port 80 is in use by nginx, which Falak's edge needs."]);
+    Event::assertDispatched(ServerNeedsAttention::class, fn (ServerNeedsAttention $e) => $e->serverId === $server->id && $e->blocks === ["Port 80 is in use by nginx, which Forest's edge needs."]);
 
     $this->get("/servers/{$server->id}")->assertInertia(fn ($page) => $page
         ->where('server.status', 'needs_attention')
@@ -270,7 +270,7 @@ it('keeps a provisioned server active when a re-provision finds blocks, and aler
         servers_finish($headers, servers_poll($headers)[0]['id'], result: $nginx);
         $server->refresh();
         expect($server->status)->toBe(ServerStatus::Active)
-            ->and($server->status_message)->toBe("Re-provisioning stopped. Machine check: 1 conflict to fix before provisioning. Port 80 is in use by nginx, which Falak's edge needs.")
+            ->and($server->status_message)->toBe("Re-provisioning stopped. Machine check: 1 conflict to fix before provisioning. Port 80 is in use by nginx, which Forest's edge needs.")
             ->and($server->machineInspection->blocking)->toBeTrue()
             ->and(servers_poll($headers))->toBe([]);
     }
@@ -348,7 +348,7 @@ it('provisions and re-provisions over the API', function () {
     $this->withToken($viewer)->postJson("/api/v1/servers/{$server->id}/provision")->assertForbidden();
     $this->app['auth']->forgetGuards();
     $this->withToken($token)->postJson("/api/v1/servers/{$server->id}/provision")->assertUnprocessable()
-        ->assertJsonPath('message', "Machine check: 1 conflict to fix before provisioning. Port 80 is in use by nginx, which Falak's edge needs.");
+        ->assertJsonPath('message', "Machine check: 1 conflict to fix before provisioning. Port 80 is in use by nginx, which Forest's edge needs.");
 
     // Re-provision runs the check again.
     $this->withToken($token)->postJson("/api/v1/servers/{$server->id}/reprovision")->assertStatus(202)

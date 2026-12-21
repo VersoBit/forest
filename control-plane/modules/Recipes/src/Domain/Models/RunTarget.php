@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Recipes\Domain\Models;
+namespace Forest\Recipes\Domain\Models;
 
-use Falak\Recipes\Domain\Enums\TargetStatus;
+use Forest\Recipes\Domain\Enums\TargetStatus;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

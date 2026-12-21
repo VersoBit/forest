@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Processes\Contracts\Data;
+namespace Forest\Processes\Contracts\Data;
 
 /**
  * A program's or slice's owner: a worker or daemon, or the site itself (its web process, Octane, Horizon).

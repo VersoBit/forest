@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Sites\Application\Actions;
+namespace Forest\Sites\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sites\Application\OctanePorts;
-use Falak\Sites\Application\SiteRules;
-use Falak\Sites\Application\TargetProvisioner;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetRole;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\Sites\Events\SiteTargetsChanged;
-use Falak\Sites\Events\SiteUpdated;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sites\Application\OctanePorts;
+use Forest\Sites\Application\SiteRules;
+use Forest\Sites\Application\TargetProvisioner;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetRole;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\Sites\Events\SiteTargetsChanged;
+use Forest\Sites\Events\SiteUpdated;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -46,19 +46,28 @@ final class SetSiteTargets
 
         if ($added !== []) {
             $this->rules->targets($site->organization_id, $added, $site->runtime, $site->php_version, $site->build_mode);
+            $this->rules->nodeTargets($site->organization_id, $added, $site->runtime, $site->node_version);
         }
 
         $movedHostPort = false;
+        $movedPhpPort = false;
 
         if ($site->app_port !== null && $added !== []) {
             if ($site->runtime === SiteRuntime::Docker) {
-                // A docker site's host port is Falak's own: move it when a new server already uses it.
+                // A docker site's host port is Forest's own: move it when a new server already uses it.
                 if (in_array($site->app_port, $this->rules->portsInUse($added, $site->id), true)) {
                     $site->forceFill(['app_port' => $this->rules->freePort($serverIds, $site->id)])->save();
                     $movedHostPort = true;
                 }
             } else {
                 $this->rules->portAvailable($site->app_port, $added, $site->id);
+            }
+        }
+
+        if ($site->php_port !== null && $added !== []) {
+            if (in_array($site->php_port, $this->rules->portsInUse($added, $site->id), true)) {
+                $site->forceFill(['php_port' => $this->rules->freePhpPort($serverIds, $site->id)])->save();
+                $movedPhpPort = true;
             }
         }
 
@@ -114,6 +123,11 @@ final class SetSiteTargets
         // The running containers still publish the old host port: Deployments redeploys the site (RedeployOnPortChange).
         if ($movedHostPort) {
             SiteUpdated::dispatch($site->id, $site->organization_id, ['app_port'], $site->serverIds());
+        }
+
+        // A dedicated FrankenPHP process listens on the new port; convergence updates the process and edge route.
+        if ($movedPhpPort) {
+            SiteUpdated::dispatch($site->id, $site->organization_id, ['php_port'], $site->serverIds());
         }
     }
 }

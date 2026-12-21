@@ -1,0 +1,11 @@
+#!/bin/sh
+# Serve (or, as forest-fn-run, run once) with everything resolved at install time: no network for modules, a
+# scratch DENO_DIR in /tmp, and the permissions a function gets.
+script=/opt/forest-fn/deno/serve.mjs
+[ "$(basename "$0")" = forest-fn-run ] && script=/opt/forest-fn/shared/run.mjs
+config=""
+if [ -f /app/deno.jsonc ]; then config=--config=/app/deno.jsonc; elif [ -f /app/deno.json ]; then config=--config=/app/deno.json; fi
+exec deno run --cached-only $config \
+  --allow-net --allow-env --allow-sys \
+  --allow-read=/app,/tmp,/run/forest-otlp --allow-write=/tmp,/run/forest-otlp \
+  "$script" "$@"

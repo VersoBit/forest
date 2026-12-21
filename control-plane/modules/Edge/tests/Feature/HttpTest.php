@@ -1,22 +1,22 @@
 <?php
 
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Edge\Domain\Enums\InstallStatus;
-use Falak\Edge\Domain\Enums\LbPolicy;
-use Falak\Edge\Domain\Enums\WwwRedirect;
-use Falak\Edge\Domain\Models\Certificate;
-use Falak\Edge\Domain\Models\CertificateInstall;
-use Falak\Edge\Domain\Models\DnsCredential;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Edge\Domain\Models\Header;
-use Falak\Edge\Domain\Models\LoadBalancer;
-use Falak\Edge\Domain\Models\Redirect;
-use Falak\Edge\Domain\Models\SecurityRule;
-use Falak\Edge\Domain\Models\SiteSetting;
-use Falak\Edge\Events\DomainAdded;
-use Falak\Edge\Events\DomainRemoved;
-use Falak\Identity\Contracts\Role;
-use Falak\Servers\Contracts\ServerType;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Domain\Enums\InstallStatus;
+use Forest\Edge\Domain\Enums\LbPolicy;
+use Forest\Edge\Domain\Enums\WwwRedirect;
+use Forest\Edge\Domain\Models\Certificate;
+use Forest\Edge\Domain\Models\CertificateInstall;
+use Forest\Edge\Domain\Models\DnsCredential;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Edge\Domain\Models\Header;
+use Forest\Edge\Domain\Models\LoadBalancer;
+use Forest\Edge\Domain\Models\Redirect;
+use Forest\Edge\Domain\Models\SecurityRule;
+use Forest\Edge\Domain\Models\SiteSetting;
+use Forest\Edge\Events\DomainAdded;
+use Forest\Edge\Events\DomainRemoved;
+use Forest\Identity\Contracts\Role;
+use Forest\Servers\Contracts\ServerType;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 
@@ -27,7 +27,7 @@ beforeEach(function () {
     [$this->user, $this->organization] = actingAsMember(Role::Developer);
     $this->org = $this->organization->id;
     $this->web = edge_server($this->servers, $this->org);
-    $this->site = edge_site($this->sites, $this->org, [$this->web->id], ['testDomain' => 'shop.falak.test']);
+    $this->site = edge_site($this->sites, $this->org, [$this->web->id], ['testDomain' => 'shop.forest.test']);
     $this->base = "/sites/{$this->site->id}";
 });
 
@@ -37,7 +37,7 @@ it('renders the domains page', function () {
 
     $this->getJson("{$this->base}/domains")->assertOk()
         ->assertJsonPath('data.domains.0.hosts', ['www.shop.com', 'shop.com'])
-        ->assertJsonPath('data.testDomain', 'shop.falak.test')
+        ->assertJsonPath('data.testDomain', 'shop.forest.test')
         ->assertJsonCount(1, 'data.lbServers')
         ->assertJsonCount(1, 'data.edgeServers')
         ->assertJsonPath('data.can.manage', true)
@@ -63,7 +63,7 @@ it('adds domains, making the first one primary, and applies the edge', function 
     Event::assertDispatched(DomainAdded::class, 2);
 
     $last = collect($this->agents->ofType('edge.caddy.apply', $this->web->id))->last();
-    expect($last['payload']['sites'][0]['domains'])->toBe(['www.shop.com', 'shop.de', 'shop.falak.test']);
+    expect($last['payload']['sites'][0]['domains'])->toBe(['www.shop.com', 'shop.de', 'shop.forest.test']);
 
     $this->put("{$this->base}/domains/{$domains[1]->id}/primary")->assertSessionHasNoErrors();
     expect($domains[1]->refresh()->is_primary)->toBeTrue()->and($domains[0]->refresh()->is_primary)->toBeFalse();
@@ -80,7 +80,7 @@ it('validates domains', function () {
     $this->post("{$this->base}/domains", ['name' => 'not a domain'])->assertSessionHasErrors('name');
     $this->post("{$this->base}/domains", ['name' => 'taken.com'])->assertSessionHasErrors('name');
     $this->post("{$this->base}/domains", ['name' => 'www.taken.com'])->assertSessionHasErrors('name');
-    $this->post("{$this->base}/domains", ['name' => 'shop.falak.test'])->assertSessionHasErrors('name');
+    $this->post("{$this->base}/domains", ['name' => 'shop.forest.test'])->assertSessionHasErrors('name');
     $this->post("{$this->base}/domains", ['name' => '*.wild.com'])->assertSessionHasErrors('tls_mode');
     $this->post("{$this->base}/domains", ['name' => '*.wild.com', 'tls_mode' => 'dns'])->assertSessionHasErrors('dns_credential_id');
     $this->post("{$this->base}/domains", ['name' => 'www.x.com', 'www_redirect' => 'to_apex'])->assertSessionHasErrors('www_redirect');

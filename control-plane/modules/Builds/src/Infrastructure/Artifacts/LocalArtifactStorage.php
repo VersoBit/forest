@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Builds\Infrastructure\Artifacts;
+namespace Forest\Builds\Infrastructure\Artifacts;
 
-use Falak\Builds\Application\Artifacts\ArtifactStorage;
+use Forest\Builds\Application\Artifacts\ArtifactStorage;
 use Illuminate\Support\Facades\URL;
 use InvalidArgumentException;
 

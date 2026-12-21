@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Recipes\Http\Channels;
+namespace Forest\Recipes\Http\Channels;
 
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Recipes\Domain\Models\Run;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Recipes\Domain\Models\Run;
 use Illuminate\Contracts\Auth\Authenticatable;
 
 /**

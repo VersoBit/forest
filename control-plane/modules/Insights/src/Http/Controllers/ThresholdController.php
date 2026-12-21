@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Insights\Http\Controllers;
+namespace Forest\Insights\Http\Controllers;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Insights\Application\Actions\SaveThreshold;
-use Falak\Insights\Contracts\SiteNameResolver;
-use Falak\Insights\Domain\Enums\MonitoredEventType;
-use Falak\Insights\Domain\Enums\ThresholdMetric;
-use Falak\Insights\Domain\Models\HeartbeatMonitor;
-use Falak\Insights\Domain\Models\Threshold;
-use Falak\Kernel\Http\Controller;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Insights\Application\Actions\SaveThreshold;
+use Forest\Insights\Contracts\SiteNameResolver;
+use Forest\Insights\Domain\Enums\MonitoredEventType;
+use Forest\Insights\Domain\Enums\ThresholdMetric;
+use Forest\Insights\Domain\Models\HeartbeatMonitor;
+use Forest\Insights\Domain\Models\Threshold;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;

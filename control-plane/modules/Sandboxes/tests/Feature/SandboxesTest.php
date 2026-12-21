@@ -1,31 +1,31 @@
 <?php
 
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\Data\CommandHandle;
-use Falak\Fleet\Contracts\Data\CommandOutput;
-use Falak\Fleet\Contracts\Data\CommandResult;
-use Falak\Fleet\Contracts\Exceptions\CommandTimedOut;
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Fleet\Infrastructure\ProtocolSchemas;
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Identity\Domain\Models\User;
-use Falak\Limits\Contracts\CapacitySources;
-use Falak\Sandboxes\Application\Actions\CreateSandbox;
-use Falak\Sandboxes\Application\Actions\ExecInSandbox;
-use Falak\Sandboxes\Application\Actions\KillSandbox;
-use Falak\Sandboxes\Application\Jobs\SweepSandboxes;
-use Falak\Sandboxes\Application\Jobs\SyncSandboxes;
-use Falak\Sandboxes\Application\Listeners\HandleCommandOutcome;
-use Falak\Sandboxes\Domain\Models\Sandbox;
-use Falak\Sandboxes\Domain\Models\SandboxExec;
-use Falak\Secrets\Application\Actions\CreateSecret;
-use Falak\Secrets\Contracts\SecretScope;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Terminal\Domain\Models\TerminalSession;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\Data\CommandHandle;
+use Forest\Fleet\Contracts\Data\CommandOutput;
+use Forest\Fleet\Contracts\Data\CommandResult;
+use Forest\Fleet\Contracts\Exceptions\CommandTimedOut;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Fleet\Infrastructure\ProtocolSchemas;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Identity\Domain\Models\User;
+use Forest\Limits\Contracts\CapacitySources;
+use Forest\Sandboxes\Application\Actions\CreateSandbox;
+use Forest\Sandboxes\Application\Actions\ExecInSandbox;
+use Forest\Sandboxes\Application\Actions\KillSandbox;
+use Forest\Sandboxes\Application\Jobs\SweepSandboxes;
+use Forest\Sandboxes\Application\Jobs\SyncSandboxes;
+use Forest\Sandboxes\Application\Listeners\HandleCommandOutcome;
+use Forest\Sandboxes\Domain\Models\Sandbox;
+use Forest\Sandboxes\Domain\Models\SandboxExec;
+use Forest\Secrets\Application\Actions\CreateSecret;
+use Forest\Secrets\Contracts\SecretScope;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Terminal\Domain\Models\TerminalSession;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Support\Facades\Cache;
@@ -344,7 +344,7 @@ it('reads, lists, writes and deletes files', function () {
 
     $read = sbx_api()->get("/api/v1/sandboxes/{$sandbox->id}/files?path=/workspace/bin")->assertOk()
         ->assertHeader('Content-Type', 'application/octet-stream')
-        ->assertHeader('X-Falak-File-Size', '4');
+        ->assertHeader('X-Forest-File-Size', '4');
     expect($read->getContent())->toBe("\x00bin")
         ->and($this->agents->last('sandbox.files.read')['payload'])->toBe(['id' => $sandbox->id, 'path' => '/workspace/bin', 'max_bytes' => 5242880]);
 
@@ -542,7 +542,7 @@ it('sweeps expired sandboxes and those stuck creating', function () {
 });
 
 it('marks sandboxes the agent reaped', function () {
-    config(['fleet.ca_path' => sys_get_temp_dir().'/falak-ca-test']);
+    config(['fleet.ca_path' => sys_get_temp_dir().'/forest-ca-test']);
     $server = Server::factory()->create(['organization_id' => $this->organization->id, 'name' => 'enrolled', 'type' => ServerType::App]);
     $mtls = fleet_mtls(fleet_enroll($this->organization->id, $server->id, ['features' => ['sandbox.v1']])['fingerprint']);
     $sandbox = sbx_sandbox($this->organization, $server);

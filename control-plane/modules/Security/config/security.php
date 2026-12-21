@@ -2,7 +2,7 @@
 
 return [
     // Every active server is audited once per this many hours (the scheduler looks hourly).
-    'audit_every_hours' => (int) env('FALAK_SECURITY_AUDIT_HOURS', 24),
+    'audit_every_hours' => (int) env('FOREST_SECURITY_AUDIT_HOURS', 24),
 
     // security.audit finishes within 55 s on the agent; the command gets some slack for delivery.
     'audit_timeout' => 120,

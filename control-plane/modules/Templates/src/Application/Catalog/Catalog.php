@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Templates\Application\Catalog;
+namespace Forest\Templates\Application\Catalog;
 
-use Falak\Templates\Domain\Template;
+use Forest\Templates\Domain\Template;
 
 /**
- * The curated catalog (github.com/falak-sh/templates): the synced or the baked copy, {@see CatalogLocation}.
+ * The curated catalog (github.com/VersoBit/forest-templates): the synced or the baked copy, {@see CatalogLocation}.
  */
 interface Catalog
 {

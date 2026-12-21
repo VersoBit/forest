@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/dbhelper"
-	"github.com/OthmanHaba/falak/agent/internal/obs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
-	"github.com/OthmanHaba/falak/agent/internal/transport"
+	"github.com/VersoBit/forest/agent/internal/dbhelper"
+	"github.com/VersoBit/forest/agent/internal/obs"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/transport"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 )
@@ -133,7 +133,7 @@ func newObserveHarness(t *testing.T) *observeHarness {
 		Statements: []dbhelper.Statement{{ID: "pg:42", Database: "shop", Query: "SELECT * FROM orders WHERE id = $1", Calls: 10, TotalMS: 100, MaxMS: 30, Rows: 10, Source: "pg_stat_statements"}},
 		Databases:  []dbhelper.DatabaseSize{{Name: "shop", SizeBytes: 5 << 20}},
 		Tables:     []dbhelper.TableStat{{Database: "shop", Schema: "public", Name: "orders", SizeBytes: 4 << 20, Rows: 1000}}}
-	h.run.OnFunc("docker exec falak-db-"+instID+" falak-db observe", func(c runnertest.Call) (runner.Result, error) {
+	h.run.OnFunc("docker exec forest-db-"+instID+" forest-db observe", func(c runnertest.Call) (runner.Result, error) {
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		if h.exec != nil {
@@ -179,7 +179,7 @@ func observedSchema(t *testing.T) *jsonschema.Schema {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const id = "https://falak.sh/agent-protocol/requests/db.observed.schema.json"
+	const id = "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/requests/db.observed.schema.json"
 	if err := c.AddResource(id, doc); err != nil {
 		t.Fatal(err)
 	}
@@ -217,16 +217,16 @@ func TestObserverReportsMetricsAndDeltas(t *testing.T) {
 	if first[0].QueryInsights.Status != "on" || len(*first[0].Databases) != 1 || first[0].Memory.LimitBytes != 1000 || first[0].Indexes == nil {
 		t.Errorf("first report details %+v", first[0])
 	}
-	if v, ok := h.metrics.value(t, "falak.db.up", "", ""); !ok || v != 1 {
-		t.Error("falak.db.up")
+	if v, ok := h.metrics.value(t, "forest.db.up", "", ""); !ok || v != 1 {
+		t.Error("forest.db.up")
 	}
-	if v, _ := h.metrics.value(t, "falak.db.connections", "falak.db.connection.state", "idle"); v != 3 {
+	if v, _ := h.metrics.value(t, "forest.db.connections", "forest.db.connection.state", "idle"); v != 3 {
 		t.Errorf("idle connections %v", v)
 	}
-	if v, _ := h.metrics.value(t, "falak.db.cache.requests", "falak.db.cache.result", "miss"); v != 10 {
+	if v, _ := h.metrics.value(t, "forest.db.cache.requests", "forest.db.cache.result", "miss"); v != 10 {
 		t.Errorf("cache misses %v", v)
 	}
-	if v, _ := h.metrics.value(t, "falak.db.table.size", "falak.db.table", "orders"); v != 4<<20 {
+	if v, _ := h.metrics.value(t, "forest.db.table.size", "forest.db.table", "orders"); v != 4<<20 {
 		t.Errorf("table size %v", v)
 	}
 	rm := h.metrics.rms[len(h.metrics.rms)-1]
@@ -234,7 +234,7 @@ func TestObserverReportsMetricsAndDeltas(t *testing.T) {
 	for _, a := range rm.Resource.Attributes {
 		attrs[a.Key] = a.Value.GetStringValue()
 	}
-	if attrs["service.name"] != "falak-db" || attrs["falak.db.instance.id"] != instID || attrs["db.system.name"] != "postgresql" || rm.ScopeMetrics[0].Scope.Name != "falak-agent/databases" {
+	if attrs["service.name"] != "forest-db" || attrs["forest.db.instance.id"] != instID || attrs["db.system.name"] != "postgresql" || rm.ScopeMetrics[0].Scope.Name != "forest-agent/databases" {
 		t.Errorf("resource %v", attrs)
 	}
 
@@ -272,11 +272,11 @@ func TestObserverReportsMetricsAndDeltas(t *testing.T) {
 	}
 	r := h.logs.recs[0]
 	h.logs.mu.Unlock()
-	if r.Kind != "db.slow" || r.Service != "falak-db-"+instID || r.Attrs["falak.db.instance.id"] != instID || r.Attrs["db.namespace"] != "shop" ||
-		r.Attrs["db.query.text"] != "SELECT * FROM users WHERE email = ?" || strings.Contains(r.Body, "alice") || r.Attrs["falak.db.duration_ms"] != "1500.25" {
+	if r.Kind != "db.slow" || r.Service != "forest-db-"+instID || r.Attrs["forest.db.instance.id"] != instID || r.Attrs["db.namespace"] != "shop" ||
+		r.Attrs["db.query.text"] != "SELECT * FROM users WHERE email = ?" || strings.Contains(r.Body, "alice") || r.Attrs["forest.db.duration_ms"] != "1500.25" {
 		t.Errorf("slow record %+v", r)
 	}
-	if v, _ := h.metrics.value(t, "falak.db.slow_queries", "", ""); v != 1 {
+	if v, _ := h.metrics.value(t, "forest.db.slow_queries", "", ""); v != 1 {
 		t.Errorf("slow queries counter %v", v)
 	}
 	h.validateAll(t)
@@ -286,7 +286,7 @@ func TestObserverReportsMetricsAndDeltas(t *testing.T) {
 		t.Errorf("report connections %+v", c)
 	}
 	for _, c := range h.run.Calls() {
-		if strings.HasSuffix(c.Line, "falak-db stats") {
+		if strings.HasSuffix(c.Line, "forest-db stats") {
 			t.Error("stats ran although the observer has the figures")
 		}
 	}
@@ -322,13 +322,13 @@ func TestObserverWithoutQueryInsightsGroupsSlowEntries(t *testing.T) {
 
 func TestObserverSkipsOlderImages(t *testing.T) {
 	h := newObserveHarness(t)
-	h.exec = &runner.Result{ExitCode: 2, Stderr: []byte(`falak-db: unknown command "observe"` + "\n")}
+	h.exec = &runner.Result{ExitCode: 2, Stderr: []byte(`forest-db: unknown command "observe"` + "\n")}
 	for i := 0; i < 3; i++ {
 		h.pass(time.Minute)
 	}
 	n := 0
 	for _, c := range h.run.Calls() {
-		if strings.Contains(c.Line, "falak-db observe") {
+		if strings.Contains(c.Line, "forest-db observe") {
 			n++
 		}
 	}
@@ -342,10 +342,10 @@ func TestObserverSkipsOlderImages(t *testing.T) {
 
 func TestObserverFailedExecReportsDown(t *testing.T) {
 	h := newObserveHarness(t)
-	h.exec = &runner.Result{ExitCode: 1, Stderr: []byte("falak-db: psql: connection refused\n")}
+	h.exec = &runner.Result{ExitCode: 1, Stderr: []byte("forest-db: psql: connection refused\n")}
 	h.pass(time.Minute)
-	if v, ok := h.metrics.value(t, "falak.db.up", "", ""); !ok || v != 0 {
-		t.Errorf("falak.db.up %v %v", v, ok)
+	if v, ok := h.metrics.value(t, "forest.db.up", "", ""); !ok || v != 0 {
+		t.Errorf("forest.db.up %v %v", v, ok)
 	}
 	if len(h.cp.bodies) != 0 {
 		t.Error("a failed observation was reported")
@@ -360,7 +360,7 @@ func TestObserverOldControlPlane(t *testing.T) {
 	if !h.o.cpMissing {
 		t.Error("404 not remembered")
 	}
-	if v, ok := h.metrics.value(t, "falak.db.up", "", ""); !ok || v != 1 {
+	if v, ok := h.metrics.value(t, "forest.db.up", "", ""); !ok || v != 1 {
 		t.Error("metrics stopped with the report")
 	}
 }
@@ -420,11 +420,11 @@ func TestQueryInsightsRestartsAndSlowQueryReloads(t *testing.T) {
 	if _, err := h.db.InstanceCreate(context.Background(), p, stream()); err != nil {
 		t.Fatal(err)
 	}
-	qi := h.path("/etc/falak/db/" + instID + "/conf/query-insights.json")
+	qi := h.path("/etc/forest/db/" + instID + "/conf/query-insights.json")
 	if _, err := os.Stat(qi); err == nil {
 		t.Fatal("query insights file without the flag")
 	}
-	hash := h.dock.containers["falak-db-"+instID].Config.Labels["falak.spec.hash"]
+	hash := h.dock.containers["forest-db-"+instID].Config.Labels["forest.spec.hash"]
 
 	// Any update carrying query_insights (network, certificate, PITR converging) writes the file but never restarts a
 	// running production database: it applies at the next restart the user causes.
@@ -437,7 +437,7 @@ func TestQueryInsightsRestartsAndSlowQueryReloads(t *testing.T) {
 	if b, _ := os.ReadFile(qi); strings.TrimSpace(string(b)) != `{"enabled":true}` {
 		t.Errorf("file %q", b)
 	}
-	if got := h.dock.containers["falak-db-"+instID].Config.Labels["falak.spec.hash"]; hash != "" && got != hash {
+	if got := h.dock.containers["forest-db-"+instID].Config.Labels["forest.spec.hash"]; hash != "" && got != hash {
 		t.Error("query insights changed the spec hash (it would recreate the container)")
 	}
 	// The user's enable action (apply_query_insights) restarts it, the file having been deferred.
@@ -456,7 +456,7 @@ func TestQueryInsightsRestartsAndSlowQueryReloads(t *testing.T) {
 	}
 	p.ApplyQueryInsights = false
 
-	// Only the slow query threshold: falak-db reload, no restart.
+	// Only the slow query threshold: forest-db reload, no restart.
 	h.dock.calls = nil
 	p.Instance.Settings = []byte(`{"max_connections": 200, "slow_query_ms": 250}`)
 	res, err = h.db.InstanceUpdate(context.Background(), p, stream())
@@ -465,16 +465,16 @@ func TestQueryInsightsRestartsAndSlowQueryReloads(t *testing.T) {
 	}
 	reloaded := false
 	for _, c := range h.run.Calls() {
-		if c.Line == "docker exec falak-db-"+instID+" falak-db reload" {
+		if c.Line == "docker exec forest-db-"+instID+" forest-db reload" {
 			reloaded = true
 		}
 	}
 	if !reloaded {
-		t.Error("falak-db reload not run")
+		t.Error("forest-db reload not run")
 	}
 
 	// An image without `reload` is restarted instead.
-	h.run.On("docker exec falak-db-"+instID+" falak-db reload", runner.Result{ExitCode: 2, Stderr: []byte(`falak-db: unknown command "reload"`)})
+	h.run.On("docker exec forest-db-"+instID+" forest-db reload", runner.Result{ExitCode: 2, Stderr: []byte(`forest-db: unknown command "reload"`)})
 	h.dock.calls = nil
 	p.Instance.Settings = []byte(`{"max_connections": 200, "slow_query_ms": 500}`)
 	if res, err := h.db.InstanceUpdate(context.Background(), p, stream()); err != nil || !res.(InstanceResult).Restarted {
@@ -500,7 +500,7 @@ func TestQueryInsightsRestartsAndSlowQueryReloads(t *testing.T) {
 }
 
 // Agent upgrades never recreate or restart existing instances: the spec hash ignores query_insights and the
-// rendered config (falak-db renders it inside the container at start, never on an agent's say).
+// rendered config (forest-db renders it inside the container at start, never on an agent's say).
 func TestSpecHashUnchangedByObservability(t *testing.T) {
 	s := spec()
 	b, _ := json.Marshal(s)
@@ -531,7 +531,7 @@ func TestObserverCountersStayMonotonic(t *testing.T) {
 	if d := h.cp.last(t)[0].Deltas; d["deadlocks"] != 0 || d["transactions"] != 0 {
 		t.Errorf("a dropped database counted as activity: %+v", d)
 	}
-	if v, _ := h.metrics.value(t, "falak.db.deadlocks", "", ""); v != 10 {
+	if v, _ := h.metrics.value(t, "forest.db.deadlocks", "", ""); v != 10 {
 		t.Errorf("deadlocks counter went down to %v", v)
 	}
 	h.set(func(ob *dbhelper.Observation) {
@@ -550,20 +550,20 @@ func TestObserverCountersStayMonotonic(t *testing.T) {
 	if d := h.cp.last(t)[0].Deltas; d["deadlocks"] != 1 || d["transactions"] != 20 {
 		t.Errorf("after a restart: %+v", d)
 	}
-	if v, _ := h.metrics.value(t, "falak.db.deadlocks", "", ""); v != 1 {
+	if v, _ := h.metrics.value(t, "forest.db.deadlocks", "", ""); v != 1 {
 		t.Errorf("after a restart the counter is the engine's: %v", v)
 	}
 }
 
 func TestObserverUnhealthyIsDown(t *testing.T) {
 	h := newObserveHarness(t)
-	h.dock.containers["falak-db-"+instID].State.Health.Status = "unhealthy"
+	h.dock.containers["forest-db-"+instID].State.Health.Status = "unhealthy"
 	h.pass(time.Minute)
-	if v, ok := h.metrics.value(t, "falak.db.up", "", ""); !ok || v != 0 {
-		t.Errorf("falak.db.up %v %v", v, ok)
+	if v, ok := h.metrics.value(t, "forest.db.up", "", ""); !ok || v != 0 {
+		t.Errorf("forest.db.up %v %v", v, ok)
 	}
 	for _, c := range h.run.Calls() {
-		if strings.Contains(c.Line, "falak-db observe") {
+		if strings.Contains(c.Line, "forest-db observe") {
 			t.Error("observe ran in an unhealthy container")
 		}
 	}
@@ -571,6 +571,6 @@ func TestObserverUnhealthyIsDown(t *testing.T) {
 	unit := h.metrics.rms[0].ScopeMetrics[0].Metrics[0].Unit
 	h.metrics.mu.Unlock()
 	if unit != "" {
-		t.Errorf("falak.db.up unit %q (\"1\" becomes falak_db_up_ratio)", unit)
+		t.Errorf("forest.db.up unit %q (\"1\" becomes forest_db_up_ratio)", unit)
 	}
 }

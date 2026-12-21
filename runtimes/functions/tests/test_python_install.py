@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from falak_fn import install
+from forest_fn import install
 
 
 def block(*deps: str) -> str:

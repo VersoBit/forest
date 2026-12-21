@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Sites\Infrastructure\Compose;
+namespace Forest\Sites\Infrastructure\Compose;
 
-use Falak\Sites\Contracts\ComposeInspector;
-use Falak\Sites\Contracts\Data\ComposeServiceSummary;
-use Falak\Sites\Contracts\Data\ComposeSummary;
+use Forest\Sites\Contracts\ComposeInspector;
+use Forest\Sites\Contracts\Data\ComposeServiceSummary;
+use Forest\Sites\Contracts\Data\ComposeSummary;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
@@ -16,10 +16,10 @@ use Symfony\Component\Yaml\Yaml;
  */
 final class YamlComposeInspector implements ComposeInspector
 {
-    public const LEADER_COMMAND_LABEL = 'falak.deploy.leader_command';
+    public const LEADER_COMMAND_LABEL = 'forest.deploy.leader_command';
 
     /** "none" keeps a service off the environment network, where the environment's databases answer (agent). */
-    public const ENVIRONMENT_NETWORK_LABEL = 'falak.environment_network';
+    public const ENVIRONMENT_NETWORK_LABEL = 'forest.environment_network';
 
     public function parse(string $yaml): ComposeSummary
     {
@@ -76,33 +76,33 @@ final class YamlComposeInspector implements ComposeInspector
             }
         }
 
-        // Falak's own networks (environment networks with database containers, falak-*) and labels (falak.*: managed
-        // containers, volumes and networks, their secrets) are never claimed by a compose file: Falak joins the stack to
+        // Forest's own networks (environment networks with database containers, forest-*) and labels (forest.*: managed
+        // containers, volumes and networks, their secrets) are never claimed by a compose file: Forest joins the stack to
         // its environment's network itself. Hard errors, whatever the privileged-compose setting.
         foreach ((array) ($doc['networks'] ?? []) as $key => $network) {
             $network = is_array($network) ? $network : [];
             $external = $network['external'] ?? false;
             $real = is_string($network['name'] ?? null) ? $network['name'] : (is_array($external) && is_string($external['name'] ?? null) ? $external['name'] : ((($external === true) ? (string) $key : null)));
 
-            if ($real !== null && str_starts_with(strtolower($real), 'falak')) {
-                $errors[] = "Network {$key} is {$real}: Falak's networks are not available to compose files (Falak connects the stack to its environment's network itself).";
+            if ($real !== null && str_starts_with(strtolower($real), 'forest')) {
+                $errors[] = "Network {$key} is {$real}: Forest's networks are not available to compose files (Forest connects the stack to its environment's network itself).";
             }
 
-            if (self::falakLabels($network['labels'] ?? []) !== []) {
-                $errors[] = "Network {$key} sets Falak's labels (falak.*).";
+            if (self::forestLabels($network['labels'] ?? []) !== []) {
+                $errors[] = "Network {$key} sets Forest's labels (forest.*).";
             }
         }
 
         foreach ((array) ($doc['volumes'] ?? []) as $key => $volume) {
-            if (is_array($volume) && self::falakLabels($volume['labels'] ?? []) !== []) {
-                $errors[] = "Volume {$key} sets Falak's labels (falak.*).";
+            if (is_array($volume) && self::forestLabels($volume['labels'] ?? []) !== []) {
+                $errors[] = "Volume {$key} sets Forest's labels (forest.*).";
             }
 
-            // The control plane's own volumes (compose project falak: falak_pg-data …) and Falak's falak-* volumes.
+            // The control plane's own volumes (compose project forest: forest_pg-data …) and Forest's forest-* volumes.
             $real = $volumeDefinitions[(string) $key]['name'] ?? (($volumeDefinitions[(string) $key]['external'] ?? false) ? (string) $key : null);
 
-            if ($real !== null && preg_match('/^falak[_-]/i', $real) === 1) {
-                $errors[] = "Volume {$key} is {$real}: Falak's own volumes are not available to compose files.";
+            if ($real !== null && preg_match('/^forest[_-]/i', $real) === 1) {
+                $errors[] = "Volume {$key} is {$real}: Forest's own volumes are not available to compose files.";
             }
         }
 
@@ -145,13 +145,13 @@ final class YamlComposeInspector implements ComposeInspector
             }
 
             foreach ((array) ($service['volumes_from'] ?? []) as $from) {
-                if (is_string($from) && preg_match('/^container:falak/i', $from) === 1) {
-                    $errors[] = "Service {$name}: volumes_from {$from} mounts a Falak container's volumes.";
+                if (is_string($from) && preg_match('/^container:forest/i', $from) === 1) {
+                    $errors[] = "Service {$name}: volumes_from {$from} mounts a Forest container's volumes.";
                 }
             }
 
-            if (($forbidden = self::falakLabels($service['labels'] ?? [])) !== []) {
-                $errors[] = "Service {$name} sets Falak's labels (".implode(', ', $forbidden).').';
+            if (($forbidden = self::forestLabels($service['labels'] ?? [])) !== []) {
+                $errors[] = "Service {$name} sets Forest's labels (".implode(', ', $forbidden).').';
             }
 
             // ---- policy
@@ -196,7 +196,7 @@ final class YamlComposeInspector implements ComposeInspector
             [$ports, $published] = $this->ports($service['ports'] ?? [], $service['expose'] ?? []);
 
             if ($published !== []) {
-                $warnings[] = "Host ports of {$name} (".implode(', ', $published).') are not published; Falak publishes public services itself.';
+                $warnings[] = "Host ports of {$name} (".implode(', ', $published).') are not published; Forest publishes public services itself.';
             }
 
             $labels = self::labels($service['labels'] ?? []);
@@ -233,14 +233,14 @@ final class YamlComposeInspector implements ComposeInspector
     }
 
     /**
-     * Labels in Falak's namespace (falak.*) a compose file may not set. falak.deploy.leader_command and
-     * falak.environment_network are the stack's own; falak.site, falak.release and falak.service are the ones Falak's rendering sets (and overwrites).
+     * Labels in Forest's namespace (forest.*) a compose file may not set. forest.deploy.leader_command and
+     * forest.environment_network are the stack's own; forest.site, forest.release and forest.service are the ones Forest's rendering sets (and overwrites).
      *
      * @return list<string>
      */
-    public static function falakLabels(mixed $labels): array
+    public static function forestLabels(mixed $labels): array
     {
-        return array_values(array_filter(array_keys(self::labels($labels)), fn (string $key) => str_starts_with(strtolower($key), 'falak.') && ! in_array($key, [self::LEADER_COMMAND_LABEL, self::ENVIRONMENT_NETWORK_LABEL, 'falak.site', 'falak.release', 'falak.service'], true)));
+        return array_values(array_filter(array_keys(self::labels($labels)), fn (string $key) => str_starts_with(strtolower($key), 'forest.') && ! in_array($key, [self::LEADER_COMMAND_LABEL, self::ENVIRONMENT_NETWORK_LABEL, 'forest.site', 'forest.release', 'forest.service'], true)));
     }
 
     /**

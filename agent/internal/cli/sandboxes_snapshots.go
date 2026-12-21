@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
 )
 
 // v0.21: snapshots, fork, pause/resume, database copy (docs/plans/SANDBOXES.md, "Contracts (v0.21)").
@@ -115,7 +115,7 @@ func cmdSandboxSnapshot(ctx context.Context, a *App, args []string) error {
 		return fmt.Errorf("snapshot %s failed", s.Name)
 	}
 	fmt.Fprintf(a.Stdout, "%s (%s): %s, %s on %s\n", s.Name, s.ID, s.Status, byteSize(s.SizeBytes), dash(snapshotServer(s)))
-	fmt.Fprintf(a.Stdout, "  falak sandbox fork %s -n 3\n  falak sandbox create --from %s\n", s.Name, s.Name)
+	fmt.Fprintf(a.Stdout, "  forest sandbox fork %s -n 3\n  forest sandbox create --from %s\n", s.Name, s.Name)
 	return nil
 }
 

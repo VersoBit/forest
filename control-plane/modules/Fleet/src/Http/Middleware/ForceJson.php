@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Fleet\Http\Middleware;
+namespace Forest\Fleet\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;

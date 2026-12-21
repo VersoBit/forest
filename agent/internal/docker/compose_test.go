@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // addComposeContainer registers a running container of a compose project in the fake engine.
@@ -16,7 +16,7 @@ func addComposeContainer(e *fakeEngine, project, service, image, imageID string)
 	defer e.mu.Unlock()
 	e.seq++
 	c := &fcont{id: "cc" + service, name: project + "-" + service + "-1", image: image, imageID: imageID, running: true, created: int64(e.seq),
-		body: CreateBody{Image: image, Labels: map[string]string{LabelComposeProject: project, LabelComposeService: service, "falak.site": project}}}
+		body: CreateBody{Image: image, Labels: map[string]string{LabelComposeProject: project, LabelComposeService: service, "forest.site": project}}}
 	e.containers[c.id] = c
 	e.images[image] = imageID
 	return c
@@ -24,7 +24,7 @@ func addComposeContainer(e *fakeEngine, project, service, image, imageID string)
 
 func TestComposeUpWaitEnvFileAndStatus(t *testing.T) {
 	s, e, fr, _, root := newSvc(t)
-	app := addComposeContainer(e, "shop", "app", "registry.falak.test/falak/shop-app@sha256:"+strings.Repeat("a", 64), "sha256:appimg")
+	app := addComposeContainer(e, "shop", "app", "registry.forest.test/forest/shop-app@sha256:"+strings.Repeat("a", 64), "sha256:appimg")
 	app.health = "healthy"
 	app.ports = map[string][]PortBinding{"8080/tcp": {{HostIP: "127.0.0.1", HostPort: "3001"}}}
 	redis := addComposeContainer(e, "shop", "redis", "redis:7.4.1", "sha256:redisimg")
@@ -32,15 +32,15 @@ func TestComposeUpWaitEnvFileAndStatus(t *testing.T) {
 	e.repoDigests["sha256:redisimg"] = []string{"redis@sha256:" + strings.Repeat("b", 64)}
 	addComposeContainer(e, "other", "web", "nginx:1", "sha256:nginx")
 
-	dir := "/srv/falak/sites/shop/releases/01J00000000000000000000000"
+	dir := "/srv/forest/sites/shop/releases/01J00000000000000000000000"
 	fin, _ := exec1(t, s, "docker.compose.up", ComposeUpPayload{Project: "shop", Directory: dir,
 		Files:          []ComposeFile{{Name: "compose.yaml", Content: "services: {}\n"}, {Name: ".env", Content: "SECRET=x\n"}},
-		ProjectEnvFile: ".env", Wait: true, WaitTimeoutS: 90, RegistryAuth: &Auth{Username: "u", Password: "p", Server: "registry.falak.test"}})
+		ProjectEnvFile: ".env", Wait: true, WaitTimeoutS: 90, RegistryAuth: &Auth{Username: "u", Password: "p", Server: "registry.forest.test"}})
 	if fin.Error != "" {
 		t.Fatalf("%+v", fin)
 	}
 	c := fr.Calls()[0]
-	envFile := filepath.Join(root, "run/falak/env/compose-shop.env")
+	envFile := filepath.Join(root, "run/forest/env/compose-shop.env")
 	if c.Line != "docker compose -p shop --env-file "+envFile+" -f compose.yaml up -d --pull missing --remove-orphans --wait --wait-timeout 90" {
 		t.Fatalf("line %q", c.Line)
 	}
@@ -91,7 +91,7 @@ func TestComposePull(t *testing.T) {
 	s, _, fr, _, root := newSvc(t)
 	fin, _ := exec1(t, s, "docker.compose.pull", ComposePullPayload{Project: "shop", Directory: "/srv/r",
 		Files: []ComposeFile{{Name: "compose.yaml", Content: "services: {}\n"}, {Name: ".env", Content: "A=1\n"}}, ProjectEnvFile: ".env"})
-	if fin.Error != "" || fr.Calls()[0].Line != "docker compose -p shop --env-file "+filepath.Join(root, "run/falak/env/compose-shop.env")+" -f compose.yaml pull --quiet" {
+	if fin.Error != "" || fr.Calls()[0].Line != "docker compose -p shop --env-file "+filepath.Join(root, "run/forest/env/compose-shop.env")+" -f compose.yaml pull --quiet" {
 		t.Fatalf("%+v %v", fin, fr.Lines())
 	}
 	if b, _ := os.ReadFile(filepath.Join(root, "srv/r/.env")); string(b) != "A=1\n" {
@@ -147,7 +147,7 @@ func TestComposeReleaseWritesNeverFollowPlantedSymlinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	// repo/conf/nginx.conf, repo.tmp and compose.yaml all point at the host file; repo/escape at a host folder.
-	for _, link := range []string{"repo/conf/nginx.conf", "repo.tmp", "compose.yaml", ".compose.yaml.falak-tmp"} {
+	for _, link := range []string{"repo/conf/nginx.conf", "repo.tmp", "compose.yaml", ".compose.yaml.forest-tmp"} {
 		if err := os.Symlink(victim, filepath.Join(dir, link)); err != nil {
 			t.Fatal(err)
 		}

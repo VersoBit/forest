@@ -8,7 +8,7 @@ import (
 )
 
 func TestClearEnvDropsTheParentsEnvironment(t *testing.T) {
-	t.Setenv("FALAK_BUILDER_TOKEN", "builder-secret")
+	t.Setenv("FOREST_BUILDER_TOKEN", "builder-secret")
 	res, err := Check(context.Background(), Exec{}, Cmd{Name: "/usr/bin/env", ClearEnv: true, Env: []string{"PATH=/opt/x:/usr/bin", "A=1"}})
 	if err != nil {
 		t.Fatal(err)

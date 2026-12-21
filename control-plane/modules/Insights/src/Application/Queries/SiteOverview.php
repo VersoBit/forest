@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Insights\Application\Queries;
+namespace Forest\Insights\Application\Queries;
 
 use Carbon\CarbonImmutable;
-use Falak\Insights\Contracts\IssueStatus;
-use Falak\Insights\Domain\Models\Issue;
+use Forest\Insights\Contracts\IssueStatus;
+use Forest\Insights\Domain\Models\Issue;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -101,7 +101,7 @@ final class SiteOverview
         $misses = 0;
 
         foreach ($cache as $name => $total) {
-            // Cache aggregates are named after falak.cache.op, optionally suffixed with the store ("hit", "miss:redis").
+            // Cache aggregates are named after forest.cache.op, optionally suffixed with the store ("hit", "miss:redis").
             $op = strtolower(strtok((string) $name, ':') ?: '');
             $hits += $op === 'hit' ? (int) $total : 0;
             $misses += $op === 'miss' ? (int) $total : 0;

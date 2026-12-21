@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Fleet\Infrastructure\Signals;
+namespace Forest\Fleet\Infrastructure\Signals;
 
 /**
  * Wakes long-polling agents as soon as a command is queued for them.

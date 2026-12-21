@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Path rate limits at the edge (docs/plans/network/protection.md): requests per client IP on a path of a site, rendered
- * by the server's Caddy (Falak's build with caddy-ratelimit). Unlike the Cloudflare rate limits (edge_domains), they
+ * by the server's Caddy (Forest's build with caddy-ratelimit). Unlike the Cloudflare rate limits (edge_domains), they
  * work for every site, proxied or not.
  */
 return new class extends Migration

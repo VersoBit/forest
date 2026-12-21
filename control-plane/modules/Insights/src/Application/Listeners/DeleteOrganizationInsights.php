@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Insights\Application\Listeners;
+namespace Forest\Insights\Application\Listeners;
 
-use Falak\Identity\Events\OrganizationDeleted;
+use Forest\Identity\Events\OrganizationDeleted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\DB;
 

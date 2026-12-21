@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Providers\Domain;
+namespace Forest\Providers\Domain;
 
 enum CredentialStatus: string
 {

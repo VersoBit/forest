@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Processes\Contracts;
+namespace Forest\Processes\Contracts;
 
-use Falak\Processes\Http\Requests\ProcessRules;
+use Forest\Processes\Http\Requests\ProcessRules;
 
 /**
  * The schedule expressions the agent's scheduler runs: 5-field cron, @hourly … @yearly, `@every <duration>`.

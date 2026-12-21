@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Kernel\Security\Kek;
+namespace Forest\Kernel\Security\Kek;
 
-use Falak\Kernel\Security\DecryptionFailed;
-use Falak\Kernel\Security\KeyEncryptionKey;
-use Falak\Kernel\Security\KeyUnavailable;
-use Falak\Kernel\Security\RedactsKeyMaterial;
-use Falak\Kernel\Support\Aws\SigV4Signer;
+use Forest\Kernel\Security\DecryptionFailed;
+use Forest\Kernel\Security\KeyEncryptionKey;
+use Forest\Kernel\Security\KeyUnavailable;
+use Forest\Kernel\Security\RedactsKeyMaterial;
+use Forest\Kernel\Support\Aws\SigV4Signer;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
@@ -37,7 +37,7 @@ final class AwsKmsKek implements KeyEncryptionKey
         private readonly ?string $endpoint = null,
     ) {
         if ($keyId === '' || $region === '' || $accessKeyId === '' || $secretAccessKey === '') {
-            throw new KeyUnavailable('The aws-kms KEK provider needs FALAK_KEK_AWS_KMS_KEY_ID, FALAK_KEK_AWS_REGION, FALAK_KEK_AWS_ACCESS_KEY_ID and FALAK_KEK_AWS_SECRET_ACCESS_KEY.');
+            throw new KeyUnavailable('The aws-kms KEK provider needs FOREST_KEK_AWS_KMS_KEY_ID, FOREST_KEK_AWS_REGION, FOREST_KEK_AWS_ACCESS_KEY_ID and FOREST_KEK_AWS_SECRET_ACCESS_KEY.');
         }
     }
 
@@ -48,7 +48,7 @@ final class AwsKmsKek implements KeyEncryptionKey
 
     /**
      * The key ARN, never an alias: data keys record the key that really wrapped them, so repointing an alias
-     * (a new KMS key) shows up as a KEK change that falak:keys:rotate-kek re-wraps, and Decrypt names the
+     * (a new KMS key) shows up as a KEK change that forest:keys:rotate-kek re-wraps, and Decrypt names the
      * original key. An alias is resolved once with DescribeKey.
      */
     public function id(): string

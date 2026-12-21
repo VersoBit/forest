@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Insights\Events;
+namespace Forest\Insights\Events;
 
 use DateTimeImmutable;
 use Illuminate\Foundation\Events\Dispatchable;

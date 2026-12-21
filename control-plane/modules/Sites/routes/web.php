@@ -1,15 +1,15 @@
 <?php
 
-use Falak\Sites\Http\Controllers\ComposeController;
-use Falak\Sites\Http\Controllers\ComposePolicyController;
-use Falak\Sites\Http\Controllers\ComposeRepositoryController;
-use Falak\Sites\Http\Controllers\DeployScriptController;
-use Falak\Sites\Http\Controllers\EnvironmentController;
-use Falak\Sites\Http\Controllers\SiteCommandController;
-use Falak\Sites\Http\Controllers\SiteController;
-use Falak\Sites\Http\Controllers\SiteLimitsController;
-use Falak\Sites\Http\Controllers\SiteLogSourcesController;
-use Falak\Sites\Http\Controllers\SiteSettingsController;
+use Forest\Sites\Http\Controllers\ComposeController;
+use Forest\Sites\Http\Controllers\ComposePolicyController;
+use Forest\Sites\Http\Controllers\ComposeRepositoryController;
+use Forest\Sites\Http\Controllers\DeployScriptController;
+use Forest\Sites\Http\Controllers\EnvironmentController;
+use Forest\Sites\Http\Controllers\SiteCommandController;
+use Forest\Sites\Http\Controllers\SiteController;
+use Forest\Sites\Http\Controllers\SiteLimitsController;
+use Forest\Sites\Http\Controllers\SiteLogSourcesController;
+use Forest\Sites\Http\Controllers\SiteSettingsController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'org'])->group(function () {

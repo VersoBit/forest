@@ -1,20 +1,20 @@
 <?php
 
-namespace Falak\Telemetry\Application\Http;
+namespace Forest\Telemetry\Application\Http;
 
 use Carbon\CarbonImmutable;
-use Falak\Alerting\Contracts\Alerts;
-use Falak\Alerting\Contracts\Data\AlertData;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Telemetry\Application\Queries\HttpQueries;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
-use Falak\Telemetry\Contracts\LogMetrics;
-use Falak\Telemetry\Contracts\MetricsBackend;
-use Falak\Telemetry\Domain\Models\HttpSettings;
-use Falak\Telemetry\Infrastructure\LokiAccessLogCounts;
+use Forest\Alerting\Contracts\Alerts;
+use Forest\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Telemetry\Application\Queries\HttpQueries;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
+use Forest\Telemetry\Contracts\LogMetrics;
+use Forest\Telemetry\Contracts\MetricsBackend;
+use Forest\Telemetry\Domain\Models\HttpSettings;
+use Forest\Telemetry\Infrastructure\LokiAccessLogCounts;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -78,14 +78,14 @@ final class RecordBandwidth
             $q = HttpQueries::bandwidthHour($org);
 
             foreach ($this->metrics->query($q['bytes'], $end) as $s) {
-                $row = &$edges[$s->labels['service_name'] ?? ''][strtolower($s->labels['falak_server_id'] ?? '')];
+                $row = &$edges[$s->labels['service_name'] ?? ''][strtolower($s->labels['forest_server_id'] ?? '')];
                 $row ??= $empty;
                 $row[($s->labels['network_io_direction'] ?? '') === 'receive' ? 'bytes_in' : 'bytes_out'] += (int) round((float) $s->last());
                 unset($row);
             }
 
             foreach ($this->metrics->query($q['requests'], $end) as $s) {
-                $row = &$edges[$s->labels['service_name'] ?? ''][strtolower($s->labels['falak_server_id'] ?? '')];
+                $row = &$edges[$s->labels['service_name'] ?? ''][strtolower($s->labels['forest_server_id'] ?? '')];
                 $row ??= $empty;
                 $row['requests'] = (int) round((float) $s->last());
                 unset($row);
@@ -100,7 +100,7 @@ final class RecordBandwidth
 
             foreach ($q as $field => $logql) {
                 foreach ($this->logs->queryRange($logql, $end, $end, 60) as $s) {
-                    $fromLogs[$s->labels['service_name'] ?? ''][strtolower($s->labels['falak_server_id'] ?? '')][$field] = (int) round((float) $s->last());
+                    $fromLogs[$s->labels['service_name'] ?? ''][strtolower($s->labels['forest_server_id'] ?? '')][$field] = (int) round((float) $s->last());
                 }
             }
 

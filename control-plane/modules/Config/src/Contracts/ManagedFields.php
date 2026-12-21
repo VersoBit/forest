@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Config\Contracts;
+namespace Forest\Config\Contracts;
 
 use Illuminate\Validation\ValidationException;
 
 /**
- * The fields a config file manages on one resource: shown read-only in the dashboard with a "Managed by falak.yaml @
+ * The fields a config file manages on one resource: shown read-only in the dashboard with a "Managed by forest.yaml @
  * abc1234" badge linking to the file at that commit, and refused (422) when an edit changes them.
  */
 final readonly class ManagedFields
@@ -72,7 +72,7 @@ final readonly class ManagedFields
 
     public function badge(): string
     {
-        return 'Managed by '.($this->file ?? 'falak.yaml').($this->commit !== null ? ' @ '.substr($this->commit, 0, 7) : '');
+        return 'Managed by '.($this->file ?? 'forest.yaml').($this->commit !== null ? ' @ '.substr($this->commit, 0, 7) : '');
     }
 
     /**

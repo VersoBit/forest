@@ -20,9 +20,9 @@ import (
 
 const (
 	// KeyHeader carries a function API key (alternative to Authorization: Bearer).
-	KeyHeader = "X-Falak-Key"
+	KeyHeader = "X-Forest-Key"
 	// ClientIPHeader is the client IP Caddy resolved ({http.vars.client_ip}, Cloudflare-aware).
-	ClientIPHeader = "X-Falak-Client-IP"
+	ClientIPHeader = "X-Forest-Client-IP"
 
 	maxAccessEntries = 50
 )
@@ -107,7 +107,7 @@ func (a Access) check(r *http.Request) (status int, reason string, strip func())
 	return 0, "", strip
 }
 
-// clientIP is X-Falak-Client-IP (set by Caddy), else the TCP peer.
+// clientIP is X-Forest-Client-IP (set by Caddy), else the TCP peer.
 func clientIP(r *http.Request) (netip.Addr, bool) {
 	if v := strings.TrimSpace(r.Header.Get(ClientIPHeader)); v != "" {
 		if ip, err := netip.ParseAddr(v); err == nil {

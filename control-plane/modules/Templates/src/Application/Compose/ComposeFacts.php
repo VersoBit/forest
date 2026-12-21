@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Templates\Application\Compose;
+namespace Forest\Templates\Application\Compose;
 
 /**
  * What the compose runtime says about a compose file: its services, their exposed ports, named volumes and

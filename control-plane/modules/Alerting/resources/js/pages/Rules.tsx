@@ -1,17 +1,17 @@
-import { Button } from '@/components/falak/button';
-import { Callout } from '@/components/falak/callout';
-import { Checkbox } from '@/components/falak/checkbox';
-import { ConfirmDestructive } from '@/components/falak/confirm-destructive';
-import { DataTable } from '@/components/falak/data-table';
-import { Dialog } from '@/components/falak/dialog';
-import { EmptyState } from '@/components/falak/empty-state';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { IntegrationIcon } from '@/components/falak/integration-icon';
-import { Section } from '@/components/falak/section';
-import { Select } from '@/components/falak/select';
-import { Switch } from '@/components/falak/switch';
-import { Tag, type TagProps } from '@/components/falak/tag';
+import { Button } from '@/components/forest/button';
+import { Callout } from '@/components/forest/callout';
+import { Checkbox } from '@/components/forest/checkbox';
+import { ConfirmDestructive } from '@/components/forest/confirm-destructive';
+import { DataTable } from '@/components/forest/data-table';
+import { Dialog } from '@/components/forest/dialog';
+import { EmptyState } from '@/components/forest/empty-state';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { IntegrationIcon } from '@/components/forest/integration-icon';
+import { Section } from '@/components/forest/section';
+import { Select } from '@/components/forest/select';
+import { Switch } from '@/components/forest/switch';
+import { Tag, type TagProps } from '@/components/forest/tag';
 import SettingsLayout from '@/layouts/settings/layout';
 import { cn } from '@/lib/utils';
 import { Link, router, useForm } from '@inertiajs/react';
@@ -256,7 +256,7 @@ export default function Rules({ rules: allRules, channels, hasChannel, defaultCh
                     }
                 >
                     Add a channel (email, Slack, Discord, Telegram or a webhook): the default rules route to it, so a full disk or a failed backup
-                    reaches you outside Falak.
+                    reaches you outside Forest.
                 </Callout>
             )}
 
@@ -280,7 +280,7 @@ export default function Rules({ rules: allRules, channels, hasChannel, defaultCh
             {areas.length > 0 && (
                 <Section
                     title="Default rules"
-                    description="Falak's recommended alerts, one rule per area, from warning up. Switch an area off, or edit it like any rule; a deleted default rule is not re-created."
+                    description="Forest's recommended alerts, one rule per area, from warning up. Switch an area off, or edit it like any rule; a deleted default rule is not re-created."
                     bare
                 >
                     <ul className="border-border bg-surface-1 divide-border divide-y rounded-lg border" aria-label="Default rules">
@@ -310,7 +310,7 @@ export default function Rules({ rules: allRules, channels, hasChannel, defaultCh
                                             <span className="font-medium">{area.group}</span>
                                             <SeverityTag severity={rule.min_severity} />
                                         </span>
-                                        <span className="flex flex-wrap gap-1">
+                                        <span className="flex min-w-0 flex-wrap gap-1">
                                             {types.map((type) => (
                                                 <Tag key={type.type} tone={SEVERITY_TONE[type.severity]}>
                                                     {type.label}
@@ -397,7 +397,7 @@ export default function Rules({ rules: allRules, channels, hasChannel, defaultCh
                             cell: (rule) => (
                                 <span className={cn('grid gap-1 py-1.5', !rule.enabled && 'opacity-60')}>
                                     <span className="font-medium">{rule.name}</span>
-                                    <span className="flex max-w-md flex-wrap gap-1">
+                                    <span className="flex max-w-md min-w-0 flex-wrap gap-1">
                                         <SeverityTag severity={rule.min_severity} />
                                         {rule.event_types.map((pattern) => (
                                             <Tag key={pattern}>{labelFor(pattern)}</Tag>

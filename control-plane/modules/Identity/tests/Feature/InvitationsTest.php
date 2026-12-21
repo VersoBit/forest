@@ -1,10 +1,10 @@
 <?php
 
-use Falak\Identity\Application\Notifications\OrganizationInvitation;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\Invitation;
-use Falak\Identity\Domain\Models\User;
+use Forest\Identity\Application\Notifications\OrganizationInvitation;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\Invitation;
+use Forest\Identity\Domain\Models\User;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;

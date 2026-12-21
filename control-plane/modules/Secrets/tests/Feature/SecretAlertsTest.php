@@ -1,11 +1,11 @@
 <?php
 
-use Falak\Alerting\Domain\Models\Alert;
-use Falak\Identity\Contracts\Role;
-use Falak\Secrets\Application\Actions\RevealSecret;
-use Falak\Secrets\Application\Actions\SetSecretValue;
-use Falak\Secrets\Application\Jobs\CheckSecretRotation;
-use Falak\Secrets\Contracts\Data\SecretAccessor;
+use Forest\Alerting\Domain\Models\Alert;
+use Forest\Identity\Contracts\Role;
+use Forest\Secrets\Application\Actions\RevealSecret;
+use Forest\Secrets\Application\Actions\SetSecretValue;
+use Forest\Secrets\Application\Jobs\CheckSecretRotation;
+use Forest\Secrets\Contracts\Data\SecretAccessor;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 

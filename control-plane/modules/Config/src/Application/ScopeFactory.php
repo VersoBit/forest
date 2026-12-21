@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Config\Application;
+namespace Forest\Config\Application;
 
-use Falak\Config\Contracts\ConfigScope;
-use Falak\Config\Domain\Models\ConfigOwnership;
-use Falak\Config\Domain\Models\ConfigSource;
-use Falak\Databases\Contracts\DatabaseDirectory;
-use Falak\Projects\Contracts\Data\EnvironmentData;
-use Falak\Projects\Contracts\Data\ServiceData;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Config\Contracts\ConfigScope;
+use Forest\Config\Domain\Models\ConfigOwnership;
+use Forest\Config\Domain\Models\ConfigSource;
+use Forest\Databases\Contracts\DatabaseDirectory;
+use Forest\Projects\Contracts\Data\EnvironmentData;
+use Forest\Projects\Contracts\Data\ServiceData;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\SiteDirectory;
 
 /**
  * Builds the {@see ConfigScope} of an environment: its canvas services by unit key, the servers attached to the

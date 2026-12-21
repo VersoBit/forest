@@ -1,15 +1,15 @@
 <?php
 
-use Falak\Config\Application\Exporter;
-use Falak\Config\Application\Runs\PlanFile;
-use Falak\Config\Domain\Enums\RunStatus;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Deployments\Application\Actions\TriggerDeployment;
-use Falak\Deployments\Domain\Enums\Trigger;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Deployments\Domain\Models\Release;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Config\Application\Exporter;
+use Forest\Config\Application\Runs\PlanFile;
+use Forest\Config\Domain\Enums\RunStatus;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Deployments\Application\Actions\TriggerDeployment;
+use Forest\Deployments\Domain\Enums\Trigger;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Deployments\Domain\Models\Release;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Sites\Domain\Models\Site;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -19,14 +19,14 @@ require_once __DIR__.'/../Support/helpers.php';
 
 const CONFIG_IMAGE = 'ghcr.io/acme/api:1';
 const CONFIG_IMAGE_NEXT = 'ghcr.io/acme/api:2';
-const CONFIG_BUILT_IMAGE = 'registry.falak.local/falak/app@sha256:';
+const CONFIG_BUILT_IMAGE = 'registry.forest.local/forest/app@sha256:';
 
 function config_image_file(string $fields = ', image: "'.CONFIG_IMAGE.'"', string $key = 'api'): string
 {
     return "version: 1\nunits:\n  {$key}: { type: app, runtime: docker, port: 8080{$fields} }\nenvironments:\n  production: { branch: main, servers: [web-1] }\n";
 }
 
-/** A world whose `web` site builds its image from acme/shop (the dashboard made it, or an older Falak from the file). */
+/** A world whose `web` site builds its image from acme/shop (the dashboard made it, or an older Forest from the file). */
 function config_built_world(array $site = []): ConfigWorld
 {
     return config_world(['runtime' => 'docker', 'framework' => 'docker', 'build_mode' => 'docker', 'php_version' => null, 'laravel' => [],
@@ -106,7 +106,7 @@ it('deploys the new image without a build when a push changes it', function () {
     $api = Site::query()->where('name', 'api')->sole();
 
     $world->file(config_image_file(', image: "'.CONFIG_IMAGE_NEXT.'"'));
-    $world->push(config_sha('c'), paths: ['falak.yaml']);
+    $world->push(config_sha('c'), paths: ['forest.yaml']);
     $world->settle();
 
     expect(ConfigRun::query()->where('commit', config_sha('c'))->sole()->status)->toBe(RunStatus::Applied)
@@ -148,7 +148,7 @@ it('stops building a unit the file created once the file gives it an image', fun
     expect(config_builds($world, $api))->toBe(1);
 
     $world->file(config_image_file());
-    $world->push(config_sha('c'), paths: ['falak.yaml']);
+    $world->push(config_sha('c'), paths: ['forest.yaml']);
     $world->settle();
 
     expect($api->refresh()->repository)->toBeNull()
@@ -165,7 +165,7 @@ it('stops building a unit the file created once the file gives it an image', fun
 });
 
 it('leaves an existing site building while its image stays the same', function (string $fields) {
-    // What Falak made of `image` without `build` before: an image, and the repository it builds from.
+    // What Forest made of `image` without `build` before: an image, and the repository it builds from.
     $world = config_built_world(['docker_image' => CONFIG_IMAGE, 'dockerfile' => null]);
     $site = $world->deploy->site;
     $world->file(config_image_file(', image: "'.CONFIG_IMAGE.'"'.$fields, 'web'));
@@ -216,7 +216,7 @@ it('warns that a build added to an image unit builds nothing', function () {
     $api = Site::query()->where('name', 'api')->sole();
 
     $world->file(config_image_file(', build: { mode: docker }'));
-    $world->push(config_sha('c'), paths: ['falak.yaml']);
+    $world->push(config_sha('c'), paths: ['forest.yaml']);
     $world->settle();
     $run = ConfigRun::query()->where('commit', config_sha('c'))->sole();
 

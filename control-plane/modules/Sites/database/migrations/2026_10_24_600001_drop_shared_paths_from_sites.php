@@ -14,7 +14,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $root = rtrim((string) config('sites.root', '/srv/falak/sites'), '/');
+        $root = rtrim((string) config('sites.root', '/srv/forest/sites'), '/');
         $now = now();
 
         DB::table('sites_sites')->select(['id', 'organization_id', 'slug', 'shared_paths', 'created_by'])->orderBy('id')

@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 )
 
 // DiskUsage is one mounted filesystem in the heartbeat (`disks`): what df shows, so the control plane can alert per
@@ -28,8 +28,8 @@ const (
 // diskFSTypes are the filesystems that hold data (not tmpfs, overlay, squashfs, vfat EFI partitions, network mounts).
 var diskFSTypes = map[string]bool{"ext2": true, "ext3": true, "ext4": true, "xfs": true, "btrfs": true, "zfs": true, "f2fs": true, "jfs": true}
 
-// skipMounts are mounts reported elsewhere (Falak volumes alert on their own limit) or not the host's (Docker's).
-var skipMounts = []string{"/var/lib/docker/", "/var/lib/falak/volumes/", "/snap/", "/run/", "/proc/", "/sys/", "/dev/"}
+// skipMounts are mounts reported elsewhere (Forest volumes alert on their own limit) or not the host's (Docker's).
+var skipMounts = []string{"/var/lib/docker/", "/var/lib/forest/volumes/", "/snap/", "/run/", "/proc/", "/sys/", "/dev/"}
 
 // ParseMounts returns the mount points of data filesystems in a /proc/mounts document, one per device (its first
 // mount: later ones are bind mounts), sorted, at most MaxDisks.

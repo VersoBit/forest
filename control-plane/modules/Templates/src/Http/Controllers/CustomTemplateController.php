@@ -1,20 +1,20 @@
 <?php
 
-namespace Falak\Templates\Http\Controllers;
+namespace Forest\Templates\Http\Controllers;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Templates\Application\Actions\DeleteCustomTemplate;
-use Falak\Templates\Application\Actions\DraftTemplateFromSite;
-use Falak\Templates\Application\Actions\FetchTemplate;
-use Falak\Templates\Application\Actions\SaveCustomTemplate;
-use Falak\Templates\Application\Catalog\CatalogLocation;
-use Falak\Templates\Application\Catalog\TemplateRepository;
-use Falak\Templates\Domain\Models\CustomTemplate;
-use Falak\Templates\Domain\Models\CustomTemplateRevision;
-use Falak\Templates\TemplatesServiceProvider;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Templates\Application\Actions\DeleteCustomTemplate;
+use Forest\Templates\Application\Actions\DraftTemplateFromSite;
+use Forest\Templates\Application\Actions\FetchTemplate;
+use Forest\Templates\Application\Actions\SaveCustomTemplate;
+use Forest\Templates\Application\Catalog\CatalogLocation;
+use Forest\Templates\Application\Catalog\TemplateRepository;
+use Forest\Templates\Domain\Models\CustomTemplate;
+use Forest\Templates\Domain\Models\CustomTemplateRevision;
+use Forest\Templates\TemplatesServiceProvider;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;

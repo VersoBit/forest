@@ -1,12 +1,12 @@
-==> /etc/falak/db/postgresql.conf (-rw-r--r--)
-# Rendered by falak-db at every container start: do not edit, changes are lost.
+==> /etc/forest/db/postgresql.conf (-rw-r--r--)
+# Rendered by forest-db at every container start: do not edit, changes are lost.
 # Memory limit: 256 MiB
 
 listen_addresses = '*'
 port = 5432
 max_connections = 50
 unix_socket_directories = '/var/run/postgresql'
-hba_file = '/etc/falak/db/pg_hba.conf'
+hba_file = '/etc/forest/db/pg_hba.conf'
 password_encryption = 'scram-sha-256'
 
 shared_buffers = 64MB
@@ -18,7 +18,7 @@ dynamic_shared_memory_type = posix
 # Point-in-time recovery: every WAL segment is spooled; the agent ships the spool.
 wal_level = replica
 archive_mode = on
-archive_command = 'falak-db wal-push %p'
+archive_command = 'forest-db wal-push %p'
 archive_timeout = 60
 max_wal_senders = 10
 
@@ -37,10 +37,10 @@ timezone = 'UTC'
 datestyle = 'iso, mdy'
 default_text_search_config = 'pg_catalog.english'
 
-# Written by `falak-db recover` into a restored data directory.
-include_if_exists = '/var/lib/postgresql/18/docker/falak-recovery.conf'
-==> /etc/falak/db/pg_hba.conf (-rw-r--r--)
-# Rendered by falak-db at every container start: do not edit, changes are lost.
+# Written by `forest-db recover` into a restored data directory.
+include_if_exists = '/var/lib/postgresql/18/docker/forest-recovery.conf'
+==> /etc/forest/db/pg_hba.conf (-rw-r--r--)
+# Rendered by forest-db at every container start: do not edit, changes are lost.
 # Inside the container: trusted (the socket is not shared). Over TCP: SCRAM passwords.
 local   all          all                 trust
 local   replication  all                 trust

@@ -1,15 +1,15 @@
 <?php
 
-use Falak\Databases\Contracts\Data\DatabaseData;
-use Falak\Databases\Contracts\DatabaseProvisioner;
-use Falak\Identity\Contracts\Role;
-use Falak\Projects\Contracts\VariableReferences;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Sites\Application\ComposeSettings;
-use Falak\Sites\Contracts\ComposeServiceExtraction;
-use Falak\Sites\Contracts\ComposeSites;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Events\ComposeServiceExtracted;
+use Forest\Databases\Contracts\Data\DatabaseData;
+use Forest\Databases\Contracts\DatabaseProvisioner;
+use Forest\Identity\Contracts\Role;
+use Forest\Projects\Contracts\VariableReferences;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Sites\Application\ComposeSettings;
+use Forest\Sites\Contracts\ComposeServiceExtraction;
+use Forest\Sites\Contracts\ComposeSites;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Events\ComposeServiceExtracted;
 use Illuminate\Validation\ValidationException;
 use Tests\Support\FakeAgentGateway;
 
@@ -56,12 +56,12 @@ beforeEach(function () {
     $this->extraction = app(ComposeServiceExtraction::class);
 });
 
-it('replaces a database service with a Falak database next to the stack and rewrites what pointed at it', function () {
+it('replaces a database service with a Forest database next to the stack and rewrites what pointed at it', function () {
     $database = $this->extraction->toDatabase($this->stack->id, 'db', null, 'postgresql', SHOP_STACK);
 
     expect($database->name)->toBe('shop')
         ->and($database->serverId)->toBe($this->server->id)
-        ->and($this->agents->last('db.instance.create')['payload']['instance'])->toMatchArray(['engine' => 'postgres', 'version' => '17', 'network' => 'falak-env-'.strtolower($this->environment->id)])
+        ->and($this->agents->last('db.instance.create')['payload']['instance'])->toMatchArray(['engine' => 'postgres', 'version' => '17', 'network' => 'forest-env-'.strtolower($this->environment->id)])
         ->and($this->stack->refresh()->compose_services['db'])->toMatchArray(['mode' => 'database', 'database_id' => $database->id]);
 
     // Placed in the stack's environment, so its references resolve there.
@@ -85,10 +85,10 @@ it('replaces a database service with a Falak database next to the stack and rewr
     $instanceId = $this->agents->last('db.instance.create')['payload']['instance']['id'];
     $resolved = app(VariableReferences::class)->resolve($this->environment->id, $this->stack->id, $rewrites);
     expect($resolved->errors)->toBe([])
-        ->and(array_keys($rewrites))->toBe(['FALAK_SVC_APP_DATABASE_URL', 'FALAK_SVC_APP_DB_HOST', 'FALAK_SVC_APP_DB_PASSWORD', 'FALAK_SVC_WORKER_PGHOST', 'FALAK_SVC_WORKER_PGPORT'])
-        ->and($resolved->variables['FALAK_SVC_APP_DB_HOST'])->toBe("falak-db-{$instanceId}")
-        ->and($resolved->variables['FALAK_SVC_WORKER_PGPORT'])->toBe('5432')
-        ->and($resolved->variables['FALAK_SVC_APP_DATABASE_URL'])->toStartWith('postgresql://shop:');
+        ->and(array_keys($rewrites))->toBe(['FOREST_SVC_APP_DATABASE_URL', 'FOREST_SVC_APP_DB_HOST', 'FOREST_SVC_APP_DB_PASSWORD', 'FOREST_SVC_WORKER_PGHOST', 'FOREST_SVC_WORKER_PGPORT'])
+        ->and($resolved->variables['FOREST_SVC_APP_DB_HOST'])->toBe("forest-db-{$instanceId}")
+        ->and($resolved->variables['FOREST_SVC_WORKER_PGPORT'])->toBe('5432')
+        ->and($resolved->variables['FOREST_SVC_APP_DATABASE_URL'])->toStartWith('postgresql://shop:');
 });
 
 it('gives every extracted service its own container, so the name the service used is always free', function () {
@@ -131,7 +131,7 @@ it('refuses services that are not a database of that engine, and services alread
     $fails(fn () => $this->extraction->toDatabase($this->stack->id, 'db', null, 'postgresql', SHOP_STACK), 'service');
 });
 
-it('runs an app service as its own Falak site from its build context, with its variables, next to the stack', function () {
+it('runs an app service as its own Forest site from its build context, with its variables, next to the stack', function () {
     $this->stack->forceFill([
         'public_services' => [['service' => 'app', 'port' => 8000, 'host_port' => 20001], ['service' => 'worker', 'port' => 9000, 'host_port' => 20002]],
         'app_port' => 20001,
@@ -165,7 +165,7 @@ it('runs an app service as its own Falak site from its build context, with its v
 
     // UPSTREAM pointed at the service: it becomes the site's address (here its test domain).
     $model->forceFill(['test_domain_enabled' => true])->save();
-    config(['sites.test_domain' => 'falak.test']);
+    config(['sites.test_domain' => 'forest.test']);
     expect($this->extraction->rewrites($this->stack->id)->groups)->toBe(['worker' => ['UPSTREAM' => 'https://'.$model->refresh()->testDomain().'/v1']]);
 });
 
@@ -236,7 +236,7 @@ it('gives a split-out site the keys of its env files from the repository, under 
     $connection = $git->addConnection($this->organization->id);
     $git->files = [
         'apps/shared.env' => "SHARED=yes\nPOOL_SIZE=1\n",
-        'apps/shop/api/defaults.env' => "APP_NAME=shop-api\nPOOL_SIZE=5\nMODE=from-file\nFALAK_SITE_ID=nope\n",
+        'apps/shop/api/defaults.env' => "APP_NAME=shop-api\nPOOL_SIZE=5\nMODE=from-file\nFOREST_SITE_ID=nope\n",
         'apps/shop/api/local.env' => "POOL_SIZE=10\n",
         'apps/shop/.env' => "SECRET=never\n",
         'outside.env' => "OUTSIDE=yes\n",
@@ -254,7 +254,7 @@ YAML;
 
     $site = $this->extraction->toSite($this->stack->id, 'app', ['name' => 'API', 'framework' => 'docker', 'runtime' => 'docker'], $yaml);
 
-    // Later env files win, `environment:` wins over them, FALAK_* keys and Falak's own .env are left out (PORT is the
+    // Later env files win, `environment:` wins over them, FOREST_* keys and Forest's own .env are left out (PORT is the
     // Docker site's own).
     // ../shared.env above the root directory is still in the repository; ../../../outside.env leaves it.
     expect(Site::query()->find($site->id)->environmentVersions()->first()->variables)->toMatchArray([
@@ -262,7 +262,7 @@ YAML;
         'APP_NAME' => 'shop-api',
         'POOL_SIZE' => '10',
         'MODE' => 'production',
-    ])->not->toHaveKeys(['FALAK_SITE_ID', 'SECRET', 'OUTSIDE']);
+    ])->not->toHaveKeys(['FOREST_SITE_ID', 'SECRET', 'OUTSIDE']);
 });
 
 it('only lets agents create plain project networks: configured ones and reserved names wait for the stack', function () {
@@ -270,11 +270,11 @@ it('only lets agents create plain project networks: configured ones and reserved
 services:
   app:
     image: api
-    networks: [default, private, named, falaknet]
+    networks: [default, private, named, forestnet]
 networks:
   private: { internal: true }
   named: { name: shop-named }
-  falaknet: { name: falak-internal }
+  forestnet: { name: forest-internal }
 YAML;
     $warnings = app(ComposeSettings::class)->extract(Site::query()->findOrFail($this->stack->id), [
         ['service' => 'app', 'mode' => 'site', 'site' => ['name' => 'API', 'framework' => 'docker', 'runtime' => 'docker']],
@@ -284,10 +284,10 @@ YAML;
 
     // Compose v2 reuses a labelled network without checking its configuration: `internal: true` must come from Compose.
     expect($decision['compose_networks'])->toBe(["{$slug}_default" => 'default', 'shop-named' => 'named'])
-        ->and($decision['waited_networks'])->toBe(["{$slug}_private", 'falak-internal'])
-        ->and(implode("\n", $warnings))->toContain("{$slug}_private, falak-internal, which only the stack's own deploy can create")
+        ->and($decision['waited_networks'])->toBe(["{$slug}_private", 'forest-internal'])
+        ->and(implode("\n", $warnings))->toContain("{$slug}_private, forest-internal, which only the stack's own deploy can create")
         ->and(collect(app(ComposeSites::class)->stackNetworks($decision['site_id'], $this->server->id))->mapWithKeys(fn ($n) => [$n['name'] => isset($n['compose'])])->all())
-        ->toBe(["{$slug}_default" => true, "{$slug}_private" => false, 'shop-named' => true, 'falak-internal' => false]);
+        ->toBe(["{$slug}_default" => true, "{$slug}_private" => false, 'shop-named' => true, 'forest-internal' => false]);
 });
 
 it('never asks agents to create an external network a split-out service joins', function () {
@@ -366,7 +366,7 @@ YAML;
     ]);
 });
 
-it('gives the service back when creating the Falak service fails, and refuses a second claim', function () {
+it('gives the service back when creating the Forest service fails, and refuses a second claim', function () {
     app()->instance(DatabaseProvisioner::class, new class implements DatabaseProvisioner
     {
         public function create(string $organizationId, string $serverId, string $engine, string $name, ?string $actorId = null, array $options = []): DatabaseData
@@ -398,7 +398,7 @@ it('gives the service back when creating the Falak service fails, and refuses a 
         ->and($this->stack->refresh()->toData()->compose->extracted())->toBe([]);
 });
 
-it('only extracts services for members allowed to create the Falak service (create flow and Settings → Compose)', function () {
+it('only extracts services for members allowed to create the Forest service (create flow and Settings → Compose)', function () {
     [$viewer] = memberOf($this->organization, Role::Viewer);
     $this->actingAs($viewer);
 
@@ -420,7 +420,7 @@ it('only extracts services for members allowed to create the Falak service (crea
         ->and($this->stack->refresh()->compose_services['db']['mode'])->toBe('database');
 });
 
-it('rewrites a split-out site\'s variables when a service it uses moves to a Falak database', function () {
+it('rewrites a split-out site\'s variables when a service it uses moves to a Forest database', function () {
     $site = $this->extraction->toSite($this->stack->id, 'app', ['name' => 'API', 'framework' => 'docker', 'runtime' => 'docker'], SHOP_STACK);
     $model = Site::query()->find($site->id);
     expect($model->environmentVersions()->orderByDesc('version')->first()->variables['DB_HOST'])->toBe('db');

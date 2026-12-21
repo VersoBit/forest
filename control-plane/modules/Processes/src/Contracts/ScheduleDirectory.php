@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Processes\Contracts;
+namespace Forest\Processes\Contracts;
 
-use Falak\Processes\Contracts\Data\ScheduledJobData;
+use Forest\Processes\Contracts\Data\ScheduledJobData;
 
 /**
  * Scheduled jobs Processes sent to servers with cron.apply (the Laravel scheduler of each site and custom jobs).

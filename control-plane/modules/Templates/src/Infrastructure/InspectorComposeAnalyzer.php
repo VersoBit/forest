@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Templates\Infrastructure;
+namespace Forest\Templates\Infrastructure;
 
-use Falak\Sites\Contracts\ComposeInspector;
-use Falak\Sites\Contracts\Data\ComposeServiceSummary;
-use Falak\Sites\Contracts\Data\ComposeSummary;
-use Falak\Templates\Application\Compose\ComposeAnalyzer;
-use Falak\Templates\Application\Compose\ComposeFacts;
+use Forest\Sites\Contracts\ComposeInspector;
+use Forest\Sites\Contracts\Data\ComposeServiceSummary;
+use Forest\Sites\Contracts\Data\ComposeSummary;
+use Forest\Templates\Application\Compose\ComposeAnalyzer;
+use Forest\Templates\Application\Compose\ComposeFacts;
 
 /**
  * {@see ComposeAnalyzer} backed by the compose runtime's `Sites\Contracts\ComposeInspector::parse()`

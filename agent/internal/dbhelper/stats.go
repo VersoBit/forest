@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// Stats is `falak-db stats`: the open client connections and the server's limit ({"connections": n,
+// Stats is `forest-db stats`: the open client connections and the server's limit ({"connections": n,
 // "max_connections": m}), polled by the agent for the heartbeat (the control plane alerts above 80%). Postgres counts
 // pg_stat_activity's client backends; MySQL/MariaDB SHOW GLOBAL STATUS Threads_connected and @@max_connections;
 // Redis/Valkey INFO clients (connected_clients, maxclients).

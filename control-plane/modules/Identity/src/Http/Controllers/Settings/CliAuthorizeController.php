@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Identity\Http\Controllers\Settings;
+namespace Forest\Identity\Http\Controllers\Settings;
 
-use Falak\Identity\Application\CliLogins;
-use Falak\Identity\Domain\Models\User;
-use Falak\Kernel\Http\Controller;
+use Forest\Identity\Application\CliLogins;
+use Forest\Identity\Domain\Models\User;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** The browser side of `falak login`: confirm the code, pick the organization, approve or deny. */
+/** The browser side of `forest login`: confirm the code, pick the organization, approve or deny. */
 final class CliAuthorizeController extends Controller
 {
     public function show(Request $request, CliLogins $logins, ?string $code = null): Response
@@ -47,7 +47,7 @@ final class CliAuthorizeController extends Controller
         $data = $request->validate(['organization_id' => ['required', 'string', 'max:26']]);
         $login = $logins->findPending($code);
         if ($login === null) {
-            return back()->withErrors(['code' => 'This login request has expired or was already answered. Run `falak login` again.']);
+            return back()->withErrors(['code' => 'This login request has expired or was already answered. Run `forest login` again.']);
         }
         /** @var User $user */
         $user = $request->user();

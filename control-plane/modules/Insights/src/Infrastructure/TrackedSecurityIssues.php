@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Insights\Infrastructure;
+namespace Forest\Insights\Infrastructure;
 
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
-use Falak\Insights\Application\IssueTracker;
-use Falak\Insights\Contracts\Data\IssueData;
-use Falak\Insights\Contracts\IssueKind;
-use Falak\Insights\Contracts\IssueStatus;
-use Falak\Insights\Contracts\SecurityIssues;
-use Falak\Insights\Domain\Models\Issue;
+use Forest\Insights\Application\IssueTracker;
+use Forest\Insights\Contracts\Data\IssueData;
+use Forest\Insights\Contracts\IssueKind;
+use Forest\Insights\Contracts\IssueStatus;
+use Forest\Insights\Contracts\SecurityIssues;
+use Forest\Insights\Domain\Models\Issue;
 
 final class TrackedSecurityIssues implements SecurityIssues
 {

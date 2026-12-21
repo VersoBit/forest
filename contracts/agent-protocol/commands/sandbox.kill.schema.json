@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/sandbox.kill.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/sandbox.kill.schema.json",
   "title": "sandbox.kill — `runsc delete -force`, then remove the bundle, filestore, netns and cgroup; idempotent (an unknown sandbox succeeds). Feature sandbox.v1",
-  "x-falak-redeliverable": true,
+  "x-forest-redeliverable": true,
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -12,7 +12,7 @@
     "id": {
       "type": "string",
       "pattern": "^[0-9a-z]{26}$",
-      "description": "the sandbox's id (lower-case ULID); runsc container falak-sbx-<id>"
+      "description": "the sandbox's id (lower-case ULID); runsc container forest-sbx-<id>"
     },
     "reason": {
       "type": "string",

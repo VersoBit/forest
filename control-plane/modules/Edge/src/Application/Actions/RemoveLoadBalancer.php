@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Edge\Application\Actions;
+namespace Forest\Edge\Application\Actions;
 
-use Falak\Edge\Application\CertificateInstaller;
-use Falak\Edge\Application\EdgeChanges;
-use Falak\Edge\Application\Jobs\SyncCloudflareDns;
-use Falak\Edge\Domain\Models\Certificate;
-use Falak\Edge\Domain\Models\LoadBalancer;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Edge\Application\CertificateInstaller;
+use Forest\Edge\Application\EdgeChanges;
+use Forest\Edge\Application\Jobs\SyncCloudflareDns;
+use Forest\Edge\Domain\Models\Certificate;
+use Forest\Edge\Domain\Models\LoadBalancer;
+use Forest\Identity\Contracts\AuditLog;
 
 final class RemoveLoadBalancer
 {

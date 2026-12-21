@@ -13,10 +13,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/commands"
 )
 
-// DefaultSecretsDir holds the containers' secret files: /run/falak/secrets/<container>/<NAME>, bind-mounted read-only
+// DefaultSecretsDir holds the containers' secret files: /run/forest/secrets/<container>/<NAME>, bind-mounted read-only
 // at SecretsTarget. /run is a tmpfs, so the files never reach a persistent disk; after a reboot they are gone until
 // the control plane sends them again (MissingSecrets, site.env.write → RestoreSiteSecrets).
 //
@@ -24,16 +24,16 @@ import (
 // the bind as root). Inside the container the files must be readable by the image's user, which the agent usually
 // doesn't know: they are 0444 in a 0555 directory, unless the payload's user is numeric ("1000" or "1000:1000"),
 // then they belong to that uid/gid, 0400 in a 0500 directory.
-const DefaultSecretsDir = "/run/falak/secrets"
+const DefaultSecretsDir = "/run/forest/secrets"
 
 // SecretsTarget is where the files appear inside the container.
 const SecretsTarget = "/run/secrets"
 
 // Labels of containers with secret files.
 const (
-	LabelRelease      = "falak.release.id"    // set by the control plane (upper-case ULID)
-	LabelSecrets      = "falak.secrets"       // "files"
-	LabelSecretsOwner = "falak.secrets.owner" // "uid:gid" when the files belong to the container's user
+	LabelRelease      = "forest.release.id"    // set by the control plane (upper-case ULID)
+	LabelSecrets      = "forest.secrets"       // "files"
+	LabelSecretsOwner = "forest.secrets.owner" // "uid:gid" when the files belong to the container's user
 )
 
 // SecretFile is one file of a container's /run/secrets (its name is the variable's).
@@ -204,7 +204,7 @@ func (s *Service) MissingSecrets(ctx context.Context) ([]string, error) {
 }
 
 // RestoreSiteSecrets recreates the missing secret directory of each container of the site's release (labelled
-// falak.release.id) and starts it if it isn't running (it could not start without the directory). A directory that
+// forest.release.id) and starts it if it isn't running (it could not start without the directory). A directory that
 // exists is never touched: it may be mounted into a running container, and a deployment wrote it since.
 func (s *Service) RestoreSiteSecrets(ctx context.Context, site, releaseID string, files map[string]string, w io.Writer) ([]string, error) {
 	if !siteRe.MatchString(site) {

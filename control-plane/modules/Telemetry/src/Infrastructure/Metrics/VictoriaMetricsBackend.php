@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Telemetry\Infrastructure\Metrics;
+namespace Forest\Telemetry\Infrastructure\Metrics;
 
-use Falak\Telemetry\Infrastructure\HttpClient;
+use Forest\Telemetry\Infrastructure\HttpClient;
 
 /**
  * VictoriaMetrics single-node (http://victoriametrics:8428).

@@ -9,14 +9,14 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
 )
 
 var captureIDRe = regexp.MustCompile(`^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$`)
 
 const captureWarning = "Packet captures may contain sensitive data (cookies, tokens, personal data). The file is kept encrypted for 24 hours and every download is audited."
 
-// netCaptureAPI is what `falak net capture` needs of the client.
+// netCaptureAPI is what `forest net capture` needs of the client.
 type netCaptureAPI interface {
 	StartNetCapture(ctx context.Context, path string, r api.NetCaptureRequest) (api.NetCapture, error)
 	NetCapture(ctx context.Context, id string) (api.NetCapture, error)
@@ -32,7 +32,7 @@ func cmdNetCapture(ctx context.Context, a *App, args []string) error {
 	on := fs.String("on", "", "--site: the server (default: the site's leader)")
 	service := fs.String("service", "", "--site: the compose service")
 	db := fs.String("db", "", "capture in this database container (name or id)")
-	out := fs.String("o", "", "write the pcap here (default falak-capture-<id>.pcap; never overwritten)")
+	out := fs.String("o", "", "write the pcap here (default forest-capture-<id>.pcap; never overwritten)")
 	yes := fs.Bool("yes", false, "confirm: "+captureWarning)
 	var req api.NetCaptureRequest
 	var f api.NetCaptureFilter
@@ -89,7 +89,7 @@ func cmdNetCapture(ctx context.Context, a *App, args []string) error {
 			_, cerr := cl.CancelNetCapture(cctx, capt.ID)
 			cancel()
 			if cerr != nil {
-				fmt.Fprintf(a.Stderr, "falak: cancel the capture: %v\n", cerr)
+				fmt.Fprintf(a.Stderr, "forest: cancel the capture: %v\n", cerr)
 			} else {
 				fmt.Fprintln(a.Stderr, "Capture cancelled.")
 			}
@@ -118,7 +118,7 @@ func cmdNetCapture(ctx context.Context, a *App, args []string) error {
 	}
 	name := *out
 	if name == "" {
-		name = "falak-capture-" + capt.ID + ".pcap"
+		name = "forest-capture-" + capt.ID + ".pcap"
 	}
 	file, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {

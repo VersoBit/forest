@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Fleet\Http\Controllers\Agent;
+namespace Forest\Fleet\Http\Controllers\Agent;
 
-use Falak\Fleet\Events\InsightsReceived;
-use Falak\Fleet\Infrastructure\ProtocolSchemas;
-use Falak\Kernel\Http\Controller;
+use Forest\Fleet\Events\InsightsReceived;
+use Forest\Fleet\Infrastructure\ProtocolSchemas;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Validation\ValidationException;

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Alerting\Contracts;
+namespace Forest\Alerting\Contracts;
 
 /**
  * Registry of alert types offered in the rule editor. Modules register their types in their

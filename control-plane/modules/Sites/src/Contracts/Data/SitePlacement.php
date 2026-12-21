@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Sites\Contracts\Data;
+namespace Forest\Sites\Contracts\Data;
 
-use Falak\Sites\Events\SiteCreated;
+use Forest\Sites\Events\SiteCreated;
 
 /**
  * Where a new site should appear in the Projects model (opaque Projects ULIDs). Sites only carries it

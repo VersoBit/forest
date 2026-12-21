@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Identity\Infrastructure;
+namespace Forest\Identity\Infrastructure;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\Reauthentication;
-use Falak\Identity\Domain\Models\User;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\Reauthentication;
+use Forest\Identity\Domain\Models\User;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;

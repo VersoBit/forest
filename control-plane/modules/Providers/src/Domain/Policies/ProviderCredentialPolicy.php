@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Providers\Domain\Policies;
+namespace Forest\Providers\Domain\Policies;
 
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Providers\Domain\Models\ProviderCredential;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Providers\Domain\Models\ProviderCredential;
 use Illuminate\Contracts\Auth\Authenticatable;
 
 final class ProviderCredentialPolicy

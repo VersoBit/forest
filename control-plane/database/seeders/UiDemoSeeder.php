@@ -2,66 +2,66 @@
 
 namespace Database\Seeders;
 
-use Falak\Config\Domain\Models\ConfigOwnership;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Config\Domain\Models\ConfigSource;
-use Falak\Databases\Application\Passwords;
-use Falak\Databases\Domain\Enums\Engine;
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Databases\Domain\Enums\ResourceStatus;
-use Falak\Databases\Domain\Enums\StorageDriver;
-use Falak\Databases\Domain\Models\Backup;
-use Falak\Databases\Domain\Models\BackupSchedule;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Domain\Models\Grant;
-use Falak\Databases\Domain\Models\StorageProvider;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Deployments\Domain\Models\DeploymentStep;
-use Falak\Deployments\Domain\Models\DeploymentTarget;
-use Falak\Deployments\Domain\Models\OutputLine;
-use Falak\Deployments\Domain\Models\Release;
-use Falak\Edge\Application\ComposeServiceDomains;
-use Falak\Functions\Application\Actions\CreateFunction;
-use Falak\Identity\Application\Actions\CreateOrganization;
-use Falak\Identity\Application\Actions\RegisterUser;
-use Falak\Identity\Domain\Models\User;
-use Falak\Processes\Domain\Enums\ApplyStatus;
-use Falak\Processes\Domain\Enums\OctaneRouteStatus;
-use Falak\Processes\Domain\Models\Daemon;
-use Falak\Processes\Domain\Models\OctaneRoute;
-use Falak\Processes\Domain\Models\Schedule;
-use Falak\Processes\Domain\Models\ServerState;
-use Falak\Processes\Domain\Models\Worker;
-use Falak\Processes\Infrastructure\ProgramNames;
-use Falak\Projects\Application\Actions\CreateEnvironment;
-use Falak\Projects\Application\Actions\CreateProject;
-use Falak\Projects\Application\Actions\GroupServices;
-use Falak\Projects\Application\Actions\ToggleFavorite;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Domain\Models\Project;
-use Falak\Projects\Domain\Models\Service;
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Domain\Stack\Stack;
-use Falak\Sites\Contracts\BuildMode;
-use Falak\Sites\Contracts\ComposeSites;
-use Falak\Sites\Contracts\ComposeSource;
-use Falak\Sites\Contracts\Data\LaravelSettings;
-use Falak\Sites\Contracts\Data\SharedPath;
-use Falak\Sites\Contracts\Framework;
-use Falak\Sites\Contracts\OctaneServer;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetRole;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\ComposeVersion;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\SourceControl\Domain\Models\Connection;
-use Falak\Templates\Application\Actions\SaveCustomTemplate;
-use Falak\Volumes\Contracts\ServiceVolumes;
+use Forest\Config\Domain\Models\ConfigOwnership;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Config\Domain\Models\ConfigSource;
+use Forest\Databases\Application\Passwords;
+use Forest\Databases\Domain\Enums\Engine;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Databases\Domain\Enums\ResourceStatus;
+use Forest\Databases\Domain\Enums\StorageDriver;
+use Forest\Databases\Domain\Models\Backup;
+use Forest\Databases\Domain\Models\BackupSchedule;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Models\Grant;
+use Forest\Databases\Domain\Models\StorageProvider;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Deployments\Domain\Models\DeploymentStep;
+use Forest\Deployments\Domain\Models\DeploymentTarget;
+use Forest\Deployments\Domain\Models\OutputLine;
+use Forest\Deployments\Domain\Models\Release;
+use Forest\Edge\Application\ComposeServiceDomains;
+use Forest\Functions\Application\Actions\CreateFunction;
+use Forest\Identity\Application\Actions\CreateOrganization;
+use Forest\Identity\Application\Actions\RegisterUser;
+use Forest\Identity\Domain\Models\User;
+use Forest\Processes\Domain\Enums\ApplyStatus;
+use Forest\Processes\Domain\Enums\OctaneRouteStatus;
+use Forest\Processes\Domain\Models\Daemon;
+use Forest\Processes\Domain\Models\OctaneRoute;
+use Forest\Processes\Domain\Models\Schedule;
+use Forest\Processes\Domain\Models\ServerState;
+use Forest\Processes\Domain\Models\Worker;
+use Forest\Processes\Infrastructure\ProgramNames;
+use Forest\Projects\Application\Actions\CreateEnvironment;
+use Forest\Projects\Application\Actions\CreateProject;
+use Forest\Projects\Application\Actions\GroupServices;
+use Forest\Projects\Application\Actions\ToggleFavorite;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Domain\Models\Project;
+use Forest\Projects\Domain\Models\Service;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Domain\Stack\Stack;
+use Forest\Sites\Contracts\BuildMode;
+use Forest\Sites\Contracts\ComposeSites;
+use Forest\Sites\Contracts\ComposeSource;
+use Forest\Sites\Contracts\Data\LaravelSettings;
+use Forest\Sites\Contracts\Data\SharedPath;
+use Forest\Sites\Contracts\Framework;
+use Forest\Sites\Contracts\OctaneServer;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetRole;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\ComposeVersion;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\SourceControl\Domain\Models\Connection;
+use Forest\Templates\Application\Actions\SaveCustomTemplate;
+use Forest\Volumes\Contracts\ServiceVolumes;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
@@ -69,18 +69,18 @@ use Illuminate\Support\Str;
 
 /**
  * Local UI demo data (`php artisan db:seed --class=UiDemoSeeder`): an admin, an organization, a few servers and
- * sites so the redesigned pages have something to render. Same credentials as the sim: admin@falak.test / falak-demo-2026.
+ * sites so the redesigned pages have something to render. Same credentials as the sim: admin@forest.test / forest-demo-2026.
  * Written directly against module models like DatabaseSeeder — never run in production.
  */
 class UiDemoSeeder extends Seeder
 {
     public function run(RegisterUser $register, CreateOrganization $createOrganization): void
     {
-        if (User::query()->where('email', 'admin@falak.test')->exists()) {
+        if (User::query()->where('email', 'admin@forest.test')->exists()) {
             return;
         }
 
-        $admin = $register('Ada Admin', 'admin@falak.test', 'falak-demo-2026');
+        $admin = $register('Ada Admin', 'admin@forest.test', 'forest-demo-2026');
         $admin->markEmailAsVerified();
         $organization = $createOrganization($admin, 'Acme Studio');
         $admin->forceFill(['current_organization_id' => $organization->id])->save();
@@ -122,7 +122,7 @@ class UiDemoSeeder extends Seeder
                 'isolated' => true,
                 'repository' => $repository,
                 'branch' => $repository ? 'main' : null,
-                'deploy_script' => '$FALAK_FETCH',
+                'deploy_script' => '$FOREST_FETCH',
                 'laravel' => new LaravelSettings,
             ]);
 
@@ -205,8 +205,8 @@ class UiDemoSeeder extends Seeder
     }
 
     /**
-     * Config as code: the Default project follows acme/storefront's falak.yaml, which manages Storefront's deploy
-     * strategy, health check path and APP_ENV (read-only in the dashboard with the "Managed by falak.yaml" badge).
+     * Config as code: the Default project follows acme/storefront's forest.yaml, which manages Storefront's deploy
+     * strategy, health check path and APP_ENV (read-only in the dashboard with the "Managed by forest.yaml" badge).
      */
     private function configAsCode(string $organizationId, Site $storefront): void
     {
@@ -220,7 +220,7 @@ class UiDemoSeeder extends Seeder
             'project_id' => $default->id,
             'source_connection_id' => $connection,
             'repository' => 'acme/storefront',
-            'path' => 'falak.yaml',
+            'path' => 'forest.yaml',
             'enabled' => true,
             'experimental' => true,
         ]);
@@ -293,7 +293,7 @@ services:
     environment:
       API_TOKEN: ${API_TOKEN}
       LOG_LEVEL: ${LOG_LEVEL}
-      PUBLIC_URL: ${{ falak.url(api) }}
+      PUBLIC_URL: ${{ forest.url(api) }}
       REDIS_URL: redis://cache:6379
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
@@ -318,7 +318,7 @@ YAML;
             'build_mode' => BuildMode::Docker,
             'framework' => Framework::Docker,
             'web_directory' => '',
-            'unix_user' => 'falak',
+            'unix_user' => 'forest',
             'deploy_script' => '',
             'laravel' => new LaravelSettings,
             'compose_source' => ComposeSource::Inline,
@@ -367,7 +367,7 @@ YAML;
                   WEBHOOK_URL: https://automations.acme.dev/
                 expose: ["5678"]
                 labels:
-                  falak.deploy.leader_command: "n8n db:migrate"
+                  forest.deploy.leader_command: "n8n db:migrate"
                 volumes:
                   - n8n-data:/home/node/.n8n
                 depends_on: [postgres, redis]
@@ -482,7 +482,7 @@ YAML;
         $instance->forceFill([
             'organization_id' => $organizationId, 'server_id' => $server->id, 'server_name' => $server->name, 'name' => $name,
             'engine' => $engine, 'version' => $engine->defaultVersion(), 'image' => $engine->image($engine->defaultVersion()),
-            'image_digest' => 'sha256:'.hash('sha256', $name), 'hostname' => "falak-db-{$instance->id}", 'port' => $engine->defaultPort(),
+            'image_digest' => 'sha256:'.hash('sha256', $name), 'hostname' => "forest-db-{$instance->id}", 'port' => $engine->defaultPort(),
             'host_port' => 20000 + DatabaseInstance::query()->where('server_id', $server->id)->count(), 'memory_bytes' => $memoryMb * 1024 ** 2,
             'settings' => $settings ?: null, 'root_password' => Passwords::generate(), 'status' => InstanceStatus::Active, 'health' => 'healthy', 'health_at' => now(),
         ])->save();

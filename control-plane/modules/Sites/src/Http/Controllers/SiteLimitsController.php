@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Sites\Http\Controllers;
+namespace Forest\Sites\Http\Controllers;
 
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Kernel\Http\Controller;
-use Falak\Limits\Contracts\LimitDefaults;
-use Falak\Limits\Contracts\ResourceLimits;
-use Falak\Sites\Application\Actions\UpdateSiteLimits;
-use Falak\Sites\Contracts\ComposeInspector;
-use Falak\Sites\Contracts\ComposeSites;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Kernel\Http\Controller;
+use Forest\Limits\Contracts\LimitDefaults;
+use Forest\Limits\Contracts\ResourceLimits;
+use Forest\Sites\Application\Actions\UpdateSiteLimits;
+use Forest\Sites\Contracts\ComposeInspector;
+use Forest\Sites\Contracts\ComposeSites;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -70,7 +70,7 @@ final class SiteLimitsController extends Controller
             'bounds' => ['memory_mb' => $memory, 'cpus' => $cpus, 'min_memory_mb' => ResourceLimits::MIN_MEMORY_MB],
             'options' => ['restart_policies' => ResourceLimits::RESTART_POLICIES, 'oom' => ResourceLimits::OOM_PREFERENCES],
             'can' => ['update' => $request->user()?->can('update', $site) ?? false],
-            // Limits the project's falak.yaml sets (/limits/...), read-only here.
+            // Limits the project's forest.yaml sets (/limits/...), read-only here.
             'config' => app(ManagedResources::class)->managed('site', $site->id)->toArray(),
         ]]);
     }

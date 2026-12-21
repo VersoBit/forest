@@ -1,9 +1,9 @@
-import { Button } from '@/components/falak/button';
-import { DataTable } from '@/components/falak/data-table';
-import { Dialog } from '@/components/falak/dialog';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { Section } from '@/components/falak/section';
+import { Button } from '@/components/forest/button';
+import { DataTable } from '@/components/forest/data-table';
+import { Dialog } from '@/components/forest/dialog';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { Section } from '@/components/forest/section';
 import NetworkLayout from '@/layouts/network-layout';
 import { Link, router, useForm } from '@inertiajs/react';
 import { Network, Plus, Scale, Shield } from 'lucide-react';

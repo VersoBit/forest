@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Identity\Application\Actions;
+namespace Forest\Identity\Application\Actions;
 
-use Falak\Identity\Domain\Models\User;
-use Falak\Identity\Events\UserRegistered;
+use Forest\Identity\Domain\Models\User;
+use Forest\Identity\Events\UserRegistered;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\DB;
 

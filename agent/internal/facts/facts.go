@@ -7,17 +7,19 @@ import (
 	"context"
 	"net"
 	"os"
+	"regexp"
 	goruntime "runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/localedge"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/version"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/localedge"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/version"
 )
 
 // OS identifies the distribution.
@@ -26,22 +28,42 @@ type OS struct {
 	Version string `json:"version"`
 }
 
+// FrankenPHP is the shared edge binary Forest installed and its embedded PHP version, plus versioned executables.
+type FrankenPHP struct {
+	Binary     string             `json:"binary"`
+	Version    string             `json:"version"`
+	PHPVersion string             `json:"php_version"`
+	Versioned  []FrankenPHPBinary `json:"versioned"`
+}
+
+// FrankenPHPBinary is a versioned FrankenPHP executable installed for an opt-in embedded PHP release.
+type FrankenPHPBinary struct {
+	Binary     string `json:"binary"`
+	Version    string `json:"version"`
+	PHPVersion string `json:"php_version"`
+}
+
 // Facts mirrors facts.schema.json.
 type Facts struct {
-	Hostname     string              `json:"hostname"`
-	OS           OS                  `json:"os"`
-	Arch         string              `json:"arch"`
-	Kernel       string              `json:"kernel,omitempty"`
-	CPUs         int                 `json:"cpus"`
-	MemoryBytes  int64               `json:"memory_bytes"`
-	DiskBytes    int64               `json:"disk_bytes"`
-	PublicIPv4   *string             `json:"public_ipv4"`
-	PrivateIPv4  *string             `json:"private_ipv4"`
-	Docker       *string             `json:"docker"`
-	Runtimes     map[string][]string `json:"runtimes"`
-	AgentVersion string              `json:"agent_version"`
-	Features     []string            `json:"features"`
-	AgentSHA256  string              `json:"agent_sha256,omitempty"`
+	Hostname    string              `json:"hostname"`
+	OS          OS                  `json:"os"`
+	Arch        string              `json:"arch"`
+	Kernel      string              `json:"kernel,omitempty"`
+	CPUs        int                 `json:"cpus"`
+	MemoryBytes int64               `json:"memory_bytes"`
+	DiskBytes   int64               `json:"disk_bytes"`
+	PublicIPv4  *string             `json:"public_ipv4"`
+	PrivateIPv4 *string             `json:"private_ipv4"`
+	Docker      *string             `json:"docker"`
+	Runtimes    map[string][]string `json:"runtimes"`
+	// FrankenPHP describes the shared edge binary and the embedded PHP version (separate from host CLI PHP in Runtimes)
+	// plus versioned executables installed for opt-in PHP releases.
+	FrankenPHP *FrankenPHP `json:"frankenphp,omitempty"`
+	// PHPAvailable are the PHP CLI minor versions apt-cache reports as installable from the host's configured sources.
+	PHPAvailable []string `json:"php_available,omitempty"`
+	AgentVersion string   `json:"agent_version"`
+	Features     []string `json:"features"`
+	AgentSHA256  string   `json:"agent_sha256,omitempty"`
 	// RebootRequired: the distribution asked for a reboot (kernel or libc updates).
 	RebootRequired bool `json:"reboot_required"`
 	// TLSCertificates are the edge's ACME certificates and their expiry.
@@ -127,10 +149,21 @@ func Collect(ctx context.Context, r runner.Runner, fs hostfs.FS, agentVersion st
 			res, err := r.Run(cctx, runner.Cmd{Name: fs.P("/usr/local/bin/frankenphp"), Args: []string{"version"}})
 			cancel()
 			if err == nil && res.ExitCode == 0 {
-				if v := frankenVersion(string(res.Stdout)); v != "" {
+				if v, php := frankenVersion(string(res.Stdout)); v != "" {
 					f.Runtimes["frankenphp"] = []string{v}
+					if php != "" {
+						f.FrankenPHP = &FrankenPHP{Binary: "/usr/local/bin/frankenphp", Version: v, PHPVersion: php, Versioned: []FrankenPHPBinary{}}
+					}
 				}
 			}
+		}
+		if f.FrankenPHP != nil {
+			for _, b := range versionedFrankenPHP(ctx, r, fs) {
+				f.FrankenPHP.Versioned = append(f.FrankenPHP.Versioned, b)
+			}
+		}
+		if v := availablePHP(ctx, r); len(v) > 0 {
+			f.PHPAvailable = v
 		}
 	}
 	f.RebootRequired = RebootRequired(fs)
@@ -141,20 +174,73 @@ func Collect(ctx context.Context, r runner.Runner, fs hostfs.FS, agentVersion st
 	if v := dirVersions(fs, "/etc/php", func(n string) bool { _, err := strconv.ParseFloat(n, 64); return err == nil }); len(v) > 0 {
 		f.Runtimes["php"] = v
 	}
-	if v := dirVersions(fs, "/opt/falak/node", func(n string) bool { return strings.Count(n, ".") == 2 }); len(v) > 0 {
+	if v := dirVersions(fs, "/opt/forest/node", func(n string) bool { return strings.Count(n, ".") == 2 }); len(v) > 0 {
 		f.Runtimes["node"] = v
 	}
 	return f, nil
 }
 
-func frankenVersion(out string) string {
-	// "FrankenPHP v1.4.0 PHP 8.4.3 Caddy v2.9.1 ..."
-	for _, w := range strings.Fields(out) {
-		if strings.HasPrefix(w, "v") && strings.Count(w, ".") >= 1 {
-			return strings.TrimPrefix(w, "v")
+func frankenVersion(out string) (version, phpVersion string) {
+	// "FrankenPHP v1.14.2 PHP 8.6.1 Caddy v2.11.9 ..."
+	fields := strings.Fields(out)
+	for i, w := range fields {
+		if version == "" && strings.HasPrefix(w, "v") && strings.Count(w, ".") >= 1 {
+			version = strings.TrimPrefix(w, "v")
+		}
+		if phpVersion == "" && w == "PHP" && i+1 < len(fields) {
+			phpVersion = strings.Trim(fields[i+1], ",;")
 		}
 	}
-	return ""
+	return version, phpVersion
+}
+
+// versionedFrankenPHP reports executables installed under /opt/forest/frankenphp/<version>/frankenphp.
+func versionedFrankenPHP(ctx context.Context, r runner.Runner, fs hostfs.FS) []FrankenPHPBinary {
+	ents, err := os.ReadDir(fs.P("/opt/forest/frankenphp"))
+	if err != nil {
+		return nil
+	}
+	var out []FrankenPHPBinary
+	for _, e := range ents {
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		path := "/opt/forest/frankenphp/" + e.Name() + "/frankenphp"
+		if !fs.Exists(path) {
+			continue
+		}
+		cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		res, err := r.Run(cctx, runner.Cmd{Name: fs.P(path), Args: []string{"version"}})
+		cancel()
+		if err != nil || res.ExitCode != 0 {
+			continue
+		}
+		if v, php := frankenVersion(string(res.Stdout)); v != "" && php != "" {
+			out = append(out, FrankenPHPBinary{Binary: path, Version: v, PHPVersion: php})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Binary < out[j].Binary })
+	return out
+}
+
+var phpCLIPackageLine = regexp.MustCompile(`^php([0-9]+\.[0-9]+)-cli\b`)
+
+// availablePHP lists the PHP CLI versions apt-cache reports as installable from configured sources.
+func availablePHP(ctx context.Context, r runner.Runner) []string {
+	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	res, err := r.Run(cctx, runner.Cmd{Name: "apt-cache", Args: []string{"search", "--names-only", `^php[0-9]+\.[0-9]+-cli$`}})
+	if err != nil || res.ExitCode != 0 {
+		return nil
+	}
+	var out []string
+	for _, line := range strings.Split(string(res.Stdout), "\n") {
+		if m := phpCLIPackageLine.FindStringSubmatch(strings.TrimSpace(line)); m != nil && !slices.Contains(out, m[1]) {
+			out = append(out, m[1])
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 func dirVersions(fs hostfs.FS, dir string, ok func(string) bool) []string {
@@ -222,7 +308,7 @@ func IsPrivate(ip net.IP) bool {
 }
 
 // virtualInterfaces are name prefixes of interfaces whose addresses are never the host's own: container bridges
-// and veths (Docker's docker0 172.17.0.1, br-*, CNI plugins), VPNs and overlays (WireGuard incl. Falak's wg-falak,
+// and veths (Docker's docker0 172.17.0.1, br-*, CNI plugins), VPNs and overlays (WireGuard incl. Forest's wg-forest,
 // Tailscale, ZeroTier), VM bridges and tunnels.
 var virtualInterfaces = []string{
 	"lo", "docker", "br-", "veth", "cni", "flannel", "cali", "vxlan", "tailscale", "wg", "virbr", "lxcbr", "lxdbr",

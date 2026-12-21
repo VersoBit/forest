@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Telemetry\Infrastructure;
+namespace Forest\Telemetry\Infrastructure;
 
 use DateTimeInterface;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Telemetry\Application\Queries\LogQueryBuilder;
-use Falak\Telemetry\Contracts\AccessLogCounts;
-use Falak\Telemetry\Contracts\Data\RequestCounts;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
-use Falak\Telemetry\Contracts\PromQl;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Telemetry\Application\Queries\LogQueryBuilder;
+use Forest\Telemetry\Contracts\AccessLogCounts;
+use Forest\Telemetry\Contracts\Data\RequestCounts;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
+use Forest\Telemetry\Contracts\PromQl;
 
 /**
  * Counts access records with Loki instant metric queries (`sum(count_over_time(… [range]))` at $to), on the same
@@ -17,7 +17,7 @@ use Falak\Telemetry\Contracts\PromQl;
 final class LokiAccessLogCounts implements AccessLogCounts
 {
     /** User-Agent of the control plane's health checks (Deployments' SiteHealthProbe). */
-    public const PROBE_AGENT = 'Falak-HealthCheck/';
+    public const PROBE_AGENT = 'Forest-HealthCheck/';
 
     public function __construct(private readonly SiteDirectory $sites) {}
 

@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Config\Application\Jobs;
+namespace Forest\Config\Application\Jobs;
 
-use Falak\Config\Application\Drift\DriftChecker;
-use Falak\Projects\Contracts\ProjectDirectory;
+use Forest\Config\Application\Drift\DriftChecker;
+use Forest\Projects\Contracts\ProjectDirectory;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;

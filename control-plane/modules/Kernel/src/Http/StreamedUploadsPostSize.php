@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Kernel\Http;
+namespace Forest\Kernel\Http;
 
 use Closure;
 use Illuminate\Http\Middleware\ValidatePostSize;

@@ -1,5 +1,5 @@
 # Merge rules: maps merge key by key, lists replace, null removes (a key, or a whole unit), a new key adds a unit.
-$schema: https://falak.sh/schema/v1.json
+$schema: https://raw.githubusercontent.com/VersoBit/forest/main/contracts/config/v1.schema.json
 version: 1
 units:
   web:

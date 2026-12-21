@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Sites\Application\Listeners;
+namespace Forest\Sites\Application\Listeners;
 
-use Falak\Fleet\Contracts\CommandStatus;
-use Falak\Fleet\Contracts\SkipsSandboxCommands;
-use Falak\Fleet\Events\CommandFailed;
-use Falak\Fleet\Events\CommandFinished;
-use Falak\Sites\Application\TargetProvisioner;
-use Falak\Sites\Domain\Models\SiteCommand;
-use Falak\Sites\Domain\Models\SiteTarget;
+use Forest\Fleet\Contracts\CommandStatus;
+use Forest\Fleet\Contracts\SkipsSandboxCommands;
+use Forest\Fleet\Events\CommandFailed;
+use Forest\Fleet\Events\CommandFinished;
+use Forest\Sites\Application\TargetProvisioner;
+use Forest\Sites\Domain\Models\SiteCommand;
+use Forest\Sites\Domain\Models\SiteTarget;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**
@@ -18,7 +18,7 @@ final class HandleCommandOutcome implements ShouldQueue
 {
     use SkipsSandboxCommands;
 
-    private const TYPES = ['system.user.create', 'runtime.fpm.pool', 'runtime.bun.install', 'runtime.deno.install', 'system.exec'];
+    private const TYPES = ['system.user.create', 'runtime.fpm.pool', 'runtime.node.install', 'runtime.bun.install', 'runtime.deno.install', 'system.exec'];
 
     public function __construct(private readonly TargetProvisioner $provisioner) {}
 

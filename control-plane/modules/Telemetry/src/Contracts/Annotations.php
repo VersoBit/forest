@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Telemetry\Contracts;
+namespace Forest\Telemetry\Contracts;
 
 use DateTimeInterface;
 
 /**
- * Grafana annotations (dashboards overlay deployments tagged `falak`,`deployment`).
+ * Grafana annotations (dashboards overlay deployments tagged `forest`,`deployment`).
  *
  * Calling deployment() again with the same deployment id updates the existing annotation
  * (e.g. started → succeeded extends it into a region ending at $finishedAt).

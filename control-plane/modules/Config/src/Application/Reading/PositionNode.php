@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Config\Application\Reading;
+namespace Forest\Config\Application\Reading;
 
 /**
  * A value's place in a file: its own position and the position of the key (or `-`) that holds it.

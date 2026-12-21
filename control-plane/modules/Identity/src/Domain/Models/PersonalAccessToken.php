@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Identity\Domain\Models;
+namespace Forest\Identity\Domain\Models;
 
 use Laravel\Sanctum\PersonalAccessToken as SanctumToken;
 

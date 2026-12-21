@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/requests/pitr.upload_urls.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/requests/pitr.upload_urls.schema.json",
   "title": "POST /agent/v1/requests/pitr.upload_urls — presigned PUT URLs (and encryption) for a batch of an instance's spool files",
   "type": "object",
   "additionalProperties": false,

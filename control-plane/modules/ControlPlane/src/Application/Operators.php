@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\ControlPlane\Application;
+namespace Forest\ControlPlane\Application;
 
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Recovery\Contracts\OperatorOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Recovery\Contracts\OperatorOrganization;
 use Illuminate\Contracts\Auth\Authenticatable;
 
 /**

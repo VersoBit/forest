@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Deployments\Tests\Support;
+namespace Forest\Deployments\Tests\Support;
 
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Processes\Contracts\ProcessControl;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Processes\Contracts\ProcessControl;
+use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Support\Str;
 
 /**

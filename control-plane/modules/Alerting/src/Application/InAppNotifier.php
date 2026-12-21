@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Alerting\Application;
+namespace Forest\Alerting\Application;
 
-use Falak\Alerting\Domain\Models\Alert;
-use Falak\Alerting\Domain\Models\Notification;
-use Falak\Alerting\Events\NotificationCreated;
-use Falak\Identity\Contracts\OrganizationAccess;
+use Forest\Alerting\Domain\Models\Alert;
+use Forest\Alerting\Domain\Models\Notification;
+use Forest\Alerting\Events\NotificationCreated;
+use Forest\Identity\Contracts\OrganizationAccess;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Contracts\Auth\UserProvider;
 

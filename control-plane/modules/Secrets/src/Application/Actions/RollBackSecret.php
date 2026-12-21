@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Secrets\Application\Actions;
+namespace Forest\Secrets\Application\Actions;
 
-use Falak\Secrets\Application\SecretCipher;
-use Falak\Secrets\Domain\Models\Secret;
-use Falak\Secrets\Domain\Models\SecretVersion;
+use Forest\Secrets\Application\SecretCipher;
+use Forest\Secrets\Domain\Models\Secret;
+use Forest\Secrets\Domain\Models\SecretVersion;
 use Illuminate\Validation\ValidationException;
 
 /**

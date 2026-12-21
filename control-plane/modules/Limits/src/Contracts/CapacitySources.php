@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Limits\Contracts;
+namespace Forest\Limits\Contracts;
 
 /**
  * Registry of {@see CapacitySource}s (modules register theirs while booting).

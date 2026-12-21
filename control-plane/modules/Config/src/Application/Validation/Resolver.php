@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Config\Application\Validation;
+namespace Forest\Config\Application\Validation;
 
-use Falak\Config\Contracts\ConfigIssue;
-use Falak\Config\Contracts\Pointer;
+use Forest\Config\Contracts\ConfigIssue;
+use Forest\Config\Contracts\Pointer;
 use stdClass;
 
 /**

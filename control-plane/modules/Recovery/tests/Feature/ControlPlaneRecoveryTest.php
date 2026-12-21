@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Alerting\Contracts\Severity;
-use Falak\Identity\Contracts\Role;
-use Falak\Recovery\Application\ControlPlaneStatus;
-use Falak\Recovery\Application\Jobs\CheckControlPlaneRecovery;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Identity\Contracts\Role;
+use Forest\Recovery\Application\ControlPlaneStatus;
+use Forest\Recovery\Application\Jobs\CheckControlPlaneRecovery;
 use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -29,7 +29,7 @@ function recovery_banner(object $test): mixed
     return $props;
 }
 
-it('reads the status file falak-ctl writes', function () {
+it('reads the status file forest-ctl writes', function () {
     recovery_status_file();
     $status = new ControlPlaneStatus;
 
@@ -92,7 +92,7 @@ it('never shows the control plane to other organizations of the install', functi
     $this->actingAs($this->owner);
     expect(recovery_banner($this))->toBeNull();
 
-    // Several organizations and none recorded (install.sh writes FALAK_DR_ORGANIZATION): nobody, not "the oldest".
+    // Several organizations and none recorded (install.sh writes FOREST_DR_ORGANIZATION): nobody, not "the oldest".
     config(['recovery.operator_organization' => '']);
     expect(recovery_banner($this))->toBeNull();
     $this->get('/settings/disaster-recovery')->assertNotFound();
@@ -126,10 +126,10 @@ it('renders Settings → Disaster recovery for admins with the commands and no s
     $this->get('/settings/disaster-recovery')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('Recovery/Settings', false)
         ->where('status.configured', true)
-        ->where('status.target', 's3://dr-bucket/falak')
+        ->where('status.target', 's3://dr-bucket/forest')
         ->where('status.backup_failing', true)
         ->where('status.last_drill.ok', true)
-        ->where('commands.setup', 'sudo falak-ctl dr setup')
+        ->where('commands.setup', 'sudo forest-ctl dr setup')
         ->has('commands.restore'));
 
     $json = json_encode($this->get('/settings/disaster-recovery')->viewData('page'));
@@ -173,7 +173,7 @@ it('alerts on failed, missing and undrillable backups, and clears the missing al
     recovery_status_file([
         'last_backup' => ['at' => now()->subHours(13)->toIso8601String()],
         'last_failure' => ['at' => now()->subMinutes(10)->toIso8601String(), 'error' => 'error: upload to s3://dr-bucket failed'],
-        'last_drill' => ['at' => now()->subDay()->toIso8601String(), 'ok' => false, 'message' => 'encryption keys: falak:keys:check failed'],
+        'last_drill' => ['at' => now()->subDay()->toIso8601String(), 'ok' => false, 'message' => 'encryption keys: forest:keys:check failed'],
     ]);
     $alerts->raised = [];
     dispatch_sync(new CheckControlPlaneRecovery);

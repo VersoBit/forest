@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Databases\Infrastructure;
+namespace Forest\Databases\Infrastructure;
 
-use Falak\Databases\Domain\Enums\Engine;
-use Falak\Databases\Domain\Enums\ResourceStatus;
-use Falak\Databases\Domain\Models\Backup;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Domain\Models\DatabaseUser;
-use Falak\Databases\Domain\Models\Drill;
-use Falak\Databases\Domain\Models\Grant;
+use Forest\Databases\Domain\Enums\Engine;
+use Forest\Databases\Domain\Enums\ResourceStatus;
+use Forest\Databases\Domain\Models\Backup;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Models\DatabaseUser;
+use Forest\Databases\Domain\Models\Drill;
+use Forest\Databases\Domain\Models\Grant;
 
 /**
  * Builds db.* agent command payloads (contracts/agent-protocol/commands/db.*.schema.json).
@@ -25,9 +25,10 @@ final class CommandPayloads
      *
      * @param  ?array{certificate: string, private_key: string, ca: string}  $tls
      * @param  ?list<string>  $addresses
+     * @param  ?array{server: string, username: string, password: string}  $registryAuth  scoped pull credentials for an overridden built-in registry
      * @return array<string, mixed>
      */
-    public static function instance(DatabaseInstance $instance, ?array $tls = null, ?array $addresses = null): array
+    public static function instance(DatabaseInstance $instance, ?array $tls = null, ?array $addresses = null, ?array $registryAuth = null): array
     {
         $settings = (array) ($instance->settings ?? []);
 
@@ -44,7 +45,7 @@ final class CommandPayloads
             $publish['allowed_sources'] = array_values((array) ($instance->firewall_sources ?? []));
         }
 
-        return [
+        return array_filter([
             'instance' => array_filter([
                 'id' => $instance->id,
                 'engine' => $instance->engine->protocol(),
@@ -67,7 +68,8 @@ final class CommandPayloads
                 'pitr' => $instance->supportsPitr() ? ['enabled' => $instance->pitr_enabled && $instance->pitr_storage_provider_id !== null] : null,
             ], fn ($value) => $value !== null),
             'password' => $instance->root_password,
-        ];
+            'registry_auth' => $registryAuth,
+        ], fn ($value) => $value !== null);
     }
 
     /**
@@ -208,14 +210,15 @@ final class CommandPayloads
      * db.drill: restore $backup into a throwaway container of $instance's image digest and check it.
      *
      * @param  array<string, string>  $encryption
+     * @param  ?array{server: string, username: string, password: string}  $registryAuth  scoped pull credentials for an overridden built-in registry
      * @return array<string, mixed>
      */
-    public static function drill(Drill $drill, DatabaseInstance $instance, Backup $backup, #[\SensitiveParameter] array $encryption, string $downloadUrl, ?string $query): array
+    public static function drill(Drill $drill, DatabaseInstance $instance, Backup $backup, #[\SensitiveParameter] array $encryption, string $downloadUrl, ?string $query, ?array $registryAuth = null): array
     {
         $memory = min((int) $instance->memory_bytes, (int) config('databases.drills.memory_bytes', 512 * 1024 ** 2));
         $memory = max($memory, (int) (config('databases.memory.min.'.$instance->engine->value) ?? 256 * 1024 ** 2));
 
-        return [
+        return array_filter([
             'drill' => $drill->id,
             'instance' => [
                 'engine' => $instance->engine->protocol(),
@@ -239,7 +242,8 @@ final class CommandPayloads
                 'tolerance_percent' => (float) config('databases.drills.tolerance_percent', 10),
                 'query' => $instance->engine->isKeyValue() ? null : ($query ?: null),
             ], fn ($value) => $value !== null),
-        ];
+            'registry_auth' => $registryAuth,
+        ], fn ($value) => $value !== null);
     }
 
     /**

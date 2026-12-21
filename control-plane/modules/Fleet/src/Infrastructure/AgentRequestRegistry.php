@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Fleet\Infrastructure;
+namespace Forest\Fleet\Infrastructure;
 
-use Falak\Fleet\Contracts\AgentRequests;
+use Forest\Fleet\Contracts\AgentRequests;
 use InvalidArgumentException;
 
 final class AgentRequestRegistry implements AgentRequests

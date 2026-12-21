@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Insights\Application\Actions;
+namespace Forest\Insights\Application\Actions;
 
-use Falak\Insights\Domain\Models\Issue;
-use Falak\Insights\Domain\Models\IssueComment;
+use Forest\Insights\Domain\Models\Issue;
+use Forest\Insights\Domain\Models\IssueComment;
 
 final class CommentOnIssue
 {

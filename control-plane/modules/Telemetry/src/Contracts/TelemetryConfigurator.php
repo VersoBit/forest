@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Telemetry\Contracts;
+namespace Forest\Telemetry\Contracts;
 
 /**
  * Pushes `telemetry.configure` to agents. Other modules call reconfigure() after changes

@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Deployments\Domain\Models;
+namespace Forest\Deployments\Domain\Models;
 
-use Falak\Deployments\Domain\Enums\WatchStatus;
-use Falak\Deployments\Domain\Enums\WatchTrigger;
+use Forest\Deployments\Domain\Enums\WatchStatus;
+use Forest\Deployments\Domain\Enums\WatchTrigger;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 

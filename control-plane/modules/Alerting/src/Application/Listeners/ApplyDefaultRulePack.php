@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Alerting\Application\Listeners;
+namespace Forest\Alerting\Application\Listeners;
 
-use Falak\Alerting\Application\DefaultRulePack;
-use Falak\Identity\Events\OrganizationCreated;
+use Forest\Alerting\Application\DefaultRulePack;
+use Forest\Identity\Events\OrganizationCreated;
 
 /**
  * A new organization starts with the default rule pack (in-app notifications until it adds a channel).

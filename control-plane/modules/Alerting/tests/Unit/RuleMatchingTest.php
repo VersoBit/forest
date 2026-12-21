@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Alerting\Contracts\Severity;
-use Falak\Alerting\Domain\Models\Rule;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Alerting\Domain\Models\Rule;
 
 function rule_with(array $types, Severity $min = Severity::Info): Rule
 {

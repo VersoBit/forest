@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Kernel\Security\Console;
+namespace Forest\Kernel\Security\Console;
 
-use Falak\Kernel\Security\Casts\Sealed;
-use Falak\Kernel\Security\DataKey;
-use Falak\Kernel\Security\KeyRing;
-use Falak\Kernel\Security\SealedColumns;
-use Falak\Kernel\Security\Sealer;
+use Forest\Kernel\Security\Casts\Sealed;
+use Forest\Kernel\Security\DataKey;
+use Forest\Kernel\Security\KeyRing;
+use Forest\Kernel\Security\SealedColumns;
+use Forest\Kernel\Security\Sealer;
 use Illuminate\Console\Command;
 
 /**
@@ -20,7 +20,7 @@ use Illuminate\Console\Command;
  */
 final class RotateDataKeyCommand extends Command
 {
-    protected $signature = 'falak:keys:rotate-data
+    protected $signature = 'forest:keys:rotate-data
         {--resume : finish an interrupted rotation (re-seal under the active key without starting a new one)}';
 
     protected $description = 'Rotate the platform data key and re-encrypt every sealed column under the new key';

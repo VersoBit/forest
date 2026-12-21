@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/docker"
 )
 
 // fakeDocker answers ContainerList/ContainerInspect from fixed data and records the label filters.
@@ -43,9 +43,9 @@ func (f *fakeDocker) ContainerInspect(_ context.Context, name string) (*docker.C
 
 func TestContainerValidation(t *testing.T) {
 	ok := []ContainerTarget{
-		{Name: "falak-db-01jdb000000000000000000000"},
+		{Name: "forest-db-01jdb000000000000000000000"},
 		{Labels: map[string]string{"com.docker.compose.project": "shop", "com.docker.compose.service": "web"}, User: "www-data:www-data", Workdir: "/app"},
-		{Labels: map[string]string{"falak.site": "shop"}, User: "1000"},
+		{Labels: map[string]string{"forest.site": "shop"}, User: "1000"},
 	}
 	for _, c := range ok {
 		if err := (OpenPayload{Container: &c}).validate(); err != nil {
@@ -54,10 +54,10 @@ func TestContainerValidation(t *testing.T) {
 	}
 	bad := []ContainerTarget{
 		{},
-		{Name: "a", Labels: map[string]string{"falak.site": "shop"}},
+		{Name: "a", Labels: map[string]string{"forest.site": "shop"}},
 		{Name: "-rm"},
 		{Name: "x;y"},
-		{Labels: map[string]string{"falak.site": "a b"}},
+		{Labels: map[string]string{"forest.site": "a b"}},
 		{Labels: map[string]string{"-k": "v"}},
 		{Labels: map[string]string{"k": ""}},
 		{Name: "web", User: "root -v"},
@@ -72,13 +72,13 @@ func TestContainerValidation(t *testing.T) {
 }
 
 func TestDockerExecArgs(t *testing.T) {
-	got := dockerExecArgs("sess-1", "abc123", &ContainerTarget{User: "www-data", Workdir: "/app"}, map[string]string{"B": "2", "A": "1 x", "FALAK_CONSOLE_SESSION": "spoof"})
-	want := []string{"exec", "-it", "-e", "TERM=xterm-256color", "-e", "FALAK_CONSOLE_SESSION=sess-1", "-e", "A=1 x", "-e", "B=2", "-u", "www-data", "-w", "/app", "abc123",
+	got := dockerExecArgs("sess-1", "abc123", &ContainerTarget{User: "www-data", Workdir: "/app"}, map[string]string{"B": "2", "A": "1 x", "FOREST_CONSOLE_SESSION": "spoof"})
+	want := []string{"exec", "-it", "-e", "TERM=xterm-256color", "-e", "FOREST_CONSOLE_SESSION=sess-1", "-e", "A=1 x", "-e", "B=2", "-u", "www-data", "-w", "/app", "abc123",
 		"sh", "-c", "if command -v bash >/dev/null 2>&1; then exec bash; else exec sh; fi"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("got  %q\nwant %q", got, want)
 	}
-	if got := dockerExecArgs("sess-2", "db", &ContainerTarget{}, nil); strings.Join(got[:7], " ") != "exec -it -e TERM=xterm-256color -e FALAK_CONSOLE_SESSION=sess-2 db" {
+	if got := dockerExecArgs("sess-2", "db", &ContainerTarget{}, nil); strings.Join(got[:7], " ") != "exec -it -e TERM=xterm-256color -e FOREST_CONSOLE_SESSION=sess-2 db" {
 		t.Fatalf("%q", got)
 	}
 }
@@ -91,20 +91,20 @@ func TestResolveContainer(t *testing.T) {
 		{ID: "new", State: "running", Created: 300, Labels: shop},
 		{ID: "exited", State: "exited", Created: 400, Labels: shop},
 		{ID: "other", State: "running", Created: 500, Labels: map[string]string{"com.docker.compose.project": "shop", "com.docker.compose.service": "worker"}},
-	}, byName: map[string]bool{"falak-db-1": true, "falak-db-2": false}}
+	}, byName: map[string]bool{"forest-db-1": true, "forest-db-2": false}}
 	if id, err := resolveContainer(ctx, d, &ContainerTarget{Labels: shop}); err != nil || id != "new" {
 		t.Fatalf("labels: %q %v", id, err)
 	}
 	if strings.Join(d.filters, ",") != "com.docker.compose.project=shop,com.docker.compose.service=web" {
 		t.Fatalf("filters %q", d.filters)
 	}
-	if _, err := resolveContainer(ctx, d, &ContainerTarget{Labels: map[string]string{"falak.site": "gone"}}); !errors.Is(err, ErrNoContainer) {
+	if _, err := resolveContainer(ctx, d, &ContainerTarget{Labels: map[string]string{"forest.site": "gone"}}); !errors.Is(err, ErrNoContainer) {
 		t.Fatalf("no match: %v", err)
 	}
-	if id, err := resolveContainer(ctx, d, &ContainerTarget{Name: "falak-db-1"}); err != nil || id != "falak-db-1" {
+	if id, err := resolveContainer(ctx, d, &ContainerTarget{Name: "forest-db-1"}); err != nil || id != "forest-db-1" {
 		t.Fatalf("name: %q %v", id, err)
 	}
-	for _, n := range []string{"falak-db-2", "missing"} {
+	for _, n := range []string{"forest-db-2", "missing"} {
 		if _, err := resolveContainer(ctx, d, &ContainerTarget{Name: n}); !errors.Is(err, ErrNoContainer) {
 			t.Fatalf("%s: %v", n, err)
 		}
@@ -121,11 +121,11 @@ func TestContainerSession(t *testing.T) {
 	if err := os.WriteFile(cli, []byte("#!/bin/sh\necho \"ARGS: $*\"\nexit 5\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	m := New(Options{DockerCLI: cli, Docker: &fakeDocker{byName: map[string]bool{"falak-db-1": true}}})
+	m := New(Options{DockerCLI: cli, Docker: &fakeDocker{byName: map[string]bool{"forest-db-1": true}}})
 	col := &commands.Collector{}
 	st := commands.NewTestStream("c1", col)
 	res, err := m.Open(context.Background(), OpenPayload{SessionID: "sess-ctr1", User: "ignored", Cwd: "/nonexistent",
-		Env: map[string]string{"APP_ENV": "production"}, Container: &ContainerTarget{Name: "falak-db-1", User: "postgres"}}, st)
+		Env: map[string]string{"APP_ENV": "production"}, Container: &ContainerTarget{Name: "forest-db-1", User: "postgres"}}, st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestContainerSession(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 	out := decoded(col, "c1")
-	if !strings.Contains(out, "ARGS: exec -it -e TERM=xterm-256color -e FALAK_CONSOLE_SESSION=sess-ctr1 -e APP_ENV=production -u postgres falak-db-1 sh -c if command -v bash") {
+	if !strings.Contains(out, "ARGS: exec -it -e TERM=xterm-256color -e FOREST_CONSOLE_SESSION=sess-ctr1 -e APP_ENV=production -u postgres forest-db-1 sh -c if command -v bash") {
 		t.Fatalf("output %q", out)
 	}
 	if strings.Contains(out, "does not exist") {
@@ -142,7 +142,7 @@ func TestContainerSession(t *testing.T) {
 	}
 
 	// Nothing running: the command fails with the console's message.
-	_, err = m.Open(context.Background(), OpenPayload{SessionID: "sess-ctr2", Container: &ContainerTarget{Name: "falak-db-9"}}, st)
+	_, err = m.Open(context.Background(), OpenPayload{SessionID: "sess-ctr2", Container: &ContainerTarget{Name: "forest-db-9"}}, st)
 	if !errors.Is(err, ErrNoContainer) {
 		t.Fatalf("err = %v", err)
 	}
@@ -165,12 +165,12 @@ func TestMissingCwdStartsInHome(t *testing.T) {
 		}
 		_, _ = m.Input(InputPayload{SessionID: "sess-cwd1", Data: base64.StdEncoding.EncodeToString([]byte("echo \"in:$(pwd -P)\"; exit\n"))})
 	}()
-	if _, err := m.Open(context.Background(), OpenPayload{SessionID: "sess-cwd1", Shell: "/bin/sh", Cwd: "/srv/falak/sites/nope/current"}, st); err != nil {
+	if _, err := m.Open(context.Background(), OpenPayload{SessionID: "sess-cwd1", Shell: "/bin/sh", Cwd: "/srv/forest/sites/nope/current"}, st); err != nil {
 		t.Fatal(err)
 	}
 	st.Flush()
 	out := decoded(col, "h1")
-	note := "falak: /srv/falak/sites/nope/current does not exist; starting in " + home + "\r\n"
+	note := "forest: /srv/forest/sites/nope/current does not exist; starting in " + home + "\r\n"
 	if !strings.HasPrefix(out, note) {
 		t.Fatalf("output %q", out)
 	}
@@ -230,10 +230,10 @@ func TestHangUpContainerSession(t *testing.T) {
 	defer func(d time.Duration) { containerKillGrace = d }(containerKillGrace)
 	containerKillGrace = 200 * time.Millisecond
 	fp := newFakeProc(t, map[int]string{
-		101: "PATH=/bin\x00FALAK_CONSOLE_SESSION=sess-ctr9\x00HOME=/root\x00", // the shell: dies on SIGHUP
-		102: "FALAK_CONSOLE_SESSION=sess-ctr9\x00",                            // ignores SIGHUP: killed
-		103: "FALAK_CONSOLE_SESSION=sess-ctr90\x00",                           // another session
-		104: "X=FALAK_CONSOLE_SESSION=sess-ctr9\x00",                          // not the entry itself
+		101: "PATH=/bin\x00FOREST_CONSOLE_SESSION=sess-ctr9\x00HOME=/root\x00", // the shell: dies on SIGHUP
+		102: "FOREST_CONSOLE_SESSION=sess-ctr9\x00",                            // ignores SIGHUP: killed
+		103: "FOREST_CONSOLE_SESSION=sess-ctr90\x00",                           // another session
+		104: "X=FOREST_CONSOLE_SESSION=sess-ctr9\x00",                          // not the entry itself
 	}, 101)
 	m := New(Options{ProcRoot: fp.root, Signal: fp.signal})
 	m.hangUpContainer("sess-ctr9")
@@ -249,7 +249,7 @@ func TestClosedContainerSessionHangsUp(t *testing.T) {
 	if err := os.WriteFile(cli, []byte("#!/bin/sh\necho ready\nexec sleep 30\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	fp := newFakeProc(t, map[int]string{201: "FALAK_CONSOLE_SESSION=sess-ctr5\x00"}, 201)
+	fp := newFakeProc(t, map[int]string{201: "FOREST_CONSOLE_SESSION=sess-ctr5\x00"}, 201)
 	m := New(Options{DockerCLI: cli, Docker: &fakeDocker{byName: map[string]bool{"web": true}}, ProcRoot: fp.root, Signal: fp.signal})
 	col := &commands.Collector{}
 	go func() {

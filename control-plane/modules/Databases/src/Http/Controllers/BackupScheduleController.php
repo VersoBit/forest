@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Databases\Http\Controllers;
+namespace Forest\Databases\Http\Controllers;
 
-use Falak\Databases\Application\Actions\DeleteBackupSchedule;
-use Falak\Databases\Application\Actions\RunBackupSchedule;
-use Falak\Databases\Application\Actions\SaveBackupSchedule;
-use Falak\Databases\Application\Actions\StartDrill;
-use Falak\Databases\Domain\Models\BackupSchedule;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Domain\Policies\DatabasesPolicy;
-use Falak\Databases\Infrastructure\Config\DatabasesReconciler;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
+use Forest\Databases\Application\Actions\DeleteBackupSchedule;
+use Forest\Databases\Application\Actions\RunBackupSchedule;
+use Forest\Databases\Application\Actions\SaveBackupSchedule;
+use Forest\Databases\Application\Actions\StartDrill;
+use Forest\Databases\Domain\Models\BackupSchedule;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Policies\DatabasesPolicy;
+use Forest\Databases\Infrastructure\Config\DatabasesReconciler;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -49,7 +49,7 @@ final class BackupScheduleController extends Controller
         $data = $request->validate($this->rules());
 
         if ($data['name'] === DatabasesReconciler::SCHEDULE && $this->managed('database_instance', $instance->id)->any()) {
-            throw ValidationException::withMessages(['name' => 'This name is reserved for the schedule falak.yaml manages.']);
+            throw ValidationException::withMessages(['name' => 'This name is reserved for the schedule forest.yaml manages.']);
         }
 
         $this->authorizeDrillServer($request, $instance->organization_id, $data, null);

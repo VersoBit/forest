@@ -1,4 +1,4 @@
-import { EmptyState, Input, PickItem, PickList, Skeleton, Tag } from '@/components/falak';
+import { EmptyState, Input, PickItem, PickList, Skeleton, Tag } from '@/components/forest';
 import { cn } from '@/lib/utils';
 import { Boxes, Search, Star } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';

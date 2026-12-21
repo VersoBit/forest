@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Secrets\Infrastructure\Providers;
+namespace Forest\Secrets\Infrastructure\Providers;
 
-use Falak\Kernel\Network\EndpointGuard;
-use Falak\Kernel\Network\EndpointRefused;
-use Falak\Secrets\Domain\Models\SecretProvider;
+use Forest\Kernel\Network\EndpointGuard;
+use Forest\Kernel\Network\EndpointRefused;
+use Forest\Secrets\Domain\Models\SecretProvider;
 use GuzzleHttp\Exception\TransferException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
@@ -63,7 +63,7 @@ class ProviderClient
             $ca = $provider->setting('ca_pem');
 
             if ($ca !== null) {
-                $caFile = tempnam(sys_get_temp_dir(), 'falak-ca-');
+                $caFile = tempnam(sys_get_temp_dir(), 'forest-ca-');
                 file_put_contents((string) $caFile, $ca);
                 $request = $request->withOptions(['verify' => $caFile]);
             }

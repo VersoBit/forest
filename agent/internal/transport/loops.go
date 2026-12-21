@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/commands"
 )
 
 // Poller long-polls for commands and submits them to the dispatcher.

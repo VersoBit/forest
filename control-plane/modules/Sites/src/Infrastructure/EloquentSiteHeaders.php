@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Sites\Infrastructure;
+namespace Forest\Sites\Infrastructure;
 
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Contracts\SiteDomains;
-use Falak\Sites\Contracts\SiteHeaders;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\SiteDomains;
+use Forest\Sites\Contracts\SiteHeaders;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
 
 final class EloquentSiteHeaders implements SiteHeaders
 {

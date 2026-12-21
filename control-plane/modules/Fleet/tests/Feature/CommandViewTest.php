@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Http\Channels\CommandChannel;
-use Falak\Identity\Contracts\Role;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Http\Channels\CommandChannel;
+use Forest\Identity\Contracts\Role;
 use Illuminate\Broadcasting\BroadcastManager;
 use Illuminate\Contracts\Broadcasting\Factory;
 use Illuminate\Support\Facades\Broadcast;
@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 require_once __DIR__.'/../Support/helpers.php';
 
 beforeEach(function () {
-    config(['fleet.ca_path' => sys_get_temp_dir().'/falak-ca-test']);
+    config(['fleet.ca_path' => sys_get_temp_dir().'/forest-ca-test']);
     [$this->user, $this->organization] = memberOf(null, Role::Viewer);
     $this->serverId = (string) Str::ulid();
     $this->enrolled = fleet_enroll($this->organization->id, $this->serverId);

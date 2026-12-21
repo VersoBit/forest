@@ -13,9 +13,9 @@ import (
 	"strings"
 )
 
-// The spool (FALAK_DB_SPOOL, on the instance's volume) holds WAL segments (wal/) and closed binlogs (binlog/) until
-// the host agent ships them. falak-db only ever adds files: it never deletes or overwrites one, so nothing unshipped
-// is lost. Files whose names start with "." are falak-db's own (temporary files, the binlog position) and are not
+// The spool (FOREST_DB_SPOOL, on the instance's volume) holds WAL segments (wal/) and closed binlogs (binlog/) until
+// the host agent ships them. forest-db only ever adds files: it never deletes or overwrites one, so nothing unshipped
+// is lost. Files whose names start with "." are forest-db's own (temporary files, the binlog position) and are not
 // for shipping.
 const (
 	spoolWAL    = "wal"
@@ -178,7 +178,7 @@ func writeFileAtomic(path string, content []byte, mode os.FileMode) error {
 	return syncDir(dir)
 }
 
-// fetchFile copies dir/name to dst (postgres restore_command: `falak-db wal-fetch %f %p --from DIR`). A missing
+// fetchFile copies dir/name to dst (postgres restore_command: `forest-db wal-fetch %f %p --from DIR`). A missing
 // segment is ExitNotFound, which postgres reads as "end of the archive".
 func fetchFile(dir, name, dst string) (Spooled, error) {
 	if !validName(name) {

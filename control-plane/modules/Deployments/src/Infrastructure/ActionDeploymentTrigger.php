@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Deployments\Infrastructure;
+namespace Forest\Deployments\Infrastructure;
 
-use Falak\Deployments\Application\Actions\TriggerDeployment;
-use Falak\Deployments\Contracts\DeploymentTrigger;
-use Falak\Deployments\Domain\Enums\Trigger;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Deployments\Application\Actions\TriggerDeployment;
+use Forest\Deployments\Contracts\DeploymentTrigger;
+use Forest\Deployments\Domain\Enums\Trigger;
+use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Validation\ValidationException;
 
 final class ActionDeploymentTrigger implements DeploymentTrigger

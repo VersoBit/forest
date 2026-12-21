@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Config\Contracts;
+namespace Forest\Config\Contracts;
 
 /**
- * A module's part of config as code: the sections of falak.yaml it owns, read and written through the module's own
+ * A module's part of config as code: the sections of forest.yaml it owns, read and written through the module's own
  * Actions. Implemented by Sites, Deployments, Processes, Limits, Edge, Databases, Volumes, Functions, Previews and
  * Projects (the section table of the phase 0 contract in docs/plans/CONFIG_AS_CODE.md).
  *
@@ -14,7 +14,7 @@ namespace Falak\Config\Contracts;
 interface Reconcilable
 {
     /** Container tag modules register their reconcilers under (`$this->app->tag([X::class], Reconcilable::TAG)`). */
-    public const TAG = 'falak.config.reconcilers';
+    public const TAG = 'forest.config.reconcilers';
 
     /**
      * The sections this reconciler owns, as section patterns: dotted paths where `*` is any unit key and `*(app|compose)`
@@ -28,7 +28,7 @@ interface Reconcilable
     public function phase(): ApplyPhase;
 
     /**
-     * Today's state of the sections, in the file's shape (what `falak config export` writes).
+     * Today's state of the sections, in the file's shape (what `forest config export` writes).
      *
      * @return array<string, mixed>
      */

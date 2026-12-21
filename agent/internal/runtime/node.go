@@ -5,6 +5,8 @@ import (
 	"bufio"
 	"compress/gzip"
 	"context"
+	"crypto/sha512"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -12,10 +14,12 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/system"
 )
 
 // NodePayload is runtime.node.install.
@@ -24,6 +28,16 @@ type NodePayload struct {
 	SHA256  string `json:"sha256"`
 	Default bool   `json:"default"`
 	Mirror  string `json:"mirror"`
+
+	// Opt-in isolated toolchain (Node 26+): npm 12.2.3 with npx and Corepack 0.37.0 for project-pinned pnpm/yarn.
+	NpmVersion        string `json:"npm_version,omitempty"`
+	NpmSHA256         string `json:"npm_sha256,omitempty"`
+	NpmIntegrity      string `json:"npm_integrity,omitempty"`
+	NpmMirror         string `json:"npm_mirror,omitempty"`
+	CorepackVersion   string `json:"corepack_version,omitempty"`
+	CorepackSHA256    string `json:"corepack_sha256,omitempty"`
+	CorepackIntegrity string `json:"corepack_integrity,omitempty"`
+	CorepackMirror    string `json:"corepack_mirror,omitempty"`
 }
 
 // NodeResult is its result.
@@ -32,7 +46,17 @@ type NodeResult struct {
 	Prefix  string `json:"prefix"`
 }
 
-var semver = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
+const (
+	nodeInstallRoot   = "/opt/forest/node"
+	nodeToolchainRoot = "/opt/forest/toolchains/node"
+	npmRegistryBase   = "https://registry.npmjs.org"
+)
+
+var (
+	semver = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
+	hex64  = regexp.MustCompile(`^[a-f0-9]{64}$`)
+	sri512 = regexp.MustCompile(`^sha512-[A-Za-z0-9+/]+={0,2}$`)
+)
 
 func nodeArch(a string) (string, error) {
 	switch a {
@@ -44,10 +68,58 @@ func nodeArch(a string) (string, error) {
 	return "", fmt.Errorf("unsupported arch %s", a)
 }
 
-// NodeInstall installs an official Node.js tarball into /opt/falak/node/<version>.
+func nodeMajor(version string) int {
+	major, _, _ := strings.Cut(version, ".")
+	n, _ := strconv.Atoi(major)
+	return n
+}
+
+func nodeRequiresToolchain(version string) bool {
+	return nodeMajor(version) >= 26
+}
+
+func hasNodeToolchain(p NodePayload) bool {
+	return p.NpmVersion != "" || p.NpmSHA256 != "" || p.NpmIntegrity != "" || p.NpmMirror != "" ||
+		p.CorepackVersion != "" || p.CorepackSHA256 != "" || p.CorepackIntegrity != "" || p.CorepackMirror != ""
+}
+
+func validateNodeToolchain(p NodePayload) error {
+	if !hasNodeToolchain(p) {
+		if nodeRequiresToolchain(p.Version) {
+			return fmt.Errorf("Node %s requires an isolated npm/Corepack toolchain (npm_version, npm_sha256, corepack_version, corepack_sha256)", p.Version)
+		}
+		return nil
+	}
+	if !semver.MatchString(p.NpmVersion) {
+		return fmt.Errorf("invalid npm_version %q", p.NpmVersion)
+	}
+	if !hex64.MatchString(p.NpmSHA256) {
+		return fmt.Errorf("npm_sha256 must be a lowercase 64-character sha256")
+	}
+	if p.NpmIntegrity != "" && !sri512.MatchString(p.NpmIntegrity) {
+		return fmt.Errorf("invalid npm_integrity %q", p.NpmIntegrity)
+	}
+	if !semver.MatchString(p.CorepackVersion) {
+		return fmt.Errorf("invalid corepack_version %q", p.CorepackVersion)
+	}
+	if !hex64.MatchString(p.CorepackSHA256) {
+		return fmt.Errorf("corepack_sha256 must be a lowercase 64-character sha256")
+	}
+	if p.CorepackIntegrity != "" && !sri512.MatchString(p.CorepackIntegrity) {
+		return fmt.Errorf("invalid corepack_integrity %q", p.CorepackIntegrity)
+	}
+	return nil
+}
+
+// NodeInstall installs an official Node.js tarball into /opt/forest/node/<version>. For opted-in Node 26+
+// releases it also installs the isolated, checksum-pinned toolchain (npm/npx and Corepack) and libatomic1; the
+// per-version toolchain never changes the server's global /usr/local/bin default unless Default is set.
 func (rt *Runtime) NodeInstall(ctx context.Context, p NodePayload, st commands.Stream) (any, error) {
 	if !semver.MatchString(p.Version) {
 		return nil, &commands.PayloadError{Err: fmt.Errorf("invalid node version %q", p.Version)}
+	}
+	if err := validateNodeToolchain(p); err != nil {
+		return nil, &commands.PayloadError{Err: err}
 	}
 	mirror := strings.TrimRight(p.Mirror, "/")
 	if mirror == "" {
@@ -57,7 +129,12 @@ func (rt *Runtime) NodeInstall(ctx context.Context, p NodePayload, st commands.S
 	if err != nil {
 		return nil, err
 	}
-	prefix := "/opt/falak/node/" + p.Version
+	if nodeRequiresToolchain(p.Version) {
+		if err := rt.ensureLibatomic(ctx, st); err != nil {
+			return nil, err
+		}
+	}
+	prefix := nodeInstallRoot + "/" + p.Version
 	res := NodeResult{Prefix: prefix}
 	if !rt.d.FS.Exists(prefix + "/bin/node") {
 		name := fmt.Sprintf("node-v%s-linux-%s.tar.gz", p.Version, arch)
@@ -68,10 +145,10 @@ func (rt *Runtime) NodeInstall(ctx context.Context, p NodePayload, st commands.S
 				return nil, err
 			}
 		}
-		if err := rt.d.FS.MkdirAll("/opt/falak/node", 0o755); err != nil {
+		if err := rt.d.FS.MkdirAll(nodeInstallRoot, 0o755); err != nil {
 			return nil, err
 		}
-		tmpDir, err := os.MkdirTemp(rt.d.FS.P("/opt/falak/node"), ".dl-")
+		tmpDir, err := os.MkdirTemp(rt.d.FS.P(nodeInstallRoot), ".dl-")
 		if err != nil {
 			return nil, err
 		}
@@ -91,17 +168,37 @@ func (rt *Runtime) NodeInstall(ctx context.Context, p NodePayload, st commands.S
 		if err != nil {
 			return nil, err
 		}
+		if rt.d.FS.Exists(prefix) {
+			// A previous interrupted install left a directory without bin/node: replace it atomically below.
+			if err := os.RemoveAll(rt.d.FS.P(prefix)); err != nil {
+				return nil, err
+			}
+		}
 		if err := os.Rename(out, rt.d.FS.P(prefix)); err != nil {
 			return nil, err
 		}
 		res.Changed = true
 	}
+	toolchainBin := ""
+	if hasNodeToolchain(p) {
+		changed, err := rt.installNodeToolchain(ctx, p, prefix, st)
+		if err != nil {
+			return nil, err
+		}
+		res.Changed = res.Changed || changed
+		toolchainBin = nodeToolchainRoot + "/" + p.Version + "/bin"
+	}
 	if p.Default {
+		source := prefix + "/bin"
+		if toolchainBin != "" && rt.d.FS.Exists(toolchainBin+"/node") {
+			source = toolchainBin
+		}
 		for _, b := range []string{"node", "npm", "npx", "corepack"} {
-			if !rt.d.FS.Exists(prefix + "/bin/" + b) {
+			candidate := source + "/" + b
+			if !rt.d.FS.Exists(candidate) {
 				continue
 			}
-			c, err := EnsureSymlink(rt.d.FS, "/usr/local/bin/"+b, prefix+"/bin/"+b)
+			c, err := EnsureSymlink(rt.d.FS, "/usr/local/bin/"+b, candidate)
 			if err != nil {
 				return nil, err
 			}
@@ -109,6 +206,167 @@ func (rt *Runtime) NodeInstall(ctx context.Context, p NodePayload, st commands.S
 		}
 	}
 	return res, nil
+}
+
+// ensureLibatomic installs libatomic1, which both official Node 26 Linux binaries link against, when missing.
+func (rt *Runtime) ensureLibatomic(ctx context.Context, st commands.Stream) error {
+	apt := system.AptFor(rt.d.Runner, rt.d.FS, st)
+	miss, err := apt.Missing(ctx, []string{"libatomic1"})
+	if err != nil {
+		return err
+	}
+	if len(miss) == 0 {
+		return nil
+	}
+	if err := apt.Update(ctx); err != nil {
+		return err
+	}
+	return apt.InstallRaw(ctx, miss, "--no-install-recommends")
+}
+
+// installNodeToolchain installs the isolated npm/npx and Corepack tarballs and writes the per-version wrappers
+// under /opt/forest/toolchains/node/<node version>/bin. It never touches /usr/local/bin.
+func (rt *Runtime) installNodeToolchain(ctx context.Context, p NodePayload, nodePrefix string, st commands.Stream) (bool, error) {
+	toolchainBase := nodeToolchainRoot + "/" + p.Version
+	npmDir := toolchainBase + "/npm/" + p.NpmVersion
+	corepackDir := toolchainBase + "/corepack/" + p.CorepackVersion
+	changed := false
+
+	c, err := rt.installToolchainTarball(ctx, st,
+		packageTarballURL(p.NpmMirror, "npm", p.NpmVersion), p.NpmSHA256, p.NpmIntegrity, npmDir,
+		[]string{"bin/npm-cli.js", "bin/npx-cli.js"})
+	if err != nil {
+		return false, err
+	}
+	changed = changed || c
+
+	c, err = rt.installToolchainTarball(ctx, st,
+		packageTarballURL(p.CorepackMirror, "corepack", p.CorepackVersion), p.CorepackSHA256, p.CorepackIntegrity, corepackDir,
+		[]string{"dist/corepack.js", "dist/pnpm.js", "dist/yarn.js"})
+	if err != nil {
+		return false, err
+	}
+	changed = changed || c
+
+	bin := toolchainBase + "/bin"
+	if err := rt.d.FS.MkdirAll(bin, 0o755); err != nil {
+		return changed, err
+	}
+	c, err = EnsureSymlink(rt.d.FS, bin+"/node", nodePrefix+"/bin/node")
+	if err != nil {
+		return changed, err
+	}
+	changed = changed || c
+
+	node := nodePrefix + "/bin/node"
+	wrappers := []struct {
+		name   string
+		target string
+	}{
+		{"npm", npmDir + "/bin/npm-cli.js"},
+		{"npx", npmDir + "/bin/npx-cli.js"},
+		{"corepack", corepackDir + "/dist/corepack.js"},
+		{"pnpm", corepackDir + "/dist/pnpm.js"},
+		{"pnpx", corepackDir + "/dist/pnpx.js"},
+		{"yarn", corepackDir + "/dist/yarn.js"},
+		{"yarnpkg", corepackDir + "/dist/yarnpkg.js"},
+	}
+	for _, w := range wrappers {
+		if !rt.d.FS.Exists(w.target) {
+			if w.name == "pnpm" || w.name == "yarn" {
+				return changed, fmt.Errorf("Corepack %s distribution is missing %s", p.CorepackVersion, w.target)
+			}
+			continue
+		}
+		script := fmt.Sprintf("#!/bin/sh\nexec %q %q \"$@\"\n", node, w.target)
+		c, err := rt.d.FS.WriteFile(bin+"/"+w.name, []byte(script), 0o755)
+		if err != nil {
+			return changed, err
+		}
+		changed = changed || c
+	}
+	return changed, nil
+}
+
+func packageTarballURL(mirror, pkg, version string) string {
+	base := strings.TrimRight(strings.TrimSpace(mirror), "/")
+	if base == "" {
+		base = npmRegistryBase
+	}
+	return base + "/" + pkg + "/-/" + pkg + "-" + version + ".tgz"
+}
+
+func (rt *Runtime) installToolchainTarball(ctx context.Context, st commands.Stream, url, wantSHA, integrity, dest string, required []string) (bool, error) {
+	complete := func() bool {
+		for _, rel := range required {
+			if !rt.d.FS.Exists(dest + "/" + filepath.ToSlash(rel)) {
+				return false
+			}
+		}
+		return true
+	}
+	if complete() {
+		return false, nil
+	}
+	if rt.d.FS.Exists(dest) {
+		return false, fmt.Errorf("incomplete toolchain package at %s (missing %s)", dest, strings.Join(required, ", "))
+	}
+	parent := path.Dir(dest)
+	if err := rt.d.FS.MkdirAll(parent, 0o755); err != nil {
+		return false, err
+	}
+	tmpDir, err := os.MkdirTemp(rt.d.FS.P(parent), ".dl-")
+	if err != nil {
+		return false, err
+	}
+	defer os.RemoveAll(tmpDir)
+	fmt.Fprintf(st.Stdout(), "downloading %s\n", url)
+	archive := filepath.Join(tmpDir, path.Base(url))
+	if _, _, err := Download(ctx, rt.d.HTTP, url, wantSHA, archive, 0o644, nil); err != nil {
+		return false, err
+	}
+	if integrity != "" {
+		if err := verifySHA512Integrity(archive, integrity); err != nil {
+			return false, err
+		}
+	}
+	f, err := os.Open(archive)
+	if err != nil {
+		return false, err
+	}
+	tree := filepath.Join(tmpDir, "tree")
+	err = ExtractTarGz(f, tree, 1)
+	f.Close()
+	if err != nil {
+		return false, err
+	}
+	for _, rel := range required {
+		st, err := os.Stat(filepath.Join(tree, filepath.FromSlash(rel)))
+		if err != nil || !st.Mode().IsRegular() {
+			return false, fmt.Errorf("%s: missing %s", url, rel)
+		}
+	}
+	if err := os.Rename(tree, rt.d.FS.P(dest)); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func verifySHA512Integrity(file, integrity string) error {
+	f, err := os.Open(file)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	h := sha512.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return err
+	}
+	got := "sha512-" + base64.StdEncoding.EncodeToString(h.Sum(nil))
+	if got != integrity {
+		return fmt.Errorf("sha512 integrity mismatch for %s: got %s, want %s", filepath.Base(file), got, integrity)
+	}
+	return nil
 }
 
 func (rt *Runtime) shasum(ctx context.Context, url, name string) (string, error) {
@@ -144,7 +402,7 @@ func EnsureSymlink(fs hostfs.FS, link, target string) (bool, error) {
 	if err := fs.MkdirAll(path.Dir(link), 0o755); err != nil {
 		return false, err
 	}
-	tmp := fs.P(link) + ".falak-tmp"
+	tmp := fs.P(link) + ".forest-tmp"
 	os.Remove(tmp)
 	if err := os.Symlink(target, tmp); err != nil {
 		return false, err

@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Alerting\Contracts;
+namespace Forest\Alerting\Contracts;
 
-use Falak\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Contracts\Data\AlertData;
 
 /**
  * Raise an alert directly (the event-based path is {@see Alertable}). Routing, quiet hours,

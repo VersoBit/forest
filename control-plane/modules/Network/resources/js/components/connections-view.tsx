@@ -10,7 +10,7 @@ import {
     Tag,
     type DataTableColumn,
     type MetricSeries,
-} from '@/components/falak';
+} from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { ipActionsFor, shellContext, type IpActionProps } from '@/lib/registry';
 import { formatBytes } from '@/lib/utils';
@@ -64,8 +64,8 @@ export function ConnectionsView({ url, scope, serverId = null, siteId = null }: 
     const timeFormat = (value: number | string) => format(new Date(Number(value) * 1000), range === '7d' ? 'MMM d HH:mm' : 'HH:mm');
     const view = useMemo(
         () => ({
-            states: pointsBy(charts.states, 'falak_net_state'),
-            directions: pointsBy(charts.directions, 'falak_net_direction'),
+            states: pointsBy(charts.states, 'forest_net_state'),
+            directions: pointsBy(charts.directions, 'forest_net_direction'),
             longLived: pointsBy(charts.long_lived),
             conntrack: (() => {
                 const entries = pointsBy(charts.conntrack).points;
@@ -73,10 +73,10 @@ export function ConnectionsView({ url, scope, serverId = null, siteId = null }: 
 
                 return entries.map((point) => ({ ...point, limit: limit.get(point.t) ?? null }));
             })(),
-            probes: pointsBy(charts.probes, 'falak_net_probe_target'),
-            handshakes: pointsBy(charts.handshakes, 'falak_net_wireguard_peer'),
-            peersOut: pointsBy(charts.peers_out, 'falak_net_peer'),
-            peerBytes: pointsBy(charts.peer_bytes, 'falak_net_peer'),
+            probes: pointsBy(charts.probes, 'forest_net_probe_target'),
+            handshakes: pointsBy(charts.handshakes, 'forest_net_wireguard_peer'),
+            peersOut: pointsBy(charts.peers_out, 'forest_net_peer'),
+            peerBytes: pointsBy(charts.peer_bytes, 'forest_net_peer'),
         }),
         [charts],
     );
@@ -404,7 +404,7 @@ function ReportingNotice({ reporting }: { reporting: ConnectionsResponse['report
     if (reporting === 'agent_outdated') {
         return (
             <Callout tone="info" title="Update the agent">
-                Connections, listeners and peers need Falak agent v0.17.0 or later on the server.
+                Connections, listeners and peers need Forest agent v0.17.0 or later on the server.
             </Callout>
         );
     }
@@ -424,7 +424,7 @@ function ReportingNotice({ reporting }: { reporting: ConnectionsResponse['report
 function AccountingNotice() {
     return (
         <Callout tone="info" title="Bytes per peer are off">
-            The kernel counts bytes per connection only with conntrack accounting on. Falak never changes it for you; to turn it on (only connections
+            The kernel counts bytes per connection only with conntrack accounting on. Forest never changes it for you; to turn it on (only connections
             opened afterwards are counted):
             <CodeBlock
                 className="mt-2"

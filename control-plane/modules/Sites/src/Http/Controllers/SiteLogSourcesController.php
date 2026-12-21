@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Sites\Http\Controllers;
+namespace Forest\Sites\Http\Controllers;
 
-use Falak\Kernel\Http\Controller;
-use Falak\Sites\Application\Actions\UpdateSiteLogSources;
-use Falak\Sites\Application\SiteLogSources;
-use Falak\Sites\Contracts\ComposeInspector;
-use Falak\Sites\Contracts\ComposeSites;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Kernel\Http\Controller;
+use Forest\Sites\Application\Actions\UpdateSiteLogSources;
+use Forest\Sites\Application\SiteLogSources;
+use Forest\Sites\Contracts\ComposeInspector;
+use Forest\Sites\Contracts\ComposeSites;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 

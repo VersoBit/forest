@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/docker.run.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/docker.run.schema.json",
   "title": "docker.run \u2014 ensure a named container runs with exactly this spec (recreated when spec hash changes)",
   "type": "object",
   "additionalProperties": false,
@@ -173,7 +173,7 @@
           "environment": {
             "type": "boolean",
             "default": false,
-            "description": "feature db.instances: a Falak environment network (name falak-env-<id>): created when missing instead of waited for"
+            "description": "feature db.instances: a Forest environment network (name forest-env-<id>): created when missing instead of waited for"
           }
         }
       }
@@ -242,7 +242,7 @@
       "type": "integer",
       "minimum": -1000,
       "maximum": 1000,
-      "description": "OOM preference: negative values are killed last by the host's OOM killer (Falak sends -500 for `protect`)"
+      "description": "OOM preference: negative values are killed last by the host's OOM killer (Forest sends -500 for `protect`)"
     },
     "secret_files": {
       "type": "array",
@@ -265,7 +265,7 @@
           }
         }
       },
-      "description": "Secrets passed as files instead of env (the site's secrets mode `files`): written to /run/falak/secrets/<container>/<name> (tmpfs; parent 0700 root; files 0444 in a 0555 directory, or 0400/0500 owned by a numeric `user`) and bind-mounted read-only at /run/secrets, so `docker inspect` never shows them. A variable of the same name in env is dropped. After a reboot the container cannot start until site.env.write restores the files (heartbeat `missing_secrets`)."
+      "description": "Secrets passed as files instead of env (the site's secrets mode `files`): written to /run/forest/secrets/<container>/<name> (tmpfs; parent 0700 root; files 0444 in a 0555 directory, or 0400/0500 owned by a numeric `user`) and bind-mounted read-only at /run/secrets, so `docker inspect` never shows them. A variable of the same name in env is dropped. After a reboot the container cannot start until site.env.write restores the files (heartbeat `missing_secrets`)."
     },
     "mask": {
       "type": "array",

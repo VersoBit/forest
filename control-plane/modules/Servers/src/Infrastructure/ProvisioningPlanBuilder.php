@@ -1,14 +1,17 @@
 <?php
 
-namespace Falak\Servers\Infrastructure;
+namespace Forest\Servers\Infrastructure;
 
-use Falak\Servers\Contracts\ServerType;
-use Falak\Servers\Domain\Enums\PhpVersionStatus;
-use Falak\Servers\Domain\MachineCheck\ComponentDecision;
-use Falak\Servers\Domain\MachineCheck\Decision;
-use Falak\Servers\Domain\MachineCheck\MachineCheck;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Domain\Stack\Stack;
+use Forest\Servers\Contracts\FrankenPhpRuntime;
+use Forest\Servers\Contracts\PhpRuntime;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Servers\Domain\Enums\PhpVersionStatus;
+use Forest\Servers\Domain\MachineCheck\ComponentDecision;
+use Forest\Servers\Domain\MachineCheck\Decision;
+use Forest\Servers\Domain\MachineCheck\MachineCheck;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Domain\Stack\Stack;
+use Forest\Sites\Contracts\NodeRuntime;
 use Illuminate\Support\Str;
 
 /**
@@ -44,7 +47,16 @@ final class ProvisioningPlanBuilder
         $phpVersions = array_values(array_filter($phpVersions, fn (string $v) => in_array($v, $server->installablePhpVersions(), true) || in_array($v, $installed, true)));
         $defaultPhp = $server->phpVersions()->where('is_default', true)->value('version') ?? $stack->phpDefault;
 
+        if ($stack->phpRuntime !== null && $phpVersions !== []) {
+            [$phpVersions, $defaultPhp] = $this->phpDefaultFor($server, $stack, $phpVersions, $defaultPhp);
+        }
+
         [$packages, $services] = $this->packagesAndServices($check);
+
+        if ($stack->node !== null && NodeRuntime::isIsolated($stack->node) && ! in_array('libatomic1', $packages, true)) {
+            $packages[] = 'libatomic1';
+            sort($packages);
+        }
 
         $plan = [
             'hostname' => $this->hostname($server->name),
@@ -52,7 +64,7 @@ final class ProvisioningPlanBuilder
             'swap_mb' => $this->swapMb($server->memory_bytes),
             'apt' => ['packages' => $packages],
             'users' => [$this->unixUser()],
-            'runtimes' => $this->runtimes($type, $stack, $phpVersions, $defaultPhp),
+            'runtimes' => $this->runtimes($type, $stack, $phpVersions, $defaultPhp, $server),
             'services' => $services,
             'docker' => $this->docker($check),
             'unattended_upgrades' => ['enabled' => true, 'auto_reboot' => false, 'reboot_time' => '04:00'],
@@ -95,7 +107,7 @@ final class ProvisioningPlanBuilder
         $hostname = trim((string) preg_replace('/-+/', '-', (string) preg_replace('/[^a-z0-9-]/', '-', Str::lower(Str::ascii($name)))), '-');
         $hostname = substr($hostname, 0, 63);
 
-        return trim($hostname, '-') ?: 'falak-server';
+        return trim($hostname, '-') ?: 'forest-server';
     }
 
     public function swapMb(?int $memoryBytes): int
@@ -208,7 +220,7 @@ final class ProvisioningPlanBuilder
      */
     private function unixUser(): array
     {
-        $user = (string) ($this->config['unix_user'] ?? 'falak');
+        $user = (string) ($this->config['unix_user'] ?? 'forest');
         // Never docker: membership is root on the server (the socket reaches every container and its secrets). Only the
         // agent, as root, drives Docker; the agent also takes the user out of docker where an earlier build put it.
         $groups = ['www-data'];
@@ -226,32 +238,50 @@ final class ProvisioningPlanBuilder
      * @param  list<string>  $phpVersions
      * @return array<string, mixed>
      */
-    private function runtimes(ServerType $type, Stack $stack, array $phpVersions, ?string $defaultPhp): array
+    private function runtimes(ServerType $type, Stack $stack, array $phpVersions, ?string $defaultPhp, Server $server): array
     {
         $runtimes = [];
+        $arch = $server->arch;
 
         if ($stack->phpRuntime !== null && $phpVersions !== []) {
             sort($phpVersions);
 
             $runtimes['php'] = [
                 'versions' => array_values($phpVersions),
-                'default' => in_array($defaultPhp, $phpVersions, true) ? $defaultPhp : end($phpVersions),
+                'default' => $defaultPhp,
                 'extensions' => array_values((array) ($this->config['php_extensions'] ?? [])),
                 'fpm' => $stack->phpRuntime === 'fpm',
             ];
 
             if ($stack->phpRuntime === 'frankenphp') {
+                $franken = (array) ($this->config['frankenphp'] ?? []);
+                $version = (string) ($franken['version'] ?? '');
                 $runtimes['frankenphp'] = array_filter([
-                    'version' => (string) $this->config['frankenphp']['version'],
-                    'sha256' => $this->config['frankenphp']['sha256'] ?? null,
+                    'version' => $version,
+                    'sha256' => $this->frankenphpSha256($franken, $version, $arch),
                     'mirror' => $this->mirror('frankenphp'),
                 ]);
+                if (($versioned = $this->frankenphpVersioned($server, $phpVersions)) !== []) {
+                    $runtimes['frankenphp']['versioned'] = $versioned;
+                }
             }
         }
 
         if ($stack->node !== null) {
             $version = (string) $this->config['node_versions'][$stack->node];
-            $runtimes['node'] = array_filter(['versions' => [$version], 'default' => $version, 'mirror' => $this->mirror('node')]);
+            $node = array_filter(['versions' => [$version], 'default' => $version, 'mirror' => $this->mirror('node')]);
+
+            if (NodeRuntime::isIsolated($stack->node)) {
+                if (($sha = NodeRuntime::provisionSha256($stack->node)) !== []) {
+                    $node['sha256'] = [$version => $sha];
+                }
+
+                if (($toolchain = NodeRuntime::provisionToolchain($stack->node)) !== []) {
+                    $node['toolchains'] = [$version => $toolchain];
+                }
+            }
+
+            $runtimes['node'] = $node;
         }
 
         // FrankenPHP embeds Caddy; standalone Caddy fronts PHP-FPM sites and load balancers.
@@ -260,6 +290,118 @@ final class ProvisioningPlanBuilder
         }
 
         return $runtimes;
+    }
+
+    /**
+     * Resolve the PHP default without ever falling back implicitly to an opt-in version (PHP 8.6). A fresh OS
+     * fallback uses a non-opt-in installable version (PHP 8.5) instead; explicit opt-in defaults remain allowed.
+     *
+     * @param  list<string>  $phpVersions
+     * @return array{0: list<string>, 1: ?string}
+     */
+    private function phpDefaultFor(Server $server, Stack $stack, array $phpVersions, ?string $defaultPhp): array
+    {
+        $explicit = $stack->phpDefault;
+
+        if ($defaultPhp !== null && in_array($defaultPhp, $phpVersions, true)
+            && (! PhpRuntime::isOptIn($defaultPhp) || ($explicit === $defaultPhp && PhpRuntime::isOptIn($explicit)))) {
+            return [$phpVersions, $defaultPhp];
+        }
+
+        $nonOptIn = array_values(array_filter($phpVersions, fn ($v) => ! PhpRuntime::isOptIn((string) $v)));
+
+        if ($nonOptIn !== []) {
+            usort($nonOptIn, 'version_compare');
+
+            return [$phpVersions, (string) end($nonOptIn)];
+        }
+
+        if ($explicit !== null && PhpRuntime::isOptIn($explicit) && in_array($explicit, $phpVersions, true)) {
+            return [$phpVersions, $explicit];
+        }
+
+        $fallbackPool = array_values(array_filter($server->installablePhpVersions(), fn ($v) => ! PhpRuntime::isOptIn((string) $v)));
+
+        if ($fallbackPool !== []) {
+            usort($fallbackPool, 'version_compare');
+            $fallback = (string) end($fallbackPool);
+
+            if (! in_array($fallback, $phpVersions, true)) {
+                $phpVersions[] = $fallback;
+                usort($phpVersions, 'version_compare');
+            }
+
+            return [$phpVersions, $fallback];
+        }
+
+        return [[], null];
+    }
+
+    /**
+     * Versioned, isolated FrankenPHP executables for opt-in embedded PHP releases among the server's PHP versions.
+     *
+     * @param  list<string>  $phpVersions
+     * @return list<array<string, mixed>>
+     */
+    private function frankenphpVersioned(Server $server, array $phpVersions): array
+    {
+        $out = [];
+
+        foreach ($phpVersions as $phpVersion) {
+            $descriptor = FrankenPhpRuntime::descriptor((string) $phpVersion, $server->arch);
+
+            if ($descriptor === null) {
+                continue;
+            }
+
+            $ini = $server->phpVersions()->where('version', $phpVersion)->first()?->ini;
+            $entry = ['php_version' => (string) $phpVersion] + $descriptor;
+
+            if (is_array($ini) && $ini !== []) {
+                $entry['ini'] = $ini;
+            }
+
+            $out[] = $entry;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Checksum the agent must verify for this server's architecture. An explicit override always wins; otherwise the
+     * verified checksums of the configured release apply only to that release. An unknown architecture yields no
+     * checksum here: the agent resolves the managed release from its own architecture and refuses unverified downloads.
+     *
+     * @param  array<string, mixed>  $franken
+     */
+    private function frankenphpSha256(array $franken, string $version, ?string $arch): ?string
+    {
+        $explicit = strtolower(trim((string) ($franken['sha256'] ?? '')));
+
+        if ($explicit !== '') {
+            return $explicit;
+        }
+
+        $arch = $this->normalizeArch($arch);
+
+        if ($arch === null) {
+            return null;
+        }
+
+        $version = ltrim($version, 'vV');
+        $byArch = (array) (($franken['sha256_by_arch'] ?? [])[$version] ?? []);
+        $sum = $byArch[$arch] ?? null;
+
+        return is_string($sum) && $sum !== '' ? strtolower($sum) : null;
+    }
+
+    private function normalizeArch(?string $arch): ?string
+    {
+        return match (strtolower(trim((string) $arch))) {
+            'amd64', 'x86_64', 'x64' => 'amd64',
+            'arm64', 'aarch64', 'armv8', 'armv8l' => 'arm64',
+            default => null,
+        };
     }
 
     private function mirror(string $runtime): ?string

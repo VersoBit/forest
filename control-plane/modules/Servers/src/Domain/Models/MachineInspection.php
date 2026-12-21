@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Servers\Domain\Models;
+namespace Forest\Servers\Domain\Models;
 
-use Falak\Servers\Domain\MachineCheck\MachineCheck;
+use Forest\Servers\Domain\MachineCheck\MachineCheck;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

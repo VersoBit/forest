@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Projects\Http\Requests;
+namespace Forest\Projects\Http\Requests;
 
 /**
  * Validation rules shared by the web and API controllers.

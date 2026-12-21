@@ -1,10 +1,10 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Secrets\Contracts\Data\ScopeChain;
-use Falak\Secrets\Contracts\Data\SecretAccessor;
-use Falak\Secrets\Contracts\Secrets;
-use Falak\Secrets\Domain\Models\Secret;
+use Forest\Identity\Contracts\Role;
+use Forest\Secrets\Contracts\Data\ScopeChain;
+use Forest\Secrets\Contracts\Data\SecretAccessor;
+use Forest\Secrets\Contracts\Secrets;
+use Forest\Secrets\Domain\Models\Secret;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 

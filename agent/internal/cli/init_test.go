@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/configspec"
+	"github.com/VersoBit/forest/agent/internal/configspec"
 )
 
 var update = flag.Bool("update", false, "rewrite the expected files of testdata/init")
@@ -58,8 +58,8 @@ func golden(t *testing.T, path string, got []byte) {
 	}
 }
 
-// TestInitGolden runs `falak init --yes` on each example repository of testdata/init and compares the file with
-// expected.falak.yaml (and the starter Dockerfile with expected.Dockerfile, an error with expected.err).
+// TestInitGolden runs `forest init --yes` on each example repository of testdata/init and compares the file with
+// expected.forest.yaml (and the starter Dockerfile with expected.Dockerfile, an error with expected.err).
 func TestInitGolden(t *testing.T) {
 	cases, err := os.ReadDir(filepath.Join("testdata", "init"))
 	if err != nil {
@@ -84,19 +84,19 @@ func TestInitGolden(t *testing.T) {
 					t.Fatalf("code %d, want an error; out %s", code, h.out.String())
 				}
 				golden(t, filepath.Join(src, "expected.err"), h.err.Bytes())
-				if _, err := os.Stat(filepath.Join(h.wd, "falak.yaml")); err == nil {
-					t.Fatal("wrote falak.yaml for an unsupported repository")
+				if _, err := os.Stat(filepath.Join(h.wd, "forest.yaml")); err == nil {
+					t.Fatal("wrote forest.yaml for an unsupported repository")
 				}
 				return
 			}
 			if code != 0 {
 				t.Fatalf("code %d: %s", code, h.err.String())
 			}
-			got, err := os.ReadFile(filepath.Join(h.wd, "falak.yaml"))
+			got, err := os.ReadFile(filepath.Join(h.wd, "forest.yaml"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			golden(t, filepath.Join(src, "expected.falak.yaml"), got)
+			golden(t, filepath.Join(src, "expected.forest.yaml"), got)
 			// Starter Dockerfiles init wrote (not in the fixture): expected.Dockerfile, expected.apps-api.Dockerfile, …
 			_ = filepath.WalkDir(h.wd, func(p string, de fs.DirEntry, err error) error {
 				if err != nil || de.IsDir() || de.Name() != "Dockerfile" {
@@ -124,7 +124,7 @@ func TestInitGolden(t *testing.T) {
 			if issues, err := configspec.Validate(doc); err != nil || len(issues) > 0 {
 				t.Fatalf("schema: %v %+v", err, issues)
 			}
-			if v := validateOffline(configFile{Path: "falak.yaml", Display: "falak.yaml", Format: "yaml", Raw: got}, ""); !v.Valid {
+			if v := validateOffline(configFile{Path: "forest.yaml", Display: "forest.yaml", Format: "yaml", Raw: got}, ""); !v.Valid {
 				t.Fatalf("invalid: %+v", v.Errors)
 			}
 			for env := range asMapAny(doc.(map[string]any)["environments"]) {
@@ -136,6 +136,23 @@ func TestInitGolden(t *testing.T) {
 	}
 }
 
+// Opt-in PHP 8.6 detected from composer.json is written by init (recognized through the PHP opt-in list, while its
+// implicit default remains elsewhere).
+func TestInitDetectsOptInPHP86(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "composer.json", `{"require":{"php":"^8.6","laravel/framework":"^12.0"}}`)
+	writeFile(t, dir, "artisan", "#!/usr/bin/env php\n")
+	writeFile(t, dir, "bootstrap/app.php", "<?php\n")
+	d, err := detect(dir, detectOptions{})
+	if err != nil || len(d.Units) != 1 {
+		t.Fatal(d, err)
+	}
+	unit := d.Units[0]
+	if unit.Runtime != "frankenphp" || unit.fields.get("php") != "8.6" {
+		t.Fatalf("detected php: runtime=%q php=%v", unit.Runtime, unit.fields.get("php"))
+	}
+}
+
 func fileExists(p string) bool {
 	_, err := os.Stat(p)
 	return err == nil
@@ -144,21 +161,21 @@ func fileExists(p string) bool {
 func TestInitRefusesToOverwrite(t *testing.T) {
 	h := newHarness(t, nil)
 	h.wd = copyRepo(t, filepath.Join("testdata", "init", "nextjs"))
-	writeFile(t, h.wd, "falak.yaml", "keep me\n")
+	writeFile(t, h.wd, "forest.yaml", "keep me\n")
 	if code := h.run("init", "--yes"); code != ExitError || !strings.Contains(h.err.String(), "--force") {
 		t.Fatalf("%d %s", code, h.err.String())
 	}
-	if b, _ := os.ReadFile(filepath.Join(h.wd, "falak.yaml")); string(b) != "keep me\n" {
+	if b, _ := os.ReadFile(filepath.Join(h.wd, "forest.yaml")); string(b) != "keep me\n" {
 		t.Fatal("overwritten")
 	}
 	// --stdout writes nothing; --force replaces.
-	if code := h.run("init", "--yes", "--stdout"); code != 0 || !strings.HasPrefix(h.out.String(), "# Written by `falak init`") {
+	if code := h.run("init", "--yes", "--stdout"); code != 0 || !strings.HasPrefix(h.out.String(), "# Written by `forest init`") {
 		t.Fatalf("stdout: %d %s", code, h.err.String())
 	}
 	if code := h.run("init", "--yes", "--force"); code != 0 {
 		t.Fatalf("force: %d %s", code, h.err.String())
 	}
-	if b, _ := os.ReadFile(filepath.Join(h.wd, "falak.yaml")); !strings.Contains(string(b), "runtime: node") {
+	if b, _ := os.ReadFile(filepath.Join(h.wd, "forest.yaml")); !strings.Contains(string(b), "runtime: node") {
 		t.Fatalf("not replaced: %s", b)
 	}
 }
@@ -181,7 +198,7 @@ func TestInitJSONReportAndFull(t *testing.T) {
 	if rep.Kind != "app" || len(rep.Units) != 3 || rep.Units[1].Engine != "postgresql" || !rep.Valid || !strings.Contains(rep.File, "horizon: true") {
 		t.Fatalf("%+v", rep)
 	}
-	if fileExists(filepath.Join(h.wd, "falak.yaml")) {
+	if fileExists(filepath.Join(h.wd, "forest.yaml")) {
 		t.Fatal("--json wrote the file")
 	}
 	if code := h.run("init", "--yes", "--stdout", "--full"); code != 0 {
@@ -232,7 +249,7 @@ func TestInitAccountQuestions(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("%d %s", code, h.err.String())
 	}
-	b, _ := os.ReadFile(filepath.Join(h.wd, "falak.yaml"))
+	b, _ := os.ReadFile(filepath.Join(h.wd, "forest.yaml"))
 	for _, want := range []string{
 		"  production:\n    branch: trunk # detected: current git branch\n    servers: [web-1]",
 		"  staging:\n    branch: develop\n    servers: [db-1]",
@@ -243,7 +260,7 @@ func TestInitAccountQuestions(t *testing.T) {
 			t.Errorf("missing %q in\n%s", want, b)
 		}
 	}
-	link, err := os.ReadFile(filepath.Join(h.wd, ".falak", "project.json"))
+	link, err := os.ReadFile(filepath.Join(h.wd, ".forest", "project.json"))
 	if err != nil || !strings.Contains(string(link), projectID) {
 		t.Fatalf("link: %v %s", err, link)
 	}
@@ -341,7 +358,7 @@ func TestInitSymlinks(t *testing.T) {
 	// Writing: never through a symlink, dangling ones included, even with --force.
 	h.wd = copyRepo(t, filepath.Join("testdata", "init", "nextjs"))
 	target := filepath.Join(outside, "written-by-init.yaml")
-	if err := os.Symlink(target, filepath.Join(h.wd, "falak.yaml")); err != nil {
+	if err := os.Symlink(target, filepath.Join(h.wd, "forest.yaml")); err != nil {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"init", "--yes"}, {"init", "--yes", "--force"}} {
@@ -352,15 +369,15 @@ func TestInitSymlinks(t *testing.T) {
 			t.Fatalf("%v wrote outside the repository", args)
 		}
 	}
-	// A symlinked .falak directory: the link file isn't written through it.
+	// A symlinked .forest directory: the link file isn't written through it.
 	if err := writeInRepo(h.wd, "x/../ok.txt", []byte("ok"), false); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(outside, filepath.Join(h.wd, ".falak")); err != nil {
+	if err := os.Symlink(outside, filepath.Join(h.wd, ".forest")); err != nil {
 		t.Fatal(err)
 	}
 	if err := writeInRepo(h.wd, projectLinkFile, []byte("{}"), true); err == nil || fileExists(filepath.Join(outside, "project.json")) {
-		t.Fatalf("wrote through .falak: %v", err)
+		t.Fatalf("wrote through .forest: %v", err)
 	}
 	// O_EXCL-like creation: an existing file is kept without replace.
 	if err := writeInRepo(h.wd, "ok.txt", []byte("again"), false); err == nil {
@@ -385,7 +402,7 @@ func TestInitYesDoesNotLinkAProject(t *testing.T) {
 	if code := h.run("init", "--yes"); code != 0 {
 		t.Fatalf("%d %s", code, h.err.String())
 	}
-	if fileExists(filepath.Join(h.wd, ".falak", "project.json")) || !strings.Contains(h.out.String(), "not linked to a project") {
+	if fileExists(filepath.Join(h.wd, ".forest", "project.json")) || !strings.Contains(h.out.String(), "not linked to a project") {
 		t.Fatalf("linked without a choice: %s", h.out.String())
 	}
 	// -p links (and its environments are used).
@@ -393,7 +410,7 @@ func TestInitYesDoesNotLinkAProject(t *testing.T) {
 	if code := h.run("init", "--yes", "-p", "shop"); code != 0 {
 		t.Fatalf("%d %s", code, h.err.String())
 	}
-	if b, err := os.ReadFile(filepath.Join(h.wd, ".falak", "project.json")); err != nil || !strings.Contains(string(b), projectID) {
+	if b, err := os.ReadFile(filepath.Join(h.wd, ".forest", "project.json")); err != nil || !strings.Contains(string(b), projectID) {
 		t.Fatalf("link: %v %s", err, b)
 	}
 }
@@ -420,7 +437,7 @@ func TestInitOptionalSecrets(t *testing.T) {
 		t.Fatalf("notes: %s", h.err.String())
 	}
 	uncommented := strings.NewReplacer("    # env:", "    env:", "    #   ", "      ").Replace(out)
-	if v := validateOffline(configFile{Path: "falak.yaml", Display: "falak.yaml", Format: "yaml", Raw: []byte(uncommented)}, ""); !v.Valid || !strings.Contains(uncommented, "      API_TOKEN: ${{") {
+	if v := validateOffline(configFile{Path: "forest.yaml", Display: "forest.yaml", Format: "yaml", Raw: []byte(uncommented)}, ""); !v.Valid || !strings.Contains(uncommented, "      API_TOKEN: ${{") {
 		t.Fatalf("uncommented: %+v\n%s", v.Errors, uncommented)
 	}
 }

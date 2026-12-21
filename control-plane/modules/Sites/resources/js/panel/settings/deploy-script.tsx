@@ -1,4 +1,4 @@
-import { Button, Callout, ManagedBadge, Section, SkeletonRows, Tag, Tooltip, type ManagedConfig } from '@/components/falak';
+import { Button, Callout, ManagedBadge, Section, SkeletonRows, Tag, Tooltip, type ManagedConfig } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { type ServiceTabProps } from '@/lib/registry';
 import { cn } from '@/lib/utils';
@@ -19,7 +19,7 @@ interface DeployScriptData {
     variables: Item[];
     exposedEnvironment: string[];
     can: { update: boolean };
-    /** Hooks the project's falak.yaml sets (/deploy/hooks/<section>), or null. */
+    /** Hooks the project's forest.yaml sets (/deploy/hooks/<section>), or null. */
     config: ManagedConfig | null;
 }
 
@@ -38,7 +38,7 @@ export function DeployScriptSettings({ ctx }: ServiceTabProps) {
 
     const dirty = script !== data.script;
     const lines = script.split('\n').length;
-    const missing = ['FALAK_FETCH', 'FALAK_ACTIVATE'].filter((macro) => !new RegExp(`\\$\\{?${macro}\\b`).test(script));
+    const missing = ['FOREST_FETCH', 'FOREST_ACTIVATE'].filter((macro) => !new RegExp(`\\$\\{?${macro}\\b`).test(script));
     const hooks = (data.config?.paths ?? []).filter((path) => path.startsWith('/deploy/hooks/')).map((path) => path.slice('/deploy/hooks/'.length));
     const submit = () => dirty && void save('PUT', url, { script }, 'Deploy script saved — used by the next deploy');
 
@@ -145,7 +145,7 @@ export function DeployScriptSettings({ ctx }: ServiceTabProps) {
             {hooks.length > 0 && (
                 <Callout tone="info">
                     {hooks.map((hook) => hook.replace('_', ' ')).join(', ')} {hooks.length === 1 ? 'comes' : 'come'} from{' '}
-                    {data.config?.file ?? 'falak.yaml'} (deploy.hooks): edit the file to change {hooks.length === 1 ? 'it' : 'them'}. The other
+                    {data.config?.file ?? 'forest.yaml'} (deploy.hooks): edit the file to change {hooks.length === 1 ? 'it' : 'them'}. The other
                     sections stay editable here.
                 </Callout>
             )}

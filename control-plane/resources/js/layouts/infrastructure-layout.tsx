@@ -1,6 +1,6 @@
-import { AppShell } from '@/components/falak/app-shell';
-import { PageHeader } from '@/components/falak/section';
-import { tabTriggerClasses } from '@/components/falak/tabs';
+import { AppShell } from '@/components/forest/app-shell';
+import { PageHeader } from '@/components/forest/section';
+import { tabTriggerClasses } from '@/components/forest/tabs';
 import { shellContext } from '@/lib/registry';
 import { type SharedData } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/react';

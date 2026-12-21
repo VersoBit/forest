@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Edge\Domain\Models;
+namespace Forest\Edge\Domain\Models;
 
-use Falak\Edge\Domain\Enums\LbPolicy;
+use Forest\Edge\Domain\Enums\LbPolicy;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 

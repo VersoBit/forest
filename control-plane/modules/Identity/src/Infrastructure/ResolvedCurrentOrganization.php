@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Identity\Infrastructure;
+namespace Forest\Identity\Infrastructure;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\Data\OrganizationData;
-use Falak\Identity\Contracts\Exceptions\NoCurrentOrganization;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Identity\Domain\Models\PersonalAccessToken;
-use Falak\Identity\Domain\Models\User;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\Data\OrganizationData;
+use Forest\Identity\Contracts\Exceptions\NoCurrentOrganization;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Identity\Domain\Models\PersonalAccessToken;
+use Forest\Identity\Domain\Models\User;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Http\Request;

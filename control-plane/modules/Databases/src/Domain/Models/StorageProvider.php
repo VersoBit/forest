@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Databases\Domain\Models;
+namespace Forest\Databases\Domain\Models;
 
-use Falak\Databases\Domain\Enums\StorageDriver;
-use Falak\Kernel\Security\Casts\Sealed;
+use Forest\Databases\Domain\Enums\StorageDriver;
+use Forest\Kernel\Security\Casts\Sealed;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;

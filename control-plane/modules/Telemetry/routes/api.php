@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Telemetry\Http\Controllers\Api\SiteAccessLogsApiController;
-use Falak\Telemetry\Http\Controllers\Api\SiteLogsApiController;
+use Forest\Telemetry\Http\Controllers\Api\SiteAccessLogsApiController;
+use Forest\Telemetry\Http\Controllers\Api\SiteLogsApiController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'org'])->prefix('v1')->name('api.v1.')->group(function () {

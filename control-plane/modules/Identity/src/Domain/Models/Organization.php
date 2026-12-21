@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Identity\Domain\Models;
+namespace Forest\Identity\Domain\Models;
 
-use Falak\Identity\Contracts\Data\OrganizationData;
-use Falak\Identity\Database\Factories\OrganizationFactory;
+use Forest\Identity\Contracts\Data\OrganizationData;
+use Forest\Identity\Database\Factories\OrganizationFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;

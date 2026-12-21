@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Identity\Infrastructure;
+namespace Forest\Identity\Infrastructure;
 
 use Illuminate\Contracts\Encryption\Encrypter;
 use Illuminate\Contracts\Encryption\StringEncrypter;

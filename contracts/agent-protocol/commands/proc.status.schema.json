@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/proc.status.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/proc.status.schema.json",
   "title": "proc.status — report supervised process state",
-  "x-falak-redeliverable": true,
+  "x-forest-redeliverable": true,
   "type": "object",
   "additionalProperties": false,
   "required": [],

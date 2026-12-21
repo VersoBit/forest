@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Providers\Contracts\Data;
+namespace Forest\Providers\Contracts\Data;
 
-use Falak\Providers\Contracts\ProviderType;
+use Forest\Providers\Contracts\ProviderType;
 
 final readonly class CredentialSummary
 {

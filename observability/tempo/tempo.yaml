@@ -1,6 +1,8 @@
-# Tempo 2.x monolithic, local block storage, span-metrics generator.
+# Tempo 3.x monolithic, local block storage, span-metrics generator.
 # Span metrics are remote-written through the gateway (:9090/api/v1/write), which routes to
-# the active metrics backend (VictoriaMetrics or Mimir).
+# the active metrics backend (VictoriaMetrics or Mimir). Tempo 3 runs the backend scheduler and
+# worker in-process in monolithic mode (default target: all); blocks are kept per
+# FOREST_TRACES_RETENTION by the backend worker's compaction block_retention.
 stream_over_http_enabled: true
 
 server:
@@ -17,13 +19,16 @@ distributor:
         grpc:
           endpoint: 0.0.0.0:4317
 
-ingester:
-  max_block_duration: 5m
-  trace_idle_period: 10s
-
-compactor:
+backend_worker:
+  backend_scheduler_addr: 127.0.0.1:9095
   compaction:
-    block_retention: ${FALAK_TRACES_RETENTION:-360h}
+    block_retention: ${FOREST_TRACES_RETENTION:-360h}
+
+# Monolithic mode runs the query frontend and querier in one process; their gRPC listener is
+# server.grpc_listen_port (9095).
+querier:
+  frontend_worker:
+    frontend_address: 127.0.0.1:9095
 
 metrics_generator:
   registry:
@@ -35,32 +40,30 @@ metrics_generator:
     remote_write:
       - url: http://gateway:9090/api/v1/write
         send_exemplars: true
-  traces_storage:
-    path: /var/tempo/generator/traces
   processor:
     span_metrics:
-      # Labels become falak_event_type, http_route, falak_site_id, ... (dots -> underscores).
-      # Resource attributes are looked up too, so falak.site.id set by the agent works.
+      # Labels become forest_event_type, http_route, forest_site_id, ... (dots -> underscores).
+      # Resource attributes are looked up too, so forest.site.id set by the agent works.
       # Keep this list low-cardinality: never add ids that are unique per request or raw SQL.
       dimensions:
-        - falak.event.type
-        - falak.site.id
-        - falak.server.id
+        - forest.event.type
+        - forest.site.id
+        - forest.server.id
         - http.route
         - http.request.method
         - http.response.status_code
         - messaging.destination.name
-        - falak.job.class
-        - falak.job.status
-        - falak.cache.op
-        - falak.cache.store
-        - falak.mail.class
-        - falak.notification.class
-        - falak.notification.channel
-        - falak.notification.status
-        - falak.command.name
-        - falak.schedule.name
-        - falak.schedule.status
+        - forest.job.class
+        - forest.job.status
+        - forest.cache.op
+        - forest.cache.store
+        - forest.mail.class
+        - forest.notification.class
+        - forest.notification.channel
+        - forest.notification.status
+        - forest.command.name
+        - forest.schedule.name
+        - forest.schedule.status
         - db.system.name
         - server.address
       histogram_buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30]

@@ -1,17 +1,17 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Sites\Contracts\BuildMode;
-use Falak\Sites\Contracts\Data\LaravelSettings;
-use Falak\Sites\Contracts\Framework;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetRole;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\Telemetry\Domain\Models\HttpSettings;
-use Falak\Telemetry\Tests\Support\MmdbWriter;
+use Forest\Identity\Contracts\Role;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Sites\Contracts\BuildMode;
+use Forest\Sites\Contracts\Data\LaravelSettings;
+use Forest\Sites\Contracts\Framework;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetRole;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\Telemetry\Domain\Models\HttpSettings;
+use Forest\Telemetry\Tests\Support\MmdbWriter;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -41,21 +41,21 @@ beforeEach(function () {
         'telemetry.metrics.backend' => 'victoriametrics',
         'telemetry.metrics.query_url' => 'http://vm:8428',
         'telemetry.loki.url' => 'http://loki:3100',
-        'telemetry.geoip.path' => sys_get_temp_dir().'/falak-geoip-http-'.bin2hex(random_bytes(4)),
+        'telemetry.geoip.path' => sys_get_temp_dir().'/forest-geoip-http-'.bin2hex(random_bytes(4)),
     ]);
     [$this->user, $this->organization] = actingAsMember(Role::Viewer);
     $this->server = Server::factory()->create(['organization_id' => $this->organization->id]);
     $this->site = Site::query()->create([
         'organization_id' => $this->organization->id, 'name' => 'Shop', 'slug' => 'shop', 'runtime' => SiteRuntime::FrankenPhp,
         'build_mode' => BuildMode::Native, 'framework' => Framework::Laravel, 'php_version' => '8.4', 'web_directory' => 'public',
-        'unix_user' => 'shop', 'isolated' => true, 'deploy_script' => '$FALAK_FETCH', 'laravel' => new LaravelSettings,
+        'unix_user' => 'shop', 'isolated' => true, 'deploy_script' => '$FOREST_FETCH', 'laravel' => new LaravelSettings,
     ]);
     SiteTarget::query()->create(['site_id' => $this->site->id, 'server_id' => $this->server->id, 'role' => TargetRole::Leader, 'status' => TargetStatus::Ready]);
     $this->org = strtoupper($this->organization->id);
 });
 
 it('charts the site from the agent aggregates', function () {
-    Http::fake(['vm:8428/*' => http_matrix(['falak_net_http_requests_total' => [[['http_response_status_class' => '2xx'], '4.5']]])]);
+    Http::fake(['vm:8428/*' => http_matrix(['forest_net_http_requests_total' => [[['http_response_status_class' => '2xx'], '4.5']]])]);
 
     $response = $this->getJson("/telemetry/sites/{$this->site->id}/http/data?range=6h")->assertOk()
         ->assertJsonPath('source', 'agent')
@@ -63,9 +63,9 @@ it('charts the site from the agent aggregates', function () {
         ->assertJsonPath('can_manage', false);
     expect(array_keys($response->json('charts')))->toBe(['requests', 'bytes', 'p95', 'protocols', 'tls', 'threats']);
 
-    $selector = 'falak_org_id="'.$this->org.'",service_name="shop"';
-    Http::assertSent(fn (Request $r) => $r['query'] === "sum by (http_response_status_class) (rate(falak_net_http_requests_total{{$selector}}[300s]))");
-    Http::assertSent(fn (Request $r) => $r['query'] === "histogram_quantile(0.95, sum by (le) (rate(falak_net_http_server_duration_milliseconds_bucket{{$selector}}[300s])))");
+    $selector = 'forest_org_id="'.$this->org.'",service_name="shop"';
+    Http::assertSent(fn (Request $r) => $r['query'] === "sum by (http_response_status_class) (rate(forest_net_http_requests_total{{$selector}}[300s]))");
+    Http::assertSent(fn (Request $r) => $r['query'] === "histogram_quantile(0.95, sum by (le) (rate(forest_net_http_server_duration_milliseconds_bucket{{$selector}}[300s])))");
     Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'loki'));
 });
 
@@ -79,8 +79,8 @@ it('falls back to the access log for agents without aggregates', function () {
         ->assertJsonPath('source', 'edge-logs')
         ->assertJsonPath('charts.requests.0.labels.http_response_status_class', '5xx')
         ->assertJsonPath('charts.bytes.0.points.0.1', 2048);
-    Http::assertSent(fn (Request $r) => str_contains($r->url(), 'loki') && str_contains($r['query'], 'falak_server_id="'.strtoupper($this->server->id).'"')
-        && str_contains($r['query'], 'user_agent_original!~"Falak-HealthCheck/.*"'));
+    Http::assertSent(fn (Request $r) => str_contains($r->url(), 'loki') && str_contains($r['query'], 'forest_server_id="'.strtoupper($this->server->id).'"')
+        && str_contains($r['query'], 'user_agent_original!~"Forest-HealthCheck/.*"'));
 });
 
 it('serves drill-down tables with countries and networks', function () {
@@ -91,7 +91,7 @@ it('serves drill-down tables with countries and networks', function () {
     (new MmdbWriter)->add('203.0.113.0/24', ['autonomous_system_number' => 64500, 'autonomous_system_organization' => 'Example Net'])->write($dir.'/asn.mmdb');
 
     Http::fake(['loki:3100/*' => http_matrix([
-        'falak_threat_rule!=""' => [[['client_address' => '203.0.113.7', 'falak_threat_rule' => 'env'], '40'], [['client_address' => '203.0.113.7', 'falak_threat_rule' => 'git'], '3']],
+        'forest_threat_rule!=""' => [[['client_address' => '203.0.113.7', 'forest_threat_rule' => 'env'], '40'], [['client_address' => '203.0.113.7', 'forest_threat_rule' => 'git'], '3']],
         'http_response_status_code="404"' => [[['client_address' => '198.51.100.9'], '120']],
         'sum by (client_address)' => [[['client_address' => '203.0.113.7'], '90'], [['client_address' => '198.51.100.9'], '10'], [['client_address' => '192.0.2.1'], '100']],
         'sum(count_over_time' => [[[], '400']],
@@ -112,7 +112,7 @@ it('serves drill-down tables with countries and networks', function () {
     $top('threats')->assertJsonPath('rows.0.ip', '198.51.100.9')->assertJsonPath('rows.0.not_found', 120)
         ->assertJsonPath('rows.1.rules', ['env' => 40, 'git' => 3])->assertJsonPath('rows.1.country', 'DE');
 
-    Http::assertSent(fn (Request $r) => $r['query'] === 'topk(20, sum by (url_route) (count_over_time({falak_org_id="'.$this->org.'", service_name="shop", falak_log_kind="access"} | user_agent_original!~"Falak-HealthCheck/.*" | url_route!="" [86400s])))'
+    Http::assertSent(fn (Request $r) => $r['query'] === 'topk(20, sum by (url_route) (count_over_time({forest_org_id="'.$this->org.'", service_name="shop", forest_log_kind="access"} | user_agent_original!~"Forest-HealthCheck/.*" | url_route!="" [86400s])))'
         && $r['start'] === $r['end']);
     $this->getJson("/telemetry/sites/{$this->site->id}/http/top?table=nope")->assertUnprocessable();
 
@@ -136,8 +136,8 @@ it('links a request id to its access line, the app logs and the trace', function
         ->assertJsonPath('access.0.request_id', 'abc-12345-request')
         ->assertJsonPath('app.0.line', 'production.ERROR: boom {"request_id":"abc-12345-request"}')
         ->assertJsonPath('trace_id', '4bf92f3577b34da6a3ce929d0e0e4736');
-    Http::assertSent(fn (Request $r) => str_contains($r['query'], 'falak_log_kind!="access"') && str_contains($r['query'], '|= "abc-12345-request"')
-        && str_contains($r['query'], 'falak_site_id="'.strtoupper($this->site->id).'"'));
+    Http::assertSent(fn (Request $r) => str_contains($r['query'], 'forest_log_kind!="access"') && str_contains($r['query'], '|= "abc-12345-request"')
+        && str_contains($r['query'], 'forest_site_id="'.strtoupper($this->site->id).'"'));
     $this->getJson("/telemetry/sites/{$this->site->id}/requests/bad%20id!")->assertNotFound();
 });
 
@@ -158,7 +158,7 @@ it('charts a server\'s edge over every site it serves', function () {
     Http::fake(['vm:8428/*' => http_matrix(['by (service_name)' => [[['service_name' => 'shop'], '2']]])]);
 
     $this->getJson("/telemetry/servers/{$this->server->id}/http/data")->assertOk()->assertJsonPath('charts.sites.0.labels.service_name', 'shop');
-    Http::assertSent(fn (Request $r) => str_contains($r['query'], 'falak_org_id="'.$this->org.'",falak_server_id="'.strtoupper($this->server->id).'"'));
+    Http::assertSent(fn (Request $r) => str_contains($r['query'], 'forest_org_id="'.$this->org.'",forest_server_id="'.strtoupper($this->server->id).'"'));
 });
 
 it('hides other organizations\' sites and servers', function () {

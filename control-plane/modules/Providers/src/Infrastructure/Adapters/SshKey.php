@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Providers\Infrastructure\Adapters;
+namespace Forest\Providers\Infrastructure\Adapters;
 
-use Falak\Providers\Contracts\Exceptions\ProviderException;
+use Forest\Providers\Contracts\Exceptions\ProviderException;
 
 /**
  * OpenSSH public key helpers for de-duplicating uploaded keys.

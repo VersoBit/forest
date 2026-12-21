@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 )
 
 // Conntrack usage and accounting switches (/proc/sys/net/netfilter); missing when nf_conntrack is not loaded.

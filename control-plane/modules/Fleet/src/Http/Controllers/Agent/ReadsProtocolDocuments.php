@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Fleet\Http\Controllers\Agent;
+namespace Forest\Fleet\Http\Controllers\Agent;
 
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Fleet\Http\Middleware\AuthenticateAgent;
-use Falak\Fleet\Infrastructure\ProtocolSchemas;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Fleet\Http\Middleware\AuthenticateAgent;
+use Forest\Fleet\Infrastructure\ProtocolSchemas;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -104,20 +104,20 @@ trait ReadsProtocolDocuments
     }
 
     /**
-     * The falak-agent process a request comes from (X-Falak-Agent-Session; older agents send none).
+     * The forest-agent process a request comes from (X-Forest-Agent-Session; older agents send none).
      *
      * @throws ValidationException
      */
     protected function session(Request $request): ?string
     {
-        $session = $request->headers->get('X-Falak-Agent-Session');
+        $session = $request->headers->get('X-Forest-Agent-Session');
 
         if ($session === null || $session === '') {
             return null;
         }
 
         if (preg_match('/^[A-Za-z0-9._:-]{8,64}$/', $session) !== 1) {
-            throw ValidationException::withMessages(['session' => 'X-Falak-Agent-Session must be 8-64 characters [A-Za-z0-9._:-].']);
+            throw ValidationException::withMessages(['session' => 'X-Forest-Agent-Session must be 8-64 characters [A-Za-z0-9._:-].']);
         }
 
         return $session;

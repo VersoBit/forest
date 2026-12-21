@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Secrets\Http\Controllers\Api;
+namespace Forest\Secrets\Http\Controllers\Api;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Secrets\Application\Actions\DeleteSecretProvider;
-use Falak\Secrets\Application\Actions\SaveSecretProvider;
-use Falak\Secrets\Domain\Models\SecretProvider;
-use Falak\Secrets\Domain\Policies\SecretPolicy;
-use Falak\Secrets\Http\Controllers\PresentsProviders;
-use Falak\Secrets\Http\Requests\ProviderRules;
-use Falak\Secrets\Infrastructure\ExternalSecretProviders;
-use Falak\Secrets\Infrastructure\Providers\ProviderFailure;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Secrets\Application\Actions\DeleteSecretProvider;
+use Forest\Secrets\Application\Actions\SaveSecretProvider;
+use Forest\Secrets\Domain\Models\SecretProvider;
+use Forest\Secrets\Domain\Policies\SecretPolicy;
+use Forest\Secrets\Http\Controllers\PresentsProviders;
+use Forest\Secrets\Http\Requests\ProviderRules;
+use Forest\Secrets\Infrastructure\ExternalSecretProviders;
+use Forest\Secrets\Infrastructure\Providers\ProviderFailure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;

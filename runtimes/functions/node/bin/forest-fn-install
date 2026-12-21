@@ -1,0 +1,2 @@
+#!/bin/sh
+exec node /opt/forest-fn/node/install.mjs "$@"

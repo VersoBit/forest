@@ -21,7 +21,7 @@ import (
 	"time"
 )
 
-// Health is `falak-db health`, the image's HEALTHCHECK. It probes over TCP for SQL engines, so the private server
+// Health is `forest-db health`, the image's HEALTHCHECK. It probes over TCP for SQL engines, so the private server
 // the official entrypoints run during first-time initialisation (socket only) does not count as ready.
 func (h *Helper) Health(ctx context.Context) error {
 	var err error
@@ -99,7 +99,7 @@ func checkStdio(dir, flag string) error {
 	return nil
 }
 
-// BackupLogical is `falak-db backup logical --database DB --out -`.
+// BackupLogical is `forest-db backup logical --database DB --out -`.
 func (h *Helper) BackupLogical(ctx context.Context, database, out string) error {
 	if err := checkStdio(out, "--out"); err != nil {
 		return err
@@ -209,7 +209,7 @@ func (h *Helper) kvSnapshot(ctx context.Context) error {
 	}
 }
 
-// RestoreLogical is `falak-db restore logical --database DB --in -`. The database must exist (and should be empty).
+// RestoreLogical is `forest-db restore logical --database DB --in -`. The database must exist (and should be empty).
 // Redis/Valkey: the server must be stopped (run it in a helper container on the volume); the RDB replaces dump.rdb
 // and any AOF is moved aside, so the server loads the restored data on start.
 func (h *Helper) RestoreLogical(ctx context.Context, database, in string, clean bool) error {
@@ -300,7 +300,7 @@ func (h *Helper) kvRestore(ctx context.Context) error {
 	return h.chownTree(dir)
 }
 
-// BackupPhysical is `falak-db backup physical --out -`.
+// BackupPhysical is `forest-db backup physical --out -`.
 //
 // Postgres: pg_basebackup as one tar on stdout with no WAL inside (-X none): the WAL comes from the archive, which is
 // the spool. With archiving on, the server only ends the backup once every segment it needs is archived ("all
@@ -316,7 +316,7 @@ func (h *Helper) BackupPhysical(ctx context.Context, out string) error {
 	switch h.Engine {
 	case Postgres:
 		res.Format = "tar"
-		res.Label = "falak-" + h.Now().UTC().Format("20060102T150405Z")
+		res.Label = "forest-" + h.Now().UTC().Format("20060102T150405Z")
 		segSize, err := h.psql(ctx, "SELECT setting FROM pg_settings WHERE name = 'wal_segment_size'")
 		if err != nil {
 			return err
@@ -346,7 +346,7 @@ func (h *Helper) BackupPhysical(ctx context.Context, out string) error {
 		if err != nil {
 			return err
 		}
-		work, err := os.MkdirTemp("", "falak-db-xb-")
+		work, err := os.MkdirTemp("", "forest-db-xb-")
 		if err != nil {
 			return err
 		}
@@ -447,7 +447,7 @@ type RestoreResult struct {
 	Prepared bool   `json:"prepared,omitempty"`
 }
 
-// RestorePhysical is `falak-db restore physical --in -`: unpack a base backup into the (empty) data directory, with
+// RestorePhysical is `forest-db restore physical --in -`: unpack a base backup into the (empty) data directory, with
 // the server stopped (a helper container on the new volume). MySQL/MariaDB backups are also prepared (redo applied),
 // so the server can start on them directly; binlog replay is `recover`.
 func (h *Helper) RestorePhysical(ctx context.Context, in string) error {
@@ -561,7 +561,7 @@ func typeName(t byte) string {
 	return fmt.Sprintf("type %q entry", t)
 }
 
-// RecoverOptions are `falak-db recover` flags.
+// RecoverOptions are `forest-db recover` flags.
 type RecoverOptions struct {
 	TargetTime string // RFC 3339; empty = replay everything available
 	WALDir     string // postgres: archived WAL segments to replay
@@ -569,14 +569,14 @@ type RecoverOptions struct {
 	Action     string // postgres: promote (default) | pause | shutdown
 }
 
-// Recover is `falak-db recover`.
+// Recover is `forest-db recover`.
 //
-// Postgres (server stopped, after `restore physical`): writes recovery.signal and falak-recovery.conf
+// Postgres (server stopped, after `restore physical`): writes recovery.signal and forest-recovery.conf
 // (restore_command reading --wal-dir, recovery_target_time, recovery_target_action). The next start replays WAL to
 // the target, then by default promotes: the restored instance is a new one (the original is untouched), so opening it
 // is safe, and making inspection read-only is the agent's business. "pause" exists, but a paused standby holds the
 // locks of transactions in flight at the target, so a table that a later DROP TABLE touched cannot even be read until
-// `falak-db promote`. Without --target-time, it replays all available WAL and promotes.
+// `forest-db promote`. Without --target-time, it replays all available WAL and promotes.
 //
 // MySQL/MariaDB (server running, after `restore physical` and a start): replays the binlogs in --binlog-dir from the
 // backup's binlog position up to --target-time (mysqlbinlog --stop-datetime, UTC) into the server.
@@ -625,7 +625,7 @@ func (h *Helper) pgRecover(o RecoverOptions, target time.Time) error {
 	}
 	var b strings.Builder
 	b.WriteString(header)
-	fmt.Fprintf(&b, "restore_command = 'falak-db wal-fetch %%f %%p --from %s'\n", o.WALDir)
+	fmt.Fprintf(&b, "restore_command = 'forest-db wal-fetch %%f %%p --from %s'\n", o.WALDir)
 	if !target.IsZero() {
 		fmt.Fprintf(&b, "recovery_target_time = %s\n", pgQuote(target.Format("2006-01-02 15:04:05.999999-07")))
 		fmt.Fprintf(&b, "recovery_target_action = %s\n", pgQuote(action))
@@ -816,7 +816,7 @@ func (h *Helper) myRecover(ctx context.Context, o RecoverOptions, target time.Ti
 	return h.result(res)
 }
 
-// Promote is `falak-db promote` (postgres): end recovery paused at the target and open the instance for writes, then
+// Promote is `forest-db promote` (postgres): end recovery paused at the target and open the instance for writes, then
 // drop the recovery settings.
 func (h *Helper) Promote(ctx context.Context) error {
 	if h.Engine != Postgres {
@@ -835,7 +835,7 @@ func (h *Helper) Promote(ctx context.Context) error {
 	return h.result(map[string]any{"engine": h.Engine, "promoted": true})
 }
 
-// WALPush is postgres' archive_command (`falak-db wal-push %p`, run in the data directory). It prints nothing on
+// WALPush is postgres' archive_command (`forest-db wal-push %p`, run in the data directory). It prints nothing on
 // success, as postgres expects; failures (exit != 0) make postgres retry.
 func (h *Helper) WALPush(path string) error {
 	if h.Engine != Postgres {
@@ -845,7 +845,7 @@ func (h *Helper) WALPush(path string) error {
 	return err
 }
 
-// WALFetch is postgres' restore_command (`falak-db wal-fetch %f %p --from DIR`); silent on success.
+// WALFetch is postgres' restore_command (`forest-db wal-fetch %f %p --from DIR`); silent on success.
 func (h *Helper) WALFetch(name, dst, from string) error {
 	if h.Engine != Postgres {
 		return unsupported(h.Engine, "wal-fetch")
@@ -859,7 +859,7 @@ func (h *Helper) WALFetch(name, dst, from string) error {
 
 const binlogPositionFile = ".binlog-last"
 
-// BinlogRotate is `falak-db binlog-rotate`: FLUSH BINARY LOGS (unless noFlush), then spool every closed binlog not
+// BinlogRotate is `forest-db binlog-rotate`: FLUSH BINARY LOGS (unless noFlush), then spool every closed binlog not
 // spooled yet, oldest first. The newest binlog is the one being written, so it is never spooled. The last spooled
 // name is kept in the spool (.binlog-last) so files the agent already shipped (and removed) are not spooled again.
 func (h *Helper) BinlogRotate(ctx context.Context, noFlush, restart bool) error {

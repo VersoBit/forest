@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Telemetry\Infrastructure\Grafana;
+namespace Forest\Telemetry\Infrastructure\Grafana;
 
 use DateTimeInterface;
-use Falak\Telemetry\Contracts\Annotations;
-use Falak\Telemetry\Domain\Models\DeploymentAnnotation;
+use Forest\Telemetry\Contracts\Annotations;
+use Forest\Telemetry\Domain\Models\DeploymentAnnotation;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Deployment annotations tagged `falak`,`deployment` (the provisioned dashboards query these tags).
+ * Deployment annotations tagged `forest`,`deployment` (the provisioned dashboards query these tags).
  */
 final class GrafanaAnnotations implements Annotations
 {
@@ -30,7 +30,7 @@ final class GrafanaAnnotations implements Annotations
         }
 
         $allTags = array_values(array_unique([
-            'falak', 'deployment', "site:{$siteId}", "status:{$status}", "org:{$organizationId}", "deployment:{$deploymentId}",
+            'forest', 'deployment', "site:{$siteId}", "status:{$status}", "org:{$organizationId}", "deployment:{$deploymentId}",
             ...array_map('strval', $tags),
         ]));
         $text ??= "Deployment {$deploymentId} {$status}";

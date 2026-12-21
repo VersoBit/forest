@@ -1,17 +1,20 @@
 <?php
 
-namespace Falak\Sites\Application;
+namespace Forest\Sites\Application;
 
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Servers\Contracts\Data\ServerData;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Sites\Contracts\BuildMode;
-use Falak\Sites\Contracts\Framework;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\SourceControl\Contracts\SourceControlGateway;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Servers\Contracts\Data\ServerData;
+use Forest\Servers\Contracts\FrankenPhpRuntime;
+use Forest\Servers\Contracts\PhpRuntime;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Sites\Contracts\BuildMode;
+use Forest\Sites\Contracts\Framework;
+use Forest\Sites\Contracts\NodeRuntime;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\SourceControl\Contracts\SourceControlGateway;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -82,13 +85,16 @@ final class SiteRules
 
     /**
      * The PHP version a site gets when the client sent none (the canvas Create picker): the newest version installed
-     * on every given server, else the newest Falak supports.
+     * on every given server, else the newest Forest supports.
      *
      * @param  list<string>  $serverIds
      */
     public function defaultPhpVersion(string $organizationId, array $serverIds): string
     {
-        $supported = array_values((array) config('sites.php_versions'));
+        // Opt-in versions (8.6) are never implicit defaults: adding them must not change the default for existing or
+        // new default sites. Only default-eligible versions take part in the "newest common installed" choice.
+        $optIn = array_values(array_map('strval', (array) config('sites.php_versions_opt_in', [])));
+        $supported = array_values(array_diff(array_map('strval', (array) config('sites.php_versions')), $optIn));
         $common = $supported;
 
         foreach ($serverIds as $serverId) {
@@ -99,6 +105,46 @@ final class SiteRules
         }
 
         return (string) (end($common) ?: end($supported));
+    }
+
+    /**
+     * Why the server's agent can't run the selected Node runtime (opt-in Node 26+), or null.
+     *
+     * @return ?array{message: string}
+     */
+    public function nodeProblem(ServerData $server, SiteRuntime $runtime, ?string $nodeVersion): ?array
+    {
+        if ($runtime !== SiteRuntime::Node || $nodeVersion === null || ! NodeRuntime::isIsolated($nodeVersion)) {
+            return null;
+        }
+
+        $agent = $this->agents->forServer($server->id);
+
+        if ($agent === null || ! $agent->supports(NodeRuntime::FEATURE)) {
+            return ['message' => "Node.js {$nodeVersion} on {$server->name} needs a newer Forest agent; update it first."];
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  list<string>  $serverIds
+     *
+     * @throws ValidationException
+     */
+    public function nodeTargets(string $organizationId, array $serverIds, SiteRuntime $runtime, ?string $nodeVersion, string $field = 'server_ids'): void
+    {
+        if ($runtime !== SiteRuntime::Node || $nodeVersion === null || ! NodeRuntime::isIsolated($nodeVersion)) {
+            return;
+        }
+
+        foreach (array_values(array_unique($serverIds)) as $serverId) {
+            $server = $this->servers->find($serverId);
+
+            if ($server !== null && $server->organizationId === $organizationId && ($problem = $this->nodeProblem($server, $runtime, $nodeVersion)) !== null) {
+                throw ValidationException::withMessages([$field => $problem['message']]);
+            }
+        }
     }
 
     public function runtimeSupported(ServerData $server, SiteRuntime $runtime, ?string $phpVersion, string $field = 'server_ids'): void
@@ -117,16 +163,38 @@ final class SiteRules
      */
     public function runtimeProblem(ServerData $server, SiteRuntime $runtime, ?string $phpVersion): ?array
     {
+        if ($runtime->isPhp() && $server->phpRuntime !== null && $phpVersion !== null && PhpRuntime::isOptIn($phpVersion)) {
+            $agent = $this->agents->forServer($server->id);
+
+            if (! PhpRuntime::agentSupports($agent, $phpVersion)) {
+                return ['field' => 'php', 'message' => "The Forest agent on {$server->name} does not support PHP {$phpVersion} yet; update the agent first."];
+            }
+
+            $facts = PhpRuntime::facts($agent);
+
+            if (! PhpRuntime::packagesAvailable($facts, $phpVersion)) {
+                return ['field' => 'php', 'message' => "PHP {$phpVersion} packages are not available on {$server->name}."];
+            }
+
+            if ($runtime === SiteRuntime::PhpFpm && $server->phpRuntime === 'frankenphp') {
+                return ['field' => 'runtime', 'message' => "PHP {$phpVersion} FPM is not available on {$server->name}: it uses FrankenPHP and installs opt-in PHP {$phpVersion} without FPM. Use the FrankenPHP runtime or an FPM server."];
+            }
+
+            if ($runtime === SiteRuntime::FrankenPhp && ! PhpRuntime::versionedFrankenPhpAvailable($facts, $phpVersion)) {
+                return ['field' => 'php', 'message' => "PHP {$phpVersion} is not available with FrankenPHP on {$server->name}: the versioned FrankenPHP executable is missing."];
+            }
+        }
+
         if ($runtime->isPhp() && $server->phpRuntime !== null && $phpVersion !== null && ! in_array($phpVersion, $server->phpVersions, true)
             && ($runtime !== SiteRuntime::FrankenPhp || $server->phpRuntime === 'frankenphp')) {
             return ['field' => 'php', 'message' => "PHP {$phpVersion} is not installed on {$server->name} (install it in Servers → {$server->name} → PHP)."];
         }
 
         $error = match (true) {
-            $runtime->isPhp() && $server->phpRuntime === null => "{$server->name} does not run PHP (add it: falak servers stack {$server->name} --php 8.4).",
+            $runtime->isPhp() && $server->phpRuntime === null => "{$server->name} does not run PHP (add it: forest servers stack {$server->name} --php 8.4).",
             $runtime === SiteRuntime::FrankenPhp && $server->phpRuntime !== 'frankenphp' => "{$server->name} does not run FrankenPHP; use the PHP-FPM runtime.",
             $runtime->usesDocker() && ! $server->docker => "Docker is not installed on {$server->name}.",
-            $runtime->isFunction() && ! ($this->agents->forServer($server->id)?->supports('fn.v1') ?? false) => "The Falak agent on {$server->name} is too old for functions; update it first.",
+            $runtime->isFunction() && ! ($this->agents->forServer($server->id)?->supports('fn.v1') ?? false) => "The Forest agent on {$server->name} is too old for functions; update it first.",
             default => null,
         };
 
@@ -162,15 +230,24 @@ final class SiteRules
     }
 
     /**
+     * Whether a PHP site needs a dedicated FrankenPHP process instead of the shared edge interpreter.
+     */
+    public function requiresDedicatedFrankenPhp(SiteRuntime $runtime, ?string $phpVersion): bool
+    {
+        return FrankenPhpRuntime::requiresDedicatedProcess($runtime->value, $phpVersion);
+    }
+
+    /**
      * A free local port for the app on all given servers.
      *
      * @param  list<string>  $serverIds
      * @param  list<int>  $alsoTaken  ports reserved by the caller (e.g. earlier public services of the same site)
      */
-    public function freePort(array $serverIds, ?string $exceptSiteId = null, array $alsoTaken = []): int
+    public function freePort(array $serverIds, ?string $exceptSiteId = null, array $alsoTaken = [], string $range = 'app_port_range', string $field = 'app_port'): int
     {
         $used = [...$this->portsInUse($serverIds, $exceptSiteId), ...$alsoTaken];
-        [$from, $to] = array_map('intval', (array) config('sites.app_port_range', [3000, 3999]));
+        $default = $range === 'php_port_range' ? [7000, 7999] : [3000, 3999];
+        [$from, $to] = array_map('intval', (array) config('sites.'.$range, $default));
 
         for ($port = $from; $port <= $to; $port++) {
             if (! in_array($port, $used, true)) {
@@ -178,7 +255,17 @@ final class SiteRules
             }
         }
 
-        throw ValidationException::withMessages(['app_port' => 'No free application port left on the selected servers.']);
+        throw ValidationException::withMessages([$field => $range === 'php_port_range'
+            ? 'No free dedicated PHP port left on the selected servers.'
+            : 'No free application port left on the selected servers.']);
+    }
+
+    /**
+     * A free loopback port for a site's dedicated FrankenPHP process.
+     */
+    public function freePhpPort(array $serverIds, ?string $exceptSiteId = null): int
+    {
+        return $this->freePort($serverIds, $exceptSiteId, [], 'php_port_range', 'php_port');
     }
 
     /**
@@ -186,10 +273,10 @@ final class SiteRules
      *
      * @throws ValidationException
      */
-    public function portAvailable(int $port, array $serverIds, ?string $exceptSiteId = null): void
+    public function portAvailable(int $port, array $serverIds, ?string $exceptSiteId = null, string $field = 'app_port'): void
     {
         if (in_array($port, $this->portsInUse($serverIds, $exceptSiteId), true)) {
-            throw ValidationException::withMessages(['app_port' => "Port {$port} is already used by another site on these servers."]);
+            throw ValidationException::withMessages([$field => "Port {$port} is already used by another site on these servers."]);
         }
     }
 
@@ -205,13 +292,17 @@ final class SiteRules
         $sites = Site::query()
             ->when($exceptSiteId, fn ($q, $id) => $q->whereKeyNot($id))
             ->whereIn('id', SiteTarget::query()->select('site_id')->whereIn('server_id', $serverIds))
-            ->get(['id', 'app_port', 'public_services', 'laravel']);
+            ->get(['id', 'app_port', 'php_port', 'public_services', 'laravel']);
 
         $ports = [];
 
         foreach ($sites as $site) {
             if ($site->app_port !== null) {
                 $ports[] = (int) $site->app_port;
+            }
+
+            if ($site->php_port !== null) {
+                $ports[] = (int) $site->php_port;
             }
 
             foreach ((array) $site->public_services as $public) {

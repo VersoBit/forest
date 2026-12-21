@@ -1,4 +1,4 @@
-import { Button, Callout, Checkbox, Dialog, Field, Input, RelativeTime, Section, Segmented, Select, SkeletonRows } from '@/components/falak';
+import { Button, Callout, Checkbox, Dialog, Field, Input, RelativeTime, Section, Segmented, Select, SkeletonRows } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { HttpError, requestJson } from '@/lib/http';
 import { type ServerSectionProps, type ServiceActionDialogProps } from '@/lib/registry';

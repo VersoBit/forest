@@ -1,34 +1,34 @@
 <?php
 
-namespace Falak\Servers\Http\Controllers;
+namespace Forest\Servers\Http\Controllers;
 
-use Falak\ControlPlane\Contracts\Exceptions\HostRequestRefused;
-use Falak\ControlPlane\Contracts\HostChannel;
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Fleet\Contracts\AgentUpgrades;
-use Falak\Fleet\Contracts\Data\MetricSample;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Providers\Contracts\Data\CredentialSummary;
-use Falak\Providers\Contracts\ProviderGateway;
-use Falak\Providers\Contracts\ProviderType;
-use Falak\Recovery\Contracts\OperatorOrganization;
-use Falak\Servers\Application\Actions\ChangeServerTimezone;
-use Falak\Servers\Application\Actions\CreateServer;
-use Falak\Servers\Application\Actions\DeleteServer;
-use Falak\Servers\Application\Actions\ProvisionServer;
-use Falak\Servers\Application\Actions\RegenerateInstallCommand;
-use Falak\Servers\Application\Actions\RenameServer;
-use Falak\Servers\Application\MachineChecks;
-use Falak\Servers\Application\Queries\ServerServices;
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Domain\Models\SshKey;
-use Falak\Servers\Domain\Stack\Stack;
-use Falak\Servers\Http\Requests\StoreServerRequest;
+use Forest\ControlPlane\Contracts\Exceptions\HostRequestRefused;
+use Forest\ControlPlane\Contracts\HostChannel;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Fleet\Contracts\AgentUpgrades;
+use Forest\Fleet\Contracts\Data\MetricSample;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Providers\Contracts\Data\CredentialSummary;
+use Forest\Providers\Contracts\ProviderGateway;
+use Forest\Providers\Contracts\ProviderType;
+use Forest\Recovery\Contracts\OperatorOrganization;
+use Forest\Servers\Application\Actions\ChangeServerTimezone;
+use Forest\Servers\Application\Actions\CreateServer;
+use Forest\Servers\Application\Actions\DeleteServer;
+use Forest\Servers\Application\Actions\ProvisionServer;
+use Forest\Servers\Application\Actions\RegenerateInstallCommand;
+use Forest\Servers\Application\Actions\RenameServer;
+use Forest\Servers\Application\MachineChecks;
+use Forest\Servers\Application\Queries\ServerServices;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Domain\Models\SshKey;
+use Forest\Servers\Domain\Stack\Stack;
+use Forest\Servers\Http\Requests\StoreServerRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -121,12 +121,13 @@ final class ServerController extends Controller
             ])->values(),
             'options' => [
                 'php_versions' => array_values((array) config('servers.php_versions')),
+                'php_versions_opt_in' => array_values((array) config('servers.php_versions_opt_in')),
                 'php_runtimes' => [['value' => 'frankenphp', 'label' => 'FrankenPHP'], ['value' => 'fpm', 'label' => 'PHP-FPM + Caddy']],
                 'node_versions' => array_map('strval', array_keys((array) config('servers.node_versions'))),
             ],
             'sshKeys' => SshKey::query()->where('organization_id', $organizationId)->orderBy('name')->get(['id', 'name', 'fingerprint']),
             'canManageProviders' => $this->access->can($request->user(), $organizationId, 'providers.manage'),
-            // Shown disabled (with the falak-ctl command) until the operator allowed it on the host.
+            // Shown disabled (with the forest-ctl command) until the operator allowed it on the host.
             'thisMachine' => $this->thisMachineOffered($request, $organizationId, $host)
                 ? ['reserve_mb' => (int) config('servers.control_plane_reserve_mb', 1536), 'allowed' => $host->localServerAllowed(), 'hint' => $host->localServerAllowed() ? null : CreateServer::RUN_ALLOW]
                 : null,
@@ -337,7 +338,7 @@ final class ServerController extends Controller
 
     /**
      * "This machine" in Add server: the operator organization's owners and admins, once the host channel exists
-     * (falak-ctl ≥ v0.23) and while the control plane's machine is not a server yet.
+     * (forest-ctl ≥ v0.23) and while the control plane's machine is not a server yet.
      */
     private function thisMachineOffered(Request $request, string $organizationId, HostChannel $host): bool
     {
@@ -371,7 +372,7 @@ final class ServerController extends Controller
         return [
             'can_retry' => $hint === null,
             'hint' => $hint,
-            'manual_command' => isset($url[0]) ? 'sudo falak-ctl local-server enable --install-url '.$url[0] : null,
+            'manual_command' => isset($url[0]) ? 'sudo forest-ctl local-server enable --install-url '.$url[0] : null,
         ];
     }
 

@@ -1,7 +1,7 @@
-import { Button } from '@/components/falak/button';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { Select } from '@/components/falak/select';
+import { Button } from '@/components/forest/button';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { Select } from '@/components/forest/select';
 import { useForm } from '@inertiajs/react';
 import { SquareTerminal } from 'lucide-react';
 import { type FormEventHandler } from 'react';

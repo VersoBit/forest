@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Terminal\Application\Actions;
+namespace Forest\Terminal\Application\Actions;
 
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
-use Falak\Terminal\Domain\Models\TerminalSession;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Terminal\Domain\Models\TerminalSession;
 
 /**
  * Hot path: forward a batch of keystrokes to the PTY. Keyed per (session, user, client stream, seq) so a

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Sites\Contracts;
+namespace Forest\Sites\Contracts;
 
 /**
  * Site preparation on a server: unix user (+ PHP-FPM pool). pending → provisioning → ready | failed.

@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Limits\Http\Controllers\CapacityController;
+use Forest\Limits\Http\Controllers\CapacityController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'org'])->group(function () {

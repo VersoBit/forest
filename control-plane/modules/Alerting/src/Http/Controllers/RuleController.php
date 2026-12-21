@@ -1,19 +1,19 @@
 <?php
 
-namespace Falak\Alerting\Http\Controllers;
+namespace Forest\Alerting\Http\Controllers;
 
 use DateTimeZone;
-use Falak\Alerting\Application\Actions\DeleteRule;
-use Falak\Alerting\Application\Actions\SaveRule;
-use Falak\Alerting\Application\DefaultRulePack;
-use Falak\Alerting\Contracts\AlertTypes;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Alerting\Domain\Models\Channel;
-use Falak\Alerting\Domain\Models\Rule;
-use Falak\Alerting\Http\Requests\RuleRequest;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
+use Forest\Alerting\Application\Actions\DeleteRule;
+use Forest\Alerting\Application\Actions\SaveRule;
+use Forest\Alerting\Application\DefaultRulePack;
+use Forest\Alerting\Contracts\AlertTypes;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Alerting\Domain\Models\Channel;
+use Forest\Alerting\Domain\Models\Rule;
+use Forest\Alerting\Http\Requests\RuleRequest;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;

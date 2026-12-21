@@ -1,20 +1,20 @@
 <?php
 
-namespace Falak\Previews\Application;
+namespace Forest\Previews\Application;
 
-use Falak\Previews\Domain\Models\Preview;
-use Falak\SourceControl\Contracts\Exceptions\SourceControlException;
-use Falak\SourceControl\Contracts\SourceControlGateway;
+use Forest\Previews\Domain\Models\Preview;
+use Forest\SourceControl\Contracts\Exceptions\SourceControlException;
+use Forest\SourceControl\Contracts\SourceControlGateway;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Falak's one comment per pull request (posted once, then edited) and its `falak/preview` commit status. Both are
+ * Forest's one comment per pull request (posted once, then edited) and its `forest/preview` commit status. Both are
  * public: they carry generic states only. Errors, server names, script output and the basic auth password stay in
- * Falak, where project members see them.
+ * Forest, where project members see them.
  */
 final class PreviewNotifier
 {
-    public const CONTEXT = 'falak/preview';
+    public const CONTEXT = 'forest/preview';
 
     public function __construct(private readonly SourceControlGateway $gateway) {}
 
@@ -35,7 +35,7 @@ final class PreviewNotifier
         $this->status($preview);
     }
 
-    /** A one-off reply (e.g. to a `/falak preview` comment that can't approve). */
+    /** A one-off reply (e.g. to a `/forest preview` comment that can't approve). */
     public function reply(Preview $preview, string $body): void
     {
         try {
@@ -48,7 +48,7 @@ final class PreviewNotifier
     public function body(Preview $preview): string
     {
         $sha = substr($preview->head_sha, 0, 7);
-        $lines = ["**Falak preview** for #{$preview->number} (`{$sha}`): ".$this->headline($preview), ''];
+        $lines = ["**Forest preview** for #{$preview->number} (`{$sha}`): ".$this->headline($preview), ''];
 
         if ($preview->status === Preview::READY && $preview->urls !== []) {
             $lines[] = '| Service | URL |';
@@ -60,7 +60,7 @@ final class PreviewNotifier
 
             $lines[] = '';
             $lines[] = $preview->basic_username !== null
-                ? 'These previews are protected with basic auth. Project members find the credentials in Falak (project → Previews).'
+                ? 'These previews are protected with basic auth. Project members find the credentials in Forest (project → Previews).'
                 : 'These previews are public.';
         }
 
@@ -73,12 +73,12 @@ final class PreviewNotifier
     private function headline(Preview $preview): string
     {
         return match ($preview->status) {
-            Preview::WAITING_APPROVAL => 'waiting for approval. This pull request comes from a fork: a project member approves it with a `/falak preview` comment or in Falak. Previews of forks never get secrets.',
+            Preview::WAITING_APPROVAL => 'waiting for approval. This pull request comes from a fork: a project member approves it with a `/forest preview` comment or in Forest. Previews of forks never get secrets.',
             Preview::QUEUED => 'waiting, the project\'s limit of concurrent previews is reached. It starts when another preview closes.',
             Preview::CREATING => 'setting up.',
             Preview::DEPLOYING => 'deploying.',
             Preview::READY => 'ready.',
-            Preview::FAILED => 'failed. Project members see why in Falak.',
+            Preview::FAILED => 'failed. Project members see why in Forest.',
             Preview::CLOSED => 'removed.',
             default => $preview->status.'.',
         };
@@ -110,6 +110,6 @@ final class PreviewNotifier
 
     private function link(Preview $preview): string
     {
-        return "[Open in Falak]({$this->url($preview)})";
+        return "[Open in Forest]({$this->url($preview)})";
     }
 }

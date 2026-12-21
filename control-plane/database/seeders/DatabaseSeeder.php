@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
-use Falak\Identity\Application\Actions\RegisterUser;
-use Falak\Identity\Domain\Models\User;
+use Forest\Identity\Application\Actions\RegisterUser;
+use Forest\Identity\Domain\Models\User;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder

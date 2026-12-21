@@ -47,7 +47,7 @@ type tracker struct {
 	conns   map[connKey]time.Time
 	trusted map[netip.Addr]time.Time
 	pass    map[netip.Prefix]*SourceStat
-	total   uint64 // failures since start (falak.net.auth.failures)
+	total   uint64 // failures since start (forest.net.auth.failures)
 	// trustChanged: the trusted set changed since it was last saved.
 	trustChanged bool
 }

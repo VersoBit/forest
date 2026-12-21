@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Insights\Application\Jobs;
+namespace Forest\Insights\Application\Jobs;
 
-use Falak\Insights\Application\Actions\PruneInsights;
-use Falak\Insights\Infrastructure\TrackedTrafficFindings;
+use Forest\Insights\Application\Actions\PruneInsights;
+use Forest\Insights\Infrastructure\TrackedTrafficFindings;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;

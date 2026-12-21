@@ -1,9 +1,9 @@
-import { Button } from '@/components/falak/button';
-import { CodeBlock } from '@/components/falak/code-block';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { Section } from '@/components/falak/section';
-import { StatusBadge } from '@/components/falak/status';
+import { Button } from '@/components/forest/button';
+import { CodeBlock } from '@/components/forest/code-block';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { Section } from '@/components/forest/section';
+import { StatusBadge } from '@/components/forest/status';
 import SettingsLayout from '@/layouts/settings/layout';
 import { router, useForm } from '@inertiajs/react';
 import { useState, type FormEventHandler } from 'react';

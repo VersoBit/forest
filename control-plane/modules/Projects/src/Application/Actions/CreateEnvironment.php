@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Projects\Application\Actions;
+namespace Forest\Projects\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Projects\Domain\Models\Environment;
-use Falak\Projects\Domain\Models\Project;
-use Falak\Projects\Domain\Models\Service;
-use Falak\Projects\Events\EnvironmentCreated;
-use Falak\Sites\Contracts\Data\SitePlacement;
-use Falak\Sites\Contracts\SiteFactory;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Projects\Domain\Models\Environment;
+use Forest\Projects\Domain\Models\Project;
+use Forest\Projects\Domain\Models\Service;
+use Forest\Projects\Events\EnvironmentCreated;
+use Forest\Sites\Contracts\Data\SitePlacement;
+use Forest\Sites\Contracts\SiteFactory;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 

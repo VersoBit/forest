@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Fleet\Contracts\Data;
+namespace Forest\Fleet\Contracts\Data;
 
 use DateTimeImmutable;
-use Falak\Fleet\Contracts\ServerCertificates;
+use Forest\Fleet\Contracts\ServerCertificates;
 
 /**
  * A server certificate from {@see ServerCertificates}. The private key is a secret: store it
@@ -14,7 +14,7 @@ final readonly class IssuedCertificate
     public function __construct(
         public string $certificatePem,
         public string $privateKeyPem,
-        /** The Falak CA certificate (clients verify against it) */
+        /** The Forest CA certificate (clients verify against it) */
         public string $caPem,
         public DateTimeImmutable $notAfter,
     ) {}

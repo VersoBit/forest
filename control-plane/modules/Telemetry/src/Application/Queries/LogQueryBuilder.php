@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Telemetry\Application\Queries;
+namespace Forest\Telemetry\Application\Queries;
 
-use Falak\Telemetry\Contracts\PromQl;
+use Forest\Telemetry\Contracts\PromQl;
 use InvalidArgumentException;
 
 /**
@@ -15,16 +15,16 @@ final class LogQueryBuilder
      * Where a site's records come from (the Logs tab's source filter, docs/plans/OBSERVABILITY.md phase 2), as
      * structured metadata filters: no Loki index label is added, so stream cardinality does not change. Output is what
      * containers, supervised programs and cron write to stdout / stderr; files are the host log files: any record with a
-     * file path and none of the other origins (records of agents before falak.log.origin have none, and Loki never
+     * file path and none of the other origins (records of agents before forest.log.origin have none, and Loki never
      * matches a missing field against a regex like "file|", so the filter excludes instead); the others are
-     * falak.log.origin values.
+     * forest.log.origin values.
      */
     public const ORIGINS = [
         'output' => ' | log_iostream=~"stdout|stderr"',
-        'file' => ' | log_file_path!="" | falak_log_origin!~"container_file|php_fpm|php_fpm_slow"',
-        'container_file' => ' | falak_log_origin="container_file"',
-        'php_fpm' => ' | falak_log_origin="php_fpm"',
-        'php_fpm_slow' => ' | falak_log_origin="php_fpm_slow"',
+        'file' => ' | log_file_path!="" | forest_log_origin!~"container_file|php_fpm|php_fpm_slow"',
+        'container_file' => ' | forest_log_origin="container_file"',
+        'php_fpm' => ' | forest_log_origin="php_fpm"',
+        'php_fpm_slow' => ' | forest_log_origin="php_fpm_slow"',
     ];
 
     /**
@@ -32,9 +32,9 @@ final class LogQueryBuilder
      */
     public static function build(string $organizationId, array $filters): string
     {
-        $matchers = [PromQl::label('falak_org_id', strtoupper($organizationId))];
+        $matchers = [PromQl::label('forest_org_id', strtoupper($organizationId))];
 
-        foreach (['server_id' => 'falak_server_id', 'site_id' => 'falak_site_id', 'service' => 'service_name'] as $filter => $label) {
+        foreach (['server_id' => 'forest_server_id', 'site_id' => 'forest_site_id', 'service' => 'service_name'] as $filter => $label) {
             if (($value = $filters[$filter] ?? null) !== null && $value !== '') {
                 $matchers[] = PromQl::label($label, $filter === 'service' ? (string) $value : strtoupper((string) $value));
             }
@@ -56,14 +56,14 @@ final class LogQueryBuilder
         }
 
         if ($kind !== null && $kind !== '') {
-            $matchers[] = $kind === 'access' ? PromQl::label('falak_log_kind', 'access') : 'falak_log_kind!='.PromQl::quote('access');
+            $matchers[] = $kind === 'access' ? PromQl::label('forest_log_kind', 'access') : 'forest_log_kind!='.PromQl::quote('access');
         }
 
         $query = '{'.implode(', ', $matchers).'}';
 
-        // Compose sites: container logs carry the compose service as structured metadata (falak.compose.service).
+        // Compose sites: container logs carry the compose service as structured metadata (forest.compose.service).
         if (($composeService = $filters['compose_service'] ?? null) !== null && $composeService !== '') {
-            $query .= ' | falak_compose_service='.PromQl::quote((string) $composeService);
+            $query .= ' | forest_compose_service='.PromQl::quote((string) $composeService);
         }
 
         if ($origin !== null && $origin !== '') {
@@ -103,13 +103,13 @@ final class LogQueryBuilder
     public static function access(string $organizationId, string $siteSlug, array $filters): string
     {
         $matchers = [
-            PromQl::label('falak_org_id', strtoupper($organizationId)),
+            PromQl::label('forest_org_id', strtoupper($organizationId)),
             PromQl::label('service_name', $siteSlug),
-            PromQl::label('falak_log_kind', 'access'),
+            PromQl::label('forest_log_kind', 'access'),
         ];
 
         if (($server = $filters['server_id'] ?? null) !== null && $server !== '') {
-            $matchers[] = PromQl::label('falak_server_id', strtoupper((string) $server));
+            $matchers[] = PromQl::label('forest_server_id', strtoupper((string) $server));
         }
 
         $query = '{'.implode(', ', $matchers).'}';
@@ -119,11 +119,11 @@ final class LogQueryBuilder
         }
 
         if (($deployment = $filters['deployment_id'] ?? null) !== null && $deployment !== '') {
-            $query .= ' | falak_deployment_id='.PromQl::quote(strtoupper((string) $deployment));
+            $query .= ' | forest_deployment_id='.PromQl::quote(strtoupper((string) $deployment));
         }
 
         if (($release = $filters['release_id'] ?? null) !== null && $release !== '') {
-            $query .= ' | falak_release_id='.PromQl::quote(strtoupper((string) $release));
+            $query .= ' | forest_release_id='.PromQl::quote(strtoupper((string) $release));
         }
 
         if (($method = $filters['method'] ?? null) !== null && $method !== '') {

@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Servers\Domain\Policies;
+namespace Forest\Servers\Domain\Policies;
 
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Servers\Domain\Models\Server;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Servers\Domain\Models\Server;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Authenticatable;
 

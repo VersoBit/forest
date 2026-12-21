@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Telemetry\Application\Actions;
+namespace Forest\Telemetry\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Telemetry\Contracts\TelemetryConfigurator;
-use Falak\Telemetry\Domain\Models\TelemetrySettings;
-use Falak\Telemetry\Events\RequestIdLinkingChanged;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Telemetry\Contracts\TelemetryConfigurator;
+use Forest\Telemetry\Domain\Models\TelemetrySettings;
+use Forest\Telemetry\Events\RequestIdLinkingChanged;
 
 /**
  * Save an organization's telemetry overrides and push telemetry.configure to its servers.

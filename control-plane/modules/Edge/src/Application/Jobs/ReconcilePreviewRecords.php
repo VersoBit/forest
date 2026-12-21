@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Edge\Application\Jobs;
+namespace Forest\Edge\Application\Jobs;
 
-use Falak\Edge\Application\PreviewRecords;
+use Forest\Edge\Application\PreviewRecords;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;

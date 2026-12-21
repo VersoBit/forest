@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Builds\Http\Controllers\Internal;
+namespace Forest\Builds\Http\Controllers\Internal;
 
-use Falak\Builds\Application\Artifacts\ArtifactStorage;
-use Falak\Builds\Infrastructure\Artifacts\LocalArtifactStorage;
-use Falak\Kernel\Http\Controller;
+use Forest\Builds\Application\Artifacts\ArtifactStorage;
+use Forest\Builds\Infrastructure\Artifacts\LocalArtifactStorage;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;

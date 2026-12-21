@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Config\Domain\Models\ConfigOwnership;
-use Falak\Identity\Contracts\Role;
-use Falak\Limits\Infrastructure\Config\LimitsReconciler;
+use Forest\Config\Domain\Models\ConfigOwnership;
+use Forest\Identity\Contracts\Role;
+use Forest\Limits\Infrastructure\Config\LimitsReconciler;
 
 require_once __DIR__.'/../../../../Sites/tests/Support/config.php';
 

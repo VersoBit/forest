@@ -1,4 +1,4 @@
-import { Button, ConfirmDestructive, Field, Input, ManagedBadge, managedCovers, Section, Select, SkeletonRows, toast } from '@/components/falak';
+import { Button, ConfirmDestructive, Field, Input, ManagedBadge, managedCovers, Section, Select, SkeletonRows, toast } from '@/components/forest';
 import { Checkbox } from '@/components/ui/checkbox';
 import { errorMessage, HttpError, requestJson } from '@/lib/http';
 import { type ServiceTabProps } from '@/lib/registry';
@@ -40,7 +40,7 @@ export function DatabaseSettingsTab({ ctx }: ServiceTabProps) {
     const { instance, can, options } = data;
     const keyValue = instance.kind === 'key_value';
     const running = instance.status === 'active';
-    // Fields falak.yaml sets are read-only here (the server answers 422 to a change).
+    // Fields forest.yaml sets are read-only here (the server answers 422 to a change).
     const managed = (path: string) => managedCovers(instance.managed, path);
     const base = `/databases/instances/${instance.id}`;
     const done = (success: string) => ({ success, reload });

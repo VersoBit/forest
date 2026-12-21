@@ -7,7 +7,7 @@ import (
 	"strconv"
 )
 
-// Network tool endpoints (`falak net …`, docs/plans/network/tools.md): start a run, then poll it for output.
+// Network tool endpoints (`forest net …`, docs/plans/network/tools.md): start a run, then poll it for output.
 const (
 	PathServerNetTools   = "/api/v1/servers/{server}/net-tools"               // POST NetToolRequest → 201 {data:NetToolRun}
 	PathSiteNetTools     = "/api/v1/sites/{site}/net-tools"                   // POST NetToolRequest + {server_id?, service?} → 201

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Identity\Application\Actions;
+namespace Forest\Identity\Application\Actions;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Domain\Models\User;
-use Falak\Identity\Infrastructure\ResolvedCurrentOrganization;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Domain\Models\User;
+use Forest\Identity\Infrastructure\ResolvedCurrentOrganization;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Http\Request;

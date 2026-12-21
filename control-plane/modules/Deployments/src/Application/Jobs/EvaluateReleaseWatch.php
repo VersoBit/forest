@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Deployments\Application\Jobs;
+namespace Forest\Deployments\Application\Jobs;
 
-use Falak\Deployments\Application\Watch\ReleaseWatcher;
-use Falak\Deployments\Domain\Models\ReleaseWatch;
+use Forest\Deployments\Application\Watch\ReleaseWatcher;
+use Forest\Deployments\Domain\Models\ReleaseWatch;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;

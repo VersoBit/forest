@@ -1,4 +1,4 @@
-import { Button, Dialog, Field, Input, Select, Switch } from '@/components/falak';
+import { Button, Dialog, Field, Input, Select, Switch } from '@/components/forest';
 import { HttpError, requestJson } from '@/lib/http';
 import { useState, type FormEvent } from 'react';
 import { isValidExpectedStatus, type MonitorType, type UptimeLimits, type UptimeMonitor } from '../lib';

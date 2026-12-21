@@ -1,9 +1,10 @@
 <?php
 
-namespace Falak\Builds\Application;
+namespace Forest\Builds\Application;
 
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Builds\Contracts\ImageRegistry;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
 use RuntimeException;
 
 /**
@@ -14,12 +15,15 @@ use RuntimeException;
  * (auth()) may do anything; agents and builders get credentials() — short-lived, HMAC-signed, naming the
  * repositories and actions they allow — never the operator credential.
  */
-final class Registry
+final class Registry implements ImageRegistry
 {
     /** Lifetime (seconds) of the bearer tokens the token server issues; clients fetch a new one with their credential. */
     public const TOKEN_TTL = 300;
 
-    private const SCOPED_USER = 'falak-scoped';
+    private const SCOPED_USER = 'forest-scoped';
+
+    /** A registry repository name: lowercase segments, no leading or trailing separators. */
+    private const REPOSITORY = '/\A[a-z0-9]+(?:[._-][a-z0-9]+)*(?:\/[a-z0-9]+(?:[._-][a-z0-9]+)*)*\z/';
 
     public function __construct(private readonly SiteDirectory $sites) {}
 
@@ -31,7 +35,7 @@ final class Registry
     /** The repository name of a site (no host): <namespace>/<slug>; compose services push to <name>/<service>. */
     public function name(string $siteSlug): string
     {
-        $namespace = trim((string) config('builds.registry.namespace', 'falak'), '/');
+        $namespace = trim((string) config('builds.registry.namespace', 'forest'), '/');
 
         return ($namespace !== '' ? $namespace.'/' : '').$siteSlug;
     }
@@ -47,7 +51,7 @@ final class Registry
     }
 
     /**
-     * The operator credential (falak-ctl, the prune job). Never handed to agents or builders.
+     * The operator credential (forest-ctl, the prune job). Never handed to agents or builders.
      *
      * @return ?array{server: string, username: string, password: string}
      */
@@ -64,14 +68,14 @@ final class Registry
     }
 
     /**
-     * A credential for the token server allowing $actions on the repositories (each with its sub-repositories) until
-     * it expires. $buildId: valid only while that build is assigned or running.
+     * A credential for the token server allowing $actions on the repositories until it expires. A repository covers
+     * its sub-repositories unless $exact. $buildId: valid only while that build is assigned or running.
      *
      * @param  list<string>  $repositories  names without the host ({@see name()})
      * @param  list<string>  $actions  pull, push
      * @return ?array{server: string, username: string, password: string} null: no registry, or nothing to allow
      */
-    public function credentials(array $repositories, array $actions, int $ttl, ?string $buildId = null): ?array
+    public function credentials(array $repositories, array $actions, int $ttl, ?string $buildId = null, bool $exact = false): ?array
     {
         if ($this->auth() === null || $repositories === []) {
             return null;
@@ -82,6 +86,7 @@ final class Registry
             'a' => array_values($actions),
             'e' => now()->getTimestamp() + $ttl,
             'b' => $buildId,
+            'x' => $exact ? true : null,
         ], fn ($v) => $v !== null), JSON_UNESCAPED_SLASHES));
 
         return ['server' => $this->url(), 'username' => self::SCOPED_USER, 'password' => $body.'.'.$this->mac($body)];
@@ -109,9 +114,28 @@ final class Registry
     }
 
     /**
+     * Pull-only credentials for exactly $repository when $image is an image of it in this registry: never push, never a
+     * sub-repository and never another repository that merely shares a prefix (forest-postgres does not cover
+     * forest-postgres-custom).
+     *
+     * @return ?array{server: string, username: string, password: string}
+     */
+    public function pullCredential(string $repository, string $image): ?array
+    {
+        $prefix = $this->url().'/'.$repository;
+
+        if ($this->url() === '' || preg_match(self::REPOSITORY, $repository) !== 1
+            || (! str_starts_with($image, $prefix.':') && ! str_starts_with($image, $prefix.'@'))) {
+            return null;
+        }
+
+        return $this->credentials([$repository], ['pull'], (int) config('builds.registry.credential_ttl', 3600), exact: true);
+    }
+
+    /**
      * What a token-server login may do. null: not a valid (or an expired) credential.
      *
-     * @return ?array{repositories: ?list<string>, actions: list<string>, build: ?string} repositories null: any (operator)
+     * @return ?array{repositories: ?list<string>, actions: list<string>, build: ?string, exact: bool} repositories null: any (operator)
      */
     public function grant(string $username, #[\SensitiveParameter] string $password): ?array
     {
@@ -122,7 +146,7 @@ final class Registry
         }
 
         if (hash_equals($auth['username'], $username) && hash_equals($auth['password'], $password)) {
-            return ['repositories' => null, 'actions' => ['*'], 'build' => null];
+            return ['repositories' => null, 'actions' => ['*'], 'build' => null, 'exact' => false];
         }
 
         [$body, $mac] = explode('.', $password, 2) + [1 => ''];
@@ -141,13 +165,15 @@ final class Registry
             'repositories' => array_values(array_map('strval', (array) ($claims['r'] ?? []))),
             'actions' => array_values(array_map('strval', (array) ($claims['a'] ?? []))),
             'build' => isset($claims['b']) ? (string) $claims['b'] : null,
+            'exact' => ($claims['x'] ?? false) === true,
         ];
     }
 
     /**
-     * The actions of a requested scope the grant allows (the intersection; [] = none).
+     * The actions of a requested scope the grant allows (the intersection; [] = none). A sub-repository of a granted
+     * repository is allowed unless the grant is exact.
      *
-     * @param  array{repositories: ?list<string>, actions: list<string>}  $grant
+     * @param  array{repositories: ?list<string>, actions: list<string>, exact?: bool}  $grant
      * @param  list<string>  $actions
      * @return list<string>
      */
@@ -162,7 +188,7 @@ final class Registry
         }
 
         foreach ($grant['repositories'] as $repository) {
-            if ($name === $repository || str_starts_with($name, $repository.'/')) {
+            if ($name === $repository || (($grant['exact'] ?? false) !== true && str_starts_with($name, $repository.'/'))) {
                 return array_values(array_intersect($actions, $grant['actions']));
             }
         }
@@ -171,8 +197,10 @@ final class Registry
     }
 
     /**
-     * A registry bearer token (Docker Registry token spec): a JWT signed RS256 with the token key. `kid` is the
-     * libtrust key id the registry derives from the certificate in its rootcertbundle.
+     * A registry bearer token (Docker Registry token spec): a JWT signed RS256 with the token key. Distribution
+     * Registry 3 identifies the key in its rootcertbundle by its RFC 7638 JWK thumbprint, which the JWT `kid`
+     * header carries (Distribution 2.8 used libtrust's key id instead; upgrade the control plane and registry
+     * together, see docs/SERVICE_UPGRADES.md).
      *
      * @param  list<array{type: string, name: string, actions: list<string>}>  $access
      *
@@ -184,15 +212,24 @@ final class Registry
         $key = openssl_pkey_get_private((string) @file_get_contents($path));
 
         if ($key === false) {
-            throw new RuntimeException("The registry token key {$path} is missing or unreadable (falak-ctl up creates it).");
+            throw new RuntimeException("The registry token key {$path} is missing or unreadable (forest-ctl up creates it).");
         }
 
-        $der = (string) base64_decode((string) preg_replace('/-----[^-]+-----|\s+/', '', (string) openssl_pkey_get_details($key)['key']));
+        $details = @openssl_pkey_get_details($key);
+
+        if (! is_array($details)
+            || ($details['type'] ?? null) !== OPENSSL_KEYTYPE_RSA
+            || ! is_array($details['rsa'] ?? null)
+            || ! is_string($details['rsa']['n'] ?? null) || $details['rsa']['n'] === ''
+            || ! is_string($details['rsa']['e'] ?? null) || $details['rsa']['e'] === '') {
+            throw new RuntimeException("The registry token key {$path} must be an RSA private key (Distribution Registry tokens use RS256).");
+        }
+
         $now = now()->getTimestamp();
-        $input = self::b64((string) json_encode(['typ' => 'JWT', 'alg' => 'RS256', 'kid' => self::keyId($der)])).'.'.self::b64((string) json_encode([
-            'iss' => (string) config('builds.registry.token.issuer', 'falak'),
+        $input = self::b64((string) json_encode(['typ' => 'JWT', 'alg' => 'RS256', 'kid' => self::keyId($details)])).'.'.self::b64((string) json_encode([
+            'iss' => (string) config('builds.registry.token.issuer', 'forest'),
             'sub' => $subject,
-            'aud' => (string) config('builds.registry.token.service', 'falak-registry'),
+            'aud' => (string) config('builds.registry.token.service', 'forest-registry'),
             'exp' => $now + $ttl,
             'nbf' => $now - 30,
             'iat' => $now,
@@ -200,32 +237,31 @@ final class Registry
             'access' => $access,
         ], JSON_UNESCAPED_SLASHES));
 
-        openssl_sign($input, $signature, $key, OPENSSL_ALGO_SHA256);
+        if (! @openssl_sign($input, $signature, $key, OPENSSL_ALGO_SHA256)) {
+            throw new RuntimeException("The registry token could not be signed with {$path}.");
+        }
 
         return $input.'.'.self::b64((string) $signature);
     }
 
-    /** libtrust KeyID: base32 of the first 240 bits of SHA-256(DER public key), in groups of four joined by ':'. */
-    private static function keyId(string $der): string
+    /**
+     * RFC 7638 JWK thumbprint of the token key's RSA public key (SHA-256 over the canonical JWK), base64url
+     * without padding — what go-jose in Distribution Registry 3 derives from the rootcertbundle certificate.
+     *
+     * @param  array<string, mixed>  $details  openssl_pkey_get_details() of the private key
+     */
+    private static function keyId(array $details): string
     {
-        $bits = '';
+        $rsa = is_array($details['rsa'] ?? null) ? $details['rsa'] : [];
+        $e = ltrim((string) ($rsa['e'] ?? ''), "\0");
+        $n = ltrim((string) ($rsa['n'] ?? ''), "\0");
 
-        foreach (str_split(substr(hash('sha256', $der, true), 0, 30)) as $byte) {
-            $bits .= str_pad(decbin(ord($byte)), 8, '0', STR_PAD_LEFT);
-        }
-
-        $id = '';
-
-        foreach (str_split($bits, 5) as $chunk) {
-            $id .= 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'[bindec($chunk)];
-        }
-
-        return implode(':', str_split($id, 4));
+        return self::b64(hash('sha256', '{"e":"'.self::b64($e).'","kty":"RSA","n":"'.self::b64($n).'"}', true));
     }
 
     private function mac(string $body): string
     {
-        return self::b64(hash_hmac('sha256', 'falak-registry-credential:'.$body, (string) config('app.key'), true));
+        return self::b64(hash_hmac('sha256', 'forest-registry-credential:'.$body, (string) config('app.key'), true));
     }
 
     private static function b64(string $bytes): string

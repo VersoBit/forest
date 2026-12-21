@@ -1,2 +1,0 @@
-#!/bin/sh
-exec bun /opt/falak-fn/bun/install.ts "$@"

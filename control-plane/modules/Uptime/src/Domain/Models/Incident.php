@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Uptime\Domain\Models;
+namespace Forest\Uptime\Domain\Models;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;

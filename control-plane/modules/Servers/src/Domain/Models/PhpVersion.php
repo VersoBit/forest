@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Servers\Domain\Models;
+namespace Forest\Servers\Domain\Models;
 
-use Falak\Servers\Contracts\Data\PhpSettings;
-use Falak\Servers\Domain\Enums\PhpVersionStatus;
+use Forest\Servers\Contracts\Data\PhpSettings;
+use Forest\Servers\Domain\Enums\PhpVersionStatus;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

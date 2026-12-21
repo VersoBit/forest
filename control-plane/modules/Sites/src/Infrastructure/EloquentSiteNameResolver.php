@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Sites\Infrastructure;
+namespace Forest\Sites\Infrastructure;
 
-use Falak\Insights\Contracts\SiteNameResolver;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Insights\Contracts\SiteNameResolver;
+use Forest\Sites\Domain\Models\Site;
 
 /**
  * Site display names for Insights (deleted sites fall back to their id).

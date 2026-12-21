@@ -60,7 +60,7 @@ for (const theme of ['dark', 'light'] as const) {
         const rows = panel.locator('#machine-check-rows > li');
         await expect(rows.first()).toHaveAttribute('data-testid', 'machine-check-edge');
         await expect(panel.getByTestId('machine-check-database')).toHaveCount(0);
-        await expect(panel.getByTestId('machine-check-edge')).toContainText("Port 80 is in use by nginx, which Falak's edge needs.");
+        await expect(panel.getByTestId('machine-check-edge')).toContainText("Port 80 is in use by nginx, which Forest's edge needs.");
         await expect(panel.getByTestId('machine-check-edge')).toContainText('systemctl disable --now nginx.service');
         await expect(panel.getByTestId('machine-check-docker')).toContainText('Use existing');
         await expect(panel.getByTestId('machine-check-docker')).toContainText('docker-ce 28.1.1 · download.docker.com');

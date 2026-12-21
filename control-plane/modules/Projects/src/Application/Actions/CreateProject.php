@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Projects\Application\Actions;
+namespace Forest\Projects\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Projects\Domain\Models\Environment;
-use Falak\Projects\Domain\Models\Project;
-use Falak\Projects\Events\EnvironmentCreated;
-use Falak\Projects\Events\ProjectCreated;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Projects\Domain\Models\Environment;
+use Forest\Projects\Domain\Models\Project;
+use Forest\Projects\Events\EnvironmentCreated;
+use Forest\Projects\Events\ProjectCreated;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 

@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Volumes\Http\Controllers\VolumeBackupController;
-use Falak\Volumes\Http\Controllers\VolumeController;
-use Falak\Volumes\Http\Controllers\VolumePageController;
+use Forest\Volumes\Http\Controllers\VolumeBackupController;
+use Forest\Volumes\Http\Controllers\VolumeController;
+use Forest\Volumes\Http\Controllers\VolumePageController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'org'])->group(function () {

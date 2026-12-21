@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only OR BSD-2-Clause
 //
-// Falak's eBPF probe (docs/plans/network/ebpf.md): TCP health (connect latency, RTT, retransmits, resets) per
+// Forest's eBPF probe (docs/plans/network/ebpf.md): TCP health (connect latency, RTT, retransmits, resets) per
 // socket owner and peer, DNS queries per cgroup and name, and run-queue delay per process, all counted in bounded LRU
 // maps that the agent reads once per interval. Read-only: nothing here changes, drops or redirects traffic.
 //

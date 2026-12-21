@@ -14,9 +14,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // Limits of net.protection.apply (the schema has the same).
@@ -35,7 +35,7 @@ type Deps struct {
 	Runner   runner.Runner
 	FS       hostfs.FS
 	Logger   *slog.Logger
-	StateDir string // /var/lib/falak
+	StateDir string // /var/lib/forest
 	Now      func() time.Time
 	// ControlPlane resolves the control plane's addresses (never blocked); nil = none known.
 	ControlPlane func(ctx context.Context) []netip.Addr
@@ -286,7 +286,7 @@ func (p *Protection) ensureTableLocked(ctx context.Context, out io.Writer) (List
 		return l, nil
 	}
 	if !missing && l.HasChain {
-		return Listing{}, fmt.Errorf("table inet %s exists but is incomplete; not touching it (delete it to let Falak recreate it)", Table)
+		return Listing{}, fmt.Errorf("table inet %s exists but is incomplete; not touching it (delete it to let Forest recreate it)", Table)
 	}
 	if !missing && l.Sets == nil {
 		return Listing{}, fmt.Errorf("table inet %s could not be listed", Table)

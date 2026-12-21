@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Insights\Contracts;
+namespace Forest\Insights\Contracts;
 
 use DateTimeInterface;
-use Falak\Insights\Contracts\Data\IssueData;
+use Forest\Insights\Contracts\Data\IssueData;
 
 /**
  * Issues of uptime monitors (kind `uptime`, docs/plans/network/uptime.md): a monitor that is down, or whose certificate

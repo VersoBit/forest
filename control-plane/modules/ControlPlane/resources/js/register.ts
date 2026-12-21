@@ -2,23 +2,23 @@ import { registerHeaderItems, registerServerSections, registerSettingsNav } from
 import { ArrowUpCircle } from 'lucide-react';
 import { LocalServerCard } from './components/local-server-card';
 import { UpdateHeaderItem } from './components/update-header-item';
-import { falakUpdateOf } from './types';
+import { forestUpdateOf } from './types';
 
 // "Update available vX" in the top bar: the shared prop is only the install's operators'.
 registerHeaderItems({ id: 'controlplane.update', order: 50, permission: 'controlplane.update', component: UpdateHeaderItem });
 
-// Organization settings → Falak updates: only in the install's operator organization.
+// Organization settings → Forest updates: only in the install's operator organization.
 registerSettingsNav({
-    id: 'falak-updates',
-    title: 'Falak updates',
-    url: '/settings/falak-updates',
+    id: 'forest-updates',
+    title: 'Forest updates',
+    url: '/settings/forest-updates',
     group: 'organization',
     order: 185,
     icon: ArrowUpCircle,
     permission: 'controlplane.update',
     requiresOrganization: true,
-    when: (ctx) => falakUpdateOf(ctx.props) !== null,
-    keywords: ['update', 'upgrade', 'release', 'version', 'falak-ctl', 'control plane'],
+    when: (ctx) => forestUpdateOf(ctx.props) !== null,
+    keywords: ['update', 'upgrade', 'release', 'version', 'forest-ctl', 'control plane'],
 });
 
 // The control plane's own machine as a server: the host installing its agent, live.

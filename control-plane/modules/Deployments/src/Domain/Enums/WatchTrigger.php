@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Deployments\Domain\Enums;
+namespace Forest\Deployments\Domain\Enums;
 
 /**
  * What can trip a release's watch window.

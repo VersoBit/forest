@@ -1,9 +1,9 @@
-import { Button } from '@/components/falak/button';
-import { Callout } from '@/components/falak/callout';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { Select } from '@/components/falak/select';
+import { Button } from '@/components/forest/button';
+import { Callout } from '@/components/forest/callout';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { Select } from '@/components/forest/select';
 import AuthLayout, { AuthLink } from '@/layouts/auth-layout';
 import { Head, useForm } from '@inertiajs/react';
 import { type FormEventHandler } from 'react';
@@ -16,7 +16,7 @@ interface AuthorizeProps {
     currentOrganizationId: string | null;
 }
 
-/** The browser side of `falak login`: type or confirm the code shown in the terminal, then approve or deny. */
+/** The browser side of `forest login`: type or confirm the code shown in the terminal, then approve or deny. */
 export default function CliAuthorize({ code, answered, login, organizations, currentOrganizationId }: AuthorizeProps) {
     const lookup = useForm({ code: '' });
     const approve = useForm({ organization_id: currentOrganizationId ?? organizations[0]?.id ?? '' });
@@ -26,15 +26,15 @@ export default function CliAuthorize({ code, answered, login, organizations, cur
     if (answered) {
         return (
             <AuthLayout
-                title={answered === 'approved' ? 'Falak CLI is signed in' : 'Login denied'}
+                title={answered === 'approved' ? 'Forest CLI is signed in' : 'Login denied'}
                 description={
                     answered === 'approved'
                         ? 'Go back to your terminal: it has its token. You can revoke it any time in Settings → API tokens.'
-                        : 'The terminal that asked was refused. If that was you, run `falak login` again.'
+                        : 'The terminal that asked was refused. If that was you, run `forest login` again.'
                 }
                 footer={<AuthLink href={'/settings/api-tokens'}>API tokens</AuthLink>}
             >
-                <Head title="Falak CLI" />
+                <Head title="Forest CLI" />
             </AuthLayout>
         );
     }
@@ -46,14 +46,14 @@ export default function CliAuthorize({ code, answered, login, organizations, cur
         };
         return (
             <AuthLayout
-                title="Sign in the Falak CLI"
+                title="Sign in the Forest CLI"
                 description={
                     code
-                        ? 'This code is invalid, has expired or was already answered. Run `falak login` again and enter the new code.'
-                        : 'Enter the code `falak login` shows in your terminal.'
+                        ? 'This code is invalid, has expired or was already answered. Run `forest login` again and enter the new code.'
+                        : 'Enter the code `forest login` shows in your terminal.'
                 }
             >
-                <Head title="Falak CLI" />
+                <Head title="Forest CLI" />
                 <form className="grid gap-4" onSubmit={submit}>
                     <Field label="Code" error={lookup.errors.code}>
                         <Input
@@ -75,7 +75,7 @@ export default function CliAuthorize({ code, answered, login, organizations, cur
 
     return (
         <AuthLayout
-            title="Sign in the Falak CLI?"
+            title="Sign in the Forest CLI?"
             description={
                 <>
                     <span className="text-fg font-medium">{login.client_name}</span>
@@ -84,9 +84,9 @@ export default function CliAuthorize({ code, answered, login, organizations, cur
                 </>
             }
         >
-            <Head title="Falak CLI" />
+            <Head title="Forest CLI" />
             <Callout tone="warning">
-                Approve only if you just ran <code className="font-mono">falak login</code> and your terminal shows{' '}
+                Approve only if you just ran <code className="font-mono">forest login</code> and your terminal shows{' '}
                 <span className="font-mono font-medium">{code}</span>. Anyone holding the token can act as you.
             </Callout>
             {codeError && (

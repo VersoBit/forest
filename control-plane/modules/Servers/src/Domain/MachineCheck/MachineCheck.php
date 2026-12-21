@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Servers\Domain\MachineCheck;
+namespace Forest\Servers\Domain\MachineCheck;
 
 /**
  * All component decisions of one machine check, blocks first.

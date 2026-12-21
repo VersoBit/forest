@@ -1,10 +1,10 @@
 <?php
 
-use Falak\Alerting\Domain\Enums\ChannelType;
-use Falak\Alerting\Domain\Models\Channel;
-use Falak\Alerting\Domain\Models\Rule;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
+use Forest\Alerting\Domain\Enums\ChannelType;
+use Forest\Alerting\Domain\Models\Channel;
+use Forest\Alerting\Domain\Models\Rule;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -79,7 +79,7 @@ it('never sends channel secrets to the UI', function () {
     expect($props)->not->toContain('SECRETSECRET')
         ->not->toContain('ABCDEFGHIJKLMNOPQRSTUVWXYZ')
         ->not->toContain('a-very-long-signing-secret')
-        ->not->toContain('hooks.example.com/falak')
+        ->not->toContain('hooks.example.com/forest')
         ->toContain('https:\\/\\/hooks.slack.com\\/…\\/CRET');
 });
 
@@ -91,7 +91,7 @@ it('keeps stored secrets when updating with blank secret fields', function () {
 
     $channel->refresh();
     expect($channel->name)->toBe('Renamed')->and($channel->enabled)->toBeFalse()
-        ->and($channel->config)->toBe(['url' => 'https://hooks.example.com/falak', 'secret' => 'a-very-long-signing-secret']);
+        ->and($channel->config)->toBe(['url' => 'https://hooks.example.com/forest', 'secret' => 'a-very-long-signing-secret']);
 
     $this->put("/alerting/channels/{$channel->id}", ['name' => 'Renamed', 'config' => ['url' => 'https://other.example.com/x', 'secret' => '']])->assertSessionHasNoErrors();
     expect($channel->refresh()->config['url'])->toBe('https://other.example.com/x');
@@ -102,7 +102,7 @@ it('sends a test message synchronously and reports the result', function () {
     Http::fake(['hooks.slack.com/*' => Http::sequence()->push('ok')->push('channel_not_found', 404)]);
 
     $this->postJson("/alerting/channels/{$channel->id}/test")->assertOk()->assertJson(['ok' => true, 'error' => null]);
-    Http::assertSent(fn (Request $request) => $request['text'] === '[INFO] Falak test alert');
+    Http::assertSent(fn (Request $request) => $request['text'] === '[INFO] Forest test alert');
     expect($channel->refresh()->last_sent_at)->not->toBeNull();
 
     $this->postJson("/alerting/channels/{$channel->id}/test")->assertStatus(422)->assertJson(['ok' => false, 'error' => 'HTTP 404: channel_not_found']);

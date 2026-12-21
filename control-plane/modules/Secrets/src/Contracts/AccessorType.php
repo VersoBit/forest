@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Secrets\Contracts;
+namespace Forest\Secrets\Contracts;
 
 enum AccessorType: string
 {

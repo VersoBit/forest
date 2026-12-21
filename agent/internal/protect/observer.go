@@ -10,8 +10,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/transport"
-	"github.com/OthmanHaba/falak/agent/internal/version"
+	"github.com/VersoBit/forest/agent/internal/transport"
+	"github.com/VersoBit/forest/agent/internal/version"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
@@ -85,7 +85,7 @@ type Observer struct {
 	cpMissing bool
 }
 
-// NewObserver builds the observer: cp gets net.protection.observed, metrics the falak.net.* metrics.
+// NewObserver builds the observer: cp gets net.protection.observed, metrics the forest.net.* metrics.
 func (p *Protection) NewObserver(cp Requester, metrics MetricsEmitter) *Observer {
 	return &Observer{p: p, cp: cp, metrics: metrics, log: p.d.Logger.With("component", "protection"),
 		reader: &authReader{runner: p.d.Runner, fs: p.d.FS, now: p.d.Now}}
@@ -152,7 +152,7 @@ func (o *Observer) Pass(ctx context.Context) Report {
 		r.Auth = &AuthReport{Source: source, Sources: sources}
 	}
 	var fw Listing
-	if res, err := p.nft(ctx, "-j", "list", "table", "inet", "falak"); err == nil {
+	if res, err := p.nft(ctx, "-j", "list", "table", "inet", "forest"); err == nil {
 		fw, _ = ParseListing(res.Stdout)
 	}
 	for id, c := range fw.Rules {
@@ -315,11 +315,11 @@ func (o *Observer) emit(now time.Time, fw, prot Listing, protOK bool, authTotal 
 	var pk, by []*metricspb.NumberDataPoint
 	for _, id := range ids {
 		c := fw.Rules[id]
-		pk = append(pk, point(float64(c.Packets), [2]string{"falak.firewall.rule", id}))
-		by = append(by, point(float64(c.Bytes), [2]string{"falak.firewall.rule", id}))
+		pk = append(pk, point(float64(c.Packets), [2]string{"forest.firewall.rule", id}))
+		by = append(by, point(float64(c.Bytes), [2]string{"forest.firewall.rule", id}))
 	}
-	sum("falak.net.firewall.packets", "{packet}", pk)
-	sum("falak.net.firewall.bytes", "By", by)
+	sum("forest.net.firewall.packets", "{packet}", pk)
+	sum("forest.net.firewall.bytes", "By", by)
 	if protOK {
 		var bp, bb []*metricspb.NumberDataPoint
 		var gauge []*metricspb.NumberDataPoint
@@ -329,15 +329,15 @@ func (o *Observer) emit(now time.Time, fw, prot Listing, protOK bool, authTotal 
 			bb = append(bb, point(float64(c.Bytes), [2]string{"network.type", f[2]}))
 			gauge = append(gauge, point(float64(len(prot.Sets[f[1]])), [2]string{"network.type", f[2]}))
 		}
-		sum("falak.net.firewall.blocked.packets", "{packet}", bp)
-		sum("falak.net.firewall.blocked.bytes", "By", bb)
-		out = append(out, &metricspb.Metric{Name: "falak.net.protection.blocks", Unit: "{block}", Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: gauge}}})
+		sum("forest.net.firewall.blocked.packets", "{packet}", bp)
+		sum("forest.net.firewall.blocked.bytes", "By", bb)
+		out = append(out, &metricspb.Metric{Name: "forest.net.protection.blocks", Unit: "{block}", Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: gauge}}})
 	}
-	sum("falak.net.auth.failures", "{attempt}", []*metricspb.NumberDataPoint{point(float64(authTotal))})
+	sum("forest.net.auth.failures", "{attempt}", []*metricspb.NumberDataPoint{point(float64(authTotal))})
 	o.metrics.EmitMetrics(&metricspb.ResourceMetrics{
-		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{kv("service.name", "falak-host")}},
+		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{kv("service.name", "forest-host")}},
 		ScopeMetrics: []*metricspb.ScopeMetrics{{
-			Scope:   &commonpb.InstrumentationScope{Name: "falak-agent/network", Version: version.Version},
+			Scope:   &commonpb.InstrumentationScope{Name: "forest-agent/network", Version: version.Version},
 			Metrics: out,
 		}},
 	})

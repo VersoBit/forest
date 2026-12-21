@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Projects\Domain\Models\Group;
+use Forest\Identity\Contracts\Role;
+use Forest\Projects\Domain\Models\Group;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -82,8 +82,18 @@ it('sets a service icon through the API with a token', function () {
         ->assertNotFound();
 });
 
-it('shares the icon library URL, and none when it is turned off', function () {
-    $this->get('/projects')->assertInertia(fn ($page) => $page->where('icons_url', 'https://coolicon.falak.sh')->etc());
+it('shares only a valid icon library base URL and hides invalid credentialed URLs', function () {
+    $this->get('/projects')->assertInertia(fn ($page) => $page->where('icons_url', null)->etc());
+
+    config(['kernel.icons_url' => 'https://Icons.Example.com:8443/icons/?theme=dark#picker']);
+    $this->get('/projects')->assertInertia(fn ($page) => $page->where('icons_url', 'https://icons.example.com:8443/icons')->etc());
+
+    config(['kernel.icons_url' => 'https://user:secret@icons.example.com/icons']);
+    $response = $this->get('/projects')->assertOk();
+    $response->assertInertia(fn ($page) => $page->where('icons_url', null)->etc());
+    expect($response->getContent())
+        ->not->toContain('https://user:secret@icons.example.com')
+        ->not->toContain('user:secret');
 
     config(['kernel.icons_url' => '']);
     $this->get('/projects')->assertInertia(fn ($page) => $page->where('icons_url', null)->etc());

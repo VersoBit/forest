@@ -1,8 +1,8 @@
-import { Checkbox } from '@/components/falak/checkbox';
-import { Input } from '@/components/falak/input';
-import { Segmented } from '@/components/falak/segmented';
-import { Select } from '@/components/falak/select';
-import { Tag } from '@/components/falak/tag';
+import { Checkbox } from '@/components/forest/checkbox';
+import { Input } from '@/components/forest/input';
+import { Segmented } from '@/components/forest/segmented';
+import { Select } from '@/components/forest/select';
+import { Tag } from '@/components/forest/tag';
 import ObservabilityLayout from '@/layouts/observability-layout';
 import { Search, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';

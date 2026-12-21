@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Volumes\Domain\Models;
+namespace Forest\Volumes\Domain\Models;
 
-use Falak\Kernel\Security\BackupKeys;
-use Falak\Volumes\Contracts\VolumeKind;
-use Falak\Volumes\Domain\Enums\BackupStatus;
-use Falak\Volumes\Domain\Enums\Consistency;
+use Forest\Kernel\Security\BackupKeys;
+use Forest\Volumes\Contracts\VolumeKind;
+use Forest\Volumes\Domain\Enums\BackupStatus;
+use Forest\Volumes\Domain\Enums\Consistency;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Secrets\Http\Controllers;
+namespace Forest\Secrets\Http\Controllers;
 
-use Falak\Identity\Contracts\OrganizationDirectory;
-use Falak\Secrets\Application\Scopes;
-use Falak\Secrets\Contracts\AccessorType;
-use Falak\Secrets\Domain\Models\AccessLogEntry;
-use Falak\Secrets\Domain\Models\Secret;
-use Falak\Secrets\Domain\Models\SecretVersion;
+use Forest\Identity\Contracts\OrganizationDirectory;
+use Forest\Secrets\Application\Scopes;
+use Forest\Secrets\Contracts\AccessorType;
+use Forest\Secrets\Domain\Models\AccessLogEntry;
+use Forest\Secrets\Domain\Models\Secret;
+use Forest\Secrets\Domain\Models\SecretVersion;
 
 /**
  * JSON shapes of secrets for the UI and the API. Metadata only: no value or reference ever goes through here.
@@ -84,7 +84,7 @@ trait PresentsSecrets
                 AccessorType::ApiToken => 'API token'.(($name = $this->userName($entry->user_id, $directory)) !== null ? " of {$name}" : ''),
                 AccessorType::Deployment => 'Deployment',
                 AccessorType::Build => 'Build',
-                AccessorType::System => 'Falak',
+                AccessorType::System => 'Forest',
             },
             'actor_id' => $detailed ? $entry->actor_id : null,
             'reason' => $entry->reason,

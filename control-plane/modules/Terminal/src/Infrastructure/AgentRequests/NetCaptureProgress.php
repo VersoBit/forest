@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Terminal\Infrastructure\AgentRequests;
+namespace Forest\Terminal\Infrastructure\AgentRequests;
 
-use Falak\Fleet\Contracts\AgentRequestHandler;
-use Falak\Fleet\Contracts\Data\AgentCaller;
-use Falak\Terminal\Domain\Models\NetCapture;
+use Forest\Fleet\Contracts\AgentRequestHandler;
+use Forest\Fleet\Contracts\Data\AgentCaller;
+use Forest\Terminal\Domain\Models\NetCapture;
 
 /**
  * net.capture.progress (docs/plans/network/capture.md): a running capture's counters every few seconds. The reply tells

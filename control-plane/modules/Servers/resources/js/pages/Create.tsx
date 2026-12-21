@@ -1,13 +1,14 @@
-import { AppShell } from '@/components/falak/app-shell';
-import { Button } from '@/components/falak/button';
-import { Checkbox } from '@/components/falak/checkbox';
-import { EmptyState } from '@/components/falak/empty-state';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { PageHeader, Section } from '@/components/falak/section';
-import { Select, type SelectOption } from '@/components/falak/select';
-import { Skeleton } from '@/components/falak/skeleton';
-import { Tag } from '@/components/falak/tag';
+import { AppShell } from '@/components/forest/app-shell';
+import { Button } from '@/components/forest/button';
+import { Checkbox } from '@/components/forest/checkbox';
+import { EmptyState } from '@/components/forest/empty-state';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { Php86Notice } from '@/components/forest/php-86-notice';
+import { PageHeader, Section } from '@/components/forest/section';
+import { Select, type SelectOption } from '@/components/forest/select';
+import { Skeleton } from '@/components/forest/skeleton';
+import { Tag } from '@/components/forest/tag';
 import { cn } from '@/lib/utils';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { Check, KeyRound, Server as ServerIcon, Terminal } from 'lucide-react';
@@ -15,6 +16,7 @@ import { useMemo, type FormEventHandler, type ReactNode } from 'react';
 import { useCatalog, type Image, type Region, type Size } from '../components/catalog';
 import { ProviderIcon } from '../components/server-ui';
 import { type SshKeyOption, type StackComponent, type StackConfig } from '../types';
+import { togglePhpVersionSelection } from './php-version-selection';
 
 interface TypeOption {
     value: string;
@@ -35,6 +37,7 @@ interface Props {
     credentials: { id: string; name: string; provider: string }[];
     options: {
         php_versions: string[];
+        php_versions_opt_in?: string[];
         php_runtimes: Option[];
         node_versions: string[];
     };
@@ -189,9 +192,7 @@ export default function Create({ types, providers, credentials, options, sshKeys
 
     const togglePhpVersion = (version: string, checked: boolean) => {
         const php = data.stack.php ?? { runtime: 'frankenphp', versions: [], default: null };
-        const versions = checked ? [...new Set([...php.versions, version])].sort() : php.versions.filter((v) => v !== version);
-        const fallback = versions.length > 0 ? versions[versions.length - 1] : null;
-        setStack({ php: { ...php, versions, default: php.default && versions.includes(php.default) ? php.default : fallback } });
+        setStack({ php: togglePhpVersionSelection(php, version, checked, options.php_versions_opt_in ?? []) });
     };
 
     const toggleSshKey = (id: string, checked: boolean) =>
@@ -275,7 +276,7 @@ export default function Create({ types, providers, credentials, options, sshKeys
                         label="Name"
                         required
                         error={errors.name ?? nameError}
-                        hint={!errors.name && !nameError ? 'Shown in Falak and used as the hostname.' : undefined}
+                        hint={!errors.name && !nameError ? 'Shown in Forest and used as the hostname.' : undefined}
                     >
                         <Input
                             value={data.name}
@@ -425,21 +426,21 @@ export default function Create({ types, providers, credentials, options, sshKeys
                 ) : data.control_plane_host && thisMachine ? (
                     <Section
                         title="3. Run sites next to the control plane"
-                        description="Falak installs the agent on this machine for you, through falak-ctl on the host."
+                        description="Forest installs the agent on this machine for you, through forest-ctl on the host."
                     >
                         <ul className="text-fg-muted grid list-disc gap-1.5 pl-5 text-sm">
                             <li>
                                 {thisMachine.reserve_mb >= 1024
                                     ? `${(thisMachine.reserve_mb / 1024).toFixed(1).replace(/\.0$/, '')} GB`
                                     : `${thisMachine.reserve_mb} MB`}{' '}
-                                of memory and a CPU share stay reserved for Falak itself; sites get the rest, capped so a build or a busy site can't
+                                of memory and a CPU share stay reserved for Forest itself; sites get the rest, capped so a build or a busy site can't
                                 take the panel down.
                             </li>
                             <li>
                                 The control plane's edge keeps ports 80 and 443 and hands your sites' domains to the agent's edge. HTTP/3 is not
                                 available for sites on this machine.
                             </li>
-                            <li>Falak keeps this machine's Docker, SSH, swap and hostname as they are.</li>
+                            <li>Forest keeps this machine's Docker, SSH, swap and hostname as they are.</li>
                             <li>
                                 If this machine is lost, the panel and these sites go down together: keep disaster recovery set up and move important
                                 sites to their own servers.
@@ -456,7 +457,7 @@ export default function Create({ types, providers, credentials, options, sshKeys
                                 <Terminal className="size-4" aria-hidden />
                             </span>
                             <p className="text-fg-muted text-sm">
-                                After you create the server, Falak shows a one-line install command. Run it as root on the machine; the agent dials
+                                After you create the server, Forest shows a one-line install command. Run it as root on the machine; the agent dials
                                 out, enrolls, and provisioning starts on its own — you can watch it live.
                             </p>
                         </div>
@@ -525,6 +526,7 @@ export default function Create({ types, providers, credentials, options, sshKeys
                                                 );
                                             })}
                                         </div>
+                                        {data.stack.php?.versions.includes('8.6') && <Php86Notice className="mt-1" />}
                                         {errorBag['stack.php.versions'] && <p className="text-danger text-xs">{errorBag['stack.php.versions']}</p>}
                                     </fieldset>
                                 )}
@@ -550,7 +552,7 @@ export default function Create({ types, providers, credentials, options, sshKeys
 
                 <Section
                     title={`${selectedType.components.length > 0 ? 5 : 4}. Access`}
-                    description="SSH keys installed for the falak user once the server is provisioned."
+                    description="SSH keys installed for the forest user once the server is provisioned."
                     aside={
                         <Button variant="ghost" size="sm" asChild>
                             <Link href="/ssh-keys">Manage keys</Link>

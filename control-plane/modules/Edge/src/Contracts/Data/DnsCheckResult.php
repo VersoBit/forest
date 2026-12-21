@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Edge\Contracts\Data;
+namespace Forest\Edge\Contracts\Data;
 
 use DateTimeImmutable;
-use Falak\Edge\Application\DnsInstructions;
-use Falak\Edge\Contracts\DnsStatus;
+use Forest\Edge\Application\DnsInstructions;
+use Forest\Edge\Contracts\DnsStatus;
 
 final readonly class DnsCheckResult
 {

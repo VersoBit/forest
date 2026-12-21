@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Network\Http\Controllers;
+namespace Forest\Network\Http\Controllers;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Network\Domain\Models\FirewallRule;
-use Falak\Network\Domain\Models\FirewallState;
-use Falak\Network\Domain\Models\PrivateNetwork;
-use Falak\Network\Domain\Models\PrivateNetworkMember;
-use Falak\Servers\Contracts\Data\ServerData;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Servers\Contracts\ServerType;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Network\Domain\Models\FirewallRule;
+use Forest\Network\Domain\Models\FirewallState;
+use Forest\Network\Domain\Models\PrivateNetwork;
+use Forest\Network\Domain\Models\PrivateNetworkMember;
+use Forest\Servers\Contracts\Data\ServerData;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Servers\Contracts\ServerType;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;

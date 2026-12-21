@@ -1,5 +1,5 @@
 import { type DrillFrequency, type DrillRow, type DrillStatus, type EncryptionMode } from '@/components/backup-protection';
-import { type ManagedConfig } from '@/components/falak';
+import { type ManagedConfig } from '@/components/forest';
 
 export {
     AGE_IDENTITY,
@@ -37,7 +37,7 @@ export type InstanceHealth = 'healthy' | 'unhealthy' | 'starting' | 'none' | 'st
 export type BackupStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'pruned';
 export type RestoreStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'awaiting_decision' | 'discarded';
 
-/** falak-db settings of a container (docs/DB_IMAGES.md "Settings"). */
+/** forest-db settings of a container (docs/DB_IMAGES.md "Settings"). */
 export interface InstanceSettings {
     max_connections?: number;
     slow_query_ms?: number;
@@ -46,7 +46,7 @@ export interface InstanceSettings {
     persistence?: 'rdb' | 'aof' | 'none';
 }
 
-/** One database container (falak-db-<id>) on a server. */
+/** One database container (forest-db-<id>) on a server. */
 export interface DatabaseInstance {
     id: string;
     name: string;
@@ -93,7 +93,7 @@ export interface DatabaseInstance {
     databases_count: number | null;
     users_count: number | null;
     created_at: string;
-    /** What the project's falak.yaml manages (read-only here), null when nothing. */
+    /** What the project's forest.yaml manages (read-only here), null when nothing. */
     managed?: ManagedConfig | null;
 }
 
@@ -149,7 +149,7 @@ export interface DatabaseUserRow {
 export interface ScheduleRow {
     id: string;
     name: string;
-    /** The unit's `backups` in falak.yaml: read-only here. */
+    /** The unit's `backups` in forest.yaml: read-only here. */
     managed?: ManagedConfig | null;
     cron: string;
     storage_provider_id: string;
@@ -161,7 +161,7 @@ export interface ScheduleRow {
     enabled: boolean;
     last_run_at: string | null;
     next_run_at: string | null;
-    /** cp: Falak holds each backup's key (sealed); customer: encrypted to age_recipient, Falak never has it. */
+    /** cp: Forest holds each backup's key (sealed); customer: encrypted to age_recipient, Forest never has it. */
     encryption_mode: EncryptionMode;
     age_recipient: string | null;
     drill: DrillFrequency;
@@ -458,7 +458,7 @@ export function instanceSummary(instance: Pick<DatabaseInstance, 'engine_label' 
     return `${instance.engine_label} ${instance.version} · ${instance.memory_mb} MB`;
 }
 
-/** The Falak status language for a container: health wins once it is running. */
+/** The Forest status language for a container: health wins once it is running. */
 export function instanceState(instance: Pick<DatabaseInstance, 'status' | 'health'>): string {
     if (instance.status === 'active' && instance.health && ['unhealthy', 'stopped', 'missing'].includes(instance.health)) {
         return instance.health === 'unhealthy' ? 'degraded' : 'offline';

@@ -1,18 +1,18 @@
 import { CommandLog, TERMINAL_COMMAND_STATUSES, type CommandStatus } from '@/components/command-log';
-import { Button } from '@/components/falak/button';
-import { Callout } from '@/components/falak/callout';
-import { CodeBlock } from '@/components/falak/code-block';
-import { copyText } from '@/components/falak/copy-button';
-import { EmptyState } from '@/components/falak/empty-state';
-import { KeyValue } from '@/components/falak/key-value';
-import { Menu, type MenuAction } from '@/components/falak/menu';
-import { Stepper, type Step } from '@/components/falak/phase-timeline';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { Section } from '@/components/falak/section';
-import { ServiceIcon } from '@/components/falak/service-icon';
-import { StatusBadge } from '@/components/falak/status';
-import { Tag } from '@/components/falak/tag';
-import { toast } from '@/components/falak/toast';
+import { Button } from '@/components/forest/button';
+import { Callout } from '@/components/forest/callout';
+import { CodeBlock } from '@/components/forest/code-block';
+import { copyText } from '@/components/forest/copy-button';
+import { EmptyState } from '@/components/forest/empty-state';
+import { KeyValue } from '@/components/forest/key-value';
+import { Menu, type MenuAction } from '@/components/forest/menu';
+import { Stepper, type Step } from '@/components/forest/phase-timeline';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { Section } from '@/components/forest/section';
+import { ServiceIcon } from '@/components/forest/service-icon';
+import { StatusBadge } from '@/components/forest/status';
+import { Tag } from '@/components/forest/tag';
+import { toast } from '@/components/forest/toast';
 import ServerLayout from '@/layouts/server-layout';
 import { serverSectionsFor, shellContext } from '@/lib/registry';
 import { type SharedData } from '@/types';
@@ -280,14 +280,14 @@ export default function Show({ server, agent, metrics, services, machineCheck, c
             )}
             {server.control_plane_host && (
                 <Callout tone="info" title="Control-plane machine">
-                    Falak's own control plane runs here and keeps {Math.round((server.reserved_memory_mb / 1024) * 10) / 10} GB of memory and a CPU
+                    Forest's own control plane runs here and keeps {Math.round((server.reserved_memory_mb / 1024) * 10) / 10} GB of memory and a CPU
                     share for itself; sites get the rest. Its edge owns ports 80 and 443 and forwards your sites to this server's edge (no HTTP/3).{' '}
                     {agent &&
                         (agent.local_edge ? (
                             'Local edge: on.'
                         ) : (
                             <>
-                                Local edge: not set up yet; run <code>sudo falak-ctl local-server enable</code> on the host.
+                                Local edge: not set up yet; run <code>sudo forest-ctl local-server enable</code> on the host.
                             </>
                         ))}
                 </Callout>

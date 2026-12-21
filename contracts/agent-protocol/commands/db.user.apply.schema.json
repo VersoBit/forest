@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/db.user.apply.schema.json",
-  "title": "db.user.apply — converge a user of an instance and its grants (full desired set: grants not listed are revoked); the spec goes to falak-db user apply as a file in the instance's secrets directory",
-  "x-falak-redeliverable": true,
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/db.user.apply.schema.json",
+  "title": "db.user.apply — converge a user of an instance and its grants (full desired set: grants not listed are revoked); the spec goes to forest-db user apply as a file in the instance's secrets directory",
+  "x-forest-redeliverable": true,
   "type": "object",
   "additionalProperties": false,
   "required": [

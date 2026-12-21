@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Edge\Infrastructure\Cloudflare;
+namespace Forest\Edge\Infrastructure\Cloudflare;
 
 /**
  * The GraphQL Analytics API answered with `errors` (with HTTP 200 as a rule, or a REST-style 4xx). Cloudflare's

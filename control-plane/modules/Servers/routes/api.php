@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Servers\Http\Controllers\Api\ServerApiController;
-use Falak\Servers\Http\Controllers\MachineCheckController;
-use Falak\Servers\Http\Controllers\PhpController;
+use Forest\Servers\Http\Controllers\Api\ServerApiController;
+use Forest\Servers\Http\Controllers\MachineCheckController;
+use Forest\Servers\Http\Controllers\PhpController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'org'])->prefix('v1')->name('api.v1.')->group(function () {

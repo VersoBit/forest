@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // `falak login` in the browser (RFC 8628 device authorization). Codes are stored hashed; the token is minted
+        // `forest login` in the browser (RFC 8628 device authorization). Codes are stored hashed; the token is minted
         // only when the CLI collects it, so no plain token is ever stored.
         Schema::create('identity_cli_logins', function (Blueprint $table) {
             $table->ulid('id')->primary();

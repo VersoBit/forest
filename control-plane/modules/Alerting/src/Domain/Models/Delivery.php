@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Alerting\Domain\Models;
+namespace Forest\Alerting\Domain\Models;
 
-use Falak\Alerting\Domain\Enums\DeliveryStatus;
+use Forest\Alerting\Domain\Enums\DeliveryStatus;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

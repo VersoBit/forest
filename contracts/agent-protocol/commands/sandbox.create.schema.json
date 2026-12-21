@@ -1,9 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/sandbox.create.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/sandbox.create.schema.json",
   "title": "sandbox.create — pull the image, export it as a base rootfs once per digest, write the OCI bundle, create the netns + cgroup and `runsc run --detach` (docs/plans/SANDBOXES.md); optionally git clone a repository; idempotent by id. With from_snapshot: `runsc restore` of that snapshot into a new bundle and netns instead (error `snapshot <id> not found`; feature sandbox.v2). Feature sandbox.v1",
-  "x-falak-redeliverable": true,
-  "x-falak-forget-secrets": [
+  "x-forest-redeliverable": true,
+  "x-forest-forget-secrets": [
     "repo.token",
     "env"
   ],
@@ -22,7 +22,7 @@
     "id": {
       "type": "string",
       "pattern": "^[0-9a-z]{26}$",
-      "description": "the sandbox's id (lower-case ULID); runsc container falak-sbx-<id>"
+      "description": "the sandbox's id (lower-case ULID); runsc container forest-sbx-<id>"
     },
     "image": {
       "type": "string",

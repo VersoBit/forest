@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// Firewall is the state of host firewalls besides Falak's (table inet falak).
+// Firewall is the state of host firewalls besides Forest's (table inet forest).
 type Firewall struct {
 	UFW       string   `json:"ufw"`       // active, inactive or absent
 	Firewalld string   `json:"firewalld"` // active, inactive or absent
@@ -41,7 +41,7 @@ func (in *Inspector) firewall(ctx context.Context, r *Report) error {
 	return err
 }
 
-// ParseNftTables parses `nft list tables` ("table inet falak" → "inet falak").
+// ParseNftTables parses `nft list tables` ("table inet forest" → "inet forest").
 func ParseNftTables(out string) []string {
 	ts := []string{}
 	for _, line := range strings.Split(out, "\n") {
@@ -83,10 +83,11 @@ func ParseProcSwaps(s string) []Swap {
 }
 
 const (
-	falakNodeRoot    = "/opt/falak/node/"
-	falakFrankenPHP  = "/usr/local/bin/frankenphp"
-	falakFrankenMark = "/etc/falak/frankenphp.version"
-	nodesourceDomain = "nodesource.com"
+	forestNodeRoot          = "/opt/forest/node/"
+	forestNodeToolchainRoot = "/opt/forest/toolchains/node/"
+	forestFrankenPHP        = "/usr/local/bin/frankenphp"
+	forestFrankenMark       = "/etc/forest/frankenphp.version"
+	nodesourceDomain        = "nodesource.com"
 )
 
 var semverish = regexp.MustCompile(`v?(\d+\.\d+(?:\.\d+)?)`)
@@ -94,11 +95,11 @@ var semverish = regexp.MustCompile(`v?(\d+\.\d+(?:\.\d+)?)`)
 func (in *Inspector) runtimes(ctx context.Context, r *Report) error {
 	r.Node = in.nodes(ctx, r)
 	r.PHP = in.phps(ctx, r)
-	if in.exists(falakFrankenPHP) {
-		b := Binary{Path: falakFrankenPHP, Source: "manual"}
-		if v, err := in.d.FS.ReadFile(falakFrankenMark); err == nil {
-			b.Source, b.Version = "falak", strings.TrimPrefix(strings.TrimSpace(string(v)), "v")
-		} else if out, err := in.output(ctx, falakFrankenPHP, "version"); err == nil {
+	if in.exists(forestFrankenPHP) {
+		b := Binary{Path: forestFrankenPHP, Source: "manual"}
+		if v, err := in.d.FS.ReadFile(forestFrankenMark); err == nil {
+			b.Source, b.Version = "forest", strings.TrimPrefix(strings.TrimSpace(string(v)), "v")
+		} else if out, err := in.output(ctx, forestFrankenPHP, "version"); err == nil {
 			if m := semverish.FindStringSubmatch(out); m != nil {
 				b.Version = m[1]
 			}
@@ -111,7 +112,7 @@ func (in *Inspector) runtimes(ctx context.Context, r *Report) error {
 	return nil
 }
 
-// nodes finds node binaries: Falak's (/opt/falak/node), on PATH (/usr/local/bin, /usr/bin, snap) and nvm's.
+// nodes finds node binaries: Forest's (/opt/forest/node), on PATH (/usr/local/bin, /usr/bin, snap) and nvm's.
 func (in *Inspector) nodes(ctx context.Context, r *Report) []Binary {
 	cands := []string{"/usr/local/bin/node", "/usr/bin/node", "/snap/bin/node"}
 	homes := []string{"/root"}
@@ -126,10 +127,10 @@ func (in *Inspector) nodes(ctx context.Context, r *Report) []Binary {
 			cands = append(cands, h+"/.nvm/versions/node/"+v.Name()+"/bin/node")
 		}
 	}
-	if vs, err := os.ReadDir(in.d.FS.P(falakNodeRoot)); err == nil {
+	if vs, err := os.ReadDir(in.d.FS.P(forestNodeRoot)); err == nil {
 		for _, v := range vs {
 			if !strings.HasPrefix(v.Name(), ".") {
-				cands = append(cands, falakNodeRoot+v.Name()+"/bin/node")
+				cands = append(cands, forestNodeRoot+v.Name()+"/bin/node")
 			}
 		}
 	}
@@ -139,7 +140,7 @@ func (in *Inspector) nodes(ctx context.Context, r *Report) []Binary {
 			continue
 		}
 		b := Binary{Path: c, Source: in.nodeSource(r, c)}
-		// Versions come from the install layout (nvm and Falak name their directories after it), the package or the
+		// Versions come from the install layout (nvm and Forest name their directories after it), the package or the
 		// snap: a binary in a user's tree is never executed. Only another node is asked, and only when root owns it.
 		b.Version = in.nodeVersion(r, c, b.Source)
 		if b.Version == "" {
@@ -157,7 +158,7 @@ func (in *Inspector) nodes(ctx context.Context, r *Report) []Binary {
 	return out
 }
 
-var nodeDirVersion = regexp.MustCompile(`/(?:\.nvm/versions/node|opt/falak/node)/v?(\d+\.\d+\.\d+)/`)
+var nodeDirVersion = regexp.MustCompile(`/(?:\.nvm/versions/node|opt/forest/node|opt/forest/toolchains/node)/v?(\d+\.\d+\.\d+)/`)
 
 // nodeVersion tells a node's version without running it ("" when only the binary could tell).
 func (in *Inspector) nodeVersion(r *Report, path, source string) string {
@@ -166,7 +167,7 @@ func (in *Inspector) nodeVersion(r *Report, path, source string) string {
 		target = t
 	}
 	switch source {
-	case "falak", "nvm":
+	case "forest", "nvm":
 		if m := nodeDirVersion.FindStringSubmatch(target); m != nil {
 			return m[1]
 		}
@@ -200,14 +201,15 @@ func upstreamVersion(v string) string {
 }
 
 func (in *Inspector) nodeSource(r *Report, path string) string {
-	// Falak's default version is a symlink /usr/local/bin/node → /opt/falak/node/<version>/bin/node.
+	// Forest's default version is a symlink /usr/local/bin/node → /opt/forest/node/<version>/bin/node.
 	target := path
 	if t, err := os.Readlink(in.d.FS.P(path)); err == nil {
 		target = t
 	}
 	switch {
-	case strings.HasPrefix(target, falakNodeRoot) || strings.HasPrefix(path, falakNodeRoot):
-		return "falak"
+	case strings.HasPrefix(target, forestNodeRoot) || strings.HasPrefix(path, forestNodeRoot),
+		strings.HasPrefix(target, forestNodeToolchainRoot) || strings.HasPrefix(path, forestNodeToolchainRoot):
+		return "forest"
 	case strings.Contains(path, "/.nvm/"):
 		return "nvm"
 	case strings.HasPrefix(path, "/snap/") || strings.HasPrefix(target, "/snap/"):
@@ -249,8 +251,8 @@ type Unattended struct {
 	Installed bool `json:"installed"`
 	// Periodic holds APT::Periodic::* from 20auto-upgrades ("Update-Package-Lists", "Unattended-Upgrade"); nil when
 	// the file does not exist.
-	Periodic       map[string]string `json:"periodic"`
-	ManagedByFalak bool              `json:"managed_by_falak"`
+	Periodic        map[string]string `json:"periodic"`
+	ManagedByForest bool              `json:"managed_by_forest"`
 }
 
 const autoUpgrades = "/etc/apt/apt.conf.d/20auto-upgrades"
@@ -264,7 +266,7 @@ func (in *Inspector) unattended(r *Report) error {
 		for _, m := range aptPeriodic.FindAllStringSubmatch(string(b), -1) {
 			u.Periodic[m[1]] = m[2]
 		}
-		u.ManagedByFalak = strings.HasPrefix(string(b), "// Managed by Falak")
+		u.ManagedByForest = strings.HasPrefix(string(b), "// Managed by Forest")
 	}
 	r.UnattendedUpgrades = u
 	return nil

@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Volumes\Contracts\Data;
+namespace Forest\Volumes\Contracts\Data;
 
-use Falak\Volumes\Contracts\AttachableType;
+use Forest\Volumes\Contracts\AttachableType;
 
 final readonly class AttachmentData
 {

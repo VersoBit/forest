@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Alerting\Application\Jobs;
+namespace Forest\Alerting\Application\Jobs;
 
-use Falak\Alerting\Application\AlertRouter;
-use Falak\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Application\AlertRouter;
+use Forest\Alerting\Contracts\Data\AlertData;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 

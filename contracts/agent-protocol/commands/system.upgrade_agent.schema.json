@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/system.upgrade_agent.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/system.upgrade_agent.schema.json",
   "title": "system.upgrade_agent — download (sha256-verified), pre-flight `<new> version`, swap atomically (previous kept as <bin>.prev) and restart",
-  "x-falak-redeliverable": true,
+  "x-forest-redeliverable": true,
   "type": "object",
   "additionalProperties": false,
   "required": [

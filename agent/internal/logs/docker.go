@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/obs"
+	"github.com/VersoBit/forest/agent/internal/obs"
 )
 
 // Docker follows container logs via the Engine API over its unix socket (no SDK).
@@ -180,9 +180,9 @@ func (d *Docker) follow(ctx context.Context, c containerSummary) {
 	if len(c.Names) > 0 {
 		name = strings.TrimPrefix(c.Names[0], "/")
 	}
-	site := c.Labels["falak.site"]
-	service := c.Labels["falak.service"]
-	// Compose sites label every service with falak.site=<slug> and falak.service=<compose service>: the
+	site := c.Labels["forest.site"]
+	service := c.Labels["forest.service"]
+	// Compose sites label every service with forest.site=<slug> and forest.service=<compose service>: the
 	// records belong to the site (service.name=<slug>) and carry the compose service as an attribute.
 	composeService := ""
 	if site != "" && service != "" {
@@ -223,13 +223,13 @@ func (d *Docker) follow(ctx context.Context, c containerSummary) {
 			rec.Attrs["container.name"] = name
 			rec.Attrs["log.iostream"] = stream
 			// Database containers (docs/plans/OBSERVABILITY.md phase 3): the engine's log, queryable per instance.
-			if inst := c.Labels["falak.db.instance"]; inst != "" {
-				rec.Kind, rec.Attrs["falak.db.instance.id"] = "db.engine", inst
+			if inst := c.Labels["forest.db.instance"]; inst != "" {
+				rec.Kind, rec.Attrs["forest.db.instance.id"] = "db.engine", inst
 			}
 			if composeService != "" {
-				rec.Attrs["falak.compose.service"] = composeService
-				if r := c.Labels["falak.release"]; r != "" {
-					rec.Attrs["falak.release.id"] = r
+				rec.Attrs["forest.compose.service"] = composeService
+				if r := c.Labels["forest.release"]; r != "" {
+					rec.Attrs["forest.release.id"] = r
 				}
 			}
 			d.sink.EmitLog(rec)

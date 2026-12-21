@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Secrets\Infrastructure\Providers\Drivers;
+namespace Forest\Secrets\Infrastructure\Providers\Drivers;
 
-use Falak\Secrets\Domain\Models\SecretProvider;
-use Falak\Secrets\Infrastructure\Providers\ProviderClient;
-use Falak\Secrets\Infrastructure\Providers\ProviderFailure;
+use Forest\Secrets\Domain\Models\SecretProvider;
+use Forest\Secrets\Infrastructure\Providers\ProviderClient;
+use Forest\Secrets\Infrastructure\Providers\ProviderFailure;
 
 /**
  * 1Password through a Connect server (its REST API): the vault by name, the item by title, the field by label
  * (within a section when the reference names one). Service account tokens only work through 1Password's SDKs
- * and CLI, so setups without Connect run a Connect server next to Falak.
+ * and CLI, so setups without Connect run a Connect server next to Forest.
  *
  * @see https://developer.1password.com/docs/connect/api-reference/
  */

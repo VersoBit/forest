@@ -1,4 +1,4 @@
-// Package netcfg implements net.firewall.apply (nftables table inet falak) and net.wireguard.apply.
+// Package netcfg implements net.firewall.apply (nftables table inet forest) and net.wireguard.apply.
 package netcfg
 
 import (
@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/localedge"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/localedge"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // Deps are the collaborators of the net executors.
@@ -66,9 +66,9 @@ type FirewallPayload struct {
 	AllowICMP   *bool  `json:"allow_icmp"`
 	Rules       []Rule `json:"rules"`
 	// Counters puts an nftables counter on the SSH rule and every rule (feature net.protection): read back by the
-	// protection observer as falak.net.firewall.* and shown next to each rule.
+	// protection observer as forest.net.firewall.* and shown next to each rule.
 	Counters bool `json:"counters,omitempty"`
-	// LocalEdge is this host's /etc/falak/local-edge.env (set by the agent, never sent): the control plane's edge
+	// LocalEdge is this host's /etc/forest/local-edge.env (set by the agent, never sent): the control plane's edge
 	// reaches this server's edge on its internal ports.
 	LocalEdge localedge.Config `json:"-"`
 }
@@ -81,8 +81,8 @@ type FirewallResult struct {
 
 // Paths.
 const (
-	RulesetPath = "/etc/falak/nftables.conf"
-	UnitPath    = "/etc/systemd/system/falak-firewall.service"
+	RulesetPath = "/etc/forest/nftables.conf"
+	UnitPath    = "/etc/systemd/system/forest-firewall.service"
 )
 
 var (
@@ -95,7 +95,7 @@ func perr(format string, a ...any) error {
 	return &commands.PayloadError{Err: fmt.Errorf(format, a...)}
 }
 
-// RenderRuleset renders the complete, deterministic nftables script for table inet falak.
+// RenderRuleset renders the complete, deterministic nftables script for table inet forest.
 // The "declare empty, delete, redefine" preamble makes `nft -f` an atomic full replacement that works
 // whether or not the table exists, and never touches other tables (Docker's, distro defaults).
 func RenderRuleset(p FirewallPayload) (string, error) {
@@ -114,8 +114,8 @@ func RenderRuleset(p FirewallPayload) (string, error) {
 		return "", perr("invalid ssh_port %d", ssh)
 	}
 	var b strings.Builder
-	b.WriteString("#!/usr/sbin/nft -f\n# Managed by Falak (net.firewall.apply) — do not edit\n")
-	b.WriteString("table inet falak {}\ndelete table inet falak\n\ntable inet falak {\n\tchain input {\n")
+	b.WriteString("#!/usr/sbin/nft -f\n# Managed by Forest (net.firewall.apply) — do not edit\n")
+	b.WriteString("table inet forest {}\ndelete table inet forest\n\ntable inet forest {\n\tchain input {\n")
 	fmt.Fprintf(&b, "\t\ttype filter hook input priority filter; policy %s;\n", policy)
 	b.WriteString("\t\tct state established,related accept\n\t\tct state invalid drop\n\t\tiif \"lo\" accept\n")
 	b.WriteString("\t\ticmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit, nd-router-advert } accept\n")
@@ -126,12 +126,12 @@ func RenderRuleset(p FirewallPayload) (string, error) {
 	if p.Counters {
 		counter = "counter "
 	}
-	fmt.Fprintf(&b, "\t\ttcp dport %d %saccept comment \"falak:ssh\"\n", ssh, counter)
+	fmt.Fprintf(&b, "\t\ttcp dport %d %saccept comment \"forest:ssh\"\n", ssh, counter)
 	// Sandboxes with an allowlist reach the internet only through the agent's egress proxy on their bridge's gateway.
-	fmt.Fprintf(&b, "\t\tiifname \"br-sbx\" ip daddr 10.88.0.1 tcp dport 3128 %saccept comment \"falak:sandbox-proxy\"\n", counter)
+	fmt.Fprintf(&b, "\t\tiifname \"br-sbx\" ip daddr 10.88.0.1 tcp dport 3128 %saccept comment \"forest:sandbox-proxy\"\n", counter)
 	if l := p.LocalEdge; l.Enabled {
 		// Only the control plane's edge network may reach the edge's internal ports (it sends the PROXY header).
-		fmt.Fprintf(&b, "\t\tip saddr %s ip daddr %s tcp dport { %d, %d } %saccept comment \"falak:local-edge\"\n", l.Trust, l.Addr, l.HTTPPort, l.HTTPSPort, counter)
+		fmt.Fprintf(&b, "\t\tip saddr %s ip daddr %s tcp dport { %d, %d } %saccept comment \"forest:local-edge\"\n", l.Trust, l.Addr, l.HTTPPort, l.HTTPSPort, counter)
 	}
 	seen := map[string]bool{}
 	for _, r := range p.Rules {
@@ -162,10 +162,10 @@ func RenderRuleset(p FirewallPayload) (string, error) {
 			for _, p := range l.PanelPorts {
 				ports = append(ports, strconv.Itoa(p))
 			}
-			fmt.Fprintf(&b, "\t\tmeta skuid != 0 ip daddr %s tcp dport %s counter accept comment \"falak:protect-cp\"\n", l.Panel, set(ports))
+			fmt.Fprintf(&b, "\t\tmeta skuid != 0 ip daddr %s tcp dport %s counter accept comment \"forest:protect-cp\"\n", l.Panel, set(ports))
 		}
 		if len(l.Protect) > 0 {
-			fmt.Fprintf(&b, "\t\tmeta skuid != 0 ip daddr %s counter drop comment \"falak:protect-cp\"\n", set(l.Protect))
+			fmt.Fprintf(&b, "\t\tmeta skuid != 0 ip daddr %s counter drop comment \"forest:protect-cp\"\n", set(l.Protect))
 		}
 		b.WriteString("\t}\n")
 	}
@@ -239,7 +239,7 @@ func renderRule(r Rule, counters bool) ([]string, error) {
 		}
 		prefix = "iifname \"" + r.Interface + "\" "
 	}
-	comment := "falak:" + r.ID
+	comment := "forest:" + r.ID
 	if c := strings.Map(func(c rune) rune {
 		if c == '"' || c == '\\' || c < 0x20 {
 			return -1
@@ -276,9 +276,9 @@ func set(items []string) string {
 }
 
 // FirewallUnit persists the ruleset across reboots.
-const FirewallUnit = `# Managed by Falak
+const FirewallUnit = `# Managed by Forest
 [Unit]
-Description=Falak firewall (nftables table inet falak)
+Description=Forest firewall (nftables table inet forest)
 DefaultDependencies=no
 Wants=network-pre.target
 Before=network-pre.target shutdown.target
@@ -288,8 +288,8 @@ Conflicts=shutdown.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/sbin/nft -f /etc/falak/nftables.conf
-ExecReload=/usr/sbin/nft -f /etc/falak/nftables.conf
+ExecStart=/usr/sbin/nft -f /etc/forest/nftables.conf
+ExecReload=/usr/sbin/nft -f /etc/forest/nftables.conf
 
 [Install]
 WantedBy=sysinit.target
@@ -312,7 +312,7 @@ func (n *Net) FirewallApply(ctx context.Context, p FirewallPayload, st commands.
 		return err
 	}
 	cur, _ := n.d.FS.ReadFile(RulesetPath)
-	live, err := n.d.Runner.Run(ctx, runner.Cmd{Name: "nft", Args: []string{"list", "table", "inet", "falak"}})
+	live, err := n.d.Runner.Run(ctx, runner.Cmd{Name: "nft", Args: []string{"list", "table", "inet", "forest"}})
 	if err != nil {
 		return nil, err
 	}
@@ -339,7 +339,7 @@ func (n *Net) FirewallApply(ctx context.Context, p FirewallPayload, st commands.
 		return nil, err
 	}
 	if unitChanged {
-		for _, a := range [][]string{{"daemon-reload"}, {"enable", "falak-firewall.service"}} {
+		for _, a := range [][]string{{"daemon-reload"}, {"enable", "forest-firewall.service"}} {
 			if _, err := runner.Check(ctx, n.d.Runner, runner.Cmd{Name: "systemctl", Args: a, Stdout: st.Stdout(), Stderr: st.Stderr()}); err != nil {
 				return nil, err
 			}

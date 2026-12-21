@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Providers\Infrastructure;
+namespace Forest\Providers\Infrastructure;
 
-use Falak\Providers\Contracts\Data\CredentialSummary;
-use Falak\Providers\Contracts\Exceptions\ProviderException;
-use Falak\Providers\Contracts\ProviderAdapter;
-use Falak\Providers\Contracts\ProviderGateway;
-use Falak\Providers\Domain\Models\ProviderCredential;
+use Forest\Providers\Contracts\Data\CredentialSummary;
+use Forest\Providers\Contracts\Exceptions\ProviderException;
+use Forest\Providers\Contracts\ProviderAdapter;
+use Forest\Providers\Contracts\ProviderGateway;
+use Forest\Providers\Domain\Models\ProviderCredential;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Config\Repository as Config;
 

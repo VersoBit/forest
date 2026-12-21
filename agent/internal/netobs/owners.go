@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 )
 
 // socketInodes reads the socket inodes a process holds open (/proc/<pid>/fd links "socket:[<inode>]"), at most max

@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Secrets\Application;
+namespace Forest\Secrets\Application;
 
-use Falak\Projects\Contracts\Data\ServiceData;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Secrets\Contracts\Data\ScopeChain;
-use Falak\Secrets\Contracts\SecretScope;
+use Forest\Projects\Contracts\Data\ServiceData;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Secrets\Contracts\Data\ScopeChain;
+use Forest\Secrets\Contracts\SecretScope;
 
 /**
  * Secret scopes against Projects: ownership checks, labels, scope chains and the site services under a scope.

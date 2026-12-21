@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Kernel\Security;
+namespace Forest\Kernel\Security;
 
 /**
  * The root of the key hierarchy. It only wraps and unwraps data keys; values are never encrypted with it

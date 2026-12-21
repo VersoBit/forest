@@ -14,7 +14,7 @@ import {
     Tag,
     toast,
     type ManagedConfig,
-} from '@/components/falak';
+} from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { type ServiceTabProps } from '@/lib/registry';
@@ -32,7 +32,7 @@ interface Schedule {
     timeout_s: number;
     enabled: boolean;
     job: string;
-    /** Set by the project's falak.yaml: read-only here. */
+    /** Set by the project's forest.yaml: read-only here. */
     managed: ManagedConfig | null;
 }
 

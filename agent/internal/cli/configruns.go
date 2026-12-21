@@ -9,14 +9,14 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
 )
 
-// ExitDrift: `falak drift` found the environment drifted from its last applied file.
+// ExitDrift: `forest drift` found the environment drifted from its last applied file.
 const ExitDrift = 7
 
 func runsCommands() *command {
-	return &command{name: "runs", summary: "config runs (falak.yaml applies)", subs: []*command{
+	return &command{name: "runs", summary: "config runs (forest.yaml applies)", subs: []*command{
 		{name: "list", args: "[-p PROJECT] [-e ENV] [--limit N]", summary: "list a project's config runs, newest first", run: cmdRunsList},
 		{name: "show", args: "<run>", summary: "show a config run: plan, approval, deployments", run: cmdRunsShow},
 	}}
@@ -226,7 +226,7 @@ func (a *App) approve(ctx context.Context, c api.API, run api.ConfigRun, comment
 		next, err := c.ConfigApprove(ctx, run.ID, hash, comment)
 		var pc *api.PlanChangedError
 		if errors.As(err, &pc) {
-			fmt.Fprintf(a.Stderr, "falak: %s\n", pc.Message)
+			fmt.Fprintf(a.Stderr, "forest: %s\n", pc.Message)
 			run, yes = pc.Run, false // a new plan is confirmed again, even with --yes
 			if !a.Interactive {
 				return run, exitError{ExitApproval, fmt.Errorf("run %s: the plan changed since it was shown; review it again", run.ID)}
@@ -337,7 +337,7 @@ func cmdDrift(ctx context.Context, a *App, args []string) error {
 		printDrift(a.Stdout, d)
 	}
 	if d.Status == "drifted" {
-		return exitError{ExitDrift, fmt.Errorf("%s drifted from its last applied falak.yaml (%d change(s))", dash(d.Environment), len(d.Changes))}
+		return exitError{ExitDrift, fmt.Errorf("%s drifted from its last applied forest.yaml (%d change(s))", dash(d.Environment), len(d.Changes))}
 	}
 	return nil
 }
@@ -349,7 +349,7 @@ func printDrift(w io.Writer, d api.ConfigDrift) {
 	}
 	switch d.Status {
 	case "in_sync":
-		fmt.Fprintf(w, "%s matches its last applied falak.yaml%s.\n", d.Environment, when)
+		fmt.Fprintf(w, "%s matches its last applied forest.yaml%s.\n", d.Environment, when)
 		return
 	case "unknown":
 		fmt.Fprintf(w, "%s: drift unknown%s (nothing applied yet, or a run is applying).\n", d.Environment, when)
@@ -363,7 +363,7 @@ func printDrift(w io.Writer, d api.ConfigDrift) {
 	if c := deref(d.BaselineCommit); c != "" {
 		base = " @ " + shortSHA(c)
 	}
-	fmt.Fprintf(w, "%s drifted from falak.yaml%s%s%s. Applying the file again would make these changes:\n\n", d.Environment, base, since, when)
+	fmt.Fprintf(w, "%s drifted from forest.yaml%s%s%s. Applying the file again would make these changes:\n\n", d.Environment, base, since, when)
 	for _, ch := range d.Changes {
 		fmt.Fprintf(w, "  %s %-6s %s", opSymbols[ch.Op], ch.Op, ch.Path)
 		if ch.Op == "update" {
@@ -443,7 +443,7 @@ func cmdConfigSourceSet(ctx context.Context, a *App, args []string) error {
 	projectFlag(fs, &project)
 	fs.StringVar(&repo, "repo", "", "repository, owner/name")
 	fs.StringVar(&connection, "connection", "", "source control connection id")
-	fs.StringVar(&path, "path", "", "the file in the repository (default falak.yaml)")
+	fs.StringVar(&path, "path", "", "the file in the repository (default forest.yaml)")
 	enable := fs.Bool("enable", false, "follow the file (pushes apply it)")
 	disable := fs.Bool("disable", false, "stop following the file (keeps every resource; cancels waiting runs)")
 	var servers headerFlags // ponytail: the -H flag type, a repeatable string list
@@ -506,7 +506,7 @@ func cmdConfigSourceSet(ctx context.Context, a *App, args []string) error {
 func sourceErr(err error) error {
 	var e *api.Error
 	if errors.As(err, &e) && e.Status == http.StatusNotFound {
-		return fmt.Errorf("config as code is not connected for this project (falak config source set --repo OWNER/NAME --connection ID)")
+		return fmt.Errorf("config as code is not connected for this project (forest config source set --repo OWNER/NAME --connection ID)")
 	}
 	return err
 }

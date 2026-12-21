@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Deployments\Domain\Models;
+namespace Forest\Deployments\Domain\Models;
 
-use Falak\Deployments\Domain\Enums\StepKind;
-use Falak\Deployments\Domain\Enums\StepStatus;
+use Forest\Deployments\Domain\Enums\StepKind;
+use Forest\Deployments\Domain\Enums\StepStatus;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Edge\Domain\Enums;
+namespace Forest\Edge\Domain\Enums;
 
 enum LbPolicy: string
 {

@@ -15,7 +15,7 @@ type pgLogFilter struct {
 }
 
 var (
-	// '%m [%p] %q%u@%d ' then the level (falak-db's log_line_prefix).
+	// '%m [%p] %q%u@%d ' then the level (forest-db's log_line_prefix).
 	pgPrefix   = regexp.MustCompile(`^(.*?\[\d+\] (?:\S*@\S* )?)([A-Z]+[0-9]?):\s+(.*)$`)
 	pgStmtLog  = regexp.MustCompile(`^(?:duration: [0-9.]+ ms\s+)?(?:statement|execute [^:]*|bind [^:]*|parse [^:]*): `)
 	pgKeyValue = regexp.MustCompile(`(Key \([^)]*\))=\(.*\)`)
@@ -68,7 +68,7 @@ func redactPGValues(line string) string {
 
 // dbLineFilter is the filter for a container's lines (nil: shipped as they are).
 func dbLineFilter(labels map[string]string) func(string) (string, bool) {
-	if labels["falak.db.instance"] == "" || labels["falak.db.engine"] != "postgres" {
+	if labels["forest.db.instance"] == "" || labels["forest.db.engine"] != "postgres" {
 		return nil
 	}
 	return (&pgLogFilter{}).filter

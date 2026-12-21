@@ -64,8 +64,8 @@ export function CreateInstanceDialog({ open, onOpenChange, options }: Props) {
                     <DialogHeader>
                         <DialogTitle>New database</DialogTitle>
                         <DialogDescription>
-                            A container of the Falak {engine?.label ?? ''} image on the server, its data on its own volume. SQL engines get a database
-                            and a user named after it.
+                            A container of the Forest {engine?.label ?? ''} image on the server, its data on its own volume. SQL engines get a
+                            database and a user named after it.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-4 sm:grid-cols-2">

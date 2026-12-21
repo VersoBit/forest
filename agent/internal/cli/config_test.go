@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
 )
 
 const projectID = "01jproj0000000000000000000"
@@ -74,7 +74,7 @@ func (f *fakeConfig) serve(w http.ResponseWriter, r *http.Request) {
 	invalid := func() {
 		line, col := 7, 17
 		f.json(w, 422, map[string]any{
-			"message": "falak.yaml is invalid (1 error).",
+			"message": "forest.yaml is invalid (1 error).",
 			"errors":  map[string][]string{"file": {"/units/web/servers/0: no server named web-9"}},
 			"config_errors": []map[string]any{{"code": "name.server", "pointer": "/units/web/servers/0", "source": nil,
 				"line": line, "column": col, "message": "no server named web-9 is attached to the project", "severity": "error"}},
@@ -169,7 +169,7 @@ func (f *fakeConfig) serve(w http.ResponseWriter, r *http.Request) {
 			f.source[k] = v
 		}
 		if f.source["path"] == nil {
-			f.source["path"] = "falak.yaml"
+			f.source["path"] = "forest.yaml"
 		}
 		f.json(w, 200, map[string]any{"data": f.source})
 	case p == api.Path(api.PathConfigSource, "project", projectID):
@@ -188,14 +188,14 @@ func (f *fakeConfig) serve(w http.ResponseWriter, r *http.Request) {
 func configHarness(t *testing.T) (*harness, *fakeConfig) {
 	f := newFakeConfig(t)
 	h := newHarness(t, nil)
-	h.env["FALAK_URL"] = f.srv.URL
-	h.env["FALAK_TOKEN"] = token
+	h.env["FOREST_URL"] = f.srv.URL
+	h.env["FOREST_TOKEN"] = token
 	h.wd = t.TempDir()
 	h.branch = "main"
 	return h, f
 }
 
-const validFile = `$schema: https://falak.sh/schema/v1.json
+const validFile = `$schema: https://raw.githubusercontent.com/VersoBit/forest/main/contracts/config/v1.schema.json
 version: 1
 units:
   web:
@@ -234,8 +234,8 @@ func writeFile(t *testing.T, dir, name, content string) string {
 func TestValidateOffline(t *testing.T) {
 	h := newHarness(t, nil)
 	h.wd = t.TempDir()
-	writeFile(t, h.wd, "falak.yaml", validFile)
-	if code := h.run("validate"); code != 0 || !strings.Contains(h.out.String(), "falak.yaml is valid") {
+	writeFile(t, h.wd, "forest.yaml", validFile)
+	if code := h.run("validate"); code != 0 || !strings.Contains(h.out.String(), "forest.yaml is valid") {
 		t.Fatalf("valid: %d %s %s", code, h.out.String(), h.err.String())
 	}
 
@@ -243,20 +243,20 @@ func TestValidateOffline(t *testing.T) {
 		name, file, want string
 	}{
 		{"schema", strings.Replace(validFile, "runtime: frankenphp", "runtime: frankenphp\n    deploy:\n      strategy: sideways", 1),
-			"falak.yaml:8:17: schema: /units/web/deploy/strategy: "},
+			"forest.yaml:8:17: schema: /units/web/deploy/strategy: "},
 		{"unknown property points at the key", strings.Replace(validFile, `    php: "8.4"`, "    php: \"8.4\"\n    bogus: 1", 1),
-			"falak.yaml:8:5: schema: /units/web: "},
-		{"parse", "version: 1\nunits:\n  web: [\n", "falak.yaml:"},
-		{"duplicate key", "version: 1\nversion: 1\nunits: {}\n", "falak.yaml:2: parse.duplicate_key: /version: "},
+			"forest.yaml:8:5: schema: /units/web: "},
+		{"parse", "version: 1\nunits:\n  web: [\n", "forest.yaml:"},
+		{"duplicate key", "version: 1\nversion: 1\nunits: {}\n", "forest.yaml:2: parse.duplicate_key: /version: "},
 		{"reference in an override", strings.Replace(validFile, "deploy: { strategy: in-place }", "env:\n          X: ${{ db.NOPE }}", 1),
-			"falak.yaml:23:14: reference.unknown_key: /environments/staging/units/web/env/X: "},
+			"forest.yaml:23:14: reference.unknown_key: /environments/staging/units/web/env/X: "},
 		{"offline semantic rule", strings.Replace(validFile, "    type: database\n    engine: postgresql", "    type: database\n    engine: postgresql\n    disk: 1500m", 1),
-			"falak.yaml:14:11: value.range: /units/db/disk: disk must be a whole number of GiB"},
+			"forest.yaml:14:11: value.range: /units/db/disk: disk must be a whole number of GiB"},
 		{"laravel on node", strings.Replace(validFile, "runtime: frankenphp\n    php: \"8.4\"", "runtime: node\n    laravel: { horizon: true }", 1),
 			"value.unsupported: /units/web/laravel:"},
 	}
 	for _, c := range cases {
-		writeFile(t, h.wd, "falak.yaml", c.file)
+		writeFile(t, h.wd, "forest.yaml", c.file)
 		code := h.run("validate")
 		if code != ExitInvalid || !strings.Contains(h.err.String(), c.want) {
 			t.Errorf("%s: code %d, stderr:\n%s\nwant %q", c.name, code, h.err.String(), c.want)
@@ -264,8 +264,8 @@ func TestValidateOffline(t *testing.T) {
 	}
 
 	// A warning (external reference) leaves the file valid; --json prints {valid, errors, warnings}.
-	writeFile(t, h.wd, "falak.json", `{"version": 1, "units": {"web": {"type": "app", "runtime": "node", "env": {"A": "${{ cache.REDIS_URL }}"}}}}`)
-	if code := h.run("validate", "falak.json", "--json"); code != 0 {
+	writeFile(t, h.wd, "forest.json", `{"version": 1, "units": {"web": {"type": "app", "runtime": "node", "env": {"A": "${{ cache.REDIS_URL }}"}}}}`)
+	if code := h.run("validate", "forest.json", "--json"); code != 0 {
 		t.Fatalf("json: %d %s", code, h.err.String())
 	}
 	var v struct {
@@ -276,10 +276,10 @@ func TestValidateOffline(t *testing.T) {
 		t.Fatalf("json: %v %s", err, h.out.String())
 	}
 	// A file without environments deploys production only: -e is the control plane's to check.
-	if code := h.run("validate", "-e", "production", "falak.json"); code != 0 {
+	if code := h.run("validate", "-e", "production", "forest.json"); code != 0 {
 		t.Fatalf("no environments: %d %s", code, h.err.String())
 	}
-	writeFile(t, h.wd, "falak.yaml", validFile)
+	writeFile(t, h.wd, "forest.yaml", validFile)
 	if code := h.run("validate", "-e", "nope"); code != ExitInvalid || !strings.Contains(h.err.String(), "environment.unknown") {
 		t.Fatalf("unknown env: %d %s", code, h.err.String())
 	}
@@ -295,14 +295,14 @@ func TestValidateOffline(t *testing.T) {
 
 func TestValidateAddsNamesFromTheControlPlane(t *testing.T) {
 	h, f := configHarness(t)
-	writeFile(t, h.wd, "falak.yaml", validFile)
-	writeFile(t, h.wd, ".falak/project.json", `{"project": "`+projectID+`"}`)
+	writeFile(t, h.wd, "forest.yaml", validFile)
+	writeFile(t, h.wd, ".forest/project.json", `{"project": "`+projectID+`"}`)
 	writeFile(t, h.wd, ".git/HEAD", "ref: refs/heads/main\n")
 	f.validate = map[string]any{"valid": false, "environments": []string{"production"},
 		"errors": []map[string]any{{"code": "name.secret", "pointer": "/units/web/env/STRIPE_SECRET", "source": "/units/web/env/STRIPE_SECRET",
 			"line": 10, "column": 22, "message": "no secret STRIPE_SECRET", "severity": "error"}}, "warnings": []any{}}
 	code := h.run("validate", "-e", "production")
-	if code != ExitInvalid || !strings.Contains(h.err.String(), "falak.yaml:10:22: name.secret: /units/web/env/STRIPE_SECRET: no secret") {
+	if code != ExitInvalid || !strings.Contains(h.err.String(), "forest.yaml:10:22: name.secret: /units/web/env/STRIPE_SECRET: no secret") {
 		t.Fatalf("%d %s", code, h.err.String())
 	}
 	if f.bodies[0]["environment"] != "production" || f.bodies[0]["format"] != "yaml" || !strings.Contains(f.bodies[0]["file"].(string), "STRIPE_SECRET") {
@@ -335,7 +335,7 @@ func samplePlan() map[string]any {
 
 func TestPlan(t *testing.T) {
 	h, f := configHarness(t)
-	writeFile(t, h.wd, "falak.yaml", validFile)
+	writeFile(t, h.wd, "forest.yaml", validFile)
 	f.plan = samplePlan()
 
 	// No project yet: a usage error that says how to link one.
@@ -367,8 +367,8 @@ func TestPlan(t *testing.T) {
 		t.Fatalf("body %v", body)
 	}
 
-	// -e wins; FALAK_PROJECT; --json prints data as is.
-	h.env["FALAK_PROJECT"] = projectID
+	// -e wins; FOREST_PROJECT; --json prints data as is.
+	h.env["FOREST_PROJECT"] = projectID
 	if code := h.run("plan", "-e", "staging", "--json"); code != 0 {
 		t.Fatalf("json: %d %s", code, h.err.String())
 	}
@@ -389,7 +389,7 @@ func TestPlan(t *testing.T) {
 
 	// 422 from the control plane: issues and exit 5.
 	f.invalid = true
-	if code := h.run("plan"); code != ExitInvalid || !strings.Contains(h.err.String(), "falak.yaml:7:17: name.server: /units/web/servers/0: no server named web-9") {
+	if code := h.run("plan"); code != ExitInvalid || !strings.Contains(h.err.String(), "forest.yaml:7:17: name.server: /units/web/servers/0: no server named web-9") {
 		t.Fatalf("422: %d %s", code, h.err.String())
 	}
 	f.invalid = false
@@ -401,13 +401,13 @@ func TestPlan(t *testing.T) {
 
 	// An invalid file never reaches the control plane.
 	n := len(f.requests)
-	writeFile(t, h.wd, "falak.yaml", "version: 2\nunits: {}\n")
+	writeFile(t, h.wd, "forest.yaml", "version: 2\nunits: {}\n")
 	if code := h.run("plan"); code != ExitInvalid || len(f.requests) != n {
 		t.Fatalf("invalid: %d %v", code, f.requests)
 	}
 
 	// A file without environments plans the project's production environment (asked from GET /projects).
-	writeFile(t, h.wd, "falak.yaml", "version: 1\nunits:\n  web: {type: app, runtime: node}\n")
+	writeFile(t, h.wd, "forest.yaml", "version: 1\nunits:\n  web: {type: app, runtime: node}\n")
 	h.branch = "feature/x"
 	if code := h.run("plan"); code != 0 || f.bodies[len(f.bodies)-1]["environment"] != "production" {
 		t.Fatalf("no environments: %d %s %v", code, h.err.String(), f.bodies[len(f.bodies)-1])
@@ -415,7 +415,7 @@ func TestPlan(t *testing.T) {
 	h.branch = "main"
 
 	// Empty plan.
-	writeFile(t, h.wd, "falak.yaml", validFile)
+	writeFile(t, h.wd, "forest.yaml", validFile)
 	f.plan = map[string]any{"environment": "production", "plan": map[string]any{"changes": []any{}, "summary": map[string]int{"noop": 3}, "risky": false, "deploy": []any{}}}
 	if code := h.run("plan"); code != 0 || !strings.Contains(h.out.String(), "No changes") {
 		t.Fatalf("empty: %d %s", code, h.out.String())
@@ -428,13 +428,13 @@ func runData(status string, deployments ...map[string]any) map[string]any {
 	}
 	return map[string]any{"id": "01jrun0000000000000000000a", "project_id": projectID, "environment": "production", "trigger": "cli",
 		"status": status, "plan": samplePlan()["plan"], "errors": []any{}, "error": nil, "allow_destroy": false,
-		"deployments": deployments, "url": "https://falak.test/projects/p/config/runs/r"}
+		"deployments": deployments, "url": "https://forest.test/projects/p/config/runs/r"}
 }
 
 func TestApply(t *testing.T) {
 	h, f := configHarness(t)
-	writeFile(t, h.wd, "falak.yaml", validFile)
-	h.env["FALAK_PROJECT"] = projectID
+	writeFile(t, h.wd, "forest.yaml", validFile)
+	h.env["FOREST_PROJECT"] = projectID
 
 	// Risky: waits for an approval → exit 6.
 	f.run = runData("awaiting_approval")
@@ -543,14 +543,14 @@ func TestConfigExport(t *testing.T) {
 	if q := f.queries[len(f.queries)-1]; q != "environment=staging&format=yaml" {
 		t.Fatalf("query %q", q)
 	}
-	if code := h.run("config", "export", "-p", projectID, "-o", "out/falak.yaml"); code == 0 {
+	if code := h.run("config", "export", "-p", projectID, "-o", "out/forest.yaml"); code == 0 {
 		t.Fatal("missing directory should fail")
 	}
-	if code := h.run("config", "export", "-p", projectID, "-o", "falak.yaml"); code != 0 {
+	if code := h.run("config", "export", "-p", projectID, "-o", "forest.yaml"); code != 0 {
 		t.Fatalf("-o: %d %s", code, h.err.String())
 	}
-	b, _ := os.ReadFile(filepath.Join(h.wd, "falak.yaml"))
-	if string(b) != f.export["file"] || !strings.Contains(h.err.String(), "Wrote falak.yaml (staging)") {
+	b, _ := os.ReadFile(filepath.Join(h.wd, "forest.yaml"))
+	if string(b) != f.export["file"] || !strings.Contains(h.err.String(), "Wrote forest.yaml (staging)") {
 		t.Fatalf("file %q %s", b, h.err.String())
 	}
 	if code := h.run("config", "export", projectID, "--format", "json", "--json"); code != 0 || !strings.Contains(h.out.String(), `"environment": "staging"`) {
@@ -582,7 +582,7 @@ func waitingRun(canApprove bool) map[string]any {
 
 func TestRunsListAndShow(t *testing.T) {
 	h, f := configHarness(t)
-	h.env["FALAK_PROJECT"] = projectID
+	h.env["FOREST_PROJECT"] = projectID
 	cancelled := runData("cancelled")
 	cancelled["cancel_reason"] = "superseded"
 	f.runsList = []map[string]any{waitingRun(true), cancelled}
@@ -688,12 +688,12 @@ func TestApproveAndReject(t *testing.T) {
 
 func TestApplyApprove(t *testing.T) {
 	h, f := configHarness(t)
-	writeFile(t, h.wd, "falak.yaml", validFile)
-	h.env["FALAK_PROJECT"] = projectID
+	writeFile(t, h.wd, "forest.yaml", validFile)
+	h.env["FOREST_PROJECT"] = projectID
 
 	// --wait stops at the approval: exit 6 with how to approve.
 	f.run, f.runPolls = runData("planning"), []map[string]any{waitingRun(true)}
-	if code := h.run("apply", "--wait"); code != ExitApproval || !strings.Contains(h.err.String(), "falak approve 01jrun0000000000000000000a") || !strings.Contains(h.err.String(), "https://falak.test/") {
+	if code := h.run("apply", "--wait"); code != ExitApproval || !strings.Contains(h.err.String(), "forest approve 01jrun0000000000000000000a") || !strings.Contains(h.err.String(), "https://forest.test/") {
 		t.Fatalf("wait: %d %s", code, h.err.String())
 	}
 	// --approve --yes approves and goes on waiting until the run is applied.
@@ -717,7 +717,7 @@ func TestApplyApprove(t *testing.T) {
 
 func TestDriftAndUnmanaged(t *testing.T) {
 	h, f := configHarness(t)
-	h.env["FALAK_PROJECT"] = projectID
+	h.env["FOREST_PROJECT"] = projectID
 	f.drift = map[string]any{"environment": "production", "status": "in_sync", "checked_at": "2026-10-11T12:00:00Z", "changes": []any{}}
 	if code := h.run("drift"); code != 0 || !strings.Contains(h.out.String(), "production matches") {
 		t.Fatalf("in sync: %d %s %s", code, h.out.String(), h.err.String())
@@ -728,7 +728,7 @@ func TestDriftAndUnmanaged(t *testing.T) {
 	f.drift = map[string]any{"environment": "staging", "status": "drifted", "since": "2026-10-11T10:00:00Z", "baseline_commit": "abcdef1234567",
 		"changes": []map[string]any{{"op": "update", "path": "/units/web/deploy/strategy", "before": "in-place", "after": "rolling", "risky": false}}}
 	code := h.run("drift", "-e", "staging", "--check")
-	if code != ExitDrift || !strings.Contains(h.out.String(), "staging drifted from falak.yaml @ abcdef1") || !strings.Contains(h.out.String(), "~ update /units/web/deploy/strategy: in-place → rolling") {
+	if code != ExitDrift || !strings.Contains(h.out.String(), "staging drifted from forest.yaml @ abcdef1") || !strings.Contains(h.out.String(), "~ update /units/web/deploy/strategy: in-place → rolling") {
 		t.Fatalf("drifted: %d %s %s", code, h.out.String(), h.err.String())
 	}
 	if f.requests[len(f.requests)-1] != "POST "+api.Path(api.PathConfigDrift, "project", projectID) || f.bodies[len(f.bodies)-1]["environment"] != "staging" {
@@ -755,8 +755,8 @@ func TestDriftAndUnmanaged(t *testing.T) {
 
 func TestPlanForANewEnvironment(t *testing.T) {
 	h, f := configHarness(t)
-	writeFile(t, h.wd, "falak.yaml", validFile)
-	h.env["FALAK_PROJECT"] = projectID
+	writeFile(t, h.wd, "forest.yaml", validFile)
+	h.env["FOREST_PROJECT"] = projectID
 	plan := samplePlan()
 	plan["environment"], plan["environment_exists"], plan["preview_only"] = "staging", false, true
 	f.plan = plan
@@ -767,7 +767,7 @@ func TestPlanForANewEnvironment(t *testing.T) {
 
 func TestConfigSource(t *testing.T) {
 	h, f := configHarness(t)
-	h.env["FALAK_PROJECT"] = projectID
+	h.env["FOREST_PROJECT"] = projectID
 	src := api.Path(api.PathConfigSource, "project", projectID)
 
 	if code := h.run("config", "source", "show"); code != 1 || !strings.Contains(h.err.String(), "not connected") {
@@ -781,7 +781,7 @@ func TestConfigSource(t *testing.T) {
 	}
 
 	// Connecting: a new source is enabled.
-	if code := h.run("config", "source", "set", "--repo", "acme/shop", "--connection", "01jconn"); code != 0 || !strings.Contains(h.out.String(), "acme/shop:falak.yaml (enabled)") {
+	if code := h.run("config", "source", "set", "--repo", "acme/shop", "--connection", "01jconn"); code != 0 || !strings.Contains(h.out.String(), "acme/shop:forest.yaml (enabled)") {
 		t.Fatalf("connect: %d %s %s", code, h.out.String(), h.err.String())
 	}
 	if last := f.requests[len(f.requests)-1]; last != "PUT "+src {
@@ -800,7 +800,7 @@ func TestConfigSource(t *testing.T) {
 		t.Fatalf("disable: %d %s %s", code, h.out.String(), h.err.String())
 	}
 	body = f.bodies[len(f.bodies)-1]
-	if body["repository"] != "acme/shop" || body["connection_id"] != "01jconn" || body["path"] != "falak.yaml" || body["enabled"] != false {
+	if body["repository"] != "acme/shop" || body["connection_id"] != "01jconn" || body["path"] != "forest.yaml" || body["enabled"] != false {
 		t.Fatalf("disable body %v", body)
 	}
 	if _, ok := body["separate_approver"]; ok {

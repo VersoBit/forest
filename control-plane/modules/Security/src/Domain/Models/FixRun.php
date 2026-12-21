@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Security\Domain\Models;
+namespace Forest\Security\Domain\Models;
 
-use Falak\Security\Domain\Enums\FixStatus;
+use Forest\Security\Domain\Enums\FixStatus;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;

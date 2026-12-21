@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Edge\Application\Actions;
+namespace Forest\Edge\Application\Actions;
 
-use Falak\Edge\Application\CertificateInstaller;
-use Falak\Edge\Domain\Certificates\PemCertificate;
-use Falak\Edge\Domain\Models\Certificate;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sites\Contracts\Data\SiteData;
+use Forest\Edge\Application\CertificateInstaller;
+use Forest\Edge\Domain\Certificates\PemCertificate;
+use Forest\Edge\Domain\Models\Certificate;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sites\Contracts\Data\SiteData;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -34,7 +34,7 @@ final class UploadCertificate
         $certificate = Certificate::query()->create([
             'organization_id' => $site->organizationId,
             'site_id' => $site->id,
-            'name' => 'falak-'.strtolower((string) Str::ulid()),
+            'name' => 'forest-'.strtolower((string) Str::ulid()),
             'domains' => $pem->domains,
             'cert_pem' => $pem->certPem,
             'key_pem' => $pem->keyPem,

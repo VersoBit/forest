@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Network\Domain\Support;
+namespace Forest\Network\Domain\Support;
 
 /**
  * Strict validation of firewall rule ports and sources.

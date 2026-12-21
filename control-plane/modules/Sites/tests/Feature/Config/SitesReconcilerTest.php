@@ -1,19 +1,19 @@
 <?php
 
-use Falak\Config\Application\Planning\RiskRules;
-use Falak\Config\Contracts\ApplyPhase;
-use Falak\Config\Contracts\ChangeSet;
-use Falak\Config\Contracts\ConfigScope;
-use Falak\Config\Domain\Models\ConfigDetached;
-use Falak\Config\Domain\Models\ConfigOwnership;
-use Falak\Identity\Contracts\Role;
-use Falak\Projects\Domain\Models\Service;
-use Falak\Sites\Contracts\DeployScriptSections;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Events\SiteUpdated;
-use Falak\Sites\Infrastructure\Config\SitesLaravelReconciler;
-use Falak\Sites\Infrastructure\Config\SitesReconciler;
+use Forest\Config\Application\Planning\RiskRules;
+use Forest\Config\Contracts\ApplyPhase;
+use Forest\Config\Contracts\ChangeSet;
+use Forest\Config\Contracts\ConfigScope;
+use Forest\Config\Domain\Models\ConfigDetached;
+use Forest\Config\Domain\Models\ConfigOwnership;
+use Forest\Identity\Contracts\Role;
+use Forest\Projects\Domain\Models\Service;
+use Forest\Sites\Contracts\DeployScriptSections;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Events\SiteUpdated;
+use Forest\Sites\Infrastructure\Config\SitesLaravelReconciler;
+use Forest\Sites\Infrastructure\Config\SitesReconciler;
 use Illuminate\Support\Facades\Event;
 
 require_once __DIR__.'/../../Support/config.php';
@@ -25,7 +25,7 @@ beforeEach(function () {
     $this->server = sites_server($this->organization->id, ['name' => 'web-1'], ['8.3', '8.4']);
     $this->env = projects_default_env($this->organization);
     $this->site = projects_site($this->organization, 'web', ['APP_ENV' => 'production', 'APP_KEY' => 'base64:secret'], $this->env, [$this->server], [
-        'deploy_script' => "# warm up\n\$FALAK_FETCH\n\$FALAK_PHP artisan optimize\n\$FALAK_ACTIVATE\n",
+        'deploy_script' => "# warm up\n\$FOREST_FETCH\n\$FOREST_PHP artisan optimize\n\$FOREST_ACTIVATE\n",
     ]);
     $this->source = config_source($this->organization, $this->env, connectionId: $this->git->addConnection($this->organization->id)->id);
     $this->reconciler = app(SitesReconciler::class);
@@ -59,7 +59,7 @@ it('reads a site in the file\'s shape, never with secret values', function () {
         'build' => ['mode' => 'native'],
         'laravel' => ['scheduler' => true, 'horizon' => false, 'octane' => false],
         'env' => ['APP_ENV' => 'production'],
-        'deploy' => ['hooks' => ['before_activate' => '$FALAK_PHP artisan optimize']],
+        'deploy' => ['hooks' => ['before_activate' => '$FOREST_PHP artisan optimize']],
     ])->and($unit)->not->toHaveKey('root');
 });
 
@@ -70,7 +70,7 @@ it('plans field by field: updates, noops, creates; never a secret in before', fu
         'php' => '8.3',
         'root' => '.',
         'env' => ['APP_ENV' => 'staging', 'APP_KEY' => '${{ secrets.APP_KEY }}', 'WORKERS' => 2, 'DEBUG' => false],
-        'deploy' => ['hooks' => ['before_activate' => '$FALAK_PHP artisan optimize', 'after_activate' => 'php artisan queue:restart']],
+        'deploy' => ['hooks' => ['before_activate' => '$FOREST_PHP artisan optimize', 'after_activate' => 'php artisan queue:restart']],
     ]]];
     $scope = ($this->scope)();
     $changes = sites_changes($this->reconciler->diff($scope, $desired, $this->reconciler->current($scope)));
@@ -84,7 +84,7 @@ it('plans field by field: updates, noops, creates; never a secret in before', fu
         '/units/web/env/APP_KEY' => ['update', SitesReconciler::REDACTED, '${{ secrets.APP_KEY }}'],
         '/units/web/env/WORKERS' => ['create', null, '2'],
         '/units/web/env/DEBUG' => ['create', null, 'false'],
-        '/units/web/deploy/hooks/before_activate' => ['noop', '$FALAK_PHP artisan optimize', '$FALAK_PHP artisan optimize'],
+        '/units/web/deploy/hooks/before_activate' => ['noop', '$FOREST_PHP artisan optimize', '$FOREST_PHP artisan optimize'],
         '/units/web/deploy/hooks/after_activate' => ['create', null, 'php artisan queue:restart'],
     ]);
 
@@ -116,7 +116,7 @@ it('applies fields through Sites\' actions and records what the file manages', f
         ->and($environment->variables)->toMatchArray(['APP_ENV' => 'staging', 'WORKERS' => '2', 'APP_KEY' => 'base64:secret'])
         ->and($environment->exposed)->toBe(['APP_ENV'])
         ->and($sections['before_fetch'])->toBe('# warm up') // untouched sections keep their text
-        ->and($sections['before_activate'])->toBe('$FALAK_PHP artisan optimize')
+        ->and($sections['before_activate'])->toBe('$FOREST_PHP artisan optimize')
         ->and($sections['after_activate'])->toBe('php artisan queue:restart')
         ->and(ConfigOwnership::query()->where('resource_id', $site->id)->orderBy('path')->pluck('path')->all())->toBe([
             '/deploy/hooks/after_activate', '/env/APP_ENV', '/env/WORKERS', '/expose', '/php', '/runtime', '/type',
@@ -254,12 +254,12 @@ it('refuses in the plan a unit switching between a container and a native runtim
 });
 
 it('splits and recomposes deploy scripts like the deployment planner', function () {
-    $script = "echo one\n\$FALAK_FETCH\nmigrate\n\$FALAK_ACTIVATE\n# done\n\$FALAK_RESTART_PROCS\nnotify\n";
+    $script = "echo one\n\$FOREST_FETCH\nmigrate\n\$FOREST_ACTIVATE\n# done\n\$FOREST_RESTART_PROCS\nnotify\n";
 
     expect(DeployScriptSections::split($script))->toBe(['before_fetch' => 'echo one', 'before_activate' => 'migrate', 'after_activate' => '# done', 'after_restart' => 'notify'])
         ->and(DeployScriptSections::meaningful('# done'))->toBe('')
         ->and(DeployScriptSections::split(DeployScriptSections::compose(DeployScriptSections::split($script))))->toBe(DeployScriptSections::split($script))
-        ->and(DeployScriptSections::split("a\n\$FALAK_ACTIVATE\nb\n"))->toMatchArray(['before_activate' => 'a', 'after_activate' => 'b']);
+        ->and(DeployScriptSections::split("a\n\$FOREST_ACTIVATE\nb\n"))->toMatchArray(['before_activate' => 'a', 'after_activate' => 'b']);
 });
 
 it('laravel settings change with the release (phase B), not before the build', function () {

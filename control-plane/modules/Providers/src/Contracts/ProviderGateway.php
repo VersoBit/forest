@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Providers\Contracts;
+namespace Forest\Providers\Contracts;
 
-use Falak\Providers\Contracts\Data\CredentialSummary;
-use Falak\Providers\Contracts\Data\Image;
-use Falak\Providers\Contracts\Data\Region;
-use Falak\Providers\Contracts\Data\Size;
-use Falak\Providers\Contracts\Exceptions\ProviderException;
+use Forest\Providers\Contracts\Data\CredentialSummary;
+use Forest\Providers\Contracts\Data\Image;
+use Forest\Providers\Contracts\Data\Region;
+use Forest\Providers\Contracts\Data\Size;
+use Forest\Providers\Contracts\Exceptions\ProviderException;
 
 /**
  * Entry point for other modules (Servers): resolves an organization's stored credential into a ready adapter.

@@ -8,13 +8,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 )
 
-const laravelEntry = `[2026-10-14 10:11:12] production.ERROR: Division by zero {"userId":1,"exception":"[object] (DivisionByZeroError(code: 0): Division by zero at /srv/falak/sites/shop/releases/01JREL/app/Http/Controllers/Cart.php:12)
+const laravelEntry = `[2026-10-14 10:11:12] production.ERROR: Division by zero {"userId":1,"exception":"[object] (DivisionByZeroError(code: 0): Division by zero at /srv/forest/sites/shop/releases/01JREL/app/Http/Controllers/Cart.php:12)
 [stacktrace]
-#0 /srv/falak/sites/shop/releases/01JREL/vendor/laravel/framework/src/Illuminate/Routing/Controller.php(54): App\\Http\\Controllers\\Cart->show(Object(Illuminate\\Http\\Request))
-#1 /srv/falak/sites/shop/releases/01JREL/app/Http/Middleware/Locale.php(20): Illuminate\\Routing\\Controller->callAction('show', Array)
+#0 /srv/forest/sites/shop/releases/01JREL/vendor/laravel/framework/src/Illuminate/Routing/Controller.php(54): App\\Http\\Controllers\\Cart->show(Object(Illuminate\\Http\\Request))
+#1 /srv/forest/sites/shop/releases/01JREL/app/Http/Middleware/Locale.php(20): Illuminate\\Routing\\Controller->callAction('show', Array)
 #2 [internal function]: App\\Http\\Middleware\\Locale->handle(Object(Illuminate\\Http\\Request), Object(Closure))
 #3 {main}
 "} `
@@ -29,7 +29,7 @@ func TestParseLaravelException(t *testing.T) {
 		at                time.Time
 	}{
 		{name: "error with a trace", entry: laravelEntry, ok: true, typ: "DivisionByZeroError", msg: "Division by zero",
-			firstLn: `#0 /srv/falak/sites/shop/releases/01JREL/vendor/laravel/framework/src/Illuminate/Routing/Controller.php(54): App\Http\Controllers\Cart->show(Object(Illuminate\Http\Request))`,
+			firstLn: `#0 /srv/forest/sites/shop/releases/01JREL/vendor/laravel/framework/src/Illuminate/Routing/Controller.php(54): App\Http\Controllers\Cart->show(Object(Illuminate\Http\Request))`,
 			frames:  4, at: time.Date(2026, 10, 14, 10, 11, 12, 0, time.UTC)},
 		{name: "critical, namespaced class, message with ' at ' and quotes", ok: true, typ: `Illuminate\Database\QueryException`,
 			msg:    `SQLSTATE[42S02]: Base table or view not found: 1146 Table "shop.carts" doesn't exist at line 1 (Connection: mysql, SQL: select * from carts)`,
@@ -82,14 +82,14 @@ func (r *exceptionRecorder) ObserveLogException(e LogException) {
 // The tailer hands the merged Laravel entries with a trace to the exception observer, with the site and file name.
 func TestTailerReportsLaravelExceptions(t *testing.T) {
 	fs := hostfs.FS{Root: t.TempDir()}
-	p := fs.P("/srv/falak/sites/shop/shared/storage/logs/laravel.log")
+	p := fs.P("/srv/forest/sites/shop/shared/storage/logs/laravel.log")
 	mkfile(t, p, "")
 	sink := &memSink{}
 	rec := &exceptionRecorder{}
-	tl := NewTailer(fs, "/var/lib/falak", sink, nil)
+	tl := NewTailer(fs, "/var/lib/forest", sink, nil)
 	tl.SetExceptionObserver(rec)
 	tl.SetSources([]Source{
-		{Path: "/srv/falak/sites/shop/shared/storage/logs/*.log", Site: "shop", Kind: "app", Multiline: "laravel"},
+		{Path: "/srv/forest/sites/shop/shared/storage/logs/*.log", Site: "shop", Kind: "app", Multiline: "laravel"},
 		{Path: "/var/log/plain/*.log", Site: "shop"}, // line by line: never parsed for exceptions
 	})
 	tl.Poll()
@@ -126,7 +126,7 @@ func TestParseLaravelExceptionBounds(t *testing.T) {
 
 // A crash loop's errors are parsed at most MaxExceptionParsesPerMinute times per site and minute.
 func TestExceptionParsesAreRateLimited(t *testing.T) {
-	tl := NewTailer(hostfs.FS{Root: t.TempDir()}, "/var/lib/falak", &memSink{}, nil)
+	tl := NewTailer(hostfs.FS{Root: t.TempDir()}, "/var/lib/forest", &memSink{}, nil)
 	for range MaxExceptionParsesPerMinute {
 		if !tl.mayParseException("shop") {
 			t.Fatal("limited too early")

@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Telemetry\Infrastructure;
+namespace Forest\Telemetry\Infrastructure;
 
 use DateTimeInterface;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Telemetry\Application\Queries\LogQueryBuilder;
-use Falak\Telemetry\Contracts\AccessLogs;
-use Falak\Telemetry\Contracts\Data\AccessLogEntry;
-use Falak\Telemetry\Contracts\Data\LogLine;
-use Falak\Telemetry\Contracts\LogsQuery;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Telemetry\Application\Queries\LogQueryBuilder;
+use Forest\Telemetry\Contracts\AccessLogs;
+use Forest\Telemetry\Contracts\Data\AccessLogEntry;
+use Forest\Telemetry\Contracts\Data\LogLine;
+use Forest\Telemetry\Contracts\LogsQuery;
 
 final class LokiAccessLogs implements AccessLogs
 {

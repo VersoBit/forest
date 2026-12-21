@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Alerting\Infrastructure\Senders;
+namespace Forest\Alerting\Infrastructure\Senders;
 
-use Falak\Alerting\Application\AlertMessage;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Kernel\Network\EndpointGuard;
-use Falak\Kernel\Network\EndpointRefused;
+use Forest\Alerting\Application\AlertMessage;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Kernel\Network\EndpointGuard;
+use Forest\Kernel\Network\EndpointRefused;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -54,7 +54,7 @@ abstract class HttpSender implements ChannelSender
             ->connectTimeout(5)
             ->withoutRedirecting()
             ->acceptJson()
-            ->withHeaders(['User-Agent' => 'Falak-Alerting/1.0', ...$headers]);
+            ->withHeaders(['User-Agent' => 'Forest-Alerting/1.0', ...$headers]);
 
         if ($guarded) {
             try {

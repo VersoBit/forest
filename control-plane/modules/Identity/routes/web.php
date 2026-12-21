@@ -1,24 +1,24 @@
 <?php
 
-use Falak\Identity\Http\Controllers\Auth\AuthenticatedSessionController;
-use Falak\Identity\Http\Controllers\Auth\ConfirmablePasswordController;
-use Falak\Identity\Http\Controllers\Auth\EmailVerificationNotificationController;
-use Falak\Identity\Http\Controllers\Auth\EmailVerificationPromptController;
-use Falak\Identity\Http\Controllers\Auth\NewPasswordController;
-use Falak\Identity\Http\Controllers\Auth\PasswordResetLinkController;
-use Falak\Identity\Http\Controllers\Auth\RegisteredUserController;
-use Falak\Identity\Http\Controllers\Auth\TwoFactorChallengeController;
-use Falak\Identity\Http\Controllers\Auth\VerifyEmailController;
-use Falak\Identity\Http\Controllers\Organizations\AuditLogController;
-use Falak\Identity\Http\Controllers\Organizations\InvitationController;
-use Falak\Identity\Http\Controllers\Organizations\MemberController;
-use Falak\Identity\Http\Controllers\Organizations\OrganizationController;
-use Falak\Identity\Http\Controllers\Organizations\TeamController;
-use Falak\Identity\Http\Controllers\Settings\ApiTokenController;
-use Falak\Identity\Http\Controllers\Settings\CliAuthorizeController;
-use Falak\Identity\Http\Controllers\Settings\PasswordController;
-use Falak\Identity\Http\Controllers\Settings\ProfileController;
-use Falak\Identity\Http\Controllers\Settings\TwoFactorController;
+use Forest\Identity\Http\Controllers\Auth\AuthenticatedSessionController;
+use Forest\Identity\Http\Controllers\Auth\ConfirmablePasswordController;
+use Forest\Identity\Http\Controllers\Auth\EmailVerificationNotificationController;
+use Forest\Identity\Http\Controllers\Auth\EmailVerificationPromptController;
+use Forest\Identity\Http\Controllers\Auth\NewPasswordController;
+use Forest\Identity\Http\Controllers\Auth\PasswordResetLinkController;
+use Forest\Identity\Http\Controllers\Auth\RegisteredUserController;
+use Forest\Identity\Http\Controllers\Auth\TwoFactorChallengeController;
+use Forest\Identity\Http\Controllers\Auth\VerifyEmailController;
+use Forest\Identity\Http\Controllers\Organizations\AuditLogController;
+use Forest\Identity\Http\Controllers\Organizations\InvitationController;
+use Forest\Identity\Http\Controllers\Organizations\MemberController;
+use Forest\Identity\Http\Controllers\Organizations\OrganizationController;
+use Forest\Identity\Http\Controllers\Organizations\TeamController;
+use Forest\Identity\Http\Controllers\Settings\ApiTokenController;
+use Forest\Identity\Http\Controllers\Settings\CliAuthorizeController;
+use Forest\Identity\Http\Controllers\Settings\PasswordController;
+use Forest\Identity\Http\Controllers\Settings\ProfileController;
+use Forest\Identity\Http\Controllers\Settings\TwoFactorController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -50,7 +50,7 @@ Route::middleware('auth')->group(function () {
     Route::post('confirm-password', [ConfirmablePasswordController::class, 'store']);
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
-    // `falak login` in the browser. Approving mints a token, so it needs the same fresh password (+ 2FA) check as
+    // `forest login` in the browser. Approving mints a token, so it needs the same fresh password (+ 2FA) check as
     // Settings → API tokens; the code is in the path, so the confirmation comes back to this page.
     Route::get('cli/authorize', [CliAuthorizeController::class, 'show'])->name('cli.authorize');
     Route::post('cli/authorize', [CliAuthorizeController::class, 'lookup'])->middleware('throttle:20,1,cli-authorize')->name('cli.authorize.lookup');

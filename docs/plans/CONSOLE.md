@@ -10,10 +10,10 @@ milliseconds. v0.13.0 adds:
   - Compose site: `docker exec` into one of its services.
   - Native runtimes (PHP, Node, Bun, Deno, static): a shell as the site's unix user, in its current release, with
     the site's environment.
-- **Database consoles:** a shell in a database container (`falak-db-<id>`).
+- **Database consoles:** a shell in a database container (`forest-db-<id>`).
 - **A fast path, the terminal relay:** a small Go WebSocket relay that pipes bytes between the agent and the browser
   or CLI. Typing costs one network round trip.
-- **`falak console`:** the same consoles from the CLI. `falak ssh <server>` keeps running real OpenSSH, as today.
+- **`forest console`:** the same consoles from the CLI. `forest ssh <server>` keeps running real OpenSSH, as today.
 
 The old path stays. Recording and playback, shared watchers, and installs or agents without the relay keep working.
 
@@ -21,12 +21,12 @@ The old path stays. Recording and playback, shared watchers, and installs or age
 
 | Piece | Where |
 |---|---|
-| Relay server (`falak-relay`) | `agent/internal/relay`, `agent/cmd/falak-relay`. Baked into the control-plane image, run as the compose service `relay` (entrypoint role `relay`). |
+| Relay server (`forest-relay`) | `agent/internal/relay`, `agent/cmd/forest-relay`. Baked into the control-plane image, run as the compose service `relay` (entrypoint role `relay`). |
 | Agent: container target and relay client | `agent/internal/pty`, feature `terminal.v2` |
 | `terminal.open` schema | `contracts/agent-protocol/commands/terminal.open.schema.json` (additive fields) |
 | Control plane: targets, tickets, routes | `control-plane/modules/Terminal` (plus Sites and Databases for buttons and lookups) |
 | UI | the Terminal session page (relay with fallback), Console on the site page and the database instance page |
-| CLI | `falak console` (`agent/internal/cli`) |
+| CLI | `forest console` (`agent/internal/cli`) |
 | Edge routes, compose service | `deploy/edge/Caddyfile`, `deploy/compose.yml`, `deploy/control-plane/entrypoint.sh`, `control-plane/Dockerfile`, `sim/` |
 
 ## Tokens (control plane → relay)
@@ -36,7 +36,7 @@ the control-plane image with the same env):
 
 ```
 app_key_bytes = base64-decode(APP_KEY without "base64:")   (or the raw bytes when there is no prefix)
-key           = HMAC-SHA256(key = app_key_bytes, message = "falak-terminal-relay/v1")
+key           = HMAC-SHA256(key = app_key_bytes, message = "forest-terminal-relay/v1")
 token         = b64url(payload_json) + "." + b64url(HMAC-SHA256(key, b64url(payload_json)))
 ```
 
@@ -50,7 +50,7 @@ token         = b64url(payload_json) + "." + b64url(HMAC-SHA256(key, b64url(payl
 | Client ticket | 60 s (time to connect) | can this user type | the user id | Single use: the relay remembers `n` until `exp` and refuses a second connection with the same nonce. |
 
 - **Agent tokens carry `fp`:** the lowercase hex SHA-256 of the agent's client certificate. The relay requires
-  `X-Falak-Client-Cert-Fingerprint` to match it, so a leaked token is useless with any other Fleet certificate.
+  `X-Forest-Client-Cert-Fingerprint` to match it, so a leaked token is useless with any other Fleet certificate.
 - **Control tokens** (`aud: "control"`) revoke access. A kick with `keep: <user id>` drops every client whose
   ticket `sub` isn't that user; without `keep` it drops all clients. The agent stays attached.
 - **When the control plane kicks:** on unshare (keeping the owner) and on close (everyone), best effort. Relay
@@ -61,9 +61,9 @@ token         = b64url(payload_json) + "." + b64url(HMAC-SHA256(key, b64url(payl
 
 ```
 APP_KEY  = base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=   (32 zero bytes)
-key hex  = 0f39093fd3813fb62ac265d353c61a32221cded696810b5a38c87671d252bc9e   # gitleaks:allow (test vector)
+key hex  = 191e84fdfeac820a820d272a85083cf11d70f1867f97e94fcd02a581d2340666   # gitleaks:allow (test vector)
 payload  = {"v":1,"sid":"01JTESTSESSION0000000000000","aud":"client","sub":"01JTESTUSER00000000000000000","w":true,"exp":1900000000,"n":"abc123"}
-token    = eyJ2IjoxLCJzaWQiOiIwMUpURVNUU0VTU0lPTjAwMDAwMDAwMDAwMDAiLCJhdWQiOiJjbGllbnQiLCJzdWIiOiIwMUpURVNUVVNFUjAwMDAwMDAwMDAwMDAwMDAwIiwidyI6dHJ1ZSwiZXhwIjoxOTAwMDAwMDAwLCJuIjoiYWJjMTIzIn0.PtCiVt0KkqNOxHVpYCgRJumDkqjyxeKI2TIuZEm8x7E
+token    = eyJ2IjoxLCJzaWQiOiIwMUpURVNUU0VTU0lPTjAwMDAwMDAwMDAwMDAiLCJhdWQiOiJjbGllbnQiLCJzdWIiOiIwMUpURVNUVVNFUjAwMDAwMDAwMDAwMDAwMDAwIiwidyI6dHJ1ZSwiZXhwIjoxOTAwMDAwMDAwLCJuIjoiYWJjMTIzIn0.suon2JXPCiYwyPa95ZHauBbUDayKEnH4aiOTP3f5HKQ
 ```
 
 The PHP side signs the exact bytes it encodes, so key order doesn't matter for verification. The vector only pins
@@ -71,16 +71,16 @@ the algorithm.
 
 ## Relay HTTP API
 
-The relay listens on `FALAK_RELAY_LISTEN` (default `:8080`) and reads `APP_KEY`.
+The relay listens on `FOREST_RELAY_LISTEN` (default `:8080`) and reads `APP_KEY`.
 
 | Endpoint | Who | Auth |
 |---|---|---|
-| `GET /agent/v1/relay/sessions/{sid}` (WebSocket) | agent | `Authorization: Bearer <agent token>`. The edge routes it only on the mTLS agent host, with `X-Falak-Client-Cert-Fingerprint` set; the relay refuses a request without that header. |
+| `GET /agent/v1/relay/sessions/{sid}` (WebSocket) | agent | `Authorization: Bearer <agent token>`. The edge routes it only on the mTLS agent host, with `X-Forest-Client-Cert-Fingerprint` set; the relay refuses a request without that header. |
 | `GET /terminal/v1/sessions/{sid}?ticket=<client ticket>` (WebSocket) | browser, CLI | the ticket (browsers can't set headers on WebSockets) |
 | `POST /internal/v1/sessions/{sid}/kick` | control plane | `Authorization: Bearer <control token>` (`aud: "control"`, 60 s, optional `keep`). Not routed by the edge: only containers on the backend network reach it. |
 | `GET /healthz` | compose healthcheck | none; answers `ok` |
 
-- **Subprotocol:** `falak.terminal.v1`. The relay accepts it when offered and doesn't require it.
+- **Subprotocol:** `forest.terminal.v1`. The relay accepts it when offered and doesn't require it.
 - **Size limits:** a read message is at most 1 MiB. Input from a client is at most 64 KiB per message.
 - **Keepalive:** pings every 25 s, because Cloudflare and the edge drop idle connections after about 100 s.
 
@@ -123,7 +123,7 @@ their facts, because agents reject unknown fields.
 ```json
 "relay_token": "<agent token>",
 "container": {
-  "name": "falak-db-01abc…",                                                   // or:
+  "name": "forest-db-01abc…",                                                   // or:
   "labels": {"com.docker.compose.project": "shop", "com.docker.compose.service": "web"},
   "user": "www-data",                                                          // optional: docker exec -u
   "workdir": "/app"                                                            // optional: docker exec -w
@@ -144,11 +144,11 @@ their facts, because agents reject unknown fields.
   `user`, `shell` and `cwd` of the payload don't apply to a container session. `env` is passed with `-e` (sorted).
 - Idle timeout, close, resize, exit code and the reasons all work as for a host shell.
 - **Ending a container shell:** killing a `docker exec` client doesn't end the process it started (moby#9098). So the
-  exec sets `FALAK_CONSOLE_SESSION=<sid>`, and on close, idle or timeout the agent also signals every host process
+  exec sets `FOREST_CONSOLE_SESSION=<sid>`, and on close, idle or timeout the agent also signals every host process
   whose environment carries it: SIGHUP, then SIGKILL after 3 s.
 
 **`cwd` that doesn't exist (all sessions):** the agent starts in the user's home instead and prints one line first:
-`falak: <cwd> does not exist; starting in <home>`. A native site that was never deployed has no `current`.
+`forest: <cwd> does not exist; starting in <home>`. A native site that was never deployed has no `current`.
 
 **`relay_token`:**
 - The agent dials `wss://<agent API base>/relay/sessions/<sid>`, where the base is the same one it long-polls (for
@@ -180,17 +180,17 @@ their facts, because agents reject unknown fields.
 |---|---|---|---|
 | Server | the given server | today's root shell or chosen user | |
 | Site, native runtime | a site server (default: the leader target) | the site's `unix_user`, `cwd` = the current release path, `env` = the site's variables for that server plus TERM | |
-| Site, Docker | a site server | `container.labels = {"falak.site": <slug>}` | |
+| Site, Docker | a site server | `container.labels = {"forest.site": <slug>}` | |
 | Site, Compose | a site server | `container.labels = {"com.docker.compose.project": <slug>, "com.docker.compose.service": <service>}` | The service is required when the stack has several. The UI and CLI list them. |
 | Site, Function | none | refused (422) | "Functions run on demand; they have no console." |
-| Database instance | the instance's server | `container.name = falak-db-<id>` | |
+| Database instance | the instance's server | `container.name = forest-db-<id>` | |
 
 - **Permissions:** the same `terminal.open` permission as server terminals, plus being able to see the site or instance.
 - **Audit:** `terminal.session_opened` gains `target_type`, `target_id` and `target_name`.
 
 **Relay settings (`config/terminal.php`):**
-- `relay.enabled`: env `FALAK_TERMINAL_RELAY`, default false. The production compose sets it to 1.
-- `relay.url`: env `FALAK_TERMINAL_RELAY_URL`, default `APP_URL` with http(s) changed to ws(s), plus `/terminal/v1`.
+- `relay.enabled`: env `FOREST_TERMINAL_RELAY`, default false. The production compose sets it to 1.
+- `relay.url`: env `FOREST_TERMINAL_RELAY_URL`, default `APP_URL` with http(s) changed to ws(s), plus `/terminal/v1`.
 
 The agent token goes into `terminal.open` only when the relay is enabled and the agent supports `terminal.v2`
 (otherwise `relayed` is false).
@@ -238,13 +238,13 @@ because the CLI only speaks the relay.
 ## CLI
 
 ```
-falak console <site> [--server NAME|ID] [--service NAME]     site console
-falak console --db <instance name|id>                        database container shell
-falak console --host <server name|id> [--user NAME]          server shell (root unless --user)
+forest console <site> [--server NAME|ID] [--service NAME]     site console
+forest console --db <instance name|id>                        database container shell
+forest console --host <server name|id> [--user NAME]          server shell (root unless --user)
 ```
 
-`falak ssh <server>` is unchanged: it runs OpenSSH to the server (it needs port 22 and your key). Its help points
-to `falak console` for shells in sites, containers and databases.
+`forest ssh <server>` is unchanged: it runs OpenSSH to the server (it needs port 22 and your key). Its help points
+to `forest console` for shells in sites, containers and databases.
 
 - It opens the session through the API and dials the returned URL. The local terminal goes into raw mode
   (`golang.org/x/term`).
@@ -265,7 +265,7 @@ to `falak console` for shells in sites, containers and databases.
 - **`deploy/compose.yml`:**
   - A new `relay` service: the control-plane image, `command: ["relay"]`, networks `edge`, a healthcheck on
     `/healthz`, a 64m memory limit.
-  - The cp-env gets `FALAK_TERMINAL_RELAY: "1"`.
-- **`control-plane/Dockerfile`:** builds `falak-relay` for the target arch into `/usr/local/bin/falak-relay`.
-- **`deploy/control-plane/entrypoint.sh`:** role `relay` runs `exec falak-relay`.
+  - The cp-env gets `FOREST_TERMINAL_RELAY: "1"`.
+- **`control-plane/Dockerfile`:** builds `forest-relay` for the target arch into `/usr/local/bin/forest-relay`.
+- **`deploy/control-plane/entrypoint.sh`:** role `relay` runs `exec forest-relay`.
 - **`sim/compose.yml` and the sim edge:** the same, so `sim/e2e` can exercise it.

@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Fleet\Application;
+namespace Forest\Fleet\Application;
 
-use Falak\Fleet\Infrastructure\AgentBinaries;
-use Falak\Fleet\Infrastructure\PanelUrls;
+use Forest\Fleet\Infrastructure\AgentBinaries;
+use Forest\Fleet\Infrastructure\PanelUrls;
 
 /**
- * The falak-agent build this control plane hands out (installer and upgrades), per architecture, and how a running
+ * The forest-agent build this control plane hands out (installer and upgrades), per architecture, and how a running
  * agent compares to it.
  */
 final class ShippedAgent

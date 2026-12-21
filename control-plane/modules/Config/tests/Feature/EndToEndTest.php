@@ -1,31 +1,31 @@
 <?php
 
-use Falak\Config\Application\Exporter;
-use Falak\Config\Application\Runs\PlanFile;
-use Falak\Config\Contracts\ConfigSources;
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Config\Domain\Enums\RunStatus;
-use Falak\Config\Domain\Enums\RunTrigger;
-use Falak\Config\Domain\Models\ConfigOwnership;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Config\Http\Presenters;
-use Falak\Deployments\Application\Actions\TriggerDeployment;
-use Falak\Deployments\Application\Listeners\DeployOnPush;
-use Falak\Deployments\Domain\Enums\Trigger;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Deployments\Domain\Models\Release;
-use Falak\Deployments\Domain\Models\SiteSettings;
-use Falak\Processes\Domain\Models\Schedule;
-use Falak\Processes\Domain\Models\Worker;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Domain\Models\Service;
-use Falak\Secrets\Application\Actions\CreateSecret;
-use Falak\Secrets\Contracts\SecretScope;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
-use Falak\Sites\Domain\Models\Site;
-use Falak\SourceControl\Contracts\Data\CommitData;
-use Falak\SourceControl\Events\PushReceived;
+use Forest\Config\Application\Exporter;
+use Forest\Config\Application\Runs\PlanFile;
+use Forest\Config\Contracts\ConfigSources;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Config\Domain\Enums\RunStatus;
+use Forest\Config\Domain\Enums\RunTrigger;
+use Forest\Config\Domain\Models\ConfigOwnership;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Config\Http\Presenters;
+use Forest\Deployments\Application\Actions\TriggerDeployment;
+use Forest\Deployments\Application\Listeners\DeployOnPush;
+use Forest\Deployments\Domain\Enums\Trigger;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Deployments\Domain\Models\Release;
+use Forest\Deployments\Domain\Models\SiteSettings;
+use Forest\Processes\Domain\Models\Schedule;
+use Forest\Processes\Domain\Models\Worker;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Domain\Models\Service;
+use Forest\Secrets\Application\Actions\CreateSecret;
+use Forest\Secrets\Contracts\SecretScope;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Sites\Domain\Models\Site;
+use Forest\SourceControl\Contracts\Data\CommitData;
+use Forest\SourceControl\Events\PushReceived;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -176,7 +176,7 @@ it('fields the file manages are read-only in the dashboard until the source is d
 
     $this->getJson("/sites/{$site->id}/deploy-settings")->assertOk()
         ->assertJsonPath('data.config.short', 'bbbbbbb')
-        ->assertJsonPath('data.config.url', 'https://github.com/acme/shop/blob/'.config_sha('b').'/falak.yaml');
+        ->assertJsonPath('data.config.url', 'https://github.com/acme/shop/blob/'.config_sha('b').'/forest.yaml');
 
     $settings = SiteSettings::query()->find($site->id);
     $body = ['strategy' => 'zero-downtime', 'batch_size' => $settings->batch_size, 'keep_releases' => $settings->keep_releases, 'health_enabled' => true,
@@ -337,7 +337,7 @@ it('a push deployment queued before phase A is replaced by one queued after it',
 
     // Push to deploy got the push first (e.g. a site the file manages only from this run on).
     $legacy = app(TriggerDeployment::class)(app(SiteDirectory::class)->find($site->id), Trigger::Manual, branch: 'main', commit: config_sha('c'),
-        variables: ['FALAK_VAR_REASON' => 'hotfix'], requestedBy: $world->deploy->user->id);
+        variables: ['FOREST_VAR_REASON' => 'hotfix'], requestedBy: $world->deploy->user->id);
     $world->file(config_e2e_file('two'));
     $world->push(config_sha('c'));
     $run = ConfigRun::query()->where('commit', config_sha('c'))->sole();
@@ -350,7 +350,7 @@ it('a push deployment queued before phase A is replaced by one queued after it',
     $replacement = Deployment::query()->findOrFail($run->deploy[0]['deployment_id']);
     expect($replacement->trigger)->toBe(Trigger::Manual)
         ->and($replacement->requested_by)->toBe($world->deploy->user->id)
-        ->and($replacement->variables)->toBe(['FALAK_VAR_REASON' => 'hotfix']);
+        ->and($replacement->variables)->toBe(['FOREST_VAR_REASON' => 'hotfix']);
 });
 
 it('the deploy health check uses the unit health_path when deploy.health.path is unset', function () {

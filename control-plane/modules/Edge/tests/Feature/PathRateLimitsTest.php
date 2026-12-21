@@ -1,23 +1,23 @@
 <?php
 
-use Falak\Edge\Application\Actions\AddDomain;
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Edge\Domain\Models\DnsCredential;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Edge\Domain\Models\PathRateLimit;
-use Falak\Edge\Infrastructure\RouteCompiler;
-use Falak\Fleet\Application\PayloadCompatibility;
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Fleet\Contracts\AgentStatus;
-use Falak\Fleet\Contracts\Data\AgentInfo;
-use Falak\Fleet\Events\CommandFinished;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Identity\Domain\Models\Organization;
+use Forest\Edge\Application\Actions\AddDomain;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Domain\Models\DnsCredential;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Edge\Domain\Models\PathRateLimit;
+use Forest\Edge\Infrastructure\RouteCompiler;
+use Forest\Fleet\Application\PayloadCompatibility;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Fleet\Contracts\AgentStatus;
+use Forest\Fleet\Contracts\Data\AgentInfo;
+use Forest\Fleet\Events\CommandFinished;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Identity\Domain\Models\Organization;
 
 /*
  * Path rate limits at the edge (docs/plans/network/protection.md): rendered only for sites with rules (every other
- * route byte for byte the same), Falak's Caddy build sent along, refused where the edge cannot enforce them.
+ * route byte for byte the same), Forest's Caddy build sent along, refused where the edge cannot enforce them.
  */
 
 require_once __DIR__.'/../Support/helpers.php';
@@ -60,10 +60,10 @@ beforeEach(function () {
     app(AddDomain::class)($this->shop, 'shop.example.com');
     app(AddDomain::class)($this->blog, 'blog.example.com');
 
-    $dir = sys_get_temp_dir().'/falak-caddy-builds-'.Str::random(6);
+    $dir = sys_get_temp_dir().'/forest-caddy-builds-'.Str::random(6);
     @mkdir($dir);
-    file_put_contents("{$dir}/falak-caddy-linux-amd64", 'caddy');
-    file_put_contents("{$dir}/falak-caddy-linux-amd64.sha256", hash('sha256', 'caddy')."  falak-caddy-linux-amd64\n");
+    file_put_contents("{$dir}/forest-caddy-linux-amd64", 'caddy');
+    file_put_contents("{$dir}/forest-caddy-linux-amd64.sha256", hash('sha256', 'caddy')."  forest-caddy-linux-amd64\n");
     config(['edge.caddy_builds_path' => $dir, 'fleet.panel_url' => 'https://cp.example.com']);
 });
 
@@ -150,7 +150,7 @@ it('refuses servers without a published build for their architecture', function 
     rl_agents([$arm->id => ['edge.rate_limit']]);
 
     $this->post('/network/rate-limits', ['site_id' => $site->id, 'path' => '/login', 'events' => 10, 'window_s' => 60])->assertSessionHasErrors('site_id');
-    expect(session('errors')->first('site_id'))->toContain("No Falak Caddy build is published for arm-1's architecture");
+    expect(session('errors')->first('site_id'))->toContain("No Forest Caddy build is published for arm-1's architecture");
 });
 
 it('never sends rate limits to a FrankenPHP edge', function () {
@@ -166,7 +166,7 @@ it('shows the servers whose edge applied its config without the rate limits', fu
     $this->post('/network/rate-limits', ['site_id' => $this->shop->id, 'path' => '/login', 'events' => 10, 'window_s' => 60])->assertSessionHasNoErrors();
     $command = collect($this->agents->ofType('edge.caddy.apply'))->last();
     event(new CommandFinished($command['handle']->id, $this->organization->id, $this->web->id, 'edge.caddy.apply', 'key', 0,
-        ['changed' => true, 'config_sha256' => str_repeat('d', 64), 'routes' => 2, 'rate_limits_refused' => 'Falak\'s Caddy build lacks modules the edge needs: dns.providers.route53']));
+        ['changed' => true, 'config_sha256' => str_repeat('d', 64), 'routes' => 2, 'rate_limits_refused' => 'Forest\'s Caddy build lacks modules the edge needs: dns.providers.route53']));
 
     expect(edge_schema_errors('edge.caddy.apply', $command['payload']))->toBe([]);
     $this->get('/network/rate-limits')->assertInertia(fn ($page) => $page

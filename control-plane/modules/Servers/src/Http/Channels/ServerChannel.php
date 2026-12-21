@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Servers\Http\Channels;
+namespace Forest\Servers\Http\Channels;
 
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Servers\Domain\Models\Server;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Servers\Domain\Models\Server;
 use Illuminate\Contracts\Auth\Authenticatable;
 
 /**

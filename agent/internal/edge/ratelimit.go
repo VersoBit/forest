@@ -19,16 +19,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runtime"
-	"github.com/OthmanHaba/falak/agent/internal/system"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runtime"
+	"github.com/VersoBit/forest/agent/internal/system"
 )
 
 // Path rate limits at the edge (docs/plans/network/protection.md): github.com/mholt/caddy-ratelimit's
 // http.handlers.rate_limit. Stock Caddy (the apt package servers run) has no such module, so the first config with a
-// rule installs Falak's Caddy build (the same Caddy plus caddy-ratelimit and caddy-dns/cloudflare) next to it and points
-// falak-edge.service at it. FrankenPHP edges are refused: their binary is FrankenPHP's own.
+// rule installs Forest's Caddy build (the same Caddy plus caddy-ratelimit and caddy-dns/cloudflare) next to it and points
+// forest-edge.service at it. FrankenPHP edges are refused: their binary is FrankenPHP's own.
 
 // RateLimitModule is the Caddy module rate limits need.
 const RateLimitModule = "http.handlers.rate_limit"
@@ -57,7 +57,7 @@ func (p Payload) needsRateLimit() bool {
 // dnsModule is the Caddy module of a DNS-01 provider (caddy-dns/<provider>).
 func dnsModule(provider string) string { return "dns.providers." + provider }
 
-// neededModules are the modules outside stock Caddy the payload uses (Falak's build has them): rate_limit for path rate
+// neededModules are the modules outside stock Caddy the payload uses (Forest's build has them): rate_limit for path rate
 // limits, the DNS provider of DNS-01 certificates (per domain or a preview wildcard). Sorted.
 func (p Payload) neededModules() []string {
 	set := map[string]bool{}
@@ -127,7 +127,7 @@ func rateLimitZone(routeID string, r RateLimit) string {
 		}
 		return '_'
 	}, routeID)
-	return "falak_" + id + "_" + hex.EncodeToString(sum[:4])
+	return "forest_" + id + "_" + hex.EncodeToString(sum[:4])
 }
 
 // modules lists the Caddy modules of a binary (`caddy list-modules`).
@@ -147,7 +147,7 @@ func (m *Manager) modules(ctx context.Context, binary string) (map[string]bool, 
 	return out, nil
 }
 
-// rlState is what the edge remembers about Falak's Caddy builds (EtcDir/caddy/ratelimit.json): builds that failed here,
+// rlState is what the edge remembers about Forest's Caddy builds (EtcDir/caddy/ratelimit.json): builds that failed here,
 // never tried again (a later apply would otherwise restart the edge twice and fail every time).
 type rlState struct {
 	Failed map[string]string `json:"failed,omitempty"` // sha256 → why
@@ -183,13 +183,13 @@ func (m *Manager) markFailed(sha, why string) {
 
 func buildPath(sha string) string { return path.Join(runtime.CaddyBuildDir, "caddy-"+sha[:16]) }
 
-// ensureCaddyModules decides whether this apply can use the modules only Falak's Caddy build has (rate limits, DNS-01
-// certificates): "" when it can (the edge's Caddy has them, or Falak's build was installed now), else why not, and the
+// ensureCaddyModules decides whether this apply can use the modules only Forest's Caddy build has (rate limits, DNS-01
+// certificates): "" when it can (the edge's Caddy has them, or Forest's build was installed now), else why not, and the
 // caller applies the config without them (rate limits left out, DNS-01 certificates obtained over HTTP instead; the
 // other sites keep working). Without this a single DNS-01 domain made Caddy refuse every route of the server (v0.25).
 // err is only for an edge left broken (a failed rollback).
 //
-// A Falak build the edge already runs is upgraded when the control plane ships a different one (same checks, same
+// A Forest build the edge already runs is upgraded when the control plane ships a different one (same checks, same
 // rollback); the edge keeps its current build when the new one fails.
 func (m *Manager) ensureCaddyModules(ctx context.Context, p Payload, s commands.Stream) (string, error) {
 	need := p.neededModules()
@@ -209,7 +209,7 @@ func (m *Manager) ensureCaddyModules(ctx context.Context, p Payload, s commands.
 	}
 	u, ok := runtime.CurrentEdgeUnit(m.o.FS)
 	if !ok {
-		return unknown("no falak-edge.service on this server")
+		return unknown("no forest-edge.service on this server")
 	}
 	if u.FrankenPHP {
 		return fmt.Sprintf("the edge is FrankenPHP (its Caddy has no %s module)", strings.Join(need, ", ")), nil
@@ -229,8 +229,8 @@ func (m *Manager) ensureCaddyModules(ctx context.Context, p Payload, s commands.
 	}
 	missing := missingModules(current, need)
 	if len(missing) == 0 {
-		// Upgrade a Falak build to the one shipped now; an operator's own Caddy with the module is left alone.
-		if b != nil && runtime.IsFalakCaddy(u.Binary) && path.Base(u.Binary) != path.Base(buildPath(b.SHA256)) {
+		// Upgrade a Forest build to the one shipped now; an operator's own Caddy with the module is left alone.
+		if b != nil && runtime.IsForestCaddy(u.Binary) && path.Base(u.Binary) != path.Base(buildPath(b.SHA256)) {
 			if why, failed := m.loadRLState().Failed[b.SHA256]; failed {
 				fmt.Fprintf(s.Stdout(), "keeping the current Caddy build (%s failed here before: %s)\n", b.SHA256[:12], why)
 				return "", nil
@@ -244,10 +244,10 @@ func (m *Manager) ensureCaddyModules(ctx context.Context, p Payload, s commands.
 		return "", nil
 	}
 	if b == nil {
-		return fmt.Sprintf("the edge's Caddy (%s) has no %s module and no Falak Caddy build was sent for this server", u.Binary, strings.Join(missing, ", ")), nil
+		return fmt.Sprintf("the edge's Caddy (%s) has no %s module and no Forest Caddy build was sent for this server", u.Binary, strings.Join(missing, ", ")), nil
 	}
 	if why, failed := m.loadRLState().Failed[b.SHA256]; failed {
-		return fmt.Sprintf("Falak's Caddy build %s failed on this server before: %s", b.SHA256[:12], why), nil
+		return fmt.Sprintf("Forest's Caddy build %s failed on this server before: %s", b.SHA256[:12], why), nil
 	}
 	return m.installBuild(ctx, u, current, need, b, s)
 }
@@ -275,16 +275,16 @@ func (m *Manager) installBuild(ctx context.Context, u runtime.EdgeUnit, current 
 		if err := m.o.FS.MkdirAll(runtime.CaddyBuildDir, 0o755); err != nil {
 			return "", err
 		}
-		fmt.Fprintf(s.Stdout(), "installing Falak's Caddy build (%s) %s\n", strings.Join(need, ", "), b.SHA256[:12])
+		fmt.Fprintf(s.Stdout(), "installing Forest's Caddy build (%s) %s\n", strings.Join(need, ", "), b.SHA256[:12])
 		if _, _, err := system.Download(ctx, m.o.HTTP, b.URL, b.SHA256, m.o.FS.P(dest), 0o755, nil); err != nil {
 			// A download can fail transiently: not remembered, the next apply tries again.
-			return "downloading Falak's Caddy build: " + shortErr(err), nil
+			return "downloading Forest's Caddy build: " + shortErr(err), nil
 		}
 	}
 	mods, err := m.modules(ctx, m.o.FS.P(dest))
 	if err != nil {
 		_, _ = m.o.FS.Remove(dest)
-		return fail("Falak's Caddy build does not run here: " + shortErr(err))
+		return fail("Forest's Caddy build does not run here: " + shortErr(err))
 	}
 	var missing []string
 	for mod := range current {
@@ -295,7 +295,7 @@ func (m *Manager) installBuild(ctx context.Context, u runtime.EdgeUnit, current 
 	missing = append(missing, missingModules(mods, need)...)
 	if len(missing) > 0 {
 		sort.Strings(missing)
-		return fail("Falak's Caddy build lacks modules the edge needs: " + strings.Join(missing, ", "))
+		return fail("Forest's Caddy build lacks modules the edge needs: " + strings.Join(missing, ", "))
 	}
 	target := u
 	target.Binary = m.o.FS.P(dest)
@@ -304,7 +304,7 @@ func (m *Manager) installBuild(ctx context.Context, u runtime.EdgeUnit, current 
 	// own Caddy accepts it. A validation that could not run, or a config the current Caddy rejects too, is not.
 	if err := runtime.ValidateEdgeConfig(ctx, m.o.Runner, m.o.FS, target); err != nil {
 		if !errors.Is(err, runtime.ErrConfigRejected) {
-			return "validating the edge's config with Falak's Caddy build: " + shortErr(err), nil
+			return "validating the edge's config with Forest's Caddy build: " + shortErr(err), nil
 		}
 		if cerr := runtime.ValidateEdgeConfig(ctx, m.o.Runner, m.o.FS, u); cerr != nil {
 			return "the edge's config is rejected by its current Caddy too: " + shortErr(cerr), nil
@@ -315,15 +315,15 @@ func (m *Manager) installBuild(ctx context.Context, u runtime.EdgeUnit, current 
 	if _, err := m.o.FS.WriteFile(m.swapMarkerPath(), marker, 0o600); err != nil {
 		return "", err
 	}
-	fmt.Fprintf(s.Stdout(), "falak-edge now runs %s\n", target.Binary)
+	fmt.Fprintf(s.Stdout(), "forest-edge now runs %s\n", target.Binary)
 	_, err = runtime.EnsureEdgeUnit(ctx, m.o.Runner, m.o.FS, s, target, true)
 	if err == nil {
 		err = m.waitAdmin(ctx)
 	}
 	if err != nil {
-		fmt.Fprintf(s.Stderr(), "falak-edge did not start with Falak's Caddy build (%v): rolling back to %s\n", err, u.Binary)
+		fmt.Fprintf(s.Stderr(), "forest-edge did not start with Forest's Caddy build (%v): rolling back to %s\n", err, u.Binary)
 		if rerr := m.rollback(ctx, u, s); rerr != nil {
-			return "", fmt.Errorf("Falak's Caddy build failed (%v) and rolling back failed: %w", err, rerr)
+			return "", fmt.Errorf("Forest's Caddy build failed (%v) and rolling back failed: %w", err, rerr)
 		}
 		_, _ = m.o.FS.Remove(m.swapMarkerPath())
 		return fail(fmt.Sprintf("the edge did not start with build %s (rolled back to %s): %s", b.SHA256[:12], u.Binary, shortErr(err)))
@@ -399,9 +399,9 @@ func shortErr(err error) string {
 	return s
 }
 
-// withoutFalakModules is what an edge without Falak's Caddy modules applies: every site's rate limits removed, DNS-01
+// withoutForestModules is what an edge without Forest's Caddy modules applies: every site's rate limits removed, DNS-01
 // certificates (per domain, the preview wildcard) obtained over HTTP like any other host, and no build.
-func (p Payload) withoutFalakModules() Payload {
+func (p Payload) withoutForestModules() Payload {
 	p.Sites = append([]Site(nil), p.Sites...)
 	for i := range p.Sites {
 		p.Sites[i].RateLimits = nil

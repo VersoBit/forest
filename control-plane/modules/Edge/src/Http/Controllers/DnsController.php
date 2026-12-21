@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Edge\Http\Controllers;
+namespace Forest\Edge\Http\Controllers;
 
-use Falak\Edge\Application\DomainOptions;
-use Falak\Edge\Contracts\DnsCheck;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
+use Forest\Edge\Application\DomainOptions;
+use Forest\Edge\Contracts\DnsCheck;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 

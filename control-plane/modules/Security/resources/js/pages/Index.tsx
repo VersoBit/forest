@@ -1,5 +1,5 @@
-import { DataTable } from '@/components/falak/data-table';
-import { RelativeTime } from '@/components/falak/relative-time';
+import { DataTable } from '@/components/forest/data-table';
+import { RelativeTime } from '@/components/forest/relative-time';
 import InfrastructureLayout from '@/layouts/infrastructure-layout';
 import { router } from '@inertiajs/react';
 import { ShieldCheck } from 'lucide-react';

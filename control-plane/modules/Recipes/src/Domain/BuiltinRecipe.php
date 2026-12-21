@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Recipes\Domain;
+namespace Forest\Recipes\Domain;
 
 /**
- * A read-only starter recipe shipped with Falak.
+ * A read-only starter recipe shipped with Forest.
  */
 final readonly class BuiltinRecipe
 {

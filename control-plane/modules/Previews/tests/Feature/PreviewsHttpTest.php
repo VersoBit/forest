@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Previews\Domain\Models\Preview;
-use Falak\Previews\Domain\Models\PreviewSettings;
-use Falak\SourceControl\Events\PullRequestOpened;
+use Forest\Identity\Contracts\Role;
+use Forest\Previews\Domain\Models\Preview;
+use Forest\Previews\Domain\Models\PreviewSettings;
+use Forest\SourceControl\Events\PullRequestOpened;
 use Inertia\Testing\AssertableInertia as Assert;
 
 require_once __DIR__.'/../Support/helpers.php';
@@ -121,8 +121,8 @@ it('lets only the operator organization\'s owners and admins set the preview dom
     $this->get('/settings/previews')->assertInertia(fn (Assert $page) => $page->where('can.manage', false));
     config(['previews.operator_organization' => $this->organization->id]);
     $this->get('/settings/previews')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Previews/Domain', false)->where('can.manage', true));
-    $this->put('/settings/previews', ['domain' => 'prv.falak.sh', 'server_id' => $this->server->id])->assertRedirect()->assertSessionHasNoErrors();
-    expect($this->domains->settings->domain)->toBe('prv.falak.sh');
+    $this->put('/settings/previews', ['domain' => 'prv.forest.example', 'server_id' => $this->server->id])->assertRedirect()->assertSessionHasNoErrors();
+    expect($this->domains->settings->domain)->toBe('prv.forest.example');
 
     // A developer of the operator, and the owner of another organization: read only.
     [$developer] = memberOf($this->organization, Role::Developer);
@@ -134,9 +134,9 @@ it('lets only the operator organization\'s owners and admins set the preview dom
         $this->actingAs($user)->delete('/settings/previews')->assertForbidden();
     }
 
-    expect($this->domains->settings->domain)->toBe('prv.falak.sh');
+    expect($this->domains->settings->domain)->toBe('prv.forest.example');
 
     // Several organizations and none recorded: nobody operates the preview domain.
     config(['previews.operator_organization' => '']);
-    $this->actingAs($this->owner)->put('/settings/previews', ['domain' => 'prv.falak.sh', 'server_id' => $this->server->id])->assertForbidden();
+    $this->actingAs($this->owner)->put('/settings/previews', ['domain' => 'prv.forest.example', 'server_id' => $this->server->id])->assertForbidden();
 });

@@ -11,7 +11,7 @@ import (
 	"github.com/coder/websocket"
 	cpty "github.com/creack/pty"
 
-	"github.com/OthmanHaba/falak/agent/internal/relay"
+	"github.com/VersoBit/forest/agent/internal/relay"
 )
 
 // Relay link timings.

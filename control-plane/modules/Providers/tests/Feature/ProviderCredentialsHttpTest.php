@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Providers\Domain\Models\ProviderCredential;
-use Falak\Providers\Events\ProviderCredentialAdded;
-use Falak\Providers\Events\ProviderCredentialRemoved;
+use Forest\Identity\Contracts\Role;
+use Forest\Providers\Domain\Models\ProviderCredential;
+use Forest\Providers\Events\ProviderCredentialAdded;
+use Forest\Providers\Events\ProviderCredentialRemoved;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;

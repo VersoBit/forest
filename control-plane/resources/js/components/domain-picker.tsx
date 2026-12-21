@@ -1,4 +1,4 @@
-import { Input, Skeleton } from '@/components/falak';
+import { Input, Skeleton } from '@/components/forest';
 import { registeredDomainPicker, type DomainPickerProps } from '@/lib/registry';
 import { Link2 } from 'lucide-react';
 import { Suspense } from 'react';

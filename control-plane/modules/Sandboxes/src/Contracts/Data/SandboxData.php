@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Sandboxes\Contracts\Data;
+namespace Forest\Sandboxes\Contracts\Data;
 
 final readonly class SandboxData
 {

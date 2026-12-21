@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Uptime\Infrastructure;
+namespace Forest\Uptime\Infrastructure;
 
-use Falak\Uptime\Application\Probing\ConnectOutcome;
-use Falak\Uptime\Application\Probing\GuardedProber;
-use Falak\Uptime\Application\Probing\HttpExchange;
-use Falak\Uptime\Application\Probing\TlsHandshake;
-use Falak\Uptime\Application\Probing\Transport;
-use Falak\Uptime\Domain\Enums\ErrorKind;
+use Forest\Uptime\Application\Probing\ConnectOutcome;
+use Forest\Uptime\Application\Probing\GuardedProber;
+use Forest\Uptime\Application\Probing\HttpExchange;
+use Forest\Uptime\Application\Probing\TlsHandshake;
+use Forest\Uptime\Application\Probing\Transport;
+use Forest\Uptime\Domain\Enums\ErrorKind;
 use OpenSSLCertificate;
 
 /**
@@ -16,7 +16,7 @@ use OpenSSLCertificate;
  */
 final class CurlTransport implements Transport
 {
-    public const USER_AGENT = 'Falak-Uptime/1.0 (+https://falak.sh)';
+    public const USER_AGENT = 'Forest-Uptime/1.0 (+https://github.com/VersoBit/forest)';
 
     private const TLS_ERRORS = [35, 51, 53, 54, 58, 59, 60, 64, 66, 77, 80, 82, 83, 90, 91];
 

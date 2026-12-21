@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Deployments\Domain\Models;
+namespace Forest\Deployments\Domain\Models;
 
-use Falak\Deployments\Domain\Enums\ReleaseStatus;
-use Falak\Kernel\Security\Casts\SealedArray;
+use Forest\Deployments\Domain\Enums\ReleaseStatus;
+use Forest\Kernel\Security\Casts\SealedArray;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
@@ -22,7 +22,7 @@ use Illuminate\Support\Carbon;
  * @property ?string $image
  * @property ?array{yaml: string, env: array<string, string>, leader: array<string, list<string>>, source: string, version?: ?int, pinned?: bool, registry?: bool} $compose rendered compose release
  * @property ?array<string, string> $environment the site variables its `.env` was written with (references resolved)
- * @property ?array<string, mixed> $config the unit's slice of the resolved falak.yaml it was released with
+ * @property ?array<string, mixed> $config the unit's slice of the resolved forest.yaml it was released with
  * @property ReleaseStatus $status
  * @property ?Carbon $activated_at
  * @property ?Carbon $auto_rolled_back_at its watch rolled it back: never an automatic rollback target

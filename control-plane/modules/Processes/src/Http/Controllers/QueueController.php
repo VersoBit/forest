@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Processes\Http\Controllers;
+namespace Forest\Processes\Http\Controllers;
 
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Kernel\Http\Controller;
-use Falak\Processes\Application\Actions\DeleteProcess;
-use Falak\Processes\Application\Actions\SaveWorker;
-use Falak\Processes\Domain\Models\Worker;
-use Falak\Processes\Http\Requests\ProcessRules;
-use Falak\Sites\Contracts\Data\SiteData;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Kernel\Http\Controller;
+use Forest\Processes\Application\Actions\DeleteProcess;
+use Forest\Processes\Application\Actions\SaveWorker;
+use Forest\Processes\Domain\Models\Worker;
+use Forest\Processes\Http\Requests\ProcessRules;
+use Forest\Sites\Contracts\Data\SiteData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -51,7 +51,7 @@ final class QueueController extends Controller
     {
         $model = Worker::query()->where('site_id', $site->id)->findOrFail(strtolower($id));
 
-        // Managed by the project's falak.yaml: changed through the file only.
+        // Managed by the project's forest.yaml: changed through the file only.
         app(ManagedResources::class)->managed('worker', $model->id)->guardWhole('worker', '/workers');
 
         return $model;

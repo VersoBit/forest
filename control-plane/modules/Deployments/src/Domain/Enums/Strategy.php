@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Deployments\Domain\Enums;
+namespace Forest\Deployments\Domain\Enums;
 
-use Falak\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\SiteRuntime;
 
 /**
  * Deployment strategies (ARCHITECTURE §5).

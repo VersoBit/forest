@@ -1,5 +1,6 @@
 # Ignore rules for images/db/mysql/Dockerfile (build context: repository root). Allow-list.
 *
 !agent/
+!images/db/mysql/series.sh
 agent/bin
 **/.DS_Store

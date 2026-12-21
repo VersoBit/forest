@@ -1,11 +1,11 @@
 <?php
 
-use Falak\Config\Contracts\ManagedFields;
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\User;
+use Forest\Config\Contracts\ManagedFields;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\User;
 use Tests\Support\FakeAgentGateway;
 
 require_once __DIR__.'/../Support/helpers.php';
@@ -103,10 +103,10 @@ it('answers 422 to a missing or mismatched confirmation', function () {
     expect($this->agents->dispatched('db.instance.delete'))->toBe([]);
 });
 
-it('refuses deleting a container falak.yaml declares (422)', function () {
+it('refuses deleting a container forest.yaml declares (422)', function () {
     $token = db_api_token($this->user, $this->organization->id);
     $managed = Mockery::mock(ManagedResources::class)->shouldIgnoreMissing();
-    $managed->shouldReceive('managed')->andReturn(new ManagedFields(['/memory'], 'abc1234', 'falak.yaml'));
+    $managed->shouldReceive('managed')->andReturn(new ManagedFields(['/memory'], 'abc1234', 'forest.yaml'));
     app()->instance(ManagedResources::class, $managed);
 
     $this->withToken($token)->deleteJson("/api/v1/databases/instances/{$this->instance->id}", ['confirm' => $this->instance->name])

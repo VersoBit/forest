@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Alerting\Infrastructure\Senders;
+namespace Forest\Alerting\Infrastructure\Senders;
 
-use Falak\Alerting\Application\AlertMessage;
-use Falak\Alerting\Domain\Enums\ChannelType;
+use Forest\Alerting\Application\AlertMessage;
+use Forest\Alerting\Domain\Enums\ChannelType;
 
 /**
  * One implementation per channel type: config validation, masking for the UI, and delivery.

@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Edge\Http\Controllers\DnsController;
-use Falak\Edge\Http\Controllers\RateLimitController;
+use Forest\Edge\Http\Controllers\DnsController;
+use Forest\Edge\Http\Controllers\RateLimitController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'org'])->prefix('v1')->name('api.v1.')->group(function () {

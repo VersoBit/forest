@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Config\Domain\Models;
+namespace Forest\Config\Domain\Models;
 
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Servers\Contracts\ServerDirectory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * A project's falak.yaml: where it lives (connection, repository, path) and whether the project follows it.
+ * A project's forest.yaml: where it lives (connection, repository, path) and whether the project follows it.
  *
  * @property string $id
  * @property string $organization_id

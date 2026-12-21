@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Providers\Contracts\Data\Machine;
-use Falak\Providers\Contracts\Data\MachineSpec;
-use Falak\Providers\Contracts\Exceptions\ProviderException;
-use Falak\Providers\Infrastructure\Adapters\ContaboAdapter;
+use Forest\Providers\Contracts\Data\Machine;
+use Forest\Providers\Contracts\Data\MachineSpec;
+use Forest\Providers\Contracts\Exceptions\ProviderException;
+use Forest\Providers\Infrastructure\Adapters\ContaboAdapter;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -171,8 +171,8 @@ it('reuses an identical ssh secret, otherwise creates one', function () {
 
     $adapter = contabo();
 
-    expect($adapter->uploadSshKey('falak-dev', PROVIDERS_TEST_KEY))->toBe('9')
-        ->and($adapter->uploadSshKey('falak-dev', PROVIDERS_TEST_KEY))->toBe('10');
+    expect($adapter->uploadSshKey('forest-dev', PROVIDERS_TEST_KEY))->toBe('9')
+        ->and($adapter->uploadSshKey('forest-dev', PROVIDERS_TEST_KEY))->toBe('10');
 
     Http::assertSent(fn (Request $r) => $r->method() === 'POST' && $r->url() === 'https://api.contabo.com/v1/secrets' && $r['type'] === 'ssh');
 });

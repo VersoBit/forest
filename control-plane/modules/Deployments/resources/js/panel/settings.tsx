@@ -12,7 +12,7 @@ import {
     managedCovers,
     toast,
     type ManagedConfig,
-} from '@/components/falak';
+} from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { HttpError, errorMessage, requestJson, type HttpMethod } from '@/lib/http';
 import { type ServiceTabProps } from '@/lib/registry';
@@ -46,11 +46,11 @@ interface DeploySettingsData {
     hasHook: boolean;
     watch: WatchSettings & { migrations: boolean; production: boolean };
     can: { manage: boolean };
-    /** Settings the project's falak.yaml manages (/deploy/...): read-only here. Null when none. */
+    /** Settings the project's forest.yaml manages (/deploy/...): read-only here. Null when none. */
     config: ManagedConfig | null;
 }
 
-/** Input fields => what they are in falak.yaml (pointers relative to the unit). */
+/** Input fields => what they are in forest.yaml (pointers relative to the unit). */
 const DEPLOY_PATHS: Partial<Record<keyof DeploySettings, string>> = {
     strategy: '/deploy/strategy',
     batch_size: '/deploy/batch_size',

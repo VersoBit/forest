@@ -1,13 +1,13 @@
 <?php
 
-use Falak\Databases\Contracts\DatabaseProvisioner;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Projects\Contracts\VariableReferences;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Sites\Application\Compose\FalakAdjustments;
-use Falak\Sites\Contracts\ComposeServiceExtraction;
-use Falak\Sites\Contracts\SiteFactory;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Databases\Contracts\DatabaseProvisioner;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Projects\Contracts\VariableReferences;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Sites\Application\Compose\ForestAdjustments;
+use Forest\Sites\Contracts\ComposeServiceExtraction;
+use Forest\Sites\Contracts\SiteFactory;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\Yaml\Yaml;
 use Tests\Support\FakeAgentGateway;
@@ -15,7 +15,7 @@ use Tests\Support\FakeAgentGateway;
 require_once __DIR__.'/../Support/helpers.php';
 
 /*
- * Compose apps' Redis / Valkey services as Falak database containers: the official images only, a container on the
+ * Compose apps' Redis / Valkey services as Forest database containers: the official images only, a container on the
  * stack's server sized from the service's flags, the stack's references rewritten, the stack's containers reaching it
  * by name on the environment's network.
  */
@@ -75,7 +75,7 @@ beforeEach(function () {
     $this->extraction = app(ComposeServiceExtraction::class);
 });
 
-it('replaces an official redis service with a Falak Redis container on the stack server, its flags kept and its references rewritten', function () {
+it('replaces an official redis service with a Forest Redis container on the stack server, its flags kept and its references rewritten', function () {
     $server = compose_redis_server($this);
     $stack = compose_redis_stack($this, $server);
 
@@ -86,7 +86,7 @@ it('replaces an official redis service with a Falak Redis container on the stack
         ->and($database->name)->toBe("{$stack->slug}-cache")
         ->and($database->serverId)->toBe($server->id)
         // --maxmemory 256mb: the engine gets 80% of the container's limit.
-        ->and($create['payload']['instance'])->toMatchArray(['engine' => 'redis', 'version' => '7.4', 'memory_bytes' => 320 * 1024 ** 2, 'network' => 'falak-env-'.strtolower($this->environment->id)])
+        ->and($create['payload']['instance'])->toMatchArray(['engine' => 'redis', 'version' => '7.4', 'memory_bytes' => 320 * 1024 ** 2, 'network' => 'forest-env-'.strtolower($this->environment->id)])
         ->and((array) $create['payload']['instance']['settings'])->toBe(['eviction' => 'allkeys-lru', 'persistence' => 'aof'])
         ->and(databases_schema_errors($create))->toBe([])
         ->and($stack->refresh()->compose_services['cache'])->toMatchArray(['mode' => 'database', 'database_id' => $database->id])
@@ -97,7 +97,7 @@ it('replaces an official redis service with a Falak Redis container on the stack
         'app' => [
             'CACHE_URL' => '${{ Shop cache.REDIS_URL }}/1',
             'REDIS_HOST' => '${{ Shop cache.REDIS_HOST }}',
-            // A Falak Redis always has a password: it joins REDIS_HOST, with the port.
+            // A Forest Redis always has a password: it joins REDIS_HOST, with the port.
             'REDIS_PASSWORD' => '${{ Shop cache.REDIS_PASSWORD }}',
             'REDIS_PORT' => '${{ Shop cache.REDIS_PORT }}',
         ],
@@ -110,23 +110,23 @@ it('replaces an official redis service with a Falak Redis container on the stack
     // The stack's containers reach it by name on the environment network.
     $dotenv = $this->extraction->rewrites($stack->id)->dotenv();
     $resolved = app(VariableReferences::class)->resolve($this->environment->id, $stack->id, $dotenv);
-    $host = "falak-db-{$create['payload']['instance']['id']}";
-    $password = $resolved->variables['FALAK_SVC_APP_REDIS_PASSWORD'];
+    $host = "forest-db-{$create['payload']['instance']['id']}";
+    $password = $resolved->variables['FOREST_SVC_APP_REDIS_PASSWORD'];
     expect($resolved->errors)->toBe([])
-        ->and($resolved->variables['FALAK_SVC_APP_REDIS_HOST'])->toBe($host)
-        ->and($resolved->variables['FALAK_SVC_APP_REDIS_PORT'])->toBe('6379')
+        ->and($resolved->variables['FOREST_SVC_APP_REDIS_HOST'])->toBe($host)
+        ->and($resolved->variables['FOREST_SVC_APP_REDIS_PORT'])->toBe('6379')
         ->and($password)->toMatch('/^[A-Za-z0-9]{32}$/')
-        ->and($resolved->variables['FALAK_SVC_APP_CACHE_URL'])->toBe("redis://default:{$password}@{$host}:6379/1")
-        ->and($resolved->variables['FALAK_SVC_WORKER_QUEUE_ADDR'])->toBe("{$host}:6379");
+        ->and($resolved->variables['FOREST_SVC_APP_CACHE_URL'])->toBe("redis://default:{$password}@{$host}:6379/1")
+        ->and($resolved->variables['FOREST_SVC_WORKER_QUEUE_ADDR'])->toBe("{$host}:6379");
 
     // Rendering: the service is gone, the remaining services read the rewritten variables (REDIS_PASSWORD added).
-    $doc = FalakAdjustments::apply(Yaml::parse(CACHE_STACK), $stack->refresh()->composeConfig(), null, $this->extraction->rewrites($stack->id))['doc'];
+    $doc = ForestAdjustments::apply(Yaml::parse(CACHE_STACK), $stack->refresh()->composeConfig(), null, $this->extraction->rewrites($stack->id))['doc'];
     expect($doc['services'])->not->toHaveKey('cache')
-        ->and($doc['services']['app']['environment'])->toMatchArray(['REDIS_HOST' => '${FALAK_SVC_APP_REDIS_HOST}', 'REDIS_PORT' => '${FALAK_SVC_APP_REDIS_PORT}', 'REDIS_PASSWORD' => '${FALAK_SVC_APP_REDIS_PASSWORD}', 'SESSION_DRIVER' => 'redis'])
-        ->and($doc['services']['worker']['environment'])->toBe(['BROKER=${FALAK_SVC_WORKER_BROKER}', 'QUEUE_ADDR=${FALAK_SVC_WORKER_QUEUE_ADDR}', 'OTHER=mycache:6379']);
+        ->and($doc['services']['app']['environment'])->toMatchArray(['REDIS_HOST' => '${FOREST_SVC_APP_REDIS_HOST}', 'REDIS_PORT' => '${FOREST_SVC_APP_REDIS_PORT}', 'REDIS_PASSWORD' => '${FOREST_SVC_APP_REDIS_PASSWORD}', 'SESSION_DRIVER' => 'redis'])
+        ->and($doc['services']['worker']['environment'])->toBe(['BROKER=${FOREST_SVC_WORKER_BROKER}', 'QUEUE_ADDR=${FOREST_SVC_WORKER_QUEUE_ADDR}', 'OTHER=mycache:6379']);
 });
 
-it('creates a Falak Valkey container from valkey/valkey on any server', function () {
+it('creates a Forest Valkey container from valkey/valkey on any server', function () {
     $server = compose_redis_server($this);
     $stack = compose_redis_stack($this, $server);
 
@@ -187,7 +187,7 @@ YAML;
         ->and($this->extraction->rewrites($created->site->id)->forService('probe'))->toHaveKeys(['REDIS_HOST', 'REDIS_PORT', 'REDIS_PASSWORD']);
 });
 
-it('leaves rediss:// references pointing at the service with a warning: a Falak instance has no TLS', function () {
+it('leaves rediss:// references pointing at the service with a warning: a Forest instance has no TLS', function () {
     $server = compose_redis_server($this);
     $yaml = <<<'YAML'
 services:
@@ -206,7 +206,7 @@ YAML;
         'compose_services' => ['cache' => ['mode' => 'database', 'engine' => 'redis']],
     ]);
 
-    expect($created->warnings)->toBe(["cache: REDIS_URL (app) connects over TLS (rediss:// / valkeys://), which a Falak instance doesn't offer, so it was left pointing at cache: point it at the Falak instance's REDIS_URL (redis://) yourself."])
+    expect($created->warnings)->toBe(["cache: REDIS_URL (app) connects over TLS (rediss:// / valkeys://), which a Forest instance doesn't offer, so it was left pointing at cache: point it at the Forest instance's REDIS_URL (redis://) yourself."])
         ->and(Site::query()->findOrFail($created->site->id)->compose_services['cache']['tls_references'])->toBe(['REDIS_URL (app)'])
         // The plain host is rewritten; the TLS URL and its group's password are not.
         ->and(array_keys($this->extraction->rewrites($created->site->id)->forService('app')))->toBe(['QUEUE_HOST']);

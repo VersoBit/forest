@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // Docker publishes ports with its own NAT rules, which the host firewall (nftables input chain) never sees: a port
@@ -16,7 +16,7 @@ import (
 // Loopback (127.0.0.1) never leaves the host and needs no rule.
 
 // fwChain is the instance's chain (iptables names are at most 28 characters).
-func fwChain(id string) string { return "FALAK-DB-" + id[len(id)-16:] }
+func fwChain(id string) string { return "FOREST-DB-" + id[len(id)-16:] }
 
 func (db *DB) iptables(ctx context.Context, args ...string) (runner.Result, error) {
 	return db.d.Runner.Run(ctx, runner.Cmd{Name: "iptables", Args: append([]string{"-w"}, args...)})

@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Edge\Infrastructure;
+namespace Forest\Edge\Infrastructure;
 
-use Falak\Edge\Contracts\CloudflareRanges;
-use Falak\Edge\Domain\Models\CloudflareTunnel;
-use Falak\Edge\Domain\Models\OriginLock;
-use Falak\Network\Contracts\WebOriginPolicy;
+use Forest\Edge\Contracts\CloudflareRanges;
+use Forest\Edge\Domain\Models\CloudflareTunnel;
+use Forest\Edge\Domain\Models\OriginLock;
+use Forest\Network\Contracts\WebOriginPolicy;
 
 /**
  * Web ports of servers locked down behind Cloudflare. `closed` only holds while the server's tunnel is running:

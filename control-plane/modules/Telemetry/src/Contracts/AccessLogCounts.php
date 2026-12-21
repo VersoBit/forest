@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Telemetry\Contracts;
+namespace Forest\Telemetry\Contracts;
 
 use DateTimeInterface;
-use Falak\Telemetry\Contracts\Data\RequestCounts;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
+use Forest\Telemetry\Contracts\Data\RequestCounts;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
 
 /**
  * Aggregates of a site's edge access log ({@see AccessLogs}): request and 5xx counts, counted by Loki.

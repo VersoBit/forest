@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Events\OrganizationDeleted;
-use Falak\Insights\Application\Actions\PruneInsights;
-use Falak\Insights\Domain\Models\Issue;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Events\OrganizationDeleted;
+use Forest\Insights\Application\Actions\PruneInsights;
+use Forest\Insights\Domain\Models\Issue;
 use Illuminate\Support\Facades\DB;
 
 require_once __DIR__.'/../Support/helpers.php';

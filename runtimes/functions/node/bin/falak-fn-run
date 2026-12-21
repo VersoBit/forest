@@ -1,2 +1,0 @@
-#!/bin/sh
-exec node --disable-warning=ExperimentalWarning /opt/falak-fn/shared/run.mjs "$@"

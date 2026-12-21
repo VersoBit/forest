@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Limits\Infrastructure;
+namespace Forest\Limits\Infrastructure;
 
-use Falak\Limits\Contracts\ServiceHealth;
-use Falak\Limits\Domain\Models\ServiceState;
+use Forest\Limits\Contracts\ServiceHealth;
+use Forest\Limits\Domain\Models\ServiceState;
 use Illuminate\Database\Eloquent\Builder;
 
 final class EloquentServiceHealth implements ServiceHealth

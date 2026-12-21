@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Edge\Application;
+namespace Forest\Edge\Application;
 
-use Falak\Edge\Contracts\EdgeRoutes;
-use Falak\Edge\Infrastructure\RouteCompiler;
+use Forest\Edge\Contracts\EdgeRoutes;
+use Forest\Edge\Infrastructure\RouteCompiler;
 
 /**
  * Schedules a (debounced) re-apply on every server whose config depends on a site.

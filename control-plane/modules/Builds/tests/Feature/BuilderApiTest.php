@@ -1,29 +1,30 @@
 <?php
 
-use Falak\Builds\Application\Actions\CreateExternalBuilder;
-use Falak\Builds\Application\Artifacts\ArtifactStorage;
-use Falak\Builds\Application\BuildConfiguration;
-use Falak\Builds\Application\BuildProgress;
-use Falak\Builds\Application\JobPayload;
-use Falak\Builds\Application\Jobs\ExpireBuilds;
-use Falak\Builds\Application\Jobs\PruneArtifacts;
-use Falak\Builds\Contracts\BuildService;
-use Falak\Builds\Contracts\BuildStatus;
-use Falak\Builds\Contracts\Data\BuildRequest;
-use Falak\Builds\Domain\Models\Build;
-use Falak\Builds\Domain\Models\Builder;
-use Falak\Builds\Events\BuildCancelled;
-use Falak\Builds\Events\BuildFailed;
-use Falak\Builds\Events\BuildSucceeded;
-use Falak\Builds\Infrastructure\EloquentBuildService;
-use Falak\Deployments\Application\Actions\TriggerDeployment;
-use Falak\Deployments\Domain\Enums\DeploymentStatus;
-use Falak\Deployments\Domain\Enums\Trigger;
-use Falak\Deployments\Domain\Models\OutputLine;
-use Falak\Identity\Contracts\Role;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Servers\Events\ServerProvisioned;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Builds\Application\Actions\CreateExternalBuilder;
+use Forest\Builds\Application\Artifacts\ArtifactStorage;
+use Forest\Builds\Application\BuildConfiguration;
+use Forest\Builds\Application\BuildProgress;
+use Forest\Builds\Application\JobPayload;
+use Forest\Builds\Application\Jobs\ExpireBuilds;
+use Forest\Builds\Application\Jobs\PruneArtifacts;
+use Forest\Builds\Application\Registry;
+use Forest\Builds\Contracts\BuildService;
+use Forest\Builds\Contracts\BuildStatus;
+use Forest\Builds\Contracts\Data\BuildRequest;
+use Forest\Builds\Domain\Models\Build;
+use Forest\Builds\Domain\Models\Builder;
+use Forest\Builds\Events\BuildCancelled;
+use Forest\Builds\Events\BuildFailed;
+use Forest\Builds\Events\BuildSucceeded;
+use Forest\Builds\Infrastructure\EloquentBuildService;
+use Forest\Deployments\Application\Actions\TriggerDeployment;
+use Forest\Deployments\Domain\Enums\DeploymentStatus;
+use Forest\Deployments\Domain\Enums\Trigger;
+use Forest\Deployments\Domain\Models\OutputLine;
+use Forest\Identity\Contracts\Role;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Servers\Events\ServerProvisioned;
+use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -31,13 +32,13 @@ use Illuminate\Support\Str;
 require_once __DIR__.'/../../../Deployments/tests/Support/helpers.php';
 
 beforeEach(function () {
-    $this->artifacts = sys_get_temp_dir().'/falak-artifacts-'.Str::random(8);
+    $this->artifacts = sys_get_temp_dir().'/forest-artifacts-'.Str::random(8);
     config([
         'builds.artifacts.driver' => 'local',
         'builds.artifacts.local.root' => $this->artifacts,
-        'builds.artifacts.local.url' => 'http://falak.test',
+        'builds.artifacts.local.url' => 'http://forest.test',
         'builds.local_builder.token' => 'local-builder-token-123',
-        'builds.registry.username' => 'falak',
+        'builds.registry.username' => 'forest',
         'builds.registry.password' => 'registry-secret',
     ]);
     app()->forgetInstance(ArtifactStorage::class);
@@ -106,7 +107,7 @@ it('hands out a native job with short-lived clone credentials and a presigned up
         ->and($job['runtime'])->toBe('php')
         ->and($job['env'])->toBe(['VITE_APP_NAME' => 'Shop'])
         ->and($job['timeout_s'])->toBe(1800)
-        ->and($job['native']['upload']['url'])->toStartWith('https://falak.test/api/internal/artifacts/')
+        ->and($job['native']['upload']['url'])->toStartWith('https://forest.test/api/internal/artifacts/')
         ->and($build->refresh()->status)->toBe(BuildStatus::Assigned);
 
     // Credentials are never persisted.
@@ -147,11 +148,11 @@ it('names the secret build variables so the builder masks them in the log', func
     expect(next_job()->assertOk()->json('mask'))->toBe(['NPM_TOKEN']);
 });
 
-it('hands native jobs the build and install command overrides from FALAK_BUILD_COMMAND / FALAK_INSTALL_COMMAND', function () {
+it('hands native jobs the build and install command overrides from FOREST_BUILD_COMMAND / FOREST_INSTALL_COMMAND', function () {
     $world = builds_world();
     $version = $world->site->environmentVersions()->first();
     $plain = app(BuildConfiguration::class)->cacheKey(app(SiteDirectory::class)->find($world->site->id), 'native', str_repeat('a', 40));
-    $version->forceFill(['variables' => ['FALAK_BUILD_COMMAND' => 'pnpm exec playwright install chromium && pnpm run build', 'FALAK_INSTALL_COMMAND' => ' ']])->save();
+    $version->forceFill(['variables' => ['FOREST_BUILD_COMMAND' => 'pnpm exec playwright install chromium && pnpm run build', 'FOREST_INSTALL_COMMAND' => ' ']])->save();
     request_build($world);
 
     $native = next_job()->assertOk()->json('native');
@@ -215,7 +216,7 @@ it('runs the build lifecycle from builder events and verifies the uploaded artif
 
     // Agents download through a presigned https URL (deploy.fetch).
     $artifact = app(BuildService::class)->artifactFor($build->id, 600);
-    expect($artifact->url)->toStartWith('https://falak.test/api/internal/artifacts/')->and($artifact->sha256)->toBe($sha);
+    expect($artifact->url)->toStartWith('https://forest.test/api/internal/artifacts/')->and($artifact->sha256)->toBe($sha);
     expect($this->get($artifact->url)->assertOk()->streamedContent())->toBe($tarball);
     $this->get(preg_replace('/signature=[^&]+/', 'signature=forged', $artifact->url))->assertForbidden();
 });
@@ -289,22 +290,22 @@ it('hands docker jobs the registry image and credentials', function () {
     $job = next_job()->json();
 
     expect($job['docker'])->toBe([
-        'image' => "registry.falak.local/falak/{$world->site->slug}:{$build->id}",
+        'image' => "registry.forest.local/forest/{$world->site->slug}:{$build->id}",
         'dockerfile' => 'docker/Dockerfile',
         'build_args' => ['APP_ENV' => 'production'], // exposed to the deploy script by the fixture
         'registry' => $job['docker']['registry'],
         'push' => true,
     ])->and($job)->not->toHaveKey('native')
         // A scoped credential (push to this site's repositories), never the operator one.
-        ->and($job['docker']['registry']['username'])->toBe('falak-scoped')
+        ->and($job['docker']['registry']['username'])->toBe('forest-scoped')
         ->and(json_encode($job))->not->toContain('registry-secret');
 
     post_events($build->id, [['command_id' => $build->id, 'seq' => 0, 'kind' => 'finished', 'exit_code' => 0, 'at' => now()->toIso8601ZuluString(),
         'result' => ['image' => ['ref' => $job['docker']['image'], 'digest' => 'sha256:'.str_repeat('b', 64)]]]]);
 
     $image = app(BuildService::class)->imageFor($build->id);
-    expect($image->ref)->toBe("registry.falak.local/falak/{$world->site->slug}@sha256:".str_repeat('b', 64))
-        ->and($image->registryAuth['username'])->toBe('falak-scoped')
+    expect($image->ref)->toBe("registry.forest.local/forest/{$world->site->slug}@sha256:".str_repeat('b', 64))
+        ->and($image->registryAuth['username'])->toBe('forest-scoped')
         ->and($image->registryAuth['password'])->not->toBe('registry-secret');
 });
 
@@ -313,7 +314,7 @@ it('hands compose sites a compose build job and stores the built images', functi
     $world = builds_world(site: ['runtime' => 'compose', 'build_mode' => 'docker', 'framework' => 'docker', 'php_version' => null, 'compose_source' => 'repo', 'compose_file' => 'deploy/compose.yaml']);
     $build = request_build($world);
     $job = next_job()->json();
-    $prefix = "registry.falak.local/falak/{$world->site->slug}";
+    $prefix = "registry.forest.local/forest/{$world->site->slug}";
 
     expect($job['mode'])->toBe('docker')
         ->and($job)->not->toHaveKey('docker')
@@ -324,7 +325,7 @@ it('hands compose sites a compose build job and stores the built images', functi
             'build_args' => ['APP_ENV' => 'production'], // exposed to the deploy script by the fixture
             'registry' => $job['compose']['registry'],
         ])
-        ->and($job['compose']['registry']['username'])->toBe('falak-scoped');
+        ->and($job['compose']['registry']['username'])->toBe('forest-scoped');
 
     post_events($build->id, [['command_id' => $build->id, 'seq' => 0, 'kind' => 'finished', 'exit_code' => 0, 'at' => now()->toIso8601ZuluString(),
         'result' => ['build_id' => $build->id, 'mode' => 'docker', 'duration_ms' => 5, 'compose' => [
@@ -337,7 +338,7 @@ it('hands compose sites a compose build job and stores the built images', functi
     expect($build->refresh()->status)->toBe(BuildStatus::Succeeded)
         ->and($compose->file)->toBe('deploy/compose.yaml')
         ->and($compose->images)->toBe(['app' => "{$prefix}/app@sha256:".str_repeat('c', 64)])
-        ->and($compose->registryAuth['username'])->toBe('falak-scoped')
+        ->and($compose->registryAuth['username'])->toBe('forest-scoped')
         ->and(app(BuildService::class)->imageFor($build->id)?->ref)->toBeNull();
 
     // Identical rebuild requests reuse the compose result.
@@ -439,7 +440,7 @@ it('prunes artifacts beyond the per-site retention', function () {
         ->and(app(BuildService::class)->artifactFor($builds[0]->id))->toBeNull();
 });
 
-it('installs falak-builder on builder servers when they finish provisioning', function () {
+it('installs forest-builder on builder servers when they finish provisioning', function () {
     $world = builds_world();
     $server = sites_server($world->organization->id, ['type' => ServerType::Builder, 'name' => 'builder-1']);
 
@@ -450,12 +451,12 @@ it('installs falak-builder on builder servers when they finish provisioning', fu
 
     expect($builder->kind)->toBe('server')
         ->and($builder->organization_id)->toBe($world->organization->id)
-        ->and($env['path'])->toBe('/etc/falak/builder.env')
+        ->and($env['path'])->toBe('/etc/forest/builder.env')
         ->and($env['mode'])->toBe('0600')
-        ->and($env['content'])->toContain('FALAK_BUILDER_TOKEN=kbt_')
-        ->and($world->agents->last('system.exec')['payload']['script'])->toContain('systemctl restart falak-builder');
+        ->and($env['content'])->toContain('FOREST_BUILDER_TOKEN=kbt_')
+        ->and($world->agents->last('system.exec')['payload']['script'])->toContain('systemctl restart forest-builder');
 
-    preg_match('/FALAK_BUILDER_TOKEN=(\S+)/', $env['content'], $m);
+    preg_match('/FOREST_BUILDER_TOKEN=(\S+)/', $env['content'], $m);
     next_job($m[1])->assertNoContent();
 });
 
@@ -491,7 +492,7 @@ it('deploys end to end with the real build pipeline', function () {
 
     $fetch = $world->agents->dispatched('deploy.hook') ? (deploy_complete($world->agents, 'deploy.hook') ? $world->agents->last('deploy.fetch') : null) : null;
     expect($fetch['payload']['artifact'])->toMatchArray(['sha256' => hash('sha256', $tarball), 'size_bytes' => strlen($tarball), 'format' => 'tar.gz'])
-        ->and($fetch['payload']['artifact']['url'])->toStartWith('https://falak.test/api/internal/artifacts/');
+        ->and($fetch['payload']['artifact']['url'])->toStartWith('https://forest.test/api/internal/artifacts/');
 
     deploy_run_all($world->agents);
 
@@ -547,7 +548,7 @@ it('fails a running build whose builder stops heartbeating, and answers heartbea
     // The builder learns it on its next heartbeat and aborts.
     test()->withToken('local-builder-token-123')->postJson("/api/internal/builds/{$build->id}/heartbeat")->assertStatus(410);
 
-    // Builders without run ids (older falak-builder) are left to the build timeout.
+    // Builders without run ids (older forest-builder) are left to the build timeout.
     $legacy = request_build($world, str_repeat('d', 40));
     next_job();
     $legacy->refresh()->forceFill(['status' => BuildStatus::Running, 'started_at' => now()->subMinutes(5), 'heartbeat_at' => now()->subMinutes(5)])->save();
@@ -565,7 +566,7 @@ it('fails a running build whose builder stops heartbeating, and answers heartbea
  */
 function registry_token(array $auth, array $scopes)
 {
-    $query = implode('&', ['service=falak-registry', ...array_map(fn (string $s) => 'scope='.rawurlencode($s), $scopes)]);
+    $query = implode('&', ['service=forest-registry', ...array_map(fn (string $s) => 'scope='.rawurlencode($s), $scopes)]);
 
     return test()->call('GET', "/api/internal/registry/token?{$query}", [], [], [], [
         'HTTP_AUTHORIZATION' => 'Basic '.base64_encode("{$auth['username']}:{$auth['password']}"),
@@ -573,18 +574,22 @@ function registry_token(array $auth, array $scopes)
     ]);
 }
 
-/** The `access` claim of a token, after checking its RS256 signature against the token key. */
+/** The `access` claim of a token, after checking its RS256 signature and Distribution Registry 3 `kid`. */
 function registry_access(string $jwt): array
 {
-    [$header, $claims, $signature] = explode('.', $jwt);
+    [$encodedHeader, $encodedClaims, $signature] = explode('.', $jwt);
     $decode = fn (string $part) => base64_decode(strtr($part, '-_', '+/'));
-    $public = openssl_pkey_get_details(openssl_pkey_get_private(file_get_contents(config('builds.registry.token.key'))))['key'];
+    $private = openssl_pkey_get_private(file_get_contents(config('builds.registry.token.key')));
+    $details = openssl_pkey_get_details($private);
+    $public = $details['key'];
+    $b64 = fn (string $bytes) => rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
+    $jwk = '{"e":"'.$b64(ltrim((string) $details['rsa']['e'], "\0")).'","kty":"RSA","n":"'.$b64(ltrim((string) $details['rsa']['n'], "\0")).'"}';
 
-    expect(openssl_verify("{$header}.{$claims}", $decode($signature), $public, OPENSSL_ALGO_SHA256))->toBe(1)
-        ->and(json_decode($decode($header), true)['kid'])->toMatch('/^([A-Z2-7]{4}:){11}[A-Z2-7]{4}$/');
+    expect(openssl_verify("{$encodedHeader}.{$encodedClaims}", $decode($signature), $public, OPENSSL_ALGO_SHA256))->toBe(1)
+        ->and(json_decode($decode($encodedHeader), true)['kid'])->toBe($b64(hash('sha256', $jwk, true)));
 
-    $claims = json_decode($decode($claims), true);
-    expect($claims['aud'])->toBe('falak-registry')->and($claims['exp'])->toBeLessThanOrEqual(now()->getTimestamp() + 300);
+    $claims = json_decode($decode($encodedClaims), true);
+    expect($claims['aud'])->toBe('forest-registry')->and($claims['exp'])->toBeLessThanOrEqual(now()->getTimestamp() + 300);
 
     return $claims['access'];
 }
@@ -592,13 +597,13 @@ function registry_access(string $jwt): array
 it('grants deploy credentials pull on their own organization\'s repositories only', function () {
     $other = deploy_world(actingAs: false); // another organization's site
     $world = builds_world();
-    $own = "falak/{$world->site->slug}";
-    $theirs = "falak/{$other->site->slug}";
+    $own = "forest/{$world->site->slug}";
+    $theirs = "forest/{$other->site->slug}";
 
     // A compose file naming both: the credential covers only the own site's repositories.
-    $auth = app(BuildService::class)->registryAuth($world->site->organization_id, "image: registry.falak.local/{$own}/app@sha256:aa\nimage: registry.falak.local/{$theirs}:x\n");
-    expect($auth['username'])->toBe('falak-scoped')->and($auth['password'])->not->toBe('registry-secret')
-        ->and(app(BuildService::class)->registryAuth($world->site->organization_id, "registry.falak.local/{$theirs}:x"))->toBeNull();
+    $auth = app(BuildService::class)->registryAuth($world->site->organization_id, "image: registry.forest.local/{$own}/app@sha256:aa\nimage: registry.forest.local/{$theirs}:x\n");
+    expect($auth['username'])->toBe('forest-scoped')->and($auth['password'])->not->toBe('registry-secret')
+        ->and(app(BuildService::class)->registryAuth($world->site->organization_id, "registry.forest.local/{$theirs}:x"))->toBeNull();
 
     $token = registry_token($auth, ["repository:{$own}/app:pull,push", "repository:{$theirs}:pull", 'registry:catalog:*'])->assertOk()->json('token');
 
@@ -611,36 +616,75 @@ it('grants builders push only to the repository of the build assigned to them, w
     $world = builds_world(site: ['runtime' => 'docker', 'build_mode' => 'docker', 'framework' => 'docker', 'php_version' => null, 'app_port' => 3000]);
     $build = request_build($world);
     $auth = next_job()->json('docker.registry');
-    $own = "falak/{$world->site->slug}";
+    $own = "forest/{$world->site->slug}";
 
-    $token = registry_token($auth, ["repository:{$own}:pull,push", "repository:falak/{$other->site->slug}:pull,push"])->assertOk()->json('token');
+    $token = registry_token($auth, ["repository:{$own}:pull,push", "repository:forest/{$other->site->slug}:pull,push"])->assertOk()->json('token');
     expect(registry_access($token))->toBe([['type' => 'repository', 'name' => $own, 'actions' => ['pull', 'push']]]);
 
     // Once the build is over, its credential is worthless.
     post_events($build->id, [['command_id' => $build->id, 'seq' => 0, 'kind' => 'finished', 'exit_code' => 1, 'at' => now()->toIso8601ZuluString()]]);
     expect($build->refresh()->status->isTerminal())->toBeTrue();
-    registry_token($auth, ["repository:{$own}:push"])->assertUnauthorized()->assertHeader('WWW-Authenticate', 'Basic realm="falak-registry"');
+    registry_token($auth, ["repository:{$own}:push"])->assertUnauthorized()->assertHeader('WWW-Authenticate', 'Basic realm="forest-registry"');
 });
 
 it('rejects expired, forged and unknown registry credentials; the operator credential gets what it asks for', function () {
     $world = builds_world();
-    $own = "falak/{$world->site->slug}";
-    $auth = app(BuildService::class)->registryAuth($world->site->organization_id, "registry.falak.local/{$own}:x");
+    $own = "forest/{$world->site->slug}";
+    $auth = app(BuildService::class)->registryAuth($world->site->organization_id, "registry.forest.local/{$own}:x");
     registry_token($auth, ["repository:{$own}:pull"])->assertOk();
 
     // A widened repository list under the old signature.
     [$body, $mac] = explode('.', $auth['password']);
     $claims = json_decode(base64_decode(strtr($body, '-_', '+/')), true);
-    $forged = rtrim(strtr(base64_encode(json_encode([...$claims, 'r' => ['falak']])), '+/', '-_'), '=').'.'.$mac;
-    registry_token([...$auth, 'password' => $forged], ['repository:falak/x:pull'])->assertUnauthorized();
-    registry_token(['username' => 'falak', 'password' => 'wrong'], ['repository:falak/x:pull'])->assertUnauthorized();
+    $forged = rtrim(strtr(base64_encode(json_encode([...$claims, 'r' => ['forest']])), '+/', '-_'), '=').'.'.$mac;
+    registry_token([...$auth, 'password' => $forged], ['repository:forest/x:pull'])->assertUnauthorized();
+    registry_token(['username' => 'forest', 'password' => 'wrong'], ['repository:forest/x:pull'])->assertUnauthorized();
 
     $this->travel(config('builds.registry.credential_ttl') + 1)->seconds();
     registry_token($auth, ["repository:{$own}:pull"])->assertUnauthorized();
 
-    $token = registry_token(['username' => 'falak', 'password' => 'registry-secret'], ['registry:catalog:*', 'repository:falak/any:pull,delete'])->assertOk()->json('token');
+    $token = registry_token(['username' => 'forest', 'password' => 'registry-secret'], ['registry:catalog:*', 'repository:forest/any:pull,delete'])->assertOk()->json('token');
     expect(registry_access($token))->toBe([
         ['type' => 'registry', 'name' => 'catalog', 'actions' => ['*']],
-        ['type' => 'repository', 'name' => 'falak/any', 'actions' => ['pull', 'delete']],
+        ['type' => 'repository', 'name' => 'forest/any', 'actions' => ['pull', 'delete']],
     ]);
+});
+
+it('rejects unreadable and non-RSA registry token keys and preserves the original RSA issuer', function () {
+    $original = config('builds.registry.token.key');
+    $work = sys_get_temp_dir().'/forest-registry-token-test-'.getmypid().'-'.bin2hex(random_bytes(6));
+    expect(mkdir($work, 0700))->toBeTrue();
+    $ecPath = $work.'/ec.key';
+    $badPath = $work.'/bad.key';
+    $access = [['type' => 'repository', 'name' => 'forest/shop', 'actions' => ['pull']]];
+
+    try {
+        $ecKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        expect($ecKey)->not->toBeFalse();
+        expect(openssl_pkey_export($ecKey, $ecPem))->toBeTrue();
+        expect(file_put_contents($ecPath, $ecPem))->not->toBeFalse();
+        chmod($ecPath, 0600);
+
+        config(['builds.registry.token.key' => $ecPath]);
+        expect(fn () => app(Registry::class)->token('forest', $access))
+            ->toThrow(RuntimeException::class, 'must be an RSA private key');
+
+        expect(file_put_contents($badPath, "not a private key\n"))->not->toBeFalse();
+        chmod($badPath, 0600);
+        config(['builds.registry.token.key' => $badPath]);
+        expect(fn () => app(Registry::class)->token('forest', $access))
+            ->toThrow(RuntimeException::class, 'missing or unreadable');
+
+        config(['builds.registry.token.key' => $work.'/missing.key']);
+        expect(fn () => app(Registry::class)->token('forest', $access))
+            ->toThrow(RuntimeException::class, 'missing or unreadable');
+    } finally {
+        config(['builds.registry.token.key' => $original]);
+        @unlink($ecPath);
+        @unlink($badPath);
+        @rmdir($work);
+    }
+
+    $token = app(Registry::class)->token('forest', $access);
+    expect(registry_access($token))->toBe($access);
 });

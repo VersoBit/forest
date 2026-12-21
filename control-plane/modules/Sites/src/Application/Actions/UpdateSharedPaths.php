@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Sites\Application\Actions;
+namespace Forest\Sites\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sites\Contracts\Data\SharedPath;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Events\SiteUpdated;
-use Falak\Volumes\Contracts\ServiceVolumes;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sites\Contracts\Data\SharedPath;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Events\SiteUpdated;
+use Forest\Volumes\Contracts\ServiceVolumes;
 use Illuminate\Validation\ValidationException;
 
 /**

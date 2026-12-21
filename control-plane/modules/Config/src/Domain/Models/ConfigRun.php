@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Config\Domain\Models;
+namespace Forest\Config\Domain\Models;
 
-use Falak\Config\Contracts\ChangeSet;
-use Falak\Config\Domain\Enums\RunStatus;
-use Falak\Config\Domain\Enums\RunTrigger;
+use Forest\Config\Contracts\ChangeSet;
+use Forest\Config\Domain\Enums\RunStatus;
+use Forest\Config\Domain\Enums\RunTrigger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;

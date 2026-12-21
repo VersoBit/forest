@@ -1,33 +1,35 @@
 <?php
 
-namespace Falak\Builds;
+namespace Forest\Builds;
 
-use Falak\Alerting\Contracts\AlertTypes;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Builds\Application\Actions\InstallServerBuilder;
-use Falak\Builds\Application\Artifacts\ArtifactStorage;
-use Falak\Builds\Application\Console\RegistryIdleCommand;
-use Falak\Builds\Application\Console\RegistryPruneCommand;
-use Falak\Builds\Application\Jobs\ExpireBuilds;
-use Falak\Builds\Application\Jobs\PruneArtifacts;
-use Falak\Builds\Application\Jobs\PruneRegistry;
-use Falak\Builds\Application\Listeners\ManageServerBuilders;
-use Falak\Builds\Contracts\BuildService;
-use Falak\Builds\Domain\Models\Build;
-use Falak\Builds\Domain\Policies\BuildPolicy;
-use Falak\Builds\Http\Channels\BuildChannel;
-use Falak\Builds\Infrastructure\Artifacts\LocalArtifactStorage;
-use Falak\Builds\Infrastructure\Artifacts\S3ArtifactStorage;
-use Falak\Builds\Infrastructure\Artifacts\SigV4Presigner;
-use Falak\Builds\Infrastructure\EloquentBuildService;
-use Falak\Fleet\Events\AgentFactsReported;
-use Falak\Identity\Contracts\PermissionRegistry;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Events\OrganizationDeleted;
-use Falak\Kernel\Support\ModuleServiceProvider;
-use Falak\Servers\Events\ServerDeleted;
-use Falak\Servers\Events\ServerProvisioned;
-use Falak\Sites\Events\SiteDeleted;
+use Forest\Alerting\Contracts\AlertTypes;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Builds\Application\Actions\InstallServerBuilder;
+use Forest\Builds\Application\Artifacts\ArtifactStorage;
+use Forest\Builds\Application\Console\RegistryIdleCommand;
+use Forest\Builds\Application\Console\RegistryPruneCommand;
+use Forest\Builds\Application\Jobs\ExpireBuilds;
+use Forest\Builds\Application\Jobs\PruneArtifacts;
+use Forest\Builds\Application\Jobs\PruneRegistry;
+use Forest\Builds\Application\Listeners\ManageServerBuilders;
+use Forest\Builds\Application\Registry;
+use Forest\Builds\Contracts\BuildService;
+use Forest\Builds\Contracts\ImageRegistry;
+use Forest\Builds\Domain\Models\Build;
+use Forest\Builds\Domain\Policies\BuildPolicy;
+use Forest\Builds\Http\Channels\BuildChannel;
+use Forest\Builds\Infrastructure\Artifacts\LocalArtifactStorage;
+use Forest\Builds\Infrastructure\Artifacts\S3ArtifactStorage;
+use Forest\Builds\Infrastructure\Artifacts\SigV4Presigner;
+use Forest\Builds\Infrastructure\EloquentBuildService;
+use Forest\Fleet\Events\AgentFactsReported;
+use Forest\Identity\Contracts\PermissionRegistry;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Events\OrganizationDeleted;
+use Forest\Kernel\Support\ModuleServiceProvider;
+use Forest\Servers\Events\ServerDeleted;
+use Forest\Servers\Events\ServerProvisioned;
+use Forest\Sites\Events\SiteDeleted;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Broadcast;
@@ -43,6 +45,7 @@ class BuildsServiceProvider extends ModuleServiceProvider
      */
     public array $singletons = [
         BuildService::class => EloquentBuildService::class,
+        ImageRegistry::class => Registry::class,
     ];
 
     public function register(): void

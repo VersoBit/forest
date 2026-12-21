@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
-use Falak\Databases\Application\InstancePorts;
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Databases\Domain\Enums\ResourceStatus;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Domain\Models\DatabaseUser;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Volumes\Contracts\AttachableType;
-use Falak\Volumes\Contracts\ServiceVolumes;
+use Forest\Databases\Application\InstancePorts;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Databases\Domain\Enums\ResourceStatus;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Models\DatabaseUser;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Volumes\Contracts\AttachableType;
+use Forest\Volumes\Contracts\ServiceVolumes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -105,7 +105,7 @@ final class RelocateInstance
             $volume = $this->volumes->createSized($instance->organization_id, $target->id, CreateInstance::volumeName($instance), $disk, ['db-instance' => $instance->id], protected: true, actorId: $actorId);
 
             if (($primary = $databases->sortBy('created_at')->first()) !== null) {
-                $this->volumes->attach($volume->id, AttachableType::Database, $primary->id, '/var/lib/falak/db');
+                $this->volumes->attach($volume->id, AttachableType::Database, $primary->id, '/var/lib/forest/db');
             }
 
             $instance->forceFill(['volume_id' => $volume->id])->save();

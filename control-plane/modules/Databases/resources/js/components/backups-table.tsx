@@ -135,7 +135,7 @@ export function BackupsTable({ backups, showServer = false, canManage, canRestor
                                             variant="ghost"
                                             size="icon"
                                             aria-label="Export backup key"
-                                            title="Export backup key (for falak-restore)"
+                                            title="Export backup key (for forest-restore)"
                                             onClick={() => void keys.exportKey(`/databases/backups/${backup.id}/key`)}
                                         >
                                             <KeyRound />

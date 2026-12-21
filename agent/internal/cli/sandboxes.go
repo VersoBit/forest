@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
-	"github.com/OthmanHaba/falak/agent/internal/relay"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/relay"
 )
 
 const sandboxCreateSynopsis = "[--from SNAPSHOT | --image I] [--idle-pause 10m] [--db INSTANCE/DATABASE] [--name N] [--server S] [--cpus N] [--memory 1g] [--disk 10g] [--ttl 1h] [--network none|internet|allowlist] [--allow HOST]… [--env K=V]… [--repo URL[@REF]] [--repo-secret NAME] [--wait=false]"
@@ -282,7 +282,7 @@ func cmdSandboxCreate(ctx context.Context, a *App, args []string) error {
 		return fmt.Errorf("sandbox %s failed: %s", s.Name, reason)
 	}
 	fmt.Fprintf(a.Stdout, "%s (%s): %s on %s, %s, expires in %s\n", s.Name, s.ID, s.Status, serverName(s), s.Image, expiresIn(s))
-	fmt.Fprintf(a.Stdout, "  falak sandbox exec %s -- uname -a\n  falak sandbox ssh %s\n  falak sandbox kill %s\n", s.Name, s.Name, s.Name)
+	fmt.Fprintf(a.Stdout, "  forest sandbox exec %s -- uname -a\n  forest sandbox ssh %s\n  forest sandbox kill %s\n", s.Name, s.Name, s.Name)
 	return nil
 }
 
@@ -323,7 +323,7 @@ func cmdSandboxShow(ctx context.Context, a *App, args []string) error {
 	return nil
 }
 
-// ExitTimeout: `falak sandbox exec` hit its --timeout (as timeout(1)).
+// ExitTimeout: `forest sandbox exec` hit its --timeout (as timeout(1)).
 const ExitTimeout = 124
 
 func cmdSandboxExec(ctx context.Context, a *App, args []string) error {
@@ -345,7 +345,7 @@ func cmdSandboxExec(ctx context.Context, a *App, args []string) error {
 		return err
 	}
 	if len(cmd) == 0 {
-		return usagef("usage: falak sandbox exec %s", synopsis)
+		return usagef("usage: forest sandbox exec %s", synopsis)
 	}
 	r := api.SandboxExecRequest{Cwd: *cwd}
 	// One argument is a shell line (sh -lc); several are argv, run without a shell.
@@ -370,7 +370,7 @@ func cmdSandboxExec(ctx context.Context, a *App, args []string) error {
 			return err
 		}
 		if len(b) > 1<<20 {
-			return errors.New("stdin is over 1 MB: copy it in with `falak sandbox cp` instead")
+			return errors.New("stdin is over 1 MB: copy it in with `forest sandbox cp` instead")
 		}
 		r.Stdin = string(b)
 	}
@@ -394,13 +394,13 @@ func cmdSandboxExec(ctx context.Context, a *App, args []string) error {
 		io.WriteString(a.Stdout, res.Stdout)
 		io.WriteString(a.Stderr, res.Stderr)
 		if res.Truncated {
-			fmt.Fprintln(a.Stderr, "falak: output truncated (256 KB per stream); redirect to a file in the sandbox and copy it out")
+			fmt.Fprintln(a.Stderr, "forest: output truncated (256 KB per stream); redirect to a file in the sandbox and copy it out")
 		}
 	}
 	switch {
 	case res.TimedOut:
 		if !a.jsonOut {
-			fmt.Fprintln(a.Stderr, "falak: timed out")
+			fmt.Fprintln(a.Stderr, "forest: timed out")
 		}
 		return exitError{code: ExitTimeout}
 	case res.ExitCode == 0:
@@ -459,7 +459,7 @@ func cmdSandboxCp(ctx context.Context, a *App, args []string) error {
 				return err
 			}
 			if fi.IsDir() {
-				return errors.New("directories aren't supported yet: tar it (tar -czf dir.tgz dir), copy the file and untar it with falak sandbox exec")
+				return errors.New("directories aren't supported yet: tar it (tar -czf dir.tgz dir), copy the file and untar it with forest sandbox exec")
 			}
 			if fi.Size() > 5<<20 {
 				return errors.New("files over 5 MB aren't supported yet")
@@ -497,12 +497,12 @@ func cmdSandboxCp(ctx context.Context, a *App, args []string) error {
 	if err != nil {
 		var e *api.Error
 		if errors.As(err, &e) && e.Status != http.StatusNotFound && strings.Contains(strings.ToLower(e.Message), "director") {
-			return fmt.Errorf("%w: directories aren't supported yet; tar it with falak sandbox exec and copy the file", err)
+			return fmt.Errorf("%w: directories aren't supported yet; tar it with forest sandbox exec and copy the file", err)
 		}
 		return err
 	}
 	if truncated {
-		return fmt.Errorf("%s is larger than 5 MB, the most a copy takes: nothing was written; split it in the sandbox (falak sandbox exec %s -- split -b 4M %s %s.part-) and copy the parts", srcPath, srcRef, srcPath, srcPath)
+		return fmt.Errorf("%s is larger than 5 MB, the most a copy takes: nothing was written; split it in the sandbox (forest sandbox exec %s -- split -b 4M %s %s.part-) and copy the parts", srcPath, srcRef, srcPath, srcPath)
 	}
 	if pos[1] == "-" {
 		_, err = a.Stdout.Write(data)
@@ -530,7 +530,7 @@ func cmdSandboxSSH(ctx context.Context, a *App, args []string) error {
 	return a.sandboxConsole(ctx, pos[0])
 }
 
-// sandboxConsole opens a shell in a sandbox (`falak sandbox ssh`, `falak console --sandbox`).
+// sandboxConsole opens a shell in a sandbox (`forest sandbox ssh`, `forest console --sandbox`).
 func (a *App) sandboxConsole(ctx context.Context, ref string) error {
 	c, err := a.api()
 	if err != nil {

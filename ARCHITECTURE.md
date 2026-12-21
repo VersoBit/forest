@@ -1,9 +1,9 @@
-# Falak — Architecture
+# Forest — Architecture
 
 Self-hosted server management, deployment and observability platform.
 Scope = Laravel Forge + Envoyer (multi-server) + Coolify (Docker/native builds) + Nightwatch (APM) + LGTM observability.
 
-> Working name **Falak**. Rename via `FALAK_*` env prefix + namespace `Falak\`.
+> Working name **Forest**. Rename via `FOREST_*` env prefix + namespace `Forest\`.
 
 ---
 
@@ -14,14 +14,14 @@ infra-deployment/
 ├── ARCHITECTURE.md              ← this file (the contract)
 ├── contracts/
 │   └── agent-protocol/          ← JSON Schemas shared by control plane (PHP) and agent (Go)
-├── control-plane/               ← Laravel 12 modular monolith + Inertia React TS
+├── control-plane/               ← Laravel 13 modular monolith + Inertia React TS
 │   ├── app/                     ← framework glue only (no business logic)
 │   ├── modules/<Module>/        ← ALL business logic lives here
 │   └── tests/Architecture/      ← Pest arch tests enforcing module boundaries
-├── agent/                       ← Go: `falak-agent` (servers) + `falak` (CLI) + `falak-builder`
+├── agent/                       ← Go: `forest-agent` (servers) + `forest` (CLI) + `forest-builder`
 ├── packages/
-│   ├── apm-laravel/             ← `falak/apm-laravel` Composer package (Nightwatch-equivalent)
-│   └── apm-node/                ← `@othmanhaba/apm-node` TS package (OTel preset for Node/Bun/Deno)
+│   ├── apm-laravel/             ← `versobit/forest-apm-laravel` Composer package (Nightwatch-equivalent)
+│   └── apm-node/                ← `@versobit/forest-apm-node` TS package (OTel preset for Node/Bun/Deno)
 ├── observability/               ← Loki, Tempo, Grafana, VictoriaMetrics|Mimir configs, dashboards, alert rules
 └── sim/                         ← docker compose E2E simulation (control plane + fake Ubuntu servers + LGTM)
 ```
@@ -89,12 +89,12 @@ modules/Sites/
 Agent **dials out** (no inbound SSH required; SSH stays as bootstrap fallback).
 
 - **Transport:** HTTPS with mTLS. Control plane runs an internal CA (Fleet module).
-- **Enrollment:** `curl -fsSL https://<panel>/install/<one-time-token> | sh` → installs agent → `POST /agent/v1/enroll {token, csr, facts}` → receives signed cert + agent id. A new install command on an enrolled machine replaces its identity (backup in `/etc/falak/previous/`); the script ends with `falak-agent check` (`GET /agent/v1/ping`).
+- **Enrollment:** `curl -fsSL https://<panel>/install/<one-time-token> | sh` → installs agent → `POST /agent/v1/enroll {token, csr, facts}` → receives signed cert + agent id. A new install command on an enrolled machine replaces its identity (backup in `/etc/forest/previous/`); the script ends with `forest-agent check` (`GET /agent/v1/ping`).
 - **Command channel:** agent long-polls `GET /agent/v1/commands?wait=30`. Returns 0..N commands.
 - **Results/streams:** `POST /agent/v1/commands/{id}/events` (batched NDJSON: `started`, `output`, `progress`, `finished`).
 - **Heartbeat:** `POST /agent/v1/heartbeat` every 15s with facts + lightweight metrics summary.
-- **Sessions:** each agent process sends `X-Falak-Agent-Session`; commands lost to a restart (or unacknowledged past
-  a 90 s lease) are redelivered when their schema is `x-falak-redeliverable`, else failed (`contracts/agent-protocol/README.md`).
+- **Sessions:** each agent process sends `X-Forest-Agent-Session`; commands lost to a restart (or unacknowledged past
+  a 90 s lease) are redelivered when their schema is `x-forest-redeliverable`, else failed (`contracts/agent-protocol/README.md`).
 - **Telemetry** does **not** go to the control plane — agent relays OTLP straight to the observability box. Only Insights-relevant summaries (exceptions, threshold breaches) are teed to `POST /agent/v1/insights`.
 
 Schemas live in `contracts/agent-protocol/*.schema.json`. Command envelope:
@@ -111,14 +111,14 @@ Every command type is **idempotent** (safe to re-run) and declares a JSON Schema
 |---|---|
 | `system` | `facts`, `exec`, `write_file`, `package.install`, `user.create`, `ssh_key.sync`, `upgrade_agent` |
 | `provision` | `apply` (declarative provisioning plan: packages, users, runtimes, services) |
-| `runtime` | `php.install`, `php.configure`, `node.install`, `bun.install`, `deno.install`, `frankenphp.configure`, `fpm.pool` |
+| `runtime` | `php.install` (incl. Sury-origin-pinned opt-in PHP 8.6), `php.configure`, `node.install`, `bun.install`, `deno.install`, `frankenphp.configure` (shared edge or versioned isolated binary), `fpm.pool` |
 | `edge` | `caddy.apply` (full route set, atomic via Caddy admin API), `cert.install` |
 | `deploy` | `fetch`, `prepare`, `hook`, `activate`, `rollback`, `prune`, `container.swap` |
 | `proc` | `apply` (desired set of supervised processes: workers, daemons), `restart`, `status` |
 | `cron` | `apply` (desired schedule set with heartbeat wrapper) |
 | `db` | `create`, `drop`, `user.apply`, `backup`, `restore` |
 | `net` | `firewall.apply` (nftables), `wireguard.apply`, `tunnel.apply` (Cloudflare Tunnel), `tailscale.apply` (join the tailnet) |
-| `fn` | `release.apply` (write + install a function release, make it live behind `falak-fn-gateway`), `release.remove`, `status` |
+| `fn` | `release.apply` (write + install a function release, make it live behind `forest-fn-gateway`), `release.remove`, `status` |
 | `docker` | `pull`, `run`, `stop`, `compose.up`, `compose.down`, `compose.pull`, `compose.ps`, `compose.restart`, `prune` |
 | `telemetry` | `configure` (OTLP endpoints, sampling, log sources) |
 | `terminal` | `open`, `input`, `resize`, `close` |
@@ -131,9 +131,9 @@ State-style commands (`*.apply`) send the **full desired state**; the agent conv
 
 ```
 agent/
-├── cmd/falak-agent/     ← server daemon
-├── cmd/falak/           ← CLI (talks to control-plane public API)
-├── cmd/falak-builder/   ← build worker (Railpack/BuildKit), runs on builder nodes
+├── cmd/forest-agent/     ← server daemon
+├── cmd/forest/           ← CLI (talks to control-plane public API)
+├── cmd/forest-builder/   ← build worker (Railpack/BuildKit), runs on builder nodes
 └── internal/
     ├── enroll/  transport/  commands/ (registry + executors)
     ├── deploy/  docker/  runtime/  edge/ (Caddy admin API)
@@ -178,21 +178,21 @@ BUILD once → FETCH (all, parallel) → PREPARE (all) → MIGRATE (leader only)
 
 Release layout (native):
 ```
-/srv/falak/sites/<site>/
+/srv/forest/sites/<site>/
 ├── releases/<release-ulid>/
 ├── shared/          (.env, storage/, custom shared paths)
 └── current -> releases/<release-ulid>
 ```
 
-Deploy script macros: `$FALAK_FETCH`, `$FALAK_ACTIVATE`, `$FALAK_RESTART_PROCS`; variables `FALAK_*` (commit, author, branch, release dir, site root, php binary, deployment id, trigger).
+Deploy script macros: `$FOREST_FETCH`, `$FOREST_ACTIVATE`, `$FOREST_RESTART_PROCS`; variables `FOREST_*` (commit, author, branch, release dir, site root, php binary, deployment id, trigger).
 
 ---
 
 ## 6. Observability
 
 ```
-app ─(falak/apm-laravel | @othmanhaba/apm-node)─► unix:/run/falak/otlp.sock ─┐
-host metrics / logs / container logs ──────────────────────────────────┤ falak-agent (batch, retry, disk buffer)
+app ─(versobit/forest-apm-laravel | @versobit/forest-apm-node)─► unix:/run/forest/otlp.sock ─┐
+host metrics / logs / container logs ──────────────────────────────────┤ forest-agent (batch, retry, disk buffer)
                                                                         └─► OTLP/HTTP ─► Loki · Tempo · VictoriaMetrics|Mimir ─► Grafana
                                                      exceptions/breaches ─► control plane Insights
 ```
@@ -210,8 +210,8 @@ Requests (with timeline) · queries · jobs & attempts · outgoing HTTP · mail 
 
 | Concern | Choice |
 |---|---|
-| Control plane | Laravel 12, PHP 8.4, Postgres 17, Redis/Valkey, Horizon, Reverb |
-| UI | Inertia 2 + React 19 + TypeScript (strict) + Tailwind 4 + shadcn/ui, ⌘K palette |
+| Control plane | Laravel 13, PHP 8.4, Postgres 17, Redis/Valkey, Horizon, Reverb |
+| UI | Inertia 3 + React 19 + TypeScript (strict) + Tailwind 4 + shadcn/ui, ⌘K palette |
 | Agent/CLI/Builder | Go 1.25, zero CGO, single static binaries |
 | Edge | Caddy 2 / FrankenPHP (admin API, automatic ACME) |
 | Builds | Railpack, BuildKit, distribution registry |

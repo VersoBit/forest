@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Sites\Contracts;
+namespace Forest\Sites\Contracts;
 
-use Falak\Sites\Contracts\Data\CreatedSite;
-use Falak\Sites\Contracts\Data\SitePlacement;
+use Forest\Sites\Contracts\Data\CreatedSite;
+use Forest\Sites\Contracts\Data\SitePlacement;
 use Illuminate\Validation\ValidationException;
 
 /**

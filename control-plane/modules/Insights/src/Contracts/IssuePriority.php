@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Insights\Contracts;
+namespace Forest\Insights\Contracts;
 
 enum IssuePriority: string
 {

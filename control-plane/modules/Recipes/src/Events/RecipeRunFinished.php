@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Recipes\Events;
+namespace Forest\Recipes\Events;
 
 use Illuminate\Foundation\Events\Dispatchable;
 

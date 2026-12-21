@@ -1,22 +1,24 @@
 <?php
 
-use Falak\Databases\Application\Actions\ApplyInstance;
-use Falak\Databases\Application\AgentCommands;
-use Falak\Databases\Application\InstanceCertificates;
-use Falak\Databases\Application\Jobs\MaintainInstances;
-use Falak\Databases\Contracts\DatabaseConnections;
-use Falak\Databases\Domain\Enums\Engine;
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Databases\Domain\Enums\ResourceStatus;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Domain\Models\DatabaseUser;
-use Falak\Databases\Events\DatabaseCreated;
-use Falak\Databases\Events\DatabaseDeleted;
-use Falak\Fleet\Events\AgentDatabasesReported;
-use Falak\Identity\Contracts\Role;
-use Falak\Volumes\Contracts\AttachableType;
-use Falak\Volumes\Domain\Models\Volume;
+use Forest\Builds\Application\Registry;
+use Forest\Databases\Application\Actions\ApplyInstance;
+use Forest\Databases\Application\AgentCommands;
+use Forest\Databases\Application\ImagePullCredentials;
+use Forest\Databases\Application\InstanceCertificates;
+use Forest\Databases\Application\Jobs\MaintainInstances;
+use Forest\Databases\Contracts\DatabaseConnections;
+use Forest\Databases\Domain\Enums\Engine;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Databases\Domain\Enums\ResourceStatus;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Models\DatabaseUser;
+use Forest\Databases\Events\DatabaseCreated;
+use Forest\Databases\Events\DatabaseDeleted;
+use Forest\Fleet\Events\AgentDatabasesReported;
+use Forest\Identity\Contracts\Role;
+use Forest\Volumes\Contracts\AttachableType;
+use Forest\Volumes\Domain\Models\Volume;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Tests\Support\FakeAgentGateway;
@@ -36,6 +38,12 @@ function instances_create(object $test, array $data = []): DatabaseInstance
     return DatabaseInstance::query()->latest()->orderByDesc('id')->firstOrFail();
 }
 
+/** The token-server grant of a scoped registry credential. */
+function instances_registry_grant(array $auth): array
+{
+    return app(Registry::class)->grant($auth['username'], $auth['password']);
+}
+
 it('creates a PostgreSQL container on a new sized volume with a sealed password, TLS and a loopback port', function () {
     $instance = instances_create($this, ['memory_mb' => 1024, 'disk_gb' => 20, 'settings' => ['max_connections' => 200]]);
     $create = $this->agents->last('db.instance.create');
@@ -44,8 +52,8 @@ it('creates a PostgreSQL container on a new sized volume with a sealed password,
     expect($instance->status)->toBe(InstanceStatus::Pending)
         ->and($instance->engine->value)->toBe('postgresql')
         ->and($instance->version)->toBe('17')
-        ->and($instance->image)->toBe('ghcr.io/falak-sh/falak-postgres:17')
-        ->and($instance->hostname)->toBe("falak-db-{$instance->id}")
+        ->and($instance->image)->toBe('ghcr.io/versobit/forest-postgres:17')
+        ->and($instance->hostname)->toBe("forest-db-{$instance->id}")
         ->and($instance->host_port)->toBe(20000)
         ->and($instance->memory_bytes)->toBe(1024 * 1024 ** 2)
         ->and($instance->tls_expires_at)->not->toBeNull()
@@ -60,7 +68,7 @@ it('creates a PostgreSQL container on a new sized volume with a sealed password,
             'volume_id' => $instance->volume_id,
             'host_port' => 20000,
             'memory_bytes' => 1024 * 1024 ** 2,
-            'aliases' => ["falak-db-{$instance->id}"],
+            'aliases' => ["forest-db-{$instance->id}"],
         ])
         ->and((array) $create['payload']['instance']['settings'])->toBe(['max_connections' => 200])
         ->and($create['payload']['instance']['tls'])->toHaveKeys(['certificate', 'private_key', 'ca'])
@@ -77,6 +85,93 @@ it('creates a PostgreSQL container on a new sized volume with a sealed password,
         ->and(DatabaseUser::query()->where('database_instance_id', $instance->id)->value('username'))->toBe('shop')
         ->and($this->agents->dispatched('db.create'))->toBe([])
         ->and($this->agents->dispatched('db.user.apply'))->toBe([]);
+});
+
+it('pulls an overridden PostgreSQL 18 image with a repository-scoped pull credential', function () {
+    config([
+        'builds.registry.url' => 'registry.example.com',
+        'builds.registry.username' => 'operator',
+        'builds.registry.password' => 'operator-secret',
+        'databases.registry_overrides' => ['postgresql' => ['18' => 'registry.example.com/']],
+    ]);
+
+    $instance = instances_create($this, ['version' => '18']);
+    $create = $this->agents->last('db.instance.create');
+    $auth = $create['payload']['registry_auth'];
+    $grant = instances_registry_grant($auth);
+
+    expect($instance->image)->toBe('registry.example.com/forest-postgres:18')
+        ->and($auth)->toMatchArray(['server' => 'registry.example.com', 'username' => 'forest-scoped'])
+        ->and($auth['password'])->not->toBe('operator-secret')
+        ->and($grant['repositories'])->toBe(['forest-postgres'])
+        ->and($grant['actions'])->toBe(['pull'])
+        ->and($grant['exact'])->toBeTrue()
+        ->and(Registry::allowed($grant, 'repository', 'forest-postgres', ['pull', 'push']))->toBe(['pull'])
+        ->and(Registry::allowed($grant, 'repository', 'forest-postgres/other', ['pull']))->toBe([])
+        ->and(databases_schema_errors($create))->toBe([]);
+
+    // The credential is not kept once the command settled.
+    $this->agents->succeed($create['handle'], ['changed' => true, 'container_id' => 'abc', 'health' => 'healthy']);
+    expect($this->agents->commands[$create['handle']->id]['payload']['registry_auth']['password'])->toBe('[forgotten]');
+
+    // The container is converged later (a restart, a settings change): the pull credential travels with it.
+    $this->put("/databases/instances/{$instance->id}", ['memory_mb' => 1024])->assertSessionHasNoErrors();
+    $update = $this->agents->last('db.instance.update');
+    expect($update['payload']['registry_auth'])->toMatchArray(['username' => 'forest-scoped'])
+        ->and(databases_schema_errors($update))->toBe([]);
+    $this->agents->succeed($update['handle'], ['changed' => true, 'health' => 'healthy']);
+    expect($this->agents->commands[$update['handle']->id]['payload']['registry_auth']['password'])->toBe('[forgotten]');
+});
+
+it('does not send a registry credential for another registry or the public default', function () {
+    config([
+        'builds.registry.url' => 'registry.example.com',
+        'builds.registry.username' => 'operator',
+        'builds.registry.password' => 'operator-secret',
+        'databases.registry_overrides' => ['postgresql' => ['18' => 'mirror.example.com']],
+    ]);
+
+    $mirror = instances_create($this, ['version' => '18']);
+    expect($mirror->image)->toBe('mirror.example.com/forest-postgres:18')
+        ->and($this->agents->last('db.instance.create')['payload'])->not->toHaveKey('registry_auth');
+
+    config(['databases.registry_overrides' => []]);
+    $public = instances_create($this, ['name' => 'plain', 'version' => '18']);
+    expect($public->image)->toBe('ghcr.io/versobit/forest-postgres:18')
+        ->and($this->agents->last('db.instance.create')['payload'])->not->toHaveKey('registry_auth');
+});
+
+it('never issues a credential for an unoverridden major whose default registry is the built-in one', function () {
+    config([
+        'builds.registry.url' => 'registry.example.com',
+        'builds.registry.username' => 'operator',
+        'builds.registry.password' => 'operator-secret',
+        'databases.registry' => 'registry.example.com',
+        // Blank (or absent) per-major overrides fall back to the default and must not mint a credential.
+        'databases.registry_overrides' => ['postgresql' => ['18' => '  ']],
+    ]);
+
+    $instance = instances_create($this, ['version' => '18']);
+    expect($instance->image)->toBe('registry.example.com/forest-postgres:18')
+        ->and($this->agents->last('db.instance.create')['payload'])->not->toHaveKey('registry_auth');
+});
+
+it('issues a pull credential only for the exact expected image of the built-in registry', function () {
+    config([
+        'builds.registry.url' => 'registry.example.com',
+        'builds.registry.username' => 'operator',
+        'builds.registry.password' => 'operator-secret',
+        'databases.registry_overrides' => ['postgresql' => ['18' => 'registry.example.com']],
+    ]);
+    $pull = app(ImagePullCredentials::class);
+    $instance = databases_instance($this->organization, 'postgresql', attributes: ['version' => '18', 'image' => 'registry.example.com/forest-postgres:18']);
+
+    expect($pull->forInstance($instance))->not->toBeNull();
+
+    foreach (['registry.example.com/forest-postgres-custom:18', 'registry.example.com/other:18', 'ghcr.io/versobit/forest-postgres:18', 'registry.example.com/forest-postgres:17'] as $image) {
+        $instance->forceFill(['image' => $image])->save();
+        expect($pull->forInstance($instance))->toBeNull();
+    }
 });
 
 it('creates the default database and user once the container runs, and records the image digest', function () {
@@ -290,7 +385,7 @@ it('deletes a container and keeps its volume unless asked', function () {
     Event::fake([DatabaseDeleted::class]);
     [$database, , $instance] = databases_service($this->organization);
     $volume = Volume::query()->create(['id' => $instance->volume_id, 'organization_id' => $this->organization->id, 'server_id' => $instance->server_id, 'name' => 'db-app', 'kind' => 'sized', 'size_limit_bytes' => 1024 ** 3, 'protected' => true, 'status' => 'active']);
-    $volume->attachments()->create(['attachable_type' => AttachableType::Database, 'attachable_id' => $database->id, 'mount_path' => '/var/lib/falak/db']);
+    $volume->attachments()->create(['attachable_type' => AttachableType::Database, 'attachable_id' => $database->id, 'mount_path' => '/var/lib/forest/db']);
 
     $this->delete("/databases/instances/{$instance->id}", ['confirm' => $instance->name])->assertSessionHasNoErrors();
     $delete = $this->agents->last('db.instance.delete');
@@ -312,7 +407,7 @@ it('deletes a container and keeps its volume unless asked', function () {
 it('deletes the data volume with the container when asked', function () {
     [$database, , $instance] = databases_service($this->organization);
     $volume = Volume::query()->create(['id' => $instance->volume_id, 'organization_id' => $this->organization->id, 'server_id' => $instance->server_id, 'name' => 'db-app', 'kind' => 'sized', 'size_limit_bytes' => 1024 ** 3, 'protected' => true, 'status' => 'active']);
-    $volume->attachments()->create(['attachable_type' => AttachableType::Database, 'attachable_id' => $database->id, 'mount_path' => '/var/lib/falak/db']);
+    $volume->attachments()->create(['attachable_type' => AttachableType::Database, 'attachable_id' => $database->id, 'mount_path' => '/var/lib/forest/db']);
 
     $this->delete("/databases/instances/{$instance->id}", ['confirm' => $instance->name, 'delete_volume' => true])->assertSessionHasNoErrors();
     $this->agents->succeed($this->agents->last('db.instance.delete')['handle'], ['changed' => true]);
@@ -346,11 +441,11 @@ it('refuses versions this release ships no pinned image of', function () {
 });
 
 it('upgrades Redis majors in place on the same volume', function () {
-    [, , $instance] = databases_service($this->organization, 'redis', 'cache', attributes: ['version' => '7.4', 'image' => 'ghcr.io/falak-sh/falak-redis:7.4']);
+    [, , $instance] = databases_service($this->organization, 'redis', 'cache', attributes: ['version' => '7.4', 'image' => 'ghcr.io/versobit/forest-redis:7.4']);
 
     $this->post("/databases/instances/{$instance->id}/upgrade", ['version' => '8'])->assertSessionHasNoErrors();
 
-    expect($this->agents->last('db.instance.update')['payload']['instance'])->toMatchArray(['version' => '8', 'image' => 'ghcr.io/falak-sh/falak-redis:8', 'volume_id' => $instance->volume_id]);
+    expect($this->agents->last('db.instance.update')['payload']['instance'])->toMatchArray(['version' => '8', 'image' => 'ghcr.io/versobit/forest-redis:8', 'volume_id' => $instance->volume_id]);
 });
 
 it('never downgrades', function () {
@@ -360,7 +455,7 @@ it('never downgrades', function () {
 });
 
 it('upgrades a PostgreSQL major into a new container, copies the data and hands over the name and port', function () {
-    [$database, $user, $instance] = databases_service($this->organization, 'postgresql', 'shop', attributes: ['version' => '16', 'image' => 'ghcr.io/falak-sh/falak-postgres:16', 'environment_id' => strtolower((string) Str::ulid())]);
+    [$database, $user, $instance] = databases_service($this->organization, 'postgresql', 'shop', attributes: ['version' => '16', 'image' => 'ghcr.io/versobit/forest-postgres:16', 'environment_id' => strtolower((string) Str::ulid())]);
     $schedule = $instance->schedules()->create(['organization_id' => $this->organization->id, 'storage_provider_id' => databases_provider($this->organization)->id, 'name' => 'nightly', 'cron' => '0 3 * * *']);
     $oldPort = $instance->host_port;
     $oldHostname = $instance->hostname;
@@ -414,7 +509,7 @@ it('upgrades a PostgreSQL major into a new container, copies the data and hands 
 });
 
 it('leaves the old container running when the major upgrade copy fails', function () {
-    [$database, , $instance] = databases_service($this->organization, 'mysql', 'shop', attributes: ['version' => '8.0', 'image' => 'ghcr.io/falak-sh/falak-mysql:8.0']);
+    [$database, , $instance] = databases_service($this->organization, 'mysql', 'shop', attributes: ['version' => '8.0', 'image' => 'ghcr.io/versobit/forest-mysql:8.0']);
 
     $this->post("/databases/instances/{$instance->id}/upgrade", ['version' => '8.4'])->assertSessionHasNoErrors();
     $target = DatabaseInstance::query()->where('upgrade_of', $instance->id)->firstOrFail();

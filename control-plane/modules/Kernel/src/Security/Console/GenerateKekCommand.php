@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Kernel\Security\Console;
+namespace Forest\Kernel\Security\Console;
 
-use Falak\Kernel\Security\Aead;
-use Falak\Kernel\Security\Kek\LocalKek;
+use Forest\Kernel\Security\Aead;
+use Forest\Kernel\Security\Kek\LocalKek;
 use Illuminate\Console\Command;
 
 /**
@@ -11,7 +11,7 @@ use Illuminate\Console\Command;
  */
 final class GenerateKekCommand extends Command
 {
-    protected $signature = 'falak:keys:generate-kek {path? : where to write it (default FALAK_KEK_PATH)}';
+    protected $signature = 'forest:keys:generate-kek {path? : where to write it (default FOREST_KEK_PATH)}';
 
     protected $description = 'Write a new local key-encryption key (32 random bytes, mode 0400); never overwrites one';
 
@@ -21,7 +21,7 @@ final class GenerateKekCommand extends Command
         $path = str_starts_with($path, '/') ? $path : base_path($path);
 
         if (file_exists($path)) {
-            $this->components->error("{$path} already exists. Replacing a KEK makes every secret it protects unreadable; see falak:keys:rotate-kek.");
+            $this->components->error("{$path} already exists. Replacing a KEK makes every secret it protects unreadable; see forest:keys:rotate-kek.");
 
             return self::FAILURE;
         }

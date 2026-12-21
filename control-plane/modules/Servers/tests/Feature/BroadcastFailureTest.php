@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Servers\Events\ServerUpdated;
+use Forest\Servers\Events\ServerUpdated;
 use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Broadcasting\BroadcastManager;
 use Illuminate\Contracts\Broadcasting\Factory;

@@ -1,26 +1,26 @@
 <?php
 
-namespace Falak\Sites\Http\Controllers;
+namespace Forest\Sites\Http\Controllers;
 
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\OrganizationDirectory;
-use Falak\Kernel\Http\Controller;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Application\Actions\UpdateComposeSettings;
-use Falak\Sites\Contracts\ComposeSource;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\ComposeState;
-use Falak\Sites\Domain\Models\ComposeVersion;
-use Falak\Sites\Domain\Models\OrganizationSettings;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\Sites\Http\Requests\StoreSiteRequest;
-use Falak\Sites\Infrastructure\Compose\EloquentComposeSites;
-use Falak\Sites\Infrastructure\Compose\YamlComposeInspector;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\OrganizationDirectory;
+use Forest\Kernel\Http\Controller;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Application\Actions\UpdateComposeSettings;
+use Forest\Sites\Contracts\ComposeSource;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\ComposeState;
+use Forest\Sites\Domain\Models\ComposeVersion;
+use Forest\Sites\Domain\Models\OrganizationSettings;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\Sites\Http\Requests\StoreSiteRequest;
+use Forest\Sites\Infrastructure\Compose\EloquentComposeSites;
+use Forest\Sites\Infrastructure\Compose\YamlComposeInspector;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -76,7 +76,7 @@ final class ComposeController extends Controller
             'public_services' => array_map(fn ($public) => $public->toArray(), $site->publicServices()),
             'template' => $site->template,
             'policy' => ['allow_privileged' => OrganizationSettings::for($site->organization_id)->allow_privileged_compose],
-            // What falak.yaml manages (files, profiles, services): shown read-only.
+            // What forest.yaml manages (files, profiles, services): shown read-only.
             'managed' => app(ManagedResources::class)->managed('site', $site->id)->toArray(),
             'can' => ['update' => $request->user()?->can('update', $site) ?? false],
         ]])->header('Cache-Control', 'no-store');
@@ -134,7 +134,7 @@ final class ComposeController extends Controller
     }
 
     /**
-     * Fields a falak.yaml manages (files, profiles, a public service's port and health path, a service replaced by a
+     * Fields a forest.yaml manages (files, profiles, a public service's port and health path, a service replaced by a
      * database unit) are refused (422) when the form changes them.
      *
      * @param  array<string, mixed>  $data

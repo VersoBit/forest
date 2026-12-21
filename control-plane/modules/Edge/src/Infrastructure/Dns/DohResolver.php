@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Edge\Infrastructure\Dns;
+namespace Forest\Edge\Infrastructure\Dns;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as Http;

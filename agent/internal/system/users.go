@@ -10,9 +10,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 func errFmt(s string) error { return errors.New(s) }
@@ -77,7 +77,7 @@ func groupExists(ctx context.Context, r runner.Runner, g string) (bool, error) {
 var AccountsMu sync.Mutex
 
 // PrivilegedGroups are equivalent to root (the Docker socket starts privileged containers and reads every database
-// container's secrets): the users the agent manages (site users, the falak user) never join them, and leave them
+// container's secrets): the users the agent manages (site users, the forest user) never join them, and leave them
 // when an earlier build put them there. Only the agent, as root, drives Docker.
 var PrivilegedGroups = []string{"docker"}
 
@@ -201,19 +201,19 @@ func EnsureUser(ctx context.Context, r runner.Runner, fs hostfs.FS, p UserSpec, 
 }
 
 func syncSudoers(ctx context.Context, r runner.Runner, fs hostfs.FS, name, mode string) (bool, error) {
-	path := "/etc/sudoers.d/falak-" + name
+	path := "/etc/sudoers.d/forest-" + name
 	if mode == "" || mode == "none" {
 		return fs.Remove(path)
 	}
 	if mode != "nopasswd" {
 		return false, &commands.PayloadError{Err: fmt.Errorf("unknown sudo mode %q", mode)}
 	}
-	want := []byte(fmt.Sprintf("# Managed by Falak\n%s ALL=(ALL:ALL) NOPASSWD:ALL\n", name))
+	want := []byte(fmt.Sprintf("# Managed by Forest\n%s ALL=(ALL:ALL) NOPASSWD:ALL\n", name))
 	if cur, err := fs.ReadFile(path); err == nil && string(cur) == string(want) {
 		return false, nil
 	}
 	// Validate a candidate before it can break sudo.
-	tmp := path + ".falak-check"
+	tmp := path + ".forest-check"
 	if _, err := fs.WriteFile(tmp, want, 0o440); err != nil {
 		return false, err
 	}

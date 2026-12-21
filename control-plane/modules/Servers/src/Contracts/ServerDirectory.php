@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Servers\Contracts;
+namespace Forest\Servers\Contracts;
 
-use Falak\Servers\Contracts\Data\PhpSettings;
-use Falak\Servers\Contracts\Data\ServerData;
+use Forest\Servers\Contracts\Data\PhpSettings;
+use Forest\Servers\Contracts\Data\ServerData;
 
 /**
  * Read-only server lookups for other modules (Sites, Deployments, Databases, Network, ...).

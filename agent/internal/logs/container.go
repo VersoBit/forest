@@ -15,8 +15,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 )
 
 // ContainerEngine is the Engine API subset container sources need (docker.Client): one list per refresh, one inspect
@@ -92,9 +92,9 @@ func (c *logContainer) lister(now time.Time) func(dir string) []string {
 func (c *logContainer) attrs() map[string]string {
 	a := map[string]string{"container.id": c.id, "container.name": c.name}
 	if c.service != "" {
-		a["falak.compose.service"] = c.service
+		a["forest.compose.service"] = c.service
 		if c.release != "" {
-			a["falak.release.id"] = c.release
+			a["forest.release.id"] = c.release
 		}
 	}
 	return a
@@ -155,7 +155,7 @@ func (s *containerSet) refresh(ctx context.Context) (gone, reopened []string) {
 			if len(sum.Names) > 0 {
 				name = strings.TrimPrefix(sum.Names[0], "/")
 			}
-			c = &logContainer{id: sum.ID, name: name, site: site, service: sum.Labels[labelService], release: sum.Labels["falak.release"], firstPass: true}
+			c = &logContainer{id: sum.ID, name: name, site: site, service: sum.Labels[labelService], release: sum.Labels["forest.release"], firstPass: true}
 			if sum.Created > 0 {
 				c.created = time.Unix(sum.Created, 0)
 			}
@@ -289,8 +289,8 @@ func procStart(fsys hostfs.FS, pid int) (uint64, bool) {
 
 // Labels container sources select by (those of the Docker log follower and the workload collector).
 const (
-	labelSite    = "falak.site"
-	labelService = "falak.service"
+	labelSite    = "forest.site"
+	labelService = "forest.service"
 )
 
 // rootRel turns a clean absolute in-container path into the name os.Root takes (relative; "." for the root).

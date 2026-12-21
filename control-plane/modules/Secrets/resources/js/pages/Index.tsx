@@ -1,4 +1,4 @@
-import { AppShell, Button, DataTable, PageHeader, RelativeTime, Select, Tag, Tooltip, toast } from '@/components/falak';
+import { AppShell, Button, DataTable, PageHeader, RelativeTime, Select, Tag, Tooltip, toast } from '@/components/forest';
 import SettingsLayout from '@/layouts/settings/layout';
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft, ArrowUpFromLine, KeyRound, Plus, Waypoints } from 'lucide-react';

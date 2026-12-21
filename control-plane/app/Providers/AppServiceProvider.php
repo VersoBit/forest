@@ -2,8 +2,11 @@
 
 namespace App\Providers;
 
-use Falak\Kernel\Support\SharedProps;
+use Forest\Kernel\Support\SharedProps;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\ServiceProvider;
+use Inertia\Inertia;
+use Tighten\Ziggy\Ziggy;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -21,6 +24,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // SSR-only Ziggy metadata; resources/js/ssr.jsx strips it before rendering and serializing the page.
+        Inertia::configureSsrRequestUsing(fn (PendingRequest $request): PendingRequest => $request->withOptions([
+            'json' => ['ssr' => ['ziggy' => (new Ziggy)->jsonSerialize()]],
+        ]));
     }
 }

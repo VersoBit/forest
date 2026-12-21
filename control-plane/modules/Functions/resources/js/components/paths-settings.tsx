@@ -1,4 +1,4 @@
-import { Button, Checkbox, Field, IconButton, Input, Select, SkeletonRows, Tag, toast } from '@/components/falak';
+import { Button, Checkbox, Field, IconButton, Input, Select, SkeletonRows, Tag, toast } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { type ServiceTabProps } from '@/lib/registry';
@@ -78,7 +78,10 @@ export function PathsSettings({ ctx }: ServiceTabProps) {
                             <Link2 className="text-fg-muted size-4" aria-hidden />
                             <span className="text-fg font-medium">{mount.site_name ?? mount.site_id}</span>
                             {mount.service && <Tag tone="neutral">{mount.service}</Tag>}
-                            <span className="text-fg font-mono">{mount.path_prefix}/*</span>
+                            <span className="text-fg font-mono">
+                                {mount.path_prefix}
+                                {'/*'}
+                            </span>
                             {mount.strip_prefix && <Tag tone="neutral">prefix stripped</Tag>}
                             <span className="text-fg-faint min-w-0 truncate text-xs">{mount.urls[0] ?? 'the site has no domain yet'}</span>
                             {can.manage && (

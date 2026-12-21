@@ -18,7 +18,7 @@ import (
 const (
 	SSHDConfig = "/etc/ssh/sshd_config"
 	SSHDDir    = "/etc/ssh/sshd_config.d"
-	SSHDDropIn = "/etc/ssh/sshd_config.d/50-falak.conf" // provisioning's drop-in; the SSH fix edits it too
+	SSHDDropIn = "/etc/ssh/sshd_config.d/50-forest.conf" // provisioning's drop-in; the SSH fix edits it too
 )
 
 // sshDefaults are OpenSSH's built-in values of the keywords the checks read.
@@ -203,7 +203,7 @@ func loginShell(sh string) bool {
 }
 
 func (s *Security) keysCheck(keysFile string, p AuditPayload) Check {
-	c := Check{ID: "ssh.authorized_keys", Title: "Only keys Falak manages can log in", Area: "ssh", Status: Pass, Severity: Medium}
+	c := Check{ID: "ssh.authorized_keys", Title: "Only keys Forest manages can log in", Area: "ssh", Status: Pass, Severity: Medium}
 	if p.ManagedKeys == nil {
 		c.Status, c.Severity, c.Evidence = Info, SevInfo, "keys were not compared"
 		return c
@@ -231,7 +231,7 @@ func (s *Security) keysCheck(keysFile string, p AuditPayload) Check {
 		}
 	}
 	if len(found) == 0 {
-		c.Evidence = plural(total, "authorized key", "authorized keys") + ", all managed by Falak"
+		c.Evidence = plural(total, "authorized key", "authorized keys") + ", all managed by Forest"
 		return c
 	}
 	c.Status, c.Evidence = Warn, strings.Join(found, "; ")

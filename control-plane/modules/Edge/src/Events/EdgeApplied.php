@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Edge\Events;
+namespace Forest\Edge\Events;
 
 use Illuminate\Foundation\Events\Dispatchable;
 

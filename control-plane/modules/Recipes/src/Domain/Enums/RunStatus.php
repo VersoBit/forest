@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Recipes\Domain\Enums;
+namespace Forest\Recipes\Domain\Enums;
 
 enum RunStatus: string
 {

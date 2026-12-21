@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Config\Application\Reading;
+namespace Forest\Config\Application\Reading;
 
 /**
  * Where the values of a file are, by JSON Pointer (1-based line and column).

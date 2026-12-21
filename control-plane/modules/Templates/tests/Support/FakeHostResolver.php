@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Templates\Tests\Support;
+namespace Forest\Templates\Tests\Support;
 
-use Falak\Templates\Application\Import\HostResolver;
+use Forest\Templates\Application\Import\HostResolver;
 
 final class FakeHostResolver implements HostResolver
 {

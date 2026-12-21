@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/redact"
+	"github.com/VersoBit/forest/agent/internal/redact"
 )
 
 // Envelope mirrors contracts/agent-protocol/envelope.schema.json.

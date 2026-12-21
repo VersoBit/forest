@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Network\Http\Controllers;
+namespace Forest\Network\Http\Controllers;
 
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Servers\Contracts\Data\ServerData;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Servers\Contracts\Data\ServerData;
+use Forest\Servers\Contracts\ServerDirectory;
 use Illuminate\Contracts\Auth\Authenticatable;
 
 trait ResolvesServers

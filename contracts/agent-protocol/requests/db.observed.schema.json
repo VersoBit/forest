@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/requests/db.observed.schema.json",
-  "title": "POST /agent/v1/requests/db.observed — what `falak-db observe` found in the server's database containers in the last minute (docs/plans/OBSERVABILITY.md phase 3). Query text is normalized (no literals); Redis commands keep their name and key count only.",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/requests/db.observed.schema.json",
+  "title": "POST /agent/v1/requests/db.observed — what `forest-db observe` found in the server's database containers in the last minute (docs/plans/OBSERVABILITY.md phase 3). Query text is normalized (no literals); Redis commands keep their name and key count only.",
   "type": "object",
   "additionalProperties": false,
   "required": [

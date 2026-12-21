@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Sites\Infrastructure;
+namespace Forest\Sites\Infrastructure;
 
-use Falak\Projects\Contracts\VariableReferences;
-use Falak\Sites\Contracts\SecretVariables;
+use Forest\Projects\Contracts\VariableReferences;
+use Forest\Sites\Contracts\SecretVariables;
 
 /**
  * Secret by name (`sites.secret_variables`), by a credentials URL value, by referencing the secret store

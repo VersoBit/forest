@@ -1,21 +1,21 @@
 <?php
 
-namespace Falak\Terminal\Application;
+namespace Forest\Terminal\Application;
 
-use Falak\Databases\Contracts\Data\DatabaseInstanceData;
-use Falak\Databases\Contracts\DatabaseDirectory;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Sandboxes\Contracts\Data\SandboxData;
-use Falak\Sandboxes\Contracts\SandboxDirectory;
-use Falak\Servers\Contracts\Data\ServerData;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Contracts\ComposeInspector;
-use Falak\Sites\Contracts\ComposeSites;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Terminal\Domain\Data\ConsoleTarget;
-use Falak\Terminal\Domain\Models\TerminalSession;
+use Forest\Databases\Contracts\Data\DatabaseInstanceData;
+use Forest\Databases\Contracts\DatabaseDirectory;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Sandboxes\Contracts\Data\SandboxData;
+use Forest\Sandboxes\Contracts\SandboxDirectory;
+use Forest\Servers\Contracts\Data\ServerData;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\ComposeInspector;
+use Forest\Sites\Contracts\ComposeSites;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Terminal\Domain\Data\ConsoleTarget;
+use Forest\Terminal\Domain\Models\TerminalSession;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Validation\ValidationException;
 
@@ -121,7 +121,7 @@ final class ConsoleTargets
         $base = ['type' => TerminalSession::TARGET_SITE, 'serverId' => $server->id, 'serverName' => $server->name, 'id' => $site->id, 'name' => $site->name];
 
         if ($site->runtime === SiteRuntime::Docker) {
-            return new ConsoleTarget(...$base, container: ['labels' => ['falak.site' => $site->slug]], containerLabel: "docker:{$site->slug}");
+            return new ConsoleTarget(...$base, container: ['labels' => ['forest.site' => $site->slug]], containerLabel: "docker:{$site->slug}");
         }
 
         if ($site->runtime === SiteRuntime::Compose) {
@@ -203,7 +203,7 @@ final class ConsoleTargets
     }
 
     /**
-     * A compose site's services that run in its stack: the project's services minus the ones Falak replaced (databases,
+     * A compose site's services that run in its stack: the project's services minus the ones Forest replaced (databases,
      * own sites); before any project is known, the services servers reported.
      *
      * @return list<string>

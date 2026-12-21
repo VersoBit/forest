@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Network\Application;
+namespace Forest\Network\Application;
 
-use Falak\Edge\Contracts\TailnetSites;
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Network\Contracts\Firewalls;
-use Falak\Network\Contracts\Tailnet;
-use Falak\Network\Domain\Models\TailscaleNode;
-use Falak\Network\Domain\Models\TailscaleSetting;
-use Falak\Servers\Contracts\Data\ServerData;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Edge\Contracts\TailnetSites;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Network\Contracts\Firewalls;
+use Forest\Network\Contracts\Tailnet;
+use Forest\Network\Domain\Models\TailscaleNode;
+use Forest\Network\Domain\Models\TailscaleSetting;
+use Forest\Servers\Contracts\Data\ServerData;
+use Forest\Servers\Contracts\ServerDirectory;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -172,11 +172,11 @@ final class Tailscale implements Tailnet
         return array_values(array_filter([$server->ipv4 ? "{$server->ipv4}/32" : null, $server->ipv6 ? "{$server->ipv6}/128" : null]));
     }
 
-    /** falak-<server name>, cut to one DNS label. */
+    /** forest-<server name>, cut to one DNS label. */
     public static function hostname(ServerData $server): string
     {
         $slug = Str::slug($server->name) ?: strtolower(substr($server->id, -6));
 
-        return rtrim(substr("falak-{$slug}", 0, 63), '-');
+        return rtrim(substr("forest-{$slug}", 0, 63), '-');
     }
 }

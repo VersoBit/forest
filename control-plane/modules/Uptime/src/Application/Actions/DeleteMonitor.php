@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Uptime\Application\Actions;
+namespace Forest\Uptime\Application\Actions;
 
-use Falak\Uptime\Domain\Models\Check;
-use Falak\Uptime\Domain\Models\Incident;
-use Falak\Uptime\Domain\Models\Monitor;
+use Forest\Uptime\Domain\Models\Check;
+use Forest\Uptime\Domain\Models\Incident;
+use Forest\Uptime\Domain\Models\Monitor;
 use Illuminate\Support\Facades\DB;
 
 /**

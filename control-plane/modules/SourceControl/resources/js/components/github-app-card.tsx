@@ -1,12 +1,12 @@
-import { Button } from '@/components/falak/button';
-import { Callout } from '@/components/falak/callout';
-import { ConfirmDestructive } from '@/components/falak/confirm-destructive';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { Segmented } from '@/components/falak/segmented';
-import { StatusBadge } from '@/components/falak/status';
-import { Tag } from '@/components/falak/tag';
+import { Button } from '@/components/forest/button';
+import { Callout } from '@/components/forest/callout';
+import { ConfirmDestructive } from '@/components/forest/confirm-destructive';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { Segmented } from '@/components/forest/segmented';
+import { StatusBadge } from '@/components/forest/status';
+import { Tag } from '@/components/forest/tag';
 import { errorMessage, requestJson } from '@/lib/http';
 import { useForm } from '@inertiajs/react';
 import { ExternalLink, FolderGit2, Plus, Settings2, ShieldCheck, Trash2, Unplug } from 'lucide-react';
@@ -44,7 +44,7 @@ function Permissions({ state }: { state: GitHubAppState }) {
                     <Tag>{level === 'read' ? 'Read-only' : level}</Tag>
                 </li>
             ))}
-            <li className="flex items-center gap-2">
+            <li className="flex flex-wrap items-center gap-2">
                 <ShieldCheck className="text-success size-3.5 shrink-0" aria-hidden />
                 <span className="text-fg">Events</span>
                 {state.events.map((event) => (
@@ -84,7 +84,7 @@ function CreateApp({ state, returnTo }: { state: GitHubAppState; returnTo: strin
             <div className="grid content-start gap-4">
                 <div className="grid gap-1.5">
                     <p className="text-fg text-sm">
-                        Falak creates a private GitHub App for this organization in one click. You choose the repositories on GitHub and can change
+                        Forest creates a private GitHub App for this organization in one click. You choose the repositories on GitHub and can change
                         that any time — no personal access tokens, no deploy keys, no per-repository webhooks.
                     </p>
                     <p className="text-fg-faint text-xs">Builds clone with short-lived installation tokens (valid for one hour, never stored).</p>
@@ -123,7 +123,7 @@ function CreateApp({ state, returnTo }: { state: GitHubAppState; returnTo: strin
                 </div>
             </div>
             <div className="border-border grid content-start gap-3 self-start rounded-md border p-3.5">
-                <span className="text-fg text-xs font-medium">Falak asks for</span>
+                <span className="text-fg text-xs font-medium">Forest asks for</span>
                 <Permissions state={state} />
             </div>
         </form>
@@ -289,8 +289,8 @@ function AppPanel({
                     <p className="text-fg">Not installed yet.</p>
                     <p className="text-fg-muted text-xs">
                         {app.owner
-                            ? `Install the app on ${app.owner} and choose which repositories Falak may deploy.`
-                            : 'Install the app on your account or organization and choose which repositories Falak may deploy.'}
+                            ? `Install the app on ${app.owner} and choose which repositories Forest may deploy.`
+                            : 'Install the app on your account or organization and choose which repositories Forest may deploy.'}
                     </p>
                     {canManage && app.installable && (
                         <Button asChild variant="primary" className="w-fit">
@@ -325,7 +325,7 @@ function AppPanel({
                     open={deleting}
                     onOpenChange={setDeleting}
                     title={`Delete ${app.name}`}
-                    description="Falak uninstalls the app from every account, disconnects its installations and forgets its credentials. Sites using them can't deploy until they point at another connection. Delete the app registration on GitHub afterwards (App settings → Advanced)."
+                    description="Forest uninstalls the app from every account, disconnects its installations and forgets its credentials. Sites using them can't deploy until they point at another connection. Delete the app registration on GitHub afterwards (App settings → Advanced)."
                     confirmText={app.name}
                     confirmLabel="Delete app"
                     onConfirm={deleteApp}
@@ -367,7 +367,7 @@ export function GitHubAppCard({
                         <span className="text-fg flex items-center gap-2 text-sm font-medium">
                             GitHub <Tag>Recommended</Tag>
                         </span>
-                        <span className="text-fg-muted truncate text-xs">Install a GitHub App and grant it the repositories Falak deploys.</span>
+                        <span className="text-fg-muted truncate text-xs">Install a GitHub App and grant it the repositories Forest deploys.</span>
                     </div>
                 </div>
             )}

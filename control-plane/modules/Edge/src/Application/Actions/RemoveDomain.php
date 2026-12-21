@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Edge\Application\Actions;
+namespace Forest\Edge\Application\Actions;
 
-use Falak\Edge\Application\ComposeServiceDomains;
-use Falak\Edge\Application\EdgeChanges;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Edge\Events\DomainRemoved;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Edge\Application\ComposeServiceDomains;
+use Forest\Edge\Application\EdgeChanges;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Edge\Events\DomainRemoved;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Support\Facades\DB;
 
 final class RemoveDomain

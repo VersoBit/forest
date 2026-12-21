@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Uptime\Application\Probing;
+namespace Forest\Uptime\Application\Probing;
 
-use Falak\Uptime\Domain\Enums\ErrorKind;
+use Forest\Uptime\Domain\Enums\ErrorKind;
 
 /**
  * One HTTP request/response (no redirect followed). Times in milliseconds from the start of the connection.

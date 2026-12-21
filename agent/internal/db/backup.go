@@ -17,11 +17,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/backupcrypt"
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/system"
+	"github.com/VersoBit/forest/agent/internal/backupcrypt"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/system"
 )
 
 // Location is a backup destination / restore source.
@@ -67,7 +67,7 @@ type BackupResult struct {
 	TableCounts map[string]int64 `json:"table_counts,omitempty"`
 }
 
-// Backup streams `falak-db backup logical` out of the instance's container (pg_dump -Fc, mysqldump, an RDB
+// Backup streams `forest-db backup logical` out of the instance's container (pg_dump -Fc, mysqldump, an RDB
 // snapshot) through zstd and the backup cipher (FKB1, internal/backupcrypt), and stores it locally or PUTs it to a
 // presigned URL.
 func (db *DB) Backup(ctx context.Context, p BackupPayload, st commands.Stream) (any, error) {
@@ -124,7 +124,7 @@ func (db *DB) Backup(ctx context.Context, p BackupPayload, st commands.Stream) (
 	return res, nil
 }
 
-// Dump streams a database's unencrypted logical dump (`falak-db backup logical`, as db.backup: pg_dump -Fc for
+// Dump streams a database's unencrypted logical dump (`forest-db backup logical`, as db.backup: pg_dump -Fc for
 // postgres, SQL for mysql/mariadb) into w, under the instance's lock: sandbox.db.import, which pipes it into a sandbox
 // so it never touches the host's disk. Redis and Valkey have no per-database dump.
 func (db *DB) Dump(ctx context.Context, instance, engine, database string, w io.Writer) error {
@@ -154,7 +154,7 @@ func (db *DB) Dump(ctx context.Context, instance, engine, database string, w io.
 	return nil
 }
 
-// containerCounts runs `falak-db table-counts` in a container: the row count of every table of the database (Redis /
+// containerCounts runs `forest-db table-counts` in a container: the row count of every table of the database (Redis /
 // Valkey: the keys of every logical database).
 func (db *DB) containerCounts(ctx context.Context, container, engine, database string) (map[string]int64, error) {
 	args := []string{"table-counts", "--database", database}
@@ -230,7 +230,7 @@ func (db *DB) ship(ctx context.Context, p BackupPayload, start time.Time, st com
 		if err := os.MkdirAll(db.d.TempDir, 0o700); err != nil {
 			return BackupResult{}, err
 		}
-		f, err := os.CreateTemp(db.d.TempDir, "falak-backup-*")
+		f, err := os.CreateTemp(db.d.TempDir, "forest-backup-*")
 		if err != nil {
 			return BackupResult{}, err
 		}
@@ -414,7 +414,7 @@ func (db *DB) Restore(ctx context.Context, p RestorePayload, st commands.Stream)
 //
 // The whole file is authenticated first (every segment, the trailer, the recorded SHA-256), decrypting to nothing: an
 // engine is only ever fed a backup known to be complete and intact. While it streams, a read error (the disk) cancels
-// the exec, so falak-db is killed rather than seeing an early end of input it could take for a complete dump.
+// the exec, so forest-db is killed rather than seeing an early end of input it could take for a complete dump.
 func (db *DB) restoreInto(ctx context.Context, container, engine, database, owner string, swap bool, file string, enc backupcrypt.Encryption, want string, st commands.Stream) (int64, error) {
 	if err := verifyDump(file, enc, want); err != nil {
 		return 0, err
@@ -454,7 +454,7 @@ func (db *DB) restoreInto(ctx context.Context, container, engine, database, owne
 }
 
 // restoreKeyValue replaces a stopped Redis / Valkey container's snapshot through a one-off container with the same
-// image and data mount (`falak-db restore logical` refuses a running server), then starts it again.
+// image and data mount (`forest-db restore logical` refuses a running server), then starts it again.
 func (db *DB) restoreKeyValue(ctx context.Context, name string, in io.Reader, st commands.Stream) error {
 	cur, ok, err := db.d.Docker.ContainerInspect(ctx, name)
 	if err != nil {
@@ -477,7 +477,7 @@ func (db *DB) restoreKeyValue(ctx context.Context, name string, in io.Reader, st
 	}
 	fmt.Fprintf(st.Stdout(), "stopped %s\n", name)
 	var errBuf bytes.Buffer
-	args := []string{"run", "--rm", "-i", "--name", name + "-restore", "--network", "none", "--entrypoint", "falak-db"}
+	args := []string{"run", "--rm", "-i", "--name", name + "-restore", "--network", "none", "--entrypoint", "forest-db"}
 	if docker.Local.Slice() != "" {
 		args = append(args, "--cgroup-parent", docker.Local.Slice())
 	}
@@ -485,9 +485,9 @@ func (db *DB) restoreKeyValue(ctx context.Context, name string, in io.Reader, st
 		"--mount", "type=bind,source="+data+",target=/data", cur.Image, "restore", "logical", "--in", "-",
 	), Stdin: in, Stdout: st.Stdout(), Stderr: &errBuf})
 	if runErr == nil && res.ExitCode != 0 {
-		runErr = fmt.Errorf("falak-db restore logical: exit %d: %s", res.ExitCode, lastLines(errBuf.String(), 5))
+		runErr = fmt.Errorf("forest-db restore logical: exit %d: %s", res.ExitCode, lastLines(errBuf.String(), 5))
 	}
-	// The instance runs again whatever happened (falak-db only replaces the snapshot once it is complete).
+	// The instance runs again whatever happened (forest-db only replaces the snapshot once it is complete).
 	if err := db.d.Docker.ContainerStart(ctx, cur.ID); err != nil {
 		return errors.Join(runErr, fmt.Errorf("starting %s: %w", name, err))
 	}
@@ -536,7 +536,7 @@ func (db *DB) fetchSource(ctx context.Context, src Location, sha string) (file s
 		}
 		return file, cleanup, nil
 	case "url":
-		tmp, err := os.CreateTemp(db.d.TempDir, "falak-restore-*")
+		tmp, err := os.CreateTemp(db.d.TempDir, "forest-restore-*")
 		if err != nil {
 			return "", cleanup, err
 		}

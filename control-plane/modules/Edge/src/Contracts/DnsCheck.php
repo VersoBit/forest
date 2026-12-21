@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Edge\Contracts;
+namespace Forest\Edge\Contracts;
 
-use Falak\Edge\Contracts\Data\DnsCheckResult;
+use Forest\Edge\Contracts\Data\DnsCheckResult;
 
 /**
  * Live DNS check for a domain the user wants to route (resolved from the control plane with a short timeout).

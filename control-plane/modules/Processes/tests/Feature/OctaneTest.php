@@ -1,17 +1,17 @@
 <?php
 
-use Falak\Edge\Contracts\EdgeRoutes;
-use Falak\Identity\Contracts\Role;
-use Falak\Processes\Application\Jobs\PollProcessStatus;
-use Falak\Processes\Application\OctaneRoutes;
-use Falak\Processes\Application\ServerConverger;
-use Falak\Processes\Contracts\OctaneRouting;
-use Falak\Processes\Contracts\ProcessControl;
-use Falak\Processes\Domain\Enums\OctaneRouteStatus;
-use Falak\Processes\Domain\Models\OctaneRoute;
-use Falak\Processes\Events\OctaneRoutingChanged;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Edge\Contracts\EdgeRoutes;
+use Forest\Identity\Contracts\Role;
+use Forest\Processes\Application\Jobs\PollProcessStatus;
+use Forest\Processes\Application\OctaneRoutes;
+use Forest\Processes\Application\ServerConverger;
+use Forest\Processes\Contracts\OctaneRouting;
+use Forest\Processes\Contracts\ProcessControl;
+use Forest\Processes\Domain\Enums\OctaneRouteStatus;
+use Forest\Processes\Domain\Models\OctaneRoute;
+use Forest\Processes\Events\OctaneRoutingChanged;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Support\Facades\Event;
 
 require_once __DIR__.'/../Support/helpers.php';
@@ -22,7 +22,7 @@ beforeEach(function () {
     $this->web = processes_server($this->organization->id, 'web1');
     $this->converger = app(ServerConverger::class);
     $this->routing = app(OctaneRouting::class);
-    config(['sites.test_domain' => 'falak.test']);
+    config(['sites.test_domain' => 'forest.test']);
 });
 
 /** Settle the last proc.apply / edge.caddy.apply sent to the server. */
@@ -81,7 +81,7 @@ it('enables Octane in order: program started, probe answered, then the edge prox
         ->and($this->routing->listeningPort($site->id, $this->web->id))->toBe($port)
         ->and(octane_edge_kind($this, $site->id))->toBe('reverse_proxy:octane')
         ->and(collect($this->agents->last('edge.caddy.apply', $this->web->id)['payload']['sites'])->firstWhere('id', strtolower($site->id)))
-        ->toMatchArray(['kind' => 'reverse_proxy', 'upstreams' => [['dial' => "127.0.0.1:{$port}"]], 'root' => '/srv/falak/sites/shop/current/public']);
+        ->toMatchArray(['kind' => 'reverse_proxy', 'upstreams' => [['dial' => "127.0.0.1:{$port}"]], 'root' => '/srv/forest/sites/shop/current/public']);
 });
 
 it('stops Octane with a short timeout, well inside the window the edge holds requests for', function () {
@@ -145,7 +145,7 @@ it('restarts Octane on a new release through the converge (never octane:reload) 
 
     expect($handles)->toHaveCount(1)
         ->and($handles[0]->type)->toBe('proc.apply')
-        ->and($after['env']['FALAK_RELEASE_ID'])->toBe(strtoupper($release->id))->not->toBe($before['env']['FALAK_RELEASE_ID'])
+        ->and($after['env']['FOREST_RELEASE_ID'])->toBe(strtoupper($release->id))->not->toBe($before['env']['FOREST_RELEASE_ID'])
         ->and(collect($this->agents->dispatched('system.exec'))->pluck('payload.script')->filter(fn ($s) => str_contains($s, 'octane:reload')))->toBeEmpty()
         // Still verified: the edge keeps proxying (it retries while Octane restarts).
         ->and($this->routing->listeningPort($site->id, $this->web->id))->toBe($site->refresh()->laravel->octanePort);
@@ -205,7 +205,7 @@ it('reloads Octane gracefully when restarted from the UI, restarts it on deploys
     $this->post("/sites/{$site->id}/processes/restart", [], ['Accept' => 'application/json'])->assertOk()->assertJson(['data' => ['commands' => 1]]);
     $reload = $this->agents->last('system.exec');
 
-    expect($reload['payload'])->toMatchArray(['script' => 'php8.4 artisan octane:reload --server=frankenphp', 'user' => 'shop', 'cwd' => '/srv/falak/sites/shop/current'])
+    expect($reload['payload'])->toMatchArray(['script' => 'php8.4 artisan octane:reload --server=frankenphp', 'user' => 'shop', 'cwd' => '/srv/forest/sites/shop/current'])
         ->and(count($this->agents->dispatched('proc.restart')))->toBe($restarts);
 
     // octane:reload failed (e.g. no server state file): restart the program instead.
@@ -233,6 +233,47 @@ it('moves Octane back to Starting when its server changes and validates the serv
     expect(OctaneRoute::query()->sole())->status->toBe(OctaneRouteStatus::Starting)->octane_server->value->toBe('roadrunner')
         ->and($this->routing->listeningPort($site->id, $this->web->id))->toBeNull();
     Event::assertDispatched(OctaneRoutingChanged::class, fn ($e) => $e->port === null);
+});
+
+it('runs PHP 8.6 FrankenPHP sites in a dedicated versioned process and gives Octane the explicit versioned binary path', function () {
+    $site = processes_site($this->organization->id, [$this->web], [
+        'php_version' => '8.6', 'php_port' => 7020, 'test_domain_enabled' => true,
+    ]);
+
+    // Before Octane is verified the edge routes to the dedicated 8.6 process (never the shared 8.5 edge).
+    $this->converger->converge($this->web->id);
+    $entry = collect(app(EdgeRoutes::class)->compile($this->web->id)['sites'])->firstWhere('id', strtolower($site->id));
+    expect($entry)->toMatchArray(['kind' => 'reverse_proxy', 'upstreams' => [['dial' => '127.0.0.1:7020']]])
+        ->and($entry)->not->toHaveKey('php_fpm_socket');
+
+    octane_toggle($this, $site, true);
+    $settings = $site->refresh()->laravel;
+    $port = $settings->octanePort;
+    $programs = processes_programs($this->agents->last('proc.apply'));
+    $proc = $this->agents->last('proc.apply');
+
+    expect(processes_schema_errors($proc))->toBe([])
+        ->and($programs['shop.octane']['command'][0])->toBe('/bin/bash')
+        ->and($programs['shop.octane']['command'][1])->toBe('-c')
+        ->and($programs['shop.octane']['command'][2])->toContain("test -x '/opt/forest/frankenphp/1.14.2/frankenphp'")
+        ->and($programs['shop.octane']['command'][2])->toContain('|| { echo "Forest: versioned FrankenPHP binary missing; refusing to start Octane" >&2; exit 1; }; exec ')
+        ->and($programs['shop.octane']['command'][2])->toContain("'php8.6' 'artisan' 'octane:start' '--server=frankenphp'")
+        ->and($programs['shop.octane']['command'][2])->toContain("'--port={$port}'", "'--admin-port=".($port + 10000)."'")
+        ->and($programs['shop.octane']['command'][2])->not->toContain('/usr/local/bin')
+        ->and($programs['shop.octane']['env'])->toMatchArray([
+            'PATH' => '/opt/forest/frankenphp/1.14.2:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin',
+            'PHPRC' => '/etc/forest/frankenphp/8.6',
+        ])
+        ->and($programs['shop.octane']['env']['PATH'])->not->toContain('/usr/local/bin')
+        ->and($programs['shop.frankenphp']['command'][0])->toBe('/opt/forest/frankenphp/1.14.2/frankenphp')
+        ->and($programs['shop.frankenphp']['command'])->toContain('--listen=127.0.0.1:7020');
+    expect(collect(app(EdgeRoutes::class)->compile($this->web->id)['sites'])->firstWhere('id', strtolower($site->id)))
+        ->toMatchArray(['kind' => 'reverse_proxy', 'upstreams' => [['dial' => '127.0.0.1:7020']]]);
+
+    octane_settle($this, 'proc.apply');
+    $this->agents->succeed($this->agents->last('system.exec')['handle'], ['exit_code' => 0]);
+    expect(collect(app(EdgeRoutes::class)->compile($this->web->id)['sites'])->firstWhere('id', strtolower($site->id)))
+        ->toMatchArray(['kind' => 'reverse_proxy', 'upstreams' => [['dial' => "127.0.0.1:{$port}"]]]);
 });
 
 it('reports Octane server, port and per-server routing state for the settings section', function () {

@@ -1,13 +1,16 @@
 <?php
 
-namespace Falak\Servers\Application\Actions;
+namespace Forest\Servers\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Domain\Enums\PhpVersionStatus;
-use Falak\Servers\Domain\Models\PhpVersion;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Domain\Stack\Stack;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Servers\Contracts\PhpRuntime;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Domain\Enums\PhpVersionStatus;
+use Forest\Servers\Domain\Models\PhpVersion;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Domain\Stack\Stack;
+use Forest\Sites\Contracts\NodeRuntime;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -20,7 +23,9 @@ final class AddStackRuntimes
 {
     public function __construct(
         private readonly ProvisionServer $provision,
+        private readonly AgentDirectory $directory,
         private readonly AuditLog $audit,
+        private readonly AgentDirectory $agents,
     ) {}
 
     /**
@@ -46,6 +51,11 @@ final class AddStackRuntimes
             $errors['stack.node'] = "This server already has Node.js {$stack->node}.";
         }
 
+        if ($node !== null && NodeRuntime::isIsolated($node)
+            && ! ($this->agents->forServer($server->id)?->supports(NodeRuntime::FEATURE) ?? false)) {
+            $errors['stack.node'] = "The Forest agent on this server is too old for Node.js {$node}; update the agent first.";
+        }
+
         if (! in_array($server->status, [ServerStatus::Active, ServerStatus::Error, ServerStatus::NeedsAttention], true)) {
             $errors['stack'] = 'Runtimes can be added once the server is provisioned.';
         }
@@ -65,6 +75,16 @@ final class AddStackRuntimes
 
         if ($php !== null && $version !== null && ! in_array($version, $server->installablePhpVersions(), true)) {
             $errors['stack.php.version'] = "PHP {$version} cannot be installed on {$server->osLabel()}.";
+        }
+
+        if ($php !== null && $version !== null && PhpRuntime::isOptIn($version)) {
+            $agent = $this->directory->forServer($server->id);
+
+            if (! PhpRuntime::agentSupports($agent, $version)) {
+                $errors['stack.php.version'] = "PHP {$version} needs a newer Forest agent (opt-in PHP 8.6 support such as the Sury repository and versioned FrankenPHP); update the agent first.";
+            } elseif (! PhpRuntime::packagesAvailable(PhpRuntime::facts($agent), $version) && ! PhpRuntime::preparable((string) $server->os, $server->arch)) {
+                $errors['stack.php.version'] = "PHP {$version} packages are not available on {$server->osLabel()}.";
+            }
         }
 
         if (($errors = [...$errors, ...$new->errorsFor($server->type)]) !== []) {

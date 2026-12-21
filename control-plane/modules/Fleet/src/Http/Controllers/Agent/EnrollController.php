@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Fleet\Http\Controllers\Agent;
+namespace Forest\Fleet\Http\Controllers\Agent;
 
-use Falak\Fleet\Application\Actions\EnrollAgent;
-use Falak\Fleet\Infrastructure\PanelUrls;
-use Falak\Fleet\Infrastructure\Pki\CertificateAuthorityService;
-use Falak\Fleet\Infrastructure\Pki\InvalidCsr;
-use Falak\Fleet\Infrastructure\ProtocolSchemas;
-use Falak\Kernel\Http\Controller;
+use Forest\Fleet\Application\Actions\EnrollAgent;
+use Forest\Fleet\Infrastructure\PanelUrls;
+use Forest\Fleet\Infrastructure\Pki\CertificateAuthorityService;
+use Forest\Fleet\Infrastructure\Pki\InvalidCsr;
+use Forest\Fleet\Infrastructure\ProtocolSchemas;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;

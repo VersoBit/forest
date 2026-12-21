@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Processes\Domain\Enums;
+namespace Forest\Processes\Domain\Enums;
 
 /**
  * State of the last proc.apply / cron.apply sent to a server.

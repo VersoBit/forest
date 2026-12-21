@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
 )
 
 // netHarness serves the net-tools endpoints: a POST starts run r1, which settles as status/exit on the second poll.
@@ -31,7 +31,7 @@ func netHarness(t *testing.T, status string, exit int) (*harness, *[]map[string]
 				reply(w, 422, map[string]any{"message": "Enter a hostname or an IP address.", "errors": map[string][]string{"target": {"Enter a hostname or an IP address."}}})
 				return
 			}
-			c := "docker:falak-db-1"
+			c := "docker:forest-db-1"
 			reply(w, 201, map[string]any{"data": api.NetToolRun{ID: "r1", Tool: "tcp", ServerName: "main-1", Container: &c, Status: "running"}})
 		case r.URL.Path == api.Path(api.PathNetToolRun, "run", "r1"):
 			polls++
@@ -52,8 +52,8 @@ func netHarness(t *testing.T, status string, exit int) (*harness, *[]map[string]
 	}))
 	t.Cleanup(srv.Close)
 	h := newHarness(t, nil)
-	h.env["FALAK_URL"] = srv.URL
-	h.env["FALAK_TOKEN"] = token
+	h.env["FOREST_URL"] = srv.URL
+	h.env["FOREST_TOKEN"] = token
 	return h, &bodies, &paths
 }
 
@@ -68,7 +68,7 @@ func TestNetTCPInDatabase(t *testing.T) {
 	if b := (*bodies)[0]; b["tool"] != "tcp" || b["target"] != "db.internal" || b["port"] != float64(5432) || b["count"] != float64(2) || len(b) != 4 {
 		t.Fatalf("body %v", b)
 	}
-	if h.out.String() != "attempt 1: connected\n1 of 1 connections succeeded\n" || !strings.Contains(h.err.String(), "in docker:falak-db-1 on main-1") {
+	if h.out.String() != "attempt 1: connected\n1 of 1 connections succeeded\n" || !strings.Contains(h.err.String(), "in docker:forest-db-1 on main-1") {
 		t.Fatalf("out %q err %q", h.out.String(), h.err.String())
 	}
 }

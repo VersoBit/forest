@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Edge\Application\ComposeServiceDomains;
+use Forest\Edge\Application\ComposeServiceDomains;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;

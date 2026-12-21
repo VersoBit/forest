@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Alerting\Http\Requests;
+namespace Forest\Alerting\Http\Requests;
 
-use Falak\Alerting\Domain\Enums\ChannelType;
-use Falak\Alerting\Domain\Models\Channel;
-use Falak\Alerting\Infrastructure\Senders\SenderRegistry;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
+use Forest\Alerting\Domain\Enums\ChannelType;
+use Forest\Alerting\Domain\Models\Channel;
+use Forest\Alerting\Infrastructure\Senders\SenderRegistry;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;

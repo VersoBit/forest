@@ -1,7 +1,7 @@
-import { Button } from '@/components/falak/button';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { Section } from '@/components/falak/section';
+import { Button } from '@/components/forest/button';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { Section } from '@/components/forest/section';
 import SettingsLayout from '@/layouts/settings/layout';
 import { useForm } from '@inertiajs/react';
 import { useRef, type FormEventHandler } from 'react';

@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Secrets\Application\Providers;
+namespace Forest\Secrets\Application\Providers;
 
-use Falak\Kernel\Security\DecryptionFailed;
-use Falak\Kernel\Security\KeyUnavailable;
-use Falak\Kernel\Security\Sealer;
-use Falak\Secrets\Domain\Models\ProviderValue;
-use Falak\Secrets\Domain\Models\SecretProvider;
+use Forest\Kernel\Security\DecryptionFailed;
+use Forest\Kernel\Security\KeyUnavailable;
+use Forest\Kernel\Security\Sealer;
+use Forest\Secrets\Domain\Models\ProviderValue;
+use Forest\Secrets\Domain\Models\SecretProvider;
 use Illuminate\Support\Carbon;
 
 /**

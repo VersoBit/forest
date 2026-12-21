@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Recovery\Application\Jobs;
+namespace Forest\Recovery\Application\Jobs;
 
-use Falak\Recovery\Application\SiteMoveRunner;
-use Falak\Recovery\Domain\Models\SiteMove;
+use Forest\Recovery\Application\SiteMoveRunner;
+use Forest\Recovery\Domain\Models\SiteMove;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 

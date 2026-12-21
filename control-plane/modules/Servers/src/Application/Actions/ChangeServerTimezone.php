@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Servers\Application\Actions;
+namespace Forest\Servers\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Domain\Models\Server;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Domain\Models\Server;
 
 /**
  * Stores the server timezone and, for active servers, converges it through the provisioning plan.

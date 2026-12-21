@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Config\Application\Validation;
+namespace Forest\Config\Application\Validation;
 
-use Falak\Config\Application\Reading\ConfigReader;
-use Falak\Config\Contracts\ConfigIssue;
-use Falak\Config\Contracts\ConfigScope;
+use Forest\Config\Application\Reading\ConfigReader;
+use Forest\Config\Contracts\ConfigIssue;
+use Forest\Config\Contracts\ConfigScope;
 use stdClass;
 
 /**

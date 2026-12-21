@@ -1,4 +1,4 @@
-import { Button, Callout, Field, Input, Section, Select, Tag } from '@/components/falak';
+import { Button, Callout, Field, Input, Section, Select, Tag } from '@/components/forest';
 import SettingsLayout from '@/layouts/settings/layout';
 import { router, useForm } from '@inertiajs/react';
 import { type FormEventHandler } from 'react';
@@ -24,7 +24,7 @@ const STATUS: Record<string, { label: string; tone: 'success' | 'warning' | 'dan
     error: { label: 'DNS error', tone: 'danger' },
 };
 
-/** Settings → Previews: the domain this Falak serves pull request previews under. */
+/** Settings → Previews: the domain this Forest serves pull request previews under. */
 export default function Domain({ settings, can, servers, dns_credentials }: Props) {
     const form = useForm({
         domain: settings?.domain ?? '',
@@ -52,7 +52,7 @@ export default function Domain({ settings, can, servers, dns_credentials }: Prop
                             Previews are served under <span className="font-mono">*.{settings.domain}</span>.
                         </p>
                     ) : (
-                        <p className="text-fg-muted text-sm">This Falak has no preview domain. Its operator sets one here.</p>
+                        <p className="text-fg-muted text-sm">This Forest has no preview domain. Its operator sets one here.</p>
                     )}
                 </Section>
             ) : (
@@ -62,7 +62,7 @@ export default function Domain({ settings, can, servers, dns_credentials }: Prop
                         aside={status && <Tag tone={status.tone}>{status.label}</Tag>}
                         description={
                             <>
-                                With a Cloudflare credential, Falak points <span className="font-mono">*.{form.data.domain || 'domain'}</span> at the
+                                With a Cloudflare credential, Forest points <span className="font-mono">*.{form.data.domain || 'domain'}</span> at the
                                 edge server and gets one wildcard certificate (DNS-01) for every preview there; previews on other servers get a record
                                 of their own. Without one, add the wildcard record yourself: each live preview host then gets its own certificate as
                                 it is routed.

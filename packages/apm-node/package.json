@@ -1,12 +1,17 @@
 {
-  "name": "@othmanhaba/apm-node",
+  "name": "@versobit/forest-apm-node",
   "version": "0.1.0",
-  "description": "Falak APM for Node.js, Bun and Deno: an OpenTelemetry preset that exports Nightwatch-style request, outgoing request, query, cache and exception telemetry to the local falak-agent.",
+  "description": "Forest APM for Node.js, Bun and Deno: an OpenTelemetry preset that exports Nightwatch-style request, outgoing request, query, cache and exception telemetry to the local forest-agent.",
   "license": "Apache-2.0",
-  "homepage": "https://falak.sh",
+  "author": "Rylea Stark (VersoBit)",
+  "contributors": [
+    "Rylea Stark (VersoBit)",
+    "Othman Haba (Original Author, Falak)"
+  ],
+  "homepage": "https://github.com/VersoBit/forest",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/falak-sh/falak.git",
+    "url": "git+https://github.com/VersoBit/forest.git",
     "directory": "packages/apm-node"
   },
   "publishConfig": {
@@ -71,7 +76,8 @@
     "@opentelemetry/sdk-logs": "^0.222.0",
     "@opentelemetry/sdk-metrics": "^2.11.0",
     "@opentelemetry/sdk-node": "^0.222.0",
-    "@opentelemetry/sdk-trace-base": "^2.11.0"
+    "@opentelemetry/sdk-trace-base": "^2.11.0",
+    "import-in-the-middle": "^3.5.1"
   },
   "devDependencies": {
     "@types/bun": "^1.4.2",

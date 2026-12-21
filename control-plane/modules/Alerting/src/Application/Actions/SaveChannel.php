@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Alerting\Application\Actions;
+namespace Forest\Alerting\Application\Actions;
 
-use Falak\Alerting\Application\DefaultRulePack;
-use Falak\Alerting\Domain\Enums\ChannelType;
-use Falak\Alerting\Domain\Models\Channel;
-use Falak\Alerting\Infrastructure\Senders\SenderRegistry;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Alerting\Application\DefaultRulePack;
+use Forest\Alerting\Domain\Enums\ChannelType;
+use Forest\Alerting\Domain\Models\Channel;
+use Forest\Alerting\Infrastructure\Senders\SenderRegistry;
+use Forest\Identity\Contracts\AuditLog;
 
 final class SaveChannel
 {

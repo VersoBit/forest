@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Network\Application;
+namespace Forest\Network\Application;
 
-use Falak\Edge\Contracts\CloudflareRanges;
-use Falak\Identity\Contracts\OrganizationDirectory;
-use Falak\Network\Contracts\BlockableAddresses;
-use Falak\Network\Domain\Models\PrivateNetwork;
-use Falak\Network\Domain\Models\PrivateNetworkMember;
-use Falak\Network\Domain\Support\Cidr;
-use Falak\Servers\Contracts\Data\ServerData;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Edge\Contracts\CloudflareRanges;
+use Forest\Identity\Contracts\OrganizationDirectory;
+use Forest\Network\Contracts\BlockableAddresses;
+use Forest\Network\Domain\Models\PrivateNetwork;
+use Forest\Network\Domain\Models\PrivateNetworkMember;
+use Forest\Network\Domain\Support\Cidr;
+use Forest\Servers\Contracts\Data\ServerData;
+use Forest\Servers\Contracts\ServerDirectory;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -288,7 +288,7 @@ final class ProtectionGuards implements BlockableAddresses
     }
 
     /**
-     * The control plane's addresses: configured (FALAK_CONTROL_PLANE_IPS) plus the resolved panel and agent API hosts
+     * The control plane's addresses: configured (FOREST_CONTROL_PLANE_IPS) plus the resolved panel and agent API hosts
      * (cached for 10 minutes). Configured entries that are not addresses are logged and ignored.
      *
      * @return list<Cidr>
@@ -301,7 +301,7 @@ final class ProtectionGuards implements BlockableAddresses
             $cidr = Cidr::fromAddress(trim((string) $address)) ?? Cidr::tryParse(trim((string) $address));
 
             if ($cidr === null) {
-                Log::warning('falak.network: ignoring an invalid FALAK_CONTROL_PLANE_IPS entry', ['entry' => mb_substr((string) $address, 0, 64)]);
+                Log::warning('forest.network: ignoring an invalid FOREST_CONTROL_PLANE_IPS entry', ['entry' => mb_substr((string) $address, 0, 64)]);
 
                 continue;
             }

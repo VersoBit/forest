@@ -1,14 +1,14 @@
 <?php
 
-use Falak\Edge\Contracts\EdgeRoutes;
-use Falak\Edge\Contracts\TailnetSites;
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Edge\Domain\Enums\WwwRedirect;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Edge\Domain\Models\LoadBalancer;
-use Falak\Edge\Domain\Models\SiteSetting;
-use Falak\Identity\Contracts\Role;
-use Falak\Network\Contracts\Tailnet;
+use Forest\Edge\Contracts\EdgeRoutes;
+use Forest\Edge\Contracts\TailnetSites;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Domain\Enums\WwwRedirect;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Edge\Domain\Models\LoadBalancer;
+use Forest\Edge\Domain\Models\SiteSetting;
+use Forest\Identity\Contracts\Role;
+use Forest\Network\Contracts\Tailnet;
 
 /*
  * "Tailscale only" sites (docs/plans/TAILSCALE.md): the edge allowlist becomes the tailnet ranges, the site's own

@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Alerting\Http\Requests;
+namespace Forest\Alerting\Http\Requests;
 
 use DateTimeZone;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Alerting\Domain\Models\Rule;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Alerting\Domain\Models\Rule;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;

@@ -1,8 +1,8 @@
 <?php
 
 use App\Providers\AppServiceProvider;
-use Falak\Kernel\KernelServiceProvider;
-use Falak\Kernel\Modules;
+use Forest\Kernel\KernelServiceProvider;
+use Forest\Kernel\Modules;
 
 return [
     AppServiceProvider::class,

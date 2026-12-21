@@ -1,4 +1,4 @@
-import { Button, Callout, Field, Input, RelativeTime, Section, Select, StatusBadge, Switch, Tag } from '@/components/falak';
+import { Button, Callout, Field, Input, RelativeTime, Section, Select, StatusBadge, Switch, Tag } from '@/components/forest';
 import { HttpError, requestJson } from '@/lib/http';
 import { FileCode2 } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
@@ -150,7 +150,7 @@ function RunDetails({ run, onChange }: { run: ConfigRun; onChange: () => void })
 }
 
 /**
- * The project's falak.yaml: which repository and file it follows, whether it is on, and the runs (each push to an
+ * The project's forest.yaml: which repository and file it follows, whether it is on, and the runs (each push to an
  * environment's branch plans and applies the file there).
  */
 export function ConfigSection({ projectId }: { projectId: string }) {
@@ -158,7 +158,7 @@ export function ConfigSection({ projectId }: { projectId: string }) {
     const [form, setForm] = useState({
         connection_id: '',
         repository: '',
-        path: 'falak.yaml',
+        path: 'forest.yaml',
         enabled: true,
         separate_approver: false,
         credentials: '',
@@ -175,7 +175,7 @@ export function ConfigSection({ projectId }: { projectId: string }) {
         setForm({
             connection_id: source?.connection_id ?? response.data.connections[0]?.id ?? '',
             repository: source?.repository ?? '',
-            path: source?.path ?? 'falak.yaml',
+            path: source?.path ?? 'forest.yaml',
             enabled: source?.enabled ?? true,
             separate_approver: source?.separate_approver ?? false,
             credentials: (source?.allowed_credentials ?? []).join(', '),
@@ -217,7 +217,7 @@ export function ConfigSection({ projectId }: { projectId: string }) {
         <Section
             id="config"
             title="Config as code"
-            description="Describe the project's services in a falak.yaml at the root of its repository: a push to an environment's branch plans and applies it there, and the fields it sets become read-only here."
+            description="Describe the project's services in a forest.yaml at the root of its repository: a push to an environment's branch plans and applies it there, and the fields it sets become read-only here."
         >
             {data === null ? (
                 <p className="text-fg-muted text-sm">Loading…</p>
@@ -246,7 +246,7 @@ export function ConfigSection({ projectId }: { projectId: string }) {
                                 mono
                             />
                         </Field>
-                        <Field label="File" error={errors.path} hint="falak.yaml, falak.yml or falak.json">
+                        <Field label="File" error={errors.path} hint="forest.yaml, forest.yml or forest.json">
                             <Input value={form.path} onChange={(event) => setForm({ ...form, path: event.target.value })} disabled={!canApply} mono />
                         </Field>
                         <Field
@@ -293,7 +293,7 @@ export function ConfigSection({ projectId }: { projectId: string }) {
                         {canApply && (
                             <div className="sm:col-span-2">
                                 <Button type="submit" variant="primary" loading={saving} icon={<FileCode2 />}>
-                                    {data.source ? 'Save' : 'Connect falak.yaml'}
+                                    {data.source ? 'Save' : 'Connect forest.yaml'}
                                 </Button>
                             </div>
                         )}

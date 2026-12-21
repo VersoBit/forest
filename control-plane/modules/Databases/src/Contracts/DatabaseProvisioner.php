@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Databases\Contracts;
+namespace Forest\Databases\Contracts;
 
-use Falak\Databases\Contracts\Data\DatabaseData;
+use Forest\Databases\Contracts\Data\DatabaseData;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 interface DatabaseProvisioner
 {
     /**
-     * Create a database container on the server (a Falak image of the engine, its data on a new sized volume), joined to
+     * Create a database container on the server (a Forest image of the engine, its data on a new sized volume), joined to
      * the environment's Docker network. SQL engines: with a default database and a user with all privileges on it (named
      * after $name); Redis / Valkey: the keyspace and its `default` user. The returned database is `pending` until the
      * container runs and the database exists (then DatabaseCreated).
@@ -33,7 +33,7 @@ interface DatabaseProvisioner
     public function delete(string $databaseId, bool $deleteVolume = false): void;
 
     /**
-     * Restore the newest successful logical backup of $sourceDatabaseId (Falak-held key) into $targetDatabaseId, which
+     * Restore the newest successful logical backup of $sourceDatabaseId (Forest-held key) into $targetDatabaseId, which
      * must be active (e.g. a preview's copy of a staging database). RestoreFinished follows with the returned id.
      *
      * @throws ValidationException no such backup, or the target can't take it

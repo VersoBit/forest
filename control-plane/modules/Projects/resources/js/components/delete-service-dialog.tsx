@@ -1,4 +1,4 @@
-import { Checkbox, ConfirmDestructive, toast } from '@/components/falak';
+import { Checkbox, ConfirmDestructive, toast } from '@/components/forest';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { type ServiceActionDialogProps } from '@/lib/registry';
 import { Lock } from 'lucide-react';

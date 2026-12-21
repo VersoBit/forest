@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Previews\Domain\Models;
+namespace Forest\Previews\Domain\Models;
 
-use Falak\Kernel\Security\Casts\Sealed;
+use Forest\Kernel\Security\Casts\Sealed;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -22,7 +22,7 @@ use Illuminate\Support\Carbon;
  * @property ?string $author
  * @property string $head_branch
  * @property string $head_sha
- * @property ?Carbon $head_updated_at when Falak learned of the head
+ * @property ?Carbon $head_updated_at when Forest learned of the head
  * @property string $base_branch
  * @property bool $is_fork
  * @property ?string $source_repository
@@ -34,7 +34,7 @@ use Illuminate\Support\Carbon;
  * @property ?array<string, string> $urls service name => URL
  * @property ?array<string, string> $deployments site id => deploying | deployed | failed
  * @property ?string $deployed_sha
- * @property ?string $config_ref the commit (or branch) of the falak.yaml it was last built from
+ * @property ?string $config_ref the commit (or branch) of the forest.yaml it was last built from
  * @property ?string $comment_id
  * @property ?string $basic_username
  * @property ?string $basic_password

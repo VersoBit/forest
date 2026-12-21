@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Edge\Domain\Models;
+namespace Forest\Edge\Domain\Models;
 
-use Falak\Edge\Contracts\Data\DomainData;
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Edge\Domain\Enums\WwwRedirect;
+use Forest\Edge\Contracts\Data\DomainData;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Domain\Enums\WwwRedirect;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,7 +21,7 @@ use Illuminate\Support\Carbon;
  * @property TlsMode $tls_mode
  * @property ?string $certificate_id
  * @property ?string $dns_credential_id
- * @property ?string $verification_token random token placed in _falak-challenge.<domain> TXT record (managed mode)
+ * @property ?string $verification_token random token placed in _forest-challenge.<domain> TXT record (managed mode)
  * @property ?Carbon $verified_at set once ownership is confirmed; null = unverified
  * @property ?bool $cloudflare_proxied null = the Cloudflare zone's default
  * @property ?string $cloudflare_cache null = standard | everything | bypass

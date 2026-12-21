@@ -1,16 +1,16 @@
 <?php
 
-use Falak\Identity\Application\Actions\ConfirmTwoFactor;
-use Falak\Identity\Application\Actions\EnableTwoFactor;
-use Falak\Identity\Contracts\Role;
-use Falak\Secrets\Contracts\AccessorType;
-use Falak\Secrets\Contracts\Data\ScopeChain;
-use Falak\Secrets\Contracts\Secrets;
-use Falak\Secrets\Contracts\SecretScope;
-use Falak\Secrets\Domain\Models\AccessLogEntry;
-use Falak\Secrets\Domain\Models\Secret;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Identity\Application\Actions\ConfirmTwoFactor;
+use Forest\Identity\Application\Actions\EnableTwoFactor;
+use Forest\Identity\Contracts\Role;
+use Forest\Secrets\Contracts\AccessorType;
+use Forest\Secrets\Contracts\Data\ScopeChain;
+use Forest\Secrets\Contracts\Secrets;
+use Forest\Secrets\Contracts\SecretScope;
+use Forest\Secrets\Domain\Models\AccessLogEntry;
+use Forest\Secrets\Domain\Models\Secret;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Fortify;
@@ -122,7 +122,7 @@ it('asks for the two-factor code when 2FA is enabled', function () {
     $this->postJson('/secrets/reauthenticate', ['password' => 'password'])->assertJsonValidationErrors('code');
     // The code that confirmed 2FA a moment ago can't be replayed; let the test use it once more.
     $code = app(Google2FA::class)->getCurrentOtp($key);
-    Cache::forget('fortify.2fa_codes.'.md5($code));
+    Cache::forget('fortify.2fa_timestep.'.hash_hmac('sha256', $key, (string) config('app.key')));
     $this->postJson('/secrets/reauthenticate', ['password' => 'password', 'code' => $code])->assertNoContent();
     $this->postJson("/secrets/{$secret->id}/reveal")->assertOk()->assertJsonPath('data.value', 'pk');
 });

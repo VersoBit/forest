@@ -1,4 +1,4 @@
-import { type MetricPoint } from '@/components/falak/metric-chart';
+import { type MetricPoint } from '@/components/forest/metric-chart';
 import { requestJson } from '@/lib/http';
 import { pointsBy, type MetricSeriesDto } from './connections';
 
@@ -31,7 +31,7 @@ export interface EbpfResponse {
     step: number;
     servers: EbpfServer[];
     charts: Record<string, MetricSeriesDto[]>;
-    /** The names of the charts' falak_net_peer values the control plane knows (a server's, a database's). */
+    /** The names of the charts' forest_net_peer values the control plane knows (a server's, a database's). */
     peer_labels?: Record<string, string>;
     names: { name: string; queries: number }[];
     /** `workloads`: the server's own processes' names are left out (they need network.manage). */
@@ -55,7 +55,7 @@ export function serverNotice(server: EbpfServer): Notice | null {
     const name = server.name ?? 'This server';
 
     if (server.agent_outdated) {
-        return { tone: 'info', title: 'Update the agent', body: `${name} needs a newer Falak agent for TCP and DNS insights (eBPF).` };
+        return { tone: 'info', title: 'Update the agent', body: `${name} needs a newer Forest agent for TCP and DNS insights (eBPF).` };
     }
     if (probe && !probe.supported && probe.reason) {
         return { tone: 'info', title: 'Not supported', body: `${name} cannot run the eBPF probe: ${probe.reason}.` };

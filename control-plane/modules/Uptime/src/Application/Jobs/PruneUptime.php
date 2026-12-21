@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Uptime\Application\Jobs;
+namespace Forest\Uptime\Application\Jobs;
 
 use Carbon\CarbonImmutable;
-use Falak\Uptime\Application\Rollups;
-use Falak\Uptime\Domain\Models\Check;
-use Falak\Uptime\Domain\Models\Incident;
+use Forest\Uptime\Application\Rollups;
+use Forest\Uptime\Domain\Models\Check;
+use Forest\Uptime\Domain\Models\Incident;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;

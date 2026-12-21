@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Config\Application\Listeners;
+namespace Forest\Config\Application\Listeners;
 
-use Falak\Config\Domain\Models\ConfigDetached;
-use Falak\Databases\Events\DatabaseDeleted;
-use Falak\Edge\Events\DomainRemoved;
-use Falak\Sites\Events\SiteDeleted;
+use Forest\Config\Domain\Models\ConfigDetached;
+use Forest\Databases\Events\DatabaseDeleted;
+use Forest\Edge\Events\DomainRemoved;
+use Forest\Sites\Events\SiteDeleted;
 
 /**
  * A resource deleted through its module (any path: the dashboard, the API, a run) leaves the unmanaged list. A site

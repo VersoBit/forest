@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Databases\Domain\Enums;
+namespace Forest\Databases\Domain\Enums;
 
 /**
  * S3-compatible object stores backups can be shipped to.

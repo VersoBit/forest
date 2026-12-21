@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Telemetry\Contracts;
+namespace Forest\Telemetry\Contracts;
 
 use DateTimeInterface;
-use Falak\Telemetry\Contracts\Data\LogLine;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
+use Forest\Telemetry\Contracts\Data\LogLine;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
 
 /**
  * Loki client (query_range). Callers must include an organization matcher
- * (`falak_org_id="…"`) in the stream selector — build matchers with {@see PromQl::label()}.
+ * (`forest_org_id="…"`) in the stream selector — build matchers with {@see PromQl::label()}.
  */
 interface LogsQuery
 {

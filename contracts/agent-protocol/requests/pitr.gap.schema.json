@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/requests/pitr.gap.schema.json",
-  "title": "POST /agent/v1/requests/pitr.gap — `falak-db binlog-rotate` exited 4: the log chain is broken, recovery can't cross it until a new base backup",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/requests/pitr.gap.schema.json",
+  "title": "POST /agent/v1/requests/pitr.gap — `forest-db binlog-rotate` exited 4: the log chain is broken, recovery can't cross it until a new base backup",
   "type": "object",
   "additionalProperties": false,
   "required": [

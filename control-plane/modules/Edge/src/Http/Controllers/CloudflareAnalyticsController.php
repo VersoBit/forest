@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Edge\Http\Controllers;
+namespace Forest\Edge\Http\Controllers;
 
-use Falak\Edge\Application\CloudflareAnalytics;
-use Falak\Kernel\Http\Controller;
+use Forest\Edge\Application\CloudflareAnalytics;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;

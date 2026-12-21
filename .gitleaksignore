@@ -11,7 +11,7 @@ b58b575af808c59e43087b887472dc4135c1dd3c:agent/testdata/command-examples/db.redi
 b58b575af808c59e43087b887472dc4135c1dd3c:agent/internal/db/redis_test.go:generic-api-key:60
 b58b575af808c59e43087b887472dc4135c1dd3c:agent/internal/db/redis_test.go:generic-api-key:122
 84f53a9989f75727a6d0673330b9300fa3c624f8:agent/testdata/command-examples/db.redis.apply.json:generic-api-key:1
-# Same fake Redis password (Xk3pQ9…) on the line the Falak rename rewrote.
+# Same fake Redis password (Xk3pQ9…) on the line the Forest rename rewrote.
 7b82b0e7f820dd16016c9b3afd284750a623b87f:agent/internal/db/redis_test.go:generic-api-key:1094
 # Fake SECRET_KEY_BASE fixture in SaveAsTemplateTest (q8Zr2L…): the test asserts a saved template never contains it.
 36257f7ea5fa860682c22292807a8a21de861143:control-plane/modules/Templates/tests/Feature/SaveAsTemplateTest.php:generic-api-key:37

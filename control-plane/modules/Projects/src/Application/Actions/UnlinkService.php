@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Projects\Application\Actions;
+namespace Forest\Projects\Application\Actions;
 
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Projects\Domain\Models\Group;
-use Falak\Projects\Domain\Models\Service;
-use Falak\Projects\Events\ServiceUnlinked;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Projects\Domain\Models\Group;
+use Forest\Projects\Domain\Models\Service;
+use Forest\Projects\Events\ServiceUnlinked;
 
 /**
  * Remove a deleted site / database from its environment.

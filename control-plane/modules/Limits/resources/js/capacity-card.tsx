@@ -1,4 +1,4 @@
-import { Callout, Section, SkeletonRows, Tag } from '@/components/falak';
+import { Callout, Section, SkeletonRows, Tag } from '@/components/forest';
 import { memoryLabel } from '@/components/limits-fields';
 import { useJson } from '@/hooks/use-json';
 import { Link } from '@inertiajs/react';

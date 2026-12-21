@@ -24,10 +24,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // Kinds of volume.
@@ -100,13 +100,13 @@ func New(d Deps) *Service {
 		d.HTTP = &http.Client{Timeout: 6 * time.Hour}
 	}
 	if d.Root == "" {
-		d.Root = "/var/lib/falak/volumes"
+		d.Root = "/var/lib/forest/volumes"
 	}
 	if d.UnitDir == "" {
 		d.UnitDir = "/etc/systemd/system"
 	}
 	if d.SitesRoot == "" {
-		d.SitesRoot = "/srv/falak/sites"
+		d.SitesRoot = "/srv/forest/sites"
 	}
 	if d.StatFS == nil {
 		d.StatFS = statFS
@@ -163,7 +163,7 @@ func (s *Service) check(r Ref) error {
 			return err
 		}
 		if _, _, ok := s.bindAnchor(r.Path); !ok {
-			return payloadErr("bind path %s is not below a directory of the agent's FALAK_VOLUME_BIND_ALLOW", r.Path)
+			return payloadErr("bind path %s is not below a directory of the agent's FOREST_VOLUME_BIND_ALLOW", r.Path)
 		}
 	case KindSharedPath:
 		if err := s.checkPath(r.Path); err != nil {

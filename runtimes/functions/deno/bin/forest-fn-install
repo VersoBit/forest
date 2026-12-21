@@ -1,0 +1,2 @@
+#!/bin/sh
+exec deno run --allow-all /opt/forest-fn/deno/install.mjs "$@"

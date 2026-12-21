@@ -13,10 +13,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/envlinks"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/envlinks"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // UpstreamSetter repoints a Caddy route's reverse_proxy upstreams (implemented by internal/edge).
@@ -182,7 +182,7 @@ type RunPayload struct {
 func (p RunPayload) Secrets() []string { return secretValues(p.Env, p.Mask, p.SecretFiles) }
 
 // NetworkJoin is an existing network the container joins besides its own, under extra DNS names (a compose service
-// run as its own Falak site joins its stack's network as the service it was, so both sides keep resolving each other).
+// run as its own Forest site joins its stack's network as the service it was, so both sides keep resolving each other).
 type NetworkJoin struct {
 	Name    string   `json:"name"`
 	Aliases []string `json:"aliases,omitempty"`
@@ -190,15 +190,15 @@ type NetworkJoin struct {
 	// agent creates it with Compose's own labels, so the project's first `docker compose up` adopts it instead of
 	// failing. A service split out of a stack at creation can then deploy before the stack.
 	Compose *ComposeNetwork `json:"compose,omitempty"`
-	// Environment marks a Falak environment network (falak-env-<id>, where the environment's databases answer by
+	// Environment marks a Forest environment network (forest-env-<id>, where the environment's databases answer by
 	// name): created when missing instead of waited for.
 	Environment bool `json:"environment,omitempty"`
 }
 
-// EnvironmentNetworkRe is the name of a Falak environment network.
-var EnvironmentNetworkRe = regexp.MustCompile(`^falak-env-[0-9a-z]{26}$`)
+// EnvironmentNetworkRe is the name of a Forest environment network.
+var EnvironmentNetworkRe = regexp.MustCompile(`^forest-env-[0-9a-z]{26}$`)
 
-// ensureEnvironmentNetwork creates an environment network when missing (labels falak.managed, falak.network).
+// ensureEnvironmentNetwork creates an environment network when missing (labels forest.managed, forest.network).
 func (s *Service) ensureEnvironmentNetwork(ctx context.Context, name string) error {
 	if !EnvironmentNetworkRe.MatchString(name) {
 		return &commands.PayloadError{Err: fmt.Errorf("invalid environment network %q", name)}
@@ -207,7 +207,7 @@ func (s *Service) ensureEnvironmentNetwork(ctx context.Context, name string) err
 	if err != nil || ok {
 		return err
 	}
-	return s.c.NetworkCreate(ctx, name, map[string]string{LabelManaged: "true", "falak.network": "environment"})
+	return s.c.NetworkCreate(ctx, name, map[string]string{LabelManaged: "true", "forest.network": "environment"})
 }
 
 // ComposeNetwork is the compose project and network key that own a network.
@@ -235,10 +235,10 @@ var containerNameRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]+$`)
 
 // Labels set on every managed container.
 const (
-	LabelManaged  = "falak.managed"
-	LabelSpecHash = "falak.spec-hash"
-	LabelSite     = "falak.site"
-	LabelColor    = "falak.color"
+	LabelManaged  = "forest.managed"
+	LabelSpecHash = "forest.spec-hash"
+	LabelSite     = "forest.site"
+	LabelColor    = "forest.color"
 )
 
 // specHash hashes everything that defines the container (not pull policy or credentials).

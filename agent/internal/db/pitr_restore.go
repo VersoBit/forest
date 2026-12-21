@@ -12,16 +12,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/backupcrypt"
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/system"
+	"github.com/VersoBit/forest/agent/internal/backupcrypt"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/system"
 )
 
 // ---- db.pitr.base ----
 
-// PITRBasePayload is db.pitr.base: a physical base backup of the instance (`falak-db backup physical`), encrypted
+// PITRBasePayload is db.pitr.base: a physical base backup of the instance (`forest-db backup physical`), encrypted
 // (FKB1) and PUT to the presigned URL like db.backup.
 type PITRBasePayload struct {
 	Instance string `json:"instance"`
@@ -39,7 +39,7 @@ func (p PITRBasePayload) Secrets() []string { return p.Encryption.Secrets() }
 // PITRBaseResult is its result: the stored file, and where in the log the base starts.
 type PITRBaseResult struct {
 	BackupResult
-	// StartedAt and FinishedAt are falak-db's (the server's clock, like the spooled segments' times).
+	// StartedAt and FinishedAt are forest-db's (the server's clock, like the spooled segments' times).
 	StartedAt  string `json:"started_at"`
 	FinishedAt string `json:"finished_at"`
 	// Postgres: the first and last WAL segment the base needs (they are in the spool when the backup returns).
@@ -106,7 +106,7 @@ func (db *DB) PITRBase(ctx context.Context, p PITRBasePayload, st commands.Strea
 		return nil, err
 	}
 	if p.Engine == "postgres" && phys.StartWAL == "" {
-		return nil, errors.New("base backup: falak-db reported no start_wal")
+		return nil, errors.New("base backup: forest-db reported no start_wal")
 	}
 	state := db.loadPITRState(p.Instance)
 	if p.Engine != "postgres" && state.RestartAfterBase {
@@ -152,6 +152,8 @@ type PITRRestorePayload struct {
 	Instance InstanceSpec `json:"instance"`
 	// Password is the source's superuser / root password: the restored data keeps the source's accounts.
 	Password string `json:"password"`
+	// RegistryAuth pulls the copy's image from the built-in registry when its major is overridden (docs/DB_IMAGES.md).
+	RegistryAuth *docker.Auth `json:"registry_auth,omitempty"`
 	// Identity opens customer-held files (their encryption names only mode age and the key id).
 	Identity string        `json:"identity,omitempty"`
 	Base     PITRObject    `json:"base"`
@@ -169,6 +171,9 @@ func (p PITRRestorePayload) Secrets() []string {
 	out := []string{p.Password, p.Identity, p.Base.Encryption.Key, p.Inspection.Password}
 	if p.Instance.TLS != nil {
 		out = append(out, p.Instance.TLS.PrivateKey)
+	}
+	if p.RegistryAuth != nil {
+		out = append(out, p.RegistryAuth.Password)
 	}
 	for _, s := range p.Segments {
 		out = append(out, s.Encryption.Key)
@@ -195,7 +200,7 @@ type PITRRestoreResult struct {
 }
 
 // The restore's working directories on the new volume: the downloads (encrypted, removed as they are used) and the
-// replayed segments, under the spool (`falak-db recover` only reads /replay or the spool).
+// replayed segments, under the spool (`forest-db recover` only reads /replay or the spool).
 const (
 	restoreStagingDir = "restore-staging"
 	replayDir         = "replay"
@@ -273,15 +278,15 @@ func (p *PITRRestorePayload) validate() (time.Time, error) {
 }
 
 // PITRRestore makes the new instance: the base is downloaded onto its volume, checked (stored SHA-256) and fully
-// authenticated before `falak-db restore physical` sees a byte; every segment is downloaded, checked and decrypted
+// authenticated before `forest-db restore physical` sees a byte; every segment is downloaded, checked and decrypted
 // into the replay directory, appearing under its name only once its trailer and SHA-256 verified. Then:
 //
-//   - postgres: `falak-db recover --wal-dir … --target-time T` (a one-off container), and the instance starts: it
+//   - postgres: `forest-db recover --wal-dir … --target-time T` (a one-off container), and the instance starts: it
 //     replays to T and opens on a new timeline;
-//   - mysql / mariadb: the instance starts on the prepared base, and `falak-db recover --binlog-dir … --target-time
+//   - mysql / mariadb: the instance starts on the prepared base, and `forest-db recover --binlog-dir … --target-time
 //     T` replays the binlogs into it.
 //
-// It ends read-only (`falak-db readonly on`), and the rows of every table are counted for the decision.
+// It ends read-only (`forest-db readonly on`), and the rows of every table are counted for the decision.
 func (db *DB) PITRRestore(ctx context.Context, p PITRRestorePayload, st commands.Stream) (any, error) {
 	start := time.Now()
 	target, err := p.validate()
@@ -318,7 +323,7 @@ func (db *DB) PITRRestore(ctx context.Context, p PITRRestorePayload, st commands
 	if err := db.restoreRoom(vol, p); err != nil {
 		return nil, err
 	}
-	if _, err := db.ensureImage(ctx, s, nil, st); err != nil {
+	if _, err := db.ensureImage(ctx, s, p.RegistryAuth, st); err != nil {
 		return nil, err
 	}
 	res := PITRRestoreResult{TableCounts: map[string]map[string]int64{}, Segments: len(p.Segments)}
@@ -332,7 +337,7 @@ func (db *DB) PITRRestore(ctx context.Context, p PITRRestorePayload, st commands
 		res.DownloadedBytes += n
 	}
 	fmt.Fprintf(st.Stdout(), "%d segments verified and staged\n", len(p.Segments))
-	// 2. The base, into the empty data directory (a one-off container: falak-db refuses a running server).
+	// 2. The base, into the empty data directory (a one-off container: forest-db refuses a running server).
 	n, err := db.restoreBase(ctx, s, p.Base, staging, st)
 	if err != nil {
 		return nil, err
@@ -379,7 +384,7 @@ func (db *DB) PITRRestore(ctx context.Context, p PITRRestorePayload, st commands
 			return nil, fmt.Errorf("replaying the binlogs: %w", err)
 		}
 	}
-	// 4. Read-only. postgres: once recovery promoted (falak-db's sessions ignore the read-only config), every database
+	// 4. Read-only. postgres: once recovery promoted (forest-db's sessions ignore the read-only config), every database
 	// too; mysql / mariadb: the config below (a restart), after the inspection account is made.
 	if s.Engine == "postgres" {
 		if err := db.readOnlyWhenReady(ctx, s.ID); err != nil {
@@ -468,7 +473,7 @@ func (db *DB) fetch(ctx context.Context, o PITRObject, staging string) (string, 
 	return tmp.Name(), fi.Size(), nil
 }
 
-// restoreBase fetches and authenticates the base, then streams it into `falak-db restore physical` (a one-off
+// restoreBase fetches and authenticates the base, then streams it into `forest-db restore physical` (a one-off
 // container of the instance's image on the new data directory).
 func (db *DB) restoreBase(ctx context.Context, s InstanceSpec, o PITRObject, staging string, st commands.Stream) (int64, error) {
 	file, n, err := db.fetch(ctx, o, staging)
@@ -523,7 +528,7 @@ func (db *DB) stageSegment(ctx context.Context, seg PITRSegment, staging, replay
 	return n, os.Rename(part, filepath.Join(replay, seg.Name))
 }
 
-// oneOff runs `falak-db <args>` in a throwaway container of the instance's image on its data directory (and spool),
+// oneOff runs `forest-db <args>` in a throwaway container of the instance's image on its data directory (and spool),
 // with no network: what needs the server stopped (restore physical, postgres' recover).
 func (db *DB) oneOff(ctx context.Context, s InstanceSpec, stdin io.Reader, stdout io.Writer, spool bool, args ...string) error {
 	vol := db.d.FS.P(db.volumeDir(s.VolumeID))
@@ -531,7 +536,7 @@ func (db *DB) oneOff(ctx context.Context, s InstanceSpec, stdin io.Reader, stdou
 	if stdin != nil {
 		argv = append(argv, "-i")
 	}
-	argv = append(argv, "--name", Container(s.ID)+"-pitr", "--network", "none", "--entrypoint", "falak-db",
+	argv = append(argv, "--name", Container(s.ID)+"-pitr", "--network", "none", "--entrypoint", "forest-db",
 		"--mount", "type=bind,source="+filepath.Join(vol, "data")+",target="+dataTarget(s.Engine, s.Version))
 	if spool {
 		argv = append(argv, "--mount", "type=bind,source="+filepath.Join(vol, "spool")+",target="+spoolTarget)
@@ -541,12 +546,12 @@ func (db *DB) oneOff(ctx context.Context, s InstanceSpec, stdin io.Reader, stdou
 	var errBuf bytes.Buffer
 	res, err := db.d.Runner.Run(ctx, runner.Cmd{Name: "docker", Args: argv, Stdin: stdin, Stdout: stdout, Stderr: &errBuf})
 	if err == nil && res.ExitCode != 0 {
-		err = fmt.Errorf("falak-db %s: exit %d: %s", strings.Join(args[:min(2, len(args))], " "), res.ExitCode, lastLines(errBuf.String(), 5))
+		err = fmt.Errorf("forest-db %s: exit %d: %s", strings.Join(args[:min(2, len(args))], " "), res.ExitCode, lastLines(errBuf.String(), 5))
 	}
 	return err
 }
 
-// readOnlyWhenReady runs `falak-db readonly on`, retrying while postgres still replays (it refuses changes during
+// readOnlyWhenReady runs `forest-db readonly on`, retrying while postgres still replays (it refuses changes during
 // recovery).
 func (db *DB) readOnlyWhenReady(ctx context.Context, id string) error {
 	deadline := time.Now().Add(db.d.HealthWait)

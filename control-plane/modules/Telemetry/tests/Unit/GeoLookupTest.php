@@ -1,13 +1,13 @@
 <?php
 
-use Falak\Telemetry\Infrastructure\Geo\GeoDatabases;
-use Falak\Telemetry\Infrastructure\Geo\MaxMindReader;
-use Falak\Telemetry\Tests\Support\MmdbWriter;
+use Forest\Telemetry\Infrastructure\Geo\GeoDatabases;
+use Forest\Telemetry\Infrastructure\Geo\MaxMindReader;
+use Forest\Telemetry\Tests\Support\MmdbWriter;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
-    $this->dir = sys_get_temp_dir().'/falak-geoip-'.bin2hex(random_bytes(4));
+    $this->dir = sys_get_temp_dir().'/forest-geoip-'.bin2hex(random_bytes(4));
     mkdir($this->dir);
     config(['telemetry.geoip.path' => $this->dir, 'telemetry.geoip.enabled' => true]);
 });

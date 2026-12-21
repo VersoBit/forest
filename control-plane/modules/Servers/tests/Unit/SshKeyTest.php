@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Servers\Domain\Models\SshKey;
-use phpseclib3\Crypt\EC;
-use phpseclib3\Crypt\RSA;
+use Forest\Servers\Domain\Models\SshKey;
+use phpseclib4\Crypt\EC;
+use phpseclib4\Crypt\RSA;
 
 it('parses OpenSSH keys and computes the SHA256 fingerprint like ssh-keygen', function () {
     $key = EC::createKey('Ed25519')->getPublicKey()->toString('OpenSSH', ['comment' => 'dev@laptop']);

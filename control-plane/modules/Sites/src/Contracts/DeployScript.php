@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Sites\Contracts;
+namespace Forest\Sites\Contracts;
 
 /**
  * Deploy script vocabulary (ARCHITECTURE §5). Scripts are bash; Deployments expands the macros into
@@ -10,34 +10,34 @@ final class DeployScript
 {
     /** @var array<string, string> macro => what Deployments runs in its place */
     public const MACROS = [
-        'FALAK_FETCH' => 'Download and unpack the built release into $FALAK_RELEASE_DIR and link shared paths',
-        'FALAK_ACTIVATE' => 'Atomically point current/ at the new release (barrier across all servers)',
-        'FALAK_RESTART_PROCS' => 'Restart queue workers, Horizon, daemons and FrankenPHP workers for the site',
+        'FOREST_FETCH' => 'Download and unpack the built release into $FOREST_RELEASE_DIR and link shared paths',
+        'FOREST_ACTIVATE' => 'Atomically point current/ at the new release (barrier across all servers)',
+        'FOREST_RESTART_PROCS' => 'Restart queue workers, Horizon, daemons and FrankenPHP workers for the site',
     ];
 
     /** @var array<string, string> variable => description */
     public const VARIABLES = [
-        'FALAK_SITE' => 'Site slug',
-        'FALAK_SITE_ID' => 'Site id',
-        'FALAK_SITE_ROOT' => 'Site root, e.g. /srv/falak/sites/shop',
-        'FALAK_SHARED_DIR' => 'Shared directory (.env, storage, shared paths)',
-        'FALAK_CURRENT_DIR' => 'The current symlink',
-        'FALAK_RELEASE_DIR' => 'Directory of the release being deployed',
-        'FALAK_RELEASE_ID' => 'Release id',
-        'FALAK_DEPLOYMENT_ID' => 'Deployment id',
-        'FALAK_TRIGGER' => 'What started the deployment: push, manual, api, rollback',
-        'FALAK_COMMIT' => 'Commit SHA',
-        'FALAK_COMMIT_AUTHOR' => 'Commit author',
-        'FALAK_COMMIT_MESSAGE' => 'Commit message (first line)',
-        'FALAK_BRANCH' => 'Branch',
-        'FALAK_REPOSITORY' => 'Repository',
-        'FALAK_PHP' => 'PHP CLI binary for the site PHP version',
-        'FALAK_PHP_VERSION' => 'Site PHP version',
-        'FALAK_NODE_VERSION' => 'Site Node version',
-        'FALAK_SERVER_ID' => 'Server the script runs on',
-        'FALAK_ROLE' => 'leader or member',
-        'FALAK_IS_LEADER' => '1 on the leader (run migrations there), 0 elsewhere',
-        'FALAK_WEB_DIR' => 'Web directory relative to the release',
+        'FOREST_SITE' => 'Site slug',
+        'FOREST_SITE_ID' => 'Site id',
+        'FOREST_SITE_ROOT' => 'Site root, e.g. /srv/forest/sites/shop',
+        'FOREST_SHARED_DIR' => 'Shared directory (.env, storage, shared paths)',
+        'FOREST_CURRENT_DIR' => 'The current symlink',
+        'FOREST_RELEASE_DIR' => 'Directory of the release being deployed',
+        'FOREST_RELEASE_ID' => 'Release id',
+        'FOREST_DEPLOYMENT_ID' => 'Deployment id',
+        'FOREST_TRIGGER' => 'What started the deployment: push, manual, api, rollback',
+        'FOREST_COMMIT' => 'Commit SHA',
+        'FOREST_COMMIT_AUTHOR' => 'Commit author',
+        'FOREST_COMMIT_MESSAGE' => 'Commit message (first line)',
+        'FOREST_BRANCH' => 'Branch',
+        'FOREST_REPOSITORY' => 'Repository',
+        'FOREST_PHP' => 'PHP CLI binary for the site PHP version',
+        'FOREST_PHP_VERSION' => 'Site PHP version',
+        'FOREST_NODE_VERSION' => 'Site Node version',
+        'FOREST_SERVER_ID' => 'Server the script runs on',
+        'FOREST_ROLE' => 'leader or member',
+        'FOREST_IS_LEADER' => '1 on the leader (run migrations there), 0 elsewhere',
+        'FOREST_WEB_DIR' => 'Web directory relative to the release',
     ];
 
     /**

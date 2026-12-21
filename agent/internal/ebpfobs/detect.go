@@ -6,7 +6,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 )
 
 // detect checks what the probe needs on linux (docs/plans/network/ebpf.md, "Capability detection"): kernel ≥ 5.8,

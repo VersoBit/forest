@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 func read(t *testing.T, root, p string) string {
@@ -36,7 +36,7 @@ func mode(t *testing.T, root, p string) os.FileMode {
 
 func backups(t *testing.T, root string) []string {
 	t.Helper()
-	ents, _ := os.ReadDir(filepath.Join(root, "/var/lib/falak/security-backups"))
+	ents, _ := os.ReadDir(filepath.Join(root, "/var/lib/forest/security-backups"))
 	var ids []string
 	for _, e := range ents {
 		ids = append(ids, e.Name())
@@ -47,7 +47,7 @@ func backups(t *testing.T, root string) []string {
 func manifest(t *testing.T, root, id string) Manifest {
 	t.Helper()
 	var m Manifest
-	if err := json.Unmarshal([]byte(read(t, root, "/var/lib/falak/security-backups/"+id+"/manifest.json")), &m); err != nil {
+	if err := json.Unmarshal([]byte(read(t, root, "/var/lib/forest/security-backups/"+id+"/manifest.json")), &m); err != nil {
 		t.Fatal(err)
 	}
 	return m
@@ -107,7 +107,7 @@ func sshHostWith(t *testing.T, pre func(*runnertest.Fake)) (*Security, *runnerte
 	put(t, root, "/root/.ssh/authorized_keys", keyA+"\n", 0o600)
 	put(t, root, SSHDConfig, "Include /etc/ssh/sshd_config.d/*.conf\nPasswordAuthentication yes\nKbdInteractiveAuthentication no\nUsePAM yes\n", 0o644)
 	put(t, root, SSHDDir+"/50-cloud-init.conf", "PasswordAuthentication yes\n", 0o600)
-	put(t, root, SSHDDropIn, "# Managed by Falak\nPort 22\nPermitRootLogin prohibit-password\nPasswordAuthentication no\n", 0o644)
+	put(t, root, SSHDDropIn, "# Managed by Forest\nPort 22\nPermitRootLogin prohibit-password\nPasswordAuthentication no\n", 0o644)
 	f.OnFunc("sshd -T", func(runnertest.Call) (runner.Result, error) {
 		main, _ := s.read(SSHDConfig)
 		var drops []string
@@ -142,7 +142,7 @@ func TestSSHFixBacksUpValidatesAndUndoesExactly(t *testing.T) {
 			t.Errorf("drop-in lacks %q:\n%s", want, drop)
 		}
 	}
-	if got := read(t, root, SSHDDir+"/50-cloud-init.conf"); !strings.HasPrefix(got, "# PasswordAuthentication yes # disabled by Falak") {
+	if got := read(t, root, SSHDDir+"/50-cloud-init.conf"); !strings.HasPrefix(got, "# PasswordAuthentication yes # disabled by Forest") {
 		t.Errorf("cloud-init drop-in: %q", got)
 	}
 	for _, c := range s.sshChecks(context.Background(), AuditPayload{}) {
@@ -279,22 +279,22 @@ func TestSysctlFixAndUndo(t *testing.T) {
 	}
 }
 
-func TestSecretPermissionFixStaysInFalakPaths(t *testing.T) {
+func TestSecretPermissionFixStaysInForestPaths(t *testing.T) {
 	s, _, root := newSec(t) // RootUID 0: the test's files belong to a site user
-	put(t, root, "/srv/falak/sites/shop/current/.env", "APP_KEY=base64:secret\n", 0o644)
-	put(t, root, "/srv/falak/sites/shop/shared/.env.production", "X=1\n", 0o604)
+	put(t, root, "/srv/forest/sites/shop/current/.env", "APP_KEY=base64:secret\n", 0o644)
+	put(t, root, "/srv/forest/sites/shop/shared/.env.production", "X=1\n", 0o604)
 	put(t, root, "/etc/shadow", "root:*:", 0o644)
-	if err := os.Symlink(filepath.Join(root, "/etc/shadow"), filepath.Join(root, "/srv/falak/sites/shop/.env")); err != nil {
+	if err := os.Symlink(filepath.Join(root, "/etc/shadow"), filepath.Join(root, "/srv/forest/sites/shop/.env")); err != nil {
 		t.Fatal(err)
 	}
 	// Container secrets are world-readable on purpose: never touched.
-	put(t, root, "/run/falak/secrets/shop-app/db_password", "pw", 0o444)
+	put(t, root, "/run/forest/secrets/shop-app/db_password", "pw", 0o444)
 	res := fix(t, s, FixPayload{FixID: "files.secret_permissions"})
 	if !res.Changed || res.Message != "made 2 secret files private" {
 		t.Fatalf("%+v", res)
 	}
-	if mode(t, root, "/srv/falak/sites/shop/current/.env") != 0o640 || mode(t, root, "/srv/falak/sites/shop/shared/.env.production") != 0o600 ||
-		mode(t, root, "/etc/shadow") != 0o644 || mode(t, root, "/run/falak/secrets/shop-app/db_password") != 0o444 {
+	if mode(t, root, "/srv/forest/sites/shop/current/.env") != 0o640 || mode(t, root, "/srv/forest/sites/shop/shared/.env.production") != 0o600 ||
+		mode(t, root, "/etc/shadow") != 0o644 || mode(t, root, "/run/forest/secrets/shop-app/db_password") != 0o444 {
 		t.Fatal("modes")
 	}
 	m := manifest(t, root, res.BackupID)
@@ -303,66 +303,66 @@ func TestSecretPermissionFixStaysInFalakPaths(t *testing.T) {
 			t.Errorf("secret content copied or no inode: %+v", e)
 		}
 	}
-	if raw := read(t, root, "/var/lib/falak/security-backups/"+res.BackupID+"/manifest.json"); strings.Contains(raw, "APP_KEY") {
+	if raw := read(t, root, "/var/lib/forest/security-backups/"+res.BackupID+"/manifest.json"); strings.Contains(raw, "APP_KEY") {
 		t.Fatal("secret in the manifest")
 	}
 	undo(t, s, "files.secret_permissions", res.BackupID)
-	if mode(t, root, "/srv/falak/sites/shop/current/.env") != 0o644 || mode(t, root, "/srv/falak/sites/shop/shared/.env.production") != 0o604 {
+	if mode(t, root, "/srv/forest/sites/shop/current/.env") != 0o644 || mode(t, root, "/srv/forest/sites/shop/shared/.env.production") != 0o604 {
 		t.Fatal("undo")
 	}
 
 	// A file swapped in after the fix keeps its mode: undo refuses to touch it, even forced.
 	res = fix(t, s, FixPayload{FixID: "files.secret_permissions"})
-	p := filepath.Join(root, "/srv/falak/sites/shop/current/.env")
+	p := filepath.Join(root, "/srv/forest/sites/shop/current/.env")
 	if err := os.Remove(p); err != nil {
 		t.Fatal(err)
 	}
-	put(t, root, "/srv/falak/sites/shop/current/.env", "other", 0o600)
+	put(t, root, "/srv/forest/sites/shop/current/.env", "other", 0o600)
 	if _, err := s.Undo(context.Background(), UndoPayload{FixID: "files.secret_permissions", BackupID: res.BackupID, Force: true}, &stream{}); err == nil || !strings.Contains(err.Error(), "replaced") {
 		t.Fatalf("err %v", err)
 	}
-	if mode(t, root, "/srv/falak/sites/shop/current/.env") != 0o600 {
+	if mode(t, root, "/srv/forest/sites/shop/current/.env") != 0o600 {
 		t.Fatal("swapped file changed")
 	}
 }
 
 func TestSecretPermissionFixRefusesLinksAndForeignOwners(t *testing.T) {
 	s, _, root := newSec(t)
-	put(t, root, "/srv/falak/sites/shop/current/.env", "A=1", 0o644)
+	put(t, root, "/srv/forest/sites/shop/current/.env", "A=1", 0o644)
 	// A hard link to a file elsewhere: refused (protected_hardlinks may be off).
-	if err := os.Link(filepath.Join(root, "/srv/falak/sites/shop/current/.env"), filepath.Join(root, "/srv/falak/sites/shop/linked")); err != nil {
+	if err := os.Link(filepath.Join(root, "/srv/forest/sites/shop/current/.env"), filepath.Join(root, "/srv/forest/sites/shop/linked")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Fix(context.Background(), FixPayload{FixID: "files.secret_permissions"}, &stream{}); err == nil || !strings.Contains(err.Error(), "hard links") {
 		t.Fatalf("hard link: %v", err)
 	}
-	if mode(t, root, "/srv/falak/sites/shop/current/.env") != 0o644 {
+	if mode(t, root, "/srv/forest/sites/shop/current/.env") != 0o644 {
 		t.Fatal("changed")
 	}
 
 	// A site directory owned by "root" (here: the test's own uid as RootUID) is refused.
 	s, _, root = newSec(t)
 	s.d.RootUID = os.Getuid()
-	put(t, root, "/srv/falak/sites/shop/.env", "A=1", 0o644)
+	put(t, root, "/srv/forest/sites/shop/.env", "A=1", 0o644)
 	if _, err := s.Fix(context.Background(), FixPayload{FixID: "files.secret_permissions"}, &stream{}); err == nil || !strings.Contains(err.Error(), "belongs to root") {
 		t.Fatalf("root-owned site: %v", err)
 	}
 	// The tmpfs env files are root's: fixed then.
-	put(t, root, "/run/falak/env/shop.env", "A=1", 0o604)
+	put(t, root, "/run/forest/env/shop.env", "A=1", 0o604)
 	res := fix(t, s, FixPayload{FixID: "files.secret_permissions"})
-	if !res.Changed || mode(t, root, "/run/falak/env/shop.env") != 0o600 {
+	if !res.Changed || mode(t, root, "/run/forest/env/shop.env") != 0o600 {
 		t.Fatalf("%+v", res)
 	}
 
 	// Symlinked directories on the way are refused by openConfined.
 	put(t, root, "/elsewhere/.env", "A=1", 0o644)
-	if err := os.Symlink(filepath.Join(root, "/elsewhere"), filepath.Join(root, "/srv/falak/sites/shop/current")); err != nil {
+	if err := os.Symlink(filepath.Join(root, "/elsewhere"), filepath.Join(root, "/srv/forest/sites/shop/current")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.openConfined("/srv/falak/sites", "/srv/falak/sites/shop/current/.env"); err == nil {
+	if _, err := s.openConfined("/srv/forest/sites", "/srv/forest/sites/shop/current/.env"); err == nil {
 		t.Fatal("followed a symlinked directory")
 	}
-	if _, err := s.openConfined("/srv/falak/sites", "/srv/falak/sites/../../etc/shadow"); err == nil {
+	if _, err := s.openConfined("/srv/forest/sites", "/srv/forest/sites/../../etc/shadow"); err == nil {
 		t.Fatal("escaped")
 	}
 }
@@ -484,14 +484,14 @@ func TestUnattendedFix(t *testing.T) {
 	f.OnFunc("apt-get install", func(runnertest.Call) (runner.Result, error) { installed = true; return ok(""), nil })
 	put(t, root, AutoUpgrades, "APT::Periodic::Unattended-Upgrade \"0\";\n", 0o644)
 	res := fix(t, s, FixPayload{FixID: "updates.unattended"})
-	if !res.Changed || !strings.Contains(read(t, root, AutoUpgrades), `Unattended-Upgrade "1"`) || !fileExists(root, FalakUnattended) || !f.Ran("apt-config dump") {
+	if !res.Changed || !strings.Contains(read(t, root, AutoUpgrades), `Unattended-Upgrade "1"`) || !fileExists(root, ForestUnattended) || !f.Ran("apt-config dump") {
 		t.Fatalf("%+v %v", res, f.Lines())
 	}
 	if on, _ := s.unattendedOn(context.Background()); !on {
 		t.Fatal("still off")
 	}
 	undo(t, s, "updates.unattended", res.BackupID)
-	if read(t, root, AutoUpgrades) != "APT::Periodic::Unattended-Upgrade \"0\";\n" || fileExists(root, FalakUnattended) {
+	if read(t, root, AutoUpgrades) != "APT::Periodic::Unattended-Upgrade \"0\";\n" || fileExists(root, ForestUnattended) {
 		t.Fatal("undo")
 	}
 }
@@ -520,7 +520,7 @@ func TestBackupsExpireAfterSevenDays(t *testing.T) {
 	sysctls(t, root, map[string]string{"kernel.dmesg_restrict": "0"})
 	res := fix(t, s, FixPayload{FixID: "kernel.sysctl"})
 	// A stray directory that is not a backup id is never touched.
-	if err := os.MkdirAll(filepath.Join(root, "/var/lib/falak/security-backups/keep-me"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "/var/lib/forest/security-backups/keep-me"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	now = now.Add(BackupTTL - time.Minute)
@@ -549,11 +549,11 @@ func TestUndoChecksTheBackupBelongsToTheFix(t *testing.T) {
 	put(t, root, SysctlFile, "x = 1\n", 0o644)
 	res2 := fix(t, s, FixPayload{FixID: "kernel.sysctl"})
 	m := manifest(t, root, res2.BackupID)
-	put(t, root, "/var/lib/falak/security-backups/"+res2.BackupID+"/"+m.Files[0].Stored, "kernel.modules_disabled = 1\n", 0o600)
+	put(t, root, "/var/lib/forest/security-backups/"+res2.BackupID+"/"+m.Files[0].Stored, "kernel.modules_disabled = 1\n", 0o600)
 	if _, err := s.Undo(context.Background(), UndoPayload{FixID: "kernel.sysctl", BackupID: res2.BackupID}, &stream{}); err == nil || !strings.Contains(err.Error(), "checksum") {
 		t.Fatalf("%v", err)
 	}
-	if st, err := os.Stat(filepath.Join(root, "/var/lib/falak/security-backups/"+res2.BackupID)); err != nil || st.Mode().Perm() != 0o700 {
+	if st, err := os.Stat(filepath.Join(root, "/var/lib/forest/security-backups/"+res2.BackupID)); err != nil || st.Mode().Perm() != 0o700 {
 		t.Fatalf("backup dir %v %v", st, err)
 	}
 }

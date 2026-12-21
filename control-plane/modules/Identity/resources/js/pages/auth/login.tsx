@@ -1,7 +1,7 @@
-import { Button } from '@/components/falak/button';
-import { Checkbox } from '@/components/falak/checkbox';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
+import { Button } from '@/components/forest/button';
+import { Checkbox } from '@/components/forest/checkbox';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
 import AuthLayout, { AuthLink, AuthStatus } from '@/layouts/auth-layout';
 import { type SharedData } from '@/types';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
@@ -25,7 +25,7 @@ export default function Login({ status, canResetPassword, invitation }: LoginPro
 
     return (
         <AuthLayout
-            title="Log in to Falak"
+            title="Log in to Forest"
             description="Welcome back."
             footer={
                 registration !== 'closed' && (

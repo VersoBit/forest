@@ -18,7 +18,7 @@ export interface ControlPlaneStatus {
     configured: boolean;
     needs_setup: boolean;
     updated_at: string | null;
-    falak_version: string | null;
+    forest_version: string | null;
     encrypted: boolean;
     target: string | null;
     endpoint: string | null;

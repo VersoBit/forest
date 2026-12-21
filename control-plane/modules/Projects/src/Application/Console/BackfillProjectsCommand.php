@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Projects\Application\Console;
+namespace Forest\Projects\Application\Console;
 
-use Falak\Projects\Application\Actions\BackfillProjects;
+use Forest\Projects\Application\Actions\BackfillProjects;
 use Illuminate\Console\Command;
 
 final class BackfillProjectsCommand extends Command

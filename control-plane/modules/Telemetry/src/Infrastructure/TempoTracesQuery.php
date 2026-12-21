@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Telemetry\Infrastructure;
+namespace Forest\Telemetry\Infrastructure;
 
 use DateTimeInterface;
-use Falak\Telemetry\Contracts\Data\Span;
-use Falak\Telemetry\Contracts\Data\Trace;
-use Falak\Telemetry\Contracts\Data\TraceSummary;
-use Falak\Telemetry\Contracts\TracesQuery;
+use Forest\Telemetry\Contracts\Data\Span;
+use Forest\Telemetry\Contracts\Data\Trace;
+use Forest\Telemetry\Contracts\Data\TraceSummary;
+use Forest\Telemetry\Contracts\TracesQuery;
 
 /**
  * Tempo HTTP API: trace by id (/api/v2/traces, falling back to /api/traces) and TraceQL search.

@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Config\Application;
+namespace Forest\Config\Application;
 
-use Falak\Config\Application\Planning\Reconcilers;
-use Falak\Config\Domain\Enums\RunStatus;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Config\Domain\Models\ConfigSource;
-use Falak\Projects\Contracts\Data\EnvironmentData;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Config\Application\Planning\Reconcilers;
+use Forest\Config\Domain\Enums\RunStatus;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Config\Domain\Models\ConfigSource;
+use Forest\Projects\Contracts\Data\EnvironmentData;
+use Forest\Sites\Contracts\SiteDirectory;
 use Symfony\Component\Yaml\Yaml;
 
 /**
- * `falak config export`: today's state of an environment as a file (every reconciler's current(), pruned to its
+ * `forest config export`: today's state of an environment as a file (every reconciler's current(), pruned to its
  * sections), plus the environment with its `branch`. Defaults are left out by the reconcilers.
  */
 final class Exporter
@@ -77,7 +77,7 @@ final class Exporter
         $ownsPreviews = $previews !== null && (isset($previews['base']) ? $previews['base'] === $environment->slug : $environment->isProduction);
 
         return [
-            '$schema' => 'https://falak.sh/schema/v1.json',
+            '$schema' => 'https://raw.githubusercontent.com/VersoBit/forest/main/contracts/config/v1.schema.json',
             'version' => 1,
             'units' => $units,
             'environments' => [$environment->slug => $env],

@@ -1,11 +1,11 @@
 <?php
 
-use Falak\Terminal\Http\Controllers\ConsoleController;
-use Falak\Terminal\Http\Controllers\NetCaptureController;
-use Falak\Terminal\Http\Controllers\NetToolController;
-use Falak\Terminal\Http\Controllers\RecordingController;
-use Falak\Terminal\Http\Controllers\SessionController;
-use Falak\Terminal\Http\Controllers\StreamController;
+use Forest\Terminal\Http\Controllers\ConsoleController;
+use Forest\Terminal\Http\Controllers\NetCaptureController;
+use Forest\Terminal\Http\Controllers\NetToolController;
+use Forest\Terminal\Http\Controllers\RecordingController;
+use Forest\Terminal\Http\Controllers\SessionController;
+use Forest\Terminal\Http\Controllers\StreamController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'org'])->group(function () {

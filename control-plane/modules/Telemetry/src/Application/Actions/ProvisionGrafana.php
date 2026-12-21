@@ -1,19 +1,19 @@
 <?php
 
-namespace Falak\Telemetry\Application\Actions;
+namespace Forest\Telemetry\Application\Actions;
 
-use Falak\Identity\Contracts\OrganizationDirectory;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
-use Falak\Telemetry\Domain\Models\GrafanaState;
-use Falak\Telemetry\Infrastructure\Grafana\DatasourceDefinitions;
-use Falak\Telemetry\Infrastructure\Grafana\GrafanaClient;
-use Falak\Telemetry\Infrastructure\Grafana\GrafanaNames;
+use Forest\Identity\Contracts\OrganizationDirectory;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
+use Forest\Telemetry\Domain\Models\GrafanaState;
+use Forest\Telemetry\Infrastructure\Grafana\DatasourceDefinitions;
+use Forest\Telemetry\Infrastructure\Grafana\GrafanaClient;
+use Forest\Telemetry\Infrastructure\Grafana\GrafanaNames;
 use JsonException;
 use RuntimeException;
 use Throwable;
 
 /**
- * Provision Grafana for an organization: shared Falak datasources, the organization's folder and
+ * Provision Grafana for an organization: shared Forest datasources, the organization's folder and
  * every dashboard from observability/grafana/dashboards imported into it (per-organization uids).
  */
 final class ProvisionGrafana

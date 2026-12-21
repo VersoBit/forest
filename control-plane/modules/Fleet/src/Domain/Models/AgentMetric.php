@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Fleet\Domain\Models;
+namespace Forest\Fleet\Domain\Models;
 
-use Falak\Fleet\Contracts\Data\MetricSample;
+use Forest\Fleet\Contracts\Data\MetricSample;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 

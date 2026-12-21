@@ -1,10 +1,10 @@
 <?php
 
-use Falak\Config\Domain\Models\ConfigOwnership;
-use Falak\Deployments\Domain\Enums\Strategy;
-use Falak\Deployments\Domain\Models\SiteSettings;
-use Falak\Deployments\Infrastructure\Config\DeploymentsReconciler;
-use Falak\Identity\Contracts\Role;
+use Forest\Config\Domain\Models\ConfigOwnership;
+use Forest\Deployments\Domain\Enums\Strategy;
+use Forest\Deployments\Domain\Models\SiteSettings;
+use Forest\Deployments\Infrastructure\Config\DeploymentsReconciler;
+use Forest\Identity\Contracts\Role;
 
 require_once __DIR__.'/../../../../Sites/tests/Support/config.php';
 

@@ -134,20 +134,20 @@ func (c *Config) siteBySlug(slug string) *Site {
 }
 
 // AgentService is the service.name of records produced by the agent itself.
-const AgentService = "falak-agent"
+const AgentService = "forest-agent"
 
-// WorkloadsScope is the instrumentation scope of the agent's falak.workload.* metrics. They describe the site's
-// processes, not a release of it: they get no falak.deployment.id / falak.release.id, so a deployment does not split
+// WorkloadsScope is the instrumentation scope of the agent's forest.workload.* metrics. They describe the site's
+// processes, not a release of it: they get no forest.deployment.id / forest.release.id, so a deployment does not split
 // every workload series in two (and double sum(rate()) while both are in the rate window).
-const WorkloadsScope = "falak-agent/workloads"
+const WorkloadsScope = "forest-agent/workloads"
 
-// HTTPScope is the instrumentation scope of the agent's falak.net.http.* metrics (the edge's traffic per site,
+// HTTPScope is the instrumentation scope of the agent's forest.net.http.* metrics (the edge's traffic per site,
 // docs/plans/network/http.md). Like the workload metrics they get no deployment / release ids: a deployment must not
 // split the site's request counters.
-const HTTPScope = "falak-agent/http"
+const HTTPScope = "forest-agent/http"
 
 // Enrich fills missing resource attributes per the telemetry contract. Attributes set by the app are
-// never overwritten. The site is resolved from falak.site.id, then service.name (site slug).
+// never overwritten. The site is resolved from forest.site.id, then service.name (site slug).
 func Enrich(res *resourcepb.Resource, cfg *Config) *resourcepb.Resource {
 	return enrich(res, cfg, true)
 }
@@ -168,7 +168,7 @@ func enrich(res *resourcepb.Resource, cfg *Config, release bool) *resourcepb.Res
 		res = &resourcepb.Resource{}
 	}
 	var site *Site
-	if id, ok := Lookup(res.Attributes, "falak.site.id"); ok && id != "" {
+	if id, ok := Lookup(res.Attributes, "forest.site.id"); ok && id != "" {
 		site = cfg.siteByID(id)
 	}
 	if site == nil {
@@ -189,21 +189,21 @@ func enrich(res *resourcepb.Resource, cfg *Config, release bool) *resourcepb.Res
 	svc, _ := Lookup(res.Attributes, "service.name")
 	if site != nil {
 		add("service.name", site.Slug)
-		add("falak.site.id", site.SiteID)
+		add("forest.site.id", site.SiteID)
 		// The agent's own records (e.g. deployment lifecycle events) carry their deployment/release
 		// ids as record attributes; the site's *currently active* ids would contradict them. Workload metrics
 		// (release false) get none either.
 		if svc != AgentService && release {
-			add("falak.deployment.id", site.DeploymentID)
-			add("falak.release.id", site.ReleaseID)
+			add("forest.deployment.id", site.DeploymentID)
+			add("forest.release.id", site.ReleaseID)
 		}
 		if site.Environment != "" {
 			env = site.Environment
 		}
 	}
 	add("deployment.environment.name", env)
-	add("falak.org.id", cfg.OrgID)
-	add("falak.server.id", cfg.ServerID)
+	add("forest.org.id", cfg.OrgID)
+	add("forest.server.id", cfg.ServerID)
 	add("host.name", cfg.HostName)
 	return res
 }

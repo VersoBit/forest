@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/db.instance.restart.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/db.instance.restart.schema.json",
   "title": "db.instance.restart — restart the container (60 s to shut down) and wait until healthy",
   "type": "object",
   "additionalProperties": false,

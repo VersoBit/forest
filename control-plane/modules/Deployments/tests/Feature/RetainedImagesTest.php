@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Deployments\Contracts\RetainedImages;
-use Falak\Deployments\Domain\Enums\ReleaseStatus;
-use Falak\Deployments\Domain\Models\Release;
+use Forest\Deployments\Contracts\RetainedImages;
+use Forest\Deployments\Domain\Enums\ReleaseStatus;
+use Forest\Deployments\Domain\Models\Release;
 use Illuminate\Support\Str;
 
 /*
@@ -21,17 +21,17 @@ function retained_release(ReleaseStatus $status, ?string $image = null, ?string 
 
 it('lists the images of releases that may still run', function () {
     $digest = 'sha256:'.str_repeat('a', 64);
-    retained_release(ReleaseStatus::Active, 'registry.test/falak/site:01j9zq4n8v2m6r0t3w5y7b9d1f@'.$digest);
-    retained_release(ReleaseStatus::Inactive, null, "services:\n  api:\n    image: registry.test/falak/shop/api@{$digest}\n  db:\n    image: postgres:17\n  broken: nope\n");
-    retained_release(ReleaseStatus::Pending, 'registry.test/falak/next:01j9zq4n8v2m6r0t3w5y7b9d1g');
-    retained_release(ReleaseStatus::Failed, 'registry.test/falak/failed:x');
-    retained_release(ReleaseStatus::Pruned, null, "services:\n  api:\n    image: registry.test/falak/old/api:y\n");
+    retained_release(ReleaseStatus::Active, 'registry.test/forest/site:01j9zq4n8v2m6r0t3w5y7b9d1f@'.$digest);
+    retained_release(ReleaseStatus::Inactive, null, "services:\n  api:\n    image: registry.test/forest/shop/api@{$digest}\n  db:\n    image: postgres:17\n  broken: nope\n");
+    retained_release(ReleaseStatus::Pending, 'registry.test/forest/next:01j9zq4n8v2m6r0t3w5y7b9d1g');
+    retained_release(ReleaseStatus::Failed, 'registry.test/forest/failed:x');
+    retained_release(ReleaseStatus::Pruned, null, "services:\n  api:\n    image: registry.test/forest/old/api:y\n");
     retained_release(ReleaseStatus::Active, null, 'not: [valid');
 
     expect(app(RetainedImages::class)->images())->toEqualCanonicalizing([
-        'registry.test/falak/site:01j9zq4n8v2m6r0t3w5y7b9d1f@'.$digest,
-        "registry.test/falak/shop/api@{$digest}",
+        'registry.test/forest/site:01j9zq4n8v2m6r0t3w5y7b9d1f@'.$digest,
+        "registry.test/forest/shop/api@{$digest}",
         'postgres:17',
-        'registry.test/falak/next:01j9zq4n8v2m6r0t3w5y7b9d1g',
+        'registry.test/forest/next:01j9zq4n8v2m6r0t3w5y7b9d1g',
     ]);
 });

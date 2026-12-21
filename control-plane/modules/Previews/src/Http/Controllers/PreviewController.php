@@ -1,20 +1,20 @@
 <?php
 
-namespace Falak\Previews\Http\Controllers;
+namespace Forest\Previews\Http\Controllers;
 
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Edge\Contracts\PreviewDomains;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Previews\Application\Actions\SavePreviewSettings;
-use Falak\Previews\Application\PreviewLifecycle;
-use Falak\Previews\Domain\Models\Preview;
-use Falak\Previews\Domain\Models\PreviewSettings;
-use Falak\Previews\Domain\Policies\PreviewPolicy;
-use Falak\Projects\Contracts\Data\ProjectData;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Edge\Contracts\PreviewDomains;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Previews\Application\Actions\SavePreviewSettings;
+use Forest\Previews\Application\PreviewLifecycle;
+use Forest\Previews\Domain\Models\Preview;
+use Forest\Previews\Domain\Models\PreviewSettings;
+use Forest\Previews\Domain\Policies\PreviewPolicy;
+use Forest\Projects\Contracts\Data\ProjectData;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Servers\Contracts\ServerDirectory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -57,7 +57,7 @@ final class PreviewController extends Controller
                 'max_concurrent' => $settings?->max_concurrent ?? 5,
                 'idle_ttl_hours' => $settings?->idle_ttl_hours ?? 72,
                 'access' => $settings?->access ?? 'basic',
-                // What the project's falak.yaml `previews:` block manages: shown read-only.
+                // What the project's forest.yaml `previews:` block manages: shown read-only.
                 'managed' => $settings !== null ? app(ManagedResources::class)->managed('preview_settings', $settings->id)->toArray() : null,
             ],
             'environments' => array_map(fn ($e) => ['id' => $e->id, 'name' => $e->name, 'is_production' => $e->isProduction], $environments),
@@ -78,7 +78,7 @@ final class PreviewController extends Controller
     }
 
     /**
-     * Settings a falak.yaml's `previews:` block sets are refused (422) when the form changes them.
+     * Settings a forest.yaml's `previews:` block sets are refused (422) when the form changes them.
      *
      * @param  array<string, mixed>  $input
      */
@@ -143,7 +143,7 @@ final class PreviewController extends Controller
         $this->authorize('manage', $preview);
 
         if ($preview->status !== Preview::CLOSED) {
-            $lifecycle->destroy($preview, 'Deleted in Falak.');
+            $lifecycle->destroy($preview, 'Deleted in Forest.');
         }
 
         return back()->with('success', "Preview of #{$preview->number} deleted.");

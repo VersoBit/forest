@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Secrets\Application\Jobs;
+namespace Forest\Secrets\Application\Jobs;
 
-use Falak\Secrets\Application\LinkedSecretWatch;
-use Falak\Secrets\Domain\Models\Secret;
+use Forest\Secrets\Application\LinkedSecretWatch;
+use Forest\Secrets\Domain\Models\Secret;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;

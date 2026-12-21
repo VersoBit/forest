@@ -1,6 +1,6 @@
 <?php
 
-// FrankenPHP worker entry point of the Falak panel (FALAK_WORKER_MODE=1, see deploy/control-plane/Caddyfile).
+// FrankenPHP worker entry point of the Forest panel (FOREST_WORKER_MODE=1, see deploy/control-plane/Caddyfile).
 $_SERVER['APP_BASE_PATH'] = $_ENV['APP_BASE_PATH'] ?? $_SERVER['APP_BASE_PATH'] ?? __DIR__.'/..';
 $_SERVER['APP_PUBLIC_PATH'] = $_ENV['APP_PUBLIC_PATH'] ?? $_SERVER['APP_PUBLIC_PATH'] ?? __DIR__;
 

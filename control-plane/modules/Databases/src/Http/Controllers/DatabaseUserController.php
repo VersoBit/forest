@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Databases\Http\Controllers;
+namespace Forest\Databases\Http\Controllers;
 
-use Falak\Databases\Application\Actions\CreateDatabaseUser;
-use Falak\Databases\Application\Actions\DeleteDatabaseUser;
-use Falak\Databases\Application\Actions\RevealDatabaseUserPassword;
-use Falak\Databases\Application\Actions\RotateDatabaseUserPassword;
-use Falak\Databases\Application\Actions\UpdateDatabaseUser;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Domain\Models\DatabaseUser;
-use Falak\Kernel\Http\Controller;
+use Forest\Databases\Application\Actions\CreateDatabaseUser;
+use Forest\Databases\Application\Actions\DeleteDatabaseUser;
+use Forest\Databases\Application\Actions\RevealDatabaseUserPassword;
+use Forest\Databases\Application\Actions\RotateDatabaseUserPassword;
+use Forest\Databases\Application\Actions\UpdateDatabaseUser;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Models\DatabaseUser;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;

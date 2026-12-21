@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Volumes\Application\Actions;
+namespace Forest\Volumes\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Volumes\Application\Redeployer;
-use Falak\Volumes\Contracts\AttachableType;
-use Falak\Volumes\Contracts\VolumeKind;
-use Falak\Volumes\Domain\Models\Attachment;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Volumes\Application\Redeployer;
+use Forest\Volumes\Contracts\AttachableType;
+use Forest\Volumes\Contracts\VolumeKind;
+use Forest\Volumes\Domain\Models\Attachment;
 use Illuminate\Validation\ValidationException;
 
 /**

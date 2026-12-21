@@ -1,24 +1,24 @@
 <?php
 
-use Falak\Databases\Contracts\Data\DatabaseBackupPosture;
-use Falak\Fleet\Events\CommandFinished;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Network\Domain\Enums\RuleProtocol;
-use Falak\Network\Domain\Models\FirewallRule;
-use Falak\Security\Application\Actions\StartAudit;
-use Falak\Security\Application\Jobs\RunDueAudits;
-use Falak\Security\Domain\Enums\AuditStatus;
-use Falak\Security\Domain\Enums\FixStatus;
-use Falak\Security\Domain\Models\Audit;
-use Falak\Security\Domain\Models\FixRun;
-use Falak\Security\Events\CriticalFindingDetected;
-use Falak\Security\Events\SecurityScoreDropped;
-use Falak\Security\Events\UnexpectedPortDetected;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Domain\Models\SshKey;
-use Falak\Servers\Events\ServerProvisioned;
+use Forest\Databases\Contracts\Data\DatabaseBackupPosture;
+use Forest\Fleet\Events\CommandFinished;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Network\Domain\Enums\RuleProtocol;
+use Forest\Network\Domain\Models\FirewallRule;
+use Forest\Security\Application\Actions\StartAudit;
+use Forest\Security\Application\Jobs\RunDueAudits;
+use Forest\Security\Domain\Enums\AuditStatus;
+use Forest\Security\Domain\Enums\FixStatus;
+use Forest\Security\Domain\Models\Audit;
+use Forest\Security\Domain\Models\FixRun;
+use Forest\Security\Events\CriticalFindingDetected;
+use Forest\Security\Events\SecurityScoreDropped;
+use Forest\Security\Events\UnexpectedPortDetected;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Domain\Models\SshKey;
+use Forest\Servers\Events\ServerProvisioned;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
@@ -42,9 +42,9 @@ it('dispatches a schema-valid audit with what the control plane expects', functi
     $this->post("/security/servers/{$this->server->id}/audit")->assertSessionHasNoErrors();
 
     $payload = $this->agents->last('security.audit', $this->server->id)['payload'];
-    expect($payload['managed_keys'])->toBe(['falak' => [], 'root' => [$key->public_key]])
+    expect($payload['managed_keys'])->toBe(['forest' => [], 'root' => [$key->public_key]])
         ->and($payload['expected_ports'])->toContain('tcp/22', 'udp/8000-8100')
-        ->and($payload['known_users'])->toBe(['falak'])
+        ->and($payload['known_users'])->toBe(['forest'])
         ->and($payload['ssh_port'])->toBe(22)
         ->and(Audit::query()->sole()->status)->toBe(AuditStatus::Running);
 
@@ -203,7 +203,7 @@ it('needs a confirmation for disruptive fixes and only offers what the audit fou
     $this->post("/security/servers/{$this->server->id}/fixes", ['fix_id' => 'updates.reboot', 'confirm' => true, 'reboot_at' => '03:30'])->assertSessionHasNoErrors();
     $this->post("/security/servers/{$this->server->id}/fixes", ['fix_id' => 'ssh.harden', 'confirm' => true])->assertSessionHasErrors('fix_id'); // already running
 
-    expect(array_map(fn ($c) => $c['payload'], $this->agents->dispatched('security.fix')))->toBe([['fix_id' => 'ssh.harden', 'managed_keys' => ['falak' => [], 'root' => []]], ['fix_id' => 'updates.reboot', 'reboot_at' => '03:30']])
+    expect(array_map(fn ($c) => $c['payload'], $this->agents->dispatched('security.fix')))->toBe([['fix_id' => 'ssh.harden', 'managed_keys' => ['forest' => [], 'root' => []]], ['fix_id' => 'updates.reboot', 'reboot_at' => '03:30']])
         ->and(FixRun::query()->where('fix_id', 'ssh.harden')->value('disruptive'))->toBeTrue();
 });
 
@@ -367,7 +367,7 @@ it('forces an undo only when asked', function () {
 
     $this->post("/security/servers/{$this->server->id}/fixes/{$run->id}/undo");
     expect($this->agents->last('security.undo')['payload'])->not->toHaveKey('force');
-    $this->agents->fail($this->agents->last('security.undo')['handle'], 'changed since the fix: /etc/sysctl.d/90-falak-hardening.conf; undo with force to overwrite them');
+    $this->agents->fail($this->agents->last('security.undo')['handle'], 'changed since the fix: /etc/sysctl.d/90-forest-hardening.conf; undo with force to overwrite them');
     expect($run->refresh()->error)->toContain('changed since the fix');
 
     $this->post("/security/servers/{$this->server->id}/fixes/{$run->id}/undo", ['force' => true])->assertSessionHasNoErrors();

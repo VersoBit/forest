@@ -6,7 +6,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
@@ -216,9 +216,9 @@ func (c *Collector) Collect() *metricspb.ResourceMetrics {
 		return nil
 	}
 	return &metricspb.ResourceMetrics{
-		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{str("service.name", "falak-host")}},
+		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{str("service.name", "forest-host")}},
 		ScopeMetrics: []*metricspb.ScopeMetrics{{
-			Scope:   &commonpb.InstrumentationScope{Name: "falak-agent/metrics"},
+			Scope:   &commonpb.InstrumentationScope{Name: "forest-agent/metrics"},
 			Metrics: ms,
 		}},
 	}

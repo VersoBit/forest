@@ -8,31 +8,31 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
-// Which Caddy binary falak-edge.service runs is decided here, for provisioning, the agent's unit refresh and the edge's
+// Which Caddy binary forest-edge.service runs is decided here, for provisioning, the agent's unit refresh and the edge's
 // rate-limit installer alike (docs/plans/network/protection.md): stock Caddy (/usr/bin/caddy, the apt package),
-// FrankenPHP, or Falak's Caddy build (CaddyBuildDir, installed when a site gets a rate limit). A unit already running a
-// Falak build keeps it: going back to stock Caddy would leave a config with rate_limit handlers it cannot load.
+// FrankenPHP, or Forest's Caddy build (CaddyBuildDir, installed when a site gets a rate limit). A unit already running a
+// Forest build keeps it: going back to stock Caddy would leave a config with rate_limit handlers it cannot load.
 
 // Paths.
 const (
-	// CaddyBuildDir holds Falak's Caddy builds, one file per build named by its checksum.
-	CaddyBuildDir = "/usr/local/lib/falak/caddy"
+	// CaddyBuildDir holds Forest's Caddy builds, one file per build named by its checksum.
+	CaddyBuildDir = "/usr/local/lib/forest/caddy"
 	// StockCaddy is the apt package's binary.
 	StockCaddy = "/usr/bin/caddy"
 	// EdgeEnvPath is the edge's EnvironmentFile (DNS provider tokens, root only).
-	EdgeEnvPath = "/etc/falak/caddy/edge.env"
+	EdgeEnvPath = "/etc/forest/caddy/edge.env"
 )
 
-// IsFalakCaddy reports whether a binary path (as written in the unit) is one of Falak's Caddy builds.
-func IsFalakCaddy(binary string) bool {
+// IsForestCaddy reports whether a binary path (as written in the unit) is one of Forest's Caddy builds.
+func IsForestCaddy(binary string) bool {
 	return strings.Contains(binary, CaddyBuildDir+"/caddy-")
 }
 
-// CurrentEdgeUnit reads falak-edge.service: its binary, user and mode. ok=false when there is no such unit (or it has no
+// CurrentEdgeUnit reads forest-edge.service: its binary, user and mode. ok=false when there is no such unit (or it has no
 // ExecStart).
 func CurrentEdgeUnit(fs hostfs.FS) (EdgeUnit, bool) {
 	b, err := fs.ReadFile(EdgeUnitPath)
@@ -53,10 +53,10 @@ func CurrentEdgeUnit(fs hostfs.FS) (EdgeUnit, bool) {
 	return u, u.Binary != ""
 }
 
-// CaddyBinary is the binary a stock-Caddy edge runs: the Falak build the unit already runs (when it is still there),
+// CaddyBinary is the binary a stock-Caddy edge runs: the Forest build the unit already runs (when it is still there),
 // else /usr/bin/caddy.
 func CaddyBinary(fs hostfs.FS) string {
-	if u, ok := CurrentEdgeUnit(fs); ok && !u.FrankenPHP && IsFalakCaddy(u.Binary) && fileExists(fs, u.Binary) {
+	if u, ok := CurrentEdgeUnit(fs); ok && !u.FrankenPHP && IsForestCaddy(u.Binary) && fileExists(fs, u.Binary) {
 		return u.Binary
 	}
 	return StockCaddy
@@ -70,7 +70,7 @@ func fileExists(fs hostfs.FS, p string) bool {
 	return fs.Exists(p)
 }
 
-// edgeEnv is the environment falak-edge.service runs with: the unit's fixed variables plus its EnvironmentFile.
+// edgeEnv is the environment forest-edge.service runs with: the unit's fixed variables plus its EnvironmentFile.
 func edgeEnv(fs hostfs.FS, frankenPHP bool) []string {
 	env := []string{"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "HOME=/var/lib/caddy",
 		"XDG_DATA_HOME=/var/lib/caddy", "XDG_CONFIG_HOME=/var/lib/caddy/.config"}

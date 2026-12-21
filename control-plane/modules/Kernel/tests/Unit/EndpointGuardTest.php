@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Kernel\Network\EndpointGuard;
-use Falak\Kernel\Network\EndpointRefused;
+use Forest\Kernel\Network\EndpointGuard;
+use Forest\Kernel\Network\EndpointRefused;
 
 it('checks IPv4 addresses embedded in IPv6 ones, and refuses site-local IPv6', function () {
     $guard = new EndpointGuard(fn (string $host) => match ($host) {

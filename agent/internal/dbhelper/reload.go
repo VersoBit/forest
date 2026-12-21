@@ -5,7 +5,7 @@ import (
 	"strconv"
 )
 
-// Reload is `falak-db reload`: renders the config again from the current settings (the agent rewrote the settings
+// Reload is `forest-db reload`: renders the config again from the current settings (the agent rewrote the settings
 // file) and applies what the running server can take without a restart, the slow query threshold: PostgreSQL
 // re-reads its config (pg_reload_conf: log_min_duration_statement is reloadable), MySQL / MariaDB get SET GLOBAL
 // slow_query_log / long_query_time. Every other setting still needs a restart (the agent restarts when anything else

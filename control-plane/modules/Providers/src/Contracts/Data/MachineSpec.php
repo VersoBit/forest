@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Providers\Contracts\Data;
+namespace Forest\Providers\Contracts\Data;
 
 final readonly class MachineSpec
 {
     /**
      * @param  list<string>  $sshKeyIds  provider-side key ids (from ProviderAdapter::uploadSshKey)
-     * @param  array<string, string>  $labels  e.g. ['falak-server' => '<ulid>'] (sanitized per provider)
-     * @param  ?string  $userData  cloud-init user data (the falak-agent install script)
+     * @param  array<string, string>  $labels  e.g. ['forest-server' => '<ulid>'] (sanitized per provider)
+     * @param  ?string  $userData  cloud-init user data (the forest-agent install script)
      */
     public function __construct(
         public string $name,

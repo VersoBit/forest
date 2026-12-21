@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Fleet\Application\Actions;
+namespace Forest\Fleet\Application\Actions;
 
-use Falak\Fleet\Contracts\AgentStatus;
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Fleet\Domain\Models\InstallToken;
-use Falak\Fleet\Events\AgentEnrolled;
-use Falak\Fleet\Infrastructure\Pki\CertificateAuthorityService;
-use Falak\Fleet\Infrastructure\Pki\InvalidCsr;
-use Falak\Fleet\Infrastructure\Pki\IssuedCertificate;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Fleet\Contracts\AgentStatus;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Fleet\Domain\Models\InstallToken;
+use Forest\Fleet\Events\AgentEnrolled;
+use Forest\Fleet\Infrastructure\Pki\CertificateAuthorityService;
+use Forest\Fleet\Infrastructure\Pki\InvalidCsr;
+use Forest\Fleet\Infrastructure\Pki\IssuedCertificate;
+use Forest\Identity\Contracts\AuditLog;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;

@@ -1,4 +1,4 @@
-import { Button, Dialog, Field, Input, Select, SkeletonRows } from '@/components/falak';
+import { Button, Dialog, Field, Input, Select, SkeletonRows } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { type ServiceActionDialogProps } from '@/lib/registry';
 import { router } from '@inertiajs/react';

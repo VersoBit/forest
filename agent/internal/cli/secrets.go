@@ -10,10 +10,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
 )
 
-// secretScope is where `falak secret` reads and writes: the project, or one of its environments with -e.
+// secretScope is where `forest secret` reads and writes: the project, or one of its environments with -e.
 type secretScope struct {
 	scope, id, label string
 }
@@ -222,7 +222,7 @@ func (a *App) readSecretValue(name string) (string, error) {
 }
 
 // readDotenv parses KEY=VALUE lines: blank lines and # comments skipped, `export ` allowed, one pair of matching
-// quotes removed. ponytail: no escapes or multi-line values; pipe those through `falak secret set NAME`.
+// quotes removed. ponytail: no escapes or multi-line values; pipe those through `forest secret set NAME`.
 func readDotenv(path string) (map[string]string, []string, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {

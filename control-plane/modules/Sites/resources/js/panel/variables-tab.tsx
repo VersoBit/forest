@@ -18,7 +18,7 @@ import {
     managedCovers,
     pointer,
     toast,
-} from '@/components/falak';
+} from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { type ServiceTabProps } from '@/lib/registry';
@@ -839,7 +839,7 @@ function RawEditor({
         <div className="grid gap-3">
             {managedKeys.length > 0 && (
                 <Callout tone="info" title={state.config?.badge}>
-                    {managedKeys.join(', ')} {managedKeys.length === 1 ? 'is' : 'are'} set by {state.config?.file ?? 'falak.yaml'}: changing or
+                    {managedKeys.join(', ')} {managedKeys.length === 1 ? 'is' : 'are'} set by {state.config?.file ?? 'forest.yaml'}: changing or
                     removing {managedKeys.length === 1 ? 'it' : 'them'} here is refused.
                 </Callout>
             )}

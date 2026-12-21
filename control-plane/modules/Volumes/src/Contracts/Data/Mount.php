@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Volumes\Contracts\Data;
+namespace Forest\Volumes\Contracts\Data;
 
 /**
  * A volume mounted into a container: docker.run / deploy.container.swap `volumes[]`.

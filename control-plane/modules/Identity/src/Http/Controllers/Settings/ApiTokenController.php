@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Identity\Http\Controllers\Settings;
+namespace Forest\Identity\Http\Controllers\Settings;
 
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Identity\Application\Actions\RevokeApiToken;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\PermissionRegistry;
-use Falak\Identity\Domain\Models\PersonalAccessToken;
-use Falak\Identity\Domain\Models\User;
-use Falak\Identity\Infrastructure\SpatieOrganizationAccess;
-use Falak\Kernel\Http\Controller;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Identity\Application\Actions\RevokeApiToken;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\PermissionRegistry;
+use Forest\Identity\Domain\Models\PersonalAccessToken;
+use Forest\Identity\Domain\Models\User;
+use Forest\Identity\Infrastructure\SpatieOrganizationAccess;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;

@@ -5,51 +5,51 @@
 | Alertable events routed by Alerting, flash messages shared to Inertia and the ULID case rule.
 */
 
-use Falak\Alerting\Contracts\Alertable;
-use Falak\Alerting\Contracts\Alerts;
-use Falak\Alerting\Contracts\AlertTypes;
-use Falak\Alerting\Contracts\Data\AlertData;
-use Falak\Alerting\Domain\Enums\ChannelType;
-use Falak\Alerting\Domain\Models\Alert;
-use Falak\Alerting\Domain\Models\Channel;
-use Falak\Alerting\Domain\Models\Rule;
-use Falak\Databases\Events\BackupFailed;
-use Falak\Databases\Events\BackupSucceeded;
-use Falak\Databases\Events\RestoreFinished;
-use Falak\Deployments\Contracts\Data\LiveRelease;
-use Falak\Deployments\Contracts\LiveReleases;
-use Falak\Deployments\Events\ReleaseActivated;
-use Falak\Edge\Contracts\EdgeRoutes;
-use Falak\Edge\Events\CertificateInstallFailed;
-use Falak\Edge\Events\CertificateIssued;
-use Falak\Fleet\Events\AgentRevoked;
-use Falak\Fleet\Events\AgentVersionChanged;
-use Falak\Identity\Contracts\Role;
-use Falak\Insights\Contracts\SiteNameResolver;
-use Falak\Network\Events\FirewallApplied;
-use Falak\Network\Events\FirewallApplyFailed;
-use Falak\Processes\Contracts\ProcessControl;
-use Falak\Processes\Contracts\ScheduleDirectory;
-use Falak\Processes\Events\ProgramCrashLooping;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Sites\Contracts\BuildMode;
-use Falak\Sites\Contracts\Data\LaravelSettings;
-use Falak\Sites\Contracts\Data\SharedPath;
-use Falak\Sites\Contracts\Framework;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetRole;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\Sites\Events\SiteDeleted;
-use Falak\Sites\Infrastructure\EloquentServerSites;
-use Falak\Sites\Infrastructure\EloquentSiteNameResolver;
-use Falak\Telemetry\Contracts\ServerSites;
-use Falak\Telemetry\Contracts\TelemetryConfigurator;
-use Falak\Telemetry\Domain\Models\TelemetrySettings;
-use Falak\Volumes\Contracts\ServiceVolumes;
+use Forest\Alerting\Contracts\Alertable;
+use Forest\Alerting\Contracts\Alerts;
+use Forest\Alerting\Contracts\AlertTypes;
+use Forest\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Domain\Enums\ChannelType;
+use Forest\Alerting\Domain\Models\Alert;
+use Forest\Alerting\Domain\Models\Channel;
+use Forest\Alerting\Domain\Models\Rule;
+use Forest\Databases\Events\BackupFailed;
+use Forest\Databases\Events\BackupSucceeded;
+use Forest\Databases\Events\RestoreFinished;
+use Forest\Deployments\Contracts\Data\LiveRelease;
+use Forest\Deployments\Contracts\LiveReleases;
+use Forest\Deployments\Events\ReleaseActivated;
+use Forest\Edge\Contracts\EdgeRoutes;
+use Forest\Edge\Events\CertificateInstallFailed;
+use Forest\Edge\Events\CertificateIssued;
+use Forest\Fleet\Events\AgentRevoked;
+use Forest\Fleet\Events\AgentVersionChanged;
+use Forest\Identity\Contracts\Role;
+use Forest\Insights\Contracts\SiteNameResolver;
+use Forest\Network\Events\FirewallApplied;
+use Forest\Network\Events\FirewallApplyFailed;
+use Forest\Processes\Contracts\ProcessControl;
+use Forest\Processes\Contracts\ScheduleDirectory;
+use Forest\Processes\Events\ProgramCrashLooping;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Sites\Contracts\BuildMode;
+use Forest\Sites\Contracts\Data\LaravelSettings;
+use Forest\Sites\Contracts\Data\SharedPath;
+use Forest\Sites\Contracts\Framework;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetRole;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\Sites\Events\SiteDeleted;
+use Forest\Sites\Infrastructure\EloquentServerSites;
+use Forest\Sites\Infrastructure\EloquentSiteNameResolver;
+use Forest\Telemetry\Contracts\ServerSites;
+use Forest\Telemetry\Contracts\TelemetryConfigurator;
+use Forest\Telemetry\Domain\Models\TelemetrySettings;
+use Forest\Volumes\Contracts\ServiceVolumes;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -61,7 +61,7 @@ function wiring_site(string $organizationId, Server $server, string $slug = 'sho
 {
     $site = Site::query()->create([
         'organization_id' => $organizationId, 'name' => ucfirst($slug), 'slug' => $slug, 'runtime' => SiteRuntime::FrankenPhp, 'build_mode' => BuildMode::Native,
-        'framework' => Framework::Laravel, 'php_version' => '8.4', 'unix_user' => 'falak', 'deploy_script' => '', 'laravel' => new LaravelSettings,
+        'framework' => Framework::Laravel, 'php_version' => '8.4', 'unix_user' => 'forest', 'deploy_script' => '', 'laravel' => new LaravelSettings,
     ]);
     SiteTarget::query()->create(['site_id' => $site->id, 'server_id' => $server->id, 'role' => TargetRole::Leader, 'status' => TargetStatus::Ready]);
 
@@ -87,7 +87,7 @@ it('binds the real Sites implementations of Insights and Telemetry contracts', f
     $targets = app(ServerSites::class)->forServer($server->id);
     expect($targets)->toHaveCount(1)->and($targets[0]->slug)->toBe('shop')->and($targets[0]->siteId)->toBe($site->id)
         // A non-isolated site runs as the shared user: sent too, the agent attributes that user's processes per site.
-        ->and($targets[0]->unixUser)->toBe('falak')->and($targets[0]->isolated)->toBeFalse()->and($targets[0]->runtime)->toBe('frankenphp');
+        ->and($targets[0]->unixUser)->toBe('forest')->and($targets[0]->isolated)->toBeFalse()->and($targets[0]->runtime)->toBe('frankenphp');
 
     $site->forceFill(['unix_user' => 'shop', 'isolated' => true])->save();
     expect(app(ServerSites::class)->forServer($server->id)[0])->unixUser->toBe('shop')->isolated->toBeTrue();
@@ -105,7 +105,7 @@ it('sends the site list upper-case in telemetry.configure and resends it when si
     $site = wiring_site($organization->id, $server);
 
     app(TelemetryConfigurator::class)->reconfigure($server->id);
-    expect($agents->last('telemetry.configure')['payload']['sites'])->toBe([['slug' => 'shop', 'site_id' => strtoupper($site->id), 'unix_user' => 'falak', 'runtime' => 'frankenphp']]);
+    expect($agents->last('telemetry.configure')['payload']['sites'])->toBe([['slug' => 'shop', 'site_id' => strtoupper($site->id), 'unix_user' => 'forest', 'runtime' => 'frankenphp']]);
 
     SiteDeleted::dispatch($site->id, $organization->id, 'shop', [$server->id]);
     expect($agents->dispatched('telemetry.configure'))->toHaveCount(2);
@@ -138,10 +138,10 @@ it('tails PHP sites\' shared log directories and labels records with the live re
     $payload = $agents->last('telemetry.configure')['payload'];
 
     expect($payload['log_sources'])->toBe([
-        ['path' => '/srv/falak/sites/shop/shared/storage/logs/*.log', 'site' => 'shop', 'kind' => 'app', 'multiline' => 'laravel'],
-        ['path' => '/srv/falak/sites/symfony/shared/var/log/*.log', 'site' => 'symfony', 'kind' => 'app'],
-    ])->and($payload['sites'])->toContain(['slug' => 'shop', 'site_id' => strtoupper($site->id), 'deployment_id' => '01JDEP0000000000000000000A', 'release_id' => '01JRE00000000000000000000A', 'unix_user' => 'falak', 'runtime' => 'frankenphp'])
-        ->and($payload['sites'])->toContain(['slug' => 'node', 'site_id' => strtoupper($node->id), 'unix_user' => 'falak', 'runtime' => 'node']);
+        ['path' => '/srv/forest/sites/shop/shared/storage/logs/*.log', 'site' => 'shop', 'kind' => 'app', 'multiline' => 'laravel'],
+        ['path' => '/srv/forest/sites/symfony/shared/var/log/*.log', 'site' => 'symfony', 'kind' => 'app'],
+    ])->and($payload['sites'])->toContain(['slug' => 'shop', 'site_id' => strtoupper($site->id), 'deployment_id' => '01JDEP0000000000000000000A', 'release_id' => '01JRE00000000000000000000A', 'unix_user' => 'forest', 'runtime' => 'frankenphp'])
+        ->and($payload['sites'])->toContain(['slug' => 'node', 'site_id' => strtoupper($node->id), 'unix_user' => 'forest', 'runtime' => 'node']);
 
     // An activation re-sends the configuration (new deployment / release ids).
     ReleaseActivated::dispatch('01jre00000000000000000000b', $organization->id, $site->id, '01jdep0000000000000000000b', null, null, [$server->id]);
@@ -249,12 +249,12 @@ it('sends ids upper-case at the agent boundary and accepts either case back', fu
     $server = Server::factory()->create(['organization_id' => $organization->id, 'type' => ServerType::Web]);
     $site = wiring_site($organization->id, $server);
 
-    $vars = app(SiteDirectory::class)->deployVariables($site->id, $server->id, ['FALAK_DEPLOYMENT_ID' => strtolower('01J9ZQ3M4B5C6D7E8F9G0H1J2K'), 'FALAK_COMMIT' => 'abcdef']);
+    $vars = app(SiteDirectory::class)->deployVariables($site->id, $server->id, ['FOREST_DEPLOYMENT_ID' => strtolower('01J9ZQ3M4B5C6D7E8F9G0H1J2K'), 'FOREST_COMMIT' => 'abcdef']);
 
-    expect($vars['FALAK_SITE_ID'])->toBe(strtoupper($site->id))
-        ->and($vars['FALAK_SERVER_ID'])->toBe(strtoupper($server->id))
-        ->and($vars['FALAK_DEPLOYMENT_ID'])->toBe('01J9ZQ3M4B5C6D7E8F9G0H1J2K')
-        ->and($vars['FALAK_COMMIT'])->toBe('abcdef');
+    expect($vars['FOREST_SITE_ID'])->toBe(strtoupper($site->id))
+        ->and($vars['FOREST_SERVER_ID'])->toBe(strtoupper($server->id))
+        ->and($vars['FOREST_DEPLOYMENT_ID'])->toBe('01J9ZQ3M4B5C6D7E8F9G0H1J2K')
+        ->and($vars['FOREST_COMMIT'])->toBe('abcdef');
 
     // Stored lowercase; lookups from agent-provided (upper-case) ids resolve.
     expect($site->id)->toBe(strtolower($site->id))

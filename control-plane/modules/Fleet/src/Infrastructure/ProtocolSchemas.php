@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Fleet\Infrastructure;
+namespace Forest\Fleet\Infrastructure;
 
 use JsonException;
 use Opis\JsonSchema\Errors\ErrorFormatter;
@@ -9,29 +9,29 @@ use stdClass;
 
 /**
  * Validates documents against contracts/agent-protocol JSON Schemas (draft 2020-12).
- * Schemas reference each other by their $id under https://falak.sh/agent-protocol/.
+ * Schemas reference each other by their $id under https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/.
  */
 final class ProtocolSchemas
 {
-    public const BASE_ID = 'https://falak.sh/agent-protocol/';
+    public const BASE_ID = 'https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/';
 
     /**
      * Schema root keyword marking a command type as safe to deliver again after it was lost (the agent restarted
      * before running it, or never acknowledged it): declarative `*.apply` state and read-only commands.
      */
-    public const REDELIVERABLE = 'x-falak-redeliverable';
+    public const REDELIVERABLE = 'x-forest-redeliverable';
 
     /**
      * Schema root keyword listing payload paths (dotted) that hold secrets needed only while the command runs (backup
      * keys, a customer's age identity): forgotten once it settled (AgentGateway::forgetSecrets, the fleet sweep).
      */
-    public const FORGET_SECRETS = 'x-falak-forget-secrets';
+    public const FORGET_SECRETS = 'x-forest-forget-secrets';
 
     /**
      * Schema root keyword (true) for a command whose result is only for the request waiting on it (a sandbox's command
      * output, file contents): forgotten once await() returned it, or by the fleet sweep when nobody did.
      */
-    public const FORGET_RESULT = 'x-falak-forget-result';
+    public const FORGET_RESULT = 'x-forest-forget-result';
 
     /** @var array<string, list<string>>|null command type => paths */
     private ?array $forgettable = null;

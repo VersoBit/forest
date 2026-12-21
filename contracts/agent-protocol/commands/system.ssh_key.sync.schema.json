@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/system.ssh_key.sync.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/system.ssh_key.sync.schema.json",
   "title": "system.ssh_key.sync — converge ~user/.ssh/authorized_keys to the given set",
-  "x-falak-redeliverable": true,
+  "x-forest-redeliverable": true,
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -42,7 +42,7 @@
     "exclusive": {
       "type": "boolean",
       "default": true,
-      "description": "true: file contains exactly these keys; false: manage only a '# falak-managed' block"
+      "description": "true: file contains exactly these keys; false: manage only a '# forest-managed' block"
     }
   },
   "$defs": {

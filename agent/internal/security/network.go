@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// FirewallPolicy reads the input policy of table inet falak from `nft list table inet falak`; "" when the table or its
+// FirewallPolicy reads the input policy of table inet forest from `nft list table inet forest`; "" when the table or its
 // input chain is missing.
 func FirewallPolicy(out string) string {
 	for _, line := range strings.Split(out, "\n") {
@@ -26,9 +26,9 @@ func FirewallPolicy(out string) string {
 
 var policyRe = regexp.MustCompile(`policy (\w+);`)
 
-// firewallDropping reports the falak table's input policy ("" when the table is not loaded).
+// firewallDropping reports the forest table's input policy ("" when the table is not loaded).
 func (s *Security) firewallPolicy(ctx context.Context) (string, bool) {
-	out, ok := s.output(ctx, "nft", "list", "table", "inet", "falak")
+	out, ok := s.output(ctx, "nft", "list", "table", "inet", "forest")
 	if !ok {
 		return "", false
 	}
@@ -148,14 +148,14 @@ var clientPorts = map[int]bool{68: true, 546: true}
 func (s *Security) firewallChecks(ctx context.Context, p AuditPayload) []Check {
 	var cs []Check
 	c := Check{ID: "firewall.default_deny", Title: "The firewall drops what it doesn't allow", Area: "firewall", Status: Pass, Severity: High,
-		Evidence: "table inet falak: input policy drop"}
+		Evidence: "table inet forest: input policy drop"}
 	policy, loaded := s.firewallPolicy(ctx)
 	dropping := policy == "drop"
 	switch {
 	case !loaded:
-		c.Status, c.FixID, c.Evidence = Fail, "firewall.apply", "table inet falak is not loaded"
+		c.Status, c.FixID, c.Evidence = Fail, "firewall.apply", "table inet forest is not loaded"
 	case !dropping:
-		c.Status, c.FixID, c.Evidence = Fail, "firewall.apply", "table inet falak: input policy "+orDash(policy)
+		c.Status, c.FixID, c.Evidence = Fail, "firewall.apply", "table inet forest: input policy "+orDash(policy)
 	}
 	cs = append(cs, c)
 
@@ -206,7 +206,7 @@ func (s *Security) firewallChecks(ctx context.Context, p AuditPayload) []Check {
 		}
 		f := Check{ID: fmt.Sprintf("firewall.port.%s.%d", k.proto, k.port), Title: fmt.Sprintf("Port %s/%d listens on a public interface", k.proto, k.port),
 			Area: "firewall", Status: Fail, Severity: High, FixID: fmt.Sprintf("firewall.close_port:%s:%d", k.proto, k.port),
-			Evidence: who + " listens on all interfaces; the firewall does not allow it and nothing at Falak expects it"}
+			Evidence: who + " listens on all interfaces; the firewall does not allow it and nothing at Forest expects it"}
 		if dropping {
 			// Not reachable while the default-deny input policy holds; a deny rule keeps it closed for good.
 			f.Status, f.Severity = Warn, Low

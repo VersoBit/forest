@@ -1,11 +1,11 @@
 // bun run examples/bun-server.ts
-import { recordException, start, withFalakRequest } from '@othmanhaba/apm-node';
+import { recordException, start, withForestRequest } from '@versobit/forest-apm-node';
 
 start(); // Bun: lightweight provider (no Node auto-instrumentation)
 
 Bun.serve({
   port: 3000,
-  fetch: withFalakRequest(
+  fetch: withForestRequest(
     async (req) => {
       try {
         return Response.json({ path: new URL(req.url).pathname });

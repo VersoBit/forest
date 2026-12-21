@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Kernel\Security\Casts\Sealed;
-use Falak\Kernel\Security\SealedColumns;
-use Falak\Kernel\Security\Sealer;
+use Forest\Kernel\Security\Casts\Sealed;
+use Forest\Kernel\Security\SealedColumns;
+use Forest\Kernel\Security\Sealer;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\Crypt;

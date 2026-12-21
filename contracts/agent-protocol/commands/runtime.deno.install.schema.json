@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/runtime.deno.install.schema.json",
-  "title": "runtime.deno.install \u2014 install the official Deno binary into /opt/falak/deno/<version>",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/runtime.deno.install.schema.json",
+  "title": "runtime.deno.install \u2014 install the official Deno binary into /opt/forest/deno/<version>",
   "type": "object",
   "additionalProperties": false,
   "required": [

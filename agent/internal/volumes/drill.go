@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/backupcrypt"
-	"github.com/OthmanHaba/falak/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/backupcrypt"
+	"github.com/VersoBit/forest/agent/internal/commands"
 )
 
 // DrillPayload is volume.drill: restore a snapshot into a scratch directory next to the volumes, compare it with

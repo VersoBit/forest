@@ -17,16 +17,16 @@ describe('pointsBy', () => {
         const { points, keys } = pointsBy(
             [
                 {
-                    labels: { falak_net_state: 'established' },
+                    labels: { forest_net_state: 'established' },
                     points: [
                         [20, 3],
                         [10, 1],
                     ],
                 },
-                { labels: { falak_net_state: 'established' }, points: [[10, 2]] },
-                { labels: { falak_net_state: 'time_wait' }, points: [[10, null]] },
+                { labels: { forest_net_state: 'established' }, points: [[10, 2]] },
+                { labels: { forest_net_state: 'time_wait' }, points: [[10, null]] },
             ],
-            'falak_net_state',
+            'forest_net_state',
         );
         expect(keys).toEqual(['established', 'time_wait']);
         expect(points).toEqual([
@@ -39,7 +39,7 @@ describe('pointsBy', () => {
 });
 
 describe('peerLabel', () => {
-    it('prefers the Falak name, then reverse DNS, then the address with its port', () => {
+    it('prefers the Forest name, then reverse DNS, then the address with its port', () => {
         expect(peerLabel(row({ peer: { label: 'app-2', url: '/servers/x' } }))).toBe('app-2');
         expect(peerLabel(row({ rdns: 'dns.google' }))).toBe('dns.google:443');
         expect(peerLabel(row({}))).toBe('203.0.113.9:443');

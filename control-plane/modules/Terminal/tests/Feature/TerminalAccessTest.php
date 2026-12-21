@@ -1,12 +1,12 @@
 <?php
 
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Terminal\Domain\Models\TerminalFrame;
-use Falak\Terminal\Events\TerminalOutput;
-use Falak\Terminal\Events\TerminalSessionUpdated;
-use Falak\Terminal\Http\Channels\TerminalSessionChannel;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Terminal\Domain\Models\TerminalFrame;
+use Forest\Terminal\Events\TerminalOutput;
+use Forest\Terminal\Events\TerminalSessionUpdated;
+use Forest\Terminal\Http\Channels\TerminalSessionChannel;
 use Illuminate\Support\Facades\Event;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\Support\FakeAgentGateway;

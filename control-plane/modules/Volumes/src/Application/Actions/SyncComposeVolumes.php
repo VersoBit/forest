@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Volumes\Application\Actions;
+namespace Forest\Volumes\Application\Actions;
 
-use Falak\Sites\Contracts\ComposeInspector;
-use Falak\Volumes\Contracts\AttachableType;
-use Falak\Volumes\Contracts\VolumeKind;
-use Falak\Volumes\Domain\Enums\VolumeStatus;
-use Falak\Volumes\Domain\Models\Attachment;
-use Falak\Volumes\Domain\Models\Volume;
+use Forest\Sites\Contracts\ComposeInspector;
+use Forest\Volumes\Contracts\AttachableType;
+use Forest\Volumes\Contracts\VolumeKind;
+use Forest\Volumes\Domain\Enums\VolumeStatus;
+use Forest\Volumes\Domain\Models\Attachment;
+use Forest\Volumes\Domain\Models\Volume;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  * attached to the services that mount it. Compose names the Docker volume <project>_<key> unless the file sets `name:`
  * (or it is `external`: then its key). Only <project>_<key> volumes are the stack's own: a `name:` could point at any
  * Docker volume of the server (another stack's, a protected one), so those and `external` ones are recorded as
- * external — never deleted by Falak. Volumes the file dropped keep their data, unattached.
+ * external — never deleted by Forest. Volumes the file dropped keep their data, unattached.
  */
 final class SyncComposeVolumes
 {

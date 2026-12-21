@@ -1,12 +1,12 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Templates\Application\Catalog\TemplateRepository;
-use Falak\Templates\Application\Import\HostResolver;
-use Falak\Templates\Domain\Models\CustomTemplate;
-use Falak\Templates\Domain\Models\CustomTemplateRevision;
-use Falak\Templates\Domain\TemplateSource;
-use Falak\Templates\Tests\Support\FakeHostResolver;
+use Forest\Identity\Contracts\Role;
+use Forest\Templates\Application\Catalog\TemplateRepository;
+use Forest\Templates\Application\Import\HostResolver;
+use Forest\Templates\Domain\Models\CustomTemplate;
+use Forest\Templates\Domain\Models\CustomTemplateRevision;
+use Forest\Templates\Domain\TemplateSource;
+use Forest\Templates\Tests\Support\FakeHostResolver;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 

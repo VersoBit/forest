@@ -31,13 +31,13 @@ func TestDispatcherMasksPayloadSecrets(t *testing.T) {
 		s.Stderr().Write([]byte("warning: " + pw))
 		return map[string]string{"dsn": "pg://u:" + pw + "@db"}, errors.New("auth failed for " + pw)
 	}))
-	c := run(t, reg, Envelope{ID: "m1", Type: "t.leak", Payload: json.RawMessage(`{"env":{"DB_PASSWORD":"hunter2-secret","DB_USER":"falak-app"},"mask":["DB_PASSWORD"]}`)})
+	c := run(t, reg, Envelope{ID: "m1", Type: "t.leak", Payload: json.RawMessage(`{"env":{"DB_PASSWORD":"hunter2-secret","DB_USER":"forest-app"},"mask":["DB_PASSWORD"]}`)})
 	f := finished(t, c, "m1")
 	b, _ := json.Marshal(f.Result)
 	if all := c.Output("") + f.Error + string(b); strings.Contains(all, "hunter2-secret") {
 		t.Fatalf("secret leaked: %s", all)
 	}
-	if got := c.Output("stdout"); got != "connecting with •••• as falak-app\n" {
+	if got := c.Output("stdout"); got != "connecting with •••• as forest-app\n" {
 		t.Fatalf("stdout %q", got)
 	}
 	if got := c.Output("stderr"); got != "warning: ••••" {

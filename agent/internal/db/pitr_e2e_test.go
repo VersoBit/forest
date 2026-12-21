@@ -7,8 +7,8 @@ package db
 // control plane to a fake S3 (httptest), then a restore to T into a new instance: the dropped rows are back, the copy
 // is read-only until promoted.
 //
-//	FALAK_PITR_ENGINE=postgres FALAK_PITR_VERSION=17 FALAK_PITR_IMAGE=localhost:5000/falak-postgres:17 \
-//	FALAK_PITR_DIGEST=sha256:… go test -tags pitre2e -run TestPITRFlowEndToEnd -v ./internal/db
+//	FOREST_PITR_ENGINE=postgres FOREST_PITR_VERSION=17 FOREST_PITR_IMAGE=localhost:5000/forest-postgres:17 \
+//	FOREST_PITR_DIGEST=sha256:… go test -tags pitre2e -run TestPITRFlowEndToEnd -v ./internal/db
 
 import (
 	"bytes"
@@ -22,10 +22,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/backupcrypt"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/backupcrypt"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // noFirewall runs everything but iptables (a laptop has none; the rules are tested elsewhere).
@@ -47,16 +47,16 @@ func e2eEnv(t *testing.T, k string) string {
 }
 
 func TestPITRFlowEndToEnd(t *testing.T) {
-	engine, version, image, digest := e2eEnv(t, "FALAK_PITR_ENGINE"), e2eEnv(t, "FALAK_PITR_VERSION"), e2eEnv(t, "FALAK_PITR_IMAGE"), e2eEnv(t, "FALAK_PITR_DIGEST")
+	engine, version, image, digest := e2eEnv(t, "FOREST_PITR_ENGINE"), e2eEnv(t, "FOREST_PITR_VERSION"), e2eEnv(t, "FOREST_PITR_IMAGE"), e2eEnv(t, "FOREST_PITR_DIGEST")
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 	defer cancel()
 	// Under the home directory: Docker Desktop shares it with its VM.
-	root, err := os.MkdirTemp(os.Getenv("FALAK_PITR_WORK"), "pitr-e2e-")
+	root, err := os.MkdirTemp(os.Getenv("FOREST_PITR_WORK"), "pitr-e2e-")
 	if err != nil {
 		t.Fatal(err)
 	}
 	store := newObjectStore(t)
-	dock := docker.NewClient(os.Getenv("FALAK_PITR_DOCKER_SOCK"))
+	dock := docker.NewClient(os.Getenv("FOREST_PITR_DOCKER_SOCK"))
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	d := New(Deps{Runner: noFirewall{runner.Exec{}}, Docker: dock, FS: hostfs.FS{}, Logger: log, HTTP: store.srv.Client(),
 		VolumesRoot: filepath.Join(root, "volumes"), SecretsDir: filepath.Join(root, "secrets"), EtcDir: filepath.Join(root, "etc"),
@@ -69,7 +69,7 @@ func TestPITRFlowEndToEnd(t *testing.T) {
 		for _, id := range []string{src, dst} {
 			_, _ = d.InstanceDelete(bg, IDPayload{ID: id}, stream())
 		}
-		if os.Getenv("FALAK_PITR_KEEP") == "" {
+		if os.Getenv("FOREST_PITR_KEEP") == "" {
 			_, _ = runner.Exec{}.Run(bg, runner.Cmd{Name: "rm", Args: []string{"-rf", root}})
 		}
 	})
@@ -201,7 +201,7 @@ func TestPITRFlowEndToEnd(t *testing.T) {
 	}
 	out, err := d.PITRRestore(ctx, PITRRestorePayload{Restore: "01hzye2erestore00000000001", Instance: dstSpec, Password: password,
 		Base: PITRObject{URL: store.url("base"), SHA256: base.SHA256, PlaintextSHA256: base.PlaintextSHA256, SizeBytes: base.SizeBytes, PlaintextBytes: base.UncompressedBytes,
-			Encryption: baseEnc}, Segments: chosen, TargetTime: target.Format(time.RFC3339Nano), Databases: []string{"app"}, Inspection: UserSpec{Username: "falak_inspect", Password: "insp-Pa55word"}}, stream())
+			Encryption: baseEnc}, Segments: chosen, TargetTime: target.Format(time.RFC3339Nano), Databases: []string{"app"}, Inspection: UserSpec{Username: "forest_inspect", Password: "insp-Pa55word"}}, stream())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +221,7 @@ func TestPITRFlowEndToEnd(t *testing.T) {
 	if _, err := sql(dst, "INSERT INTO items VALUES (5, 'read-only?')"); err == nil {
 		t.Fatal("the restored copy accepted a write before it was promoted")
 	}
-	if _, err := d.PITRPromote(ctx, PITRPromotePayload{Instance: dst, Engine: engine, InspectionUser: "falak_inspect"}, stream()); err != nil {
+	if _, err := d.PITRPromote(ctx, PITRPromotePayload{Instance: dst, Engine: engine, InspectionUser: "forest_inspect"}, stream()); err != nil {
 		t.Fatal(err)
 	}
 	if engine == "postgres" {

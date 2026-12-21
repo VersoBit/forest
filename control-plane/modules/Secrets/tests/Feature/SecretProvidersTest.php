@@ -1,18 +1,18 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Secrets\Application\Providers\ProviderValueCache;
-use Falak\Secrets\Contracts\Data\ScopeChain;
-use Falak\Secrets\Contracts\Exceptions\SecretProviderUnavailable;
-use Falak\Secrets\Contracts\SecretProviders;
-use Falak\Secrets\Contracts\Secrets;
-use Falak\Secrets\Domain\Enums\ProviderStatus;
-use Falak\Secrets\Domain\Enums\ProviderType;
-use Falak\Secrets\Domain\Models\ProviderValue;
-use Falak\Secrets\Events\ProviderRecovered;
-use Falak\Secrets\Events\ProviderUnreachable;
-use Falak\Secrets\Infrastructure\ExternalSecretProviders;
-use Falak\Secrets\Infrastructure\Providers\ProviderFailure;
+use Forest\Identity\Contracts\Role;
+use Forest\Secrets\Application\Providers\ProviderValueCache;
+use Forest\Secrets\Contracts\Data\ScopeChain;
+use Forest\Secrets\Contracts\Exceptions\SecretProviderUnavailable;
+use Forest\Secrets\Contracts\SecretProviders;
+use Forest\Secrets\Contracts\Secrets;
+use Forest\Secrets\Domain\Enums\ProviderStatus;
+use Forest\Secrets\Domain\Enums\ProviderType;
+use Forest\Secrets\Domain\Models\ProviderValue;
+use Forest\Secrets\Events\ProviderRecovered;
+use Forest\Secrets\Events\ProviderUnreachable;
+use Forest\Secrets\Infrastructure\ExternalSecretProviders;
+use Forest\Secrets\Infrastructure\Providers\ProviderFailure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -93,10 +93,10 @@ it('logs in to Vault with a JWT role on a custom mount', function () {
         'https://vault.example.com/v1/kv/data/app' => Http::response(['data' => ['data' => ['K' => 'jwt-value']]]),
     ]);
 
-    $provider = secrets_vault($this->organization, ['auth_method' => 'jwt', 'role' => 'falak', 'jwt' => 'eyJ.JWT.TOKEN', 'auth_mount' => 'oidc-ci']);
+    $provider = secrets_vault($this->organization, ['auth_method' => 'jwt', 'role' => 'forest', 'jwt' => 'eyJ.JWT.TOKEN', 'auth_mount' => 'oidc-ci']);
 
     expect(app(SecretProviders::class)->resolve('vault://kv/data/app#K', $provider->id, $this->organization->id))->toBe('jwt-value');
-    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/auth/oidc-ci/login') && $request->data() === ['role' => 'falak', 'jwt' => 'eyJ.JWT.TOKEN']);
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/auth/oidc-ci/login') && $request->data() === ['role' => 'forest', 'jwt' => 'eyJ.JWT.TOKEN']);
 });
 
 it('reads AWS Secrets Manager and SSM with SigV4, assuming a role', function () {
@@ -108,7 +108,7 @@ it('reads AWS Secrets Manager and SSM with SigV4, assuming a role', function () 
         'https://ssm.eu-west-1.amazonaws.com/' => Http::response(['Parameter' => ['Name' => '/prod/db/pass', 'Value' => 'ssm-secret']]),
     ]);
 
-    $aws = ['region' => 'eu-west-1', 'auth_method' => 'keys', 'access_key_id' => 'AKIAEXAMPLEKEY12', 'secret_access_key' => 'base-secret-key', 'role_arn' => 'arn:aws:iam::123456789012:role/falak'];
+    $aws = ['region' => 'eu-west-1', 'auth_method' => 'keys', 'access_key_id' => 'AKIAEXAMPLEKEY12', 'secret_access_key' => 'base-secret-key', 'role_arn' => 'arn:aws:iam::123456789012:role/forest'];
     $sm = secrets_provider($this->organization, ProviderType::AwsSecretsManager, $aws);
     $ssm = secrets_provider($this->organization, ProviderType::AwsSsm, $aws);
     secrets_linked($this->organization, 'DB_PASSWORD', 'aws-sm://prod/db#password', $sm);
@@ -368,7 +368,7 @@ it('tests AWS credentials with GetCallerIdentity, and Doppler, Infisical, 1Passw
         'https://api.doppler.com/v3/me' => Http::response(['type' => 'service_token']),
         'https://app.infisical.com/api/v1/auth/universal-auth/login' => Http::response(['accessToken' => 'T', 'expiresIn' => 100]),
         'https://op.example.com/v1/vaults' => Http::response([]),
-        'https://hook.example.com/v1?ref=__falak_connection_test__' => Http::response(['error' => 'unknown ref'], 404),
+        'https://hook.example.com/v1?ref=__forest_connection_test__' => Http::response(['error' => 'unknown ref'], 404),
     ]);
     $providers = app(ExternalSecretProviders::class);
 
@@ -471,8 +471,8 @@ it('uses the control plane instance profile only when the instance allows it', f
     config(['secrets.providers.allow_instance_profile' => true]);
     Http::fake([
         'http://169.254.169.254/latest/api/token' => Http::response('IMDS-TOKEN'),
-        'http://169.254.169.254/latest/meta-data/iam/security-credentials/' => Http::response("falak-cp\n"),
-        'http://169.254.169.254/latest/meta-data/iam/security-credentials/falak-cp' => Http::response(['AccessKeyId' => 'ASIAINSTANCE', 'SecretAccessKey' => 'instance-secret', 'Token' => 'INSTANCE-SESSION', 'Expiration' => now()->addHour()->toIso8601String()]),
+        'http://169.254.169.254/latest/meta-data/iam/security-credentials/' => Http::response("forest-cp\n"),
+        'http://169.254.169.254/latest/meta-data/iam/security-credentials/forest-cp' => Http::response(['AccessKeyId' => 'ASIAINSTANCE', 'SecretAccessKey' => 'instance-secret', 'Token' => 'INSTANCE-SESSION', 'Expiration' => now()->addHour()->toIso8601String()]),
         'https://sts.eu-west-1.amazonaws.com/' => Http::response(['AssumeRoleResponse' => ['AssumeRoleResult' => ['Credentials' => ['AccessKeyId' => 'ASIAROLE', 'SecretAccessKey' => 'role-secret', 'SessionToken' => 'INSTANCE-SESSION']]]]),
         'https://ssm.eu-west-1.amazonaws.com/' => Http::response(['Parameter' => ['Value' => 'from-instance']]),
     ]);

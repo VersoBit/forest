@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\SourceControl\Infrastructure\Webhooks;
+namespace Forest\SourceControl\Infrastructure\Webhooks;
 
-use Falak\SourceControl\Contracts\Data\PullRequestData;
+use Forest\SourceControl\Contracts\Data\PullRequestData;
 
 /**
  * A pull request delivery: opened (or reopened), updated, closed (merged or not), or a comment on it.

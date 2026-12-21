@@ -1,36 +1,36 @@
 <?php
 
-namespace Falak\Telemetry\Http\Controllers;
+namespace Forest\Telemetry\Http\Controllers;
 
 use Carbon\CarbonImmutable;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Insights\Contracts\Data\IssueData;
-use Falak\Insights\Contracts\PerformanceFindings;
-use Falak\Insights\Contracts\SecurityFindings;
-use Falak\Kernel\Http\Controller;
-use Falak\Network\Contracts\BlockableAddresses;
-use Falak\Servers\Contracts\Data\ServerData;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Telemetry\Application\Http\RecordBandwidth;
-use Falak\Telemetry\Application\Queries\HttpQueries;
-use Falak\Telemetry\Application\Queries\LogQueryBuilder;
-use Falak\Telemetry\Application\Queries\ServerMetricQueries;
-use Falak\Telemetry\Contracts\Data\AccessLogEntry;
-use Falak\Telemetry\Contracts\Data\LogLine;
-use Falak\Telemetry\Contracts\Data\MetricSeries;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
-use Falak\Telemetry\Contracts\LogMetrics;
-use Falak\Telemetry\Contracts\LogsQuery;
-use Falak\Telemetry\Contracts\MetricsBackend;
-use Falak\Telemetry\Contracts\PromQl;
-use Falak\Telemetry\Domain\Models\HttpSettings;
-use Falak\Telemetry\Infrastructure\Geo\GeoDatabases;
-use Falak\Telemetry\Infrastructure\LokiAccessLogCounts;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Insights\Contracts\Data\IssueData;
+use Forest\Insights\Contracts\PerformanceFindings;
+use Forest\Insights\Contracts\SecurityFindings;
+use Forest\Kernel\Http\Controller;
+use Forest\Network\Contracts\BlockableAddresses;
+use Forest\Servers\Contracts\Data\ServerData;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Telemetry\Application\Http\RecordBandwidth;
+use Forest\Telemetry\Application\Queries\HttpQueries;
+use Forest\Telemetry\Application\Queries\LogQueryBuilder;
+use Forest\Telemetry\Application\Queries\ServerMetricQueries;
+use Forest\Telemetry\Contracts\Data\AccessLogEntry;
+use Forest\Telemetry\Contracts\Data\LogLine;
+use Forest\Telemetry\Contracts\Data\MetricSeries;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
+use Forest\Telemetry\Contracts\LogMetrics;
+use Forest\Telemetry\Contracts\LogsQuery;
+use Forest\Telemetry\Contracts\MetricsBackend;
+use Forest\Telemetry\Contracts\PromQl;
+use Forest\Telemetry\Domain\Models\HttpSettings;
+use Forest\Telemetry\Infrastructure\Geo\GeoDatabases;
+use Forest\Telemetry\Infrastructure\LokiAccessLogCounts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -330,7 +330,7 @@ final class HttpTrafficController extends Controller
 
         foreach ($instant(HttpQueries::table('threats', $selector, $seconds, 100)) as $s) {
             $ip = $s->labels['client_address'] ?? '';
-            $rule = $s->labels['falak_threat_rule'] ?? '';
+            $rule = $s->labels['forest_threat_rule'] ?? '';
 
             if ($ip === '' || $rule === '') {
                 continue;

@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Config\Domain\Models;
+namespace Forest\Config\Domain\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Falak's plan comment on one pull request of a project.
+ * Forest's plan comment on one pull request of a project.
  *
  * @property string $id
  * @property string $organization_id

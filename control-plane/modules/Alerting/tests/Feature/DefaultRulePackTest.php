@@ -1,20 +1,20 @@
 <?php
 
-namespace Falak\Alerting\Tests\Feature;
+namespace Forest\Alerting\Tests\Feature;
 
-use Falak\Alerting\Application\DefaultRulePack;
-use Falak\Alerting\Contracts\Alerts;
-use Falak\Alerting\Contracts\AlertTypes;
-use Falak\Alerting\Contracts\Data\AlertData;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Alerting\Domain\Enums\AlertOutcome;
-use Falak\Alerting\Domain\Models\Alert;
-use Falak\Alerting\Domain\Models\Channel;
-use Falak\Alerting\Domain\Models\Delivery;
-use Falak\Alerting\Domain\Models\Notification;
-use Falak\Alerting\Domain\Models\Rule;
-use Falak\Alerting\Domain\Models\RulePack;
-use Falak\Identity\Contracts\Role;
+use Forest\Alerting\Application\DefaultRulePack;
+use Forest\Alerting\Contracts\Alerts;
+use Forest\Alerting\Contracts\AlertTypes;
+use Forest\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Alerting\Domain\Enums\AlertOutcome;
+use Forest\Alerting\Domain\Models\Alert;
+use Forest\Alerting\Domain\Models\Channel;
+use Forest\Alerting\Domain\Models\Delivery;
+use Forest\Alerting\Domain\Models\Notification;
+use Forest\Alerting\Domain\Models\Rule;
+use Forest\Alerting\Domain\Models\RulePack;
+use Forest\Identity\Contracts\Role;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Http;
 

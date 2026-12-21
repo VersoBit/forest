@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/envlinks"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/redact"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/envlinks"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/redact"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // DefaultEnvDir holds the sites' env files. /run is a tmpfs: secrets never reach a persistent disk, and after a
@@ -44,9 +44,9 @@ type EnvLinks interface {
 func (d *Deployer) envFile(site string) string { return filepath.Join(d.o.EnvDir, site+".env") }
 
 // CacheLink is the link in a release to its tmpfs cache directory. Laravel's config cache holds every resolved secret:
-// with `config_cache`, the control plane sets APP_CONFIG_CACHE=.falak-cache/config.php in the .env (relative paths are
+// with `config_cache`, the control plane sets APP_CONFIG_CACHE=.forest-cache/config.php in the .env (relative paths are
 // resolved against the release), so `artisan config:cache` writes to the tmpfs, one directory per release.
-const CacheLink = ".falak-cache"
+const CacheLink = ".forest-cache"
 
 // CacheDir is the host path of a release's tmpfs cache directory.
 func CacheDir(envDir, site, releaseID string) string {
@@ -54,7 +54,7 @@ func CacheDir(envDir, site, releaseID string) string {
 }
 
 // releaseCache creates a release's tmpfs cache directory (site user, 0750: the site group, i.e. the edge user under
-// FrankenPHP, reads it) and links the release's .falak-cache to it.
+// FrankenPHP, reads it) and links the release's .forest-cache to it.
 func (d *Deployer) releaseCache(st site, siteName, releaseID string, owner *Owner) error {
 	if err := envlinks.EnsureDir(d.o.FS.P(d.o.EnvDir)); err != nil {
 		return err
@@ -87,6 +87,11 @@ func (d *Deployer) writeEnvFile(siteName, content string, owner *Owner) (bool, e
 	if owner != nil && owner.User != "" && d.o.FS.IsReal() {
 		if err := d.o.FS.Chown(hostFile, owner.User, owner.Group); err != nil {
 			return false, err
+		}
+	}
+	if d.o.FS.IsReal() {
+		if err := grantEdgeReadFile(d.o.FS.P(hostFile)); err != nil {
+			return false, fmt.Errorf("edge read access to site env: %w", err)
 		}
 	}
 	return changed, nil
@@ -147,7 +152,7 @@ func (d *Deployer) linkInSite(st site, rel, target string, owner *Owner) (bool, 
 	if cur, err := root.Readlink(rel); err == nil && cur == target {
 		return false, nil
 	}
-	tmp := filepath.Join(parent, ".env.falak-"+randHex(6))
+	tmp := filepath.Join(parent, ".env.forest-"+randHex(6))
 	if err := root.Symlink(target, tmp); err != nil {
 		return false, err
 	}

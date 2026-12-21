@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Insights\Contracts;
+namespace Forest\Insights\Contracts;
 
-use Falak\Insights\Contracts\Data\IssueData;
+use Forest\Insights\Contracts\Data\IssueData;
 
 /**
  * Read-only issue lookups for other modules.

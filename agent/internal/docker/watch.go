@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/resources"
+	"github.com/VersoBit/forest/agent/internal/resources"
 )
 
 // EngineEvent is one GET /events message.
@@ -53,10 +53,10 @@ func (c *Client) Events(ctx context.Context, filters map[string][]string, fn fun
 const (
 	labelComposeProject = "com.docker.compose.project"
 	labelComposeService = "com.docker.compose.service"
-	labelDBInstance     = "falak.db.instance"
+	labelDBInstance     = "forest.db.instance"
 )
 
-// serviceEvent describes a container by the labels the control plane maps it with; ok=false for containers Falak
+// serviceEvent describes a container by the labels the control plane maps it with; ok=false for containers Forest
 // doesn't manage.
 func serviceEvent(kind, name string, labels map[string]string, count int) (resources.Event, bool) {
 	e := resources.Event{Kind: kind, Source: resources.SourceContainer, Name: strings.TrimPrefix(name, "/"), Count: count,
@@ -69,7 +69,7 @@ var RestartPollEvery = time.Minute
 
 // Watch reports OOM kills (the engine's `oom` events: a process in the container's cgroup was killed by the OOM
 // killer, its own limit or the host's) and restarts by the restart policy (RestartCount increases; the engine has no
-// event for those) of the containers Falak manages, until ctx ends.
+// event for those) of the containers Forest manages, until ctx ends.
 func (s *Service) Watch(ctx context.Context, add func(resources.Event)) {
 	go s.pollRestarts(ctx, add)
 	backoff := time.Second
@@ -113,7 +113,7 @@ func (s *Service) pollRestarts(ctx context.Context, add func(resources.Event)) {
 	}
 }
 
-// restartsOnce reads the restart count of every container Falak manages (sites, compose services, databases).
+// restartsOnce reads the restart count of every container Forest manages (sites, compose services, databases).
 func (s *Service) restartsOnce(ctx context.Context, counts *resources.Counter, add func(resources.Event)) {
 	list, err := s.c.ContainerList(ctx, true, nil)
 	if err != nil {

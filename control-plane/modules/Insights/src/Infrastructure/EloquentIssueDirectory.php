@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Insights\Infrastructure;
+namespace Forest\Insights\Infrastructure;
 
-use Falak\Insights\Contracts\Data\IssueData;
-use Falak\Insights\Contracts\IssueDirectory;
-use Falak\Insights\Contracts\IssueStatus;
-use Falak\Insights\Domain\Models\Issue;
+use Forest\Insights\Contracts\Data\IssueData;
+use Forest\Insights\Contracts\IssueDirectory;
+use Forest\Insights\Contracts\IssueStatus;
+use Forest\Insights\Domain\Models\Issue;
 
 final class EloquentIssueDirectory implements IssueDirectory
 {

@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Databases\Application\Jobs;
+namespace Forest\Databases\Application\Jobs;
 
-use Falak\Databases\Application\Actions\PruneBackups;
-use Falak\Databases\Domain\Models\BackupSchedule;
+use Forest\Databases\Application\Actions\PruneBackups;
+use Forest\Databases\Domain\Models\BackupSchedule;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;

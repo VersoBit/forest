@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/localedge"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/localedge"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // asControlPlaneHost makes the test run as the control-plane machine (agent.Build sets Local from local-edge.env).
@@ -23,9 +23,9 @@ func TestContainersGoUnderTheWorkloadSlice(t *testing.T) {
 	if c := e.containers[fin.Result.(RunResult).ContainerID]; c.body.HostConfig.CgroupParent != "" || c.body.HostConfig.NetworkMode != "host" {
 		t.Fatalf("regular server changed: %+v", c.body.HostConfig)
 	}
-	asControlPlaneHost(t, "falak.slice")
+	asControlPlaneHost(t, "forest.slice")
 	fin, _ = exec1(t, s, "docker.run", RunPayload{Name: "redis-b", Image: "redis:7"})
-	if c := e.containers[fin.Result.(RunResult).ContainerID]; c.body.HostConfig.CgroupParent != "falak.slice" {
+	if c := e.containers[fin.Result.(RunResult).ContainerID]; c.body.HostConfig.CgroupParent != "forest.slice" {
 		t.Fatalf("cgroup parent %q", c.body.HostConfig.CgroupParent)
 	}
 	// Host networking is refused before anything is replaced.
@@ -52,11 +52,11 @@ func TestComposeHostOverride(t *testing.T) {
 		t.Fatalf("regular server changed: %+v %v", fin, fr.Lines())
 	}
 
-	asControlPlaneHost(t, "falak.slice")
+	asControlPlaneHost(t, "forest.slice")
 	fr.Reset()
 	fr.On("docker compose -p shop -f compose.yaml config --format json", runner.Result{Stdout: []byte(resolved)})
 	fin, _ = exec1(t, s, "docker.compose.up", ComposeUpPayload{Project: "shop", Directory: "/srv/r", Files: files, Env: map[string]string{"TAG": "1"}})
-	override := filepath.Join(root, "run/falak/env/compose-shop.host.yaml")
+	override := filepath.Join(root, "run/forest/env/compose-shop.host.yaml")
 	calls := fr.Calls()
 	if fin.Error != "" || len(calls) != 2 || calls[1].Line != "docker compose -p shop -f compose.yaml -f "+override+" up -d --pull missing --remove-orphans" {
 		t.Fatalf("%+v %v", fin, fr.Lines())
@@ -66,8 +66,8 @@ func TestComposeHostOverride(t *testing.T) {
 	}
 	// Services from include: (resolved by compose) are covered too.
 	b, _ := os.ReadFile(override)
-	want := "{\n  \"services\": {\n    \"inc\": {\n      \"cgroup_parent\": \"falak.slice\"\n    },\n    \"web\": {\n      \"cgroup_parent\": \"falak.slice\"\n    },\n" +
-		"    \"worker\": {\n      \"cgroup_parent\": \"falak.slice\"\n    }\n  }\n}\n"
+	want := "{\n  \"services\": {\n    \"inc\": {\n      \"cgroup_parent\": \"forest.slice\"\n    },\n    \"web\": {\n      \"cgroup_parent\": \"forest.slice\"\n    },\n" +
+		"    \"worker\": {\n      \"cgroup_parent\": \"forest.slice\"\n    }\n  }\n}\n"
 	if string(b) != want {
 		t.Fatalf("override:\n%s", b)
 	}
@@ -77,7 +77,7 @@ func TestComposeHostOverride(t *testing.T) {
 }
 
 func TestComposeRefusedOnTheControlPlaneHost(t *testing.T) {
-	asControlPlaneHost(t, "falak.slice")
+	asControlPlaneHost(t, "forest.slice")
 	files := []ComposeFile{{Name: "compose.yaml", Content: "services: {}\n"}}
 	svc := func(s string) string { return `{"services":{"web":{"image":"nginx",` + s + `}}}` }
 	for _, tc := range []struct{ name, cfg string }{
@@ -92,35 +92,35 @@ func TestComposeRefusedOnTheControlPlaneHost(t *testing.T) {
 		{"security_opt seccomp=unconfined", svc(`"security_opt":["seccomp=unconfined"]`)},
 		{"security_opt apparmor:unconfined", svc(`"security_opt":["apparmor:unconfined"]`)},
 		// The control plane's networks: by compose name, by an explicit name labelled with its project, external.
-		{"network falak_backend (the control plane's)", `{"services":{"web":{"networks":{"b":null}}},"networks":{"b":{"name":"falak_backend","external":true}}}`},
+		{"network forest_backend (the control plane's)", `{"services":{"web":{"networks":{"b":null}}},"networks":{"b":{"name":"forest_backend","external":true}}}`},
 		{"network cp-explicit (the control plane's)", `{"services":{"web":{"networks":{"b":null}}},"networks":{"b":{"name":"cp-explicit"}}}`},
-		{"volume falak_pg-data (the control plane's)", `{"services":{"web":{"volumes":[{"type":"volume","source":"pg","target":"/d"}]}},"volumes":{"pg":{"name":"falak_pg-data","external":true}}}`},
-		{"network_mode of container falak-db-1 (the control plane's)", svc(`"network_mode":"container:falak-db-1"`)},
-		{"volumes_from of container falak-db-1 (the control plane's)", svc(`"volumes_from":["container:falak-db-1:ro"]`)},
+		{"volume forest_pg-data (the control plane's)", `{"services":{"web":{"volumes":[{"type":"volume","source":"pg","target":"/d"}]}},"volumes":{"pg":{"name":"forest_pg-data","external":true}}}`},
+		{"network_mode of container forest-db-1 (the control plane's)", svc(`"network_mode":"container:forest-db-1"`)},
+		{"volumes_from of container forest-db-1 (the control plane's)", svc(`"volumes_from":["container:forest-db-1:ro"]`)},
 		{"bind mount of /var/run/docker.sock", svc(`"volumes":[{"type":"bind","source":"/var/run/docker.sock","target":"/s"}]`)},
 		{"bind mount of /", svc(`"volumes":[{"type":"bind","source":"/","target":"/h"}]`)},
 		{"bind mount of /run", svc(`"volumes":[{"type":"bind","source":"/run","target":"/h"}]`)},
-		{"bind mount of /opt/falak/state", svc(`"volumes":[{"type":"bind","source":"/opt/falak/state","target":"/h"}]`)},
+		{"bind mount of /opt/forest/state", svc(`"volumes":[{"type":"bind","source":"/opt/forest/state","target":"/h"}]`)},
 		{"bind mount of /proc/1/root", svc(`"volumes":[{"type":"bind","source":"/proc/1/root","target":"/h"}]`)},
 		{"bind mount of /srv/r/link", svc(`"volumes":[{"type":"bind","source":"/srv/r/link","target":"/h"}]`)},
 		{"bind mount of /srv/r/dangling (through an unresolvable symlink)", svc(`"volumes":[{"type":"bind","source":"/srv/r/dangling","target":"/h"}]`)},
-		{"name falak_x (the control plane's project)", ``},
+		{"name forest_x (the control plane's project)", ``},
 		{"exit", ``},
 	} {
 		name, cfg := tc.name, tc.cfg
 		t.Run(name, func(t *testing.T) {
 			s, e, fr, _, root := newSvc(t)
-			e.networks["falak_backend"], e.networks["cp-explicit"] = nil, nil
-			e.networkLabels = map[string]map[string]string{"cp-explicit": {LabelComposeProject: "falak"}}
-			addComposeContainer(e, "falak", "db", "postgres:17", "sha256:pg")
+			e.networks["forest_backend"], e.networks["cp-explicit"] = nil, nil
+			e.networkLabels = map[string]map[string]string{"cp-explicit": {LabelComposeProject: "forest"}}
+			addComposeContainer(e, "forest", "db", "postgres:17", "sha256:pg")
 			// A link a container planted in the release directory, and one to a path that does not exist yet.
 			os.MkdirAll(filepath.Join(root, "srv/r"), 0o755)
 			os.MkdirAll(filepath.Join(root, "etc"), 0o755)
 			os.Symlink("/etc", filepath.Join(root, "srv/r/link"))
 			os.Symlink("/etc/new", filepath.Join(root, "srv/r/dangling"))
 			project := "shop"
-			if strings.HasPrefix(name, "name falak_x") {
-				project, cfg = "falak_x", `{"services":{}}`
+			if strings.HasPrefix(name, "name forest_x") {
+				project, cfg = "forest_x", `{"services":{}}`
 			}
 			res := runner.Result{Stdout: []byte(cfg)}
 			if cfg == "" {
@@ -141,9 +141,9 @@ func TestComposeRefusedOnTheControlPlaneHost(t *testing.T) {
 // What stays allowed: safe capabilities, the project's own networks and volumes, binds under its directory, a
 // sibling service's namespace.
 func TestComposeAllowedOnTheControlPlaneHost(t *testing.T) {
-	asControlPlaneHost(t, "falak.slice")
+	asControlPlaneHost(t, "forest.slice")
 	s, e, fr, _, _ := newSvc(t)
-	e.networks["falak_backend"] = nil
+	e.networks["forest_backend"] = nil
 	cfg := `{"services":{"web":{"cap_add":["NET_BIND_SERVICE","CAP_CHOWN"],"security_opt":["no-new-privileges:true"],` +
 		`"networks":{"default":null},"volumes":[{"type":"bind","source":"/srv/r/data","target":"/d"},{"type":"volume","source":"db","target":"/v"},` +
 		`{"type":"volume","target":"/anon"}]},"side":{"network_mode":"service:web","volumes_from":["web"]}},` +
@@ -156,17 +156,17 @@ func TestComposeAllowedOnTheControlPlaneHost(t *testing.T) {
 }
 
 func TestDockerSiteRefusedOnTheControlPlaneHost(t *testing.T) {
-	asControlPlaneHost(t, "falak.slice")
+	asControlPlaneHost(t, "forest.slice")
 	s, e, _, _, _ := newSvc(t)
-	e.networks["falak_backend"] = nil
-	addComposeContainer(e, "falak", "db", "postgres:17", "sha256:pg")
+	e.networks["forest_backend"] = nil
+	addComposeContainer(e, "forest", "db", "postgres:17", "sha256:pg")
 	for want, p := range map[string]RunPayload{
 		"network mode host": {Network: "host"},
-		"network mode of container falak-db-1 (the control plane's)": {Network: "container:falak-db-1"},
-		"network falak_backend (the control plane's)":                {Networks: []NetworkJoin{{Name: "falak_backend"}}},
-		"network falak_edge (the control plane's)":                   {Network: "falak_edge"},
-		"bind mount of /var/lib/docker/volumes":                      {Volumes: []VolumeSpec{{Source: "/var/lib/docker/volumes", Target: "/v"}}},
-		"volume falak_pg-data (the control plane's)":                 {Volumes: []VolumeSpec{{Source: "falak_pg-data", Target: "/v"}}},
+		"network mode of container forest-db-1 (the control plane's)": {Network: "container:forest-db-1"},
+		"network forest_backend (the control plane's)":                {Networks: []NetworkJoin{{Name: "forest_backend"}}},
+		"network forest_edge (the control plane's)":                   {Network: "forest_edge"},
+		"bind mount of /var/lib/docker/volumes":                       {Volumes: []VolumeSpec{{Source: "/var/lib/docker/volumes", Target: "/v"}}},
+		"volume forest_pg-data (the control plane's)":                 {Volumes: []VolumeSpec{{Source: "forest_pg-data", Target: "/v"}}},
 	} {
 		p.Name, p.Image = "site-x", "nginx:1"
 		fin, _ := exec1(t, s, "docker.run", p)
@@ -174,7 +174,7 @@ func TestDockerSiteRefusedOnTheControlPlaneHost(t *testing.T) {
 			t.Errorf("%s: %q", want, fin.Error)
 		}
 	}
-	fin, _ := exec1(t, s, "docker.run", RunPayload{Name: "site-ok", Image: "nginx:1", Volumes: []VolumeSpec{{Source: "/srv/falak/sites/x/data", Target: "/d"}}})
+	fin, _ := exec1(t, s, "docker.run", RunPayload{Name: "site-ok", Image: "nginx:1", Volumes: []VolumeSpec{{Source: "/srv/forest/sites/x/data", Target: "/d"}}})
 	if fin.Error != "" {
 		t.Fatalf("allowed site refused: %s", fin.Error)
 	}
@@ -182,11 +182,11 @@ func TestDockerSiteRefusedOnTheControlPlaneHost(t *testing.T) {
 
 func TestPruneSparesTheLocalEdgeProject(t *testing.T) {
 	asControlPlaneHost(t, "")
-	Local.ProjectName = "falakcp"
-	t.Setenv("FALAK_PROJECT_NAME", "other")
+	Local.ProjectName = "forestcp"
+	t.Setenv("FOREST_PROJECT_NAME", "other")
 	s, e, _, _, _ := newSvc(t)
 	exec1(t, s, "docker.prune", map[string]any{"images": "none", "networks": false})
-	if strings.Join(e.prunes, "|") != `containers {"label!":["com.docker.compose.project=falakcp"]}` {
+	if strings.Join(e.prunes, "|") != `containers {"label!":["com.docker.compose.project=forestcp"]}` {
 		t.Fatalf("prunes %q", e.prunes)
 	}
 }

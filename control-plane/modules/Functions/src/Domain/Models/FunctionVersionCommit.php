@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Functions\Domain\Models;
+namespace Forest\Functions\Domain\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * A repository commit whose files under the function's root are this version (functions of a falak.yaml).
+ * A repository commit whose files under the function's root are this version (functions of a forest.yaml).
  *
  * @property string $id
  * @property string $function_id

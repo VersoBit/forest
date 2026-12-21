@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Config\Application\Planning;
+namespace Forest\Config\Application\Planning;
 
-use Falak\Config\Contracts\ApplyPhase;
-use Falak\Config\Contracts\Change;
-use Falak\Config\Contracts\ChangeSet;
-use Falak\Config\Contracts\Reconcilable;
+use Forest\Config\Contracts\ApplyPhase;
+use Forest\Config\Contracts\Change;
+use Forest\Config\Contracts\ChangeSet;
+use Forest\Config\Contracts\Reconcilable;
 use Illuminate\Contracts\Container\Container;
 
 /**
@@ -67,7 +67,7 @@ final class Reconcilers
         return new ChangeSet(array_values(array_filter($changes->changes, fn (Change $c) => in_array($c->section, $sections, true))));
     }
 
-    /** The module a reconciler belongs to (Falak\<Module>\…). */
+    /** The module a reconciler belongs to (Forest\<Module>\…). */
     public static function module(Reconcilable $reconciler): string
     {
         return explode('\\', $reconciler::class)[1] ?? '';

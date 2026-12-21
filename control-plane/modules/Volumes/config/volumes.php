@@ -5,14 +5,14 @@ return [
     'min_size_bytes' => 16 * 1024 * 1024,
     'max_size_bytes' => 16 * 1024 ** 4,
 
-    // Host paths bind volumes may use (colon-separated). The agent checks its own FALAK_VOLUME_BIND_ALLOW too.
-    'bind_allow' => array_values(array_filter(explode(':', (string) env('FALAK_VOLUME_BIND_ALLOW', '')))),
+    // Host paths bind volumes may use (colon-separated). The agent checks its own FOREST_VOLUME_BIND_ALLOW too.
+    'bind_allow' => array_values(array_filter(explode(':', (string) env('FOREST_VOLUME_BIND_ALLOW', '')))),
 
     // How often servers report their volumes' usage (volume.inventory), in minutes.
-    'usage_refresh_minutes' => (int) env('FALAK_VOLUME_USAGE_MINUTES', 15),
+    'usage_refresh_minutes' => (int) env('FOREST_VOLUME_USAGE_MINUTES', 15),
 
     // File browser: downloads are capped (before compression) and their objects removed after a day.
-    'download_max_bytes' => (int) env('FALAK_VOLUME_DOWNLOAD_MAX_BYTES', 1024 ** 3),
+    'download_max_bytes' => (int) env('FOREST_VOLUME_DOWNLOAD_MAX_BYTES', 1024 ** 3),
     'download_link_ttl' => 300,
     'downloads_keep_hours' => 24,
 
@@ -36,6 +36,6 @@ return [
 
     // Restore drills: how far the restored file count may be from the archive's.
     'drills' => [
-        'tolerance_percent' => (float) env('FALAK_DRILL_TOLERANCE_PERCENT', 10),
+        'tolerance_percent' => (float) env('FOREST_DRILL_TOLERANCE_PERCENT', 10),
     ],
 ];

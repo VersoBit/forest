@@ -1,19 +1,19 @@
 <?php
 
-namespace Falak\Edge\Http\Controllers;
+namespace Forest\Edge\Http\Controllers;
 
-use Falak\Edge\Application\EdgeChanges;
-use Falak\Edge\Domain\Models\PathRateLimit;
-use Falak\Edge\Domain\Models\ServerState;
-use Falak\Edge\Infrastructure\EdgeCaddyBuilds;
-use Falak\Fleet\Contracts\AgentDirectory;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Edge\Application\EdgeChanges;
+use Forest\Edge\Domain\Models\PathRateLimit;
+use Forest\Edge\Domain\Models\ServerState;
+use Forest\Edge\Infrastructure\EdgeCaddyBuilds;
+use Forest\Fleet\Contracts\AgentDirectory;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -23,7 +23,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Network → Rate limits (docs/plans/network/protection.md): requests per client IP on a path of a site, enforced by the
- * site's edge (Falak's Caddy build, installed by the agent on first use). Refused for sites served by a FrankenPHP edge
+ * site's edge (Forest's Caddy build, installed by the agent on first use). Refused for sites served by a FrankenPHP edge
  * (its Caddy is FrankenPHP's build) or by an agent without `edge.rate_limit`.
  */
 final class PathRateLimitController extends Controller
@@ -119,9 +119,9 @@ final class PathRateLimitController extends Controller
     /** GET /install/edge/caddy-linux-{arch} — public, like the agent installer: the build holds nothing secret. */
     public function caddyBuild(string $arch, EdgeCaddyBuilds $builds): BinaryFileResponse
     {
-        $file = $builds->file($arch) ?? abort(404, 'No Falak Caddy build for this architecture is published.');
+        $file = $builds->file($arch) ?? abort(404, 'No Forest Caddy build for this architecture is published.');
 
-        return response()->download($file, "falak-caddy-linux-{$arch}", [
+        return response()->download($file, "forest-caddy-linux-{$arch}", [
             'Content-Type' => 'application/octet-stream',
             'X-Checksum-Sha256' => (string) $builds->checksum($arch),
         ]);
@@ -155,7 +155,7 @@ final class PathRateLimitController extends Controller
             }
 
             if (app(EdgeCaddyBuilds::class)->forArch($server->arch) === null) {
-                return "No Falak Caddy build is published for {$server->name}'s architecture (".($server->arch ?? 'unknown').').';
+                return "No Forest Caddy build is published for {$server->name}'s architecture (".($server->arch ?? 'unknown').').';
             }
         }
 

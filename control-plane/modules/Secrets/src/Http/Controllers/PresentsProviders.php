@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Secrets\Http\Controllers;
+namespace Forest\Secrets\Http\Controllers;
 
-use Falak\Secrets\Application\Providers\ProviderFields;
-use Falak\Secrets\Domain\Enums\ProviderType;
-use Falak\Secrets\Domain\Enums\SecretKind;
-use Falak\Secrets\Domain\Models\Secret;
-use Falak\Secrets\Domain\Models\SecretProvider;
+use Forest\Secrets\Application\Providers\ProviderFields;
+use Forest\Secrets\Domain\Enums\ProviderType;
+use Forest\Secrets\Domain\Enums\SecretKind;
+use Forest\Secrets\Domain\Models\Secret;
+use Forest\Secrets\Domain\Models\SecretProvider;
 
 /**
  * JSON shapes of secret providers for the UI and the API. Credentials never go through here: only the settings

@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Processes\Contracts\Data;
+namespace Forest\Processes\Contracts\Data;
 
-use Falak\Processes\Contracts\CronExpressions;
-use Falak\Processes\Contracts\ScheduleSources;
+use Forest\Processes\Contracts\CronExpressions;
+use Forest\Processes\Contracts\ScheduleSources;
 
 /**
  * One scheduled job a module adds to a server's cron.apply ({@see ScheduleSources}).

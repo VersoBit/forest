@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/commands"
 )
 
 func TestSessionHeaderOnPollAndHeartbeat(t *testing.T) {

@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Network\Infrastructure;
+namespace Forest\Network\Infrastructure;
 
-use Falak\Network\Contracts\Data\PrivateNetworkMembership;
-use Falak\Network\Contracts\PrivateNetwork;
-use Falak\Network\Domain\Enums\ApplyStatus;
-use Falak\Network\Domain\Models\PrivateNetworkMember;
+use Forest\Network\Contracts\Data\PrivateNetworkMembership;
+use Forest\Network\Contracts\PrivateNetwork;
+use Forest\Network\Domain\Enums\ApplyStatus;
+use Forest\Network\Domain\Models\PrivateNetworkMember;
 
 final class EloquentPrivateNetwork implements PrivateNetwork
 {

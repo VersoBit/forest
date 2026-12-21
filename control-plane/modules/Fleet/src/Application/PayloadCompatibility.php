@@ -1,8 +1,9 @@
 <?php
 
-namespace Falak\Fleet\Application;
+namespace Forest\Fleet\Application;
 
-use Falak\Fleet\Events\AgentVersionChanged;
+use Forest\Fleet\Contracts\Exceptions\InvalidCommandPayload;
+use Forest\Fleet\Events\AgentVersionChanged;
 
 /**
  * Agents decode payloads strictly (unknown fields are rejected), so optional fields added to the protocol are
@@ -72,6 +73,10 @@ final class PayloadCompatibility
             // apply_query_insights: only EnableQueryInsights sends it, the one update that may restart for it.
             'db.instance.update' => ['instance.query_insights', 'apply_query_insights'],
         ],
+        // Private database images for point-in-time recovery: older agents pull the copy's image as they always did.
+        'db.pitr.registry_auth' => [
+            'db.pitr.restore' => ['registry_auth'],
+        ],
         // X-Request-Id stamped by the edge (docs/plans/network/http.md); older agents render the config they always did.
         'edge.request_id' => [
             'edge.caddy.apply' => ['request_id'],
@@ -85,6 +90,28 @@ final class PayloadCompatibility
         // stripped all the same (an agent downgraded since).
         'edge.rate_limit' => [
             'edge.caddy.apply' => ['sites.*.rate_limits', 'caddy_build'],
+        ],
+        // Opt-in Node 26 isolated toolchain: only agents with the feature understand the npm/Corepack pins and
+        // provision.apply per-version checksums/toolchains. Existing 22/24 plans carry none of these fields.
+        'runtime.node26' => [
+            'runtime.node.install' => ['npm_version', 'npm_sha256', 'npm_integrity', 'npm_mirror', 'corepack_version', 'corepack_sha256', 'corepack_integrity', 'corepack_mirror'],
+            'provision.apply' => ['runtimes.node.sha256', 'runtimes.node.toolchains'],
+        ],
+    ];
+
+    /**
+     * feature => [command type => list of field paths]. These settings protect routes or change routing semantics:
+     * removing them would weaken the command, so dispatch refuses a payload that uses them when the agent lacks the
+     * feature (even if the payload bypassed compilation, including after an agent downgrade or re-enrollment).
+     *
+     * @var array<string, array<string, list<string>>>
+     */
+    public const REFUSED = [
+        'edge.origin_pull_client_auth' => [
+            'edge.caddy.apply' => ['sites.*.tls.client_ca_file'],
+        ],
+        'edge.shared_origin_fallback' => [
+            'edge.caddy.apply' => ['sites.*.shared_fallback_hosts', 'sites.*.shared_fallback_any_host'],
         ],
     ];
 
@@ -127,6 +154,8 @@ final class PayloadCompatibility
      */
     public static function adapt(string $type, object $document, array $features): object
     {
+        self::refuseUnsupported($type, $document, $features);
+
         // Values only an agent with the feature may get: older agents get the safe value instead (the field itself is
         // understood).
         foreach (self::VALUES as $feature => $commands) {
@@ -172,6 +201,67 @@ final class PayloadCompatibility
         }
 
         return $document;
+    }
+
+    /**
+     * Refuses payloads whose protected settings cannot be delivered to this agent (see REFUSED).
+     *
+     * @param  list<string>  $features
+     *
+     * @throws InvalidCommandPayload
+     */
+    private static function refuseUnsupported(string $type, object $document, array $features): void
+    {
+        $errors = [];
+
+        foreach (self::REFUSED as $feature => $commands) {
+            if (in_array($feature, $features, true) || ! isset($commands[$type])) {
+                continue;
+            }
+
+            foreach ($commands[$type] as $path) {
+                foreach (self::concretePointers($document, explode('.', $path)) as $pointer) {
+                    $errors[$pointer] = ["This payload requires the agent feature {$feature}; the agent does not support it, so the command was refused rather than weakened. Update the agent first."];
+                }
+            }
+        }
+
+        if ($errors !== []) {
+            throw new InvalidCommandPayload($type, $errors);
+        }
+    }
+
+    /**
+     * Concrete JSON pointers for a dotted path with "*" list segments.
+     *
+     * @param  list<string>  $segments
+     * @return list<string>
+     */
+    private static function concretePointers(mixed $node, array $segments, string $prefix = ''): array
+    {
+        if ($segments === []) {
+            return [$prefix];
+        }
+
+        $segment = array_shift($segments);
+
+        if ($segment === '*') {
+            $out = [];
+
+            if (is_array($node)) {
+                foreach (array_keys($node) as $index) {
+                    array_push($out, ...self::concretePointers($node[$index], $segments, "{$prefix}/{$index}"));
+                }
+            }
+
+            return $out;
+        }
+
+        if (is_object($node) && property_exists($node, $segment)) {
+            return self::concretePointers($node->{$segment}, $segments, "{$prefix}/{$segment}");
+        }
+
+        return [];
     }
 
     /**

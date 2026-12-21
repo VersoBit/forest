@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Identity\Application\Notifications\QueuedVerifyEmail;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\User;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Identity\Application\Notifications\QueuedVerifyEmail;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\User;
 use Illuminate\Mail\Transport\ResendTransport;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;

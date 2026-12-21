@@ -1,4 +1,4 @@
-import { Callout, formatDuration } from '@/components/falak';
+import { Callout, formatDuration } from '@/components/forest';
 import { cn } from '@/lib/utils';
 import { Eye } from 'lucide-react';
 import { type ReactNode } from 'react';

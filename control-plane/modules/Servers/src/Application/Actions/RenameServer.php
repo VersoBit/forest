@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Servers\Application\Actions;
+namespace Forest\Servers\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Servers\Domain\Models\Server;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Servers\Domain\Models\Server;
 
 final class RenameServer
 {

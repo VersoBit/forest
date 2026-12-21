@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Sites\Application\Compose;
+namespace Forest\Sites\Application\Compose;
 
-use Falak\Sites\Infrastructure\Compose\YamlComposeInspector;
+use Forest\Sites\Infrastructure\Compose\YamlComposeInspector;
 use Symfony\Component\Yaml\Exception\ParseException;
 
 /**
  * A compose project as `docker compose -f a.yml -f b.yml --profile p config` sees it: include and extends
  * resolved, files merged in order, services of inactive profiles dropped, relative paths rebased to the repository
- * root ("./docker/nginx.conf"). falak-builder applies the same rules at deploy time
+ * root ("./docker/nginx.conf"). forest-builder applies the same rules at deploy time
  * (agent/internal/builder/composeproject.go); both are tested against contracts/compose/merge-cases.json.
  */
 final class ComposeProject

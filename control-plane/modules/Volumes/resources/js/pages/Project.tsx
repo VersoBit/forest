@@ -1,4 +1,4 @@
-import { AppShell, Button, PageHeader } from '@/components/falak';
+import { AppShell, Button, PageHeader } from '@/components/forest';
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, Plus } from 'lucide-react';
 import { useState } from 'react';

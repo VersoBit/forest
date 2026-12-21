@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Databases\Infrastructure;
+namespace Forest\Databases\Infrastructure;
 
-use Falak\Databases\Application\InstanceNetwork;
-use Falak\Databases\Contracts\Data\DatabaseConsumer;
-use Falak\Databases\Contracts\DatabaseConnections;
-use Falak\Databases\Domain\Enums\Engine;
-use Falak\Databases\Domain\Enums\ResourceStatus;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Domain\Models\DatabaseUser;
+use Forest\Databases\Application\InstanceNetwork;
+use Forest\Databases\Contracts\Data\DatabaseConsumer;
+use Forest\Databases\Contracts\DatabaseConnections;
+use Forest\Databases\Domain\Enums\Engine;
+use Forest\Databases\Domain\Enums\ResourceStatus;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Domain\Models\DatabaseUser;
 
 final class EloquentDatabaseConnections implements DatabaseConnections
 {
@@ -47,7 +47,7 @@ final class EloquentDatabaseConnections implements DatabaseConnections
                 'REDIS_HOST' => $host,
                 'REDIS_PORT' => $port,
                 'REDIS_PASSWORD' => $password,
-                // Redis is TLS-only exactly when the instance requires TLS (falak-db renders tls-port then).
+                // Redis is TLS-only exactly when the instance requires TLS (forest-db renders tls-port then).
                 'REDIS_URL' => ($instance->require_tls ? 'rediss' : 'redis').'://default:'.rawurlencode($password).'@'.$this->urlHost($host).':'.$port,
             ];
         }

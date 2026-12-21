@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Terminal\Infrastructure;
+namespace Forest\Terminal\Infrastructure;
 
-use Falak\Kernel\Security\Aead;
-use Falak\Kernel\Security\Sealer;
-use Falak\Terminal\Domain\Models\NetCapture;
+use Forest\Kernel\Security\Aead;
+use Forest\Kernel\Security\Sealer;
+use Forest\Terminal\Domain\Models\NetCapture;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Storage;
 

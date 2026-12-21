@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Kernel\Http\HostCookies;
+use Forest\Kernel\Http\HostCookies;
 
 return [
 
@@ -128,7 +128,7 @@ return [
     */
 
     // `__Host-` prefixed (host-only, Secure, Path=/): preview environments share the panel's registrable domain and
-    // must not be able to plant a cookie it reads. See Falak\Kernel\Http\HostCookies (the CSRF cookie).
+    // must not be able to plant a cookie it reads. See Forest\Kernel\Http\HostCookies (the CSRF cookie).
     'cookie' => HostCookies::sessionName(),
 
     /*

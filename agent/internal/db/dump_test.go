@@ -6,19 +6,19 @@ import (
 	"io"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 func TestDumpStreamsTheLogicalDumpUnencrypted(t *testing.T) {
 	h := newHarness(t)
-	h.run.On("docker exec falak-db-"+instID+" falak-db backup logical --database shop --out -",
-		runner.Result{Stdout: []byte("PGDMP-data"), Stderr: []byte(`falak-db-result: {"bytes":10}` + "\n")})
+	h.run.On("docker exec forest-db-"+instID+" forest-db backup logical --database shop --out -",
+		runner.Result{Stdout: []byte("PGDMP-data"), Stderr: []byte(`forest-db-result: {"bytes":10}` + "\n")})
 	var out bytes.Buffer
 	if err := h.db.Dump(context.Background(), instID, "postgres", "shop", &out); err != nil || out.String() != "PGDMP-data" {
 		t.Fatalf("%q %v", out.String(), err)
 	}
 	// No result line: the dump didn't finish.
-	h.run.On("docker exec falak-db-"+instID+" falak-db backup logical --database cut", runner.Result{Stdout: []byte("PGD")})
+	h.run.On("docker exec forest-db-"+instID+" forest-db backup logical --database cut", runner.Result{Stdout: []byte("PGD")})
 	if err := h.db.Dump(context.Background(), instID, "postgres", "cut", io.Discard); err == nil {
 		t.Fatal("a dump without its result accepted")
 	}

@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Processes\Contracts;
+namespace Forest\Processes\Contracts;
 
-use Falak\Processes\Events\OctaneRoutingChanged;
+use Forest\Processes\Events\OctaneRoutingChanged;
 
 /**
  * Whether the edge may reverse-proxy a site to its Octane server on a server.

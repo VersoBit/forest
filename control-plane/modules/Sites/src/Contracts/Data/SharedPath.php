@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Sites\Contracts\Data;
+namespace Forest\Sites\Contracts\Data;
 
 /**
  * A path linked from every release into shared/ (e.g. storage, .env, public/uploads).

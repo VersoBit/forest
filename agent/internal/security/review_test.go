@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 // Undo never silently throws away an edit made after the fix: it lists the files and needs force.
@@ -41,12 +41,12 @@ func harden(s *Security, p FixPayload) error {
 
 // Only a key a person can use for a shell, for a user sshd lets in, keeps the SSH fix from locking everyone out.
 func TestSSHFixNeedsAUsableWayIn(t *testing.T) {
-	// Root's only key has a forced command; falak's only key is the one Falak installs for itself.
+	// Root's only key has a forced command; forest's only key is the one Forest installs for itself.
 	s, _, root := sshHost(t)
 	put(t, root, "/root/.ssh/authorized_keys", `command="/usr/local/bin/backup" `+keyA+"\n", 0o600)
-	put(t, root, "/home/falak/.ssh/authorized_keys", keyB+"\n", 0o600)
+	put(t, root, "/home/forest/.ssh/authorized_keys", keyB+"\n", 0o600)
 	before := read(t, root, SSHDDropIn)
-	err := harden(s, FixPayload{ManagedKeys: map[string][]string{"falak": {keyB}}})
+	err := harden(s, FixPayload{ManagedKeys: map[string][]string{"forest": {keyB}}})
 	if err == nil || !strings.Contains(err.Error(), "of their own") || read(t, root, SSHDDropIn) != before {
 		t.Fatalf("%v", err)
 	}
@@ -189,10 +189,10 @@ func TestInstallUpdatesListsRestartsOnly(t *testing.T) {
 	s, f, root := newSec(t)
 	f.On("apt-get -s", ok(aptOut))
 	f.On("dpkg-query -W -f=${db:Status-Status} unattended-upgrades", ok("installed"))
-	f.On("needrestart -b", ok("NEEDRESTART-VER: 3.6\nNEEDRESTART-SVC: nginx.service\nNEEDRESTART-SVC: falak-agent.service\n"))
+	f.On("needrestart -b", ok("NEEDRESTART-VER: 3.6\nNEEDRESTART-SVC: nginx.service\nNEEDRESTART-SVC: forest-agent.service\n"))
 	put(t, root, AutoUpgrades, "APT::Periodic::Unattended-Upgrade \"1\";\n", 0o644)
 	res := fix(t, s, FixPayload{FixID: "updates.install"})
-	if !strings.Contains(res.Message, "to restart: falak-agent.service, nginx.service") {
+	if !strings.Contains(res.Message, "to restart: forest-agent.service, nginx.service") {
 		t.Fatalf("%+v", res)
 	}
 	for _, c := range f.Calls() {

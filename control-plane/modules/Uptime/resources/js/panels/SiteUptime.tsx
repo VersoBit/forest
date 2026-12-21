@@ -1,4 +1,4 @@
-import { Callout } from '@/components/falak';
+import { Callout } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { MonitorsLoading, MonitorsView } from '../components/monitors-view';
 import { type UptimeIncident, type UptimeLimits, type UptimeMonitor } from '../lib';

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/schema/v1.json",
-  "title": "falak.yaml",
-  "description": "Falak config as code, version 1: the deployable units of one repository and their per-environment overrides (docs/plans/CONFIG_AS_CODE.md, \"Phase 0 contract\"). Secrets are never written here: use ${{ secrets.NAME }} in env values.",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/config/v1.schema.json",
+  "title": "forest.yaml",
+  "description": "Forest config as code, version 1: the deployable units of one repository and their per-environment overrides (docs/plans/CONFIG_AS_CODE.md, \"Phase 0 contract\"). Secrets are never written here: use ${{ secrets.NAME }} in env values.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -11,7 +11,7 @@
   ],
   "properties": {
     "$schema": {
-      "description": "The schema of this file, for editors: https://falak.sh/schema/v1.json.",
+      "description": "The schema of this file, for editors: https://raw.githubusercontent.com/VersoBit/forest/main/contracts/config/v1.schema.json.",
       "type": "string"
     },
     "version": {
@@ -267,7 +267,7 @@
               "$ref": "#/$defs/resourceName"
             },
             "cloudflare": {
-              "description": "Cloudflare options, for a domain in a Cloudflare zone Falak manages.",
+              "description": "Cloudflare options, for a domain in a Cloudflare zone Forest manages.",
               "type": "object",
               "additionalProperties": false,
               "properties": {
@@ -559,7 +559,7 @@
       }
     },
     "hooks": {
-      "description": "Shell commands run during a deploy, in the release directory: the sections of the deploy script around $FALAK_FETCH, $FALAK_ACTIVATE and $FALAK_RESTART_PROCS.",
+      "description": "Shell commands run during a deploy, in the release directory: the sections of the deploy script around $FOREST_FETCH, $FOREST_ACTIVATE and $FOREST_RESTART_PROCS.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -1145,7 +1145,7 @@
       }
     },
     "laravel": {
-      "description": "Laravel processes Falak runs for you.",
+      "description": "Laravel processes Forest runs for you.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -1198,7 +1198,7 @@
       "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
     },
     "composeService": {
-      "description": "Falak settings of one compose service.",
+      "description": "Forest settings of one compose service.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -1226,7 +1226,7 @@
           "$ref": "#/$defs/limits"
         },
         "replace_with": {
-          "description": "Run this service as a Falak-managed database instead: the key of a database or redis unit. Its references are rewritten to that unit.",
+          "description": "Run this service as a Forest-managed database instead: the key of a database or redis unit. Its references are rewritten to that unit.",
           "$ref": "#/$defs/unitKey"
         }
       }
@@ -1236,7 +1236,7 @@
       "type": "object",
       "properties": {
         "version": {
-          "description": "Major version, e.g. \"17\" (PostgreSQL), \"8.4\" (MySQL), \"11.4\" (MariaDB), \"8\" (Redis), \"8.1\" (Valkey). Default: the newest Falak supports. Quote it.",
+          "description": "Major version, e.g. \"17\" (PostgreSQL), \"8.4\" (MySQL), \"11.4\" (MariaDB), \"8\" (Redis), \"8.1\" (Valkey). Default: the newest Forest supports. Quote it.",
           "type": "string",
           "pattern": "^[0-9]+(\\.[0-9]+)?$"
         },
@@ -1581,7 +1581,7 @@
           "$ref": "#/$defs/mounts"
         },
         "services": {
-          "description": "Falak settings of compose services, by service name.",
+          "description": "Forest settings of compose services, by service name.",
           "type": "object",
           "maxProperties": 100,
           "additionalProperties": false,

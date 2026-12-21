@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
-use Falak\Databases\Application\AgentCommands;
-use Falak\Databases\Domain\Enums\ResourceStatus;
-use Falak\Databases\Domain\Models\DatabaseUser;
-use Falak\Databases\Infrastructure\CommandPayloads;
+use Forest\Databases\Application\AgentCommands;
+use Forest\Databases\Domain\Enums\ResourceStatus;
+use Forest\Databases\Domain\Models\DatabaseUser;
+use Forest\Databases\Infrastructure\CommandPayloads;
 use Illuminate\Support\Facades\DB;
 
 /**

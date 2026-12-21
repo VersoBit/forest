@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Uptime\Application\Queries;
+namespace Forest\Uptime\Application\Queries;
 
 use Carbon\CarbonImmutable;
-use Falak\Uptime\Application\Rollups;
-use Falak\Uptime\Domain\Models\Check;
+use Forest\Uptime\Application\Rollups;
+use Forest\Uptime\Domain\Models\Check;
 use Illuminate\Support\Facades\DB;
 
 /**

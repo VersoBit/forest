@@ -1,19 +1,19 @@
 <?php
 
-use Falak\Databases\Application\Passwords;
-use Falak\Databases\Domain\Enums\Engine;
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Databases\Domain\Enums\ResourceStatus;
-use Falak\Databases\Domain\Enums\StorageDriver;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Domain\Models\DatabaseUser;
-use Falak\Databases\Domain\Models\StorageProvider;
-use Falak\Fleet\Infrastructure\ProtocolSchemas;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Kernel\Network\EndpointGuard;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Servers\Domain\Models\Server;
+use Forest\Databases\Application\Passwords;
+use Forest\Databases\Domain\Enums\Engine;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Databases\Domain\Enums\ResourceStatus;
+use Forest\Databases\Domain\Enums\StorageDriver;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Models\DatabaseUser;
+use Forest\Databases\Domain\Models\StorageProvider;
+use Forest\Fleet\Infrastructure\ProtocolSchemas;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Kernel\Network\EndpointGuard;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Servers\Domain\Models\Server;
 use Illuminate\Support\Str;
 
 require_once __DIR__.'/../../../../tests/Support/FakeAgentGateway.php';
@@ -49,7 +49,7 @@ function databases_instance(Organization $organization, string $engine = 'postgr
         'version' => $engine->defaultVersion(),
         'image' => $engine->image($engine->defaultVersion()),
         'image_digest' => 'sha256:'.str_repeat('a', 64),
-        'hostname' => "falak-db-{$instance->id}",
+        'hostname' => "forest-db-{$instance->id}",
         'port' => $engine->defaultPort(),
         'host_port' => 20000 + DatabaseInstance::query()->where('server_id', $server->id)->count(),
         'memory_bytes' => $engine->defaultMemory(),
@@ -112,7 +112,7 @@ function databases_provider(Organization $organization, array $attributes = []):
         'driver' => StorageDriver::S3,
         'endpoint' => 'https://s3.eu-central-1.amazonaws.com',
         'region' => 'eu-central-1',
-        'bucket' => 'falak-backups',
+        'bucket' => 'forest-backups',
         'prefix' => 'acme',
         'path_style' => false,
         'access_key_id' => 'AKIAEXAMPLEKEY123456',

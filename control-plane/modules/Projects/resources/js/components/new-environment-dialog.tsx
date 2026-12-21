@@ -1,4 +1,4 @@
-import { Button, Dialog, Field, Input, Select } from '@/components/falak';
+import { Button, Dialog, Field, Input, Select } from '@/components/forest';
 import { useForm } from '@inertiajs/react';
 import { useEffect, type FormEvent } from 'react';
 import { type ProjectEnvironment } from '../types';

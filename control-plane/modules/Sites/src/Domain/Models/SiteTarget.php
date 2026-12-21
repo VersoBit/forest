@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Sites\Domain\Models;
+namespace Forest\Sites\Domain\Models;
 
-use Falak\Sites\Contracts\Data\SiteTargetData;
-use Falak\Sites\Contracts\TargetRole;
-use Falak\Sites\Contracts\TargetStatus;
+use Forest\Sites\Contracts\Data\SiteTargetData;
+use Forest\Sites\Contracts\TargetRole;
+use Forest\Sites\Contracts\TargetStatus;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

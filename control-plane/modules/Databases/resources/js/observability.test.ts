@@ -48,11 +48,11 @@ describe('combine', () => {
 describe('splitBy', () => {
     it('makes one key per label value, the largest first, folding the rest into other', () => {
         const input = [
-            series({ falak_db_name: 'small' }, [[1, 1]]),
-            series({ falak_db_name: 'big' }, [[1, 100]]),
-            series({ falak_db_name: 'mid' }, [[1, 10]]),
+            series({ forest_db_name: 'small' }, [[1, 1]]),
+            series({ forest_db_name: 'big' }, [[1, 100]]),
+            series({ forest_db_name: 'mid' }, [[1, 10]]),
         ];
-        const { keys, points } = splitBy(input, 'falak_db_name', 2);
+        const { keys, points } = splitBy(input, 'forest_db_name', 2);
 
         expect(keys).toEqual(['big', 'mid', 'other']);
         expect(points).toEqual([{ t: 1, big: 100, mid: 10, other: 1 }]);

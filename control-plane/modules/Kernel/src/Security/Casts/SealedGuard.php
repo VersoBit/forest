@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Kernel\Security\Casts;
+namespace Forest\Kernel\Security\Casts;
 
-use Falak\Kernel\Security\DecryptionFailed;
-use Falak\Kernel\Security\Sealer;
+use Forest\Kernel\Security\DecryptionFailed;
+use Forest\Kernel\Security\Sealer;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 

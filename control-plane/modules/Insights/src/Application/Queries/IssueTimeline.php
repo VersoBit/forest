@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Insights\Application\Queries;
+namespace Forest\Insights\Application\Queries;
 
 use Carbon\CarbonImmutable;
-use Falak\Insights\Contracts\IssueKind;
-use Falak\Insights\Domain\Models\Issue;
+use Forest\Insights\Contracts\IssueKind;
+use Forest\Insights\Domain\Models\Issue;
 use Illuminate\Support\Facades\DB;
 
 /**

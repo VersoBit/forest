@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Secrets\Infrastructure\Providers\Drivers;
+namespace Forest\Secrets\Infrastructure\Providers\Drivers;
 
-use Falak\Secrets\Domain\Models\SecretProvider;
-use Falak\Secrets\Infrastructure\Providers\ProviderClient;
-use Falak\Secrets\Infrastructure\Providers\ProviderFailure;
+use Forest\Secrets\Domain\Models\SecretProvider;
+use Forest\Secrets\Infrastructure\Providers\ProviderClient;
+use Forest\Secrets\Infrastructure\Providers\ProviderFailure;
 use Illuminate\Http\Client\Response;
 
 /**
@@ -15,7 +15,7 @@ use Illuminate\Http\Client\Response;
 final class HttpDriver implements ProviderDriver
 {
     /** The ref a connection test asks for: any 2xx or a 404 proves reachability and accepted credentials. */
-    public const TEST_REF = '__falak_connection_test__';
+    public const TEST_REF = '__forest_connection_test__';
 
     public function __construct(private readonly ProviderClient $client) {}
 

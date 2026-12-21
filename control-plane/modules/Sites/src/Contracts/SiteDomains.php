@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Sites\Contracts;
+namespace Forest\Sites\Contracts;
 
-use Falak\Sites\Contracts\Data\DomainChoice;
+use Forest\Sites\Contracts\Data\DomainChoice;
 use Illuminate\Validation\ValidationException;
 
 /**

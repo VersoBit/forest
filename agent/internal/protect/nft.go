@@ -7,14 +7,14 @@ import (
 	"strings"
 )
 
-// The protection table. Never part of table inet falak: net.firewall.apply replaces that one atomically, which would
+// The protection table. Never part of table inet forest: net.firewall.apply replaces that one atomically, which would
 // drop every element and counter. Created once, then only changed element by element.
 const (
-	Table   = "falak_protect"
-	Set4    = "falak_block4"
-	Set6    = "falak_block6"
+	Table   = "forest_protect"
+	Set4    = "forest_block4"
+	Set6    = "forest_block6"
 	Chain   = "prerouting"
-	DefPath = "/etc/falak/protection.nft"
+	DefPath = "/etc/forest/protection.nft"
 )
 
 // TableDefinition is the table. The chain hangs on prerouting at raw priority: before conntrack, Docker's DNAT
@@ -26,14 +26,14 @@ func TableDefinition(setCounters bool) string {
 		counter = "\t\tcounter\n"
 	}
 	var b strings.Builder
-	b.WriteString("#!/usr/sbin/nft -f\n# Managed by Falak (net.protection.apply) — do not edit\n")
+	b.WriteString("#!/usr/sbin/nft -f\n# Managed by Forest (net.protection.apply) — do not edit\n")
 	fmt.Fprintf(&b, "table inet %s {\n", Table)
 	for _, s := range [][2]string{{Set4, "ipv4_addr"}, {Set6, "ipv6_addr"}} {
 		fmt.Fprintf(&b, "\tset %s {\n\t\ttype %s\n\t\tflags interval, timeout\n%s\t}\n", s[0], s[1], counter)
 	}
 	fmt.Fprintf(&b, "\tchain %s {\n\t\ttype filter hook prerouting priority raw; policy accept;\n", Chain)
-	fmt.Fprintf(&b, "\t\tip saddr @%s counter drop comment \"falak:block4\"\n", Set4)
-	fmt.Fprintf(&b, "\t\tip6 saddr @%s counter drop comment \"falak:block6\"\n", Set6)
+	fmt.Fprintf(&b, "\t\tip saddr @%s counter drop comment \"forest:block4\"\n", Set4)
+	fmt.Fprintf(&b, "\t\tip6 saddr @%s counter drop comment \"forest:block6\"\n", Set6)
 	b.WriteString("\t}\n}\n")
 	return b.String()
 }
@@ -52,7 +52,7 @@ type Element struct {
 }
 
 // Listing is what `nft -j list table` returned: set elements by set name, and the counters of rules by their
-// "falak:<id>" comment (rules sharing a comment, e.g. a rule's IPv4 and IPv6 lines, are summed).
+// "forest:<id>" comment (rules sharing a comment, e.g. a rule's IPv4 and IPv6 lines, are summed).
 type Listing struct {
 	Sets  map[string][]Element
 	Rules map[string]Counter
@@ -109,10 +109,10 @@ func ParseListing(raw []byte) (Listing, error) {
 		}
 		if raw, ok := obj["rule"]; ok {
 			var r nftRule
-			if err := json.Unmarshal(raw, &r); err != nil || !strings.HasPrefix(r.Comment, "falak:") {
+			if err := json.Unmarshal(raw, &r); err != nil || !strings.HasPrefix(r.Comment, "forest:") {
 				continue
 			}
-			id := strings.Fields(strings.TrimPrefix(r.Comment, "falak:"))
+			id := strings.Fields(strings.TrimPrefix(r.Comment, "forest:"))
 			if len(id) == 0 {
 				continue
 			}

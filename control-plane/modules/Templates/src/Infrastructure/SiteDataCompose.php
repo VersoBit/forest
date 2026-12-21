@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Templates\Infrastructure;
+namespace Forest\Templates\Infrastructure;
 
-use Falak\Sites\Contracts\ComposeSites;
-use Falak\Sites\Contracts\ComposeSource;
-use Falak\Sites\Contracts\Data\PublicService;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Templates\Application\Compose\SiteCompose;
+use Forest\Sites\Contracts\ComposeSites;
+use Forest\Sites\Contracts\ComposeSource;
+use Forest\Sites\Contracts\Data\PublicService;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Templates\Application\Compose\SiteCompose;
 
 /**
  * {@see SiteCompose} over `SiteData::$compose` (source, public services) and the inline compose file from

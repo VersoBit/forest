@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Sites\Application\Compose\ServiceReferences;
-use Falak\Sites\Contracts\Data\ComposeRewrites;
+use Forest\Sites\Application\Compose\ServiceReferences;
+use Forest\Sites\Contracts\Data\ComposeRewrites;
 
 it('finds the variables of a stack that point at a database service, with their companions', function () {
     $document = ['services' => [

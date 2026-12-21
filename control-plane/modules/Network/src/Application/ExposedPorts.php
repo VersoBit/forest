@@ -1,18 +1,18 @@
 <?php
 
-namespace Falak\Network\Application;
+namespace Forest\Network\Application;
 
-use Falak\Databases\Contracts\DatabaseDirectory;
-use Falak\Network\Domain\Enums\ApplyStatus;
-use Falak\Network\Domain\Models\FirewallState;
-use Falak\Network\Infrastructure\FirewallCompiler;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Servers\Contracts\ServerSshKeys;
+use Forest\Databases\Contracts\DatabaseDirectory;
+use Forest\Network\Domain\Enums\ApplyStatus;
+use Forest\Network\Domain\Models\FirewallState;
+use Forest\Network\Infrastructure\FirewallCompiler;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Servers\Contracts\ServerSshKeys;
 
 /**
  * The exposed-ports audit (docs/plans/network/connections.md): a public listener of the host is exposed when it is
  * reachable from anywhere (the firewall is not applied, the first rule that matches it from anywhere accepts it, or a
- * container publishes it: Docker's DNAT runs before the input chain) and Falak does not expose it on purpose (the edge,
+ * container publishes it: Docker's DNAT runs before the input chain) and Forest does not expose it on purpose (the edge,
  * SSH, private networks' WireGuard ports, Tailscale's direct-connection port, a database published with public access).
  */
 final class ExposedPorts
@@ -125,7 +125,7 @@ final class ExposedPorts
     }
 
     /**
-     * Ports Falak exposes on purpose: the edge, SSH, the WireGuard ports of its private networks, Tailscale's port,
+     * Ports Forest exposes on purpose: the edge, SSH, the WireGuard ports of its private networks, Tailscale's port,
      * databases published with public access (behind their allowlist).
      *
      * @param  array<string, mixed>  $payload  the compiled firewall

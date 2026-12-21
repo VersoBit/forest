@@ -32,7 +32,7 @@ func with(attrs []*commonpb.KeyValue, kv ...*commonpb.KeyValue) []*commonpb.KeyV
 }
 
 func workloadAttrs(kind, name string, extra ...*commonpb.KeyValue) []*commonpb.KeyValue {
-	return append([]*commonpb.KeyValue{str("falak.workload.kind", kind), str("falak.workload.name", name)}, extra...)
+	return append([]*commonpb.KeyValue{str("forest.workload.kind", kind), str("forest.workload.name", name)}, extra...)
 }
 
 // counter is a cumulative series: what the kernel counted since the agent started, per workload and labels.
@@ -138,20 +138,20 @@ type metricDef struct {
 }
 
 var defs = []metricDef{
-	{"falak.net.tcp.retransmits", "{segment}", 1},
-	{"falak.net.tcp.resets", "{reset}", 1},
-	{"falak.net.tcp.connects", "{connection}", 1},
-	{"falak.net.tcp.peer.rtt", "s", 0},
-	{"falak.net.tcp.connect.duration", "s", 2},
-	{"falak.net.tcp.rtt", "s", 2},
-	{"falak.net.dns.queries", "{query}", 1},
-	{"falak.net.dns.failures", "{query}", 1},
-	{"falak.net.dns.duration", "s", 2},
-	{"falak.net.dns.name.queries", "{query}", 1},
-	{"falak.workload.runqueue.delay", "s", 2},
-	{"falak.ebpf.cpu.time", "s", 1},
-	// No unit: "1" would become falak_ebpf_active_ratio.
-	{"falak.ebpf.active", "", 0},
+	{"forest.net.tcp.retransmits", "{segment}", 1},
+	{"forest.net.tcp.resets", "{reset}", 1},
+	{"forest.net.tcp.connects", "{connection}", 1},
+	{"forest.net.tcp.peer.rtt", "s", 0},
+	{"forest.net.tcp.connect.duration", "s", 2},
+	{"forest.net.tcp.rtt", "s", 2},
+	{"forest.net.dns.queries", "{query}", 1},
+	{"forest.net.dns.failures", "{query}", 1},
+	{"forest.net.dns.duration", "s", 2},
+	{"forest.net.dns.name.queries", "{query}", 1},
+	{"forest.workload.runqueue.delay", "s", 2},
+	{"forest.ebpf.cpu.time", "s", 1},
+	// No unit: "1" would become forest_ebpf_active_ratio.
+	{"forest.ebpf.active", "", 0},
 }
 
 // encode turns every live series into ResourceMetrics, one per owner (host, site, database instance), sorted.

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Config\Application;
+namespace Forest\Config\Application;
 
-use Falak\Config\Domain\Models\ConfigSource;
-use Falak\SourceControl\Contracts\ProviderType;
-use Falak\SourceControl\Contracts\SourceControlGateway;
+use Forest\Config\Domain\Models\ConfigSource;
+use Forest\SourceControl\Contracts\ProviderType;
+use Forest\SourceControl\Contracts\SourceControlGateway;
 
 /**
  * Links to a source's file at a commit on its git provider (null for plain git servers).

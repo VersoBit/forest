@@ -1,12 +1,13 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
-use Falak\Databases\Application\AgentCommands;
-use Falak\Databases\Application\InstanceCertificates;
-use Falak\Databases\Application\InstanceNetwork;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Infrastructure\CommandPayloads;
+use Forest\Databases\Application\AgentCommands;
+use Forest\Databases\Application\ImagePullCredentials;
+use Forest\Databases\Application\InstanceCertificates;
+use Forest\Databases\Application\InstanceNetwork;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Infrastructure\CommandPayloads;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -21,6 +22,7 @@ final class ApplyInstance
         private readonly AgentCommands $commands,
         private readonly InstanceNetwork $network,
         private readonly InstanceCertificates $certificates,
+        private readonly ImagePullCredentials $pullCredentials,
     ) {}
 
     /**
@@ -36,7 +38,7 @@ final class ApplyInstance
     {
         $instance->forceFill(['firewall_sources' => $this->network->allowedSources($instance) ?: null])->save();
         $addresses = $applyNetwork && $instance->pending_published_addresses !== null ? array_values($instance->pending_published_addresses) : null;
-        $payload = CommandPayloads::instance($instance, $renewCertificate ? $this->certificates->issue($instance) : null, $addresses);
+        $payload = CommandPayloads::instance($instance, $renewCertificate ? $this->certificates->issue($instance) : null, $addresses, $this->pullCredentials->forInstance($instance));
 
         if ($applyQueryInsights && $instance->query_insights) {
             $payload['apply_query_insights'] = true;

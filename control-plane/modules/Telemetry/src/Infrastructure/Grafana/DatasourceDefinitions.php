@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Telemetry\Infrastructure\Grafana;
+namespace Forest\Telemetry\Infrastructure\Grafana;
 
 /**
- * The three Falak datasources, mirroring observability/grafana/provisioning/datasources/falak.yaml
+ * The three Forest datasources, mirroring observability/grafana/provisioning/datasources/forest.yaml
  * (uids are stable so dashboards and alert rules resolve them unchanged).
  */
 final class DatasourceDefinitions
@@ -18,7 +18,7 @@ final class DatasourceDefinitions
 
         return [
             [
-                'uid' => 'falak-metrics',
+                'uid' => 'forest-metrics',
                 'name' => 'Metrics',
                 'type' => 'prometheus',
                 'access' => 'proxy',
@@ -29,13 +29,13 @@ final class DatasourceDefinitions
                     'timeInterval' => '15s',
                     'httpMethod' => 'POST',
                     'exemplarTraceIdDestinations' => [
-                        ['name' => 'trace_id', 'datasourceUid' => 'falak-tempo'],
-                        ['name' => 'traceID', 'datasourceUid' => 'falak-tempo'],
+                        ['name' => 'trace_id', 'datasourceUid' => 'forest-tempo'],
+                        ['name' => 'traceID', 'datasourceUid' => 'forest-tempo'],
                     ],
                 ],
             ],
             [
-                'uid' => 'falak-loki',
+                'uid' => 'forest-loki',
                 'name' => 'Loki',
                 'type' => 'loki',
                 'access' => 'proxy',
@@ -46,14 +46,14 @@ final class DatasourceDefinitions
                         'name' => 'TraceID',
                         'matcherType' => 'label',
                         'matcherRegex' => 'trace_id',
-                        'datasourceUid' => 'falak-tempo',
+                        'datasourceUid' => 'forest-tempo',
                         'url' => '${__value.raw}',
                         'urlDisplayLabel' => 'View trace',
                     ]],
                 ],
             ],
             [
-                'uid' => 'falak-tempo',
+                'uid' => 'forest-tempo',
                 'name' => 'Tempo',
                 'type' => 'tempo',
                 'access' => 'proxy',
@@ -63,7 +63,7 @@ final class DatasourceDefinitions
                     'search' => ['hide' => false],
                     'traceQuery' => ['timeShiftEnabled' => true, 'spanStartTimeShift' => '-30m', 'spanEndTimeShift' => '30m'],
                     'tracesToLogsV2' => [
-                        'datasourceUid' => 'falak-loki',
+                        'datasourceUid' => 'forest-loki',
                         'spanStartTimeShift' => '-5m',
                         'spanEndTimeShift' => '5m',
                         'filterByTraceID' => true,
@@ -72,12 +72,12 @@ final class DatasourceDefinitions
                         'tags' => [['key' => 'service.name', 'value' => 'service_name']],
                     ],
                     'tracesToMetrics' => [
-                        'datasourceUid' => 'falak-metrics',
+                        'datasourceUid' => 'forest-metrics',
                         'spanStartTimeShift' => '-15m',
                         'spanEndTimeShift' => '15m',
                         'tags' => [
                             ['key' => 'service.name', 'value' => 'service'],
-                            ['key' => 'falak.site.id', 'value' => 'falak_site_id'],
+                            ['key' => 'forest.site.id', 'value' => 'forest_site_id'],
                         ],
                         'queries' => [
                             ['name' => 'Request rate', 'query' => 'sum(rate(traces_spanmetrics_calls_total{$__tags}[5m]))'],
@@ -85,8 +85,8 @@ final class DatasourceDefinitions
                             ['name' => 'p95 latency', 'query' => 'histogram_quantile(0.95, sum by (le) (rate(traces_spanmetrics_latency_bucket{$__tags}[5m])))'],
                         ],
                     ],
-                    'serviceMap' => ['datasourceUid' => 'falak-metrics'],
-                    'lokiSearch' => ['datasourceUid' => 'falak-loki'],
+                    'serviceMap' => ['datasourceUid' => 'forest-metrics'],
+                    'lokiSearch' => ['datasourceUid' => 'forest-loki'],
                 ],
             ],
         ];

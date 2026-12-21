@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Identity\Application\Console;
+namespace Forest\Identity\Application\Console;
 
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Identity\Application\Actions\CreateOrganization;
-use Falak\Identity\Application\Actions\RegisterUser;
-use Falak\Identity\Domain\Models\User;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Identity\Application\Actions\CreateOrganization;
+use Forest\Identity\Application\Actions\RegisterUser;
+use Forest\Identity\Domain\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
  */
 final class CreateAdminCommand extends Command
 {
-    protected $signature = 'falak:admin
+    protected $signature = 'forest:admin
         {email : Admin e-mail address}
         {--name= : Display name (default: part of the e-mail before @)}
         {--password= : Password (generated and printed when omitted for a new user)}

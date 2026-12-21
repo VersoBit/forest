@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Sandboxes\Application\Jobs;
+namespace Forest\Sandboxes\Application\Jobs;
 
-use Falak\Sandboxes\Application\Actions\KillSandbox;
-use Falak\Sandboxes\Application\SandboxAgent;
-use Falak\Sandboxes\Domain\Models\Sandbox;
-use Falak\Sandboxes\Domain\Models\SandboxSnapshot;
+use Forest\Sandboxes\Application\Actions\KillSandbox;
+use Forest\Sandboxes\Application\SandboxAgent;
+use Forest\Sandboxes\Domain\Models\Sandbox;
+use Forest\Sandboxes\Domain\Models\SandboxSnapshot;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;

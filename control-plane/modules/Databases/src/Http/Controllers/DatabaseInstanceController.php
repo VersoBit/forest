@@ -1,28 +1,28 @@
 <?php
 
-namespace Falak\Databases\Http\Controllers;
+namespace Forest\Databases\Http\Controllers;
 
-use Falak\Databases\Application\Actions\ApplyInstance;
-use Falak\Databases\Application\Actions\CreateInstance;
-use Falak\Databases\Application\Actions\InstanceLifecycle;
-use Falak\Databases\Application\Actions\UpdateInstance;
-use Falak\Databases\Application\Actions\UpgradeInstance;
-use Falak\Databases\Application\ConnectionInfo;
-use Falak\Databases\Domain\Enums\Engine;
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Databases\Domain\Models\Backup;
-use Falak\Databases\Domain\Models\BackupSchedule;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Domain\Models\DatabaseUser;
-use Falak\Databases\Domain\Models\Restore;
-use Falak\Databases\Domain\Models\StorageProvider;
-use Falak\Databases\Domain\Policies\DatabasesPolicy;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Databases\Application\Actions\ApplyInstance;
+use Forest\Databases\Application\Actions\CreateInstance;
+use Forest\Databases\Application\Actions\InstanceLifecycle;
+use Forest\Databases\Application\Actions\UpdateInstance;
+use Forest\Databases\Application\Actions\UpgradeInstance;
+use Forest\Databases\Application\ConnectionInfo;
+use Forest\Databases\Domain\Enums\Engine;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Databases\Domain\Models\Backup;
+use Forest\Databases\Domain\Models\BackupSchedule;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Models\DatabaseUser;
+use Forest\Databases\Domain\Models\Restore;
+use Forest\Databases\Domain\Models\StorageProvider;
+use Forest\Databases\Domain\Policies\DatabasesPolicy;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Servers\Contracts\ServerDirectory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -253,7 +253,7 @@ final class DatabaseInstanceController extends Controller
         return response()->json(['data' => $this->presentInstance($instance)], 202);
     }
 
-    /** The dashboard's and the API's delete: same permission, typed confirmation and falak.yaml guard. */
+    /** The dashboard's and the API's delete: same permission, typed confirmation and forest.yaml guard. */
     private function delete(Request $request, DatabaseInstance $instance, InstanceLifecycle $lifecycle): void
     {
         $this->authorize('manage', $instance);

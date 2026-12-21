@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\SourceControl\Contracts\Data;
+namespace Forest\SourceControl\Contracts\Data;
 
-use Falak\SourceControl\Contracts\ProviderType;
+use Forest\SourceControl\Contracts\ProviderType;
 
 /**
  * A source control connection (never carries secrets).

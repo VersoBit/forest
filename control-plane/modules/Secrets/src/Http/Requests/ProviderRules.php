@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Secrets\Http\Requests;
+namespace Forest\Secrets\Http\Requests;
 
-use Falak\Secrets\Domain\Enums\ProviderType;
+use Forest\Secrets\Domain\Enums\ProviderType;
 use Illuminate\Validation\Rule;
 
 /**

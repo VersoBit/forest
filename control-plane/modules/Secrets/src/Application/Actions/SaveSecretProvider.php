@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Secrets\Application\Actions;
+namespace Forest\Secrets\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Kernel\Network\EndpointGuard;
-use Falak\Secrets\Application\Providers\ProviderFields;
-use Falak\Secrets\Domain\Enums\ProviderStatus;
-use Falak\Secrets\Domain\Enums\ProviderType;
-use Falak\Secrets\Domain\Models\ProviderValue;
-use Falak\Secrets\Domain\Models\SecretProvider;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Kernel\Network\EndpointGuard;
+use Forest\Secrets\Application\Providers\ProviderFields;
+use Forest\Secrets\Domain\Enums\ProviderStatus;
+use Forest\Secrets\Domain\Enums\ProviderType;
+use Forest\Secrets\Domain\Models\ProviderValue;
+use Forest\Secrets\Domain\Models\SecretProvider;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -42,7 +42,7 @@ final class SaveSecretProvider
         $allowPrivate = (bool) ($data['allow_private_network'] ?? $provider?->allow_private_network ?? false) && $type->selfHostable();
 
         if ($allowPrivate && (! config('secrets.providers.allow_private_network', false) || config('controlplane.managed'))) {
-            throw ValidationException::withMessages(['allow_private_network' => 'This Falak instance does not allow providers on private networks.']);
+            throw ValidationException::withMessages(['allow_private_network' => 'This Forest instance does not allow providers on private networks.']);
         }
 
         // On edit without settings (a rename, a TTL): the stored config stays as it is.

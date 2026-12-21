@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Databases\Contracts;
+namespace Forest\Databases\Contracts;
 
-use Falak\Databases\Contracts\Data\DatabaseConsumer;
+use Forest\Databases\Contracts\Data\DatabaseConsumer;
 
 /**
  * Connection variables of a database, for Projects' variable references (`${{ db.DATABASE_URL }}`).
@@ -39,7 +39,7 @@ interface DatabaseConnections
     /**
      * Host and port for the consumer (check {@see unreachable()} for it), never a public address: containers on the
      * database container's server (Docker sites, compose stacks) get its DNS name on the environment's Docker network
-     * (falak-db-<id>) and the engine's port; native sites there 127.0.0.1 and the container's host port; other servers
+     * (forest-db-<id>) and the engine's port; native sites there 127.0.0.1 and the container's host port; other servers
      * its server's address on a private network they all share with it (WireGuard first, then the provider private
      * network) and the host port. SQL credentials are those of the oldest user granted access; Redis / Valkey
      * ({@see REDIS_KEYS}) authenticate as `default`. An unresolved host is 127.0.0.1 with the host port.
@@ -52,7 +52,7 @@ interface DatabaseConnections
     /**
      * Why the consumer cannot connect to the host in {@see HOST_KEYS}, or null when it can: containers need the database
      * in a project environment (its network), other servers a private network all of them share with its server and
-     * the port published there (Falak publishes it once such a consumer exists).
+     * the port published there (Forest publishes it once such a consumer exists).
      */
     public function unreachable(string $databaseId, DatabaseConsumer $consumer): ?string;
 }

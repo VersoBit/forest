@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Providers\Contracts\Exceptions\ProviderException;
-use Falak\Providers\Infrastructure\Adapters\SshKey;
-use Falak\Providers\Infrastructure\Aws\SigV4Signer;
+use Forest\Providers\Contracts\Exceptions\ProviderException;
+use Forest\Providers\Infrastructure\Adapters\SshKey;
+use Forest\Providers\Infrastructure\Aws\SigV4Signer;
 
 require_once __DIR__.'/../fixtures.php';
 

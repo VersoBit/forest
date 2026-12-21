@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Telemetry\Infrastructure\Metrics;
+namespace Forest\Telemetry\Infrastructure\Metrics;
 
 use DateTimeInterface;
-use Falak\Telemetry\Contracts\Data\MetricSeries;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
-use Falak\Telemetry\Contracts\MetricsBackend;
-use Falak\Telemetry\Infrastructure\HttpClient;
+use Forest\Telemetry\Contracts\Data\MetricSeries;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
+use Forest\Telemetry\Contracts\MetricsBackend;
+use Forest\Telemetry\Infrastructure\HttpClient;
 use Illuminate\Http\Client\PendingRequest;
 
 /**

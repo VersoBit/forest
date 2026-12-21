@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Network\Application\Actions;
+namespace Forest\Network\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Network\Application\ApplyFirewall;
-use Falak\Network\Domain\Models\FirewallRule;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Network\Application\ApplyFirewall;
+use Forest\Network\Domain\Models\FirewallRule;
 
 final class DeleteFirewallRule
 {

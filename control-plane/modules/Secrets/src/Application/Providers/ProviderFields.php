@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Secrets\Application\Providers;
+namespace Forest\Secrets\Application\Providers;
 
-use Falak\Secrets\Domain\Enums\ProviderType;
-use Falak\Secrets\Infrastructure\Providers\Drivers\AwsDriver;
-use Falak\Secrets\Infrastructure\Providers\Drivers\InfisicalDriver;
+use Forest\Secrets\Domain\Enums\ProviderType;
+use Forest\Secrets\Infrastructure\Providers\Drivers\AwsDriver;
+use Forest\Secrets\Infrastructure\Providers\Drivers\InfisicalDriver;
 
 /**
  * The settings of each provider type: what the add / edit dialog shows, what is validated, and which fields are
@@ -48,7 +48,7 @@ final class ProviderFields
                 ['name' => 'access_key_id', 'label' => 'Access key ID', 'kind' => 'text', 'required' => true, 'when' => ['field' => 'auth_method', 'in' => ['keys']], 'pattern' => '/^[A-Z0-9]{16,128}$/'],
                 ['name' => 'secret_access_key', 'label' => 'Secret access key', 'kind' => 'secret', 'required' => true, 'secret' => true, 'when' => ['field' => 'auth_method', 'in' => ['keys']]],
                 ['name' => 'session_token', 'label' => 'Session token', 'kind' => 'secret', 'required' => false, 'secret' => true, 'when' => ['field' => 'auth_method', 'in' => ['keys']], 'hint' => 'Only for temporary credentials.'],
-                ['name' => 'role_arn', 'label' => 'Assume role ARN', 'kind' => 'text', 'required' => false, 'binds' => true, 'hint' => 'STS AssumeRole with the credentials above (required with the instance profile).', 'placeholder' => 'arn:aws:iam::123456789012:role/falak-secrets', 'pattern' => '/^arn:aws[a-z-]*:iam::\d{12}:role\/[\w+=,.@\/-]{1,512}$/'],
+                ['name' => 'role_arn', 'label' => 'Assume role ARN', 'kind' => 'text', 'required' => false, 'binds' => true, 'hint' => 'STS AssumeRole with the credentials above (required with the instance profile).', 'placeholder' => 'arn:aws:iam::123456789012:role/forest-secrets', 'pattern' => '/^arn:aws[a-z-]*:iam::\d{12}:role\/[\w+=,.@\/-]{1,512}$/'],
                 ['name' => 'external_id', 'label' => 'External ID', 'kind' => 'text', 'required' => false, 'binds' => true, 'when' => ['field' => 'auth_method', 'in' => ['keys']], 'pattern' => '/^[\w+=,.@:\/-]{2,1224}$/'],
             ],
             ProviderType::OnePassword => [
@@ -66,7 +66,7 @@ final class ProviderFields
                 $ca,
             ],
             ProviderType::Http => [
-                ['name' => 'base_url', 'label' => 'Base URL', 'kind' => 'url', 'required' => true, 'binds' => true, 'placeholder' => 'https://secrets.example.com/v1', 'hint' => 'Falak calls GET {base URL}?ref=<name> and expects {"value": "…"}.'],
+                ['name' => 'base_url', 'label' => 'Base URL', 'kind' => 'url', 'required' => true, 'binds' => true, 'placeholder' => 'https://secrets.example.com/v1', 'hint' => 'Forest calls GET {base URL}?ref=<name> and expects {"value": "…"}.'],
                 ['name' => 'header_name', 'label' => 'Auth header', 'kind' => 'text', 'required' => false, 'binds' => true, 'default' => 'Authorization', 'pattern' => '/^[A-Za-z0-9-]{1,100}$/'],
                 ['name' => 'header_value', 'label' => 'Auth header value', 'kind' => 'secret', 'required' => false, 'secret' => true, 'placeholder' => 'Bearer …'],
                 $ca,

@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Alerting\Application\Listeners;
+namespace Forest\Alerting\Application\Listeners;
 
-use Falak\Alerting\Domain\Models\Alert;
-use Falak\Alerting\Domain\Models\Channel;
-use Falak\Alerting\Domain\Models\Condition;
-use Falak\Alerting\Domain\Models\DedupState;
-use Falak\Alerting\Domain\Models\Notification;
-use Falak\Alerting\Domain\Models\Rule;
-use Falak\Alerting\Domain\Models\RulePack;
-use Falak\Identity\Events\OrganizationDeleted;
+use Forest\Alerting\Domain\Models\Alert;
+use Forest\Alerting\Domain\Models\Channel;
+use Forest\Alerting\Domain\Models\Condition;
+use Forest\Alerting\Domain\Models\DedupState;
+use Forest\Alerting\Domain\Models\Notification;
+use Forest\Alerting\Domain\Models\Rule;
+use Forest\Alerting\Domain\Models\RulePack;
+use Forest\Identity\Events\OrganizationDeleted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\DB;
 

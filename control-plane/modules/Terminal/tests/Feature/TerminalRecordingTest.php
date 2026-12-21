@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Terminal\Domain\Models\TerminalFrame;
-use Falak\Terminal\Infrastructure\AsciicastWriter;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Terminal\Domain\Models\TerminalFrame;
+use Forest\Terminal\Infrastructure\AsciicastWriter;
 use Tests\Support\FakeAgentGateway;
 
 require_once __DIR__.'/../Support/helpers.php';

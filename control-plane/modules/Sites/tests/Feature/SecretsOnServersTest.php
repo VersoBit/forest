@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Fleet\Events\AgentVersionChanged;
-use Falak\Identity\Contracts\Role;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Fleet\Events\AgentVersionChanged;
+use Forest\Identity\Contracts\Role;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Sites\Domain\Models\Site;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -42,7 +42,7 @@ it('re-applies isolated PHP-FPM pools when the agent is upgraded, so they may op
     $pools = $this->agents->ofType('runtime.fpm.pool');
     expect($pools)->toHaveCount($before + 1)
         ->and(end($pools)['payload']['php_admin_values']['open_basedir'])
-        ->toContain(":/run/falak/env/{$site->slug}.env:/run/falak/env/{$site->slug}.d/");
+        ->toContain(":/run/forest/env/{$site->slug}.env:/run/forest/env/{$site->slug}.d/");
 
     // Another server's upgrade leaves this site's pool alone.
     $other = sites_server($this->organization->id, ['name' => 'web-2']);

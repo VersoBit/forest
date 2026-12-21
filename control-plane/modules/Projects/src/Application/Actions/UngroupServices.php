@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Projects\Application\Actions;
+namespace Forest\Projects\Application\Actions;
 
-use Falak\Projects\Domain\Models\Group;
-use Falak\Projects\Domain\Models\Service;
+use Forest\Projects\Domain\Models\Group;
+use Forest\Projects\Domain\Models\Service;
 use Illuminate\Support\Facades\DB;
 
 /**

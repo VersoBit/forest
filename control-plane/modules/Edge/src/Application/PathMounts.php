@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Edge\Application;
+namespace Forest\Edge\Application;
 
-use Falak\Edge\Domain\Models\Mount;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Edge\Domain\Models\Mount;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Validation\ValidationException;
 
 /**

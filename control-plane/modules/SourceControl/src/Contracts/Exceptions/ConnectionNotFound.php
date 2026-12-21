@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\SourceControl\Contracts\Exceptions;
+namespace Forest\SourceControl\Contracts\Exceptions;
 
 final class ConnectionNotFound extends SourceControlException
 {

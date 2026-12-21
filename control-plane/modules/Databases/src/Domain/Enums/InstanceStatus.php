@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Databases\Domain\Enums;
+namespace Forest\Databases\Domain\Enums;
 
 /**
  * Lifecycle of a database container.

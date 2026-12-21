@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         // Icons picked on the canvas: a Cool Icons slug, optionally with a variant ("docker", "docker/svgl-dark").
-        // UI only: falak.yaml never reads or writes them. A service / group without one keeps its derived icon.
+        // UI only: forest.yaml never reads or writes them. A service / group without one keeps its derived icon.
         Schema::table('projects_projects', function (Blueprint $table) {
             $table->string('icon', 128)->nullable()->change();
         });

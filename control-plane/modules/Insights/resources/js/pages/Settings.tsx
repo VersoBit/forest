@@ -1,13 +1,13 @@
-import { Button } from '@/components/falak/button';
-import { DataTable } from '@/components/falak/data-table';
-import { Dialog } from '@/components/falak/dialog';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { Section } from '@/components/falak/section';
-import { Select } from '@/components/falak/select';
-import { Switch } from '@/components/falak/switch';
-import { Tag } from '@/components/falak/tag';
+import { Button } from '@/components/forest/button';
+import { DataTable } from '@/components/forest/data-table';
+import { Dialog } from '@/components/forest/dialog';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { Section } from '@/components/forest/section';
+import { Select } from '@/components/forest/select';
+import { Switch } from '@/components/forest/switch';
+import { Tag } from '@/components/forest/tag';
 import ObservabilityLayout from '@/layouts/observability-layout';
 import { Link, router, useForm } from '@inertiajs/react';
 import { ArrowLeft, Gauge, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -166,7 +166,7 @@ export default function Settings({ site, thresholds, heartbeats, eventTypes, met
         >
             <Section
                 title="Performance thresholds"
-                description="When a route, job, query, command, scheduled task or outgoing request exceeds its threshold over the window, Falak opens a performance issue and alerts through your alert rules."
+                description="When a route, job, query, command, scheduled task or outgoing request exceeds its threshold over the window, Forest opens a performance issue and alerts through your alert rules."
                 aside={
                     can.manage && (
                         <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>

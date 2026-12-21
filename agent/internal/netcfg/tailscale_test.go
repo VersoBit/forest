@@ -14,16 +14,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 const fakeTSKey = "tskey-auth-test"
 
 func tsPayload() TailscalePayload {
 	return TailscalePayload{State: "present", Version: "1.104.1", URL: "https://pkgs.tailscale.com/stable/tailscale_1.104.1_amd64.tgz",
-		SHA256: strings.Repeat("a", 64), AuthKey: fakeTSKey, Hostname: "falak-main-1", AdvertiseRoutes: []string{"203.0.113.10/32", "2001:db8::10/128"}}
+		SHA256: strings.Repeat("a", 64), AuthKey: fakeTSKey, Hostname: "forest-main-1", AdvertiseRoutes: []string{"203.0.113.10/32", "2001:db8::10/128"}}
 }
 
 func TestValidTailscale(t *testing.T) {
@@ -39,7 +39,7 @@ func TestValidTailscale(t *testing.T) {
 		"no key":       {func(p *TailscalePayload) { p.AuthKey = "" }, false},
 		"not a tskey":  {func(p *TailscalePayload) { p.AuthKey = "secret" }, false},
 		"key newline":  {func(p *TailscalePayload) { p.AuthKey = fakeTSKey + "\n--x" }, false},
-		"upper host":   {func(p *TailscalePayload) { p.Hostname = "Falak" }, false},
+		"upper host":   {func(p *TailscalePayload) { p.Hostname = "Forest" }, false},
 		"long host":    {func(p *TailscalePayload) { p.Hostname = strings.Repeat("a", 64) }, false},
 		"dash host":    {func(p *TailscalePayload) { p.Hostname = "-a" }, false},
 		"subnet route": {func(p *TailscalePayload) { p.AdvertiseRoutes = []string{"10.0.0.0/8"} }, false},
@@ -67,12 +67,12 @@ func TestRenderTailscaleUnit(t *testing.T) {
 }
 
 func TestTailscaleResultParsesStatus(t *testing.T) {
-	status := `{"BackendState":"Running","Self":{"HostName":"falak-main-1","DNSName":"falak-main-1-1.tail1234.ts.net.","TailscaleIPs":["100.101.102.103","fd7a:115c:a1e0::1"],"PrimaryRoutes":["203.0.113.10/32"]}}`
+	status := `{"BackendState":"Running","Self":{"HostName":"forest-main-1","DNSName":"forest-main-1-1.tail1234.ts.net.","TailscaleIPs":["100.101.102.103","fd7a:115c:a1e0::1"],"PrimaryRoutes":["203.0.113.10/32"]}}`
 	var r TailscaleResult
 	if err := tailscaleResult([]byte(status), []string{"203.0.113.10/32", "2001:db8::10/128"}, &r); err != nil {
 		t.Fatal(err)
 	}
-	if !r.Active || r.BackendState != "Running" || r.Hostname != "falak-main-1-1" || r.IPv4 != "100.101.102.103" || r.IPv6 != "fd7a:115c:a1e0::1" || r.RoutesApproved {
+	if !r.Active || r.BackendState != "Running" || r.Hostname != "forest-main-1-1" || r.IPv4 != "100.101.102.103" || r.IPv6 != "fd7a:115c:a1e0::1" || r.RoutesApproved {
 		t.Fatalf("%+v", r)
 	}
 	r = TailscaleResult{}
@@ -131,14 +131,14 @@ func TestTailscaleApplyJoinsAndRemoves(t *testing.T) {
 		if !running {
 			return runner.Result{Stdout: []byte(`{"BackendState":"NeedsLogin"}`)}, nil
 		}
-		return runner.Result{Stdout: []byte(`{"BackendState":"Running","Self":{"DNSName":"falak-main-1.ts.net.","TailscaleIPs":["100.64.0.5","fd7a:115c:a1e0::5"],"PrimaryRoutes":["203.0.113.10/32","2001:db8::10/128"]}}`)}, nil
+		return runner.Result{Stdout: []byte(`{"BackendState":"Running","Self":{"DNSName":"forest-main-1.ts.net.","TailscaleIPs":["100.64.0.5","fd7a:115c:a1e0::5"],"PrimaryRoutes":["203.0.113.10/32","2001:db8::10/128"]}}`)}, nil
 	})
 	n := New(Deps{Runner: f, FS: hostfs.FS{Root: root}, HTTP: srv.Client()})
 	p := tsPayload()
 	p.URL, p.SHA256 = srv.URL+"/tailscale_1.104.1_amd64.tgz", hex.EncodeToString(sum[:])
 
 	r, err := n.TailscaleApply(context.Background(), p, st)
-	want := TailscaleResult{Changed: true, Active: true, Version: "1.104.1", BackendState: "Running", Hostname: "falak-main-1", IPv4: "100.64.0.5", IPv6: "fd7a:115c:a1e0::5", RoutesApproved: true}
+	want := TailscaleResult{Changed: true, Active: true, Version: "1.104.1", BackendState: "Running", Hostname: "forest-main-1", IPv4: "100.64.0.5", IPv6: "fd7a:115c:a1e0::5", RoutesApproved: true}
 	if err != nil || r != want {
 		t.Fatal(r, err)
 	}
@@ -151,14 +151,14 @@ func TestTailscaleApplyJoinsAndRemoves(t *testing.T) {
 		t.Fatal("auth key file left behind")
 	}
 	lines := strings.Join(f.Lines(), "|")
-	if strings.Contains(lines, fakeTSKey) || !strings.Contains(lines, "--hostname=falak-main-1 --advertise-routes=203.0.113.10/32,2001:db8::10/128 --accept-routes=false --accept-dns=false --reset --snat-subnet-routes=false --timeout=60s") ||
-		!strings.Contains(lines, "systemctl restart falak-tailscaled.service") {
+	if strings.Contains(lines, fakeTSKey) || !strings.Contains(lines, "--hostname=forest-main-1 --advertise-routes=203.0.113.10/32,2001:db8::10/128 --accept-routes=false --accept-dns=false --reset --snat-subnet-routes=false --timeout=60s") ||
+		!strings.Contains(lines, "systemctl restart forest-tailscaled.service") {
 		t.Fatal(lines)
 	}
 
 	// Same payload on a running node: no download, no restart, unchanged; a key file a crash left is removed.
 	f.Reset()
-	stale := filepath.Join(root, "/etc/falak/.tailscale-key-crashed")
+	stale := filepath.Join(root, "/etc/forest/.tailscale-key-crashed")
 	_ = os.WriteFile(stale, []byte(fakeTSKey), 0o600)
 	r, _ = n.TailscaleApply(context.Background(), p, st)
 	if r.(TailscaleResult).Changed || strings.Contains(strings.Join(f.Lines(), "|"), "restart") {

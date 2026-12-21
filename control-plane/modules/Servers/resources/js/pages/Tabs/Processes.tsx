@@ -1,10 +1,10 @@
-import { Button } from '@/components/falak/button';
-import { DataTable } from '@/components/falak/data-table';
-import { EmptyState } from '@/components/falak/empty-state';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { ServiceIcon } from '@/components/falak/service-icon';
-import { StatusBadge } from '@/components/falak/status';
-import { toast } from '@/components/falak/toast';
+import { Button } from '@/components/forest/button';
+import { DataTable } from '@/components/forest/data-table';
+import { EmptyState } from '@/components/forest/empty-state';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { ServiceIcon } from '@/components/forest/service-icon';
+import { StatusBadge } from '@/components/forest/status';
+import { toast } from '@/components/forest/toast';
 import ServerLayout, { type ServerHeader } from '@/layouts/server-layout';
 import { Link, router } from '@inertiajs/react';
 import { Cpu, Lock, RefreshCw, RotateCw, WifiOff } from 'lucide-react';

@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Fleet\Contracts\Data;
+namespace Forest\Fleet\Contracts\Data;
 
 use DateTimeImmutable;
-use Falak\Fleet\Contracts\AgentStatus;
+use Forest\Fleet\Contracts\AgentStatus;
 
 final readonly class AgentInfo
 {

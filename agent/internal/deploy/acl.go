@@ -57,5 +57,18 @@ func edgeAccessACL(mode os.FileMode, edgeUID uint32) []byte {
 	)
 }
 
-// EdgeUser is the system user of falak-edge (Caddy / FrankenPHP), granted access to closed site directories.
+// edgeReadACL is the access ACL of a site env file (mode 0440): owner and group as the mode says, the edge user r--
+// (FrankenPHP runs PHP as the edge user and reads the site's .env), nobody else.
+func edgeReadACL(mode os.FileMode, edgeUID uint32) []byte {
+	g := uint16(mode>>3) & 7
+	return encodeACL(
+		aclEntry{aclUserObj, uint16(mode>>6) & 7, aclUndefinedID},
+		aclEntry{aclUser, 4, edgeUID},
+		aclEntry{aclGroupObj, g, aclUndefinedID},
+		aclEntry{aclMask, g | 4, aclUndefinedID},
+		aclEntry{aclOther, 0, aclUndefinedID},
+	)
+}
+
+// EdgeUser is the system user of forest-edge (Caddy / FrankenPHP), granted access to closed site directories.
 var EdgeUser = "caddy"

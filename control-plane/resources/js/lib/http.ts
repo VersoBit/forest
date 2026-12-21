@@ -15,25 +15,56 @@ export class HttpError extends Error {
     }
 }
 
+function cookieHeader(): string {
+    if (typeof document === 'undefined') {
+        return '';
+    }
+
+    try {
+        return document.cookie;
+    } catch {
+        return '';
+    }
+}
+
+function xsrfCookieNameFor(cookies: string): string {
+    return /(?:^|;\s*)XSRF-TOKEN=/.test(cookies) && !/(?:^|;\s*)__Host-XSRF-TOKEN=/.test(cookies) ? 'XSRF-TOKEN' : '__Host-XSRF-TOKEN';
+}
+
 /**
  * The CSRF cookie: host-only `__Host-XSRF-TOKEN` (preview environments share the panel's registrable domain), or
  * `XSRF-TOKEN` on a plain-HTTP dev install (the prefix needs Secure).
  */
 export function xsrfCookieName(): string {
-    return typeof document !== 'undefined' && /(?:^|;\s*)XSRF-TOKEN=/.test(document.cookie) && !/(?:^|;\s*)__Host-XSRF-TOKEN=/.test(document.cookie)
-        ? 'XSRF-TOKEN'
-        : '__Host-XSRF-TOKEN';
+    return xsrfCookieNameFor(cookieHeader());
 }
 
-function xsrfToken(): string {
-    const name = xsrfCookieName();
+export function inertiaHttpOptions(): { xsrfCookieName: string; xsrfHeaderName: string } {
+    return { xsrfCookieName: xsrfCookieName(), xsrfHeaderName: 'X-XSRF-TOKEN' };
+}
 
-    return decodeURIComponent(
-        document.cookie
-            .split(/;\s*/)
-            .find((part) => part.startsWith(`${name}=`))
-            ?.slice(name.length + 1) ?? '',
-    );
+export function xsrfToken(): string {
+    const cookies = cookieHeader();
+
+    if (!cookies) {
+        return '';
+    }
+
+    const name = xsrfCookieNameFor(cookies);
+    const raw = cookies
+        .split(/;\s*/)
+        .find((part) => part.startsWith(`${name}=`))
+        ?.slice(name.length + 1);
+
+    if (!raw) {
+        return '';
+    }
+
+    try {
+        return decodeURIComponent(raw);
+    } catch {
+        return '';
+    }
 }
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';

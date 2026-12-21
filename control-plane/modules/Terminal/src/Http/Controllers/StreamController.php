@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Terminal\Http\Controllers;
+namespace Forest\Terminal\Http\Controllers;
 
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
-use Falak\Kernel\Http\Controller;
-use Falak\Terminal\Application\Actions\ResizeSession;
-use Falak\Terminal\Application\Actions\SendInput;
-use Falak\Terminal\Domain\Models\TerminalFrame;
-use Falak\Terminal\Domain\Models\TerminalSession;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Kernel\Http\Controller;
+use Forest\Terminal\Application\Actions\ResizeSession;
+use Forest\Terminal\Application\Actions\SendInput;
+use Forest\Terminal\Domain\Models\TerminalFrame;
+use Forest\Terminal\Domain\Models\TerminalSession;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;

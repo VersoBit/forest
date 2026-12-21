@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Sandbox endpoints (`falak sandbox …`, `falak mcp`; docs/plans/SANDBOXES.md, "HTTP API"). {sandbox} is the id.
+// Sandbox endpoints (`forest sandbox …`, `forest mcp`; docs/plans/SANDBOXES.md, "HTTP API"). {sandbox} is the id.
 const (
 	PathSandboxes      = "/api/v1/sandboxes"                   // GET ?status= → {data:[Sandbox]}; POST SandboxCreateRequest (?wait=1) → 201 Sandbox
 	PathSandbox        = "/api/v1/sandboxes/{sandbox}"         // GET → Sandbox; PATCH {name?, extend?} → Sandbox; DELETE → 204
@@ -246,13 +246,13 @@ func (c *Client) SandboxExec(ctx context.Context, id string, r SandboxExecReques
 	return out, err
 }
 
-// SandboxReadFile downloads one file; truncated: it is larger than 5 MB and data is only its start (X-Falak-Truncated).
+// SandboxReadFile downloads one file; truncated: it is larger than 5 MB and data is only its start (X-Forest-Truncated).
 func (c *Client) SandboxReadFile(ctx context.Context, id, path string) ([]byte, bool, error) {
 	data, h, err := c.doRaw(ctx, http.MethodGet, Path(PathSandboxFiles, "sandbox", id), url.Values{"path": {path}}, nil, "")
 	if err != nil {
 		return nil, false, err
 	}
-	return data, h.Get("X-Falak-Truncated") == "1", nil
+	return data, h.Get("X-Forest-Truncated") == "1", nil
 }
 
 // SandboxListFiles returns the directory listing as the API sent it ({entries: [...], truncated?}).

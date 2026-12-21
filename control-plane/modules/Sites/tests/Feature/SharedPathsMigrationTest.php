@@ -1,16 +1,16 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Volumes\Contracts\VolumeMounts;
-use Falak\Volumes\Domain\Models\Volume;
+use Forest\Identity\Contracts\Role;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Volumes\Contracts\VolumeMounts;
+use Forest\Volumes\Domain\Models\Volume;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 require_once __DIR__.'/../Support/helpers.php';
 
 /*
-| v0.9.0 → v0.10.0: sites.shared_paths become shared_path volumes before the column goes (cloud.falak.sh has classic
+| v0.9.0 → v0.10.0: sites.shared_paths become shared_path volumes before the column goes (cloud.forest.example has classic
 | sites with shared paths).
 */
 
@@ -41,5 +41,5 @@ it('turns existing shared paths into shared_path volumes in their order, then dr
             ['path' => '.env', 'type' => 'file'],
             ['path' => 'public/uploads', 'type' => 'directory'],
         ])
-        ->and(Volume::query()->where('name', "{$site->slug}/storage")->sole()->host_path)->toBe("/srv/falak/sites/{$site->slug}/shared/storage");
+        ->and(Volume::query()->where('name', "{$site->slug}/storage")->sole()->host_path)->toBe("/srv/forest/sites/{$site->slug}/shared/storage");
 });

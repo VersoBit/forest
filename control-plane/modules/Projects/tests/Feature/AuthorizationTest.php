@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Identity\Contracts\Role;
+use Forest\Identity\Contracts\Role;
 use Laravel\Sanctum\Sanctum;
 
 require_once __DIR__.'/../Support/helpers.php';

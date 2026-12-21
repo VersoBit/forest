@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/cron.apply.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/cron.apply.schema.json",
   "title": "cron.apply — full desired schedule set (built-in scheduler)",
-  "x-falak-redeliverable": true,
+  "x-forest-redeliverable": true,
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -79,7 +79,7 @@
           "site": {
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
-            "description": "Site slug (directory name under /srv/falak/sites)"
+            "description": "Site slug (directory name under /srv/forest/sites)"
           },
           "mask": {
             "type": "array",
@@ -179,7 +179,7 @@
           "format": "date-time"
         }
       },
-      "description": "NDJSON line posted to /agent/v1/insights for each run; also emitted as an OTLP span with falak.event.type=scheduled_task"
+      "description": "NDJSON line posted to /agent/v1/insights for each run; also emitted as an OTLP span with forest.event.type=scheduled_task"
     }
   }
 }

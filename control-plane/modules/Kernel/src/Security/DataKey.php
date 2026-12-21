@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Kernel\Security;
+namespace Forest\Kernel\Security;
 
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -8,7 +8,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * A data key, wrapped by the KEK. The active key for a purpose is its newest one that isn't retired;
- * retired keys still open what they sealed until falak:keys:rotate-data has re-encrypted it.
+ * retired keys still open what they sealed until forest:keys:rotate-data has re-encrypted it.
  *
  * @property string $id
  * @property string $purpose 'platform' | 'org:<organization id>'
@@ -54,6 +54,6 @@ final class DataKey extends Model
      */
     public function context(): array
     {
-        return ['falak:data-key' => $this->id, 'falak:purpose' => $this->purpose];
+        return ['forest:data-key' => $this->id, 'forest:purpose' => $this->purpose];
     }
 }

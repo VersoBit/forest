@@ -1,7 +1,7 @@
 // Package netobs is the agent's network collector (docs/plans/network/connections.md): TCP connections by state and
 // direction, listening sockets with their owner, "talks to" peers with counts and (with conntrack accounting) bytes,
 // long-lived connections, conntrack usage, latency probes and WireGuard peer health, per network namespace (the host
-// and every site / database container), as falak.net.* metrics and a per-minute net.observed report.
+// and every site / database container), as forest.net.* metrics and a per-minute net.observed report.
 package netobs
 
 import (
@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 )
 
 // TCP states as /proc/net/tcp numbers them (include/net/tcp_states.h).
@@ -32,7 +32,7 @@ const (
 	tcpClosing     = 0x0B
 )
 
-// stateName is the falak.net.state value of a TCP state ("" = not a connection: close, listen).
+// stateName is the forest.net.state value of a TCP state ("" = not a connection: close, listen).
 func stateName(st uint8) string {
 	switch st {
 	case tcpEstablished:

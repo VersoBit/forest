@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/provision.apply.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/provision.apply.schema.json",
   "title": "provision.apply — declarative provisioning plan (full desired state; converges)",
   "type": "object",
   "additionalProperties": false,
@@ -95,7 +95,7 @@
               "nopasswd"
             ],
             "default": "none",
-            "description": "Writes/removes /etc/sudoers.d/falak-<name>"
+            "description": "Writes/removes /etc/sudoers.d/forest-<name>"
           },
           "isolated": {
             "type": "boolean",
@@ -127,7 +127,8 @@
                   "8.2",
                   "8.3",
                   "8.4",
-                  "8.5"
+                  "8.5",
+                  "8.6"
                 ]
               },
               "minItems": 1,
@@ -141,7 +142,8 @@
                 "8.2",
                 "8.3",
                 "8.4",
-                "8.5"
+                "8.5",
+                "8.6"
               ]
             },
             "extensions": {
@@ -179,6 +181,48 @@
               "format": "uri",
               "default": "https://github.com/php/frankenphp/releases/download",
               "description": "Release download base: <mirror>/v<version>/frankenphp-linux-<arch>-gnu (an HTTPS mirror or caching proxy of GitHub releases)"
+            },
+            "versioned": {
+              "type": "array",
+              "description": "Versioned, isolated FrankenPHP executables for opt-in embedded PHP releases (e.g. PHP 8.6 -> FrankenPHP 1.14.2). Installed under /opt/forest/frankenphp/<version>/frankenphp; /usr/local/bin/frankenphp, its marker and forest-edge.service stay untouched.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "php_version",
+                  "version"
+                ],
+                "properties": {
+                  "php_version": {
+                    "enum": [
+                      "8.6"
+                    ]
+                  },
+                  "version": {
+                    "type": "string",
+                    "pattern": "^v?[0-9]+\\.[0-9]+\\.[0-9]+$"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "mirror": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "ini": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
+                    },
+                    "description": "php.ini directives written for this versioned FrankenPHP process under /etc/forest/frankenphp/<php_version>/php.ini"
+                  }
+                }
+              }
             }
           }
         },
@@ -206,6 +250,78 @@
               "format": "uri",
               "default": "https://nodejs.org/dist",
               "description": "nodejs.org/dist mirror used for every version (see runtime.node.install)"
+            },
+            "sha256": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "amd64": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "arm64": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                }
+              },
+              "description": "Optional verified tar.gz checksums by exact version and architecture (Node 26 opt-in)."
+            },
+            "toolchains": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "npm_version",
+                  "npm_sha256",
+                  "corepack_version",
+                  "corepack_sha256"
+                ],
+                "properties": {
+                  "npm_version": {
+                    "type": "string",
+                    "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+                  },
+                  "npm_sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "npm_integrity": {
+                    "type": "string",
+                    "pattern": "^sha512-[A-Za-z0-9+/]+={0,2}$"
+                  },
+                  "npm_mirror": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "corepack_version": {
+                    "type": "string",
+                    "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+                  },
+                  "corepack_sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "corepack_integrity": {
+                    "type": "string",
+                    "pattern": "^sha512-[A-Za-z0-9+/]+={0,2}$"
+                  },
+                  "corepack_mirror": {
+                    "type": "string",
+                    "format": "uri"
+                  }
+                }
+              },
+              "description": "Optional isolated toolchain pins per exact version (Node 26+: npm 12.2.3 with npx and Corepack 0.37.0)."
             }
           }
         },

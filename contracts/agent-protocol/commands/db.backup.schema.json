@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/db.backup.schema.json",
-  "title": "db.backup — stream `falak-db backup logical` out of an instance's container (postgres pg_dump -Fc, mysql/mariadb dump, redis/valkey RDB snapshot) through zstd and AES-256-GCM (FKB1), to a local path or a presigned URL",
-  "x-falak-forget-secrets": [
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/db.backup.schema.json",
+  "title": "db.backup — stream `forest-db backup logical` out of an instance's container (postgres pg_dump -Fc, mysql/mariadb dump, redis/valkey RDB snapshot) through zstd and AES-256-GCM (FKB1), to a local path or a presigned URL",
+  "x-forest-forget-secrets": [
     "encryption.key",
     "encryption.identity"
   ],

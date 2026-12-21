@@ -5,11 +5,11 @@ All three build waves are merged; the sections below record the resulting contra
 
 ## Identifiers
 - The control plane stores ULIDs **lowercase** (Laravel default). Agent schemas require **uppercase** Crockford ULIDs.
-  **Rule:** convert to uppercase only at the agent boundary (payloads, `FALAK_*` env injected into releases);
+  **Rule:** convert to uppercase only at the agent boundary (payloads, `FOREST_*` env injected into releases);
   normalise to lowercase on ingest (Fleet, Insights already do). Telemetry query filters use the uppercase form
   because agents label signals with what they were given.
-  **Audited (wave 3, outside Builds/Deployments):** `telemetry.configure` ids, `FALAK_SITE_ID`/`FALAK_SERVER_ID` from
-  `SiteDirectory::deployVariables()` and site commands (Deployments-supplied `FALAK_*_ID` context values are upper-cased
+  **Audited (wave 3, outside Builds/Deployments):** `telemetry.configure` ids, `FOREST_SITE_ID`/`FOREST_SERVER_ID` from
+  `SiteDirectory::deployVariables()` and site commands (Deployments-supplied `FOREST_*_ID` context values are upper-cased
   there too), Processes program/cron env — all upper-case. Ingest: Insights lower-cases `site_id`; Processes'
   `ScheduleDirectory` / `ProcessControl` accept either case. Fleet command and agent ids are minted upper-case
   (`Str::ulid()`) and stored that way, so envelopes/events/heartbeats round-trip unchanged.
@@ -28,24 +28,24 @@ All three build waves are merged; the sections below record the resulting contra
 - `telemetry.configure` is sent on provisioning completion (or ~30s after enroll), not synchronously at enroll.
 
 ## Public API expected by the Go tools
-`agent/internal/cli/api/endpoints.go` and `agent/internal/builder/endpoints.go` define the paths the `falak` CLI and
-`falak-builder` call. Existing: `/api/v1/me`, `/api/v1/servers`. Wave 3 implements the rest to match (or updates the
+`agent/internal/cli/api/endpoints.go` and `agent/internal/builder/endpoints.go` define the paths the `forest` CLI and
+`forest-builder` call. Existing: `/api/v1/me`, `/api/v1/servers`. Wave 3 implements the rest to match (or updates the
 Go endpoint files in the same change): sites, deployments (+ output `?after=seq`), rollback, releases, env
 (`{content}`), logs (`meta.cursor`), `GET /api/internal/builds/next` (200 job | 204), `POST /api/internal/builds/{id}/events` (NDJSON).
 ✅ Implemented; see `docs/API.md`. Additions on the Go side: `HTTPSink.OnGone` — a `410` from the events endpoint
-means the build was cancelled and `falak-builder` aborts it.
+means the build was cancelled and `forest-builder` aborts it.
 
 ## Builds / Deployments (wave 3)
 - `Builds\Contracts\BuildService` (request / find / status / artifactFor / imageFor / cancel / output); events
   `BuildSucceeded`, `BuildFailed` (Alertable), `BuildCancelled`, `BuildOutputReceived`, `BuildUpdated`.
 - Deployments events: `DeploymentStarted`, `DeploymentSucceeded`, `DeploymentFailed` (Alertable),
-  `DeploymentRolledBack` (Alertable), `ReleaseActivated`. The release directory / `FALAK_RELEASE_ID` is the release
-  ULID upper-cased; `.env` of every release gets `FALAK_SITE_ID`, `FALAK_SERVER_ID`, `FALAK_DEPLOYMENT_ID`, `FALAK_RELEASE_ID`.
+  `DeploymentRolledBack` (Alertable), `ReleaseActivated`. The release directory / `FOREST_RELEASE_ID` is the release
+  ULID upper-cased; `.env` of every release gets `FOREST_SITE_ID`, `FOREST_SERVER_ID`, `FOREST_DEPLOYMENT_ID`, `FOREST_RELEASE_ID`.
 - Sites gained `SiteResourceExtension` (tagged; Deployments adds `strategy` + `current_release` to the site API)
   and `SiteDeploySettings` (push-to-deploy toggle from the Deploy settings tab), plus `GET|PUT /api/v1/sites/{site}/env`.
 - Restart phase uses `ProcessControl::restartForSite()`; a restart step completes when all returned commands finish.
 - Not supported yet (deployments fail fast with a clear error): **on-server** builds. (Compose: see below.)
-- Registry images are not garbage-collected by Falak (run the registry's GC); artifacts are pruned per site.
+- Registry images are not garbage-collected by Forest (run the registry's GC); artifacts are pruned per site.
 
 ## Bindings to wire once providers exist
 - ✅ `Insights\Contracts\SiteNameResolver` and `Telemetry\Contracts\ServerSites` are bound by Sites
@@ -70,7 +70,7 @@ means the build was cancelled and `falak-builder` aborts it.
   Triggers: Processes changes, `SiteCreated/Updated/Deleted/TargetsChanged` and the new `Sites\Events\SiteTargetReady`.
 - Names: `<slug>.horizon|octane|schedule`, `<slug>.worker-<id8>`, `<slug>.daemon-<id8>`, `<slug>.cron-<id8>` (unique per server).
 - **Deployments:** call `Processes\Contracts\ProcessControl::restartForSite($siteId, $serverId)` after activation
-  (`$FALAK_RESTART_PROCS`). It converges the server first (the new release's env changes every program of the site,
+  (`$FOREST_RESTART_PROCS`). It converges the server first (the new release's env changes every program of the site,
   so that `proc.apply` restarts them — and starts them on the first deploy); running programs it left unchanged get
   `horizon:terminate` (Horizon, system.exec) or `proc.restart`; emits `ProcessesRestarted`.
 - Heartbeats: cron jobs carry `site` (slug); the agent maps it to the upper-case site id from `telemetry.configure`.
@@ -103,7 +103,7 @@ means the build was cancelled and `falak-builder` aborts it.
 - `Deployments\StepPayloads` resolves references for `deploy.prepare` env files, container env and deploy-script env
   (unresolved → the deployment fails with the reason); `Builds\BuildConfiguration` resolves public build variables.
 - Shared Inertia props: `Kernel\Support\SharedProps` registry merged by `HandleInertiaRequests`; Projects registers
-  `falak` (UI_DESIGN §9). Pages `Projects/Index`, `Projects/Canvas`, `Projects/Settings` are rendered with their props;
+  `forest` (UI_DESIGN §9). Pages `Projects/Index`, `Projects/Canvas`, `Projects/Settings` are rendered with their props;
   the TSX pages come with the UI wave.
 - Limits: Redis / Valkey became Databases engines in v0.7.0 (see *Redis and Valkey* below); duplicated environments
   get sites without servers (pick servers per service); canvas status has no "crashed" state yet (no process
@@ -116,28 +116,28 @@ means the build was cancelled and `falak-builder` aborts it.
   the Services tab / canvas). `SiteData::$compose` (`ComposeConfig`: source, file, public services with host ports and
   test domains, template, inline version).
 - Rendering: `build:` services → built image (digest), `ports` removed everywhere and `127.0.0.1:<host port>:<port>` on
-  public services, labels `falak.site|release|service`; `${VAR}` stays Compose-native — the release `.env` (site variables
-  with references resolved + `FALAK_SITE_ID|SERVER_ID|DEPLOYMENT_ID|RELEASE_ID`) is written next to `compose.yaml` and
+  public services, labels `forest.site|release|service`; `${VAR}` stays Compose-native — the release `.env` (site variables
+  with references resolved + `FOREST_SITE_ID|SERVER_ID|DEPLOYMENT_ID|RELEASE_ID`) is written next to `compose.yaml` and
   also passed as the compose process env. Policy toggle: org setting `sites_organization_settings.allow_privileged_compose`
   (Settings → Compose, permission `sites.compose.policy`, admins).
-- Builds: compose sites build in docker mode with a `compose` job spec; falak-builder builds every `build:` service to
+- Builds: compose sites build in docker mode with a `compose` job spec; forest-builder builds every `build:` service to
   `<registry>/<ns>/<slug>/<service>:<build id>` and returns the unmodified compose file + pinned images
   (`BuildService::composeFor`). Repo compose sites therefore need a docker-capable builder even without `build:` services.
 - Deployments (`compose` strategy; rolling/canary batch the activations): `docker.compose.pull` (FETCH, writes
   `releases/<ID>/compose.yaml` + `.env`) → leader `system.exec` running `docker compose run --rm <svc> <argv>` for every
-  `falak.deploy.leader_command` label (settles instantly when there is none) → `docker.compose.up --wait` → health check of
+  `forest.deploy.leader_command` label (settles instantly when there is none) → `docker.compose.up --wait` → health check of
   every public service through the edge (primary: configured path/status; others: `/` and `< 500`). The rendered files are
   stored encrypted on the release (`deployments_releases.compose`) and pulled images are re-pinned to the digests the
   server resolved; rollback (failure or manual) = `up --wait` with that release's files. Project name = site slug, so
   named volumes survive releases. `deploy.prune` keeps N release directories like native sites.
 - Edge: the primary public service is the site route (site domains + `<slug>` test domain → app port = its host port);
   each other public service gets `<route>-svc-<service>[-test]` routes for its custom domain / `<service>-<slug>` test domain.
-- Telemetry: compose containers log with `service.name=<slug>` and `falak.compose.service` (Loki structured metadata
-  `falak_compose_service`, filter `compose_service` on the logs endpoints); `docker stats` → `falak.container.cpu.utilization`,
-  `falak.container.memory.usage|limit`, `falak.container.network.io` per site resource.
+- Telemetry: compose containers log with `service.name=<slug>` and `forest.compose.service` (Loki structured metadata
+  `forest_compose_service`, filter `compose_service` on the logs endpoints); `docker stats` → `forest.container.cpu.utilization`,
+  `forest.container.memory.usage|limit`, `forest.container.network.io` per site resource.
 - Limits: only `compose.yaml` + `.env` reach the servers — repository files referenced by relative bind mounts or extra
   `env_file`s are not shipped; `include`/`extends` are rejected; a failed first deploy has nothing to roll back to
-  (containers stay as `up` left them); falak-builder with registry credentials looks up the buildx builder in its
+  (containers stay as `up` left them); forest-builder with registry credentials looks up the buildx builder in its
   temporary DOCKER_CONFIG (the sim registry has no auth).
 
 ## Deploy gaps (roadmap step 6)
@@ -148,7 +148,7 @@ means the build was cancelled and `falak-builder` aborts it.
   reconciler. Decisions: it waits for **every** preparing server (rather than deploying the ready ones and leaving late
   servers without a release); servers whose preparation failed are skipped with a warning (in the output) while
   another server is ready; a failed **leader** or no preparable server fails it with the reason (`DeploymentFailed`,
-  so it alerts); `deployments.waiting.timeout_minutes` (`FALAK_DEPLOY_WAIT_TIMEOUT_MINUTES`, default 30) fails it
+  so it alerts); `deployments.waiting.timeout_minutes` (`FOREST_DEPLOY_WAIT_TIMEOUT_MINUTES`, default 30) fails it
   too. Non-rollback triggers (panel, API/CLI, push, deploy hook, `DeploymentTrigger`) coalesce into the site's
   waiting deployment — latest branch/commit/trigger wins, same number; rollbacks queue behind it. Cancel works on it
   (panel, and the new `POST /api/v1/deployments/{id}/cancel`). `SiteTargetData` gained `statusMessage`.
@@ -159,8 +159,8 @@ means the build was cancelled and `falak-builder` aborts it.
   releases) and the resolved variables each release's `.env` was written with (`deployments_releases.environment`,
   encrypted; set at the first `deploy.prepare`). Contract `Deployments\Contracts\LiveReleases::onServer()`. Processes
   builds every program and cron job env as: release variables → program env (worker/daemon env; `<slug>.app`'s
-  `PORT`/`HOST`/`PATH`, `NODE_ENV` defaulting to `production` unless the site sets it) → `FALAK_SITE`,
-  `FALAK_SITE_ID`, `FALAK_SERVER_ID`, `FALAK_RELEASE_ID`, `FALAK_DEPLOYMENT_ID` (upper-case; the deployment that built
+  `PORT`/`HOST`/`PATH`, `NODE_ENV` defaulting to `production` unless the site sets it) → `FOREST_SITE`,
+  `FOREST_SITE_ID`, `FOREST_SERVER_ID`, `FOREST_RELEASE_ID`, `FOREST_DEPLOYMENT_ID` (upper-case; the deployment that built
   the release, like its `.env`, also after a rollback). Env edits still take effect on the next deploy (the release
   snapshot, not the latest version). The agent's supervisor already restarts a program whose definition (env
   included) changed; Deployments now settles restart steps on `proc.apply` outcomes and converges its servers when a
@@ -170,7 +170,7 @@ means the build was cancelled and `falak-builder` aborts it.
   (programs, Horizon, Octane, scheduler, cron), so never-deployed sites no longer crash-loop or alert; they start on
   the first activation (the restart step's `proc.apply`). Consequence: a site's daemons/cron only run once it has
   been deployed, also on a server newly added to a deployed site (until the next deploy).
-- **CLI:** `falak deploy` prints the waiting reason; `api.Deployment.WaitingReason`.
+- **CLI:** `forest deploy` prints the waiting reason; `api.Deployment.WaitingReason`.
 - Still open from *Known limits* (not small or not safe to change here): a failed **first** compose deploy leaves containers as `up` left them (stopping them would also discard their logs
   for debugging); on-server builds; registry GC; the compose file-shipping limits.
 
@@ -203,7 +203,7 @@ means the build was cancelled and `falak-builder` aborts it.
   new process answers).
 - **Deploys restart, UI restarts reload.** Octane resolves `current` once at start (PHP resolves `__DIR__`/`base_path()`
   through the symlink), so `octane:reload` after a release swap would re-boot the workers on the **old** release. After an
-  activation the program is restarted — its definition carries the new `FALAK_RELEASE_ID`, so the restart step's
+  activation the program is restarted — its definition carries the new `FOREST_RELEASE_ID`, so the restart step's
   `proc.apply` does it — while the edge holds requests (`try_duration`) until the new server listens: no failed requests,
   a short latency spike. `ProcessControl::restartForSite(..., newRelease: false)` (Restart processes in the UI, same
   release) sends `php artisan octane:reload --server=<s>` to a verified Octane instead (graceful worker reload behind the
@@ -232,23 +232,51 @@ Real provisioning and deploys on Ubuntu 24.04 (`sim/e2e-deploy.sh`) surfaced the
    (`SupplementaryGroups=`), writable dirs are recursively group-writable (setgid), confined to the site root.
 10. Node/Bun/Deno sites were never started and servers had no Bun/Deno → `runtime.bun|deno.install` on target
     preparation; Processes supervises `<slug>.app` (`npm|bun run start` / `deno task start`) on `app_port`.
-Also added for automation: `POST /api/v1/sites`, `POST|GET /api/v1/source-control/connections`, `falak:admin`.
+Also added for automation: `POST /api/v1/sites`, `POST|GET /api/v1/source-control/connections`, `forest:admin`.
 
 ## Sim speed (feat/sim-speed)
 Measuring the E2E per stage (`sim/e2e-deploy.sh` now prints durations and a summary) surfaced two product bugs and
 one broken E2E check. The rest is sim-side caching; see `sim/README.md` → *Caches and speed*.
-- **Agent wake-up raced the transaction (product bug, fixed).** With `FALAK_AGENT_WAKE_DRIVER=redis`, `QueueCommand`
+- **Agent wake-up raced the transaction (product bug, fixed).** With `FOREST_AGENT_WAKE_DRIVER=redis`, `QueueCommand`
   RPUSHed the wake-up token while its command row was still uncommitted. The deployment orchestrator queues every
   step inside its `lockForUpdate` transaction, so the woken long-poll re-checked, saw nothing, consumed the token
   and slept out the rest of its 30 s window: **~29 s of dead time per deployment step**, 1.5–2 min per deploy.
   `QueueCommand` now notifies through the connection's `afterCommit` (immediate outside a transaction, dropped on
   rollback). Covered in `Fleet/tests/Feature/CommandChannelTest.php`. The database driver (the default) polls
   every 500 ms and was not affected.
-- **Runtime download mirrors (product feature).** `FALAK_FRANKENPHP_MIRROR`, `FALAK_NODE_MIRROR`, `FALAK_BUN_MIRROR`,
-  `FALAK_DENO_MIRROR` (unset by default) replace the GitHub / nodejs.org release bases in `provision.apply`
-  (`runtimes.frankenphp|node.mirror`, new optional schema fields), `runtime.frankenphp.configure` (`mirror`, new)
-  and `runtime.bun|deno.install` (`mirror`, which existed but was never set). Documented in `docs/INSTALL.md`.
-  The sim points them at its caching proxy.
+- **Runtime download mirrors (product feature).** `FOREST_FRANKENPHP_MIRROR`, `FOREST_NODE_MIRROR`, `FOREST_NPM_MIRROR`,
+  `FOREST_COREPACK_MIRROR`, `FOREST_BUN_MIRROR`, `FOREST_DENO_MIRROR` (unset by default) replace the GitHub / nodejs.org /
+  registry release bases in `provision.apply` (`runtimes.frankenphp|node.mirror`,
+  `runtimes.node.toolchains[].npm_mirror|corepack_mirror`), `runtime.node.install` (`mirror|npm_mirror|corepack_mirror`),
+  `runtime.frankenphp.configure` (`mirror`) and `runtime.bun|deno.install` (`mirror`, which existed but was never set).
+  Documented in `docs/INSTALL.md`. The sim points them at its caching proxy.
+- **Opt-in Node 26 LTS / npm 12 (feature `runtime.node26`).** Node 26.15.1 ships npm 11.21.3 and no Corepack; selecting
+  Node 26 (site `node_version`, server stack, config as code `node: "26"`) installs an isolated per-version toolchain
+  under `/opt/forest/toolchains/node/26.15.1/bin` (npm 12.2.3 with npx, Corepack 0.37.0 for project-pinned pnpm/yarn,
+  libatomic1). Per-site Node 26 installs use `runtime.node.install` with `default: false`, leaving `/usr/local/bin`
+  links unchanged; choosing Node 26 as a server's initial stack default intentionally sets that server's
+  `/usr/local/bin` links to the isolated toolchain as its default Node. Existing 22/24 defaults stay unchanged. Only
+  Node-runtime site processes, workers, cron, site commands and deploy hooks get that PATH; non-Node runtimes
+  (PHP/static/Bun/Deno/Docker) with `node_version: "26"` treat it only as a build-assets hint (no target Node runtime
+  install and no host runtime env injection). Build jobs carrying Node 26 (site runtime or build-only hint) pass
+  `node_version` in the payload and `FOREST_NODE_VERSION=26` in the env map; polling builders advertise Node 26 job
+  support with `X-Forest-Builder-Features: runtime.node26`. Old pollers omit the header and skip Node 26 builds while
+  scanning bounded keyset pages of queued candidates (no credential fetch, log, attempt increment or failure; regular
+  backlog stays reachable and queue ordering/scope/pool/conditional claim are preserved), and the assignment rechecks
+  the site before and after payload preparation to requeue if a site switched to Node 26 meanwhile. Supporting pollers receive
+  Node 26 jobs in order; the builder rewrites steps to the isolated toolchain and fails clearly on native/on-server
+  builds if the toolchain is missing. Rollout order: upgrade/restart all polling builders before enabling Node 26; if
+  only old pollers run, Node 26 builds remain visibly `queued` (attempts 0, no error/log) in the Builds list/API until
+  an upgraded poller sends the header, and `forest-builder version` identifies stale binaries. Standalone
+  `forest-builder run --job` users must upgrade too: `DecodeJob` reports the unknown-field error but returns a partial
+  job, and `cmd/forest-builder/main.go` proceeds to `Build` when `ID` is present, so older standalone binaries can
+  build with Node 22 instead of reliably rejecting `node_version`; we cannot change older binaries, so the polling
+  endpoint gate is the safety boundary. Agents without the feature are refused for Node 26;
+  `PayloadCompatibility` strips the new optional fields for them. `provision.apply` carries per-version checksums and
+  complete toolchain pin sets only when Node 26 is configured; `runtime.node.install` likewise requires the complete
+  npm/Corepack pin set for Node 26. Generated Dockerfiles for Node 26 install the checksum-pinned npm and Corepack.
+  Covered by `runtime`/`provision`/`builder`/`cli` Go tests and Servers/Sites/Processes/Deployments/Builds/Fleet PHP
+  tests.
 - **Octane E2E check.** The demo app's `/octane` counted requests in a `static` inside the route closure, but the
   Laravel preset runs `artisan optimize`, and cached closure routes are unserialized per request, so the counter
   was always 1 even under Octane. It now counts in a class static (`App\Support\OctaneProbe`), and the stage
@@ -263,12 +291,12 @@ one broken E2E check. The rest is sim-side caching; see `sim/README.md` → *Cac
 
 ## GitHub App (feat/github-app)
 "Connect GitHub" registers a GitHub App through the manifest flow instead of asking for a personal access token.
-- **Scoping decision: registered apps belong to one Falak organization, one per GitHub owner** (v0.26; before that
+- **Scoping decision: registered apps belong to one Forest organization, one per GitHub owner** (v0.26; before that
   `organization_id` was unique), created by its owners/admins (`source_control.manage`). A private app can only be
   installed on the account that owns it, so reaching a personal account and a GitHub organization takes two apps
   (Dokploy does the same). Same owner twice → 409 (`manifest`, org owners) or refused after conversion (personal
   owners). `connect/github-app?app=<id>` picks the app (none → env app, else the oldest); the install state carries the
-  app id, so `setup` connects the installation to that app; `DELETE github-app/{app}`. Not instance-wide, because Falak has open
+  app id, so `setup` connects the installation to that app; `DELETE github-app/{app}`. Not instance-wide, because Forest has open
   registration and multiple organizations: an instance-wide app would hand its private key and every installation's
   pushes to whichever tenant created it, and GitHub only lets a private (`public: false`) app be installed on its
   owning account anyway. An operator who wants one shared app sets `GITHUB_APP_*` (instance-wide, overrides registered
@@ -279,13 +307,13 @@ one broken E2E check. The rest is sim-side caching; see `sim/README.md` → *Cac
   converts the code (`POST /app-manifests/{code}/conversions`), stores pem/webhook secret/client secret encrypted, and
   redirects to `github.com/apps/<slug>/installations/new?state=` → the existing setup URL creates the connection after
   verifying the installation with the app's JWT. `setup_on_update` redirects (no state) only refresh a connection the
-  organization already has; a new installation needs a state. An installation already connected to another Falak
+  organization already has; a new installation needs a state. An installation already connected to another Forest
   organization is refused; reinstalling on the same account revives the organization's `disconnected` connection.
 - Manifest: permissions `contents: read`, `metadata: read`; events `push` (`installation` and
-  `installation_repositories` are always delivered to apps). No `statuses`/`checks` (Falak reports no commit status)
+  `installation_repositories` are always delivered to apps). No `statuses`/`checks` (Forest reports no commit status)
   and no `pull_requests` (no previews yet): add them to `AppManifest::PERMISSIONS` when those features land.
 - One webhook per app: `POST /api/webhooks/source-control/github-app/{app|env}`, `X-Hub-Signature-256` with the app's
-  secret, throttled per app (`FALAK_GITHUB_APP_WEBHOOK_RATE_LIMIT`, 600/min). `push` → push log + `PushReceived` for
+  secret, throttled per app (`FOREST_GITHUB_APP_WEBHOOK_RATE_LIMIT`, 600/min). `push` → push log + `PushReceived` for
   repositories a push-to-deploy site uses (the `source_control_webhooks` row `ensureWebhook()` keeps, with no provider
   hook); `installation` deleted/suspend/unsuspend → connection `status` disconnected/suspended/active (tokens refused
   while not active); `installation_repositories` → repository list re-fetched (queued `RefreshInstallationRepositories`).
@@ -303,10 +331,10 @@ A real-server test on AWS surfaced these; each is fixed and covered by tests.
 
 ### Site web logs reach Loki
 - **Problem.** Laravel sites defaulted to `LOG_CHANNEL=stderr`. PHP under FrankenPHP runs inside the edge process and
-  PHP-FPM pools share the FPM master's stderr, so web request logs landed in the falak-edge journal with no site
+  PHP-FPM pools share the FPM master's stderr, so web request logs landed in the forest-edge journal with no site
   attribution; only supervised programs (workers, scheduler) reached Loki.
 - **App logs = files.** New Laravel sites get `LOG_CHANNEL=daily`; the data migration
-  `switch_laravel_sites_to_file_logs` moves Laravel sites on `stderr` (Falak's old default) to `daily` (PHP runtimes
+  `switch_laravel_sites_to_file_logs` moves Laravel sites on `stderr` (Forest's old default) to `daily` (PHP runtimes
   only; a new env version, effective on the next deploy; other values untouched). `Sites\Infrastructure\EloquentServerSites` sends
   each PHP site's shared log directory as a `telemetry.configure` log source (`<root>/shared/storage/logs/*.log`, or
   Symfony's `var/log`), `kind: app`, `multiline: laravel` for Laravel/Statamic. The agent tailer merges continuation
@@ -318,20 +346,20 @@ A real-server test on AWS surfaced these; each is fixed and covered by tests.
   filesystem has no ACLs), so new files are group-writable whatever the creator's umask, and not world-readable.
 - **Access logs.** `edge.caddy.apply` `sites[].access_log` (= site slug; Edge sets it on direct and load-balancer
   routes, not on backends behind an LB, which only see the LB) makes Caddy write that route's requests as JSON to
-  `/var/log/falak/access/<slug>.log` (10 MB × 3 rotation; excluded from the edge journal). The agent always tails that
+  `/var/log/forest/access/<slug>.log` (10 MB × 3 rotation; excluded from the edge journal). The agent always tails that
   directory, attributes by file name, and flattens Caddy's entry into OTel HTTP attributes (headers other than
   `User-Agent` are dropped). 5xx → ERROR, 4xx → WARN.
-- **Labels.** Every site record carries `service_name=<slug>`, `falak_server_id`, `falak_site_id` (when the agent knows
-  the site) and the new index label **`falak_log_kind`** (`app` | `access`; resource attribute `falak.log.kind`,
+- **Labels.** Every site record carries `service_name=<slug>`, `forest_server_id`, `forest_site_id` (when the agent knows
+  the site) and the new index label **`forest_log_kind`** (`app` | `access`; resource attribute `forest.log.kind`,
   records attributed to a site default to `app`). Deployment/release ids: Telemetry now fills `sites[].deployment_id|
   release_id` from `Deployments\Contracts\LiveReleases` and re-sends `telemetry.configure` on `ReleaseActivated`,
-  so records carry `falak_deployment_id` / `falak_release_id` structured metadata.
+  so records carry `forest_deployment_id` / `forest_release_id` structured metadata.
 - **Contract for the UI (Logs / Network Logs tabs).** `Telemetry\Contracts\AccessLogs::forSite($organizationId,
   $siteId, $from, $to, $filters, $limit)` → `list<Data\AccessLogEntry>` (method, path, query, status, durationMs,
   bytes, requestBytes, clientIp, userAgent, host, serverId, deploymentId, releaseId, `toArray()`), newest first;
   filters `server_id`, `deployment_id`, `release_id`, `method`, `status` (code or `5xx`), `path`, `client_ip`. Access logs are
   selected by slug (`service_name`), because an LB's agent may not know the site id. App logs: the existing
-  `LogQueryBuilder` filters gained `kind` (`app` = `falak_log_kind!="access"`, so records of agents that predate the
+  `LogQueryBuilder` filters gained `kind` (`app` = `forest_log_kind!="access"`, so records of agents that predate the
   label still match). HTTP: `GET /api/v1/sites/{site}/access-logs`, `…/logs?kind=` (docs/API.md).
 - **UI.** The deployment panel's *Network Logs* tab (Deployments `panel/network-logs.tsx`) lists the requests served by
   the deployment's release (`release_id` filter, since the deployment started, status filter, 10 s refresh while live)
@@ -347,15 +375,15 @@ A real-server test on AWS surfaced these; each is fixed and covered by tests.
 - Smaller: the agent refreshes OTLP `host.name` whenever facts are re-collected (every 5 min), so a renamed host (EC2)
   no longer keeps its old name until the agent restarts.
 - Verified by the sim E2E (FrankenPHP 1.9.1): access records and merged Laravel error records reach Loki with
-  `falak_log_kind`, and `/api/v1/sites/{id}/access-logs` returns them. Not verified: the PHP-FPM + Caddy edge path,
+  `forest_log_kind`, and `/api/v1/sites/{id}/access-logs` returns them. Not verified: the PHP-FPM + Caddy edge path,
   and Caddy < 2.9 (`logger_names` array form). The migration cannot tell a deliberate `stderr` from the old default and switches both (a user can set it
   back; web logs of such a site then only reach the edge journal).
 
 ### Fleet agent upgrades
 - **Versions.** Agents report `facts.agent_version`, `features` and `agent_sha256` (checksum of the running binary).
-  The shipped build per arch is `Fleet\Application\ShippedAgent` (sha256 from `FALAK_AGENT_SHA256_*` or the served file;
-  version from the `falak-agent-linux-<arch>.version` sidecar that `make agent` now writes and the image copies, else
-  `FALAK_AGENT_VERSION` / `FALAK_VERSION`). *Outdated* = checksums differ (dev/CI builds share version strings), except
+  The shipped build per arch is `Fleet\Application\ShippedAgent` (sha256 from `FOREST_AGENT_SHA256_*` or the served file;
+  version from the `forest-agent-linux-<arch>.version` sidecar that `make agent` now writes and the image copies, else
+  `FOREST_AGENT_VERSION` / `FOREST_VERSION`). *Outdated* = checksums differ (dev/CI builds share version strings), except
   that a newer release than the shipped one never is; without a checksum, semver or string comparison.
 - **Contract** `Fleet\Contracts\AgentUpgrades`: `versionsFor()` (→ `AgentVersionInfo`: version, availableVersion,
   updateAvailable, latest `AgentUpgradeData`), `upgrade()`, `upgradeOrganization()`, `outdatedCount()`; exception
@@ -365,13 +393,13 @@ A real-server test on AWS surfaced these; each is fixed and covered by tests.
   (SweepFleet). Rollouts share a `rollout_id`, run `batch_size` at a time, and cancel their queued rest after a
   failure. Events `AgentUpgradeSucceeded` (recovery) / `AgentUpgradeFailed` (Alertable `fleet.agent_upgrade_failed`).
 - **Agent.** `system.upgrade_agent` now also pre-flights the download (`<bin>.new version` must run, so a
-  wrong-arch or truncated build never replaces a working agent), replaces the installed `/usr/local/bin/falak-agent`
+  wrong-arch or truncated build never replaces a working agent), replaces the installed `/usr/local/bin/forest-agent`
   (not the resolved executable, so symlinked installs such as the sim work), keeps `.prev` (copy when a hard link is
   impossible), and restarts again when the binary is current but the running process is not. Schema `version` is any
   string now (dev/CI builds).
 - **UI/API.** Servers list: *Agent* column (version, *update available*, upgrade state) and *Upgrade all agents*;
   server page: *Upgrade agent* in the Agent section (`fleet.agents.manage`). `POST /api/v1/servers/{server}/agent/upgrade`;
-  `GET /api/v1/servers[/{id}]` `agent.*` fields; `php artisan falak:agents [--outdated --count]`; `falak-ctl update`
+  `GET /api/v1/servers[/{id}]` `agent.*` fields; `php artisan forest:agents [--outdated --count]`; `forest-ctl update`
   prints a hint when agents are outdated.
 - Verified by hand in the sim (not part of the E2E, whose agents run the served build): publishing a newer build and
   `POST …/agent/upgrade` downloaded it over HTTPS from the panel, swapped it (`.prev` kept), restarted in ~3 s and
@@ -379,13 +407,13 @@ A real-server test on AWS surfaced these; each is fixed and covered by tests.
   fleet or with "Upgrade all agents" across several servers.
 
 ### Builder restarts no longer orphan builds
-- falak-builder generates a run id per process and sends it on every poll (`run=`), and heartbeats
+- forest-builder generates a run id per process and sends it on every poll (`run=`), and heartbeats
   (`POST /api/internal/builds/{id}/heartbeat`, every 20 s) while building. Builds record `builder_name`,
   `builder_run_id` and `heartbeat_at` (events count as heartbeats).
 - A poll with a new run id fails the builds (assigned or running) that the same builder name claimed under another run
   (`ReapOrphanedBuilds`: "Builder <name> restarted during the build."); `BuildFailed` fails the deployment as before.
   `ExpireBuilds` fails running builds of run-id builders after `builds.heartbeat_timeout_seconds` (90) of silence;
-  a `410` heartbeat answer makes the builder abort. Builders without run ids (older falak-builder) keep the old
+  a `410` heartbeat answer makes the builder abort. Builders without run ids (older forest-builder) keep the old
   behaviour (build timeout + grace). Assigned-but-never-started builds are still re-queued (`assign_timeout_seconds`).
 - Two builder processes sharing one token must use different `--name`s (a poll by one would otherwise fail the
   other's build).
@@ -402,7 +430,7 @@ A real-server test on AWS surfaced these; each is fixed and covered by tests.
   others out; `other` read keeps public uploads servable by a Caddy edge outside the site group).
 - Hooks keep the user's umask (a `umask 027` in hooks would hide generated public assets from a Caddy edge outside
   the site group); the closed release directory is what protects the files.
-- falak-builder no longer ships the build's own logs: `storage/logs/*` is excluded from artifacts except
+- forest-builder no longer ships the build's own logs: `storage/logs/*` is excluded from artifacts except
   `storage/logs/.gitignore` (the first deploy used to move the build's `laravel.log` into shared storage).
 - Verified in the sim (FrankenPHP): releases/shared are `drwxr-x---` with `user:caddy:r-x`, `nobody` cannot read
   `bootstrap/cache/config.php`, the site still serves, and FrankenPHP (caddy) and the site user share the daily log
@@ -416,29 +444,29 @@ A real-server test on AWS surfaced these; each is fixed and covered by tests.
 - The agent refreshes OTLP `host.name` with every facts collection (see *Site web logs*).
 
 ## Database containers (v0.10.0)
-Every managed database is a container of a Falak image (`docs/DB_IMAGES.md`, plan `docs/plans/V0_10_PRODUCTION.md`
+Every managed database is a container of a Forest image (`docs/DB_IMAGES.md`, plan `docs/plans/V0_10_PRODUCTION.md`
 §3). Host engines, `InstallDatabaseEngine`, `EngineInventory`, Redis / Valkey host instances (`redis-server@`,
 `db.redis.apply` / `db.redis.remove`, the agent's `RedisWatch`), container access to host engines (`db.containers`,
 `EnableContainerAccess`) and the firewall's container ports are gone.
-- **Model:** `DatabaseInstance` (one container `falak-db-<id>`, its data on a sized volume, a memory limit the config is
-  tuned to, a sealed superuser password, a Falak CA certificate). `Database` / `DatabaseUser` live inside it; a Redis /
+- **Model:** `DatabaseInstance` (one container `forest-db-<id>`, its data on a sized volume, a memory limit the config is
+  tuned to, a sealed superuser password, a Forest CA certificate). `Database` / `DatabaseUser` live inside it; a Redis /
   Valkey instance has one keyspace and its `default` user.
 - **Agent:** `db.instance.create|update|restart|stop|delete|password|secrets|upgrade`, `db.create|drop`,
-  `db.user.apply`, `db.backup|restore`, all through `docker exec <ctr> falak-db …`; one command at a time per instance.
-  Passwords only as files on the tmpfs (`/run/falak/secrets/falak-db-<id>`), restored after a reboot from the heartbeat's
+  `db.user.apply`, `db.backup|restore`, all through `docker exec <ctr> forest-db …`; one command at a time per instance.
+  Passwords only as files on the tmpfs (`/run/forest/secrets/forest-db-<id>`), restored after a reboot from the heartbeat's
   `databases[].secrets_missing`. Settings, certificates and limits change in place (a restart); a container is only
   recreated for a new image, ports, network or mounts. Images run pinned by the digests this release ships
   (`modules/Databases/config/db-image-digests.json`); the agent refuses anything else.
-- **Network:** apps of the environment reach `falak-db-<id>` on `falak-env-<environment>` (Docker sites join it, compose
-  stacks start on it through `compose.falak.yaml`); native sites use `127.0.0.1:<host port>`; other servers a private /
+- **Network:** apps of the environment reach `forest-db-<id>` on `forest-env-<environment>` (Docker sites join it, compose
+  stacks start on it through `compose.forest.yaml`); native sites use `127.0.0.1:<host port>`; other servers a private /
   WireGuard address, published only once someone applies it (a restart) and filtered by the agent's DOCKER-USER chain to
-  the consumers' addresses (and a public allowlist). Compose files may not use `falak*` networks, other containers'
-  namespaces or `falak.*` labels.
+  the consumers' addresses (and a public allowlist). Compose files may not use `forest*` networks, other containers'
+  namespaces or `forest.*` labels.
 - **Upgrades:** minor = the newer pinned digest, recreated in place. SQL majors copy into a new instance from a
   read-only source, compare row counts per table, then take over its name and port; the old instance stays stopped with
   its volume until someone deletes it (its container goes after 24 h once the new one is healthy).
 - **Restores:** PostgreSQL loads into a scratch database swapped in on success, every object owned by the app's user.
-- **Redis / Valkey passwords** overlap during a rotation (both valid for `FALAK_DB_PASSWORD_OVERLAP_HOURS`, 24 h).
+- **Redis / Valkey passwords** overlap during a rotation (both valid for `FOREST_DB_PASSWORD_OVERLAP_HOURS`, 24 h).
 
 ## Alerts coverage (v0.10.0 step 8)
 Plan `docs/plans/V0_10_PRODUCTION.md` §8.
@@ -467,7 +495,7 @@ Plan `docs/plans/V0_10_PRODUCTION.md` §8.
   and uploaded certificates in use); `databases.backup_missed` (the schedule's last two runs missed: `Kernel\MissedRuns`), `databases.storage_unreachable` (two failed probes), `databases.connections_high` (80 % for
   5 min), `pitr.stopped`; `volumes.backup_failed` / `backup_succeeded`, `volumes.backup_missed`, `volumes.almost_full` now
   resolves; `secrets.rotation_due`, `secrets.unusual_reveals` (> 20 reveals by one user in 10 min).
-- **Agent:** heartbeats carry `disks` (data filesystems as df sees them) and `databases[].connections` (`falak-db stats`,
+- **Agent:** heartbeats carry `disks` (data filesystems as df sees them) and `databases[].connections` (`forest-db stats`,
   at most once a minute, in the background); facts carry `reboot_required` and `tls_certificates` (the edge's ACME
   certificates under `/var/lib/caddy`).
 
@@ -478,7 +506,7 @@ certificates, alert delivery to real Slack/Discord/Telegram, the Grafana provisi
 
 ## Known limits (accepted for now)
 - Octane: Swoole needs the `swoole`/`openswoole` extension and RoadRunner the `rr` binary + `spiral/roadrunner-http` in
-  the app (Falak installs neither; the probe keeps the site served directly until they work). Octane's FrankenPHP
+  the app (Forest installs neither; the probe keeps the site served directly until they work). Octane's FrankenPHP
   server binds `:<port>` on all interfaces (Octane gives no bind option; the nftables default policy drops it) and
   uses the FrankenPHP binary's embedded PHP, not the site's `phpX.Y` CLI. A verified Octane that crashes later is not
   un-routed automatically (502 after the 30s retry window; the crash-loop alert fires) — the next restart/poll re-probes

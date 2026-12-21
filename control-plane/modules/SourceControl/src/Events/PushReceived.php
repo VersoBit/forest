@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\SourceControl\Events;
+namespace Forest\SourceControl\Events;
 
-use Falak\SourceControl\Contracts\Data\CommitData;
+use Forest\SourceControl\Contracts\Data\CommitData;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**

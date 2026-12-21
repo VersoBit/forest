@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Telemetry\Domain\Models;
+namespace Forest\Telemetry\Domain\Models;
 
 use Illuminate\Database\Eloquent\Model;
 

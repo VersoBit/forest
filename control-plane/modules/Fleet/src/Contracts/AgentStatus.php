@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Fleet\Contracts;
+namespace Forest\Fleet\Contracts;
 
 enum AgentStatus: string
 {

@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // The commit (or branch) of the falak.yaml the preview was last built from (projects following a file).
+        // The commit (or branch) of the forest.yaml the preview was last built from (projects following a file).
         Schema::table('previews_previews', function (Blueprint $table) {
             $table->string('config_ref', 255)->nullable();
         });

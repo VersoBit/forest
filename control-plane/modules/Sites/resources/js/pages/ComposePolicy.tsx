@@ -1,7 +1,7 @@
-import { Callout } from '@/components/falak/callout';
-import { Section } from '@/components/falak/section';
-import { Switch } from '@/components/falak/switch';
-import { Tag } from '@/components/falak/tag';
+import { Callout } from '@/components/forest/callout';
+import { Section } from '@/components/forest/section';
+import { Switch } from '@/components/forest/switch';
+import { Tag } from '@/components/forest/tag';
 import SettingsLayout from '@/layouts/settings/layout';
 import { router } from '@inertiajs/react';
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
@@ -62,7 +62,7 @@ export default function ComposePolicy({ policy, compose_sites, can }: Props) {
                 {policy.allow_privileged && (
                     <Callout tone="warning">Privileged compose files are allowed. Only enable this for stacks you trust.</Callout>
                 )}
-                {policy.locked && <p className="text-fg-faint text-xs">Privileged compose files can't be allowed on this Falak.</p>}
+                {policy.locked && <p className="text-fg-faint text-xs">Privileged compose files can't be allowed on this Forest.</p>}
                 {!can.manage && <p className="text-fg-faint text-xs">Only organization admins can change the compose policy.</p>}
             </Section>
 

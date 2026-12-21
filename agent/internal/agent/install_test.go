@@ -7,14 +7,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/config"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/config"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 func TestInstall(t *testing.T) {
 	root := t.TempDir()
-	src := filepath.Join(t.TempDir(), "falak-agent")
+	src := filepath.Join(t.TempDir(), "forest-agent")
 	os.WriteFile(src, []byte("binary"), 0o755)
 	cfg := config.Default()
 	cfg.PanelURL, cfg.Token = "https://panel.example", "tok"
@@ -24,20 +24,20 @@ func TestInstall(t *testing.T) {
 		t.Fatal(err)
 	}
 	unit, _ := fs.ReadFile(UnitPath)
-	if !strings.Contains(string(unit), "ExecStart=/usr/local/bin/falak-agent run") {
+	if !strings.Contains(string(unit), "ExecStart=/usr/local/bin/forest-agent run") {
 		t.Fatal(string(unit))
 	}
-	env, _ := fs.ReadFile("/etc/falak/agent.env")
-	if string(env) != "FALAK_PANEL_URL=https://panel.example\nFALAK_TOKEN=tok\n" {
+	env, _ := fs.ReadFile("/etc/forest/agent.env")
+	if string(env) != "FOREST_PANEL_URL=https://panel.example\nFOREST_TOKEN=tok\n" {
 		t.Fatalf("env %q", env)
 	}
-	if st, _ := os.Stat(fs.P("/etc/falak/agent.env")); st.Mode().Perm() != 0o600 {
+	if st, _ := os.Stat(fs.P("/etc/forest/agent.env")); st.Mode().Perm() != 0o600 {
 		t.Fatal("env file must be 0600")
 	}
 	if b, _ := fs.ReadFile(BinaryPath); string(b) != "binary" {
 		t.Fatal("binary not copied")
 	}
-	want := []string{"systemctl daemon-reload", "systemctl enable --now falak-agent.service", "systemctl restart falak-agent.service"}
+	want := []string{"systemctl daemon-reload", "systemctl enable --now forest-agent.service", "systemctl restart forest-agent.service"}
 	if got := fake.Lines(); strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("got %v", got)
 	}

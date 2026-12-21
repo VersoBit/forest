@@ -47,7 +47,7 @@ export const RELAY_DEFAULTS: RelayOptions = {
     waitingTimeoutMs: 10_000,
     maxDrops: 3,
     dropWindowMs: 60_000,
-    createSocket: (url) => new WebSocket(url, 'falak.terminal.v1'),
+    createSocket: (url) => new WebSocket(url, 'forest.terminal.v1'),
 };
 
 /** Connect; returns a dispose function (closes the socket, no callbacks afterwards). */

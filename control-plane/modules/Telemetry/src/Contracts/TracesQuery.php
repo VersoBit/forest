@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Telemetry\Contracts;
+namespace Forest\Telemetry\Contracts;
 
 use DateTimeInterface;
-use Falak\Telemetry\Contracts\Data\Trace;
-use Falak\Telemetry\Contracts\Data\TraceSummary;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
+use Forest\Telemetry\Contracts\Data\Trace;
+use Forest\Telemetry\Contracts\Data\TraceSummary;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
 
 /**
  * Tempo client: trace by id and TraceQL search.

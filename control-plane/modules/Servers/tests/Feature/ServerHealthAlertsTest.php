@@ -1,16 +1,16 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Falak\Alerting\Contracts\Severity;
-use Falak\Alerting\Domain\Models\Alert;
-use Falak\Alerting\Domain\Models\Condition;
-use Falak\Fleet\Contracts\AgentStatus;
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Fleet\Domain\Models\AgentMetric;
-use Falak\Fleet\Infrastructure\AgentBinaries;
-use Falak\Servers\Application\Jobs\CheckServerHealth;
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Domain\Models\Server;
+use Forest\Alerting\Contracts\Severity;
+use Forest\Alerting\Domain\Models\Alert;
+use Forest\Alerting\Domain\Models\Condition;
+use Forest\Fleet\Contracts\AgentStatus;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Fleet\Domain\Models\AgentMetric;
+use Forest\Fleet\Infrastructure\AgentBinaries;
+use Forest\Servers\Application\Jobs\CheckServerHealth;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Domain\Models\Server;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -183,11 +183,11 @@ it('alerts when the server needs a reboot', function () {
 });
 
 it('alerts when the agent stays outdated for an hour, with the update as the suggested fix', function () {
-    $dir = sys_get_temp_dir().'/falak-agent-bin-'.Str::random(8);
+    $dir = sys_get_temp_dir().'/forest-agent-bin-'.Str::random(8);
     mkdir($dir);
-    file_put_contents("{$dir}/falak-agent-linux-amd64", 'agent v1.1.0');
-    file_put_contents("{$dir}/falak-agent-linux-amd64.version", 'v1.1.0');
-    config(['fleet.agent.binaries_path' => $dir, 'fleet.panel_url' => 'https://falak.example.com']);
+    file_put_contents("{$dir}/forest-agent-linux-amd64", 'agent v1.1.0');
+    file_put_contents("{$dir}/forest-agent-linux-amd64.version", 'v1.1.0');
+    config(['fleet.agent.binaries_path' => $dir, 'fleet.panel_url' => 'https://forest.example.com']);
     app()->forgetInstance(AgentBinaries::class);
     ($this->online)(facts: ['agent_version' => 'v1.0.0', 'agent_sha256' => str_repeat('a', 64)]);
     $this->agent->forceFill(['agent_version' => 'v1.0.0'])->save();

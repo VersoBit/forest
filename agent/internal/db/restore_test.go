@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 // A read error while streaming cancels the consumer's exec before it can see the end of its input, and a truncated
@@ -38,7 +38,7 @@ func TestDumpReaderCancelsOnStreamErrors(t *testing.T) {
 func TestCheckQueryWallClock(t *testing.T) {
 	h := newHarness(t)
 	h.db.d.CheckQueryWait = 20 * time.Millisecond
-	h.run.OnFunc("docker exec -i c falak-db query", func(runnertest.Call) (runner.Result, error) {
+	h.run.OnFunc("docker exec -i c forest-db query", func(runnertest.Call) (runner.Result, error) {
 		time.Sleep(100 * time.Millisecond)
 		return runner.Result{Stdout: []byte(`{"rows":1}`)}, nil
 	})

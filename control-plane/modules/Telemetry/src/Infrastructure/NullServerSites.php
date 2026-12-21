@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Telemetry\Infrastructure;
+namespace Forest\Telemetry\Infrastructure;
 
-use Falak\Telemetry\Contracts\ServerSites;
+use Forest\Telemetry\Contracts\ServerSites;
 
 /**
  * Default until the Sites module binds its own ServerSites implementation.

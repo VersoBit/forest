@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Alerting\Infrastructure;
+namespace Forest\Alerting\Infrastructure;
 
-use Falak\Alerting\Contracts\AlertTypes;
-use Falak\Alerting\Contracts\Severity;
+use Forest\Alerting\Contracts\AlertTypes;
+use Forest\Alerting\Contracts\Severity;
 
 final class InMemoryAlertTypes implements AlertTypes
 {

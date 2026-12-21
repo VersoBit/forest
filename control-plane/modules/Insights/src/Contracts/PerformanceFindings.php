@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Insights\Contracts;
+namespace Forest\Insights\Contracts;
 
 use DateTimeInterface;
-use Falak\Insights\Contracts\Data\IssueData;
+use Forest\Insights\Contracts\Data\IssueData;
 
 /**
  * Performance Issues found outside of the APM package (kind `performance`): slow endpoints from the edge's access logs

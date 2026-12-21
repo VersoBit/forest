@@ -46,7 +46,7 @@ type ProjectEnvironment struct {
 	IsProduction bool   `json:"is_production"`
 }
 
-// ConfigIssue is one error or warning about a falak.yaml (line and column are null when unknown).
+// ConfigIssue is one error or warning about a forest.yaml (line and column are null when unknown).
 type ConfigIssue struct {
 	Code     string  `json:"code"`
 	Pointer  string  `json:"pointer"`

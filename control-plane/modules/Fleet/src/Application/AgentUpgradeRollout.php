@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Fleet\Application;
+namespace Forest\Fleet\Application;
 
-use Falak\Fleet\Application\Actions\QueueCommand;
-use Falak\Fleet\Contracts\AgentStatus;
-use Falak\Fleet\Contracts\AgentUpgradeStatus;
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
-use Falak\Fleet\Contracts\Exceptions\InvalidCommandPayload;
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Fleet\Domain\Models\AgentUpgrade;
-use Falak\Fleet\Events\AgentUpgradeFailed;
-use Falak\Fleet\Events\AgentUpgradeSucceeded;
+use Forest\Fleet\Application\Actions\QueueCommand;
+use Forest\Fleet\Contracts\AgentStatus;
+use Forest\Fleet\Contracts\AgentUpgradeStatus;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Fleet\Contracts\Exceptions\InvalidCommandPayload;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Fleet\Domain\Models\AgentUpgrade;
+use Forest\Fleet\Events\AgentUpgradeFailed;
+use Forest\Fleet\Events\AgentUpgradeSucceeded;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -146,7 +146,7 @@ final class AgentUpgradeRollout
 
         AgentUpgrade::query()->where('status', AgentUpgradeStatus::Running)->where('started_at', '<', now()->subSeconds($timeout))
             ->each(fn (AgentUpgrade $upgrade) => $this->fail($upgrade, $upgrade->installed
-                ? "The agent did not come back with {$upgrade->to_version} within ".intdiv($timeout, 60).' minutes (check `systemctl status falak-agent`; the previous binary is kept as /usr/local/bin/falak-agent.prev).'
+                ? "The agent did not come back with {$upgrade->to_version} within ".intdiv($timeout, 60).' minutes (check `systemctl status forest-agent`; the previous binary is kept as /usr/local/bin/forest-agent.prev).'
                 : 'The agent did not answer the upgrade command within '.intdiv($timeout, 60).' minutes.'));
     }
 

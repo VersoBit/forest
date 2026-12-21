@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/version"
+	"github.com/VersoBit/forest/agent/internal/version"
 )
 
-const usageText = `usage: falak-db <command> [flags]
+const usageText = `usage: forest-db <command> [flags]
 
-Runs inside a Falak database image. The engine comes from FALAK_DB_ENGINE (or --engine).
+Runs inside a Forest database image. The engine comes from FOREST_DB_ENGINE (or --engine).
 
 commands:
   init [-- server args]                 entrypoint: render the config, then start the server via the official entrypoint
@@ -48,17 +48,17 @@ commands:
   version
 
 Results are one JSON line on stdout; for commands streaming data on stdout, the result is the stderr line starting
-with "falak-db-result: ". Exit codes: 0 ok, 1 failed, 2 usage, 3 unsupported for the engine, 4 conflict, 5 not found.
+with "forest-db-result: ". Exit codes: 0 ok, 1 failed, 2 usage, 3 unsupported for the engine, 4 conflict, 5 not found.
 `
 
-// Main runs one falak-db command and returns the exit code.
+// Main runs one forest-db command and returns the exit code.
 func Main(ctx context.Context, h *Helper, args []string) int {
 	err := dispatch(ctx, h, args)
 	if errors.Is(err, flag.ErrHelp) {
 		return ExitUsage
 	}
 	if err != nil {
-		fmt.Fprintf(h.Stderr, "falak-db: %v\n", err)
+		fmt.Fprintf(h.Stderr, "forest-db: %v\n", err)
 	}
 	return ExitCode(err)
 }
@@ -100,9 +100,9 @@ func dispatch(ctx context.Context, h *Helper, args []string) error {
 		cmd, args = cmd+" "+args[0], args[1:]
 	}
 
-	fs := flag.NewFlagSet("falak-db "+cmd, flag.ContinueOnError)
+	fs := flag.NewFlagSet("forest-db "+cmd, flag.ContinueOnError)
 	fs.SetOutput(h.Stderr)
-	engine := fs.String("engine", string(h.Engine), "engine (default: FALAK_DB_ENGINE)")
+	engine := fs.String("engine", string(h.Engine), "engine (default: FOREST_DB_ENGINE)")
 	var (
 		memory   = new(int64)
 		settings = new(string)
@@ -133,7 +133,7 @@ func dispatch(ctx context.Context, h *Helper, args []string) error {
 		}
 	case "config render":
 		fs.Int64Var(memory, "memory-bytes", 0, "memory limit in bytes (default: detected)")
-		fs.StringVar(settings, "settings", h.settingsJSON(), "settings JSON (default: FALAK_DB_SETTINGS_FILE, else FALAK_DB_SETTINGS)")
+		fs.StringVar(settings, "settings", h.settingsJSON(), "settings JSON (default: FOREST_DB_SETTINGS_FILE, else FOREST_DB_SETTINGS)")
 	case "backup logical":
 		fs.StringVar(database, "database", "", "database to dump")
 		fs.StringVar(out, "out", "", "output (-: stdout)")
@@ -190,7 +190,7 @@ func dispatch(ctx context.Context, h *Helper, args []string) error {
 		return err
 	}
 	if *engine == "" {
-		return usageErr("no engine: set FALAK_DB_ENGINE or pass --engine")
+		return usageErr("no engine: set FOREST_DB_ENGINE or pass --engine")
 	}
 	if h.Engine, err = ParseEngine(*engine); err != nil {
 		return err

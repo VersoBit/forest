@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Fleet\Http\Controllers\InstallController;
+use Forest\Fleet\Http\Controllers\InstallController;
 use Illuminate\Support\Facades\Route;
 
 // Stateless public installer endpoints (no session / CSRF).

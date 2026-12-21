@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Deployments\Domain\Models;
+namespace Forest\Deployments\Domain\Models;
 
-use Falak\Deployments\Domain\Enums\TargetStatus;
+use Forest\Deployments\Domain\Enums\TargetStatus;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 

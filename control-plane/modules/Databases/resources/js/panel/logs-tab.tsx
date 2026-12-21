@@ -1,4 +1,4 @@
-import { Callout, Input, LogViewer, Segmented, SkeletonRows, type LogLine } from '@/components/falak';
+import { Callout, Input, LogViewer, Segmented, SkeletonRows, type LogLine } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { type ServiceTabProps } from '@/lib/registry';
 import { useEffect, useMemo, useState } from 'react';

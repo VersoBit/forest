@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/security.audit.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/security.audit.schema.json",
   "title": "security.audit — the server baseline report: read-only checks (SSH, updates, firewall, fail2ban, Docker, files, kernel, accounts, time), at most 55 s, no network",
-  "x-falak-redeliverable": true,
+  "x-forest-redeliverable": true,
   "type": "object",
   "additionalProperties": false,
   "properties": {
     "managed_keys": {
       "type": "object",
-      "description": "Unix user → public keys Falak installs; other authorized keys are reported. Absent: keys are not compared",
+      "description": "Unix user → public keys Forest installs; other authorized keys are reported. Absent: keys are not compared",
       "propertyNames": {
         "pattern": "^[a-z_][a-z0-9_-]{0,31}$"
       },
@@ -30,7 +30,7 @@
     },
     "known_users": {
       "type": "array",
-      "description": "Unix users Falak manages; other login users are listed (info)",
+      "description": "Unix users Forest manages; other login users are listed (info)",
       "items": {
         "type": "string",
         "pattern": "^[a-z_][a-z0-9_-]{0,31}$"

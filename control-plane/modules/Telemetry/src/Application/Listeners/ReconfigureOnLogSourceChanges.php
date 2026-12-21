@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Telemetry\Application\Listeners;
+namespace Forest\Telemetry\Application\Listeners;
 
-use Falak\Sites\Events\SiteUpdated;
-use Falak\Telemetry\Contracts\TelemetryConfigurator;
+use Forest\Sites\Events\SiteUpdated;
+use Forest\Telemetry\Contracts\TelemetryConfigurator;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**

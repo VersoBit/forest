@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Deployments\Http\Channels;
+namespace Forest\Deployments\Http\Channels;
 
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Deployments\Domain\Policies\DeploymentPermissions;
-use Falak\Identity\Contracts\OrganizationAccess;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Deployments\Domain\Policies\DeploymentPermissions;
+use Forest\Identity\Contracts\OrganizationAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
 
 /**

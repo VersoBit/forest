@@ -1,4 +1,4 @@
-// Package agent wires every subsystem of falak-agent together: enrollment, transport loops, the
+// Package agent wires every subsystem of forest-agent together: enrollment, transport loops, the
 // command registry with all executors, the supervisor, cron, terminals and the telemetry relay.
 package agent
 
@@ -16,40 +16,40 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/cgroup"
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/config"
-	"github.com/OthmanHaba/falak/agent/internal/cron"
-	"github.com/OthmanHaba/falak/agent/internal/db"
-	"github.com/OthmanHaba/falak/agent/internal/deploy"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/ebpfobs"
-	"github.com/OthmanHaba/falak/agent/internal/edge"
-	"github.com/OthmanHaba/falak/agent/internal/enroll"
-	"github.com/OthmanHaba/falak/agent/internal/envlinks"
-	"github.com/OthmanHaba/falak/agent/internal/facts"
-	"github.com/OthmanHaba/falak/agent/internal/fngateway"
-	"github.com/OthmanHaba/falak/agent/internal/functions"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/localedge"
-	"github.com/OthmanHaba/falak/agent/internal/metrics"
-	"github.com/OthmanHaba/falak/agent/internal/netcfg"
-	"github.com/OthmanHaba/falak/agent/internal/netobs"
-	"github.com/OthmanHaba/falak/agent/internal/nettool"
-	"github.com/OthmanHaba/falak/agent/internal/protect"
-	"github.com/OthmanHaba/falak/agent/internal/provision"
-	"github.com/OthmanHaba/falak/agent/internal/pty"
-	"github.com/OthmanHaba/falak/agent/internal/resources"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runtime"
-	"github.com/OthmanHaba/falak/agent/internal/sandbox"
-	"github.com/OthmanHaba/falak/agent/internal/security"
-	"github.com/OthmanHaba/falak/agent/internal/supervisor"
-	"github.com/OthmanHaba/falak/agent/internal/system"
-	"github.com/OthmanHaba/falak/agent/internal/telemetry"
-	"github.com/OthmanHaba/falak/agent/internal/transport"
-	"github.com/OthmanHaba/falak/agent/internal/version"
-	"github.com/OthmanHaba/falak/agent/internal/volumes"
+	"github.com/VersoBit/forest/agent/internal/cgroup"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/config"
+	"github.com/VersoBit/forest/agent/internal/cron"
+	"github.com/VersoBit/forest/agent/internal/db"
+	"github.com/VersoBit/forest/agent/internal/deploy"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/ebpfobs"
+	"github.com/VersoBit/forest/agent/internal/edge"
+	"github.com/VersoBit/forest/agent/internal/enroll"
+	"github.com/VersoBit/forest/agent/internal/envlinks"
+	"github.com/VersoBit/forest/agent/internal/facts"
+	"github.com/VersoBit/forest/agent/internal/fngateway"
+	"github.com/VersoBit/forest/agent/internal/functions"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/localedge"
+	"github.com/VersoBit/forest/agent/internal/metrics"
+	"github.com/VersoBit/forest/agent/internal/netcfg"
+	"github.com/VersoBit/forest/agent/internal/netobs"
+	"github.com/VersoBit/forest/agent/internal/nettool"
+	"github.com/VersoBit/forest/agent/internal/protect"
+	"github.com/VersoBit/forest/agent/internal/provision"
+	"github.com/VersoBit/forest/agent/internal/pty"
+	"github.com/VersoBit/forest/agent/internal/resources"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runtime"
+	"github.com/VersoBit/forest/agent/internal/sandbox"
+	"github.com/VersoBit/forest/agent/internal/security"
+	"github.com/VersoBit/forest/agent/internal/supervisor"
+	"github.com/VersoBit/forest/agent/internal/system"
+	"github.com/VersoBit/forest/agent/internal/telemetry"
+	"github.com/VersoBit/forest/agent/internal/transport"
+	"github.com/VersoBit/forest/agent/internal/version"
+	"github.com/VersoBit/forest/agent/internal/volumes"
 )
 
 // InsightsPoster posts NDJSON to /agent/v1/insights.
@@ -115,9 +115,9 @@ func Build(d Deps) *Components {
 	}
 	reg := commands.NewRegistry()
 	sink := d.Telemetry.Sink()
-	// On the control-plane machine (falak-ctl's local-edge.env) every workload runs under the capped workload slice:
+	// On the control-plane machine (forest-ctl's local-edge.env) every workload runs under the capped workload slice:
 	// docker containers (never in the host's namespaces, see docker.Local), programs and cron runs without a slice of
-	// their own (falak-<key>.slice ones are its children already).
+	// their own (forest-<key>.slice ones are its children already).
 	local, err := localedge.Load(d.FS, localedge.Path)
 	if err != nil {
 		log.Error("local-edge.env ignored", "err", err)
@@ -126,7 +126,7 @@ func Build(d Deps) *Components {
 	}
 
 	// Programs' and cron jobs' secret env variables live on the tmpfs, never in their state files.
-	// Programs with limits run in their slices (falak-<key>.slice), converged by proc.apply.
+	// Programs with limits run in their slices (forest-<key>.slice), converged by proc.apply.
 	sup := supervisor.New(supervisor.Options{StateDir: d.FS.P(cfg.StateDir), SecretsPath: d.FS.P(filepath.Join(cfg.RunDir, "state", "proc-secrets.json")),
 		LogDir: d.FS.P(cfg.LogDir), Sink: sink, Logger: log.With("component", "supervisor"),
 		Slices: &cgroup.Manager{Runner: d.Runner, FS: d.FS}, Systemd: d.Runner, DefaultSlice: local.Slice()})
@@ -150,7 +150,7 @@ func Build(d Deps) *Components {
 	edgeClient := &edge.Client{Base: cfg.CaddyAdmin, Fallback: "http://127.0.0.1:2019"}
 	edgeMgr := edge.New(edge.Options{Client: edgeClient, FS: d.FS, EtcDir: cfg.EtcDir, Logger: log.With("component", "edge"), Runner: d.Runner, HTTP: d.HTTP,
 		RestartEdge: func(ctx context.Context) error {
-			_, err := runner.Check(ctx, d.Runner, runner.Cmd{Name: "systemctl", Args: []string{"restart", "falak-edge.service"}})
+			_, err := runner.Check(ctx, d.Runner, runner.Cmd{Name: "systemctl", Args: []string{"restart", "forest-edge.service"}})
 			return err
 		}})
 	// Secrets on servers live on the tmpfs only: sites' env files and containers' secret files.
@@ -163,7 +163,7 @@ func Build(d Deps) *Components {
 	terms := pty.New(pty.Options{Logger: log.With("component", "pty"), RelayBase: d.RelayBase, RelayHTTP: d.RelayHTTP, Docker: docker.NewClient(cfg.DockerSock)})
 
 	system.New(system.Deps{Runner: d.Runner, FS: d.FS, Logger: log, HTTP: d.HTTP, AgentVersion: version.Version, Restart: d.RestartAgent,
-		BinaryPath: installedBinary(d.FS), RunningSHA256: version.BinarySHA256, SiteSecrets: dep.SiteSecrets}).Register(reg)
+		AcquireHandoff: sup.AcquireHandoff, BinaryPath: installedBinary(d.FS), RunningSHA256: version.BinarySHA256, SiteSecrets: dep.SiteSecrets}).Register(reg)
 	provision.New(provision.Deps{Runner: d.Runner, FS: d.FS, Logger: log, HTTP: d.HTTP}).Register(reg)
 	runtime.New(runtime.Deps{Runner: d.Runner, FS: d.FS, Logger: log, HTTP: d.HTTP}).Register(reg)
 	edgeMgr.Register(reg)
@@ -205,7 +205,7 @@ func Build(d Deps) *Components {
 		StateDir: cfg.StateDir}).Register(reg)
 	d.Telemetry.Register(reg)
 	terms.Register(reg)
-	// net.tool (docs/plans/network/tools.md): the helper is this binary, re-run as `falak-agent nettool`.
+	// net.tool (docs/plans/network/tools.md): the helper is this binary, re-run as `forest-agent nettool`.
 	// net.capture (docs/plans/network/capture.md): tcpdump on the host or under nsenter, uploaded to the control plane.
 	nt := nettool.New(nettool.Options{Logger: log, Docker: docker.NewClient(cfg.DockerSock), Binary: installedBinary(d.FS),
 		CP: d.Captures, CaptureDir: d.FS.P(filepath.Join(cfg.StateDir, "captures")),
@@ -223,14 +223,14 @@ func Build(d Deps) *Components {
 		Protection: prot, Events: &resources.Queue{}, Network: network, EBPF: probe, Sandboxes: sbx}
 }
 
-// ensureEnrolled enrolls only when there is no identity yet: `falak-agent run` never replaces one because
-// FALAK_TOKEN is still in agent.env (see EnrollOnly). With restore (`run` only), an identity left in an unfinished
+// ensureEnrolled enrolls only when there is no identity yet: `forest-agent run` never replaces one because
+// FOREST_TOKEN is still in agent.env (see EnrollOnly). With restore (`run` only), an identity left in an unfinished
 // replacement's backup comes back before any enrollment.
 func ensureEnrolled(ctx context.Context, cfg config.Config, log *slog.Logger, restore bool) (*enroll.Identity, error) {
 	paths := enroll.Paths{Dir: cfg.EtcDir}
 	if !paths.Enrolled() && !(restore && restoreIncomplete(cfg, log)) {
 		if cfg.PanelURL == "" || cfg.Token == "" {
-			return nil, errors.New("agent is not enrolled: set FALAK_PANEL_URL and FALAK_TOKEN (or --panel/--token)")
+			return nil, errors.New("agent is not enrolled: set FOREST_PANEL_URL and FOREST_TOKEN (or --panel/--token)")
 		}
 		if err := os.MkdirAll(cfg.EtcDir, 0o711); err != nil {
 			return nil, err
@@ -264,7 +264,7 @@ func enrollInto(ctx context.Context, cfg config.Config, log *slog.Logger, paths 
 	return st, nil
 }
 
-// Run is `falak-agent run`: enroll if needed, start every subsystem, serve until ctx is cancelled.
+// Run is `forest-agent run`: enroll if needed, start every subsystem, serve until ctx is cancelled.
 func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	id, err := ensureEnrolled(ctx, cfg, log, true)
 	if err != nil {
@@ -281,18 +281,18 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	log = log.With("agent_id", id.State.AgentID)
 	client := transport.New(id.State.Endpoints.API, id.TLSConfig())
-	client.UserAgent = "falak-agent/" + version.Version
+	client.UserAgent = "forest-agent/" + version.Version
 	client.Session = transport.NewSessionID()
 	client.AgentID, client.Log = id.State.AgentID, log.With("component", "transport")
 	// Checksum the running build now, before a system.upgrade_agent could replace the file on disk.
 	_ = version.BinarySHA256()
 	host, _ := os.Hostname()
 	r := runner.Exec{}
-	// An agent upgrade never re-ran provisioning: bring an older falak-edge.service up to date (see RefreshEdgeUnit).
+	// An agent upgrade never re-ran provisioning: bring an older forest-edge.service up to date (see RefreshEdgeUnit).
 	if changed, err := runtime.RefreshEdgeUnit(ctx, r, fs); err != nil {
-		log.Warn("falak-edge.service refresh failed", "err", err)
+		log.Warn("forest-edge.service refresh failed", "err", err)
 	} else if changed {
-		log.Info("falak-edge.service updated to the current unit")
+		log.Info("forest-edge.service updated to the current unit")
 	}
 
 	tel, err := telemetry.New(telemetry.Options{
@@ -309,7 +309,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		ControlPlane: protect.ResolveHosts(id.State.Endpoints.API, id.State.Endpoints.OTLP, cfg.PanelURL),
 		RestartAgent: func() error {
 			// --no-block queues the restart so the upgrade command's finished event is flushed first.
-			_, err := runner.Check(context.Background(), r, runner.Cmd{Name: "systemctl", Args: []string{"--no-block", "restart", "falak-agent.service"}})
+			_, err := runner.Check(context.Background(), r, runner.Cmd{Name: "systemctl", Args: []string{"--no-block", "restart", "forest-agent.service"}})
 			return err
 		},
 	})
@@ -383,7 +383,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		loops.Add(1)
 		go func(f func(context.Context)) { defer loops.Done(); f(runCtx) }(fn)
 	}
-	log.Info("falak-agent running", "version", version.Version, "session", client.Session, "commands", len(comps.Registry.Types()))
+	log.Info("forest-agent running", "version", version.Version, "session", client.Session, "commands", len(comps.Registry.Types()))
 	loops.Add(1)
 	go func() { defer loops.Done(); sweepDrills(runCtx, comps, log, time.Hour) }()
 	// OOM kills and restarts of containers, slices and programs, delivered with the heartbeats.

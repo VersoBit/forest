@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Builds\Application\Artifacts;
+namespace Forest\Builds\Application\Artifacts;
 
 /**
  * Where native release tarballs live. Builders upload with a presigned PUT; agents download with a

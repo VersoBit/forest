@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/localedge"
+	"github.com/VersoBit/forest/agent/internal/localedge"
 )
 
-var localCfg = localedge.Config{Enabled: true, Addr: "172.17.0.1", HTTPPort: 8080, HTTPSPort: 8443, Trust: "172.30.0.0/16", WorkloadSlice: "falak.slice"}
+var localCfg = localedge.Config{Enabled: true, Addr: "172.17.0.1", HTTPPort: 8080, HTTPSPort: 8443, Trust: "172.30.0.0/16", WorkloadSlice: "forest.slice"}
 
 type renderedServer struct {
 	Listen           []string         `json:"listen"`
@@ -35,7 +35,7 @@ type renderedHTTP struct {
 
 func renderHTTP(t *testing.T, p Payload) renderedHTTP {
 	t.Helper()
-	cfg, err := Render(p, "/etc/falak/certs")
+	cfg, err := Render(p, "/etc/forest/certs")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestRenderLocalEdge(t *testing.T) {
 	if h.HTTPPort != 8080 || h.HTTPSPort != 8443 {
 		t.Fatalf("ports %d/%d", h.HTTPPort, h.HTTPSPort)
 	}
-	tls, plain := h.Servers["falak"], h.Servers["falak_http"]
+	tls, plain := h.Servers["forest"], h.Servers["forest_http"]
 	if mustJSON(tls.Listen) != `["172.17.0.1:8443"]` || mustJSON(plain.Listen) != `["172.17.0.1:8080"]` {
 		t.Fatalf("listen %v %v", tls.Listen, plain.Listen)
 	}
@@ -73,14 +73,14 @@ func TestRenderLocalEdge(t *testing.T) {
 	// Only TLS sites: the plain server still exists (empty), so Caddy puts its redirects behind the PROXY wrapper.
 	p.Sites = p.Sites[:1]
 	h = renderHTTP(t, p)
-	if s, ok := h.Servers["falak_http"]; !ok || s.Routes == nil || len(s.Routes) != 0 || s.ListenerWrappers == nil {
+	if s, ok := h.Servers["forest_http"]; !ok || s.Routes == nil || len(s.Routes) != 0 || s.ListenerWrappers == nil {
 		t.Fatalf("plain server: %+v", h.Servers)
 	}
 
 	// Without the file nothing changes.
 	h = renderHTTP(t, payload)
-	if h.HTTPPort != 0 || h.HTTPSPort != 0 || mustJSON(h.Servers["falak"].Listen) != `[":443"]` ||
-		h.Servers["falak"].ListenerWrappers != nil || h.Servers["falak"].Protocols != nil || mustJSON(h.Servers["falak_http"].Listen) != `[":80"]` {
+	if h.HTTPPort != 0 || h.HTTPSPort != 0 || mustJSON(h.Servers["forest"].Listen) != `[":443"]` ||
+		h.Servers["forest"].ListenerWrappers != nil || h.Servers["forest"].Protocols != nil || mustJSON(h.Servers["forest_http"].Listen) != `[":80"]` {
 		t.Fatalf("regular server changed: %+v", h)
 	}
 	if h = renderHTTP(t, Payload{Sites: payload.Sites[:1]}); len(h.Servers) != 1 {
@@ -90,29 +90,29 @@ func TestRenderLocalEdge(t *testing.T) {
 
 func TestApplyReadsLocalEdgeFile(t *testing.T) {
 	m, _, fs := setup(t)
-	if _, err := fs.WriteFile(localedge.Path, []byte("FALAK_LOCAL_EDGE=1\nFALAK_LOCAL_EDGE_ADDR=172.17.0.1\nFALAK_LOCAL_EDGE_TRUST=172.30.0.0/16\n"), 0o644); err != nil {
+	if _, err := fs.WriteFile(localedge.Path, []byte("FOREST_LOCAL_EDGE=1\nFOREST_LOCAL_EDGE_ADDR=172.17.0.1\nFOREST_LOCAL_EDGE_TRUST=172.30.0.0/16\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := m.Apply(context.Background(), payload, stream()); err != nil {
 		t.Fatal(err)
 	}
-	b, _ := fs.ReadFile("/etc/falak/caddy/bootstrap.json")
+	b, _ := fs.ReadFile("/etc/forest/caddy/bootstrap.json")
 	if !strings.Contains(string(b), `"172.17.0.1:8443"`) || !strings.Contains(string(b), `"proxy_protocol"`) {
 		t.Fatalf("local edge not applied:\n%s", b)
 	}
 	// A broken file fails the apply instead of putting the edge on 80/443 next to the control plane's.
-	fs.WriteFile(localedge.Path, []byte("FALAK_LOCAL_EDGE=1\n"), 0o644)
+	fs.WriteFile(localedge.Path, []byte("FOREST_LOCAL_EDGE=1\n"), 0o644)
 	if _, err := m.Apply(context.Background(), payload, stream()); err == nil {
 		t.Fatal("broken local-edge.env accepted")
 	}
 }
 
-// With FALAK_CADDY_BIN set (any Caddy 2.8+), the local edge config validates and, run on loopback, honours the PROXY
+// With FOREST_CADDY_BIN set (any Caddy 2.8+), the local edge config validates and, run on loopback, honours the PROXY
 // header and redirects plain HTTP to https://host/ without the internal HTTPS port.
 func TestLocalEdgeWithCaddy(t *testing.T) {
-	bin := os.Getenv("FALAK_CADDY_BIN")
+	bin := os.Getenv("FOREST_CADDY_BIN")
 	if bin == "" {
-		t.Skip("FALAK_CADDY_BIN not set")
+		t.Skip("FOREST_CADDY_BIN not set")
 	}
 	free := func() int {
 		l, err := net.Listen("tcp", "127.0.0.1:0")
@@ -188,8 +188,17 @@ func TestLocalEdgeWithCaddy(t *testing.T) {
 	if r, err = get("plain.example.com", false); err != nil || r.StatusCode != http.StatusOK {
 		t.Fatalf("plain site: %v %v", r, err)
 	}
+	// Caddy starts listening before its internal issuer finishes the first certificate.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		r, err = get("shop.example.com", true)
+		if err == nil || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 	// TLS after the PROXY header (an empty root: 404 from the file server, not a handshake error).
-	if r, err = get("shop.example.com", true); err != nil || r.StatusCode != http.StatusNotFound || r.Header.Get("Alt-Svc") != "" {
+	if err != nil || r.StatusCode != http.StatusNotFound || r.Header.Get("Alt-Svc") != "" {
 		t.Fatalf("tls site: %v %v", r, err)
 	}
 }

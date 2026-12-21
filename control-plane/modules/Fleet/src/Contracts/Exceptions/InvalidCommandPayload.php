@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Fleet\Contracts\Exceptions;
+namespace Forest\Fleet\Contracts\Exceptions;
 
 use InvalidArgumentException;
 

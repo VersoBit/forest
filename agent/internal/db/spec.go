@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/docker"
 )
 
 // InstanceSpec is the container an instance should be (db.instance.create / db.instance.update `instance`).
@@ -27,7 +27,7 @@ type InstanceSpec struct {
 	MemoryBytes int64           `json:"memory_bytes"`
 	CPUs        float64         `json:"cpus,omitempty"`
 	Settings    json.RawMessage `json:"settings,omitempty"`
-	// Network is the environment's network (falak-env-<id>), joined under Aliases (default: the container's name).
+	// Network is the environment's network (forest-env-<id>), joined under Aliases (default: the container's name).
 	Network string   `json:"network,omitempty"`
 	Aliases []string `json:"aliases,omitempty"`
 	Publish *Publish `json:"publish,omitempty"`
@@ -35,7 +35,7 @@ type InstanceSpec struct {
 	// PITR: the spool is shipped (point-in-time recovery). Not part of the container: changing it touches nothing.
 	PITR *PITRSpec `json:"pitr,omitempty"`
 	// QueryInsights (feature db.observability) loads what top queries need (pg_stat_statements, MariaDB
-	// performance_schema): a file next to the settings, read by falak-db at start. Changing it restarts the engine.
+	// performance_schema): a file next to the settings, read by forest-db at start. Changing it restarts the engine.
 	QueryInsights bool `json:"query_insights,omitempty"`
 }
 
@@ -48,7 +48,7 @@ type Publish struct {
 	AllowedSources []string `json:"allowed_sources,omitempty"`
 }
 
-// TLS is the instance's certificate from the Falak CA (PEM).
+// TLS is the instance's certificate from the Forest CA (PEM).
 type TLS struct {
 	Certificate string `json:"certificate"`
 	PrivateKey  string `json:"private_key"`
@@ -59,8 +59,8 @@ type TLS struct {
 const (
 	secretsTarget = "/run/secrets"
 	passwordPath  = secretsTarget + "/password"
-	tlsTarget     = "/run/falak/db/tls"
-	spoolTarget   = "/var/lib/falak/db/spool"
+	tlsTarget     = "/run/forest/db/tls"
+	spoolTarget   = "/var/lib/forest/db/spool"
 )
 
 // port is the engine's port in the container.
@@ -88,7 +88,7 @@ func dataTarget(engine, version string) string {
 	return "/data"
 }
 
-// passwordEnv is the variable naming the password file for the engine's entrypoint (and falak-db).
+// passwordEnv is the variable naming the password file for the engine's entrypoint (and forest-db).
 func passwordEnv(engine string) string {
 	switch engine {
 	case "postgres":
@@ -98,7 +98,7 @@ func passwordEnv(engine string) string {
 	case "mariadb":
 		return "MARIADB_ROOT_PASSWORD_FILE"
 	}
-	return "FALAK_DB_PASSWORD_FILE"
+	return "FOREST_DB_PASSWORD_FILE"
 }
 
 // shmSize is /dev/shm for PostgreSQL (parallel query workers use it): a quarter of the memory limit, 64 MiB to 1 GiB.
@@ -179,7 +179,7 @@ func (s InstanceSpec) validate() error {
 	return nil
 }
 
-// settingsJSON is FALAK_DB_SETTINGS: the settings, with TLS off when the instance has no certificate (falak-db refuses
+// settingsJSON is FOREST_DB_SETTINGS: the settings, with TLS off when the instance has no certificate (forest-db refuses
 // to start with TLS on and nothing mounted).
 func (s InstanceSpec) settingsJSON(tls bool) string {
 	m := map[string]any{}
@@ -222,7 +222,7 @@ func repository(ref string) string {
 }
 
 // hash covers what Docker can only change by recreating the container: image, mounts, ports, network, environment.
-// Settings (a file falak-db renders at start), the certificate (files installed at start), the limits (changed in
+// Settings (a file forest-db renders at start), the certificate (files installed at start), the limits (changed in
 // place) and the firewall's allowed sources are not part of it: changing them restarts the container or nothing.
 // The password lives in the secrets directory (db.instance.password rotates it).
 func (s InstanceSpec) hash() string {
@@ -246,7 +246,7 @@ func (db *DB) confDir(id string) string         { return filepath.Join(db.d.EtcD
 
 // In-container paths of the agent's per-instance files.
 const (
-	confTarget       = "/run/falak/db/conf"
+	confTarget       = "/run/forest/db/conf"
 	settingsFile     = confTarget + "/settings.json"
 	previousPassword = secretsTarget + "/password.previous"
 )
@@ -257,13 +257,13 @@ func (db *DB) createBody(s InstanceSpec) docker.CreateBody {
 	vol := db.d.FS.P(db.volumeDir(s.VolumeID))
 	stop := 60
 	env := []string{
-		"FALAK_DB_SETTINGS_FILE=" + settingsFile,
-		"FALAK_DB_SPOOL=" + spoolTarget,
+		"FOREST_DB_SETTINGS_FILE=" + settingsFile,
+		"FOREST_DB_SPOOL=" + spoolTarget,
 		passwordEnv(s.Engine) + "=" + passwordPath,
 	}
 	if isKeyValue(s.Engine) {
 		// A password rotation's overlap: the previous password stays valid across restarts until it is retired.
-		env = append(env, "FALAK_DB_PREVIOUS_PASSWORD_FILE="+previousPassword)
+		env = append(env, "FOREST_DB_PREVIOUS_PASSWORD_FILE="+previousPassword)
 	}
 	b := docker.CreateBody{
 		Image: s.ref(),
@@ -275,7 +275,7 @@ func (db *DB) createBody(s InstanceSpec) docker.CreateBody {
 			LabelEngine:          s.Engine,
 		},
 		Healthcheck: &docker.Healthcheck{
-			Test:        []string{"CMD", "falak-db", "health"},
+			Test:        []string{"CMD", "forest-db", "health"},
 			Interval:    int64(10 * time.Second),
 			Timeout:     int64(25 * time.Second),
 			Retries:     3,

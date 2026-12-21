@@ -1,4 +1,4 @@
-import { Field, Input, Select } from '@/components/falak';
+import { Field, Input, Select } from '@/components/forest';
 
 /** A service's resource limits (Limits' ResourceLimits JSON): memory in MB, CPUs in cores; unset keys are absent. */
 export interface ResourceLimits {

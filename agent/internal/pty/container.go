@@ -17,14 +17,14 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/docker"
 )
 
 // ContainerTarget is terminal.open's container (exactly one of Name and Labels).
 type ContainerTarget struct {
-	// Name: the container must exist and run (database consoles: falak-db-<id>).
+	// Name: the container must exist and run (database consoles: forest-db-<id>).
 	Name string `json:"name,omitempty"`
-	// Labels: the newest running container carrying all of them (sites: falak.site, compose project + service).
+	// Labels: the newest running container carrying all of them (sites: forest.site, compose project + service).
 	Labels map[string]string `json:"labels,omitempty"`
 	// User and Workdir are docker exec's -u and -w.
 	User    string `json:"user,omitempty"`
@@ -147,12 +147,12 @@ func hasLabels(have, want map[string]string) bool {
 
 // sessionEnv marks every process of a container session (inherited by the shell's children): a closed session's
 // processes are found by it in the host's /proc.
-const sessionEnv = "FALAK_CONSOLE_SESSION"
+const sessionEnv = "FOREST_CONSOLE_SESSION"
 
 // containerKillGrace is how long a container session's processes have after SIGHUP before SIGKILL.
 var containerKillGrace = 3 * time.Second
 
-// dockerExecArgs: exec -it -e TERM=xterm-256color -e FALAK_CONSOLE_SESSION=<sid> [-e K=V sorted] [-u user]
+// dockerExecArgs: exec -it -e TERM=xterm-256color -e FOREST_CONSOLE_SESSION=<sid> [-e K=V sorted] [-u user]
 // [-w workdir] <container> sh -c <probe>.
 func dockerExecArgs(sid, container string, t *ContainerTarget, env map[string]string) []string {
 	args := []string{"exec", "-it", "-e", "TERM=xterm-256color", "-e", sessionEnv + "=" + sid}
@@ -171,7 +171,7 @@ func dockerExecArgs(sid, container string, t *ContainerTarget, env map[string]st
 }
 
 // hangUpContainer SIGHUPs the processes of a closed container session (their environ holds
-// FALAK_CONSOLE_SESSION=<sid>; the agent is root on the host, which sees containers' processes), then SIGKILLs
+// FOREST_CONSOLE_SESSION=<sid>; the agent is root on the host, which sees containers' processes), then SIGKILLs
 // whatever is left after containerKillGrace.
 func (m *Manager) hangUpContainer(sid string) {
 	marker := []byte(sessionEnv + "=" + sid)

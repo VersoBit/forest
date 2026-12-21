@@ -21,12 +21,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/cgroup"
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/envlinks"
-	"github.com/OthmanHaba/falak/agent/internal/obs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/transport"
+	"github.com/VersoBit/forest/agent/internal/cgroup"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/envlinks"
+	"github.com/VersoBit/forest/agent/internal/obs"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/transport"
 )
 
 // InsightsPoster posts NDJSON to POST /agent/v1/insights (implemented by the transport client).
@@ -58,7 +58,7 @@ type Options struct {
 	Logger      *slog.Logger
 	// SiteID resolves a site slug to its ULID for heartbeats (optional; defaults to the slug).
 	SiteID func(slug string) string
-	// Slice is the slice unit runs go into, each as a transient scope (falak.slice on the control-plane machine, so
+	// Slice is the slice unit runs go into, each as a transient scope (forest.slice on the control-plane machine, so
 	// a job is capped with every workload); "" = the agent's own cgroup. LookupUser resolves a job's user then
 	// (default runner.Credential): the scope starts as root and setpriv drops to the user.
 	Slice      string
@@ -161,7 +161,7 @@ type Scheduler struct {
 // inSlice wraps a run in a transient scope of Options.Slice (cgroup.ScopeCommand): systemd-run starts it as root, so
 // the user is dropped by setpriv instead of the runner, with the environment the runner would have set for that user.
 func (s *Scheduler) inSlice(cmd runner.Cmd, job string) (runner.Cmd, error) {
-	sp := cgroup.ScopeSpec{SliceUnit: s.opts.Slice, Unit: "falak-cron-" + job + "-" + strconv.FormatUint(s.runs.Add(1), 10),
+	sp := cgroup.ScopeSpec{SliceUnit: s.opts.Slice, Unit: "forest-cron-" + job + "-" + strconv.FormatUint(s.runs.Add(1), 10),
 		Command: append([]string{cmd.Name}, cmd.Args...)}
 	if cmd.User != "" {
 		cred, home, err := s.opts.LookupUser(cmd.User)
@@ -431,7 +431,7 @@ func (s *Scheduler) run(ctx context.Context, j Job, scheduled time.Time) {
 	for _, k := range keys {
 		env = append(env, k+"="+j.Env[k])
 	}
-	env = append(env, "FALAK_SCHEDULE_NAME="+j.Name)
+	env = append(env, "FOREST_SCHEDULE_NAME="+j.Name)
 	started := s.opts.Clock.Now()
 	cmd := runner.Cmd{Name: "/bin/sh", Args: []string{"-c", j.Command}, User: j.User, Dir: j.Cwd, Env: env, ClearEnv: true}
 	var res runner.Result
@@ -454,7 +454,7 @@ func (s *Scheduler) run(ctx context.Context, j Job, scheduled time.Time) {
 		code = ExitTimeout
 		errMsg = "timeout after " + timeout.String()
 	case err == nil && code == ExitTimeout:
-		// The command reports its own timeout with timeout(1)'s exit code (falak-agent fn-run does).
+		// The command reports its own timeout with timeout(1)'s exit code (forest-agent fn-run does).
 		hb.Status = StatusTimeout
 		errMsg = "the command timed out (exit 124)"
 	case err != nil:
@@ -488,7 +488,7 @@ func (s *Scheduler) emitOutput(j Job, res runner.Result) {
 				continue
 			}
 			s.opts.Sink.EmitLog(obs.LogRecord{Time: s.opts.Clock.Now(), Severity: st.sev, Body: l, Site: j.Site,
-				Attrs: map[string]string{"falak.schedule.name": j.Name, "log.iostream": st.name}})
+				Attrs: map[string]string{"forest.schedule.name": j.Name, "log.iostream": st.name}})
 		}
 	}
 }
@@ -516,10 +516,10 @@ func (s *Scheduler) report(ctx context.Context, j Job, hb Heartbeat, started tim
 		started = hb.At
 	}
 	attrs := map[string]any{
-		"falak.event.type":          "scheduled_task",
-		"falak.schedule.name":       j.Name,
-		"falak.schedule.expression": j.Schedule,
-		"falak.schedule.status":     spanStatus(hb.Status),
+		"forest.event.type":          "scheduled_task",
+		"forest.schedule.name":       j.Name,
+		"forest.schedule.expression": j.Schedule,
+		"forest.schedule.status":     spanStatus(hb.Status),
 	}
 	if hb.ExitCode != nil {
 		attrs["process.exit.code"] = int64(*hb.ExitCode)
@@ -554,7 +554,7 @@ func (s *Scheduler) report(ctx context.Context, j Job, hb Heartbeat, started tim
 	}()
 }
 
-// spanStatus maps a run status to the telemetry contract's falak.schedule.status enum.
+// spanStatus maps a run status to the telemetry contract's forest.schedule.status enum.
 func spanStatus(st string) string {
 	switch st {
 	case StatusFinished:

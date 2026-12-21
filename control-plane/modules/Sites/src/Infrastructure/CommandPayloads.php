@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Sites\Infrastructure;
+namespace Forest\Sites\Infrastructure;
 
-use Falak\Limits\Contracts\ResourceLimits;
-use Falak\Servers\Contracts\Data\PhpSettings;
-use Falak\Sites\Application\SiteLogSources;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Limits\Contracts\ResourceLimits;
+use Forest\Servers\Contracts\Data\PhpSettings;
+use Forest\Sites\Application\SiteLogSources;
+use Forest\Sites\Domain\Models\Site;
 
 /**
  * Agent command payloads built by Sites (validated against contracts/agent-protocol by the gateway).
@@ -44,7 +44,7 @@ final class CommandPayloads
             'pool' => $site->slug,
             'user' => $site->unix_user,
             'group' => $site->unix_user,
-            'listen' => "/run/php/falak-{$site->slug}-{$phpVersion}.sock",
+            'listen' => "/run/php/forest-{$site->slug}-{$phpVersion}.sock",
             'pm' => $fpm['pm'],
             'max_children' => max(1, (int) $fpm['max_children']),
             'start_servers' => max(1, (int) $fpm['start_servers']),
@@ -57,7 +57,7 @@ final class CommandPayloads
         if ($site->isolated) {
             // Keep PHP inside the site's own tree. Its .env and Laravel's config cache link to the agent's tmpfs, and PHP
             // checks the resolved path.
-            $tmpfs = rtrim((string) config('sites.env_dir', '/run/falak/env'), '/')."/{$site->slug}";
+            $tmpfs = rtrim((string) config('sites.env_dir', '/run/forest/env'), '/')."/{$site->slug}";
             $payload['php_admin_values'] = ['open_basedir' => $site->rootPath()."/:/tmp/:/usr/share/php/:{$tmpfs}.env:{$tmpfs}.d/"];
         }
 

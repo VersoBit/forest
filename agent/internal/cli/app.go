@@ -1,4 +1,4 @@
-// Package cli implements the `falak` command-line client for the control-plane public API.
+// Package cli implements the `forest` command-line client for the control-plane public API.
 package cli
 
 import (
@@ -14,7 +14,7 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
 )
 
 // Exit codes.
@@ -43,13 +43,13 @@ type App struct {
 	Interactive bool
 	// ReadSecret reads a line without echo (interactive login); nil falls back to Stdin.
 	ReadSecret func() (string, error)
-	// Executable is the binary `falak update` replaces; nil means os.Executable.
+	// Executable is the binary `forest update` replaces; nil means os.Executable.
 	Executable func() (string, error)
 	// Dir is the working directory ("" = the process's).
 	Dir string
 	// GitBranch returns the current branch of the repository holding dir (nil: runs git).
 	GitBranch func(dir string) string
-	// Terminal is the local terminal for `falak console` (nil: stdin isn't a terminal).
+	// Terminal is the local terminal for `forest console` (nil: stdin isn't a terminal).
 	Terminal Terminal
 
 	// resolved global options
@@ -112,7 +112,7 @@ func (a *App) commands() []*command {
 			{name: "push", args: "<site> [--file PATH]", summary: "upload the .env (stdin or --file)", run: cmdEnvPush},
 		}},
 		{name: "logs", args: "<site> [--follow] [--since 1h] [--limit N] [--level LEVEL]", summary: "show site logs", run: cmdLogs},
-		{name: "ssh", args: "<server> [--user USER] [-- ssh args]", summary: "open an SSH session to a server (site, container and database shells: falak console)", run: cmdSSH},
+		{name: "ssh", args: "<server> [--user USER] [-- ssh args]", summary: "open an SSH session to a server (site, container and database shells: forest console)", run: cmdSSH},
 		{name: "console", args: consoleSynopsis, summary: "open a shell where a site runs, in a database container, or on a server (via the terminal relay)", run: cmdConsole},
 		netCommands(),
 		{name: "open", args: "<site> [--panel]", summary: "open a site (or its panel page) in the browser", run: cmdOpen},
@@ -121,12 +121,12 @@ func (a *App) commands() []*command {
 			{name: "list", summary: "list database containers", run: cmdDBList},
 			{name: "delete", args: "<instance> --confirm NAME [--delete-volume]", summary: "delete a database container (its volume stays unless --delete-volume)", run: cmdDBDelete},
 		}},
-		{name: "init", args: "[dir] [--yes] [--stdout] [--json] [--full] [--force] [--dockerfile] [-p PROJECT]", summary: "write a falak.yaml from the code", run: cmdInit},
-		{name: "validate", args: "[file] [-e ENV] [--format yaml|json] [--offline]", summary: "check a falak.yaml (offline; names too when logged in)", run: cmdValidate},
-		{name: "plan", args: "[file] [-e ENV] [-p PROJECT]", summary: "show what applying a falak.yaml would change", run: cmdPlan},
-		{name: "apply", args: "[file] [-e ENV] [-p PROJECT] [--allow-destroy] [--wait] [--approve [--yes]]", summary: "apply a falak.yaml (and deploy what changed)", run: cmdApply},
+		{name: "init", args: "[dir] [--yes] [--stdout] [--json] [--full] [--force] [--dockerfile] [-p PROJECT]", summary: "write a forest.yaml from the code", run: cmdInit},
+		{name: "validate", args: "[file] [-e ENV] [--format yaml|json] [--offline]", summary: "check a forest.yaml (offline; names too when logged in)", run: cmdValidate},
+		{name: "plan", args: "[file] [-e ENV] [-p PROJECT]", summary: "show what applying a forest.yaml would change", run: cmdPlan},
+		{name: "apply", args: "[file] [-e ENV] [-p PROJECT] [--allow-destroy] [--wait] [--approve [--yes]]", summary: "apply a forest.yaml (and deploy what changed)", run: cmdApply},
 		{name: "config", summary: "config as code", subs: []*command{
-			{name: "export", args: "[project] [-e ENV] [-o FILE] [--format yaml|json]", summary: "write a project's current state as a falak.yaml", run: cmdConfigExport},
+			{name: "export", args: "[project] [-e ENV] [-o FILE] [--format yaml|json]", summary: "write a project's current state as a forest.yaml", run: cmdConfigExport},
 			{name: "unmanaged", args: "[-e ENV] [-p PROJECT]", summary: "list what runs detached (kept, no longer managed)", run: cmdConfigUnmanaged},
 			{name: "source", summary: "the repository file a project follows", subs: []*command{
 				{name: "show", args: "[-p PROJECT]", summary: "show a project's config source", run: cmdConfigSourceShow},
@@ -141,11 +141,11 @@ func (a *App) commands() []*command {
 		}},
 		{name: "approve", args: "<run> [--comment TEXT] [--yes]", summary: "approve a config run waiting for an approval", run: cmdApprove},
 		{name: "reject", args: "<run> [--comment TEXT] [--yes]", summary: "reject a config run waiting for an approval", run: cmdReject},
-		{name: "drift", args: "[-e ENV] [-p PROJECT] [--check]", summary: "compare an environment with its last applied falak.yaml", run: cmdDrift},
+		{name: "drift", args: "[-e ENV] [-p PROJECT] [--check]", summary: "compare an environment with its last applied forest.yaml", run: cmdDrift},
 		sandboxCommands(),
-		{name: "mcp", summary: "run the MCP server on stdio (sandbox tools for AI agents: claude mcp add falak -- falak mcp)", run: cmdMCP},
+		{name: "mcp", summary: "run the MCP server on stdio (sandbox tools for AI agents: claude mcp add forest -- forest mcp)", run: cmdMCP},
 		skillCommands(),
-		{name: "update", args: "[--version vX.Y.Z] [--check]", summary: "update this falak binary to the latest release (checksum verified)", run: cmdUpdate},
+		{name: "update", args: "[--version vX.Y.Z] [--check]", summary: "update this forest binary to the latest release (checksum verified)", run: cmdUpdate},
 		{name: "version", summary: "print the version", run: func(_ context.Context, a *App, _ []string) error {
 			fmt.Fprintln(a.Stdout, a.Version)
 			return nil
@@ -173,7 +173,7 @@ func (a *App) Run(ctx context.Context, argv []string) int {
 	if errors.As(err, &ee) && ee.err == nil {
 		return ee.code
 	}
-	fmt.Fprintln(a.Stderr, "falak:", err)
+	fmt.Fprintln(a.Stderr, "forest:", err)
 	switch {
 	case errors.As(err, &ue):
 		return ExitUsage
@@ -184,9 +184,9 @@ func (a *App) Run(ctx context.Context, argv []string) int {
 }
 
 func (a *App) dispatch(ctx context.Context, argv []string) error {
-	// Leading global flags: falak --json servers list
+	// Leading global flags: forest --json servers list
 	cmds := a.commands()
-	gfs := a.flagSet("falak")
+	gfs := a.flagSet("forest")
 	showVersion := gfs.Bool("version", false, "print the version")
 	gfs.Usage = func() { a.usage(a.Stderr, cmds, "") }
 	if err := gfs.Parse(argv); err != nil {
@@ -206,7 +206,7 @@ func (a *App) dispatch(ctx context.Context, argv []string) error {
 	}
 	cmd, prefix, rest := find(cmds, argv)
 	if cmd == nil {
-		return usagef("unknown command %q (run `falak help`)", strings.Join(prefix, " "))
+		return usagef("unknown command %q (run `forest help`)", strings.Join(prefix, " "))
 	}
 	if cmd.run == nil { // group without subcommand → first sub (servers → servers list)
 		if len(rest) > 0 && !strings.HasPrefix(rest[0], "-") {
@@ -243,8 +243,8 @@ func find(cmds []*command, argv []string) (*command, []string, []string) {
 }
 
 func (a *App) usage(w io.Writer, cmds []*command, _ string) {
-	fmt.Fprintln(w, "falak — Falak control-plane CLI")
-	fmt.Fprintln(w, "\nusage: falak [--json] [--url URL] [--token TOKEN] <command> [args]")
+	fmt.Fprintln(w, "forest — Forest control-plane CLI")
+	fmt.Fprintln(w, "\nusage: forest [--json] [--url URL] [--token TOKEN] <command> [args]")
 	fmt.Fprintln(w, "\ncommands:")
 	// Names only: a command's arguments (some run past 200 columns) would push every summary off screen; `-h` shows them.
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
@@ -258,9 +258,9 @@ func (a *App) usage(w io.Writer, cmds []*command, _ string) {
 		fmt.Fprintf(tw, "  %s\t%s\n", c.name, c.summary)
 	}
 	tw.Flush()
-	fmt.Fprintln(w, "\nfalak <command> -h shows a command's arguments and flags.")
-	fmt.Fprintln(w, "\nenvironment: FALAK_URL, FALAK_TOKEN (override stored credentials; for CI), FALAK_CONFIG_DIR, FALAK_PROJECT (plan, apply, runs, drift, export)")
-	fmt.Fprintln(w, "exit codes: 0 ok, 1 error, 2 usage, 3 deployment failed, 4 newer function version (fn deploy), 5 invalid falak.yaml, 6 waits for an approval (apply, approve), 7 drifted (drift)")
+	fmt.Fprintln(w, "\nforest <command> -h shows a command's arguments and flags.")
+	fmt.Fprintln(w, "\nenvironment: FOREST_URL, FOREST_TOKEN (override stored credentials; for CI), FOREST_CONFIG_DIR, FOREST_PROJECT (plan, apply, runs, drift, export)")
+	fmt.Fprintln(w, "exit codes: 0 ok, 1 error, 2 usage, 3 deployment failed, 4 newer function version (fn deploy), 5 invalid forest.yaml, 6 waits for an approval (apply, approve), 7 drifted (drift)")
 }
 
 // flagSet returns a FlagSet with the global flags registered.
@@ -268,8 +268,8 @@ func (a *App) flagSet(name string) *flag.FlagSet {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(a.Stderr)
 	fs.BoolVar(&a.jsonOut, "json", a.jsonOut, "print JSON")
-	fs.StringVar(&a.baseURL, "url", a.baseURL, "control-plane URL (env FALAK_URL)")
-	fs.StringVar(&a.token, "token", a.token, "API token (env FALAK_TOKEN)")
+	fs.StringVar(&a.baseURL, "url", a.baseURL, "control-plane URL (env FOREST_URL)")
+	fs.StringVar(&a.token, "token", a.token, "API token (env FOREST_TOKEN)")
 	return fs
 }
 
@@ -280,11 +280,11 @@ func (a *App) flagErr(err error) error {
 	return usageError{err.Error()}
 }
 
-// parse parses flags interspersed with positionals ("falak deploy app --wait") and checks the
+// parse parses flags interspersed with positionals ("forest deploy app --wait") and checks the
 // positional count.
 func (a *App) parse(fs *flag.FlagSet, args []string, minPos, maxPos int, synopsis string) ([]string, error) {
 	fs.Usage = func() {
-		fmt.Fprintf(a.Stderr, "usage: falak %s %s\n", fs.Name(), synopsis)
+		fmt.Fprintf(a.Stderr, "usage: forest %s %s\n", fs.Name(), synopsis)
 		fs.PrintDefaults()
 	}
 	var pos []string
@@ -300,7 +300,7 @@ func (a *App) parse(fs *flag.FlagSet, args []string, minPos, maxPos int, synopsi
 		args = args[1:]
 	}
 	if len(pos) < minPos || (maxPos >= 0 && len(pos) > maxPos) {
-		return nil, usagef("usage: falak %s %s", fs.Name(), synopsis)
+		return nil, usagef("usage: forest %s %s", fs.Name(), synopsis)
 	}
 	return pos, nil
 }
@@ -315,10 +315,10 @@ func (a *App) api() (api.API, error) {
 		return nil, err
 	}
 	if creds.URL == "" {
-		return nil, errors.New("no control-plane URL: run `falak login --url https://falak.example.com` or set FALAK_URL")
+		return nil, errors.New("no control-plane URL: run `forest login --url https://forest.example.com` or set FOREST_URL")
 	}
 	if creds.Token == "" {
-		return nil, errors.New("not logged in: run `falak login` or set FALAK_TOKEN")
+		return nil, errors.New("not logged in: run `forest login` or set FOREST_TOKEN")
 	}
 	a.client = a.newAPI(creds.URL, creds.Token)
 	return a.client, nil
@@ -328,7 +328,7 @@ func (a *App) newAPI(url, token string) api.API {
 	if a.NewAPI != nil {
 		return a.NewAPI(url, token)
 	}
-	return api.New(url, token, "falak-cli/"+a.Version)
+	return api.New(url, token, "forest-cli/"+a.Version)
 }
 
 func (a *App) configDir() (string, error) {
@@ -351,10 +351,10 @@ func (a *App) creds() (Credentials, error) {
 	if err != nil {
 		return c, fmt.Errorf("read credentials: %w", err)
 	}
-	if v := a.Getenv("FALAK_URL"); v != "" {
+	if v := a.Getenv("FOREST_URL"); v != "" {
 		c.URL = v
 	}
-	if v := a.Getenv("FALAK_TOKEN"); v != "" {
+	if v := a.Getenv("FOREST_TOKEN"); v != "" {
 		c.Token = v
 	}
 	if a.baseURL != "" {

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Sandboxes\Infrastructure;
+namespace Forest\Sandboxes\Infrastructure;
 
-use Falak\Limits\Contracts\CapacitySource;
-use Falak\Limits\Contracts\Data\CapacityItem;
-use Falak\Sandboxes\Domain\Models\Sandbox;
+use Forest\Limits\Contracts\CapacitySource;
+use Forest\Limits\Contracts\Data\CapacityItem;
+use Forest\Sandboxes\Domain\Models\Sandbox;
 
 /**
  * Live sandboxes on a server, each with its memory and CPU limits (a sandbox's memory is a hard cgroup limit).

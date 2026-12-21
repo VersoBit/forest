@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Terminal\Infrastructure;
+namespace Forest\Terminal\Infrastructure;
 
-use Falak\Terminal\Domain\Models\TerminalSession;
+use Forest\Terminal\Domain\Models\TerminalSession;
 use Illuminate\Support\Str;
 
 /**
  * Tokens the terminal relay accepts (docs/plans/CONSOLE.md "Tokens"): b64url(payload) "." b64url(HMAC-SHA256), keyed by
- * HMAC-SHA256(APP_KEY bytes, "falak-terminal-relay/v1"). The relay derives the same key from the same APP_KEY.
+ * HMAC-SHA256(APP_KEY bytes, "forest-terminal-relay/v1"). The relay derives the same key from the same APP_KEY.
  */
 final class RelayTokens
 {
-    public const KEY_CONTEXT = 'falak-terminal-relay/v1';
+    public const KEY_CONTEXT = 'forest-terminal-relay/v1';
 
     public function __construct(private readonly ?string $appKey = null) {}
 
@@ -20,7 +20,7 @@ final class RelayTokens
         return (bool) config('terminal.relay.enabled', false);
     }
 
-    /** The relay's client base URL: FALAK_TERMINAL_RELAY_URL, else APP_URL with ws(s):// plus /terminal/v1. */
+    /** The relay's client base URL: FOREST_TERMINAL_RELAY_URL, else APP_URL with ws(s):// plus /terminal/v1. */
     public static function baseUrl(): string
     {
         $url = config('terminal.relay.url');

@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Config\Application\Reading\ConfigReader;
-use Falak\Config\Application\Validation\FileCheck;
-use Falak\Config\Tests\Support\ConfigCases;
+use Forest\Config\Application\Reading\ConfigReader;
+use Forest\Config\Application\Validation\FileCheck;
+use Forest\Config\Tests\Support\ConfigCases;
 
 // The module's reader (src) follows the same rules as the shared cases.
 
@@ -25,7 +25,7 @@ test('the reader reads every shared case like the contract', function (string $k
 });
 
 $yaml = <<<'YAML'
-    $schema: https://falak.sh/schema/v1.json   # the schema
+    $schema: https://raw.githubusercontent.com/VersoBit/forest/main/contracts/config/v1.schema.json   # the schema
     version: 1
     units:
       web:

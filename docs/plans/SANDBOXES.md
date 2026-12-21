@@ -31,9 +31,9 @@ host, needs no KVM (systrap platform), plugs into Docker as a runtime, and has c
 **The agent drives `runsc` directly, not through Docker.** Docker 29 cannot restore a runsc checkpoint (and its
 embedded DNS doesn't work under gVisor), so Docker is used only to pull images and export them as a base rootfs.
 Per sandbox the agent owns: an OCI bundle (`runsc spec`, patched), a network namespace with a veth on the `br-sbx`
-bridge, a cgroup for CPU/memory/pids, and `runsc --root=/run/falak-sbx run|exec|checkpoint|restore|pause|resume|delete`.
+bridge, a cgroup for CPU/memory/pids, and `runsc --root=/run/forest-sbx run|exec|checkpoint|restore|pause|resume|delete`.
 
-- **Base rootfs:** one read-only rootfs per image (`/var/lib/falak/sandboxes/images/<digest>`), shared by every
+- **Base rootfs:** one read-only rootfs per image (`/var/lib/forest/sandboxes/images/<digest>`), shared by every
   sandbox of that image.
 - **Writes:** `--overlay2=root:self,size=<disk>`: the sandbox's writes go to a sparse filestore file, capped at the
   disk quota (enforced exactly). The host rootfs is never modified.
@@ -56,7 +56,7 @@ sandbox_execs    id, sandbox_id, actor, cmd (redacted), cwd, exit_code, duration
                  started_at   (the audit trail; output itself is not stored by default)
 ```
 
-runsc container id `falak-sbx-<id>`, state under `/var/lib/falak/sandboxes/<id>` (bundle, filestore, snapshots under `snapshots/`).
+runsc container id `forest-sbx-<id>`, state under `/var/lib/forest/sandboxes/<id>` (bundle, filestore, snapshots under `snapshots/`).
 
 ## Life cycle
 
@@ -112,30 +112,30 @@ organization audit log (`Identity\Contracts\AuditLog`).
 The main agent use case is "clone my repo, let the agent work, give me the result".
 - **In:** `repo` on create clones a git URL (token from Secrets, never stored in the sandbox env after clone), or
   `PUT files` / a tarball upload.
-- **Out (v0.20):** `GET files` and `falak sandbox cp`; `falak sandbox diff` = `git diff` of the cloned repo.
+- **Out (v0.20):** `GET files` and `forest sandbox cp`; `forest sandbox diff` = `git diff` of the cloned repo.
 - **Out (v0.22):** diff against a snapshot (any files, not just git), open a PR, promote to site.
 
 ## MCP
 
-`falak mcp` is a stdio MCP server in the existing CLI binary, using the CLI's login. Tools:
+`forest mcp` is a stdio MCP server in the existing CLI binary, using the CLI's login. Tools:
 
 | v0.20 | v0.21 |
 |---|---|
 | `sandbox_create`, `sandbox_list`, `sandbox_exec`, `sandbox_read_file`, `sandbox_write_file`, `sandbox_list_files`, `sandbox_kill`, `sandbox_extend` | `sandbox_snapshot`, `sandbox_fork`, `sandbox_pause`, `sandbox_resume` |
 
-Set up in Claude Code with `claude mcp add falak -- falak mcp`. The falak skill (`skills/falak` and its embedded copy)
+Set up in Claude Code with `claude mcp add forest -- forest mcp`. The forest skill (`skills/forest` and its embedded copy)
 gets a sandboxes section: use a sandbox for anything destructive, snapshot before risky steps, kill when done.
 
 ## CLI
 
 ```
-falak sandbox create [--image I | --template T | --from SNAPSHOT] [--cpus --memory --disk --ttl --network --allow]
-falak sandbox ls | show <id> | kill <id> | extend <id> 30m
-falak sandbox ssh <id>                  (terminal relay; no ports open)
-falak sandbox exec <id> -- <cmd...>
-falak sandbox cp <src> <dst>            (sbx:<id>:/path on either side)
-falak sandbox snapshot <id> | fork <snapshot> [-n 3] | pause | resume     (v0.21)
-falak mcp
+forest sandbox create [--image I | --template T | --from SNAPSHOT] [--cpus --memory --disk --ttl --network --allow]
+forest sandbox ls | show <id> | kill <id> | extend <id> 30m
+forest sandbox ssh <id>                  (terminal relay; no ports open)
+forest sandbox exec <id> -- <cmd...>
+forest sandbox cp <src> <dst>            (sbx:<id>:/path on either side)
+forest sandbox snapshot <id> | fork <snapshot> [-n 3] | pause | resume     (v0.21)
+forest mcp
 ```
 
 ## Network
@@ -143,11 +143,11 @@ falak mcp
 | Mode | Reaches |
 |---|---|
 | `none` | Nothing (loopback only) |
-| `internet` (default) | The internet. Not RFC1918/CGNAT/link-local (cloud metadata 169.254.169.254), not the host, not other sandboxes, not Falak's environment networks |
+| `internet` (default) | The internet. Not RFC1918/CGNAT/link-local (cloud metadata 169.254.169.254), not the host, not other sandboxes, not Forest's environment networks |
 | `allowlist` | Only the listed hosts (via an egress proxy; spike decides) |
 
 Each sandbox gets its own network namespace on the bridge `br-sbx` (its own subnet). The agent owns a
-`FALAK-SBX` iptables chain (jumped to from `FORWARD` and `INPUT`, re-applied at agent start so it survives Docker
+`FOREST-SBX` iptables chain (jumped to from `FORWARD` and `INPUT`, re-applied at agent start so it survives Docker
 and firewall reloads):
 
 - drop to 169.254.0.0/16, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10 and the server's own addresses;
@@ -178,7 +178,7 @@ New package `agent/internal/sandbox`, registered in `agent.go`, feature `sandbox
 
 | Command | Does |
 |---|---|
-| `sandbox.prepare` | Install runsc from gVisor's apt repo (pinned release), create `br-sbx` + the `FALAK-SBX` chain (idempotent; runs on first use) |
+| `sandbox.prepare` | Install runsc from gVisor's apt repo (pinned release), create `br-sbx` + the `FOREST-SBX` chain (idempotent; runs on first use) |
 | `sandbox.create` | Pull the image, export it as a base rootfs once, write the bundle, create netns + cgroup, `runsc run --detach`; optional git clone |
 | `sandbox.exec` | `runsc exec` with timeout, separate stdout/stderr, output caps |
 | `sandbox.files.read/write/list/delete` | tar streams through `runsc exec` (`tar -c`/`tar -x`), so no host path is ever opened |
@@ -209,7 +209,7 @@ job (TTL, stuck `creating`), `HandleCommandOutcome` listener, `SandboxPolicy`, A
 
 | Release | Contents |
 |---|---|
-| v0.20.0 | Create (image), exec, files, console, kill, TTL + reaper, network modes, limits + quotas, exec audit, `falak sandbox`, `falak mcp`, skill, dashboard list + detail |
+| v0.20.0 | Create (image), exec, files, console, kill, TTL + reaper, network modes, limits + quotas, exec audit, `forest sandbox`, `forest mcp`, skill, dashboard list + detail |
 | v0.21.0 | Snapshot (disk + memory), fork, pause/resume, idle pause, templates (snapshot of a prepared image), database fork into a sandbox |
 | v0.23.0 | Diff vs snapshot, open a PR, promote to site (v0.22.0 shipped the AI templates) |
 | Later | Preview URLs (expose a port through Edge): deferred by the user, 2026-10-17 |
@@ -223,7 +223,7 @@ These are fixed before the three lanes (agent, control plane, CLI) start, so the
 ### Ids and names
 
 - Sandbox id: lower-case ULID (26 chars, `^[0-9a-z]{26}$`), created by the control plane.
-- runsc container id `falak-sbx-<id>`; state dir `/var/lib/falak/sandboxes/<id>`; runsc root `/run/falak-sbx`.
+- runsc container id `forest-sbx-<id>`; state dir `/var/lib/forest/sandboxes/<id>`; runsc root `/run/forest-sbx`.
 - Agent feature: `sandbox.v1` (reported in `version.go` features).
 
 ### Agent commands (`contracts/agent-protocol/commands/sandbox.*.schema.json`)
@@ -249,7 +249,7 @@ These are fixed before the three lanes (agent, control plane, CLI) start, so the
 ### Terminal
 
 `terminal.open` gains an optional `sandbox: {id}` target (exclusive with `container`). The agent runs
-`runsc --root=/run/falak-sbx exec falak-sbx-<id> /bin/sh -lc 'command -v bash >/dev/null 2>&1 && exec bash -l; exec sh -l'` under the
+`runsc --root=/run/forest-sbx exec forest-sbx-<id> /bin/sh -lc 'command -v bash >/dev/null 2>&1 && exec bash -l; exec sh -l'` under the
 existing pty + relay code. Control plane: `TerminalSession::TARGET_SANDBOX`, `ConsoleTargets::forSandbox`, route
 `POST /api/v1/sandboxes/{sandbox}/console` (returns the same body as the other console routes).
 
@@ -289,7 +289,7 @@ registry's name before pulling and refuses it when any address isn't public (`12
 `sandbox.extend` and changes nothing when the agent can't be told (503); one still creating takes the new expiry once
 its create succeeded (both under the row's lock, so an extend racing the create's result is sent either way);
 `agent_expires_at` is what the agent answered, and SyncSandboxes sends `sandbox.extend` again while it differs. Exec, files.read and files.list results are forgotten in the control plane once the request read
-them (`x-falak-forget-result`), and CommandFinished/CommandFailed carry no result for those types (queued listeners
+them (`x-forest-forget-result`), and CommandFinished/CommandFailed carry no result for those types (queued listeners
 would copy it into Redis); queued command listeners of other modules skip `sandbox.*` commands (`SkipsSandboxCommands`). Throttles: create 30/min, exec 120/min per token.
 
 ### Quotas (`config/sandboxes.php`, defaults)
@@ -300,7 +300,7 @@ agent refuses a pull, an export or a start that would leave less than min(10%, 5
 `disk_mb`), cancels a pull at that floor, and refuses images over 10 GiB. Placement: the given server, else the active app server with the
 `sandbox.v1` feature and the most free memory; servers can opt out (`servers.sandboxes_enabled`, default true).
 
-### MCP tools (`falak mcp`, stdio, JSON-RPC 2.0, protocol 2025-06-18)
+### MCP tools (`forest mcp`, stdio, JSON-RPC 2.0, protocol 2025-06-18)
 
 `sandbox_create {image?, name?, ttl?, network?, cpus?, memory_mb?, repo_url?}`, `sandbox_list {}`,
 `sandbox_exec {id, command, cwd?, timeout?}`, `sandbox_read_file {id, path}`, `sandbox_write_file {id, path, content}`,
@@ -314,7 +314,7 @@ Fixed before the lanes start, as for v0.20. Everything in v0.20 stays as it is.
 ### Concepts
 
 - **Snapshot:** a frozen copy of a sandbox at one moment: its memory, its running processes and everything it wrote
-  (`runsc checkpoint`). It lives on the sandbox's server, under `/var/lib/falak/sandboxes/snapshots/<snapshot id>`
+  (`runsc checkpoint`). It lives on the sandbox's server, under `/var/lib/forest/sandboxes/snapshots/<snapshot id>`
   (root-only), and outlives the sandbox. It keeps the base image it needs: the image GC never removes a base rootfs a
   snapshot uses.
 - **Restore / fork:** a new sandbox made from a snapshot (`runsc restore` into a new bundle and a new netns, so it gets
@@ -388,12 +388,12 @@ Quotas (config, defaults): `max_snapshots` 20 per organization, `max_snapshot_st
 ### CLI and MCP
 
 ```
-falak sandbox snapshot <sandbox> [--name N] [--stop]        → prints the snapshot
-falak sandbox snapshots [--sandbox S]                        (ls) | snapshot rm <snapshot>
-falak sandbox fork <snapshot> [-n 3] [--name N] [--ttl] [--env K=V] [--idle-pause 10m]
-falak sandbox create --from <snapshot> | --idle-pause 10m | --db <instance>/<database>
-falak sandbox pause <sandbox> | resume <sandbox>
-falak sandbox db <sandbox> <instance>/<database>
+forest sandbox snapshot <sandbox> [--name N] [--stop]        → prints the snapshot
+forest sandbox snapshots [--sandbox S]                        (ls) | snapshot rm <snapshot>
+forest sandbox fork <snapshot> [-n 3] [--name N] [--ttl] [--env K=V] [--idle-pause 10m]
+forest sandbox create --from <snapshot> | --idle-pause 10m | --db <instance>/<database>
+forest sandbox pause <sandbox> | resume <sandbox>
+forest sandbox db <sandbox> <instance>/<database>
 ```
 `<instance>` accepts an instance id or name. MCP tools added: `sandbox_snapshot {id, name?}`,
 `sandbox_fork {snapshot, count?, ttl?}`, `sandbox_pause {id}`, `sandbox_resume {id}`, `sandbox_list_snapshots {}`;

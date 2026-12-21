@@ -1,27 +1,27 @@
 <?php
 
-use Falak\Databases\Domain\Enums\ResourceStatus;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Domain\Models\DatabaseUser;
-use Falak\Databases\Domain\Models\Grant;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Deployments\Domain\Models\DeploymentStep;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Projects\Application\Actions\CreateEnvironment;
-use Falak\Projects\Application\Actions\LinkService;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Projects\Domain\Models\Environment;
-use Falak\Projects\Domain\Models\Project;
-use Falak\Projects\Domain\Models\Service;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Sites\Contracts\Data\SharedPath;
-use Falak\Sites\Contracts\TargetRole;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\Volumes\Contracts\ServiceVolumes;
+use Forest\Databases\Domain\Enums\ResourceStatus;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Models\DatabaseUser;
+use Forest\Databases\Domain\Models\Grant;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Deployments\Domain\Models\DeploymentStep;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Projects\Application\Actions\CreateEnvironment;
+use Forest\Projects\Application\Actions\LinkService;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Projects\Domain\Models\Environment;
+use Forest\Projects\Domain\Models\Project;
+use Forest\Projects\Domain\Models\Service;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Sites\Contracts\Data\SharedPath;
+use Forest\Sites\Contracts\TargetRole;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\Volumes\Contracts\ServiceVolumes;
 use Illuminate\Support\Str;
 
 require_once __DIR__.'/../../../Sites/tests/Support/helpers.php';
@@ -60,8 +60,8 @@ function projects_site(Organization $organization, string $name, array $variable
         'framework' => 'laravel',
         'php_version' => '8.4',
         'web_directory' => 'public',
-        'unix_user' => 'falak',
-        'deploy_script' => "\$FALAK_FETCH\n\$FALAK_ACTIVATE\n",
+        'unix_user' => 'forest',
+        'deploy_script' => "\$FOREST_FETCH\n\$FOREST_ACTIVATE\n",
         'laravel' => ['scheduler' => true],
         'test_domain_enabled' => false,
         ...$attributes,

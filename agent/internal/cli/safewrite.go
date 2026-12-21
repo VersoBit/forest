@@ -33,7 +33,7 @@ func writeInRepo(root, rel string, content []byte, replace bool) error {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, ".falak-init-*")
+	tmp, err := os.CreateTemp(dir, ".forest-init-*")
 	if err != nil {
 		return err
 	}

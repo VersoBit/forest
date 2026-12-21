@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Functions\Application;
+namespace Forest\Functions\Application;
 
 use Illuminate\Validation\ValidationException;
 

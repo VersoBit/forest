@@ -1,7 +1,7 @@
 <?php
 
-use Falak\Uptime\Http\Controllers\MonitorController;
-use Falak\Uptime\Http\Controllers\StatusPageController;
+use Forest\Uptime\Http\Controllers\MonitorController;
+use Forest\Uptime\Http\Controllers\StatusPageController;
 use Illuminate\Support\Facades\Route;
 
 $ulid = '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}';

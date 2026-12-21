@@ -1,11 +1,11 @@
 <?php
 
-use Falak\Databases\Domain\Enums\StorageDriver;
-use Falak\Databases\Domain\Models\StorageProvider;
-use Falak\Databases\Infrastructure\ObjectStorage\ObjectStores;
-use Falak\Databases\Infrastructure\ObjectStorage\StorageRequestFailed;
-use Falak\Identity\Contracts\Role;
-use Falak\Kernel\Support\Aws\SigV4Signer;
+use Forest\Databases\Domain\Enums\StorageDriver;
+use Forest\Databases\Domain\Models\StorageProvider;
+use Forest\Databases\Infrastructure\ObjectStorage\ObjectStores;
+use Forest\Databases\Infrastructure\ObjectStorage\StorageRequestFailed;
+use Forest\Identity\Contracts\Role;
+use Forest\Kernel\Support\Aws\SigV4Signer;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -20,17 +20,17 @@ beforeEach(function () {
 });
 
 dataset('drivers', [
-    's3' => [['driver' => 's3', 'region' => 'eu-central-1'], 'https://s3.eu-central-1.amazonaws.com', false, 'https://falak-backups.s3.eu-central-1.amazonaws.com/acme/x.sql.gz'],
-    'r2' => [['driver' => 'r2', 'account_id' => str_repeat('ab', 16)], 'https://'.str_repeat('ab', 16).'.r2.cloudflarestorage.com', true, 'https://'.str_repeat('ab', 16).'.r2.cloudflarestorage.com/falak-backups/acme/x.sql.gz'],
-    'b2' => [['driver' => 'b2', 'region' => 'us-west-004'], 'https://s3.us-west-004.backblazeb2.com', false, 'https://falak-backups.s3.us-west-004.backblazeb2.com/acme/x.sql.gz'],
-    'spaces' => [['driver' => 'spaces', 'region' => 'fra1'], 'https://fra1.digitaloceanspaces.com', false, 'https://falak-backups.fra1.digitaloceanspaces.com/acme/x.sql.gz'],
-    'minio' => [['driver' => 'minio', 'endpoint' => 'https://minio.example.com:9000'], 'https://minio.example.com:9000', true, 'https://minio.example.com:9000/falak-backups/acme/x.sql.gz'],
+    's3' => [['driver' => 's3', 'region' => 'eu-central-1'], 'https://s3.eu-central-1.amazonaws.com', false, 'https://forest-backups.s3.eu-central-1.amazonaws.com/acme/x.sql.gz'],
+    'r2' => [['driver' => 'r2', 'account_id' => str_repeat('ab', 16)], 'https://'.str_repeat('ab', 16).'.r2.cloudflarestorage.com', true, 'https://'.str_repeat('ab', 16).'.r2.cloudflarestorage.com/forest-backups/acme/x.sql.gz'],
+    'b2' => [['driver' => 'b2', 'region' => 'us-west-004'], 'https://s3.us-west-004.backblazeb2.com', false, 'https://forest-backups.s3.us-west-004.backblazeb2.com/acme/x.sql.gz'],
+    'spaces' => [['driver' => 'spaces', 'region' => 'fra1'], 'https://fra1.digitaloceanspaces.com', false, 'https://forest-backups.fra1.digitaloceanspaces.com/acme/x.sql.gz'],
+    'minio' => [['driver' => 'minio', 'endpoint' => 'https://minio.example.com:9000'], 'https://minio.example.com:9000', true, 'https://minio.example.com:9000/forest-backups/acme/x.sql.gz'],
 ]);
 
 it('creates providers with derived endpoints and encrypted credentials', function (array $input, string $endpoint, bool $pathStyle, string $objectUrl) {
     $this->post('/databases/storage', [
         'name' => 'Primary',
-        'bucket' => 'falak-backups',
+        'bucket' => 'forest-backups',
         'prefix' => '/acme/',
         'access_key_id' => 'AKIAEXAMPLEKEY123456',
         'secret_access_key' => 'very-secret-value',
@@ -58,7 +58,7 @@ it('never sends credentials to the UI', function () {
 });
 
 it('requires https endpoints and the r2 account id', function () {
-    $base = ['name' => 'X', 'bucket' => 'falak-backups', 'access_key_id' => 'a', 'secret_access_key' => 'b'];
+    $base = ['name' => 'X', 'bucket' => 'forest-backups', 'access_key_id' => 'a', 'secret_access_key' => 'b'];
 
     $this->post('/databases/storage', [...$base, 'driver' => 'minio', 'endpoint' => 'http://minio.local'])->assertSessionHasErrors('endpoint');
     $this->post('/databases/storage', [...$base, 'driver' => 'r2'])->assertSessionHasErrors('account_id');
@@ -68,14 +68,14 @@ it('requires https endpoints and the r2 account id', function () {
 it('keeps stored credentials when the secret is left blank on update', function () {
     $provider = databases_provider($this->organization, ['verified_at' => now()]);
 
-    $this->put("/databases/storage/{$provider->id}", ['name' => 'Renamed', 'driver' => 's3', 'region' => 'eu-central-1', 'bucket' => 'falak-backups'])->assertSessionHasNoErrors();
+    $this->put("/databases/storage/{$provider->id}", ['name' => 'Renamed', 'driver' => 's3', 'region' => 'eu-central-1', 'bucket' => 'forest-backups'])->assertSessionHasNoErrors();
 
     expect($provider->refresh())
         ->name->toBe('Renamed')
         ->secret_access_key->toBe('super-secret-access-key-value')
         ->verified_at->not->toBeNull();
 
-    $this->put("/databases/storage/{$provider->id}", ['name' => 'Renamed', 'driver' => 's3', 'region' => 'eu-central-1', 'bucket' => 'falak-backups', 'secret_access_key' => 'rotated'])->assertSessionHasNoErrors();
+    $this->put("/databases/storage/{$provider->id}", ['name' => 'Renamed', 'driver' => 's3', 'region' => 'eu-central-1', 'bucket' => 'forest-backups', 'secret_access_key' => 'rotated'])->assertSessionHasNoErrors();
     expect($provider->refresh())->secret_access_key->toBe('rotated')->verified_at->toBeNull();
 });
 
@@ -88,7 +88,7 @@ it('verifies a provider with a signed PUT and DELETE of a probe object', functio
     expect($provider->refresh()->verified_at)->not->toBeNull();
     Http::assertSentInOrder([
         fn (Request $r) => $r->method() === 'PUT'
-            && str_starts_with($r->url(), 'https://falak-backups.s3.eu-central-1.amazonaws.com/acme/.falak-verify-')
+            && str_starts_with($r->url(), 'https://forest-backups.s3.eu-central-1.amazonaws.com/acme/.forest-verify-')
             && str_starts_with($r->header('Authorization')[0], 'AWS4-HMAC-SHA256 Credential=AKIAEXAMPLEKEY123456/')
             && $r->header('x-amz-content-sha256')[0] === hash('sha256', $r->body()),
         fn (Request $r) => $r->method() === 'DELETE' && str_contains($r->header('Authorization')[0], 'SignedHeaders=host;x-amz-content-sha256;x-amz-date'),
@@ -99,7 +99,7 @@ it('sends a PUT whose headers are exactly the ones it signed (one Content-Type)'
     Http::fake(['*' => Http::response('', 200)]);
     $provider = databases_provider($this->organization);
 
-    app(ObjectStores::class)->for($provider)->put('acme/probe.txt', 'falak', 'text/plain');
+    app(ObjectStores::class)->for($provider)->put('acme/probe.txt', 'forest', 'text/plain');
 
     Http::assertSent(function (Request $r) use ($provider) {
         expect($r->method())->toBe('PUT')->and($r->toPsrRequest()->getHeader('content-type'))->toBe(['text/plain']);
@@ -125,7 +125,7 @@ it('follows no redirects from a storage endpoint', function () {
     Http::fake(['*' => Http::response('', 307, ['Location' => 'http://169.254.169.254/latest/meta-data'])]);
     $provider = databases_provider($this->organization);
 
-    expect(fn () => app(ObjectStores::class)->for($provider)->put('acme/probe.txt', 'falak', 'text/plain'))->toThrow(StorageRequestFailed::class, 'HTTP 307');
+    expect(fn () => app(ObjectStores::class)->for($provider)->put('acme/probe.txt', 'forest', 'text/plain'))->toThrow(StorageRequestFailed::class, 'HTTP 307');
     Http::assertSentCount(1);
 });
 
@@ -161,7 +161,7 @@ it('refuses to delete providers used by schedules', function () {
 
 it('refuses storage endpoints on private addresses unless allowed', function () {
     Http::fake(['*' => Http::response('', 200)]);
-    $base = ['name' => 'Lan', 'driver' => 'minio', 'bucket' => 'falak-backups', 'access_key_id' => 'a', 'secret_access_key' => 'b'];
+    $base = ['name' => 'Lan', 'driver' => 'minio', 'bucket' => 'forest-backups', 'access_key_id' => 'a', 'secret_access_key' => 'b'];
 
     $this->post('/databases/storage', [...$base, 'endpoint' => 'https://127.0.0.1:9000'])->assertSessionHasErrors('endpoint');
     $this->post('/databases/storage', [...$base, 'endpoint' => 'https://169.254.169.254'])->assertSessionHasErrors('endpoint');
@@ -178,7 +178,7 @@ it('refuses storage endpoints on private addresses unless allowed', function () 
 
 it('ignores the private-endpoint setting on a managed install', function () {
     Http::fake(['*' => Http::response('', 200)]);
-    $base = ['name' => 'Lan', 'driver' => 'minio', 'bucket' => 'falak-backups', 'access_key_id' => 'a', 'secret_access_key' => 'b'];
+    $base = ['name' => 'Lan', 'driver' => 'minio', 'bucket' => 'forest-backups', 'access_key_id' => 'a', 'secret_access_key' => 'b'];
     config(['databases.allow_private_endpoints' => true]);
     $this->post('/databases/storage', [...$base, 'endpoint' => 'https://10.1.2.3'])->assertSessionHasNoErrors();
     $provider = StorageProvider::query()->firstOrFail();
@@ -191,7 +191,7 @@ it('ignores the private-endpoint setting on a managed install', function () {
 
 it('refuses storage endpoints whose IPv6 addresses embed metadata or private IPv4 ones', function () {
     Http::fake(['*' => Http::response('', 200)]);
-    $base = ['name' => 'Lan', 'driver' => 'minio', 'bucket' => 'falak-backups', 'access_key_id' => 'a', 'secret_access_key' => 'b'];
+    $base = ['name' => 'Lan', 'driver' => 'minio', 'bucket' => 'forest-backups', 'access_key_id' => 'a', 'secret_access_key' => 'b'];
 
     // Metadata in an IPv4-mapped or NAT64 address, or site-local IPv6: refused even where private endpoints are allowed.
     config(['databases.allow_private_endpoints' => true]);

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Insights\Domain\Enums;
+namespace Forest\Insights\Domain\Enums;
 
 enum ThresholdMetric: string
 {

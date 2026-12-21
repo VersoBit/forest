@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Config\Contracts;
+namespace Forest\Config\Contracts;
 
 /**
  * Who and what a {@see Reconcilable::apply()} call runs for. In phase B it runs once per unit, at that unit's activate
@@ -10,7 +10,7 @@ final readonly class ApplyContext
 {
     /**
      * @param  ?string  $actorId  the user the changes are recorded as (the approver, or the CLI user; null: the push)
-     * @param  bool  $allowDestroy  `falak apply --allow-destroy`: deleting databases and volumes the file removed is allowed
+     * @param  bool  $allowDestroy  `forest apply --allow-destroy`: deleting databases and volumes the file removed is allowed
      */
     public function __construct(
         public string $runId,

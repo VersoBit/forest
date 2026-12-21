@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Databases\Contracts;
+namespace Forest\Databases\Contracts;
 
-use Falak\Databases\Contracts\Data\DatabaseBackupPosture;
+use Forest\Databases\Contracts\Data\DatabaseBackupPosture;
 
 /**
  * How well a server's databases are backed up (Security's baseline report scores it).

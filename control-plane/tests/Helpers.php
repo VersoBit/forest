@@ -5,11 +5,11 @@
 | Identity state directly; production code must still go through Identity\Contracts.
 */
 
-use Falak\Identity\Application\Actions\AssignRole;
-use Falak\Identity\Application\Actions\CreateOrganization;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Identity\Domain\Models\User;
+use Forest\Identity\Application\Actions\AssignRole;
+use Forest\Identity\Application\Actions\CreateOrganization;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Identity\Domain\Models\User;
 use Illuminate\Support\Str;
 
 /**

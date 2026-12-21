@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Templates\Application\Actions;
+namespace Forest\Templates\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Templates\Application\Catalog\Catalog;
-use Falak\Templates\Application\Catalog\TemplateParser;
-use Falak\Templates\Application\Catalog\TemplateValidator;
-use Falak\Templates\Domain\InvalidTemplate;
-use Falak\Templates\Domain\Models\CustomTemplate;
-use Falak\Templates\Domain\Models\CustomTemplateRevision;
-use Falak\Templates\Domain\Template;
-use Falak\Templates\Domain\TemplateSource;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Templates\Application\Catalog\Catalog;
+use Forest\Templates\Application\Catalog\TemplateParser;
+use Forest\Templates\Application\Catalog\TemplateValidator;
+use Forest\Templates\Domain\InvalidTemplate;
+use Forest\Templates\Domain\Models\CustomTemplate;
+use Forest\Templates\Domain\Models\CustomTemplateRevision;
+use Forest\Templates\Domain\Template;
+use Forest\Templates\Domain\TemplateSource;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 

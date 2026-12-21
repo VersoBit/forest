@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Fleet\Domain\Models;
+namespace Forest\Fleet\Domain\Models;
 
-use Falak\Fleet\Contracts\AgentUpgradeStatus;
-use Falak\Fleet\Contracts\Data\AgentUpgradeData;
+use Forest\Fleet\Contracts\AgentUpgradeStatus;
+use Forest\Fleet\Contracts\Data\AgentUpgradeData;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;

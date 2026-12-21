@@ -1,16 +1,16 @@
-import { Button } from '@/components/falak/button';
-import { Callout } from '@/components/falak/callout';
-import { ConfirmDestructive } from '@/components/falak/confirm-destructive';
-import { DataTable } from '@/components/falak/data-table';
-import { Dialog } from '@/components/falak/dialog';
-import { EmptyState } from '@/components/falak/empty-state';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { IntegrationTile } from '@/components/falak/integration-icon';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { SecretInput } from '@/components/falak/secret-input';
-import { StatusBadge } from '@/components/falak/status';
-import { Switch } from '@/components/falak/switch';
+import { Button } from '@/components/forest/button';
+import { Callout } from '@/components/forest/callout';
+import { ConfirmDestructive } from '@/components/forest/confirm-destructive';
+import { DataTable } from '@/components/forest/data-table';
+import { Dialog } from '@/components/forest/dialog';
+import { EmptyState } from '@/components/forest/empty-state';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { IntegrationTile } from '@/components/forest/integration-icon';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { SecretInput } from '@/components/forest/secret-input';
+import { StatusBadge } from '@/components/forest/status';
+import { Switch } from '@/components/forest/switch';
 import SettingsLayout from '@/layouts/settings/layout';
 import { cn } from '@/lib/utils';
 import { router, useForm, usePage } from '@inertiajs/react';
@@ -387,7 +387,7 @@ export default function Storage({ providers, drivers, can }: Props) {
                                 mono
                                 value={form.data.prefix}
                                 onChange={(event) => form.setData('prefix', event.target.value)}
-                                placeholder="falak/"
+                                placeholder="forest/"
                             />
                         </Field>
                     </div>
@@ -429,7 +429,7 @@ export default function Storage({ providers, drivers, can }: Props) {
                 open={deleting !== null}
                 onOpenChange={(value) => !value && setDeleting(null)}
                 title={`Delete ${deleting?.name ?? ''}`}
-                description="Objects in the bucket are not touched, but backups stored there can no longer be restored or pruned from Falak."
+                description="Objects in the bucket are not touched, but backups stored there can no longer be restored or pruned from Forest."
                 confirmText={deleting?.name ?? ''}
                 confirmLabel="Delete storage"
                 onConfirm={remove}

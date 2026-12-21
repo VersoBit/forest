@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Config\Application\Planning;
+namespace Forest\Config\Application\Planning;
 
-use Falak\Config\Contracts\ChangeSet;
+use Forest\Config\Contracts\ChangeSet;
 
 /**
  * A plan: the changes (risk flagged) and the units whose config changed.

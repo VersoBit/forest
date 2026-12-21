@@ -18,14 +18,14 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/backupcrypt"
-	"github.com/OthmanHaba/falak/agent/internal/transport"
+	"github.com/VersoBit/forest/agent/internal/backupcrypt"
+	"github.com/VersoBit/forest/agent/internal/transport"
 )
 
 // Point-in-time recovery: shipping the spool (docs/BACKUPS.md, docs/DB_IMAGES.md "The spool").
 //
-// falak-db only ever adds files to an instance's spool (<volume>/spool/wal for postgres' archive_command,
-// <volume>/spool/binlog for `falak-db binlog-rotate`). For every instance with PITR on, the shipper:
+// forest-db only ever adds files to an instance's spool (<volume>/spool/wal for postgres' archive_command,
+// <volume>/spool/binlog for `forest-db binlog-rotate`). For every instance with PITR on, the shipper:
 //
 //  1. MySQL / MariaDB: runs `binlog-rotate` every Rotate (60 s), skipped while the binlog being written did not grow.
 //     Exit 4 (a gap in the binlog chain) is reported once as pitr.gap; a `reset` gap stops spooling until the next base
@@ -48,14 +48,14 @@ type PITRSpec struct {
 	Enabled bool `json:"enabled"`
 }
 
-// pitrConfig is what the agent keeps of it (/etc/falak/db/<id>/pitr.json): the shipper finds its instances there.
+// pitrConfig is what the agent keeps of it (/etc/forest/db/<id>/pitr.json): the shipper finds its instances there.
 type pitrConfig struct {
 	Enabled  bool   `json:"enabled"`
 	Engine   string `json:"engine"`
 	VolumeID string `json:"volume_id"`
 }
 
-// pitrState survives agent restarts (/etc/falak/db/<id>/pitr-state.json).
+// pitrState survives agent restarts (/etc/forest/db/<id>/pitr-state.json).
 type pitrState struct {
 	// Reported gaps (kind:from:to), each sent to the control plane once.
 	Reported []string `json:"reported,omitempty"`
@@ -76,7 +76,7 @@ func spoolKind(engine string) string {
 	return spoolBinlog
 }
 
-// segmentRe accepts the names falak-db spools (WAL segments, .history / .backup files, binlog.000042).
+// segmentRe accepts the names forest-db spools (WAL segments, .history / .backup files, binlog.000042).
 var segmentRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 
 // Shipper ships the spools of the instances with PITR on.
@@ -213,7 +213,7 @@ func trimErr(s string) string {
 	return s
 }
 
-// rotate runs `falak-db binlog-rotate` unless the binlog being written did not grow since the last one (an idle
+// rotate runs `forest-db binlog-rotate` unless the binlog being written did not grow since the last one (an idle
 // server would get a new file every minute). force skips that check (before a base backup).
 func (s *Shipper) rotate(ctx context.Context, id string, cfg pitrConfig, force bool) error {
 	if c, ok, err := s.db.d.Docker.ContainerInspect(ctx, Container(id)); err != nil || !ok || !c.State.Running {
@@ -248,7 +248,7 @@ func (s *Shipper) rotate(ctx context.Context, id string, cfg pitrConfig, force b
 	return err
 }
 
-// binlogRotateResult is `falak-db binlog-rotate`'s result (printed with exit 4 too).
+// binlogRotateResult is `forest-db binlog-rotate`'s result (printed with exit 4 too).
 type binlogRotateResult struct {
 	Current string      `json:"current"`
 	Spooled []any       `json:"spooled"`
@@ -264,8 +264,8 @@ type binlogGap struct {
 
 func (g binlogGap) key() string { return g.Kind + ":" + g.From + ":" + g.To }
 
-// binlogRotate runs `falak-db binlog-rotate [--restart]` in the instance's container. The result comes back with a
-// gap (exit 4) too; nil when falak-db printed none.
+// binlogRotate runs `forest-db binlog-rotate [--restart]` in the instance's container. The result comes back with a
+// gap (exit 4) too; nil when forest-db printed none.
 func (db *DB) binlogRotate(ctx context.Context, id string, restart bool) (*binlogRotateResult, error) {
 	args := []string{"binlog-rotate"}
 	if restart {
@@ -328,7 +328,7 @@ type spoolFile struct {
 }
 
 // pending lists the completed spool files of a kind, oldest first (WAL and binlog names sort in their order). The
-// spool is read through a handle that never follows symlinks (spoolfs.go); dot-files are falak-db's own.
+// spool is read through a handle that never follows symlinks (spoolfs.go); dot-files are forest-db's own.
 func (db *DB) pending(cfg pitrConfig) ([]spoolFile, error) {
 	dir, err := db.openSpool(cfg.VolumeID, spoolKind(cfg.Engine))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -511,7 +511,7 @@ func (db *DB) uploadSegment(ctx context.Context, dir *os.Root, f spoolFile, slot
 	if err := os.MkdirAll(db.d.TempDir, 0o700); err != nil {
 		return shippedSegment{}, err
 	}
-	tmp, err := os.CreateTemp(db.d.TempDir, "falak-pitr-*")
+	tmp, err := os.CreateTemp(db.d.TempDir, "forest-pitr-*")
 	if err != nil {
 		return shippedSegment{}, err
 	}
@@ -638,7 +638,7 @@ func (db *DB) savePITRState(id string, st pitrState) error {
 }
 
 // clearSpool empties the spool of an instance without PITR: postgres archives every segment into it whatever happens,
-// and nobody wants them. falak-db's dot-files stay.
+// and nobody wants them. forest-db's dot-files stay.
 //
 // It holds the instance's lock and reads pitr.json again under it: a db.pitr.base turns PITR on before it starts
 // (under the same lock), so the WAL a base needs is never emptied away.

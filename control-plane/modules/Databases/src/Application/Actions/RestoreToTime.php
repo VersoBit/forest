@@ -1,26 +1,27 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
 use Carbon\CarbonImmutable;
-use Falak\Databases\Application\AgentCommands;
-use Falak\Databases\Application\InstanceCertificates;
-use Falak\Databases\Application\InstancePorts;
-use Falak\Databases\Application\Passwords;
-use Falak\Databases\Application\PitrTimeline;
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Databases\Domain\Enums\ResourceStatus;
-use Falak\Databases\Domain\Enums\RestoreStatus;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Databases\Domain\Models\PitrSegment;
-use Falak\Databases\Domain\Models\Restore;
-use Falak\Databases\Domain\Models\StorageProvider;
-use Falak\Databases\Infrastructure\CommandPayloads;
-use Falak\Databases\Infrastructure\ObjectStorage\ObjectStores;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Kernel\Security\BackupKeys;
-use Falak\Kernel\Security\DecryptionFailed;
-use Falak\Volumes\Contracts\ServiceVolumes;
+use Forest\Databases\Application\AgentCommands;
+use Forest\Databases\Application\ImagePullCredentials;
+use Forest\Databases\Application\InstanceCertificates;
+use Forest\Databases\Application\InstancePorts;
+use Forest\Databases\Application\Passwords;
+use Forest\Databases\Application\PitrTimeline;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Databases\Domain\Enums\ResourceStatus;
+use Forest\Databases\Domain\Enums\RestoreStatus;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Models\PitrSegment;
+use Forest\Databases\Domain\Models\Restore;
+use Forest\Databases\Domain\Models\StorageProvider;
+use Forest\Databases\Infrastructure\CommandPayloads;
+use Forest\Databases\Infrastructure\ObjectStorage\ObjectStores;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Kernel\Security\BackupKeys;
+use Forest\Kernel\Security\DecryptionFailed;
+use Forest\Volumes\Contracts\ServiceVolumes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -45,10 +46,11 @@ final class RestoreToTime
         private readonly InstanceCertificates $certificates,
         private readonly ServiceVolumes $volumes,
         private readonly AuditLog $audit,
+        private readonly ImagePullCredentials $pullCredentials,
     ) {}
 
     /** The copy's read-only account, for inspection (the source's accounts can write once it is promoted). */
-    public const INSPECTION_USER = 'falak_inspect';
+    public const INSPECTION_USER = 'forest_inspect';
 
     /**
      * $target null: the latest point (everything shipped). A target at or after the end of the newest range is the
@@ -118,7 +120,7 @@ final class RestoreToTime
             $copy->forceFill([
                 ...collect($source->getAttributes())->only(['organization_id', 'server_id', 'server_name', 'engine', 'version', 'image', 'image_digest', 'port', 'memory_bytes', 'cpus'])->all(),
                 // Read-only in the engine's config too (it survives a restart), and on MySQL / MariaDB no scheduled events
-                // while it is inspected (falak-db refuses event_scheduler for other engines).
+                // while it is inspected (forest-db refuses event_scheduler for other engines).
                 'settings' => [
                     ...(array) ($source->settings ?? []),
                     'read_only' => true,
@@ -127,7 +129,7 @@ final class RestoreToTime
                 // The restored data keeps the source's accounts and their passwords.
                 'root_password' => $source->root_password,
                 'name' => substr($source->name, 0, 30).'-pitr-'.substr($copy->id, -5),
-                'hostname' => "falak-db-{$copy->id}",
+                'hostname' => "forest-db-{$copy->id}",
                 'host_port' => $this->ports->allocate($source->server_id),
                 'status' => InstanceStatus::Pending,
                 'status_message' => "Restoring {$source->name} to {$target->toIso8601ZuluString()}.",
@@ -167,6 +169,7 @@ final class RestoreToTime
                 'restore' => $restore->id,
                 'instance' => $spec,
                 'password' => $copy->root_password,
+                'registry_auth' => $this->pullCredentials->forInstance($copy),
                 'identity' => $customer ? $identity : null,
                 'base' => $objects['base'],
                 'segments' => $objects['segments'],

@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Servers\Application\Actions;
+namespace Forest\Servers\Application\Actions;
 
-use Falak\Fleet\Contracts\Data\InstallToken;
-use Falak\Fleet\Contracts\Enrollment;
-use Falak\Servers\Domain\Models\Server;
+use Forest\Fleet\Contracts\Data\InstallToken;
+use Forest\Fleet\Contracts\Enrollment;
+use Forest\Servers\Domain\Models\Server;
 
 /**
  * Issues a fresh one-time install command (e.g. to reinstall the agent or after the previous one expired).

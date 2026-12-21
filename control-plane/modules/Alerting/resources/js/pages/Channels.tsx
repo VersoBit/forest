@@ -1,16 +1,16 @@
-import { Button } from '@/components/falak/button';
-import { ConfirmDestructive } from '@/components/falak/confirm-destructive';
-import { DataTable } from '@/components/falak/data-table';
-import { Dialog } from '@/components/falak/dialog';
-import { EmptyState } from '@/components/falak/empty-state';
-import { Field } from '@/components/falak/field';
-import { Input, Textarea } from '@/components/falak/input';
-import { IntegrationTile } from '@/components/falak/integration-icon';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { SecretInput } from '@/components/falak/secret-input';
-import { StatusBadge } from '@/components/falak/status';
-import { Switch } from '@/components/falak/switch';
-import { Tag } from '@/components/falak/tag';
+import { Button } from '@/components/forest/button';
+import { ConfirmDestructive } from '@/components/forest/confirm-destructive';
+import { DataTable } from '@/components/forest/data-table';
+import { Dialog } from '@/components/forest/dialog';
+import { EmptyState } from '@/components/forest/empty-state';
+import { Field } from '@/components/forest/field';
+import { Input, Textarea } from '@/components/forest/input';
+import { IntegrationTile } from '@/components/forest/integration-icon';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { SecretInput } from '@/components/forest/secret-input';
+import { StatusBadge } from '@/components/forest/status';
+import { Switch } from '@/components/forest/switch';
+import { Tag } from '@/components/forest/tag';
 import SettingsLayout from '@/layouts/settings/layout';
 import { cn } from '@/lib/utils';
 import { Link, router, useForm } from '@inertiajs/react';
@@ -81,12 +81,12 @@ const FIELDS: Record<ChannelType, FieldSpec[]> = {
         { key: 'chat_id', label: 'Chat ID', placeholder: '-1001234567890 or @channel' },
     ],
     webhook: [
-        { key: 'url', label: 'URL', placeholder: 'https://example.com/falak-alerts', secret: true, check: url('https://') },
+        { key: 'url', label: 'URL', placeholder: 'https://example.com/forest-alerts', secret: true, check: url('https://') },
         {
             key: 'secret',
             label: 'Signing secret',
             placeholder: 'at least 16 characters',
-            help: 'Requests carry X-Falak-Signature: sha256=HMAC(secret, "<X-Falak-Timestamp>.<body>").',
+            help: 'Requests carry X-Forest-Signature: sha256=HMAC(secret, "<X-Forest-Timestamp>.<body>").',
             secret: true,
             check: (value) => (value && value.length < 16 ? 'Use at least 16 characters.' : undefined),
         },

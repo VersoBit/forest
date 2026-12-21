@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page, type Request, type Response } from '@playwright/test';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { storageStatePath } from './global-setup';
@@ -50,12 +50,12 @@ async function canvas(page: Page, project = 'Default') {
 
 /** Wait until no animation runs on the panel layers (enter / recede / exit). */
 async function settled(page: Page) {
-    await page.waitForFunction(() => [...document.querySelectorAll('[data-falak-panel]')].every((element) => element.getAnimations().length === 0));
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-forest-panel]')].every((element) => element.getAnimations().length === 0));
     await page.waitForTimeout(320); // transform transitions of receding layers
 }
 
 async function layerStyle(page: Page, depth: number) {
-    return page.locator(`[data-falak-panel][data-depth="${depth}"]`).evaluate((element) => {
+    return page.locator(`[data-forest-panel][data-depth="${depth}"]`).evaluate((element) => {
         const style = getComputedStyle(element);
         const matrix = new DOMMatrixReadOnly(style.transform === 'none' ? undefined : style.transform);
 
@@ -68,11 +68,27 @@ for (const theme of ['dark', 'light'] as const) {
         const { context, page, errors } = await open(browser, baseURL, theme, { motion: true });
         await canvas(page);
 
-        // Opening animates (slide + fade + scale) and ends at rest.
+        // Opening animates (slide + fade + scale) and ends at rest. Listen for this panel's entry animation before the
+        // click, then await it: animationstart fires on a later frame than the panel becoming visible.
+        await page.evaluate(() => {
+            document.documentElement.removeAttribute('data-panel-animation');
+            const listener = (event: AnimationEvent) => {
+                const target = event.target;
+                if (!(target instanceof Element) || !target.matches('[data-forest-panel][data-depth="0"]') || event.animationName !== 'panel-in') {
+                    return;
+                }
+                document.documentElement.dataset.panelAnimation = event.animationName;
+                document.removeEventListener('animationstart', listener, true);
+            };
+            document.addEventListener('animationstart', listener, true);
+        });
         await page.getByRole('group', { name: /^Marketing:/ }).click();
-        const layer = page.locator('[data-falak-panel][data-depth="0"]');
+        const layer = page.locator('[data-forest-panel][data-depth="0"]');
         await expect(layer).toBeVisible();
-        expect(await layer.evaluate((element) => element.getAnimations().length), 'panel enters with an animation').toBeGreaterThan(0);
+        await expect(page.locator('html'), 'panel enters with an animation').toHaveAttribute('data-panel-animation', 'panel-in', {
+            timeout: 10_000,
+        });
+        await page.evaluate(() => document.documentElement.removeAttribute('data-panel-animation'));
         await settled(page);
         expect(await layerStyle(page, 0)).toMatchObject({ transform: 'none', opacity: 1 });
         await expect(layer).toBeFocused();
@@ -131,11 +147,40 @@ for (const theme of ['dark', 'light'] as const) {
         await page.goto(`${url.pathname}?logs=${deployment}&logs_tab=build`, { waitUntil: 'networkidle' });
         await expect(page.getByTestId('deployment-panel')).toBeVisible();
         await expect(page.getByRole('tab', { name: /Build Logs/ })).toHaveAttribute('aria-selected', 'true');
-        await expect(page.locator('[data-falak-panel]')).toHaveCount(2);
+        await expect(page.locator('[data-forest-panel]')).toHaveCount(2);
 
-        // Network logs: no edge access logs yet, said plainly.
+        // Network logs: the access log backend's state, said plainly; a failed request must fail the test.
+        let accessLogFailure: string | null = null;
+        const isAccessLogs = (url: string) => /\/telemetry\/sites\/[^/]+\/access-logs\/data(?:\?|$)/.test(url);
+        const onResponse = (response: Response) => {
+            if (isAccessLogs(response.url()) && !response.ok()) accessLogFailure = `${response.status()} ${response.url()}`;
+        };
+        const onRequestFailed = (request: Request) => {
+            if (isAccessLogs(request.url())) accessLogFailure = `${request.failure()?.errorText ?? 'request failed'} ${request.url()}`;
+        };
+        page.on('response', onResponse);
+        page.on('requestfailed', onRequestFailed);
+        const accessLogsResponse = page.waitForResponse((response) => isAccessLogs(response.url()), { timeout: 20_000 });
         await page.getByRole('tab', { name: 'Network Logs' }).click();
-        await expect(page.getByText('No HTTP request logs for this deployment')).toBeVisible();
+        const accessLogs = await accessLogsResponse;
+        const accessLogsBody = (await accessLogs.json()) as { configured: unknown; entries: unknown };
+        expect(accessLogs.ok(), `access log HTTP ${accessLogs.status()}`).toBe(true);
+        expect(accessLogFailure, 'access log request').toBeNull();
+        expect(typeof accessLogsBody.configured, 'access log configured flag').toBe('boolean');
+        expect(Array.isArray(accessLogsBody.entries), 'access log entries').toBe(true);
+        const entries = accessLogsBody.entries as unknown[];
+        await expect(page.getByText('Could not load the access log')).toHaveCount(0);
+        if (accessLogsBody.configured === false) {
+            await expect(page.getByText('Logs backend not configured')).toBeVisible();
+            await expect(page.getByText('Network logs are read from Loki. Configure it under Settings → Observability.')).toBeVisible();
+        } else if (entries.length === 0) {
+            await expect(page.getByRole('log', { name: /HTTP requests served by deployment/ })).toContainText('No requests reached this release yet');
+        } else {
+            await expect(page.getByRole('log', { name: /HTTP requests served by deployment/ })).toBeVisible();
+            await expect(page.getByText('No requests reached this release yet')).toHaveCount(0);
+        }
+        page.off('response', onResponse);
+        page.off('requestfailed', onRequestFailed);
 
         expect.soft(errors, 'console errors').toEqual([]);
         await context.close();
@@ -153,8 +198,8 @@ for (const theme of ['dark', 'light'] as const) {
         await expect(page.getByRole('group', { name: 'Commerce group', exact: true })).toBeVisible();
         await expect(page.getByTestId('volume-strip').first()).toBeVisible();
         expect(await page.getByTestId('volume-strip').count()).toBeGreaterThanOrEqual(4);
-        expect(await page.locator('.falak-edge').count(), 'reference + depends_on edges').toBeGreaterThanOrEqual(4);
-        await expect(page.locator('.falak-edge path[marker-end]').first()).toBeAttached();
+        expect(await page.locator('.forest-edge').count(), 'reference + depends_on edges').toBeGreaterThanOrEqual(4);
+        await expect(page.locator('.forest-edge path[marker-end]').first()).toBeAttached();
         await shot(page, theme, 'canvas-groups');
 
         // A compose service opens its site's Services tab.
@@ -236,7 +281,7 @@ for (const theme of ['dark', 'light'] as const) {
         await page.getByRole('button', { name: 'View logs' }).first().click();
         await expect(page.getByTestId('deployment-panel')).toBeVisible();
         await page.waitForLoadState('networkidle');
-        const width = await page.locator('[data-falak-panel][data-depth="0"]').evaluate((element) => element.getBoundingClientRect().width);
+        const width = await page.locator('[data-forest-panel][data-depth="0"]').evaluate((element) => element.getBoundingClientRect().width);
         expect(width).toBeGreaterThanOrEqual(389);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(overflow).toBeLessThanOrEqual(1);

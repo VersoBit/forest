@@ -7,7 +7,7 @@ export async function jsonRequest<T>(method: 'GET' | 'POST', url: string): Promi
         headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf },
     });
 
-    let body: T | null = null;
+    let body: T | null;
     try {
         body = (await response.json()) as T;
     } catch {

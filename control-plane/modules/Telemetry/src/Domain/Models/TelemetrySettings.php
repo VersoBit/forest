@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Telemetry\Domain\Models;
+namespace Forest\Telemetry\Domain\Models;
 
-use Falak\Kernel\Security\Casts\Sealed;
+use Forest\Kernel\Security\Casts\Sealed;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 

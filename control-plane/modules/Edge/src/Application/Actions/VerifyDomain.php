@@ -1,20 +1,20 @@
 <?php
 
-namespace Falak\Edge\Application\Actions;
+namespace Forest\Edge\Application\Actions;
 
-use Falak\Edge\Application\EdgeChanges;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Edge\Events\DomainAdded;
-use Falak\Edge\Infrastructure\Dns\DnsLookupFailed;
-use Falak\Edge\Infrastructure\Dns\DnsResolver;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sites\Contracts\Data\SiteData;
+use Forest\Edge\Application\EdgeChanges;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Edge\Events\DomainAdded;
+use Forest\Edge\Infrastructure\Dns\DnsLookupFailed;
+use Forest\Edge\Infrastructure\Dns\DnsResolver;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sites\Contracts\Data\SiteData;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Checks TXT record ownership and activates the domain on the edge (managed mode only).
  *
- * The operator must have added  `_falak-challenge.<domain>  TXT  <verification_token>`  before calling
+ * The operator must have added  `_forest-challenge.<domain>  TXT  <verification_token>`  before calling
  * this action. Once verified the domain is pushed into the edge config like a freshly added one.
  */
 final class VerifyDomain
@@ -39,7 +39,7 @@ final class VerifyDomain
             throw ValidationException::withMessages(['domain' => 'This domain has no pending verification token.']);
         }
 
-        $challenge = '_falak-challenge.'.ltrim($domain->name, '*.');
+        $challenge = '_forest-challenge.'.ltrim($domain->name, '*.');
         $values = $this->dns->txt($challenge);
 
         if (! in_array($domain->verification_token, $values, true)) {

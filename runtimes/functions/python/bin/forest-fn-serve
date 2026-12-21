@@ -1,0 +1,5 @@
+#!/bin/sh
+# The function's virtualenv (it also sees the image's uvicorn) when forest-fn-install made one.
+py=python3
+[ -x /app/.venv/bin/python ] && py=/app/.venv/bin/python
+exec "$py" -m forest_fn.serve "$@"

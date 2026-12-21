@@ -3,7 +3,7 @@ import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
 import { redisCacheHook } from '../src/instrumentations.js';
 import { localProvider } from './helpers.js';
 
-describe('span mapping to falak.event.type', () => {
+describe('span mapping to forest.event.type', () => {
   test('SERVER http spans become request (old semconv normalised)', () => {
     const p = localProvider();
     const span = p.span('GET', SpanKind.SERVER, {
@@ -14,7 +14,7 @@ describe('span mapping to falak.event.type', () => {
     });
 
     expect(span.attributes).toMatchObject({
-      'falak.event.type': 'request',
+      'forest.event.type': 'request',
       'http.request.method': 'GET',
       'http.route': '/users/:id',
       'http.response.status_code': 200,
@@ -40,7 +40,7 @@ describe('span mapping to falak.event.type', () => {
     });
 
     expect(span.attributes).toMatchObject({
-      'falak.event.type': 'outgoing_request',
+      'forest.event.type': 'outgoing_request',
       'url.full': 'https://api.example.com/v1?api_key=%5Bredacted%5D&page=2',
       'http.response.status_code': 201,
     });
@@ -57,18 +57,18 @@ describe('span mapping to falak.event.type', () => {
     });
 
     expect(span.attributes).toMatchObject({
-      'falak.event.type': 'query',
+      'forest.event.type': 'query',
       'db.system.name': 'postgresql',
       'db.query.text': 'SELECT * FROM users WHERE email = ? AND id = $1',
       'db.namespace': 'shop',
-      'falak.query.connection': 'db.internal:5432',
+      'forest.query.connection': 'db.internal:5432',
     });
   });
 
   test('mysql2 stable semconv spans map too', () => {
     const p = localProvider();
     const span = p.span('select', SpanKind.CLIENT, { 'db.system.name': 'mysql', 'db.query.text': 'select 1', 'db.namespace': 'app', 'server.address': 'localhost' });
-    expect(span.attributes).toMatchObject({ 'falak.event.type': 'query', 'db.system.name': 'mysql', 'falak.query.connection': 'localhost' });
+    expect(span.attributes).toMatchObject({ 'forest.event.type': 'query', 'db.system.name': 'mysql', 'forest.query.connection': 'localhost' });
   });
 
   test('redis key/value commands become cache ops via the ioredis response hook', () => {
@@ -79,19 +79,19 @@ describe('span mapping to falak.event.type', () => {
     const forget = p.span('del', SpanKind.CLIENT, { 'db.system': 'redis' }, (s) => redisCacheHook(s, 'del', ['password_reset:3'], 1));
     const other = p.span('publish', SpanKind.CLIENT, { 'db.system': 'redis' }, (s) => redisCacheHook(s, 'publish', ['ch', 'm'], 1));
 
-    expect([hit, miss, write].map((s) => [s.attributes['falak.event.type'], s.attributes['falak.cache.op'], s.attributes['falak.cache.key'], s.attributes['falak.cache.store']])).toEqual([
+    expect([hit, miss, write].map((s) => [s.attributes['forest.event.type'], s.attributes['forest.cache.op'], s.attributes['forest.cache.key'], s.attributes['forest.cache.store']])).toEqual([
       ['cache', 'hit', 'users:1', 'redis'],
       ['cache', 'miss', 'users:2', 'redis'],
       ['cache', 'write', 'users:3', 'redis'],
     ]);
-    expect(forget.attributes['falak.cache.op']).toBe('forget');
-    expect(forget.attributes['falak.cache.key']).toBe('[redacted]');
-    expect(other.attributes['falak.event.type']).toBe('query');
+    expect(forget.attributes['forest.cache.op']).toBe('forget');
+    expect(forget.attributes['forest.cache.key']).toBe('[redacted]');
+    expect(other.attributes['forest.event.type']).toBe('query');
   });
 
   test('unrelated spans are left untyped', () => {
     const p = localProvider();
     const span = p.span('middleware - cors', SpanKind.INTERNAL, { 'express.type': 'middleware' });
-    expect(span.attributes['falak.event.type']).toBeUndefined();
+    expect(span.attributes['forest.event.type']).toBeUndefined();
   });
 });

@@ -1,27 +1,27 @@
 <?php
 
-namespace Falak\Templates\Application\Console;
+namespace Forest\Templates\Application\Console;
 
-use Falak\Templates\Application\Catalog\Catalog;
-use Falak\Templates\Application\Catalog\CatalogRules;
-use Falak\Templates\Application\Catalog\TemplateParser;
-use Falak\Templates\Application\Catalog\TemplateValidator;
-use Falak\Templates\Application\Compose\FalakPlaceholders;
-use Falak\Templates\Application\Inputs\InputResolver;
-use Falak\Templates\Domain\InputType;
-use Falak\Templates\Domain\InvalidTemplate;
-use Falak\Templates\Domain\TemplateInput;
+use Forest\Templates\Application\Catalog\Catalog;
+use Forest\Templates\Application\Catalog\CatalogRules;
+use Forest\Templates\Application\Catalog\TemplateParser;
+use Forest\Templates\Application\Catalog\TemplateValidator;
+use Forest\Templates\Application\Compose\ForestPlaceholders;
+use Forest\Templates\Application\Inputs\InputResolver;
+use Forest\Templates\Domain\InputType;
+use Forest\Templates\Domain\InvalidTemplate;
+use Forest\Templates\Domain\TemplateInput;
 use Illuminate\Console\Command;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * Template authoring aid (falak-sh/templates' ./test runs it): validate a catalog template, or a template directory, and print its compose file as Falak would render it (test
+ * Template authoring aid (VersoBit/forest-templates' ./test runs it): validate a catalog template, or a template directory, and print its compose file as Forest would render it (test
  * domains under --domain), optionally with a dotenv of sample input values — pipe into
  * `docker compose -f - --env-file <file> config` to check that Compose accepts it.
  */
 final class RenderTemplateCommand extends Command
 {
-    protected $signature = 'templates:render {template : catalog slug, or a directory with template.yaml + compose.yaml} {--domain=falak.test : test domain base} {--env-file= : write sample input values to this dotenv file} {--public-file= : write the public services (service, port, health check path) as JSON}';
+    protected $signature = 'templates:render {template : catalog slug, or a directory with template.yaml + compose.yaml} {--domain=forest.test : test domain base} {--env-file= : write sample input values to this dotenv file} {--public-file= : write the public services (service, port, health check path) as JSON}';
 
     protected $description = 'Validate a catalog template (import + catalog rules) and print its rendered compose file';
 
@@ -75,7 +75,7 @@ final class RenderTemplateCommand extends Command
             $domains[$service] = $index === 0 ? "{$template->slug}.{$base}" : "{$service}-{$template->slug}.{$base}";
         }
 
-        $this->output->write(FalakPlaceholders::render($template->composeYaml, $domains, $template->slug), false, OutputInterface::OUTPUT_RAW);
+        $this->output->write(ForestPlaceholders::render($template->composeYaml, $domains, $template->slug), false, OutputInterface::OUTPUT_RAW);
 
         if ($file = $this->option('public-file')) {
             $public = array_map(fn (array $entry) => ['service' => $entry['service'], 'port' => $entry['port'], 'path' => $entry['health_check_path'] ?? '/'], $template->public);
@@ -91,7 +91,7 @@ final class RenderTemplateCommand extends Command
                 default => 'sample',
             }, array_combine($template->inputKeys(), $template->inputs) ?: []);
             $values = $inputs->resolve($template, array_filter($sample, fn ($value) => $value !== null));
-            $lines = array_map(fn (string $key, string $value) => $key.'='.escapeshellarg(FalakPlaceholders::render($value, $domains, $template->slug)), array_keys($values), $values);
+            $lines = array_map(fn (string $key, string $value) => $key.'='.escapeshellarg(ForestPlaceholders::render($value, $domains, $template->slug)), array_keys($values), $values);
             file_put_contents((string) $file, implode("\n", $lines)."\n");
         }
 

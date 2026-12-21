@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Secrets\Contracts;
+namespace Forest\Secrets\Contracts;
 
-use Falak\Secrets\Contracts\Data\ResolvedSecrets;
-use Falak\Secrets\Contracts\Data\ScopeChain;
-use Falak\Secrets\Contracts\Data\SecretAccessor;
+use Forest\Secrets\Contracts\Data\ResolvedSecrets;
+use Forest\Secrets\Contracts\Data\ScopeChain;
+use Forest\Secrets\Contracts\Data\SecretAccessor;
 
 /**
  * The organization secret store, for other modules: `${{ secrets.NAME }}` in a site's variables resolves to the

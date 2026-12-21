@@ -1,5 +1,5 @@
 import { DrillHistory, ProtectionFields, protectionFrom, protectionPayload, type ProtectionValue } from '@/components/backup-protection';
-import { ManagedBadge } from '@/components/falak';
+import { ManagedBadge } from '@/components/forest';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -140,7 +140,7 @@ export function SchedulesCard({ instance, schedules, databases, storageProviders
                                         <span className="font-mono">{schedule.cron}</span> UTC → {schedule.storage_provider} ·{' '}
                                         {schedule.databases.join(', ')} · keep {schedule.retention_count ?? '∞'} /{' '}
                                         {schedule.retention_days ? `${schedule.retention_days}d` : '∞'} ·{' '}
-                                        {schedule.encryption_mode === 'customer' ? 'your age key' : 'keys held by Falak'} ·{' '}
+                                        {schedule.encryption_mode === 'customer' ? 'your age key' : 'keys held by Forest'} ·{' '}
                                         {schedule.drill === 'off' ? 'no drills' : `${schedule.drill} drills`}
                                     </div>
                                     {schedule.drills.length > 0 && (

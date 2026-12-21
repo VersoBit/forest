@@ -1,10 +1,10 @@
-import { Button } from '@/components/falak/button';
-import { DataTable, type DataTableColumn } from '@/components/falak/data-table';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { RelativeTime } from '@/components/falak/relative-time';
-import { Segmented } from '@/components/falak/segmented';
-import { Select } from '@/components/falak/select';
+import { Button } from '@/components/forest/button';
+import { DataTable, type DataTableColumn } from '@/components/forest/data-table';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { RelativeTime } from '@/components/forest/relative-time';
+import { Segmented } from '@/components/forest/segmented';
+import { Select } from '@/components/forest/select';
 import ObservabilityLayout from '@/layouts/observability-layout';
 import { Link, router } from '@inertiajs/react';
 import { Activity, Search } from 'lucide-react';

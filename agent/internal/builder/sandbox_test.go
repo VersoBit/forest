@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 // asRoot makes the builder drop privileges (as when it runs as root) and records chowns instead of making them.
@@ -41,7 +41,7 @@ func viteBuild(t *testing.T, onBuild func(runnertest.Call)) (*runnertest.Fake, *
 
 func TestBuildStepsRunAsTheOrganizationsUIDWithACleanEnv(t *testing.T) {
 	owners := asRoot(t)
-	t.Setenv("FALAK_BUILDER_TOKEN", "builder-token-secret")
+	t.Setenv("FOREST_BUILDER_TOKEN", "builder-token-secret")
 	t.Setenv("HTTPS_PROXY", "http://proxy.test:3128")
 	f, b := viteBuild(t, nil)
 	b.Runner = f
@@ -117,13 +117,13 @@ func TestBuildStepsRunAsTheOrganizationsUIDWithACleanEnv(t *testing.T) {
 func TestBuildStepsKeepTheBuilderUIDWhenNotRoot(t *testing.T) {
 	dropPrivileges = func() bool { return false }
 	t.Cleanup(func() { dropPrivileges = func() bool { return os.Geteuid() == 0 } })
-	t.Setenv("FALAK_BUILDER_TOKEN", "builder-token-secret")
+	t.Setenv("FOREST_BUILDER_TOKEN", "builder-token-secret")
 	f, b := viteBuild(t, nil)
 	if _, err := b.Build(context.Background(), Job{ID: "b1", Mode: ModeNative, Repo: Repo{URL: "https://x/y.git"}, Native: &NativeSpec{}}, NewNDJSONSink(&bytes.Buffer{})); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range f.Calls() {
-		if c.Name == "yarn" && (c.UID != 0 || !c.ClearEnv || slices.ContainsFunc(c.Env, func(e string) bool { return strings.HasPrefix(e, "FALAK_BUILDER_TOKEN=") })) {
+		if c.Name == "yarn" && (c.UID != 0 || !c.ClearEnv || slices.ContainsFunc(c.Env, func(e string) bool { return strings.HasPrefix(e, "FOREST_BUILDER_TOKEN=") })) {
 			t.Fatalf("%+v", c.Cmd)
 		}
 		if strings.Contains(c.Line, "kill") {

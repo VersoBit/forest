@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
 )
 
 func lastBody(t *testing.T, f *sbxFake, key string) string {
@@ -29,7 +29,7 @@ func TestSandboxSnapshotCommand(t *testing.T) {
 	if last := f.requests[len(f.requests)-1]; last != key+"?wait=1" {
 		t.Fatalf("request %s", last)
 	}
-	if out := h.out.String(); !strings.Contains(out, "node-ready ("+sbxSnapID+"): ready, 30.0m on main-1") || !strings.Contains(out, "falak sandbox fork node-ready") {
+	if out := h.out.String(); !strings.Contains(out, "node-ready ("+sbxSnapID+"): ready, 30.0m on main-1") || !strings.Contains(out, "forest sandbox fork node-ready") {
 		t.Fatalf("out %q", out)
 	}
 

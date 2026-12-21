@@ -14,11 +14,11 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
-	"github.com/OthmanHaba/falak/agent/internal/relay"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/relay"
 )
 
-// Terminal is the local terminal `falak console` drives. App.Terminal is nil when stdin isn't a terminal: no raw
+// Terminal is the local terminal `forest console` drives. App.Terminal is nil when stdin isn't a terminal: no raw
 // mode and no resizes (piped keystrokes still work).
 type Terminal interface {
 	// MakeRaw puts the terminal into raw mode (Ctrl-C and friends go to the remote shell) and returns its undo.
@@ -44,7 +44,7 @@ func cmdConsole(ctx context.Context, a *App, args []string) error {
 	db := fs.String("db", "", "a database container's shell (instance name or id)")
 	host := fs.String("host", "", "a shell on a server (name or id)")
 	user := fs.String("user", "", "--host: the unix user (default root)")
-	sandbox := fs.String("sandbox", "", "a shell in a sandbox (name or id; same as falak sandbox ssh)")
+	sandbox := fs.String("sandbox", "", "a shell in a sandbox (name or id; same as forest sandbox ssh)")
 	pos, err := a.parse(fs, args, 0, 1, consoleSynopsis)
 	if err != nil {
 		return err
@@ -57,7 +57,7 @@ func cmdConsole(ctx context.Context, a *App, args []string) error {
 	}
 	switch {
 	case targets != 1:
-		return usagef("usage: falak console %s", consoleSynopsis)
+		return usagef("usage: forest console %s", consoleSynopsis)
 	case (*server != "" || *service != "") && len(pos) == 0:
 		return usagef("console: --server and --service apply to a site")
 	case *user != "" && *host == "":
@@ -221,7 +221,7 @@ const maxPendingInput = 64 << 10
 // errConsoleAbort: Ctrl-C or Ctrl-\ while the console wasn't connected.
 var errConsoleAbort = errors.New("aborted")
 
-// console is one `falak console` run: its keystrokes, window changes and connection attempts.
+// console is one `forest console` run: its keystrokes, window changes and connection attempts.
 type console struct {
 	a       *App
 	c       api.API

@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Providers\Http\Controllers;
+namespace Forest\Providers\Http\Controllers;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Providers\Application\Actions\AddCredential;
-use Falak\Providers\Application\Actions\RemoveCredential;
-use Falak\Providers\Application\Actions\UpdateCredential;
-use Falak\Providers\Application\Actions\VerifyCredential;
-use Falak\Providers\Contracts\ProviderType;
-use Falak\Providers\Domain\CredentialFields;
-use Falak\Providers\Domain\Models\ProviderCredential;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Providers\Application\Actions\AddCredential;
+use Forest\Providers\Application\Actions\RemoveCredential;
+use Forest\Providers\Application\Actions\UpdateCredential;
+use Forest\Providers\Application\Actions\VerifyCredential;
+use Forest\Providers\Contracts\ProviderType;
+use Forest\Providers\Domain\CredentialFields;
+use Forest\Providers\Domain\Models\ProviderCredential;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;

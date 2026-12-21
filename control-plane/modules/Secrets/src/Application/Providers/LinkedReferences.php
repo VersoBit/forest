@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Secrets\Application\Providers;
+namespace Forest\Secrets\Application\Providers;
 
-use Falak\Secrets\Domain\Enums\ProviderType;
-use Falak\Secrets\Domain\Models\SecretProvider;
-use Falak\Secrets\Infrastructure\Providers\References;
+use Forest\Secrets\Domain\Enums\ProviderType;
+use Forest\Secrets\Domain\Models\SecretProvider;
+use Forest\Secrets\Infrastructure\Providers\References;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 

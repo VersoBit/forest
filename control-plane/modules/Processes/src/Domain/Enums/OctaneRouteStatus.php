@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Processes\Domain\Enums;
+namespace Forest\Processes\Domain\Enums;
 
 /**
  * Octane of a site on one server, as far as routing is concerned.

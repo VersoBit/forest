@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Kernel\Security\Kek;
+namespace Forest\Kernel\Security\Kek;
 
-use Falak\Kernel\Security\DecryptionFailed;
-use Falak\Kernel\Security\KeyEncryptionKey;
-use Falak\Kernel\Security\KeyUnavailable;
-use Falak\Kernel\Security\RedactsKeyMaterial;
+use Forest\Kernel\Security\DecryptionFailed;
+use Forest\Kernel\Security\KeyEncryptionKey;
+use Forest\Kernel\Security\KeyUnavailable;
+use Forest\Kernel\Security\RedactsKeyMaterial;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Http;
 /**
  * KEK held by HashiCorp Vault or OpenBao (transit secrets engine): data keys are wrapped with
  * transit/encrypt and transit/decrypt, so the KEK never leaves Vault. Rotating the transit key in Vault
- * keeps old ciphertexts readable; `falak:keys:rotate-kek --all` re-wraps them under the newest version.
+ * keeps old ciphertexts readable; `forest:keys:rotate-kek --all` re-wraps them under the newest version.
  *
  * The context is not sent: transit only takes one for derived keys. Each wrapped key is still bound to
  * its record by the data-key id in every value's envelope.
@@ -36,7 +36,7 @@ final class VaultTransitKek implements KeyEncryptionKey
         private readonly ?string $namespace = null,
     ) {
         if ($address === '' || $token === '' || $key === '') {
-            throw new KeyUnavailable('The vault-transit KEK provider needs FALAK_KEK_VAULT_ADDR, FALAK_KEK_VAULT_TOKEN and FALAK_KEK_VAULT_KEY.');
+            throw new KeyUnavailable('The vault-transit KEK provider needs FOREST_KEK_VAULT_ADDR, FOREST_KEK_VAULT_TOKEN and FOREST_KEK_VAULT_KEY.');
         }
     }
 

@@ -139,7 +139,7 @@ func TestHTTPTimingAndHeaders(t *testing.T) {
 	var out bytes.Buffer
 	code := runHTTP(context.Background(), HelperSpec{Spec: Spec{Tool: ToolHTTP, URL: u, Method: "GET"}}, n, &out, nil)
 	s := out.String()
-	for _, want := range []string{"* Resolved local.test to 127.0.0.1", "> GET /health?x=1", "> User-Agent: falak-nettool/1", "< HTTP/1.1 200 OK", "< x-test: yes", "* body: 5 bytes", "timing: dns ", "first byte ", "total "} {
+	for _, want := range []string{"* Resolved local.test to 127.0.0.1", "> GET /health?x=1", "> User-Agent: forest-nettool/1", "< HTTP/1.1 200 OK", "< x-test: yes", "* body: 5 bytes", "timing: dns ", "first byte ", "total "} {
 		if !strings.Contains(s, want) {
 			t.Errorf("missing %q in\n%s", want, s)
 		}

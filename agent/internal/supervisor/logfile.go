@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/obs"
+	"github.com/VersoBit/forest/agent/internal/obs"
 )
 
 // rotFile is an append-only log file rotated to "<path>.1" (… "<path>.<keep>") when it exceeds max bytes.

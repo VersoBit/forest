@@ -1,15 +1,15 @@
 <?php
 
-namespace Falak\Servers\Application\Actions;
+namespace Forest\Servers\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Domain\Models\SshKey;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Domain\Models\SshKey;
 use Illuminate\Validation\ValidationException;
 
 final class AttachSshKey
 {
-    public const UNIX_USERS = ['falak', 'root'];
+    public const UNIX_USERS = ['forest', 'root'];
 
     public function __construct(
         private readonly SyncServerSshKeys $sync,
@@ -23,7 +23,7 @@ final class AttachSshKey
         }
 
         if (! in_array($unixUser, self::UNIX_USERS, true)) {
-            throw ValidationException::withMessages(['unix_user' => 'Keys can be installed for the falak or root user.']);
+            throw ValidationException::withMessages(['unix_user' => 'Keys can be installed for the forest or root user.']);
         }
 
         if ($server->sshKeys()->wherePivot('unix_user', $unixUser)->whereKey($key->id)->exists()) {

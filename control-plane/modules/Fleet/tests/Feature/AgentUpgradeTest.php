@@ -1,16 +1,16 @@
 <?php
 
-use Falak\Fleet\Application\Jobs\SweepFleet;
-use Falak\Fleet\Application\ShippedAgent;
-use Falak\Fleet\Contracts\AgentUpgrades;
-use Falak\Fleet\Contracts\AgentUpgradeStatus;
-use Falak\Fleet\Contracts\Exceptions\AgentUpgradeUnavailable;
-use Falak\Fleet\Domain\Models\Agent;
-use Falak\Fleet\Domain\Models\AgentUpgrade;
-use Falak\Fleet\Domain\Models\Command;
-use Falak\Fleet\Events\AgentUpgradeFailed;
-use Falak\Fleet\Events\AgentUpgradeSucceeded;
-use Falak\Fleet\Infrastructure\AgentBinaries;
+use Forest\Fleet\Application\Jobs\SweepFleet;
+use Forest\Fleet\Application\ShippedAgent;
+use Forest\Fleet\Contracts\AgentUpgrades;
+use Forest\Fleet\Contracts\AgentUpgradeStatus;
+use Forest\Fleet\Contracts\Exceptions\AgentUpgradeUnavailable;
+use Forest\Fleet\Domain\Models\Agent;
+use Forest\Fleet\Domain\Models\AgentUpgrade;
+use Forest\Fleet\Domain\Models\Command;
+use Forest\Fleet\Events\AgentUpgradeFailed;
+use Forest\Fleet\Events\AgentUpgradeSucceeded;
+use Forest\Fleet\Infrastructure\AgentBinaries;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 
@@ -19,12 +19,12 @@ require_once __DIR__.'/../Support/helpers.php';
 const UPGRADE_OLD_SHA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
 beforeEach(function () {
-    $dir = sys_get_temp_dir().'/falak-agent-bin-'.Str::random(8);
+    $dir = sys_get_temp_dir().'/forest-agent-bin-'.Str::random(8);
     mkdir($dir);
-    file_put_contents("{$dir}/falak-agent-linux-amd64", 'new agent build');
-    file_put_contents("{$dir}/falak-agent-linux-amd64.version", "v1.1.0\n");
+    file_put_contents("{$dir}/forest-agent-linux-amd64", 'new agent build');
+    file_put_contents("{$dir}/forest-agent-linux-amd64.version", "v1.1.0\n");
     $this->shippedSha = hash('sha256', 'new agent build');
-    config(['fleet.ca_path' => sys_get_temp_dir().'/falak-ca-test', 'fleet.agent.binaries_path' => $dir, 'fleet.panel_url' => 'https://falak.example.com',
+    config(['fleet.ca_path' => sys_get_temp_dir().'/forest-ca-test', 'fleet.agent.binaries_path' => $dir, 'fleet.panel_url' => 'https://forest.example.com',
         'fleet.agent.upgrade.batch_size' => 1]);
     app()->forgetInstance(AgentBinaries::class);
     [, $this->organization] = memberOf();
@@ -99,7 +99,7 @@ it('upgrades one agent: verified download command, then success once the agent r
     $payload = json_decode($command->payload, true);
 
     expect($upgrade->status)->toBe(AgentUpgradeStatus::Running)
-        ->and($payload)->toBe(['version' => 'v1.1.0', 'url' => 'https://falak.example.com/install/agent/linux-amd64', 'sha256' => $this->shippedSha])
+        ->and($payload)->toBe(['version' => 'v1.1.0', 'url' => 'https://forest.example.com/install/agent/linux-amd64', 'sha256' => $this->shippedSha])
         ->and(fleet_schema_errors('commands/system.upgrade_agent.schema.json', $payload))->toBe([])
         // Asking again while it runs returns the same upgrade.
         ->and(app(AgentUpgrades::class)->upgrade($agent['serverId'])->id)->toBe($upgrade->id);
@@ -125,7 +125,7 @@ it('fails and alerts when the agent rejects the build (e.g. checksum mismatch)',
     $agent = upgrade_agent($this->organization->id);
     $upgrade = app(AgentUpgrades::class)->upgrade($agent['serverId']);
 
-    upgrade_finish($agent, upgrade_command($agent['serverId']), exit: 1, error: 'GET https://falak.example.com/install/agent/linux-amd64: sha256 mismatch');
+    upgrade_finish($agent, upgrade_command($agent['serverId']), exit: 1, error: 'GET https://forest.example.com/install/agent/linux-amd64: sha256 mismatch');
 
     $failed = AgentUpgrade::query()->find($upgrade->id);
     expect($failed->status)->toBe(AgentUpgradeStatus::Failed)
@@ -168,7 +168,7 @@ it('rolls out to every outdated online agent one at a time and stops at the firs
     upgrade_report($a, 'v1.1.0', $this->shippedSha);
     expect(collect([$a, $b, $c])->map($status)->all())->toBe(['succeeded', 'running', 'queued']);
 
-    upgrade_finish($b, upgrade_command($b['serverId']), exit: 1, error: 'the downloaded falak-agent does not run on this host');
+    upgrade_finish($b, upgrade_command($b['serverId']), exit: 1, error: 'the downloaded forest-agent does not run on this host');
     expect(collect([$a, $b, $c])->map($status)->all())->toBe(['succeeded', 'failed', 'cancelled'])
         ->and(AgentUpgrade::query()->where('server_id', $c['serverId'])->value('error'))->toContain('Rollout stopped')
         ->and(upgrade_command($c['serverId']))->toBeNull();
@@ -177,13 +177,13 @@ it('rolls out to every outdated online agent one at a time and stops at the firs
 it('refuses offline agents and missing builds', function () {
     $agent = upgrade_agent($this->organization->id, ['arch' => 'arm64']);
 
-    expect(fn () => app(AgentUpgrades::class)->upgrade($agent['serverId']))->toThrow(AgentUpgradeUnavailable::class, 'no verifiable falak-agent build for arm64');
+    expect(fn () => app(AgentUpgrades::class)->upgrade($agent['serverId']))->toThrow(AgentUpgradeUnavailable::class, 'no verifiable forest-agent build for arm64');
 });
 
-it('counts outdated agents for falak-ctl', function () {
+it('counts outdated agents for forest-ctl', function () {
     upgrade_agent($this->organization->id);
     upgrade_agent($this->organization->id, ['agent_version' => 'v1.1.0', 'agent_sha256' => $this->shippedSha]);
 
-    $this->artisan('falak:agents --outdated --count')->expectsOutput('1')->assertSuccessful();
-    $this->artisan('falak:agents')->expectsOutputToContain('falak-agent linux-amd64: v1.1.0')->assertSuccessful();
+    $this->artisan('forest:agents --outdated --count')->expectsOutput('1')->assertSuccessful();
+    $this->artisan('forest:agents')->expectsOutputToContain('forest-agent linux-amd64: v1.1.0')->assertSuccessful();
 });

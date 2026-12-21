@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Insights\Application\Actions;
+namespace Forest\Insights\Application\Actions;
 
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
-use Falak\Insights\Application\IssueTracker;
-use Falak\Insights\Contracts\IssueKind;
-use Falak\Insights\Domain\Enums\ThresholdMetric;
-use Falak\Insights\Domain\Models\Threshold;
-use Falak\Insights\Events\ThresholdBreached;
+use Forest\Insights\Application\IssueTracker;
+use Forest\Insights\Contracts\IssueKind;
+use Forest\Insights\Domain\Enums\ThresholdMetric;
+use Forest\Insights\Domain\Models\Threshold;
+use Forest\Insights\Events\ThresholdBreached;
 use Illuminate\Support\Facades\DB;
 
 /**

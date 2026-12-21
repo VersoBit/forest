@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/commands"
 )
 
 // JSRuntimePayload is runtime.bun.install / runtime.deno.install.
@@ -60,12 +60,12 @@ var deno = jsRuntime{
 	},
 }
 
-// BunInstall installs the official Bun binary into /opt/falak/bun/<version>/bin/bun.
+// BunInstall installs the official Bun binary into /opt/forest/bun/<version>/bin/bun.
 func (rt *Runtime) BunInstall(ctx context.Context, p JSRuntimePayload, st commands.Stream) (any, error) {
 	return rt.installJSRuntime(ctx, bun, p, st)
 }
 
-// DenoInstall installs the official Deno binary into /opt/falak/deno/<version>/bin/deno.
+// DenoInstall installs the official Deno binary into /opt/forest/deno/<version>/bin/deno.
 func (rt *Runtime) DenoInstall(ctx context.Context, p JSRuntimePayload, st commands.Stream) (any, error) {
 	return rt.installJSRuntime(ctx, deno, p, st)
 }
@@ -82,7 +82,7 @@ func (rt *Runtime) installJSRuntime(ctx context.Context, r jsRuntime, p JSRuntim
 	if err != nil {
 		return nil, err
 	}
-	prefix := "/opt/falak/" + r.name + "/" + p.Version
+	prefix := "/opt/forest/" + r.name + "/" + p.Version
 	bin := prefix + "/bin/" + r.name
 	res := NodeResult{Prefix: prefix}
 	if !rt.d.FS.Exists(bin) {
@@ -92,10 +92,10 @@ func (rt *Runtime) installJSRuntime(ctx context.Context, r jsRuntime, p JSRuntim
 				return nil, err
 			}
 		}
-		if err := rt.d.FS.MkdirAll("/opt/falak/"+r.name, 0o755); err != nil {
+		if err := rt.d.FS.MkdirAll("/opt/forest/"+r.name, 0o755); err != nil {
 			return nil, err
 		}
-		tmpDir, err := os.MkdirTemp(rt.d.FS.P("/opt/falak/"+r.name), ".dl-")
+		tmpDir, err := os.MkdirTemp(rt.d.FS.P("/opt/forest/"+r.name), ".dl-")
 		if err != nil {
 			return nil, err
 		}

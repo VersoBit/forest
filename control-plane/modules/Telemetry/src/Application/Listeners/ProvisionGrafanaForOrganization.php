@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Telemetry\Application\Listeners;
+namespace Forest\Telemetry\Application\Listeners;
 
-use Falak\Identity\Events\OrganizationCreated;
-use Falak\Telemetry\Application\Actions\ProvisionGrafana;
-use Falak\Telemetry\Infrastructure\Grafana\GrafanaClient;
+use Forest\Identity\Events\OrganizationCreated;
+use Forest\Telemetry\Application\Actions\ProvisionGrafana;
+use Forest\Telemetry\Infrastructure\Grafana\GrafanaClient;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Log;
 use Throwable;

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Projects\Contracts;
+namespace Forest\Projects\Contracts;
 
 /**
  * What a project service points at: a Sites site or a Databases database (opaque ULID `ref_id`).

@@ -1,13 +1,13 @@
 <?php
 
 use App\Http\Middleware\HandleInertiaRequests;
-use Falak\Identity\Http\Middleware\Authenticate;
-use Falak\Kernel\Http\HostCookies;
-use Falak\Kernel\Http\StreamedUploadsPostSize;
+use Forest\Identity\Http\Middleware\Authenticate;
+use Forest\Kernel\Http\HostCookies;
+use Forest\Kernel\Http\StreamedUploadsPostSize;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Middleware\ValidatePostSize;
 
@@ -31,7 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->replace(ValidatePostSize::class, StreamedUploadsPostSize::class);
 
         // The CSRF cookie is `__Host-XSRF-TOKEN` (like the session cookie: previews share the panel's registrable domain).
-        $middleware->web(replace: [ValidateCsrfToken::class => HostCookies::class]);
+        $middleware->web(replace: [PreventRequestForgery::class => HostCookies::class]);
 
         // `auth` also requires a verified email address on a managed install (Identity's Authenticate).
         $middleware->alias(['auth' => Authenticate::class]);

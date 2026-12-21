@@ -1,13 +1,13 @@
 <?php
 
-use Falak\Alerting\Contracts\Alerts;
-use Falak\Uptime\Application\Probing\Prober;
-use Falak\Uptime\Domain\Enums\MonitorSource;
-use Falak\Uptime\Domain\Enums\MonitorStatus;
-use Falak\Uptime\Domain\Enums\MonitorType;
-use Falak\Uptime\Domain\Models\Monitor;
-use Falak\Uptime\Tests\Support\FakeProber;
-use Falak\Uptime\Tests\Support\RecordingAlerts;
+use Forest\Alerting\Contracts\Alerts;
+use Forest\Uptime\Application\Probing\Prober;
+use Forest\Uptime\Domain\Enums\MonitorSource;
+use Forest\Uptime\Domain\Enums\MonitorStatus;
+use Forest\Uptime\Domain\Enums\MonitorType;
+use Forest\Uptime\Domain\Models\Monitor;
+use Forest\Uptime\Tests\Support\FakeProber;
+use Forest\Uptime\Tests\Support\RecordingAlerts;
 
 require_once __DIR__.'/Fakes.php';
 require_once __DIR__.'/Pki.php';

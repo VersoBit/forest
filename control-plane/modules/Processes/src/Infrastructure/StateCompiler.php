@@ -1,23 +1,25 @@
 <?php
 
-namespace Falak\Processes\Infrastructure;
+namespace Forest\Processes\Infrastructure;
 
-use Falak\Deployments\Contracts\Data\LiveRelease;
-use Falak\Deployments\Contracts\LiveReleases;
-use Falak\Limits\Contracts\ResourceLimits;
-use Falak\Processes\Application\OctaneRoutes;
-use Falak\Processes\Contracts\ScheduleSources;
-use Falak\Processes\Domain\Models\Daemon;
-use Falak\Processes\Domain\Models\OctaneRoute;
-use Falak\Processes\Domain\Models\Schedule;
-use Falak\Processes\Domain\Models\Worker;
-use Falak\Sites\Contracts\Data\LaravelSettings;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\OctaneServer;
-use Falak\Sites\Contracts\SecretVariables;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Sites\Contracts\SiteRuntime;
-use Falak\Sites\Contracts\TargetStatus;
+use Forest\Deployments\Contracts\Data\LiveRelease;
+use Forest\Deployments\Contracts\LiveReleases;
+use Forest\Limits\Contracts\ResourceLimits;
+use Forest\Processes\Application\OctaneRoutes;
+use Forest\Processes\Contracts\ScheduleSources;
+use Forest\Processes\Domain\Models\Daemon;
+use Forest\Processes\Domain\Models\OctaneRoute;
+use Forest\Processes\Domain\Models\Schedule;
+use Forest\Processes\Domain\Models\Worker;
+use Forest\Servers\Contracts\FrankenPhpRuntime;
+use Forest\Sites\Contracts\Data\LaravelSettings;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\NodeRuntime;
+use Forest\Sites\Contracts\OctaneServer;
+use Forest\Sites\Contracts\SecretVariables;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Sites\Contracts\SiteRuntime;
+use Forest\Sites\Contracts\TargetStatus;
 use Illuminate\Support\Collection;
 
 /**
@@ -27,10 +29,10 @@ use Illuminate\Support\Collection;
  * there is no `current/` to run in, so a site's programs and schedules start on its first activation.
  *
  * Every program / job env carries the live release's site variables (the ones its `.env` was written
- * with — Node and Deno don't read `.env`) plus FALAK_RELEASE_ID / FALAK_DEPLOYMENT_ID, so a deploy changes
+ * with — Node and Deno don't read `.env`) plus FOREST_RELEASE_ID / FOREST_DEPLOYMENT_ID, so a deploy changes
  * the program definitions and proc.apply restarts them with the new release's environment.
  *
- * Ids cross the agent boundary upper-case (FALAK_SITE_ID / FALAK_SERVER_ID), like telemetry.configure.
+ * Ids cross the agent boundary upper-case (FOREST_SITE_ID / FOREST_SERVER_ID), like telemetry.configure.
  *
  * Resource limits (effective: the environment's defaults under the service's own) put programs in slices: a site's
  * web process, Octane and Horizon share the site's slice (with its own PHP-FPM master, see Sites), each worker and
@@ -150,11 +152,37 @@ final class StateCompiler
         $out = [];
         $php = $site->phpBinary();
         $laravel = $site->framework->isLaravel() && $site->runtime->isPhp();
+        $dedicated = $site->usesDedicatedFrankenPhp();
+        $dedicatedBinary = $dedicated ? $site->dedicatedFrankenPhpBinary() : null;
+        $dedicatedDir = $dedicated ? FrankenPhpRuntime::versionedDir((string) $site->phpVersion) : null;
+        $dedicatedIni = $dedicated ? FrankenPhpRuntime::phpIniDir((string) $site->phpVersion) : null;
+        $dedicatedReady = $dedicated && $dedicatedBinary !== null && $dedicatedDir !== null && $dedicatedIni !== null;
+
+        // Opt-in PHP (8.6) FrankenPHP sites never run inside the shared PHP 8.5 edge: a dedicated, versioned process
+        // serves them on 127.0.0.1:<php_port>, and the edge reverse-proxies to it. Without the versioned binary path
+        // the program is dropped (fail closed; never the shared edge).
+        if ($dedicatedReady && $site->phpPort !== null) {
+            $out[] = [$this->program(
+                $site, $serverId, $release, ProgramNames::frankenphp($site->slug),
+                [
+                    $dedicatedBinary, 'php-server',
+                    '--listen=127.0.0.1:'.$site->phpPort,
+                    '--root='.$site->documentRoot(),
+                    '--no-compress',
+                ],
+                ['stop_timeout_s' => max(1, (int) config('processes.octane_stop_timeout', 10))],
+                [
+                    'PHPRC' => $dedicatedIni,
+                    'PATH' => $dedicatedDir.':/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
+                ],
+            ), 'frankenphp', 'FrankenPHP PHP '.$site->phpVersion];
+        }
 
         // JavaScript runtimes serve the site themselves (Caddy proxies to app_port): supervise the
         // package's conventional start script in the current release.
+        $npm = NodeRuntime::hostBinary('npm', $site->runtime, $site->nodeVersion) ?? 'npm';
         $start = match ($site->runtime) {
-            SiteRuntime::Node => ['npm', 'run', 'start'],
+            SiteRuntime::Node => [$npm, 'run', 'start'],
             SiteRuntime::Bun => ['bun', 'run', 'start'],
             SiteRuntime::Deno => ['deno', 'task', 'start'],
             default => null,
@@ -166,7 +194,7 @@ final class StateCompiler
                 'NODE_ENV' => $release->environment['NODE_ENV'] ?? 'production',
                 'PORT' => (string) $site->appPort,
                 'HOST' => '127.0.0.1',
-                'PATH' => '/usr/local/bin:/usr/bin:/bin',
+                'PATH' => NodeRuntime::hostPath($site->runtime, $site->nodeVersion),
             ]), 'app', 'Web process'];
         }
 
@@ -183,9 +211,24 @@ final class StateCompiler
         $octaneStop = ['stop_timeout_s' => max(1, (int) config('processes.octane_stop_timeout', 10))];
 
         if ($laravel && OctaneRoutes::wantsOctane($site)) {
-            $out[] = [$this->program($site, $serverId, $release, ProgramNames::octane($site->slug), self::octaneCommand($php, $site->laravel->octaneServer ?? OctaneServer::Swoole, (int) $site->laravel->octanePort), $octaneStop), 'octane', 'Octane'];
+            $octaneServer = $site->laravel->octaneServer ?? OctaneServer::Swoole;
+            $missingDedicated = $dedicated && $octaneServer === OctaneServer::FrankenPhp && ! $dedicatedReady;
+            if (! $missingDedicated) {
+                $command = self::octaneCommand($php, $octaneServer, (int) $site->laravel->octanePort);
+                if ($dedicated && $octaneServer === OctaneServer::FrankenPhp) {
+                    $command = $this->checkedFrankenPhpOctaneCommand($site, $command);
+                }
+                $out[] = [$this->program($site, $serverId, $release, ProgramNames::octane($site->slug), $command, $octaneStop, $this->octaneEnv($site, $octaneServer)), 'octane', 'Octane'];
+            }
         } elseif ($draining !== null) {
-            $out[] = [$this->program($site, $serverId, $release, ProgramNames::octane($site->slug), self::octaneCommand($php, $draining->octane_server, $draining->port), $octaneStop), 'octane', 'Octane (stopping)'];
+            $missingDedicated = $dedicated && $draining->octane_server === OctaneServer::FrankenPhp && ! $dedicatedReady;
+            if (! $missingDedicated) {
+                $command = self::octaneCommand($php, $draining->octane_server, $draining->port);
+                if ($dedicated && $draining->octane_server === OctaneServer::FrankenPhp) {
+                    $command = $this->checkedFrankenPhpOctaneCommand($site, $command);
+                }
+                $out[] = [$this->program($site, $serverId, $release, ProgramNames::octane($site->slug), $command, $octaneStop, $this->octaneEnv($site, $draining->octane_server)), 'octane', 'Octane (stopping)'];
+            }
         }
 
         // The web process, Horizon and Octane share the site's slice.
@@ -428,7 +471,7 @@ final class StateCompiler
     }
 
     /**
-     * The release's site variables, then the program's own env, then Falak's ids (which always win).
+     * The release's site variables, then the program's own env, then Forest's ids (which always win).
      *
      * @param  array<string, string>  $extra
      * @return array<string, string>
@@ -439,13 +482,49 @@ final class StateCompiler
 
         return [
             ...array_map('strval', $variables),
+            ...NodeRuntime::hostProcessEnv($site->runtime, $site->nodeVersion),
             ...array_map('strval', $extra),
-            'FALAK_SITE' => $site->slug,
-            'FALAK_SITE_ID' => strtoupper($site->id),
-            'FALAK_SERVER_ID' => strtoupper($serverId),
-            'FALAK_RELEASE_ID' => strtoupper($release->releaseId),
-            'FALAK_DEPLOYMENT_ID' => strtoupper($release->deploymentId),
+            'FOREST_SITE' => $site->slug,
+            'FOREST_SITE_ID' => strtoupper($site->id),
+            'FOREST_SERVER_ID' => strtoupper($serverId),
+            'FOREST_RELEASE_ID' => strtoupper($release->releaseId),
+            'FOREST_DEPLOYMENT_ID' => strtoupper($release->deploymentId),
         ];
+    }
+
+    /**
+     * Octane's FrankenPHP server finds `frankenphp` via PATH. Opt-in PHP (8.6) sites get the versioned executable's
+     * directory first (explicit path) plus its own PHPRC, never the shared PHP 8.5 edge binary (/usr/local/bin is
+     * deliberately absent from this PATH).
+     *
+     * @return array<string, string>
+     */
+    private function octaneEnv(SiteData $site, OctaneServer $server): array
+    {
+        if (! $site->usesDedicatedFrankenPhp() || $server !== OctaneServer::FrankenPhp) {
+            return [];
+        }
+
+        return [
+            'PATH' => FrankenPhpRuntime::versionedDir((string) $site->phpVersion).':/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin',
+            'PHPRC' => (string) FrankenPhpRuntime::phpIniDir((string) $site->phpVersion),
+        ];
+    }
+
+    /**
+     * Fail closed when the versioned FrankenPHP executable is missing: Octane would otherwise offer to download an
+     * unverified binary (or resolve a binary from another PATH entry).
+     *
+     * @param  list<string>  $command
+     * @return list<string>
+     */
+    private function checkedFrankenPhpOctaneCommand(SiteData $site, array $command): array
+    {
+        $binary = (string) $site->dedicatedFrankenPhpBinary();
+        $script = 'test -x '.escapeshellarg($binary).' || { echo "Forest: versioned FrankenPHP binary missing; refusing to start Octane" >&2; exit 1; }; exec '
+            .implode(' ', array_map('escapeshellarg', $command));
+
+        return ['/bin/bash', '-c', $script];
     }
 
     /**

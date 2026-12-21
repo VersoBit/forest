@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 const (
@@ -68,7 +68,7 @@ func TestSnapshotRestoreAndDelete(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 	img := e.svc.snapImage(snap)
-	if !e.run.Ran("runsc --root=" + e.svc.d.RunscRoot + " checkpoint --image-path=" + e.svc.snapDir(snap) + ".tmp/image --leave-running falak-sbx-" + sid) {
+	if !e.run.Ran("runsc --root=" + e.svc.d.RunscRoot + " checkpoint --image-path=" + e.svc.snapDir(snap) + ".tmp/image --leave-running forest-sbx-" + sid) {
 		t.Fatal(e.run.Lines())
 	}
 	if _, err := os.Stat(filepath.Join(img, "pages.img")); err != nil {
@@ -116,15 +116,15 @@ func TestSnapshotRestoreAndDelete(t *testing.T) {
 	}
 	dir := e.svc.dir(sid2)
 	want := strings.Join([]string{"sh -c", `log=$1; shift; exec "$@" </dev/null >>"$log" 2>&1`, "sh", dir + "/runsc.log", "runsc", "--root=" + e.svc.d.RunscRoot,
-		"--overlay2=root:self,size=2048m", "restore", "--image-path=" + img, "--detach", "--bundle", dir + "/bundle", "falak-sbx-" + sid2}, " ")
-	if !e.run.Ran(want) || !e.run.Ran("ip netns add falak-sbx-t3s2r1q0p9nb") || len(e.dock.pulled) != 0 || e.run.Ran("tar") {
+		"--overlay2=root:self,size=2048m", "restore", "--image-path=" + img, "--detach", "--bundle", dir + "/bundle", "forest-sbx-" + sid2}, " ")
+	if !e.run.Ran(want) || !e.run.Ran("ip netns add forest-sbx-t3s2r1q0p9nb") || len(e.dock.pulled) != 0 || e.run.Ran("tar") {
 		t.Fatal(e.run.Lines())
 	}
 	var spec ociSpec
 	_ = json.Unmarshal(mustRead(t, filepath.Join(dir, "bundle", "config.json")), &spec)
 	if !slices.Contains(spec.Process.Env, "FORK=1") || !slices.Contains(spec.Process.Env, "APP_ENV=fork") || slices.Contains(spec.Process.Env, "APP_ENV=sandbox") ||
 		!slices.Contains(spec.Process.Env, "LANG=C.UTF-8") || spec.Root.Path != m.Rootfs || spec.Linux.CgroupsPath != cgroupPath(sid2) ||
-		spec.Linux.Resources.Memory.Limit != 512<<20 || spec.Linux.Namespaces[1].Path != "/var/run/netns/falak-sbx-t3s2r1q0p9nb" {
+		spec.Linux.Resources.Memory.Limit != 512<<20 || spec.Linux.Namespaces[1].Path != "/var/run/netns/forest-sbx-t3s2r1q0p9nb" {
 		t.Fatalf("%+v", spec)
 	}
 	st, _ := e.svc.readState(sid2)
@@ -218,8 +218,8 @@ func TestSnapshotStopRemovesTheSandbox(t *testing.T) {
 		t.Fatal(err)
 	}
 	if e.run.Ran("runsc --root="+e.svc.d.RunscRoot+" checkpoint --image-path="+e.svc.snapDir(snap)+".tmp/image --leave-running") ||
-		!e.run.Ran("runsc --root="+e.svc.d.RunscRoot+" checkpoint --image-path="+e.svc.snapDir(snap)+".tmp/image falak-sbx-"+sid) ||
-		!e.run.Ran("runsc --root="+e.svc.d.RunscRoot+" delete -force falak-sbx-"+sid) || !e.run.Ran("ip netns del falak-sbx-t3s2r1q0p9na") {
+		!e.run.Ran("runsc --root="+e.svc.d.RunscRoot+" checkpoint --image-path="+e.svc.snapDir(snap)+".tmp/image forest-sbx-"+sid) ||
+		!e.run.Ran("runsc --root="+e.svc.d.RunscRoot+" delete -force forest-sbx-"+sid) || !e.run.Ran("ip netns del forest-sbx-t3s2r1q0p9na") {
 		t.Fatal(e.run.Lines())
 	}
 	if _, err := os.Stat(e.svc.dir(sid)); !os.IsNotExist(err) {
@@ -293,7 +293,7 @@ func TestPauseResume(t *testing.T) {
 	e.running(t)
 	e.run.Reset()
 	res, err := e.svc.Pause(ctx, IDPayload{ID: sid}, nil)
-	if err != nil || res.(StatusResult).Status != "paused" || !e.run.Ran("runsc --root="+e.svc.d.RunscRoot+" pause falak-sbx-"+sid) {
+	if err != nil || res.(StatusResult).Status != "paused" || !e.run.Ran("runsc --root="+e.svc.d.RunscRoot+" pause forest-sbx-"+sid) {
 		t.Fatal(res, err, e.run.Lines())
 	}
 	e.runscList(map[string]string{cid(sid): "paused"})
@@ -311,7 +311,7 @@ func TestPauseResume(t *testing.T) {
 		t.Fatalf("%+v", it)
 	}
 	res, err = e.svc.Resume(ctx, IDPayload{ID: sid}, nil)
-	if err != nil || res.(StatusResult).Status != "running" || !e.run.Ran("runsc --root="+e.svc.d.RunscRoot+" resume falak-sbx-"+sid) {
+	if err != nil || res.(StatusResult).Status != "running" || !e.run.Ran("runsc --root="+e.svc.d.RunscRoot+" resume forest-sbx-"+sid) {
 		t.Fatal(res, err, e.run.Lines())
 	}
 	e.runscList(map[string]string{cid(sid): "running"})
@@ -333,21 +333,22 @@ func TestPauseResume(t *testing.T) {
 }
 
 // TestInitSpawnsBackgroundJobs runs the init script under the host's sh (paths moved into a temporary directory):
-// falak-bg hands a job to init, which runs it with the caller's env and working directory.
+// forest-bg hands a job to init, which runs it with the caller's env and working directory.
 func TestInitSpawnsBackgroundJobs(t *testing.T) {
 	if _, err := exec.LookPath("mkfifo"); err != nil {
 		t.Skip("no mkfifo")
 	}
 	tmp := t.TempDir()
-	script := strings.NewReplacer("/run/falak", tmp+"/run", "/usr/local/bin", tmp+"/bin").Replace(initScript)
+	script := strings.NewReplacer("/run/forest", tmp+"/run", "/usr/local/bin", tmp+"/bin").Replace(initScript)
 	initCmd := exec.Command("sh", "-c", script)
 	if err := initCmd.Start(); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = initCmd.Process.Kill(); _ = initCmd.Wait() })
-	bg := filepath.Join(tmp, "bin", "falak-bg")
+	bg := filepath.Join(tmp, "bin", "forest-bg")
 	for i := 0; i < 100; i++ {
-		if _, err := os.Stat(bg); err == nil {
+		// init makes the script executable only after writing it completely.
+		if info, err := os.Stat(bg); err == nil && info.Mode()&0o111 != 0 {
 			break
 		}
 		time.Sleep(20 * time.Millisecond)
@@ -356,8 +357,11 @@ func TestInitSpawnsBackgroundJobs(t *testing.T) {
 	_ = os.MkdirAll(work, 0o755)
 	work, _ = filepath.EvalSymlinks(work)
 	_ = os.MkdirAll(work, 0o755)
-	body, _ := os.ReadFile(bg)
-	cmd := exec.Command("sh", "-c", strings.ReplaceAll(string(body), "/run/falak", tmp+"/run"), "falak-bg", `echo "$JOB_VAR $(pwd)" > out; echo done > done`)
+	body, err := os.ReadFile(bg)
+	if err != nil || len(body) == 0 {
+		t.Fatalf("background script unavailable: %v", err)
+	}
+	cmd := exec.Command("sh", "-c", strings.ReplaceAll(string(body), "/run/forest", tmp+"/run"), "forest-bg", `echo "$JOB_VAR $(pwd)" > out; echo done > done`)
 	cmd.Dir, cmd.Env = work, append(os.Environ(), "JOB_VAR=it's set")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
@@ -424,7 +428,7 @@ func TestDBImport(t *testing.T) {
 
 	// A failed dump removes the partial file.
 	procs = nil
-	dump.err = errors.New("falak-db backup logical: exit 1: database \"shop\" does not exist")
+	dump.err = errors.New("forest-db backup logical: exit 1: database \"shop\" does not exist")
 	if _, err := e.svc.DBImport(ctx, p, nil); err == nil || !strings.Contains(err.Error(), "does not exist") {
 		t.Fatal(err)
 	}

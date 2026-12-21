@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
-use Falak\Databases\Application\AgentCommands;
-use Falak\Databases\Domain\Enums\ResourceStatus;
-use Falak\Databases\Domain\Models\Database;
-use Falak\Databases\Domain\Models\DatabaseUser;
-use Falak\Fleet\Contracts\Data\CommandHandle;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Databases\Application\AgentCommands;
+use Forest\Databases\Domain\Enums\ResourceStatus;
+use Forest\Databases\Domain\Models\Database;
+use Forest\Databases\Domain\Models\DatabaseUser;
+use Forest\Fleet\Contracts\Data\CommandHandle;
+use Forest\Identity\Contracts\AuditLog;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -75,7 +75,7 @@ final class RunDatabaseScript
             'DB_USERNAME' => $user->username,
             'DB_PASSWORD' => (string) $user->password,
         ];
-        $container = 'falak-db-'.$instance->id;
+        $container = 'forest-db-'.$instance->id;
         // docker exec -e NAME copies the exported value of NAME into the container: no value is on a command line.
         $export = $postgres
             ? 'export PGHOST="$DB_HOST" PGPORT="$DB_PORT" PGUSER="$DB_USERNAME" PGPASSWORD="$DB_PASSWORD" PGDATABASE="$DB_DATABASE"'

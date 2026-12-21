@@ -1,13 +1,13 @@
 <?php
 
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Config\Domain\Models\ConfigSource;
-use Falak\Identity\Contracts\Role;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Config\Domain\Models\ConfigSource;
+use Forest\Identity\Contracts\Role;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
 
 require_once __DIR__.'/../../Support/config.php';
 
-// Fields a project's falak.yaml manages: the dashboard gets them (read-only badge) and edits changing them get a 422.
+// Fields a project's forest.yaml manages: the dashboard gets them (read-only badge) and edits changing them get a 422.
 
 beforeEach(function () {
     [$this->user, $this->organization] = actingAsMember(Role::Owner);
@@ -17,7 +17,7 @@ beforeEach(function () {
     $this->env = projects_default_env($this->organization);
     $this->site = projects_site($this->organization, 'web', ['APP_ENV' => 'production', 'FREE' => 'x'], $this->env, [$this->server], [
         'runtime' => 'php-fpm',
-        'deploy_script' => "\$FALAK_FETCH\nphp artisan migrate --force\n\$FALAK_ACTIVATE\necho live\n",
+        'deploy_script' => "\$FOREST_FETCH\nphp artisan migrate --force\n\$FOREST_ACTIVATE\necho live\n",
     ]);
     $this->source = config_source($this->organization, $this->env);
     app(ManagedResources::class)->record(config_scope($this->env, $this->source), config_ctx($this->env), 'web', 'site', $this->site->id, [
@@ -29,12 +29,12 @@ beforeEach(function () {
 it('tells the panels what the file manages, with the commit and a link', function () {
     $config = $this->getJson("/sites/{$this->site->id}/settings")->assertOk()->json('data.config');
 
-    expect($config['badge'])->toBe('Managed by falak.yaml @ aaaaaaa')
+    expect($config['badge'])->toBe('Managed by forest.yaml @ aaaaaaa')
         ->and($config['short'])->toBe('aaaaaaa')
         ->and($config['paths'])->toContain('/php', '/env/APP_ENV');
 
     foreach (["/sites/{$this->site->id}/deploy-script", "/sites/{$this->site->id}/environment", "/sites/{$this->site->id}/limits", "/sites/{$this->site->id}/deploy-settings"] as $url) {
-        expect($this->getJson($url)->assertOk()->json('data.config.badge'))->toBe('Managed by falak.yaml @ aaaaaaa', $url);
+        expect($this->getJson($url)->assertOk()->json('data.config.badge'))->toBe('Managed by forest.yaml @ aaaaaaa', $url);
     }
 });
 
@@ -47,8 +47,8 @@ it('refuses edits that change managed fields and accepts the rest', function () 
 
     $this->putJson("/sites/{$id}/laravel", ['scheduler' => false, 'horizon' => true, 'octane' => false, 'maintenance' => false])->assertStatus(422)->assertJsonValidationErrors('horizon');
 
-    $this->putJson("/sites/{$id}/deploy-script", ['script' => "\$FALAK_FETCH\nphp artisan migrate\n\$FALAK_ACTIVATE\necho live\n"])->assertStatus(422)->assertJsonValidationErrors('script');
-    $this->putJson("/sites/{$id}/deploy-script", ['script' => "\$FALAK_FETCH\nphp artisan migrate --force\n\$FALAK_ACTIVATE\necho changed\n"])->assertRedirect();
+    $this->putJson("/sites/{$id}/deploy-script", ['script' => "\$FOREST_FETCH\nphp artisan migrate\n\$FOREST_ACTIVATE\necho live\n"])->assertStatus(422)->assertJsonValidationErrors('script');
+    $this->putJson("/sites/{$id}/deploy-script", ['script' => "\$FOREST_FETCH\nphp artisan migrate --force\n\$FOREST_ACTIVATE\necho changed\n"])->assertRedirect();
 
     $this->patchJson("/sites/{$id}/environment", ['set' => ['APP_ENV' => 'staging'], 'unset' => [], 'exposed' => []])->assertStatus(422)->assertJsonValidationErrors('set');
     $this->patchJson("/sites/{$id}/environment", ['set' => [], 'unset' => ['APP_ENV'], 'exposed' => []])->assertStatus(422);

@@ -7,17 +7,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/resources"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/resources"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 func TestRenderSlice(t *testing.T) {
 	got := Render(Slice{Name: "site_shop", MemoryMaxBytes: 512 << 20, MemoryHighBytes: 460 << 20, MemoryLowBytes: 128 << 20, CPUQuotaPercent: 150, TasksMax: 512})
-	want := `# Managed by Falak — do not edit
+	want := `# Managed by Forest — do not edit
 [Unit]
-Description=Falak limits for site_shop
+Description=Forest limits for site_shop
 Before=slices.target
 
 [Slice]
@@ -53,13 +53,13 @@ func TestApplyWritesUnitsAndSetsPropertiesLive(t *testing.T) {
 	if err != nil || len(changed) != 2 || len(errs) != 0 {
 		t.Fatalf("%v %v", changed, err)
 	}
-	if b, _ := os.ReadFile(filepath.Join(root, UnitDir, "falak-site_shop.slice")); !strings.Contains(string(b), "MemoryMax=268435456") {
+	if b, _ := os.ReadFile(filepath.Join(root, UnitDir, "forest-site_shop.slice")); !strings.Contains(string(b), "MemoryMax=268435456") {
 		t.Fatalf("%s", b)
 	}
 	want := []string{
 		"systemctl daemon-reload",
-		"systemctl set-property --runtime falak-site_shop.slice MemoryMax=268435456 MemoryHigh=infinity MemoryLow=0 MemorySwapMax=0 CPUQuota=50% TasksMax=infinity",
-		"systemctl set-property --runtime falak-worker_01j9z8y7x6w5v4t3s2r1q0p9na.slice MemoryMax=infinity MemoryHigh=infinity MemoryLow=0 MemorySwapMax=infinity CPUQuota= TasksMax=64",
+		"systemctl set-property --runtime forest-site_shop.slice MemoryMax=268435456 MemoryHigh=infinity MemoryLow=0 MemorySwapMax=0 CPUQuota=50% TasksMax=infinity",
+		"systemctl set-property --runtime forest-worker_01j9z8y7x6w5v4t3s2r1q0p9na.slice MemoryMax=infinity MemoryHigh=infinity MemoryLow=0 MemorySwapMax=infinity CPUQuota= TasksMax=64",
 	}
 	if got := fr.Lines(); strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("got:\n%s", strings.Join(got, "\n"))
@@ -72,32 +72,32 @@ func TestApplyWritesUnitsAndSetsPropertiesLive(t *testing.T) {
 	}
 	fr.Reset()
 	shop.MemoryMaxBytes = 512 << 20
-	if changed, _, _ := m.Apply(ctx, []Slice{shop, worker}); strings.Join(changed, ",") != "site_shop" || len(fr.Lines()) != 3 || !strings.Contains(fr.Lines()[1], "falak-site_shop.slice MemoryMax=536870912") {
+	if changed, _, _ := m.Apply(ctx, []Slice{shop, worker}); strings.Join(changed, ",") != "site_shop" || len(fr.Lines()) != 3 || !strings.Contains(fr.Lines()[1], "forest-site_shop.slice MemoryMax=536870912") {
 		t.Fatalf("%v %v", changed, fr.Lines())
 	}
 
 	// Prune: managed units not kept are removed and their live limits cleared; foreign units stay.
-	os.WriteFile(filepath.Join(root, UnitDir, "falak-custom.slice"), []byte("[Slice]\n"), 0o644)
+	os.WriteFile(filepath.Join(root, UnitDir, "forest-custom.slice"), []byte("[Slice]\n"), 0o644)
 	fr.Reset()
 	removed, err := m.Prune(ctx, []Slice{shop})
 	if err != nil || strings.Join(removed, ",") != worker.Name {
 		t.Fatalf("%v %v", removed, err)
 	}
 	fs := hostfs.FS{Root: root}
-	if fs.Exists(filepath.Join(UnitDir, Unit(worker.Name))) || !fs.Exists(filepath.Join(UnitDir, "falak-custom.slice")) {
+	if fs.Exists(filepath.Join(UnitDir, Unit(worker.Name))) || !fs.Exists(filepath.Join(UnitDir, "forest-custom.slice")) {
 		t.Fatal("prune removed the wrong units")
 	}
-	if l := fr.Lines(); len(l) != 2 || l[0] != "systemctl daemon-reload" || !strings.HasPrefix(l[1], "systemctl set-property --runtime falak-worker_01j9z8y7x6w5v4t3s2r1q0p9na.slice MemoryMax=infinity") {
+	if l := fr.Lines(); len(l) != 2 || l[0] != "systemctl daemon-reload" || !strings.HasPrefix(l[1], "systemctl set-property --runtime forest-worker_01j9z8y7x6w5v4t3s2r1q0p9na.slice MemoryMax=infinity") {
 		t.Fatalf("%v", l)
 	}
 }
 
-// falak.slice itself and its drop-ins belong to falak-ctl on the control-plane machine (50-host-cap.conf caps every
-// workload): neither Apply nor Prune ever writes or removes them, even when they carry Falak's header.
-func TestFalakSliceAndDropInsAreNeverTouched(t *testing.T) {
+// forest.slice itself and its drop-ins belong to forest-ctl on the control-plane machine (50-host-cap.conf caps every
+// workload): neither Apply nor Prune ever writes or removes them, even when they carry Forest's header.
+func TestForestSliceAndDropInsAreNeverTouched(t *testing.T) {
 	root := t.TempDir()
 	fs := hostfs.FS{Root: root}
-	parent, dropIn := filepath.Join(UnitDir, "falak.slice"), filepath.Join(UnitDir, "falak.slice.d", "50-host-cap.conf")
+	parent, dropIn := filepath.Join(UnitDir, "forest.slice"), filepath.Join(UnitDir, "forest.slice.d", "50-host-cap.conf")
 	for _, p := range []string{parent, dropIn} {
 		if _, err := fs.WriteFile(p, []byte(header+"[Slice]\nMemoryMax=1G\n"), 0o644); err != nil {
 			t.Fatal(err)
@@ -147,7 +147,7 @@ func TestPartitionSkipsOnlyInvalidSlices(t *testing.T) {
 // reported; the other slices are applied.
 func TestApplyRestoresTheUnitWhenSetPropertyFails(t *testing.T) {
 	root := t.TempDir()
-	fr := (&runnertest.Fake{}).On("systemctl set-property --runtime falak-site_bad.slice", runner.Result{ExitCode: 1, Stderr: []byte("Unit falak-site_bad.slice not found")})
+	fr := (&runnertest.Fake{}).On("systemctl set-property --runtime forest-site_bad.slice", runner.Result{ExitCode: 1, Stderr: []byte("Unit forest-site_bad.slice not found")})
 	m := &Manager{Runner: fr, FS: hostfs.FS{Root: root}}
 	fs := hostfs.FS{Root: root}
 	fs.MkdirAll(UnitDir, 0o755)
@@ -155,7 +155,7 @@ func TestApplyRestoresTheUnitWhenSetPropertyFails(t *testing.T) {
 	fs.WriteFile(filepath.Join(UnitDir, Unit("site_bad")), []byte(old), 0o644)
 
 	changed, errs, err := m.Apply(context.Background(), []Slice{{Name: "site_bad", MemoryMaxBytes: 128 << 20}, {Name: "site_new", CPUQuotaPercent: 50}, {Name: "site_gone", TasksMax: 5}})
-	if err != nil || strings.Join(changed, ",") != "site_gone,site_new" || len(errs) != 1 || !strings.Contains(errs["site_bad"], "falak-site_bad.slice") {
+	if err != nil || strings.Join(changed, ",") != "site_gone,site_new" || len(errs) != 1 || !strings.Contains(errs["site_bad"], "forest-site_bad.slice") {
 		t.Fatalf("%v %v %v", changed, errs, err)
 	}
 	if b, _ := fs.ReadFile(filepath.Join(UnitDir, Unit("site_bad"))); string(b) != old {
@@ -167,11 +167,11 @@ func TestApplyRestoresTheUnitWhenSetPropertyFails(t *testing.T) {
 }
 
 func TestScopeCommand(t *testing.T) {
-	spec := ScopeSpec{Slice: "worker_01j9z8y7x6w5v4t3s2r1q0p9na", Unit: "falak-proc-shop-worker-0", UID: 1001, GID: 1001, AsUser: true,
+	spec := ScopeSpec{Slice: "worker_01j9z8y7x6w5v4t3s2r1q0p9na", Unit: "forest-proc-shop-worker-0", UID: 1001, GID: 1001, AsUser: true,
 		Command: []string{"php", "artisan", "queue:work"}, SystemdVersion: 255, OomScoreAdj: -500}
 	got := ScopeCommand(spec)
 	// choom sets the OOM preference as root, before setpriv drops privileges.
-	want := "systemd-run --scope --quiet --collect --slice=falak-worker_01j9z8y7x6w5v4t3s2r1q0p9na.slice --unit=falak-proc-shop-worker-0.scope " +
+	want := "systemd-run --scope --quiet --collect --slice=forest-worker_01j9z8y7x6w5v4t3s2r1q0p9na.slice --unit=forest-proc-shop-worker-0.scope " +
 		"--property=OOMPolicy=continue -- choom -n -500 -- setpriv --reuid=1001 --regid=1001 --init-groups -- php artisan queue:work"
 	if strings.Join(spec.Tools(), ",") != "systemd-run,choom,setpriv" {
 		t.Fatal(spec.Tools())
@@ -180,8 +180,8 @@ func TestScopeCommand(t *testing.T) {
 		t.Fatalf("%s", strings.Join(got, " "))
 	}
 	// systemd 249/252 (Ubuntu 22.04, Debian 12): no OOMPolicy for scopes. Root programs need no setpriv.
-	got = ScopeCommand(ScopeSpec{Slice: "site_shop", Unit: "falak-proc-shop-app-0", Command: []string{"node", "server.js"}, SystemdVersion: 252})
-	if strings.Join(got, " ") != "systemd-run --scope --quiet --collect --slice=falak-site_shop.slice --unit=falak-proc-shop-app-0.scope -- node server.js" {
+	got = ScopeCommand(ScopeSpec{Slice: "site_shop", Unit: "forest-proc-shop-app-0", Command: []string{"node", "server.js"}, SystemdVersion: 252})
+	if strings.Join(got, " ") != "systemd-run --scope --quiet --collect --slice=forest-site_shop.slice --unit=forest-proc-shop-app-0.scope -- node server.js" {
 		t.Fatalf("%v", got)
 	}
 }
@@ -199,7 +199,7 @@ func TestSystemdVersion(t *testing.T) {
 func TestWatchOOMReportsIncreases(t *testing.T) {
 	root := t.TempDir()
 	write := func(slice, events string) {
-		d := filepath.Join(root, "falak-"+slice+".slice")
+		d := filepath.Join(root, "forest-"+slice+".slice")
 		os.MkdirAll(d, 0o755)
 		os.WriteFile(filepath.Join(d, "memory.events"), []byte(events), 0o644)
 	}
@@ -221,9 +221,9 @@ func TestWatchOOMReportsIncreases(t *testing.T) {
 
 func TestLaunchFailureAndUserCanEnter(t *testing.T) {
 	for in, want := range map[string]bool{
-		"Failed to start transient scope unit: Unit falak-proc-x-0.scope already exists.\n": true,
-		"setpriv: setresuid failed: Operation not permitted":                                true,
-		"PHP Fatal error: Allowed memory size exhausted":                                    false,
+		"Failed to start transient scope unit: Unit forest-proc-x-0.scope already exists.\n": true,
+		"setpriv: setresuid failed: Operation not permitted":                                 true,
+		"PHP Fatal error: Allowed memory size exhausted":                                     false,
 	} {
 		if LaunchFailure([]byte(in)) != want {
 			t.Errorf("%q", in)

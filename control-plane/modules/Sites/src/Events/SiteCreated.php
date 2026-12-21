@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Sites\Events;
+namespace Forest\Sites\Events;
 
-use Falak\Sites\Contracts\Data\SitePlacement;
+use Forest\Sites\Contracts\Data\SitePlacement;
 use Illuminate\Foundation\Events\Dispatchable;
 
 final class SiteCreated

@@ -12,10 +12,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
 )
 
-// `falak mcp`: a Model Context Protocol server on stdio (newline-delimited JSON-RPC 2.0; stdout carries only
+// `forest mcp`: a Model Context Protocol server on stdio (newline-delimited JSON-RPC 2.0; stdout carries only
 // protocol messages). Its tools drive sandboxes through the HTTP API with the CLI's login.
 
 const mcpProtocol = "2025-06-18"
@@ -23,7 +23,7 @@ const mcpProtocol = "2025-06-18"
 // mcpProtocols are the versions a client may ask for; the tools-only subset used here is the same in each.
 var mcpProtocols = map[string]bool{"2024-11-05": true, "2025-03-26": true, mcpProtocol: true}
 
-const mcpInstructions = "Falak sandboxes are disposable Linux machines (gVisor-isolated; you are root inside, nothing " +
+const mcpInstructions = "Forest sandboxes are disposable Linux machines (gVisor-isolated; you are root inside, nothing " +
 	"reaches the host, its sites or its network). Use one for anything destructive, untrusted or experimental: " +
 	"sandbox_create, then sandbox_exec / sandbox_write_file / sandbox_read_file, and sandbox_kill when done. " +
 	"Each sandbox has a time limit (sandbox_extend adds time); its files are gone when it is killed or expires. " +
@@ -96,7 +96,7 @@ func (a *App) mcpHandle(ctx context.Context, method string, params json.RawMessa
 		return map[string]any{
 			"protocolVersion": version,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
-			"serverInfo":      map[string]any{"name": "falak", "version": a.Version},
+			"serverInfo":      map[string]any{"name": "forest", "version": a.Version},
 			"instructions":    mcpInstructions,
 		}, nil
 	case "ping":

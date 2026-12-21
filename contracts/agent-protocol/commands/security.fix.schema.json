@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/security.fix.schema.json",
-  "title": "security.fix — apply one fix of the agent's compiled-in allowlist (idempotent; touched files are backed up under /var/lib/falak/security-backups/<backup_id>/, validated and rolled back on failure)",
-  "x-falak-redeliverable": false,
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/security.fix.schema.json",
+  "title": "security.fix — apply one fix of the agent's compiled-in allowlist (idempotent; touched files are backed up under /var/lib/forest/security-backups/<backup_id>/, validated and rolled back on failure)",
+  "x-forest-redeliverable": false,
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -21,7 +21,7 @@
     },
     "managed_keys": {
       "type": "object",
-      "description": "ssh.harden: the keys Falak installs per unix user (the falak user's don't count as a way in when password logins go)",
+      "description": "ssh.harden: the keys Forest installs per unix user (the forest user's don't count as a way in when password logins go)",
       "propertyNames": {
         "pattern": "^[a-z_][a-z0-9_-]{0,31}$"
       },

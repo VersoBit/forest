@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Kernel\Http\LegacyRedirect;
-use Falak\Recipes\Http\Controllers\RecipeController;
-use Falak\Recipes\Http\Controllers\RunController;
+use Forest\Kernel\Http\LegacyRedirect;
+use Forest\Recipes\Http\Controllers\RecipeController;
+use Forest\Recipes\Http\Controllers\RunController;
 use Illuminate\Support\Facades\Route;
 
 // Server page tab (/servers/{id}/recipes) owned by Recipes.

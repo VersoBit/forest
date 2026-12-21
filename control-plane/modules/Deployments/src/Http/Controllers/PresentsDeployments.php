@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Deployments\Http\Controllers;
+namespace Forest\Deployments\Http\Controllers;
 
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Deployments\Domain\Models\DeploymentStep;
-use Falak\Deployments\Domain\Models\DeploymentTarget;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Deployments\Domain\Models\DeploymentStep;
+use Forest\Deployments\Domain\Models\DeploymentTarget;
 
 trait PresentsDeployments
 {

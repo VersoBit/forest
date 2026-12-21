@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Network\Contracts;
+namespace Forest\Network\Contracts;
 
-use Falak\Network\Contracts\Data\PrivateNetworkMembership;
+use Forest\Network\Contracts\Data\PrivateNetworkMembership;
 
 /**
  * Private (WireGuard) network addresses of servers, for other modules — e.g. Edge pointing load

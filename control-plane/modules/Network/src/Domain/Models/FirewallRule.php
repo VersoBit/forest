@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Network\Domain\Models;
+namespace Forest\Network\Domain\Models;
 
-use Falak\Network\Domain\Enums\RuleAction;
-use Falak\Network\Domain\Enums\RuleProtocol;
+use Forest\Network\Domain\Enums\RuleAction;
+use Forest\Network\Domain\Enums\RuleProtocol;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;

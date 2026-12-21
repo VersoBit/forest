@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/cli/api"
+	"github.com/VersoBit/forest/agent/internal/cli/api"
 )
 
 const (
@@ -66,9 +66,9 @@ func secretHarness(t *testing.T) (*harness, *[]string) {
 	}))
 	t.Cleanup(srv.Close)
 	h := newHarness(t, nil)
-	h.env["FALAK_URL"] = srv.URL
-	h.env["FALAK_TOKEN"] = token
-	h.env["FALAK_PROJECT"] = "shop"
+	h.env["FOREST_URL"] = srv.URL
+	h.env["FOREST_TOKEN"] = token
+	h.env["FOREST_PROJECT"] = "shop"
 	return h, &writes
 }
 

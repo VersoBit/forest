@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Edge\Application\Actions;
+namespace Forest\Edge\Application\Actions;
 
-use Falak\Edge\Application\EdgeChanges;
-use Falak\Edge\Domain\Models\SecurityRule;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sites\Contracts\Data\SiteData;
+use Forest\Edge\Application\EdgeChanges;
+use Forest\Edge\Domain\Models\SecurityRule;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sites\Contracts\Data\SiteData;
 use Illuminate\Support\Facades\Hash;
 use SensitiveParameter;
 

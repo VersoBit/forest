@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Templates\Application\Actions;
+namespace Forest\Templates\Application\Actions;
 
-use Falak\Templates\Application\Import\FetchFailed;
-use Falak\Templates\Application\Import\RemoteFetcher;
+use Forest\Templates\Application\Import\FetchFailed;
+use Forest\Templates\Application\Import\RemoteFetcher;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;

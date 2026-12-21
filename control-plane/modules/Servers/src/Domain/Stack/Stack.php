@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Servers\Domain\Stack;
+namespace Forest\Servers\Domain\Stack;
 
-use Falak\Servers\Contracts\ServerType;
+use Forest\Servers\Contracts\ServerType;
 
 /**
  * Software selected for a server at creation. PHP versions installed later are tracked in

@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Secrets\Domain\Models;
+namespace Forest\Secrets\Domain\Models;
 
-use Falak\Secrets\Contracts\AccessorType;
+use Forest\Secrets\Contracts\AccessorType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 

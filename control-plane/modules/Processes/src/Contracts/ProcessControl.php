@@ -1,20 +1,20 @@
 <?php
 
-namespace Falak\Processes\Contracts;
+namespace Forest\Processes\Contracts;
 
-use Falak\Fleet\Contracts\Data\CommandHandle;
-use Falak\Processes\Events\ProcessesRestarted;
+use Forest\Fleet\Contracts\Data\CommandHandle;
+use Forest\Processes\Events\ProcessesRestarted;
 
 /**
  * Supervised processes of sites (queue workers, Horizon, Octane, daemons) for other modules.
  *
- * Deployments calls restartForSite() after activating a release (the `$FALAK_RESTART_PROCS` step).
+ * Deployments calls restartForSite() after activating a release (the `$FOREST_RESTART_PROCS` step).
  */
 interface ProcessControl
 {
     /**
      * Restart the site's programs on its ready servers (or only on $serverId) on their live release. The server is
-     * converged first: a proc.apply carrying changed definitions (after a deploy: the new FALAK_RELEASE_ID and the
+     * converged first: a proc.apply carrying changed definitions (after a deploy: the new FOREST_RELEASE_ID and the
      * release's environment) restarts those programs itself — and starts them on a site's first deploy. Running
      * programs it leaves unchanged are restarted gracefully: Horizon with `horizon:terminate` (the supervisor
      * starts it again), everything else with `proc.restart`.

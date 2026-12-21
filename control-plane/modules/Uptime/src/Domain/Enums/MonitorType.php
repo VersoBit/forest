@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Uptime\Domain\Enums;
+namespace Forest\Uptime\Domain\Enums;
 
 enum MonitorType: string
 {

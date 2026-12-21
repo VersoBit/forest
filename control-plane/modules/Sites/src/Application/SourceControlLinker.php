@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Sites\Application;
+namespace Forest\Sites\Application;
 
-use Falak\Sites\Domain\Models\Site;
-use Falak\SourceControl\Contracts\Exceptions\SourceControlException;
-use Falak\SourceControl\Contracts\SourceControlGateway;
+use Forest\Sites\Domain\Models\Site;
+use Forest\SourceControl\Contracts\Exceptions\SourceControlException;
+use Forest\SourceControl\Contracts\SourceControlGateway;
 
 /**
  * Keeps a site's deploy key and push webhook in sync with its repository. Provider failures never block
@@ -33,7 +33,7 @@ final class SourceControlLinker
         }
 
         try {
-            $key = $this->gateway->installDeployKey($site->source_connection_id, $site->repository, "Falak · {$site->name}");
+            $key = $this->gateway->installDeployKey($site->source_connection_id, $site->repository, "Forest · {$site->name}");
             $site->forceFill(['deploy_key_id' => $key->id])->save();
 
             if (! $key->installed && $key->installError !== null) {

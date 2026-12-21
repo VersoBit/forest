@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Servers\Domain\MachineCheck\Decision;
-use Falak\Servers\Domain\MachineCheck\MachineReport;
-use Falak\Servers\Domain\MachineCheck\Severity;
-use Falak\Servers\Domain\Stack\Stack;
+use Forest\Servers\Domain\MachineCheck\Decision;
+use Forest\Servers\Domain\MachineCheck\MachineReport;
+use Forest\Servers\Domain\MachineCheck\Severity;
+use Forest\Servers\Domain\Stack\Stack;
 
 require_once __DIR__.'/../Support/machine_reports.php';
 
@@ -89,10 +89,10 @@ it('lets in users the allow lists match by name, wildcard or group', function ()
     expect(mc_decide($report, mc_wanted(mc_review_stack()))->for('ssh')->decision)->toBe(Decision::Block);
 });
 
-it('writes Falak\'s automatic-update config over Ubuntu\'s stock one and keeps a customised one', function () {
+it('writes Forest\'s automatic-update config over Ubuntu\'s stock one and keeps a customised one', function () {
     expect(mc_decide(mc_report(), mc_wanted(mc_review_stack()))->for('unattended_upgrades')->decision)->toBe(Decision::Install);
 
-    $custom = mc_report(['unattended_upgrades' => ['installed' => true, 'periodic' => ['Update-Package-Lists' => '1', 'Unattended-Upgrade' => '1', 'AutocleanInterval' => '7'], 'managed_by_falak' => false]]);
+    $custom = mc_report(['unattended_upgrades' => ['installed' => true, 'periodic' => ['Update-Package-Lists' => '1', 'Unattended-Upgrade' => '1', 'AutocleanInterval' => '7'], 'managed_by_forest' => false]]);
     expect(mc_decide($custom, mc_wanted(mc_review_stack()))->for('unattended_upgrades')->decision)->toBe(Decision::Adopt);
 });
 

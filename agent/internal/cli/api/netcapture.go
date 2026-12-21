@@ -7,7 +7,7 @@ import (
 	"net/http"
 )
 
-// Packet capture endpoints (`falak net capture`, docs/plans/network/capture.md).
+// Packet capture endpoints (`forest net capture`, docs/plans/network/capture.md).
 const (
 	PathServerNetCaptures   = "/api/v1/servers/{server}/net-captures"               // POST NetCaptureRequest → 201 {data:NetCapture}
 	PathSiteNetCaptures     = "/api/v1/sites/{site}/net-captures"                   // POST NetCaptureRequest + {server_id?, service?} → 201

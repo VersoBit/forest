@@ -1,10 +1,11 @@
 <?php
 
-namespace Falak\Servers\Infrastructure;
+namespace Forest\Servers\Infrastructure;
 
-use Falak\Servers\Domain\Models\PhpVersion;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Domain\Models\SshKey;
+use Forest\Servers\Contracts\FrankenPhpRuntime;
+use Forest\Servers\Domain\Models\PhpVersion;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Domain\Models\SshKey;
 
 /**
  * Payload builders for single-purpose agent commands owned by Servers.
@@ -17,12 +18,19 @@ final class CommandPayloads
      */
     public static function phpInstall(Server $server, string $version, array $extensions, bool $cliDefault): array
     {
-        return [
+        $payload = [
             'version' => $version,
             'extensions' => array_values($extensions),
             'fpm' => $server->stack->phpRuntime === 'fpm',
             'cli_default' => $cliDefault,
         ];
+
+        if ($server->stack->phpRuntime === 'frankenphp' && ($descriptor = FrankenPhpRuntime::descriptor($version, $server->arch)) !== null) {
+            $ini = $server->phpVersions()->where('version', $version)->first()?->ini ?? PhpVersion::DEFAULT_INI;
+            $payload['frankenphp'] = $descriptor + ['ini' => $ini];
+        }
+
+        return $payload;
     }
 
     /**
@@ -45,7 +53,7 @@ final class CommandPayloads
             $entries[] = ['id' => $key->id, 'name' => $key->name, 'public_key' => $key->public_key];
         }
 
-        // Non-exclusive: only the "# falak-managed" block is converged, so provider-installed keys survive.
+        // Non-exclusive: only the "# forest-managed" block is converged, so provider-installed keys survive.
         return ['user' => $unixUser, 'keys' => $entries, 'exclusive' => false];
     }
 }

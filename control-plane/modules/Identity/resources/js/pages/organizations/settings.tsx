@@ -1,10 +1,10 @@
-import { Button } from '@/components/falak/button';
-import { ConfirmDestructive } from '@/components/falak/confirm-destructive';
-import { Field } from '@/components/falak/field';
-import { Input } from '@/components/falak/input';
-import { KeyValue } from '@/components/falak/key-value';
-import { Section } from '@/components/falak/section';
-import { Select } from '@/components/falak/select';
+import { Button } from '@/components/forest/button';
+import { ConfirmDestructive } from '@/components/forest/confirm-destructive';
+import { Field } from '@/components/forest/field';
+import { Input } from '@/components/forest/input';
+import { KeyValue } from '@/components/forest/key-value';
+import { Section } from '@/components/forest/section';
+import { Select } from '@/components/forest/select';
 import SettingsLayout from '@/layouts/settings/layout';
 import { useForm } from '@inertiajs/react';
 import { useState, type FormEventHandler } from 'react';

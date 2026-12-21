@@ -2,6 +2,7 @@ package dbhelper
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -10,14 +11,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/sqlnorm"
-	"github.com/OthmanHaba/falak/agent/internal/version"
+	"github.com/VersoBit/forest/agent/internal/sqlnorm"
+	"github.com/VersoBit/forest/agent/internal/version"
 )
 
 // Features are what this helper answers beyond the v0.10.0 commands, reported by `observe` (the agent reads them).
 var Features = []string{"observe", "reload", "query_insights"}
 
-// Observation is `falak-db observe`: what the engine knows about itself (docs/plans/OBSERVABILITY.md phase 3). Counters
+// Observation is `forest-db observe`: what the engine knows about itself (docs/plans/OBSERVABILITY.md phase 3). Counters
 // are cumulative since the server started; the agent turns them into rates and deltas. Every section is best effort:
 // a failing query adds a warning and the rest still comes back. Query text is normalized (sqlnorm), never raw.
 type Observation struct {
@@ -85,15 +86,18 @@ type IndexStat struct {
 
 // Statement is one statement shape with its cumulative figures.
 type Statement struct {
-	ID       string  `json:"id"` // pg:<queryid> | my:<digest>
-	Database string  `json:"database,omitempty"`
-	Query    string  `json:"query"`
-	Calls    int64   `json:"calls"`
-	TotalMS  float64 `json:"total_ms"`
-	MaxMS    float64 `json:"max_ms"`
-	Rows     int64   `json:"rows"`
-	NoIndex  int64   `json:"no_index,omitempty"`
-	Source   string  `json:"source"` // pg_stat_statements | digest
+	ID string `json:"id"` // pg:<queryid> | my:<digest>
+	// CounterKey identifies the pg_stat_statements row behind ID: the same queryid can exist per database (dbid), role
+	// (userid) and nesting level (toplevel). An opaque SHA-256 (the raw ids are not exposed); empty from older helpers.
+	CounterKey string  `json:"counter_key,omitempty"`
+	Database   string  `json:"database,omitempty"`
+	Query      string  `json:"query"`
+	Calls      int64   `json:"calls"`
+	TotalMS    float64 `json:"total_ms"`
+	MaxMS      float64 `json:"max_ms"`
+	Rows       int64   `json:"rows"`
+	NoIndex    int64   `json:"no_index,omitempty"`
+	Source     string  `json:"source"` // pg_stat_statements | digest
 }
 
 // SlowEntry is one slow query (MySQL/MariaDB slow log, Redis/Valkey SLOWLOG), normalized.
@@ -126,7 +130,7 @@ const (
 	slowTruncate  = 64 << 20
 )
 
-// Observe is `falak-db observe [--detail] [--cursor JSON]`.
+// Observe is `forest-db observe [--detail] [--cursor JSON]`.
 func (h *Helper) Observe(ctx context.Context, detail bool, cursorJSON string) error {
 	var cur ObserveCursor
 	if strings.TrimSpace(cursorJSON) != "" {
@@ -205,9 +209,9 @@ func (h *Helper) cgroupMemory() *CgroupMemory {
 // ---- PostgreSQL ----
 
 // observeMarker starts every statement observe runs, so pg_stat_statements' own entries can be told apart.
-const observeMarker = "/* falak-db observe */ "
+const observeMarker = "/* forest-db observe */ "
 
-// pgObserve runs an observe query with limits: a lock or a slow catalog never holds falak-db (or the engine) up.
+// pgObserve runs an observe query with limits: a lock or a slow catalog never holds forest-db (or the engine) up.
 func (h *Helper) pgObserve(ctx context.Context, dbname, sql string) (string, error) {
 	out, err := output(ctx, h.Run, Cmd{Name: "psql", Args: []string{
 		"-h", pgSocketDir, "-p", strconv.Itoa(pgPort), "-U", h.pgUser(), "-d", dbname,
@@ -216,10 +220,10 @@ func (h *Helper) pgObserve(ctx context.Context, dbname, sql string) (string, err
 	return strings.TrimSpace(out), err
 }
 
-// pgObserveEnv: falak-db's own read-only-proof session, with a statement and lock timeout, and the connection checked
+// pgObserveEnv: forest-db's own read-only-proof session, with a statement and lock timeout, and the connection checked
 // so a query whose client went away (the agent's exec timed out) stops too.
 var pgObserveEnv = []string{"PGOPTIONS=-c default_transaction_read_only=off -c statement_timeout=15s -c lock_timeout=1s " +
-	"-c client_connection_check_interval=5s -c application_name=falak-db"}
+	"-c client_connection_check_interval=5s -c application_name=forest-db"}
 
 // pgObserveSQL is one round trip for the cluster-wide figures, as one JSON object.
 const pgObserveSQL = observeMarker + `SELECT jsonb_build_object(
@@ -262,7 +266,7 @@ type pgObservation struct {
 	ReadOnly           bool               `json:"read_only"`
 }
 
-// pgState maps pg_stat_activity.state to the connection states Falak reports.
+// pgState maps pg_stat_activity.state to the connection states Forest reports.
 func pgState(s string) string {
 	switch {
 	case s == "active" || s == "idle":
@@ -289,10 +293,10 @@ func (h *Helper) observePostgres(ctx context.Context, o *Observation, detail boo
 	case p.PSS:
 		o.QueryInsights = QueryInsights{Status: "on"}
 	case p.ReadOnly || p.InRecovery:
-		// A copy being inspected (read-only) or a replica: falak-db writes nothing there, not even the extension.
+		// A copy being inspected (read-only) or a replica: forest-db writes nothing there, not even the extension.
 		o.QueryInsights = QueryInsights{Status: "unavailable", Reason: "the database is read-only: pg_stat_statements can't be created"}
 	default:
-		// Loaded but not created yet (a new instance): the view needs the extension in the database falak-db reads it in.
+		// Loaded but not created yet (a new instance): the view needs the extension in the database forest-db reads it in.
 		if _, err := h.pgObserve(ctx, "postgres", "CREATE EXTENSION IF NOT EXISTS pg_stat_statements;"); err != nil {
 			o.QueryInsights = QueryInsights{Status: "unavailable", Reason: "CREATE EXTENSION pg_stat_statements failed: " + firstLine(err.Error())}
 		} else {
@@ -369,10 +373,12 @@ func applyPostgres(o *Observation, p pgObservation) {
 	o.Settings["stats_age_s"] = p.StatsAgeS
 }
 
-// pgStatementsSQL: the statements by total time, falak-db's own (they start with observeMarker: pg_stat_statements
-// keeps a leading comment) left out. Apps may well use the superuser: its statements count.
-var pgStatementsSQL = observeMarker + fmt.Sprintf(`SELECT coalesce(jsonb_agg(s), '[]') FROM (SELECT s.queryid::text AS id, d.datname AS database,
- s.calls, s.total_exec_time AS total_ms, s.max_exec_time AS max_ms, s.rows, s.query
+// pgStatementsSQL: the statements by total time, forest-db's own (they start with observeMarker: pg_stat_statements
+// keeps a leading comment) left out. Apps may well use the superuser: its statements count. dbid, userid and toplevel
+// are selected so rows sharing a queryid stay distinct (counter_key).
+var pgStatementsSQL = observeMarker + fmt.Sprintf(`SELECT coalesce(jsonb_agg(s), '[]') FROM (SELECT s.queryid::text AS id,
+ s.dbid::text AS dbid, s.userid::text AS userid, s.toplevel,
+ d.datname AS database, s.calls, s.total_exec_time AS total_ms, s.max_exec_time AS max_ms, s.rows, s.query
  FROM pg_stat_statements s JOIN pg_database d ON d.oid = s.dbid
  WHERE s.queryid IS NOT NULL AND s.query NOT LIKE '%s%%'
  ORDER BY s.total_exec_time DESC LIMIT %d) s;`, observeMarker, maxStatements)
@@ -393,20 +399,26 @@ var pgTablesSQL = observeMarker + fmt.Sprintf(`SELECT jsonb_build_object(
 
 func parsePGStatements(out string, o *Observation) error {
 	var rows []struct {
-		ID       string  `json:"id"`
-		Database string  `json:"database"`
-		Calls    int64   `json:"calls"`
-		TotalMS  float64 `json:"total_ms"`
-		MaxMS    float64 `json:"max_ms"`
-		Rows     int64   `json:"rows"`
-		Query    string  `json:"query"`
+		ID         string  `json:"id"`
+		DatabaseID string  `json:"dbid"`
+		UserID     string  `json:"userid"`
+		TopLevel   bool    `json:"toplevel"`
+		Database   string  `json:"database"`
+		Calls      int64   `json:"calls"`
+		TotalMS    float64 `json:"total_ms"`
+		MaxMS      float64 `json:"max_ms"`
+		Rows       int64   `json:"rows"`
+		Query      string  `json:"query"`
 	}
 	if err := json.Unmarshal([]byte(out), &rows); err != nil {
 		return fmt.Errorf("unexpected output")
 	}
 	for _, r := range rows {
+		// The wire id stays pg:<queryid>; the counter key keeps rows that share it apart (per database, role and
+		// nesting level), hashed so raw OIDs never leave the helper.
+		key := sha256.Sum256([]byte(r.DatabaseID + ":" + r.UserID + ":" + r.ID + ":" + strconv.FormatBool(r.TopLevel)))
 		o.Statements = append(o.Statements, Statement{
-			ID: "pg:" + r.ID, Database: r.Database, Query: sqlnorm.Normalize(r.Query, sqlnorm.Postgres),
+			ID: "pg:" + r.ID, CounterKey: fmt.Sprintf("%x", key), Database: r.Database, Query: sqlnorm.Normalize(r.Query, sqlnorm.Postgres),
 			Calls: r.Calls, TotalMS: r.TotalMS, MaxMS: r.MaxMS, Rows: r.Rows, Source: "pg_stat_statements",
 		})
 	}
@@ -460,7 +472,7 @@ func lastLine(s string) string {
 
 // ---- MySQL / MariaDB ----
 
-// myStatus maps SHOW GLOBAL STATUS names to the counters Falak reports.
+// myStatus maps SHOW GLOBAL STATUS names to the counters Forest reports.
 var myStatus = map[string]string{
 	"Questions": "queries", "Com_select": "op_select", "Com_insert": "op_insert", "Com_update": "op_update",
 	"Com_delete": "op_delete", "Com_commit": "xact_commit", "Com_rollback": "xact_rollback",
@@ -605,7 +617,7 @@ func parseMySizes(out string, o *Observation) {
 	}
 }
 
-// myStatementsSQL: digests by total time; statements without a default schema (falak-db's own) left out. The digest
+// myStatementsSQL: digests by total time; statements without a default schema (forest-db's own) left out. The digest
 // text comes last: it may hold tabs (escaped by mysql -B, unescaped here).
 var myStatementsSQL = fmt.Sprintf(`SELECT SCHEMA_NAME, DIGEST, COUNT_STAR, SUM_TIMER_WAIT / 1000000000, MAX_TIMER_WAIT / 1000000000,
  SUM_ROWS_SENT, SUM_NO_INDEX_USED, DIGEST_TEXT FROM performance_schema.events_statements_summary_by_digest

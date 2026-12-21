@@ -1,9 +1,9 @@
 <?php
 
-namespace Falak\Alerting\Application\Console;
+namespace Forest\Alerting\Application\Console;
 
-use Falak\Alerting\Application\DefaultRulePack;
-use Falak\Identity\Contracts\OrganizationDirectory;
+use Forest\Alerting\Application\DefaultRulePack;
+use Forest\Identity\Contracts\OrganizationDirectory;
 use Illuminate\Console\Command;
 
 /**

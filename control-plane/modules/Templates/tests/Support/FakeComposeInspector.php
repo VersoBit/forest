@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Templates\Tests\Support;
+namespace Forest\Templates\Tests\Support;
 
-use Falak\Sites\Contracts\ComposeInspector;
-use Falak\Sites\Contracts\Data\ComposeServiceSummary;
-use Falak\Sites\Contracts\Data\ComposeSummary;
-use Falak\Templates\Application\Compose\ComposeDocument;
+use Forest\Sites\Contracts\ComposeInspector;
+use Forest\Sites\Contracts\Data\ComposeServiceSummary;
+use Forest\Sites\Contracts\Data\ComposeSummary;
+use Forest\Templates\Application\Compose\ComposeDocument;
 
 /**
  * `Sites\Contracts\ComposeInspector` double: services and ports from the parsed document, configurable policy

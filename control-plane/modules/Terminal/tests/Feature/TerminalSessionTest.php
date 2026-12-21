@@ -1,17 +1,17 @@
 <?php
 
-use Falak\Fleet\Events\CommandOutputReceived;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Events\ServerDeleted;
-use Falak\Terminal\Application\Jobs\SweepTerminalSessions;
-use Falak\Terminal\Domain\Enums\SessionStatus;
-use Falak\Terminal\Domain\Models\TerminalFrame;
-use Falak\Terminal\Domain\Models\TerminalSession;
-use Falak\Terminal\Events\TerminalOutput;
-use Falak\Terminal\Events\TerminalSessionClosed;
-use Falak\Terminal\Events\TerminalSessionOpened;
+use Forest\Fleet\Events\CommandOutputReceived;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Events\ServerDeleted;
+use Forest\Terminal\Application\Jobs\SweepTerminalSessions;
+use Forest\Terminal\Domain\Enums\SessionStatus;
+use Forest\Terminal\Domain\Models\TerminalFrame;
+use Forest\Terminal\Domain\Models\TerminalSession;
+use Forest\Terminal\Events\TerminalOutput;
+use Forest\Terminal\Events\TerminalSessionClosed;
+use Forest\Terminal\Events\TerminalSessionOpened;
 use Illuminate\Support\Facades\Event;
 use Tests\Support\FakeAgentGateway;
 
@@ -26,12 +26,12 @@ beforeEach(function () {
 it('opens a session with a schema-valid terminal.open command', function () {
     Event::fake([TerminalSessionOpened::class]);
 
-    $session = terminal_open($this->server, ['user' => 'falak', 'cols' => 120, 'rows' => 40]);
+    $session = terminal_open($this->server, ['user' => 'forest', 'cols' => 120, 'rows' => 40]);
 
     $command = terminal_open_command($this->agents);
     expect($command['payload'])->toBe([
         'session_id' => $session->id,
-        'user' => 'falak',
+        'user' => 'forest',
         'shell' => '/bin/bash',
         'cols' => 120,
         'rows' => 40,
@@ -45,7 +45,7 @@ it('opens a session with a schema-valid terminal.open command', function () {
         ->and($session->user_id)->toBe($this->user->id)
         ->and(AuditEntry::query()->where('action', 'terminal.session_opened')->where('subject_id', $session->id)->exists())->toBeTrue();
 
-    Event::assertDispatched(TerminalSessionOpened::class, fn ($e) => $e->sessionId === $session->id && $e->unixUser === 'falak');
+    Event::assertDispatched(TerminalSessionOpened::class, fn ($e) => $e->sessionId === $session->id && $e->unixUser === 'forest');
 });
 
 it('defaults to the configured user and redirects to the session page', function () {

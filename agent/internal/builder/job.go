@@ -1,4 +1,4 @@
-// Package builder implements falak-builder: clone a repository, build it natively (release tarball) or
+// Package builder implements forest-builder: clone a repository, build it natively (release tarball) or
 // as an OCI image (BuildKit), and stream progress as agent-protocol events (event.schema.json).
 package builder
 
@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/redact"
+	"github.com/VersoBit/forest/agent/internal/redact"
 )
 
 var sprintf = fmt.Sprintf
@@ -25,16 +25,21 @@ const (
 
 // Job is one build request from the control plane (Builds module).
 type Job struct {
-	ID       string            `json:"id"` // build id; used as command_id of emitted events
-	Mode     string            `json:"mode"`
-	Repo     Repo              `json:"repo"`
-	Subdir   string            `json:"subdir,omitempty"`  // app root inside the repo (monorepos)
-	Runtime  string            `json:"runtime,omitempty"` // optional hint: php|node|bun|deno|static
-	Env      map[string]string `json:"env,omitempty"`     // build-time environment
-	TimeoutS int               `json:"timeout_s,omitempty"`
-	Native   *NativeSpec       `json:"native,omitempty"`
-	Docker   *DockerSpec       `json:"docker,omitempty"`
-	Compose  *ComposeSpec      `json:"compose,omitempty"` // docker mode: build the `build:` services of a compose file
+	ID      string `json:"id"` // build id; used as command_id of emitted events
+	Mode    string `json:"mode"`
+	Repo    Repo   `json:"repo"`
+	Subdir  string `json:"subdir,omitempty"`  // app root inside the repo (monorepos)
+	Runtime string `json:"runtime,omitempty"` // optional hint: php|node|bun|deno|static
+	// NodeVersion carries the site's selected opt-in Node major (26+). Supporting polling builders decode it and
+	// advertise that capability to the control plane; older standalone `run --job` binaries must be upgraded too
+	// (DecodeJob reports the unknown field but returns a partial job, and the CLI proceeds when ID is present).
+	// Existing 22/24 jobs omit it (and keep FOREST_NODE_VERSION only when a site opts in to 26, in Env).
+	NodeVersion string            `json:"node_version,omitempty"`
+	Env         map[string]string `json:"env,omitempty"` // build-time environment
+	TimeoutS    int               `json:"timeout_s,omitempty"`
+	Native      *NativeSpec       `json:"native,omitempty"`
+	Docker      *DockerSpec       `json:"docker,omitempty"`
+	Compose     *ComposeSpec      `json:"compose,omitempty"` // docker mode: build the `build:` services of a compose file
 	// Mask names the secret variables of Env and Docker.BuildArgs: their values are masked in the build log.
 	Mask []string `json:"mask,omitempty"`
 	// OrganizationID owns the build: native build steps run as that organization's uid, with its own caches.
@@ -71,7 +76,7 @@ type Upload struct {
 
 // DockerSpec configures image builds.
 type DockerSpec struct {
-	Image      string            `json:"image"`                // repo[:tag] to push, e.g. registry.falak.local/acme/app:01J...
+	Image      string            `json:"image"`                // repo[:tag] to push, e.g. registry.forest.local/acme/app:01J...
 	Tags       []string          `json:"tags,omitempty"`       // additional tags
 	Dockerfile string            `json:"dockerfile,omitempty"` // path relative to the app root; "" = Dockerfile if present, else generated
 	Context    string            `json:"context,omitempty"`    // relative to the app root; default "."

@@ -1,6 +1,6 @@
 <?php
 
-use Falak\Config\Contracts\ItemKey;
+use Forest\Config\Contracts\ItemKey;
 
 it('keeps names that are keys and maps the others to keys, without collisions', function () {
     $rows = ['Nightly report', 'Nightly-report', 'report', '  Ünïcode job!  ', '***'];

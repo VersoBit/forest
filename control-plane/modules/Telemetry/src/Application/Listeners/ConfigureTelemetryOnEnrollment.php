@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Telemetry\Application\Listeners;
+namespace Forest\Telemetry\Application\Listeners;
 
-use Falak\Fleet\Events\AgentEnrolled;
-use Falak\Telemetry\Application\Jobs\DispatchPendingTelemetry;
-use Falak\Telemetry\Domain\Models\PendingConfiguration;
+use Forest\Fleet\Events\AgentEnrolled;
+use Forest\Telemetry\Application\Jobs\DispatchPendingTelemetry;
+use Forest\Telemetry\Domain\Models\PendingConfiguration;
 
 /**
  * A (re-)enrolled agent receives the organization's telemetry configuration shortly after

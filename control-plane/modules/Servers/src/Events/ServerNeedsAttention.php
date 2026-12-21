@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Servers\Events;
+namespace Forest\Servers\Events;
 
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**
- * The machine check before provisioning found conflicts Falak won't resolve on its own; nothing was applied.
+ * The machine check before provisioning found conflicts Forest won't resolve on its own; nothing was applied.
  */
 final class ServerNeedsAttention
 {

@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\ControlPlane\Application;
+namespace Forest\ControlPlane\Application;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
 /**
- * Is there a newer Falak? GitHub's latest release of config('controlplane.repository') (no token: 60 requests an
+ * Is there a newer Forest? GitHub's latest release of config('controlplane.repository') (no token: 60 requests an
  * hour per IP is plenty for one check every 6 h), cached. Drafts and pre-releases never count. The release notes are
  * the release body as plain text; the UI renders them as text, never as HTML.
  *
@@ -64,7 +64,7 @@ final class ReleaseCheck
 
         try {
             $response = Http::timeout(10)->connectTimeout(10)
-                ->withHeaders(['User-Agent' => 'falak-control-plane/'.($this->currentVersion() ?? 'unknown'), 'Accept' => 'application/vnd.github+json'])
+                ->withHeaders(['User-Agent' => 'forest-control-plane/'.($this->currentVersion() ?? 'unknown'), 'Accept' => 'application/vnd.github+json'])
                 ->get('https://api.github.com/repos/'.config('controlplane.repository').'/releases/latest');
 
             if (! $response->successful()) {

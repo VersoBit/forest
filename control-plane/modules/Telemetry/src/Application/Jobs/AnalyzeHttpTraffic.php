@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Telemetry\Application\Jobs;
+namespace Forest\Telemetry\Application\Jobs;
 
-use Falak\Identity\Contracts\OrganizationDirectory;
-use Falak\Telemetry\Application\Http\EvaluateHttpTraffic;
-use Falak\Telemetry\Application\Http\RecordBandwidth;
+use Forest\Identity\Contracts\OrganizationDirectory;
+use Forest\Telemetry\Application\Http\EvaluateHttpTraffic;
+use Forest\Telemetry\Application\Http\RecordBandwidth;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;

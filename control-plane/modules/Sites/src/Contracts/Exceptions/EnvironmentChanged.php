@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Sites\Contracts\Exceptions;
+namespace Forest\Sites\Contracts\Exceptions;
 
 use RuntimeException;
 

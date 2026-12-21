@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Templates\Domain;
+namespace Forest\Templates\Domain;
 
 use Illuminate\Support\Str;
 

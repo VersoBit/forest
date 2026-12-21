@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Recovery\Application;
+namespace Forest\Recovery\Application;
 
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Identity\Contracts\OrganizationDirectory;
-use Falak\Recovery\Contracts\OperatorOrganization;
-use Falak\Recovery\Domain\Models\Dismissal;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\OrganizationDirectory;
+use Forest\Recovery\Contracts\OperatorOrganization;
+use Forest\Recovery\Domain\Models\Dismissal;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Carbon;
 
 /**
  * Who sees the control plane's disaster recovery, and the "set up disaster recovery" prompt: owners and admins
- * (recovery.control_plane) of the operator organization (FALAK_DR_ORGANIZATION, which install.sh records; unset, the
+ * (recovery.control_plane) of the operator organization (FOREST_DR_ORGANIZATION, which install.sh records; unset, the
  * only organization of a single-organization install, else none). Members
  * of other organizations on a shared install never see it. The banner stays until DR is configured; a dismissal hides
  * it for recovery.dismiss_days, then it returns.

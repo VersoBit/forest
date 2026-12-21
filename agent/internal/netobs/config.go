@@ -10,7 +10,7 @@ import (
 	"path"
 	"regexp"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/commands"
 )
 
 // Config is net.connections.configure (contracts/agent-protocol/commands/net.connections.configure.schema.json): what

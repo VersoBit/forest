@@ -8,7 +8,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// omap is an ordered map with a comment per entry: the shape `falak init` builds before writing YAML.
+// omap is an ordered map with a comment per entry: the shape `forest init` builds before writing YAML.
 type omap struct {
 	fields []*ofield
 	foot   string // comment lines after the last entry (without "# ")

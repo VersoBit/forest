@@ -2,10 +2,10 @@
 
 return [
     // Default address space for new private (WireGuard) networks.
-    'private_cidr' => env('FALAK_PRIVATE_NETWORK_CIDR', '10.90.0.0/24'),
+    'private_cidr' => env('FOREST_PRIVATE_NETWORK_CIDR', '10.90.0.0/24'),
 
     // Default WireGuard listen port for new private networks.
-    'wireguard_port' => (int) env('FALAK_WIREGUARD_PORT', 51820),
+    'wireguard_port' => (int) env('FOREST_WIREGUARD_PORT', 51820),
 
     'persistent_keepalive' => 25,
 
@@ -32,7 +32,7 @@ return [
         'long_lived_after_s' => 60,
         // Latency probes connect to this port of a peer's private address: nothing listens on it, the peer's kernel
         // answers with a RST (the round trip) and no service logs a connection.
-        'probe_port' => (int) env('FALAK_NETWORK_PROBE_PORT', 1),
+        'probe_port' => (int) env('FOREST_NETWORK_PROBE_PORT', 1),
     ],
 
     // eBPF (docs/plans/network/ebpf.md): alert thresholds over a 5-minute window, per server and workload.
@@ -52,7 +52,7 @@ return [
     // Blocking and auto-ban (docs/plans/network/protection.md).
     'protection' => [
         // Never blocked, on top of the resolved panel and agent API hosts (comma-separated IPs / CIDRs).
-        'control_plane_addresses' => array_values(array_filter(array_map('trim', explode(',', (string) env('FALAK_CONTROL_PLANE_IPS', ''))))),
+        'control_plane_addresses' => array_values(array_filter(array_map('trim', explode(',', (string) env('FOREST_CONTROL_PLANE_IPS', ''))))),
         'changes_per_minute' => 30,
         'max_blocks' => 5000,
         // A brute-force Issue occurrence: at least this many failed SSH logins in one report (a minute).

@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Sandboxes\Application\Actions;
+namespace Forest\Sandboxes\Application\Actions;
 
-use Falak\Databases\Contracts\Data\DatabaseData;
-use Falak\Databases\Contracts\Data\DatabaseInstanceData;
-use Falak\Databases\Contracts\DatabaseDirectory;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sandboxes\Application\Actor;
-use Falak\Sandboxes\Application\SandboxAgent;
-use Falak\Sandboxes\Domain\Models\Sandbox;
+use Forest\Databases\Contracts\Data\DatabaseData;
+use Forest\Databases\Contracts\Data\DatabaseInstanceData;
+use Forest\Databases\Contracts\DatabaseDirectory;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sandboxes\Application\Actor;
+use Forest\Sandboxes\Application\SandboxAgent;
+use Forest\Sandboxes\Domain\Models\Sandbox;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 

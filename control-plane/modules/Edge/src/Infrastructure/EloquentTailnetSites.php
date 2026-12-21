@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Edge\Infrastructure;
+namespace Forest\Edge\Infrastructure;
 
-use Falak\Edge\Contracts\TailnetSites;
-use Falak\Edge\Domain\Models\LoadBalancer;
-use Falak\Edge\Domain\Models\SiteSetting;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Edge\Contracts\TailnetSites;
+use Forest\Edge\Domain\Models\LoadBalancer;
+use Forest\Edge\Domain\Models\SiteSetting;
+use Forest\Sites\Contracts\SiteDirectory;
 
 final class EloquentTailnetSites implements TailnetSites
 {

@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Domain\Models\AuditEntry;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Domain\Models\AuditEntry;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 

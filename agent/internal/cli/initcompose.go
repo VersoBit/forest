@@ -12,7 +12,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// composeNames are the compose files Falak reads by default first (compose.yaml, else docker-compose.yml).
+// composeNames are the compose files Forest reads by default first (compose.yaml, else docker-compose.yml).
 var composeNames = []string{"compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml"}
 
 func composeFile(repo fsRepo) string {
@@ -24,7 +24,7 @@ func composeFile(repo fsRepo) string {
 	return ""
 }
 
-// Database images Falak runs as managed instances (Sites' RepoComposeInspection: official images only for Redis).
+// Database images Forest runs as managed instances (Sites' RepoComposeInspection: official images only for Redis).
 var composeEngines = []struct {
 	engine string
 	re     *regexp.Regexp
@@ -68,7 +68,7 @@ func imageTag(image string) string {
 
 var majorRe = regexp.MustCompile(`^([0-9]+(?:\.[0-9]+)?)`)
 
-// supportedVersion maps an image tag to a version Falak offers ("16-alpine" → "16", "8.0.39" → "8.0").
+// supportedVersion maps an image tag to a version Forest offers ("16-alpine" → "16", "8.0.39" → "8.0").
 func supportedVersion(engine, tag string) string {
 	m := majorRe.FindStringSubmatch(tag)
 	if m == nil {
@@ -101,7 +101,7 @@ func containerPort(p any) int {
 	return 0
 }
 
-// composeOffer is a database container offered as a Falak database or Redis unit.
+// composeOffer is a database container offered as a Forest database or Redis unit.
 type composeOffer struct {
 	service, image string
 	unit           *detectedUnit
@@ -201,10 +201,10 @@ func (d *detection) detectCompose(repo fsRepo, file string) (bool, error) {
 			if v := supportedVersion(engine, tag); v != "" {
 				db.fields.set("version", v, "detected: tag "+tag)
 			} else {
-				d.Notes = append(d.Notes, fmt.Sprintf("%s: %s %s isn't offered; Falak uses its newest", key, engine, tag))
+				d.Notes = append(d.Notes, fmt.Sprintf("%s: %s %s isn't offered; Forest uses its newest", key, engine, tag))
 			}
 		}
-		services.sub(n, "").set("replace_with", key, "run "+n+" as a Falak-managed instance")
+		services.sub(n, "").set("replace_with", key, "run "+n+" as a Forest-managed instance")
 		d.Units = append(d.Units, db)
 		d.offers = append(d.offers, composeOffer{service: n, image: s.Image, unit: db})
 	}
@@ -214,7 +214,7 @@ func (d *detection) detectCompose(repo fsRepo, file string) (bool, error) {
 	return true, nil
 }
 
-// declineOffer keeps a database container in the stack instead of a Falak unit.
+// declineOffer keeps a database container in the stack instead of a Forest unit.
 func (d *detection) declineOffer(o composeOffer) {
 	for i, u := range d.Units {
 		if u == o.unit {

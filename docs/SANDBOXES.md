@@ -15,16 +15,16 @@ the sandbox never talks to the host kernel directly. It works on ordinary VPSes 
 | Code comes from | Git deploys | Whoever is inside |
 | Trusted | Yes | No: assumed hostile |
 
-Everything is available through the API, the `falak` CLI and an MCP server (`falak mcp`), so agents can use sandboxes
+Everything is available through the API, the `forest` CLI and an MCP server (`forest mcp`), so agents can use sandboxes
 as easily as people.
 
 ## Quick start
 
 ```bash
-falak sandbox create --name demo                 # ubuntu:24.04, 1 CPU, 1 GB, 1 h; waits until it runs
-falak sandbox exec demo -- "uname -a && cat /etc/os-release"
-falak sandbox ssh demo                           # an interactive shell
-falak sandbox kill demo
+forest sandbox create --name demo                 # ubuntu:24.04, 1 CPU, 1 GB, 1 h; waits until it runs
+forest sandbox exec demo -- "uname -a && cat /etc/os-release"
+forest sandbox ssh demo                           # an interactive shell
+forest sandbox kill demo
 ```
 
 `<sandbox>` in every command is the sandbox's id or its name.
@@ -32,10 +32,10 @@ falak sandbox kill demo
 ## Create
 
 ```bash
-falak sandbox create --image node:22 --name build-1 --cpus 2 --memory 2g --disk 20g --ttl 2h
-falak sandbox create --image python:3.13 --env DEBUG=1 --env MODE=test
-falak sandbox create --repo https://github.com/acme/shop@main --repo-secret GH_TOKEN
-falak sandbox create --server main-1 --json     # pick the server; --json prints the sandbox
+forest sandbox create --image node:22 --name build-1 --cpus 2 --memory 2g --disk 20g --ttl 2h
+forest sandbox create --image python:3.13 --env DEBUG=1 --env MODE=test
+forest sandbox create --repo https://github.com/acme/shop@main --repo-secret GH_TOKEN
+forest sandbox create --server main-1 --json     # pick the server; --json prints the sandbox
 ```
 
 | Flag | Default | Notes |
@@ -57,25 +57,25 @@ falak sandbox create --server main-1 --json     # pick the server; --json prints
 | `--db INSTANCE/DATABASE` | | [Copy a database](#database-copy) into the sandbox |
 | `--wait=false` | waits | Return at once (status `creating`) instead of waiting up to 60 s for `running` |
 
-`falak sandbox ls` lists your organization's sandboxes (`NAME STATUS IMAGE SERVER CPU MEM EXPIRES IN`; `--status
-running` or `--status paused` filters) and `falak sandbox show <sandbox>` shows one.
+`forest sandbox ls` lists your organization's sandboxes (`NAME STATUS IMAGE SERVER CPU MEM EXPIRES IN`; `--status
+running` or `--status paused` filters) and `forest sandbox show <sandbox>` shows one.
 
 ## Run commands
 
 ```bash
-falak sandbox exec demo -- "apt-get update && apt-get install -y curl"   # one argument: a shell line (sh -lc)
-falak sandbox exec demo -- ls -la /root                                   # several: argv, no shell
-falak sandbox exec demo --cwd /srv --timeout 2m -e NODE_ENV=test -- npm test
-echo '{"a":1}' | falak sandbox exec demo -- "jq .a"                      # piped stdin is passed on
+forest sandbox exec demo -- "apt-get update && apt-get install -y curl"   # one argument: a shell line (sh -lc)
+forest sandbox exec demo -- ls -la /root                                   # several: argv, no shell
+forest sandbox exec demo --cwd /srv --timeout 2m -e NODE_ENV=test -- npm test
+echo '{"a":1}' | forest sandbox exec demo -- "jq .a"                      # piped stdin is passed on
 ```
 
-- Commands run as root. stdout and stderr come back on the matching local streams, and `falak sandbox exec` exits
+- Commands run as root. stdout and stderr come back on the matching local streams, and `forest sandbox exec` exits
   with the command's exit code (`124` when the timeout stopped it), so it works in scripts.
 - An exec waits at most **120 s** (default 60 s, `--timeout`). Start longer jobs in the background and poll:
 
   ```bash
-  falak sandbox exec demo -- "nohup ./long-job.sh > /tmp/job.log 2>&1 &"
-  falak sandbox exec demo -- "tail -n 20 /tmp/job.log"
+  forest sandbox exec demo -- "nohup ./long-job.sh > /tmp/job.log 2>&1 &"
+  forest sandbox exec demo -- "tail -n 20 /tmp/job.log"
   ```
 
 - Output is capped at 256 KB per stream (the CLI says when it was truncated): write big output to a file and copy it
@@ -85,35 +85,35 @@ echo '{"a":1}' | falak sandbox exec demo -- "jq .a"                      # piped
 ## Files
 
 ```bash
-falak sandbox cp ./script.sh sbx:demo:/root/script.sh     # upload (keeps the file mode)
-falak sandbox cp ./data.csv sbx:demo:/tmp/                 # a path ending in / keeps the name
-falak sandbox cp sbx:demo:/root/out.json ./out.json        # download
-falak sandbox cp sbx:demo:/var/log/app.log -               # to stdout
-cat notes.txt | falak sandbox cp - sbx:demo:/root/notes.txt
+forest sandbox cp ./script.sh sbx:demo:/root/script.sh     # upload (keeps the file mode)
+forest sandbox cp ./data.csv sbx:demo:/tmp/                 # a path ending in / keeps the name
+forest sandbox cp sbx:demo:/root/out.json ./out.json        # download
+forest sandbox cp sbx:demo:/var/log/app.log -               # to stdout
+cat notes.txt | forest sandbox cp - sbx:demo:/root/notes.txt
 ```
 
 One side is `sbx:<sandbox>:/absolute/path`. Files up to 5 MB; directories aren't supported yet, so tar them:
 
 ```bash
-tar -czf src.tgz src && falak sandbox cp src.tgz sbx:demo:/root/ && falak sandbox exec demo -- "tar -xzf /root/src.tgz -C /root"
-falak sandbox exec demo -- "tar -czf /tmp/out.tgz -C /root/shop dist" && falak sandbox cp sbx:demo:/tmp/out.tgz .
+tar -czf src.tgz src && forest sandbox cp src.tgz sbx:demo:/root/ && forest sandbox exec demo -- "tar -xzf /root/src.tgz -C /root"
+forest sandbox exec demo -- "tar -czf /tmp/out.tgz -C /root/shop dist" && forest sandbox cp sbx:demo:/tmp/out.tgz .
 ```
 
 ## Shell
 
-`falak sandbox ssh <sandbox>` (or `falak console --sandbox <sandbox>`) opens an interactive shell through Falak's
+`forest sandbox ssh <sandbox>` (or `forest console --sandbox <sandbox>`) opens an interactive shell through Forest's
 terminal relay, like site consoles: no port is opened on the sandbox or the server. It exits with the shell's exit
 code.
 
 ## Time limit and kill
 
-Every sandbox has a time limit. `falak sandbox extend demo 30m` adds time (up to your organization's maximum). When
+Every sandbox has a time limit. `forest sandbox extend demo 30m` adds time (up to your organization's maximum). When
 the time is up, the sandbox is killed: the control plane sweeps expired sandboxes every minute, and the server's agent
 enforces the limit on its own too, so a sandbox never outlives it.
 
 ```bash
-falak sandbox kill demo                 # one
-falak sandbox kill build-1 build-2      # several
+forest sandbox kill demo                 # one
+forest sandbox kill build-1 build-2      # several
 ```
 
 Killing removes the sandbox, its processes and everything it wrote. Copy out what you need first.
@@ -125,10 +125,10 @@ keeps running (unless you ask it to stop). A snapshot lives on the sandbox's ser
 expires; you delete it. Take one before a risky step, or to save a prepared environment.
 
 ```bash
-falak sandbox snapshot build-1 --name node-ready          # waits until it is ready; --stop also removes the sandbox
-falak sandbox snapshots                                    # NAME STATUS SOURCE SERVER IMAGE SIZE CREATED
-falak sandbox snapshots ls --sandbox build-1               # only that sandbox's
-falak sandbox snapshots rm node-ready old-one              # delete (names or ids)
+forest sandbox snapshot build-1 --name node-ready          # waits until it is ready; --stop also removes the sandbox
+forest sandbox snapshots                                    # NAME STATUS SOURCE SERVER IMAGE SIZE CREATED
+forest sandbox snapshots ls --sandbox build-1               # only that sandbox's
+forest sandbox snapshots rm node-ready old-one              # delete (names or ids)
 ```
 
 **Fork** makes new sandboxes from a snapshot. Each continues exactly where the snapshot was taken (processes keep
@@ -137,10 +137,10 @@ copy rather than share: each one uses its own memory and disk, and counts agains
 quotas. Use it to try several approaches in parallel, then kill the ones you don't keep.
 
 ```bash
-falak sandbox fork node-ready -n 3                         # node-ready-1 … node-ready-3
-falak sandbox fork node-ready -n 3 --name attempt --ttl 30m --env STRATEGY=b --idle-pause 10m
-falak sandbox fork node-ready --json                       # prints the forks
-falak sandbox kill attempt-2 attempt-3
+forest sandbox fork node-ready -n 3                         # node-ready-1 … node-ready-3
+forest sandbox fork node-ready -n 3 --name attempt --ttl 30m --env STRATEGY=b --idle-pause 10m
+forest sandbox fork node-ready --json                       # prints the forks
+forest sandbox kill attempt-2 attempt-3
 ```
 
 `-n` is 1 to 10. With `-n` above 1 `--name` is a prefix (`attempt-1`…). `--env` adds to the snapshot's environment.
@@ -149,10 +149,10 @@ falak sandbox kill attempt-2 attempt-3
 as many times as you like, instead of repeating an install every time.
 
 ```bash
-falak sandbox create --name base --image node:22 --ttl 30m
-falak sandbox exec base -- "npm ci && npm run build"
-falak sandbox snapshot base --name shop-built --stop      # the template; base is gone
-falak sandbox create --from shop-built --name run-1
+forest sandbox create --name base --image node:22 --ttl 30m
+forest sandbox exec base -- "npm ci && npm run build"
+forest sandbox snapshot base --name shop-built --stop      # the template; base is gone
+forest sandbox create --from shop-built --name run-1
 ```
 
 Quotas by default: 20 snapshots and 50 GB of snapshot storage per organization. A snapshot with memory is about as big
@@ -161,17 +161,17 @@ someone else's snapshot needs `sandboxes.manage`.
 
 ## Pause and idle pause
 
-`falak sandbox pause <sandbox>…` freezes a sandbox's processes: it uses no CPU, but its memory stays allocated (so it
-still counts against the quotas) and its time limit keeps running. `falak sandbox resume <sandbox>…` continues it.
-`falak sandbox ls` shows `paused`.
+`forest sandbox pause <sandbox>…` freezes a sandbox's processes: it uses no CPU, but its memory stays allocated (so it
+still counts against the quotas) and its time limit keeps running. `forest sandbox resume <sandbox>…` continues it.
+`forest sandbox ls` shows `paused`.
 
-A sandbox created with `--idle-pause 10m` is paused by Falak when nothing used it (exec, files, shell input, API calls)
+A sandbox created with `--idle-pause 10m` is paused by Forest when nothing used it (exec, files, shell input, API calls)
 for that long. You don't have to resume it: an exec, a file call or a shell on a paused sandbox resumes it first, at
 the cost of one extra round trip.
 
 ## Database copy
 
-`--db INSTANCE/DATABASE` on create, or later `falak sandbox db <sandbox> <instance>/<database>`, dumps a database from
+`--db INSTANCE/DATABASE` on create, or later `forest sandbox db <sandbox> <instance>/<database>`, dumps a database from
 a database container **on the same server** into the sandbox at `/workspace/db/<database>.dump`
 (PostgreSQL: custom-format `pg_dump -Fc`, restore with `pg_restore`) or `/workspace/db/<database>.sql`
 (MySQL/MariaDB). The instance is its id or name. The sandbox never connects to the database: it gets a copy of the
@@ -179,9 +179,9 @@ data, streamed in without touching the server's disk. It needs the permission th
 instance needs (a token needs that ability by name).
 
 ```bash
-falak sandbox create --name migrate-test --db pg-main/shop
-falak sandbox exec migrate-test -- "createdb shop && pg_restore -d shop /workspace/db/shop.dump"
-falak sandbox db migrate-test pg-main/reports         # another one later
+forest sandbox create --name migrate-test --db pg-main/shop
+forest sandbox exec migrate-test -- "createdb shop && pg_restore -d shop /workspace/db/shop.dump"
+forest sandbox db migrate-test pg-main/reports         # another one later
 ```
 
 Copy demo or staging data when you can: whatever is in the dump is readable by whatever runs in the sandbox.
@@ -191,7 +191,7 @@ Copy demo or staging data when you can: whatever is in the dump is readable by w
 | Mode | Reaches |
 |---|---|
 | `none` | Nothing (loopback only) |
-| `internet` (default) | The public internet. **Not** private networks (10/8, 172.16/12, 192.168/16, 100.64/10), cloud metadata (169.254.169.254), the server itself, other sandboxes or your Falak services |
+| `internet` (default) | The public internet. **Not** private networks (10/8, 172.16/12, 192.168/16, 100.64/10), cloud metadata (169.254.169.254), the server itself, other sandboxes or your Forest services |
 | `allowlist` | Only the hosts given with `--allow` (through an HTTP(S) proxy; the sandbox's `HTTP_PROXY`/`HTTPS_PROXY` point to it) |
 
 Each sandbox gets its own network namespace and DNS settings.
@@ -205,13 +205,13 @@ sandboxes on a server whose address nothing trusts.
 
 Per sandbox: CPUs, memory and disk as created (defaults above; at most 4 CPUs, 8 GB memory and 50 GB disk by default).
 Per organization (defaults): 5 running sandboxes, 8 GB of memory and 100 GB of disk in total (the `--disk` of its live
-sandboxes), 1 h default time limit, 24 h maximum. Administrators can change these (`FALAK_SANDBOX_MAX_RUNNING`,
-`FALAK_SANDBOX_MAX_TOTAL_MEMORY_MB`, `FALAK_SANDBOX_MAX_TOTAL_DISK_MB`...), and a server can opt out of running
+sandboxes), 1 h default time limit, 24 h maximum. Administrators can change these (`FOREST_SANDBOX_MAX_RUNNING`,
+`FOREST_SANDBOX_MAX_TOTAL_MEMORY_MB`, `FOREST_SANDBOX_MAX_TOTAL_DISK_MB`...), and a server can opt out of running
 sandboxes (to keep production servers clean).
 
 Per server, the agent keeps the disk from filling up: it doesn't pull an image, unpack it or start a sandbox when that
 (the image's size plus the sandbox's `--disk`) would leave less than 10% of the disk, or 5 GB if that is less, free under
-`/var/lib/falak/sandboxes`, and it cancels a pull that gets there. Such a create fails with `not enough disk space`.
+`/var/lib/forest/sandboxes`, and it cancels a pull that gets there. Such a create fails with `not enough disk space`.
 
 Permissions (also token abilities): `sandboxes.view` (list, show), `sandboxes.use` (create; exec, files, shell,
 rename, extend and kill on your own sandboxes), `sandboxes.manage` (the same on anyone's sandboxes, organization
@@ -221,13 +221,13 @@ kept there; the exec log keeps each command (redacted), who ran it, its exit cod
 
 ## For AI agents: MCP
 
-`falak mcp` runs an [MCP](https://modelcontextprotocol.io) server on stdio, using the CLI's login. In Claude Code:
+`forest mcp` runs an [MCP](https://modelcontextprotocol.io) server on stdio, using the CLI's login. In Claude Code:
 
 ```bash
-claude mcp add falak -- falak mcp
+claude mcp add forest -- forest mcp
 ```
 
-Other MCP clients: the command is `falak mcp` (no arguments). The tools:
+Other MCP clients: the command is `forest mcp` (no arguments). The tools:
 
 | Tool | Does |
 |---|---|
@@ -248,10 +248,10 @@ Other MCP clients: the command is `falak mcp` (no arguments). The tools:
 (Settings → API tokens) given to the server through its environment:
 
 ```bash
-claude mcp add falak -e FALAK_URL=https://falak.example.com -e FALAK_TOKEN=… -- falak mcp
+claude mcp add forest -e FOREST_URL=https://forest.example.com -e FOREST_TOKEN=… -- forest mcp
 ```
 
-The [Falak skill](AI_SKILL.md) tells agents to use a sandbox for anything destructive or untrusted and to kill it when
+The [Forest skill](AI_SKILL.md) tells agents to use a sandbox for anything destructive or untrusted and to kill it when
 they are done.
 
 ## API
@@ -271,7 +271,7 @@ All routes are under `/api/v1`, with a bearer token (`Accept: application/json`)
 | `PUT /sandboxes/{sandbox}/files` | `?path=&mode=`, body = the file's bytes (≤ 5 MB) | `{size}` |
 | `DELETE /sandboxes/{sandbox}/files` | `?path=&recursive=1` | `204` |
 | `GET /sandboxes/{sandbox}/execs` | | the exec log |
-| `POST /sandboxes/{sandbox}/console` | | a terminal session (use `falak sandbox ssh`) |
+| `POST /sandboxes/{sandbox}/console` | | a terminal session (use `forest sandbox ssh`) |
 | `POST /sandboxes/{sandbox}/snapshots` | `{name?, stop? (default false)}`; `?wait=1` waits up to 60 s for `ready` | `201` the snapshot |
 | `GET /sandboxes/snapshots` | `?sandbox=` | `{data: [snapshot]}` |
 | `GET /sandboxes/snapshots/{snapshot}` | | the snapshot |
@@ -310,26 +310,26 @@ Permissions for snapshot, fork, pause, resume and db are those of the sandbox th
 With curl (demo values):
 
 ```bash
-export FALAK_URL=https://falak.example.com FALAK_TOKEN=…        # a token with sandboxes.use
-api() { curl -fsS -H "Authorization: Bearer $FALAK_TOKEN" -H "Accept: application/json" "$@"; }
+export FOREST_URL=https://forest.example.com FOREST_TOKEN=…        # a token with sandboxes.use
+api() { curl -fsS -H "Authorization: Bearer $FOREST_TOKEN" -H "Accept: application/json" "$@"; }
 
 # create and wait
-api -X POST "$FALAK_URL/api/v1/sandboxes?wait=1" -H "Content-Type: application/json" \
+api -X POST "$FOREST_URL/api/v1/sandboxes?wait=1" -H "Content-Type: application/json" \
   -d '{"image": "python:3.13", "name": "demo", "ttl": "30m"}'
 
 # run a command
-api -X POST "$FALAK_URL/api/v1/sandboxes/01jsbx0example000000000000/exec" -H "Content-Type: application/json" \
+api -X POST "$FOREST_URL/api/v1/sandboxes/01jsbx0example000000000000/exec" -H "Content-Type: application/json" \
   -d '{"cmd": "python3 -c \"print(6*7)\"", "timeout": 30}'
 # {"exit_code":0,"stdout":"42\n","stderr":"","truncated":false,"timed_out":false,"duration_ms":95}
 
 # upload and download a file
-api -X PUT "$FALAK_URL/api/v1/sandboxes/01jsbx0example000000000000/files?path=/root/job.py&mode=0644" \
+api -X PUT "$FOREST_URL/api/v1/sandboxes/01jsbx0example000000000000/files?path=/root/job.py&mode=0644" \
   -H "Content-Type: application/octet-stream" --data-binary @job.py
-api "$FALAK_URL/api/v1/sandboxes/01jsbx0example000000000000/files?path=/root/out.json" -o out.json
+api "$FOREST_URL/api/v1/sandboxes/01jsbx0example000000000000/files?path=/root/out.json" -o out.json
 
 # add 30 minutes, then kill
-api -X PATCH "$FALAK_URL/api/v1/sandboxes/01jsbx0example000000000000" -H "Content-Type: application/json" -d '{"extend": "30m"}'
-api -X DELETE "$FALAK_URL/api/v1/sandboxes/01jsbx0example000000000000"
+api -X PATCH "$FOREST_URL/api/v1/sandboxes/01jsbx0example000000000000" -H "Content-Type: application/json" -d '{"extend": "30m"}'
+api -X DELETE "$FOREST_URL/api/v1/sandboxes/01jsbx0example000000000000"
 ```
 
 ## Coming next

@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Config\Http\Controllers\Api;
+namespace Forest\Config\Http\Controllers\Api;
 
-use Falak\Config\Application\Drift\DriftChecker;
-use Falak\Config\Domain\Models\ConfigDrift;
-use Falak\Config\Http\Controllers\ResolvesProjects;
-use Falak\Kernel\Http\Controller;
+use Forest\Config\Application\Drift\DriftChecker;
+use Forest\Config\Domain\Models\ConfigDrift;
+use Forest\Config\Http\Controllers\ResolvesProjects;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 

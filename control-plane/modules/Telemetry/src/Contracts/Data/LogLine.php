@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Telemetry\Contracts\Data;
+namespace Forest\Telemetry\Contracts\Data;
 
 use DateTimeImmutable;
 

@@ -26,12 +26,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/db"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/netcfg"
-	"github.com/OthmanHaba/falak/agent/internal/pty"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/db"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/netcfg"
+	"github.com/VersoBit/forest/agent/internal/pty"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 type liveStream struct {
@@ -86,7 +86,7 @@ type live struct {
 }
 
 func newLiveService(req *captureRequests) *Service {
-	return New(Deps{Runner: runner.Exec{}, FS: hostfs.FS{}, Docker: docker.NewClient(""), Requests: req, Root: "/var/lib/falak/sandboxes",
+	return New(Deps{Runner: runner.Exec{}, FS: hostfs.FS{}, Docker: docker.NewClient(""), Requests: req, Root: "/var/lib/forest/sandboxes",
 		DB: db.New(db.Deps{Runner: runner.Exec{}, FS: hostfs.FS{}})})
 }
 
@@ -264,11 +264,11 @@ func TestLive(t *testing.T) {
 	l.kill(X)
 
 	// ---- H1: base rootfs trees are root-only and stripped
-	sh("useradd", "-M", "falaklive")
-	nobody := sh("sh", "-c", "su -s /bin/sh falaklive -c 'ls /var/lib/falak/sandboxes/images/ 2>&1; ls "+created[U].ImageDigest[7:]+" 2>&1'; stat -c '%a %n' /var/lib/falak/sandboxes /var/lib/falak/sandboxes/images")
+	sh("useradd", "-M", "forestlive")
+	nobody := sh("sh", "-c", "su -s /bin/sh forestlive -c 'ls /var/lib/forest/sandboxes/images/ 2>&1; ls "+created[U].ImageDigest[7:]+" 2>&1'; stat -c '%a %n' /var/lib/forest/sandboxes /var/lib/forest/sandboxes/images")
 	ubuntuRoot := filepath.Join(l.s.d.Root, "images", strings.TrimPrefix(created[U].ImageDigest, "sha256:"), "rootfs")
 	suid := sh("sh", "-c", "find "+ubuntuRoot+" -xdev -type f -perm /6000 | wc -l; find "+ubuntuRoot+" -xdev \\( -type b -o -type c \\) | wc -l")
-	l.check("h1.root-only", strings.Contains(nobody, "Permission denied") && strings.Contains(nobody, "700 /var/lib/falak/sandboxes\n700 /var/lib/falak/sandboxes/images"), "%q", nobody)
+	l.check("h1.root-only", strings.Contains(nobody, "Permission denied") && strings.Contains(nobody, "700 /var/lib/forest/sandboxes\n700 /var/lib/forest/sandboxes/images"), "%q", nobody)
 	l.check("h1.no-setuid-or-devices", suid == "0\n0", "setuid files, device nodes in ubuntu rootfs: %q", suid)
 	r0 := l.exec(U, []string{"sh", "-c", "ls -l /usr/bin/passwd | cut -c1-10; ls /dev | head -3 | tr '\\n' ' '"}, nil)
 	l.check("h1.sandbox-still-fine", r0.err == nil && r0.ExitCode == 0, "%q", r0.out)
@@ -385,7 +385,7 @@ func TestLive(t *testing.T) {
 	// ---- repo clone
 	G := newID()
 	_, d, err = l.create(CreatePayload{ID: G, Image: "alpine/git:latest", Repo: &Repo{URL: "https://github.com/octocat/Hello-World", Ref: "master"}})
-	r = l.sh(G, "cat /workspace/Hello-World/README; git -C /workspace/Hello-World rev-parse --abbrev-ref HEAD; git -C /workspace/Hello-World config --list | grep -ci credential; env | grep -c FALAK_GIT")
+	r = l.sh(G, "cat /workspace/Hello-World/README; git -C /workspace/Hello-World rev-parse --abbrev-ref HEAD; git -C /workspace/Hello-World config --list | grep -ci credential; env | grep -c FOREST_GIT")
 	l.check("repo.clone", err == nil && strings.HasPrefix(r.out, "Hello World!\nmaster\n0\n0"), "%s err=%v out=%q", d.Round(time.Millisecond), err, r.out)
 	l.kill(G)
 	G2 := newID()
@@ -398,7 +398,7 @@ func TestLive(t *testing.T) {
 	_, statErr := os.Stat(l.s.dir(G3))
 	l.check("repo.no-git", err != nil && strings.Contains(err.Error(), "has no git") && os.IsNotExist(statErr), "err=%v state-dir-removed=%v", err, os.IsNotExist(statErr))
 	G4 := newID()
-	_, _, err = l.create(CreatePayload{ID: G4, Image: "alpine/git:latest", Repo: &Repo{URL: "https://github.com/octocat/does-not-exist-falak"}})
+	_, _, err = l.create(CreatePayload{ID: G4, Image: "alpine/git:latest", Repo: &Repo{URL: "https://github.com/octocat/does-not-exist-forest"}})
 	l.check("repo.clone-fails", err != nil && strings.Contains(err.Error(), "git clone failed"), "err=%v", err)
 
 	// ---- network: internet sandbox A
@@ -424,22 +424,22 @@ func TestLive(t *testing.T) {
 		l.check("net.internet."+c.name+"-blocked", !strings.Contains(got, "SSH-") && !strings.Contains(got, "HELLO"), "%s:%s → %q", c.host, c.port, got)
 	}
 	l.check("net.control.host-ssh-banner", strings.Contains(sh("sh", "-c", "timeout 4 nc -w 2 "+priv+" 22 </dev/null"), "SSH-"), "host reaches its own sshd")
-	sh("docker", "run", "-d", "--rm", "--name", "falak-live-nginx", "nginx:alpine")
-	nginxIP := sh("docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", "falak-live-nginx")
+	sh("docker", "run", "-d", "--rm", "--name", "forest-live-nginx", "nginx:alpine")
+	nginxIP := sh("docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", "forest-live-nginx")
 	time.Sleep(time.Second)
 	r = l.sh(A, "wget -q -T 4 -O - http://"+nginxIP+"/ 2>&1 | head -c 80; echo rc=$?")
 	ctl := sh("sh", "-c", "curl -s -m 3 http://"+nginxIP+"/ | grep -o -m1 nginx")
 	l.check("net.internet.docker-container-blocked", !strings.Contains(r.out, "nginx") && strings.Contains(ctl, "nginx"), "container %s: from sandbox %q, from host %q", nginxIP, strings.TrimSpace(r.out), ctl)
-	sh("docker", "rm", "-f", "falak-live-nginx")
+	sh("docker", "rm", "-f", "forest-live-nginx")
 	r = l.sh(A, "ping -c 1 -W 2 "+ipB+" >/dev/null 2>&1; echo rc=$?")
 	l.check("net.internet.icmp-other-sandbox-blocked", strings.Contains(r.out, "rc=1"), "%q", strings.TrimSpace(r.out))
 	l.check("net.bridge-port-isolated", strings.Contains(sh("sh", "-c", "bridge -d link show dev "+vethName(A)), "isolated on"), "%s", sh("sh", "-c", "bridge -d link show dev "+vethName(A)+" | tr '\\n' ' '"))
 
 	// ---- H5: Docker's own rules (user network, published ports, dockerd restart) never let a sandbox through
-	sh("docker", "network", "create", "falak-live-net")
-	sh("docker", "run", "-d", "--restart", "always", "--name", "falak-live-web", "--network", "falak-live-net", "-p", "8081:80", "-p", "127.0.0.1:8082:80", "nginx:alpine")
+	sh("docker", "network", "create", "forest-live-net")
+	sh("docker", "run", "-d", "--restart", "always", "--name", "forest-live-web", "--network", "forest-live-net", "-p", "8081:80", "-p", "127.0.0.1:8082:80", "nginx:alpine")
 	time.Sleep(2 * time.Second)
-	webIP := sh("docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", "falak-live-web")
+	webIP := sh("docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", "forest-live-web")
 	h5 := func(stage string) {
 		for _, c := range []struct{ name, url string }{
 			{"user-net-container", "http://" + webIP + "/"}, {"published-port-private-ip", "http://" + priv + ":8081/"},
@@ -460,10 +460,10 @@ func TestLive(t *testing.T) {
 	h5("after-docker-restart")
 	err = l.s.ensureNetwork(ctx)
 	fw = sh("sh", "-c", "iptables -S FORWARD | sed -n 2,3p; iptables -t raw -S PREROUTING | sed -n 2p")
-	l.check("h5.reasserted-on-top", err == nil && strings.HasPrefix(fw, "-A FORWARD -i br-sbx -j FALAK-SBX\n-A FORWARD -o br-sbx -j FALAK-SBX\n-A PREROUTING -i br-sbx -j FALAK-SBX-PRE"), "err=%v %q", err, fw)
+	l.check("h5.reasserted-on-top", err == nil && strings.HasPrefix(fw, "-A FORWARD -i br-sbx -j FOREST-SBX\n-A FORWARD -o br-sbx -j FOREST-SBX\n-A PREROUTING -i br-sbx -j FOREST-SBX-PRE"), "err=%v %q", err, fw)
 	h5("reasserted")
-	sh("docker", "rm", "-f", "falak-live-web")
-	sh("docker", "network", "rm", "falak-live-net")
+	sh("docker", "rm", "-f", "forest-live-web")
+	sh("docker", "network", "rm", "forest-live-net")
 
 	// ---- L2: a sandbox's veth can't send with another sandbox's address
 	nsA := netnsName(A)
@@ -473,7 +473,7 @@ func TestLive(t *testing.T) {
 	spoof := sh("sh", "-c", "(timeout 4 tcpdump -lni "+bridge+" -c 4 'host "+ipB+"' 2>/dev/null | grep -c . > /tmp/br.cnt) & (timeout 4 tcpdump -lni "+vethName(A)+" -c 4 'host "+ipB+"' 2>/dev/null | grep -c . > /tmp/veth.cnt) & sleep 1; ip netns exec "+nsA+" ping -c 3 -W 1 -I "+ipB+" "+gatewayIP+" >/dev/null 2>&1; ip netns exec "+nsA+" arping -c 1 -w 1 -s "+ipB+" "+gatewayIP+" >/dev/null 2>&1; wait; echo veth=$(cat /tmp/veth.cnt) bridge=$(cat /tmp/br.cnt)")
 	sh("ip", "netns", "exec", nsA, "ip", "neigh", "del", gatewayIP, "dev", "eth0")
 	sh("ip", "netns", "exec", nsA, "ip", "addr", "del", ipB+"/16", "dev", "eth0")
-	l.check("l2.anti-spoof", strings.Contains(spoof, "bridge=0") && !strings.Contains(spoof, "veth=0"), "%q; table: %q", spoof, sh("sh", "-c", "nft list table bridge falak_sbx | grep -c saddr"))
+	l.check("l2.anti-spoof", strings.Contains(spoof, "bridge=0") && !strings.Contains(spoof, "veth=0"), "%q; table: %q", spoof, sh("sh", "-c", "nft list table bridge forest_sbx | grep -c saddr"))
 	r = l.sh(A, "wget -q -T 10 -O - https://example.com | grep -c 'Example Domain'")
 	l.check("l2.real-address-still-works", strings.TrimSpace(r.out) == "1", "%q", r.out)
 
@@ -524,7 +524,7 @@ else{const s=net.connect({host,port:+port});s.on('connect',()=>done('DIRECT conn
 	r = l.exec(N, []string{"sh", "-c", "wget -q -T 8 -O - https://example.com 2>&1 | grep -o 'Example Domain' | head -1"}, nil)
 	l.check("net.allowlist.busybox-wget-https", true, "informational (busybox wget and https_proxy): %q", strings.TrimSpace(r.out))
 
-	// ---- M6: with Falak's managed firewall (input policy drop) the proxy is still reachable
+	// ---- M6: with Forest's managed firewall (input policy drop) the proxy is still reachable
 	ruleset, err := netcfg.RenderRuleset(netcfg.FirewallPayload{})
 	if err == nil {
 		cmd := exec.Command("nft", "-f", "-")
@@ -537,7 +537,7 @@ else{const s=net.connect({host,port:+port});s.on('connect',()=>done('DIRECT conn
 	}
 	m6 := node("connect", "example.com", "443")
 	l.check("m6.proxy-through-managed-firewall", err == nil && strings.HasPrefix(m6, "CONNECT 200"), "err=%v %q", err, m6)
-	sh("nft", "delete", "table", "inet", "falak")
+	sh("nft", "delete", "table", "inet", "forest")
 
 	// ---- limits: CPU and disk
 	L := newID()
@@ -589,7 +589,7 @@ else{const s=net.connect({host,port:+port});s.on('connect',()=>done('DIRECT conn
 		time.Sleep(500 * time.Millisecond)
 	}
 	ev, _ := os.ReadFile(filepath.Join("/sys/fs/cgroup", cgroupPath(M), "memory.events"))
-	l.check("oom.inventory", item.Status == "stopped" && item.OOMKilled, "item=%+v memory.events=%q runsc=%q", item, strings.ReplaceAll(string(ev), "\n", " "), sh("runsc", "--root=/run/falak-sbx", "list"))
+	l.check("oom.inventory", item.Status == "stopped" && item.OOMKilled, "item=%+v memory.events=%q runsc=%q", item, strings.ReplaceAll(string(ev), "\n", " "), sh("runsc", "--root=/run/forest-sbx", "list"))
 	l.s.ReapOnce(ctx)
 	rep := req.find(M)
 	_, statErr = os.Stat(l.s.dir(M))
@@ -615,12 +615,12 @@ else{const s=net.connect({host,port:+port});s.on('connect',()=>done('DIRECT conn
 	l.s.ReapOnce(ctx)
 	rep = req.find(E)
 	_, statErr = os.Stat(l.s.dir(E))
-	l.check("reaper.expired", err == nil && rep != nil && rep["reason"] == ReasonExpired && os.IsNotExist(statErr) && !strings.Contains(sh("runsc", "--root=/run/falak-sbx", "list"), cid(E)),
+	l.check("reaper.expired", err == nil && rep != nil && rep["reason"] == ReasonExpired && os.IsNotExist(statErr) && !strings.Contains(sh("runsc", "--root=/run/forest-sbx", "list"), cid(E)),
 		"create=%v request=%v dir-removed=%v", err, rep, os.IsNotExist(statErr))
 	// The reaper with the control plane unreachable keeps the state dir (inventory: stopped) and retries.
 	E2 := newID()
 	_, _, _ = l.create(CreatePayload{ID: E2, Image: "alpine:3.20", Network: NetNone, ExpiresAt: time.Now().Add(-time.Second).Unix()})
-	failing := New(Deps{Runner: runner.Exec{}, FS: hostfs.FS{}, Docker: docker.NewClient(""), Requests: failRequests{}, Root: "/var/lib/falak/sandboxes"})
+	failing := New(Deps{Runner: runner.Exec{}, FS: hostfs.FS{}, Docker: docker.NewClient(""), Requests: failRequests{}, Root: "/var/lib/forest/sandboxes"})
 	failing.ReapOnce(ctx)
 	st, _ := l.s.readState(E2)
 	l.check("reaper.cp-down-keeps-state", st != nil && st.Reaped == ReasonExpired, "state=%+v", st)
@@ -635,7 +635,7 @@ else{const s=net.connect({host,port:+port});s.on('connect',()=>done('DIRECT conn
 	_, dirErr := os.Stat(l.s.dir(B))
 	_, cgErr := os.Stat(filepath.Join("/sys/fs/cgroup", cgroupPath(B)))
 	gone := map[string]bool{
-		"runsc":     !strings.Contains(sh("runsc", "--root=/run/falak-sbx", "list"), cid(B)),
+		"runsc":     !strings.Contains(sh("runsc", "--root=/run/forest-sbx", "list"), cid(B)),
 		"netns":     !strings.Contains(sh("ip", "netns", "list"), netnsName(B)),
 		"veth":      !strings.Contains(sh("ip", "link"), vethName(B)),
 		"iptables":  !strings.Contains(sh("iptables-save"), ipB+"/32"),
@@ -671,8 +671,8 @@ else{const s=net.connect({host,port:+port});s.on('connect',()=>done('DIRECT conn
 	}
 	s2.netMu.Unlock()
 	l.check("restart.rules-idempotent", err == nil && ipt0 == ipt1, "err=%v changed=%v", err, ipt0 != ipt1)
-	l.check("restart.single-jumps", countLines(ipt1, "-A FORWARD -i br-sbx -j FALAK-SBX") == 1 && countLines(ipt1, "-A FORWARD -o br-sbx -j FALAK-SBX") == 1 &&
-		countLines(ipt1, "-A INPUT -i br-sbx -j FALAK-SBX") == 1 && countLines(ipt1, "-A POSTROUTING -s 10.88.0.0/16 -j FALAK-SBX-NAT") == 1, "%s", sh("sh", "-c", "iptables-save | grep -e '-j FALAK'"))
+	l.check("restart.single-jumps", countLines(ipt1, "-A FORWARD -i br-sbx -j FOREST-SBX") == 1 && countLines(ipt1, "-A FORWARD -o br-sbx -j FOREST-SBX") == 1 &&
+		countLines(ipt1, "-A INPUT -i br-sbx -j FOREST-SBX") == 1 && countLines(ipt1, "-A POSTROUTING -s 10.88.0.0/16 -j FOREST-SBX-NAT") == 1, "%s", sh("sh", "-c", "iptables-save | grep -e '-j FOREST'"))
 	// A firewall reload flushed the chain and dropped a jump while the agent was down.
 	sh("iptables", "-F", chain)
 	sh("iptables", "-D", "FORWARD", "-i", bridge, "-j", chain)
@@ -796,17 +796,17 @@ else{const s=net.connect({host,port:+port});s.on('connect',()=>done('DIRECT conn
 	left2 := l.s.states()
 	iptAfter := sh("iptables-save")
 	l.check("cleanup", len(left2) == 0 && perSandboxRules(iptAfter) == 0 && perSandboxRules(ipt) == 10 &&
-		strings.TrimSpace(sh("sh", "-c", "ip netns list | grep -c falak-sbx")) == "0" && countLines(sh("nft", "list", "table", "bridge", nftTable), "saddr") == 0,
+		strings.TrimSpace(sh("sh", "-c", "ip netns list | grep -c forest-sbx")) == "0" && countLines(sh("nft", "list", "table", "bridge", nftTable), "saddr") == 0,
 		"states=%d per-sandbox-rules before=%d after=%d", len(left2), perSandboxRules(ipt), perSandboxRules(iptAfter))
 
 	// ---- M5: an image built on this server (secrets may be baked in) is refused
-	_ = os.WriteFile("/tmp/falak-live.Dockerfile", []byte("FROM alpine:3.20\nENV SECRET=baked\n"), 0o644)
-	sh("docker", "build", "-q", "-t", "falak-live-local:1", "-f", "/tmp/falak-live.Dockerfile", "/tmp")
-	_, _, err = l.create(CreatePayload{ID: newID(), Image: "falak-live-local:1", Network: NetNone})
+	_ = os.WriteFile("/tmp/forest-live.Dockerfile", []byte("FROM alpine:3.20\nENV SECRET=baked\n"), 0o644)
+	sh("docker", "build", "-q", "-t", "forest-live-local:1", "-f", "/tmp/forest-live.Dockerfile", "/tmp")
+	_, _, err = l.create(CreatePayload{ID: newID(), Image: "forest-live-local:1", Network: NetNone})
 	l.check("m5.local-image-refused", err != nil && strings.Contains(err.Error(), "anyone can pull"), "err=%v", err)
 	_, _, err = l.create(CreatePayload{ID: newID(), Image: "127.0.0.1:5000/x", Network: NetNone})
 	l.check("m5.private-registry-refused", err != nil, "err=%v", err)
-	sh("docker", "rmi", "falak-live-local:1")
+	sh("docker", "rmi", "forest-live-local:1")
 
 	// ---- M7: unused base images go after 6 h (the directory's mtime is the last use), with the Docker image
 	hex := strings.TrimPrefix(created[U].ImageDigest, "sha256:")
@@ -838,7 +838,7 @@ func (l *live) counter(id string) int {
 	return n
 }
 
-const counterLoop = "falak-bg 'i=0; while :; do i=$((i+1)); echo $i > /tmp/c; sleep 1; done'"
+const counterLoop = "forest-bg 'i=0; while :; do i=$((i+1)); echo $i > /tmp/c; sleep 1; done'"
 
 // nodeServer serves {n, pid, ip, id}: a counter, its pid, its eth0 address and /app/id.
 const nodeServer = `const http=require('http'),os=require('os'),fs=require('fs');let n=0;setInterval(()=>n++,1000);
@@ -864,8 +864,8 @@ func freeBytes(path string) uint64 {
 	return f
 }
 
-// TestLiveV2 checks v0.21 against real runsc, Docker and a database container. LIVE_FALAK_DB is a linux build of
-// cmd/falak-db (copied into a postgres:17 container named like an instance's, as the agent's db code expects).
+// TestLiveV2 checks v0.21 against real runsc, Docker and a database container. LIVE_FOREST_DB is a linux build of
+// cmd/forest-db (copied into a postgres:17 container named like an instance's, as the agent's db code expects).
 func TestLiveV2(t *testing.T) {
 	if os.Geteuid() != 0 {
 		t.Skip("needs root")
@@ -918,7 +918,7 @@ func TestLiveV2(t *testing.T) {
 	l.check("v2.restore.counter-continues", c0 >= before && c0 <= before+3 && c1 >= c0+2, "snapshot≈%d restored=%d after 3s=%d", before, c0, c1)
 	ps := l.sh(R1, "ps -o args | grep -c '^sleep 1000'").out
 	l.check("v2.restore.exec-processes-dropped", strings.TrimSpace(ps) == "0" && strings.TrimSpace(l.sh(A, "ps -o args | grep -c '^sleep 1000'").out) == "1",
-		"exec-started sleep in restore: %q (gVisor kills processes descending from runsc exec on restore; falak-bg jobs survive)", ps)
+		"exec-started sleep in restore: %q (gVisor kills processes descending from runsc exec on restore; forest-bg jobs survive)", ps)
 	r := l.sh(R1, "cat /root/marker; wc -c < /root/blob; echo $FOO $FORK")
 	l.check("v2.restore.files-and-env", r.out == "marker-A\n20000000\nfrom-create 1\n", "%q %q", r.out, r.errOut)
 	r = l.sh(R1, "wget -q -T 8 -O /dev/null http://example.com && echo internet-ok")
@@ -939,7 +939,7 @@ func TestLiveV2(t *testing.T) {
 	cn, _, err := l.create(CreatePayload{ID: N, Image: "node:22-alpine"})
 	l.check("v2.create.node", err == nil, "ip=%s err=%v", cn.IP, err)
 	_, err = l.s.WriteFile(ctx, WritePayload{ID: N, Path: "/app/server.js", Content: base64.StdEncoding.EncodeToString([]byte(nodeServer))}, nil)
-	l.sh(N, "echo source > /app/id; cd /app && falak-bg 'node server.js > /app/log 2>&1'")
+	l.sh(N, "echo source > /app/id; cd /app && forest-bg 'node server.js > /app/log 2>&1'")
 	var sv served
 	var raw string
 	for i := 0; i < 30; i++ {
@@ -1035,13 +1035,13 @@ func TestLiveV2(t *testing.T) {
 	_, err = l.s.Resume(ctx, IDPayload{ID: P}, nil)
 	l.check("v2.resume.unknown", err != nil && err.Error() == "sandbox "+P+" not found", "err=%v", err)
 
-	// ---- database import from a postgres:17 instance container (falak-db inside, as db.instance.create makes it)
-	if bin := os.Getenv("LIVE_FALAK_DB"); bin != "" {
+	// ---- database import from a postgres:17 instance container (forest-db inside, as db.instance.create makes it)
+	if bin := os.Getenv("LIVE_FOREST_DB"); bin != "" {
 		inst := newID()
 		ctr := db.Container(inst)
 		sh("docker", "rm", "-f", ctr)
-		sh("docker", "run", "-d", "--name", ctr, "-e", "POSTGRES_PASSWORD=live-only", "-e", "FALAK_DB_ENGINE=postgres", "postgres:17")
-		sh("docker", "cp", bin, ctr+":/usr/local/bin/falak-db")
+		sh("docker", "run", "-d", "--name", ctr, "-e", "POSTGRES_PASSWORD=live-only", "-e", "FOREST_DB_ENGINE=postgres", "postgres:17")
+		sh("docker", "cp", bin, ctr+":/usr/local/bin/forest-db")
 		for i := 0; i < 60 && sh("docker", "exec", ctr, "pg_isready", "-h", "/var/run/postgresql") != "/var/run/postgresql:5432 - accepting connections"; i++ {
 			time.Sleep(time.Second)
 		}
@@ -1069,7 +1069,7 @@ func TestLiveV2(t *testing.T) {
 		l.kill(D)
 		sh("docker", "rm", "-f", ctr)
 	} else {
-		l.check("v2.db.import", false, "LIVE_FALAK_DB not set")
+		l.check("v2.db.import", false, "LIVE_FOREST_DB not set")
 	}
 
 	// ---- agent restart: snapshots are kept and restore from a new service
@@ -1099,8 +1099,8 @@ func TestLiveV2(t *testing.T) {
 	for _, st := range l.s.states() {
 		l.kill(st.ID)
 	}
-	l.check("v2.kill.cleanup", len(l.s.states()) == 0 && len(l.s.snapshots()) == 2 && strings.TrimSpace(sh("sh", "-c", "ip netns list | grep -c falak-sbx")) == "0" &&
-		perSandboxRules(sh("iptables-save")) == 0 && !strings.Contains(sh("runsc", "--root="+l.s.d.RunscRoot, "list"), "falak-sbx-"),
+	l.check("v2.kill.cleanup", len(l.s.states()) == 0 && len(l.s.snapshots()) == 2 && strings.TrimSpace(sh("sh", "-c", "ip netns list | grep -c forest-sbx")) == "0" &&
+		perSandboxRules(sh("iptables-save")) == 0 && !strings.Contains(sh("runsc", "--root="+l.s.d.RunscRoot, "list"), "forest-sbx-"),
 		"states=%d snapshots=%d", len(l.s.states()), len(l.s.snapshots()))
 
 	// ---- the image GC keeps a snapshot's base image, and removes it once the last snapshot is gone

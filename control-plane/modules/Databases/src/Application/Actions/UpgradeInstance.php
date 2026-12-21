@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Databases\Application\Actions;
+namespace Forest\Databases\Application\Actions;
 
-use Falak\Databases\Application\InstancePorts;
-use Falak\Databases\Application\QueryInsights;
-use Falak\Databases\Domain\Enums\InstanceStatus;
-use Falak\Databases\Domain\Models\DatabaseInstance;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Volumes\Contracts\ServiceVolumes;
+use Forest\Databases\Application\InstancePorts;
+use Forest\Databases\Application\QueryInsights;
+use Forest\Databases\Domain\Enums\InstanceStatus;
+use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Volumes\Contracts\ServiceVolumes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -89,7 +89,7 @@ final class UpgradeInstance
                 'version' => $version,
                 'image' => $engine->image($version),
                 'image_digest' => $engine->pinnedDigest($version),
-                'hostname' => "falak-db-{$target->id}",
+                'hostname' => "forest-db-{$target->id}",
                 'host_port' => $this->ports->allocate($instance->server_id),
                 'status' => InstanceStatus::Pending,
                 'upgrade_of' => $instance->id,

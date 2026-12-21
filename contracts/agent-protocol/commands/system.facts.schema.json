@@ -1,15 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/system.facts.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/system.facts.schema.json",
   "title": "system.facts — collect host facts",
-  "x-falak-redeliverable": true,
+  "x-forest-redeliverable": true,
   "type": "object",
   "additionalProperties": false,
   "required": [],
   "properties": {},
   "$defs": {
     "result": {
-      "$ref": "https://falak.sh/agent-protocol/facts.schema.json"
+      "$ref": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/facts.schema.json"
     }
   }
 }

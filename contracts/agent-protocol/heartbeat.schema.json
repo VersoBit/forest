@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/heartbeat.schema.json",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/heartbeat.schema.json",
   "title": "POST /agent/v1/heartbeat — every 15s over mTLS",
   "type": "object",
   "required": ["at", "uptime_s", "load", "memory_used_bytes", "disk_used_bytes"],
@@ -26,13 +26,13 @@
           "total_bytes": { "type": "integer", "minimum": 0 }
         }
       },
-      "description": "The host's data filesystems (ext4, xfs, btrfs, zfs, …; one per device, without Docker's and Falak volumes' mounts), as df reports them: the control plane alerts per mount on used / (used + available) and forecasts when it fills. Omitted when none is readable."
+      "description": "The host's data filesystems (ext4, xfs, btrfs, zfs, …; one per device, without Docker's and Forest volumes' mounts), as df reports them: the control plane alerts per mount on used / (used + available) and forecasts when it fills. Omitted when none is readable."
     },
     "missing_secrets": {
       "type": "array",
       "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$" },
       "maxItems": 500,
-      "description": "Site slugs whose env file (/run/falak/env) or container secret files (/run/falak/secrets) are gone, usually because a reboot emptied the tmpfs. The control plane answers with site.env.write. Sent with every heartbeat until restored; omitted when empty."
+      "description": "Site slugs whose env file (/run/forest/env) or container secret files (/run/forest/secrets) are gone, usually because a reboot emptied the tmpfs. The control plane answers with site.env.write. Sent with every heartbeat until restored; omitted when empty."
     },
     "databases": {
       "type": "array",
@@ -54,7 +54,7 @@
               "used": { "type": "integer", "minimum": 0 },
               "max": { "type": "integer", "minimum": 1 }
             },
-            "description": "Open client connections and the server's limit (falak-db stats, refreshed at most once a minute); healthy running instances only, omitted until known or when the image predates the command."
+            "description": "Open client connections and the server's limit (forest-db stats, refreshed at most once a minute); healthy running instances only, omitted until known or when the image predates the command."
           },
           "pitr": {
             "type": "object",
@@ -72,7 +72,7 @@
           }
         }
       },
-      "description": "Database containers on the server (label falak.db.instance), every heartbeat; omitted when there are none. secrets_missing: the instance's password file is gone (a reboot emptied /run/falak/secrets) and its container cannot start; the control plane answers with db.instance.secrets."
+      "description": "Database containers on the server (label forest.db.instance), every heartbeat; omitted when there are none. secrets_missing: the instance's password file is gone (a reboot emptied /run/forest/secrets) and its container cannot start; the control plane answers with db.instance.secrets."
     },
     "service_events": {
       "type": "array",
@@ -84,11 +84,11 @@
         "properties": {
           "kind": { "enum": ["oom_kill", "restart"] },
           "source": { "enum": ["container", "slice", "program"] },
-          "name": { "type": "string", "maxLength": 255, "description": "Container name, slice key (falak-<name>.slice) or program name" },
-          "site": { "type": "string", "maxLength": 63, "description": "Site slug (label falak.site, or the program's site)" },
+          "name": { "type": "string", "maxLength": 255, "description": "Container name, slice key (forest-<name>.slice) or program name" },
+          "site": { "type": "string", "maxLength": 63, "description": "Site slug (label forest.site, or the program's site)" },
           "project": { "type": "string", "maxLength": 63, "description": "Compose project (label com.docker.compose.project)" },
           "service": { "type": "string", "maxLength": 255, "description": "Compose service (label com.docker.compose.service)" },
-          "instance": { "type": "string", "maxLength": 26, "description": "Database instance id (label falak.db.instance)" },
+          "instance": { "type": "string", "maxLength": 26, "description": "Database instance id (label forest.db.instance)" },
           "count": { "type": "integer", "minimum": 1, "description": "Kills or restarts since the previous event of the same service" },
           "at": { "type": "string", "format": "date-time" }
         }

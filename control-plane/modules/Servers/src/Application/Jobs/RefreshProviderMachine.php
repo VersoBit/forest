@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Servers\Application\Jobs;
+namespace Forest\Servers\Application\Jobs;
 
-use Falak\Providers\Contracts\Exceptions\ProviderException;
-use Falak\Providers\Contracts\ProviderGateway;
-use Falak\Servers\Domain\Models\Server;
+use Forest\Providers\Contracts\Exceptions\ProviderException;
+use Forest\Providers\Contracts\ProviderGateway;
+use Forest\Servers\Domain\Models\Server;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;

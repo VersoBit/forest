@@ -1,15 +1,15 @@
-import { Button } from '@/components/falak/button';
-import { EmptyState } from '@/components/falak/empty-state';
+import { Button } from '@/components/forest/button';
+import { EmptyState } from '@/components/forest/empty-state';
 import { Link } from '@inertiajs/react';
 import { CloudOff, PlugZap, RotateCw, TriangleAlert } from 'lucide-react';
 import { HttpError } from '../lib';
 
 export type Backend = 'Loki' | 'Tempo' | 'metrics backend';
 
-const ENV: Record<Backend, string> = { Loki: 'FALAK_LOKI_URL', Tempo: 'FALAK_TEMPO_URL', 'metrics backend': 'FALAK_METRICS_QUERY_URL' };
+const ENV: Record<Backend, string> = { Loki: 'FOREST_LOKI_URL', Tempo: 'FOREST_TEMPO_URL', 'metrics backend': 'FOREST_METRICS_QUERY_URL' };
 
 const WHAT: Record<Backend, string> = {
-    Loki: 'Logs from your sites, servers and the Falak agent',
+    Loki: 'Logs from your sites, servers and the Forest agent',
     Tempo: 'Distributed traces of requests, jobs and commands',
     'metrics backend': 'CPU, memory, request rate and latency charts',
 };
@@ -62,7 +62,7 @@ export function BackendError({
             description={
                 unreachable ? (
                     <>
-                        Falak couldn't reach {backend}. Check that it is running and reachable from the control plane.
+                        Forest couldn't reach {backend}. Check that it is running and reachable from the control plane.
                         <span className="text-fg-faint mt-1 block font-mono text-xs [overflow-wrap:anywhere]">{message}</span>
                     </>
                 ) : (

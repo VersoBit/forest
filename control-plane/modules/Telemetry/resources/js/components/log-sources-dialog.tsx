@@ -1,11 +1,11 @@
-import { Button, Callout, Dialog, Field, IconButton, Input, Select, SkeletonRows, toast } from '@/components/falak';
+import { Button, Callout, Dialog, Field, IconButton, Input, Select, SkeletonRows, toast } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { cleanSources, emptySource, rowErrors, type LogSource } from '../log-sources';
 
-/** GET /sites/{site}/log-sources (Falak\Sites\Http\Controllers\SiteLogSourcesController). */
+/** GET /sites/{site}/log-sources (Forest\Sites\Http\Controllers\SiteLogSourcesController). */
 interface LogSourcesData {
     runtime: string;
     containers: boolean;

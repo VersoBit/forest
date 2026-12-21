@@ -1,22 +1,22 @@
 <?php
 
-namespace Falak\Edge\Infrastructure;
+namespace Forest\Edge\Infrastructure;
 
-use Falak\Edge\Application\ComposeServiceDomains;
-use Falak\Edge\Application\Jobs\ApplyEdgeConfig;
-use Falak\Edge\Contracts\Data\DomainData;
-use Falak\Edge\Contracts\EdgeRoutes;
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Edge\Domain\Enums\ApplyStatus;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Edge\Domain\Models\ServerState;
-use Falak\Edge\Domain\Models\Upstream;
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\Data\CommandHandle;
-use Falak\Fleet\Contracts\Exceptions\AgentUnavailable;
-use Falak\Fleet\Contracts\Exceptions\InvalidCommandPayload;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Sites\Contracts\SiteDirectory;
+use Forest\Edge\Application\ComposeServiceDomains;
+use Forest\Edge\Application\Jobs\ApplyEdgeConfig;
+use Forest\Edge\Contracts\Data\DomainData;
+use Forest\Edge\Contracts\EdgeRoutes;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Domain\Enums\ApplyStatus;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Edge\Domain\Models\ServerState;
+use Forest\Edge\Domain\Models\Upstream;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\Data\CommandHandle;
+use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
+use Forest\Fleet\Contracts\Exceptions\InvalidCommandPayload;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -127,6 +127,11 @@ final class EloquentEdgeRoutes implements EdgeRoutes
             ->map(fn (Domain $domain): DomainData => $domain->toData())
             ->values()
             ->all();
+    }
+
+    public function originPullProtected(string $host): bool
+    {
+        return IngressConfig::originPullProtected($host);
     }
 
     public function proxiesToOctane(string $siteId, string $serverId): bool

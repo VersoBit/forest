@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Identity\Http\Controllers\Settings;
+namespace Forest\Identity\Http\Controllers\Settings;
 
-use Falak\Identity\Application\Actions\DeleteAccount;
-use Falak\Identity\Domain\Models\User;
-use Falak\Identity\Http\Requests\Settings\ProfileUpdateRequest;
-use Falak\Kernel\Http\Controller;
+use Forest\Identity\Application\Actions\DeleteAccount;
+use Forest\Identity\Domain\Models\User;
+use Forest\Identity\Http\Requests\Settings\ProfileUpdateRequest;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;

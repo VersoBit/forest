@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Domain ownership verification for managed (multi-tenant) installs (controlplane.managed).
  *
- * verification_token — random token the operator puts in _falak-challenge.<domain> TXT record.
+ * verification_token — random token the operator puts in _forest-challenge.<domain> TXT record.
  * verified_at        — set when the TXT record is confirmed; null = unverified (not pushed to edge in managed mode).
  *
  * Existing rows are marked verified so existing installs keep working after the upgrade.

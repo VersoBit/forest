@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Templates\Tests\Support;
+namespace Forest\Templates\Tests\Support;
 
-use Falak\Sites\Contracts\Data\CreatedSite;
-use Falak\Sites\Contracts\Data\SitePlacement;
-use Falak\Sites\Contracts\SiteFactory;
-use Falak\Sites\Infrastructure\ActionSiteFactory;
+use Forest\Sites\Contracts\Data\CreatedSite;
+use Forest\Sites\Contracts\Data\SitePlacement;
+use Forest\Sites\Contracts\SiteFactory;
+use Forest\Sites\Infrastructure\ActionSiteFactory;
 use Illuminate\Validation\ValidationException;
 
 /**

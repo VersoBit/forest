@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Kernel\Security;
+namespace Forest\Kernel\Security;
 
 /**
  * Seals values under a data key (AES-256-GCM) into a versioned envelope:

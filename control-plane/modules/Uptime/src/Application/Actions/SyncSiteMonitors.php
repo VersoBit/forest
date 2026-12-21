@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Uptime\Application\Actions;
+namespace Forest\Uptime\Application\Actions;
 
 use Carbon\CarbonImmutable;
-use Falak\Edge\Contracts\DomainRecords;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Sites\Contracts\SiteDirectory;
-use Falak\Uptime\Domain\Enums\MonitorSource;
-use Falak\Uptime\Domain\Enums\MonitorStatus;
-use Falak\Uptime\Domain\Enums\MonitorType;
-use Falak\Uptime\Domain\Models\Monitor;
+use Forest\Edge\Contracts\DomainRecords;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Sites\Contracts\SiteDirectory;
+use Forest\Uptime\Domain\Enums\MonitorSource;
+use Forest\Uptime\Domain\Enums\MonitorStatus;
+use Forest\Uptime\Domain\Enums\MonitorType;
+use Forest\Uptime\Domain\Models\Monitor;
 use Illuminate\Database\UniqueConstraintViolationException;
 
 /**

@@ -1,4 +1,4 @@
-import { Button, ManagedBadge, Section, SkeletonRows, Tag, managedCovers, toast, type ManagedConfig } from '@/components/falak';
+import { Button, ManagedBadge, Section, SkeletonRows, Tag, managedCovers, toast, type ManagedConfig } from '@/components/forest';
 import { LimitsFields, cleanLimits, limitsSummary, type ResourceLimits } from '@/components/limits-fields';
 import { useJson } from '@/hooks/use-json';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
@@ -16,7 +16,7 @@ interface SiteLimitsData {
     services: { name: string; limits: ResourceLimits; effective: ResourceLimits }[];
     bounds: { memory_mb: number | null; cpus: number | null; min_memory_mb: number };
     can: { update: boolean };
-    /** Limits the project's falak.yaml sets (/limits/...): the site's limits are then read-only here. */
+    /** Limits the project's forest.yaml sets (/limits/...): the site's limits are then read-only here. */
     config: ManagedConfig | null;
 }
 

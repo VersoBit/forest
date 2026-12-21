@@ -1,8 +1,8 @@
 <?php
 
-use Falak\Deployments\Http\Controllers\DeploymentController;
-use Falak\Deployments\Http\Controllers\DeploySettingsController;
-use Falak\Deployments\Http\Controllers\ReleaseController;
+use Forest\Deployments\Http\Controllers\DeploymentController;
+use Forest\Deployments\Http\Controllers\DeploySettingsController;
+use Forest\Deployments\Http\Controllers\ReleaseController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'org'])->prefix('sites/{site}')->group(function () {

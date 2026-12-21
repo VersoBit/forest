@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Templates\Application\Import;
+namespace Forest\Templates\Application\Import;
 
 /**
  * Fetches a template file from a user-supplied URL, server side (Settings → Templates → Import from URL).

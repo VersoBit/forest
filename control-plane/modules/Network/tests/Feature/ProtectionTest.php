@@ -1,19 +1,19 @@
 <?php
 
-use Falak\Fleet\Application\PayloadCompatibility;
-use Falak\Fleet\Domain\Models\Certificate;
-use Falak\Fleet\Events\AgentVersionChanged;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Identity\Domain\Models\Organization;
-use Falak\Insights\Contracts\IssueKind;
-use Falak\Insights\Domain\Models\Issue;
-use Falak\Network\Domain\Models\FirewallState;
-use Falak\Network\Domain\Models\IpBlock;
-use Falak\Network\Domain\Models\PrivateNetwork;
-use Falak\Network\Domain\Models\PrivateNetworkMember;
-use Falak\Network\Domain\Models\ProtectionState;
-use Falak\Network\Domain\Support\Cidr;
+use Forest\Fleet\Application\PayloadCompatibility;
+use Forest\Fleet\Domain\Models\Certificate;
+use Forest\Fleet\Events\AgentVersionChanged;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Identity\Domain\Models\Organization;
+use Forest\Insights\Contracts\IssueKind;
+use Forest\Insights\Domain\Models\Issue;
+use Forest\Network\Domain\Models\FirewallState;
+use Forest\Network\Domain\Models\IpBlock;
+use Forest\Network\Domain\Models\PrivateNetwork;
+use Forest\Network\Domain\Models\PrivateNetworkMember;
+use Forest\Network\Domain\Models\ProtectionState;
+use Forest\Network\Domain\Support\Cidr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Testing\TestResponse;
@@ -23,7 +23,7 @@ require_once __DIR__.'/../Support/helpers.php';
 require_once __DIR__.'/../../../Fleet/tests/Support/helpers.php';
 
 beforeEach(function () {
-    config(['fleet.ca_path' => sys_get_temp_dir().'/falak-ca-test', 'network.protection.control_plane_addresses' => ['198.51.100.200']]);
+    config(['fleet.ca_path' => sys_get_temp_dir().'/forest-ca-test', 'network.protection.control_plane_addresses' => ['198.51.100.200']]);
     $this->agents = FakeAgentGateway::install();
     [$this->user, $this->organization] = actingAsMember(Role::Admin);
     $this->server = network_server($this->organization, ['name' => 'web-1', 'ipv4' => '192.0.2.10', 'ipv6' => '2001:db8:10::1', 'private_ipv4' => null]);

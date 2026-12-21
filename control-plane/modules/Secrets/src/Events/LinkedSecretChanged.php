@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Secrets\Events;
+namespace Forest\Secrets\Events;
 
-use Falak\Alerting\Contracts\Alertable;
-use Falak\Alerting\Contracts\Data\AlertData;
-use Falak\Alerting\Contracts\Severity;
+use Forest\Alerting\Contracts\Alertable;
+use Forest\Alerting\Contracts\Data\AlertData;
+use Forest\Alerting\Contracts\Severity;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**

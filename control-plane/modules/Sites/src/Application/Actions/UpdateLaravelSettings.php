@@ -1,14 +1,14 @@
 <?php
 
-namespace Falak\Sites\Application\Actions;
+namespace Forest\Sites\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sites\Application\OctanePorts;
-use Falak\Sites\Contracts\Data\LaravelSettings;
-use Falak\Sites\Contracts\TargetStatus;
-use Falak\Sites\Domain\Models\Site;
-use Falak\Sites\Domain\Models\SiteTarget;
-use Falak\Sites\Events\SiteUpdated;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sites\Application\OctanePorts;
+use Forest\Sites\Contracts\Data\LaravelSettings;
+use Forest\Sites\Contracts\TargetStatus;
+use Forest\Sites\Domain\Models\Site;
+use Forest\Sites\Domain\Models\SiteTarget;
+use Forest\Sites\Events\SiteUpdated;
 use Illuminate\Validation\ValidationException;
 
 /**

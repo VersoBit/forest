@@ -1,4 +1,4 @@
-import { Button } from '@/components/falak';
+import { Button } from '@/components/forest';
 import { type SharedData } from '@/types';
 import { Link, router, usePage } from '@inertiajs/react';
 import { LifeBuoy } from 'lucide-react';
@@ -7,7 +7,7 @@ import { disasterRecoveryOf } from '../types';
 
 /**
  * Above every page for the install's owners and admins until the control plane's disaster recovery is configured
- * (falak-ctl dr setup). "Remind me later" hides it for 30 days (server-side, per user); then it comes back.
+ * (forest-ctl dr setup). "Remind me later" hides it for 30 days (server-side, per user); then it comes back.
  */
 export function DisasterRecoveryBanner() {
     const { props } = usePage<SharedData>();

@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Uptime\Application\Probing;
+namespace Forest\Uptime\Application\Probing;
 
 use Illuminate\Support\Facades\Cache;
 

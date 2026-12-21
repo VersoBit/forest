@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/db.pitr.promote.schema.json",
-  "title": "db.pitr.promote — a restored instance the user keeps becomes writable (its read-only settings dropped and the container restarted, `falak-db readonly off`, the inspection account dropped); with stop (a swap), the instance it replaces is stopped (kept, with its volume) and ships nothing more",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/db.pitr.promote.schema.json",
+  "title": "db.pitr.promote — a restored instance the user keeps becomes writable (its read-only settings dropped and the container restarted, `forest-db readonly off`, the inspection account dropped); with stop (a swap), the instance it replaces is stopped (kept, with its volume) and ships nothing more",
   "type": "object",
   "additionalProperties": false,
   "required": [

@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Uptime\Application;
+namespace Forest\Uptime\Application;
 
 use Carbon\CarbonImmutable;
-use Falak\Uptime\Application\Queries\UptimeStats;
-use Falak\Uptime\Domain\Enums\MonitorStatus;
-use Falak\Uptime\Domain\Models\Incident;
-use Falak\Uptime\Domain\Models\Monitor;
-use Falak\Uptime\Domain\Models\StatusPage;
+use Forest\Uptime\Application\Queries\UptimeStats;
+use Forest\Uptime\Domain\Enums\MonitorStatus;
+use Forest\Uptime\Domain\Models\Incident;
+use Forest\Uptime\Domain\Models\Monitor;
+use Forest\Uptime\Domain\Models\StatusPage;
 
 /**
  * What a public status page shows: only the names the user typed, states and percentages. No URL, host, IP, error,

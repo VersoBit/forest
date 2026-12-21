@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/telemetry.configure.schema.json",
-  "title": "telemetry.configure — OTLP relay configuration (persisted to /etc/falak/telemetry.json, hot reloaded)",
-  "x-falak-redeliverable": true,
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/telemetry.configure.schema.json",
+  "title": "telemetry.configure — OTLP relay configuration (persisted to /etc/forest/telemetry.json, hot reloaded)",
+  "x-forest-redeliverable": true,
   "type": "object",
   "additionalProperties": false,
   "required": [],
@@ -65,7 +65,7 @@
           "slug": {
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
-            "description": "Site slug (directory name under /srv/falak/sites)"
+            "description": "Site slug (directory name under /srv/forest/sites)"
           },
           "site_id": {
             "type": "string",
@@ -88,7 +88,7 @@
           "unix_user": {
             "type": "string",
             "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
-            "description": "The unix user a native site runs as (never sent for container runtimes). A native site without a cgroup slice (falak-site_<slug>.slice) is measured by this user's processes: all of them when the site is isolated and no other site claims the user (falak.workload.kind=user); otherwise those attributed to the site, by PHP-FPM pool title (falak-<slug>) else working directory under the sites root (falak.workload.kind=processes). Agents without the telemetry.workloads.shared feature get it for isolated sites only"
+            "description": "The unix user a native site runs as (never sent for container runtimes). A native site without a cgroup slice (forest-site_<slug>.slice) is measured by this user's processes: all of them when the site is isolated and no other site claims the user (forest.workload.kind=user); otherwise those attributed to the site, by PHP-FPM pool title (forest-<slug>) else working directory under the sites root (forest.workload.kind=processes). Agents without the telemetry.workloads.shared feature get it for isolated sites only"
           },
           "isolated": {
             "type": "boolean",
@@ -123,7 +123,7 @@
           "site": {
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
-            "description": "Site slug (directory name under /srv/falak/sites)"
+            "description": "Site slug (directory name under /srv/forest/sites)"
           },
           "format": {
             "enum": [
@@ -138,7 +138,7 @@
               "access"
             ],
             "default": "app",
-            "description": "falak.log.kind resource attribute (Loki label falak_log_kind). The edge access logs (/var/log/falak/access/<slug>.log) are always tailed as kind access; they need no entry here"
+            "description": "forest.log.kind resource attribute (Loki label forest_log_kind). The edge access logs (/var/log/forest/access/<slug>.log) are always tailed as kind access; they need no entry here"
           },
           "multiline": {
             "enum": [
@@ -155,12 +155,12 @@
           "container": {
             "type": "boolean",
             "default": false,
-            "description": "path is inside the running containers labelled falak.site=<site> (site required; no \"..\" segment): read through /proc/<container init pid>/root, symlinks resolved inside the container's root, offsets kept per container id. Records carry container.id, container.name, falak.compose.service and falak.log.origin=container_file (feature logs.container_files; agents without it never get such an entry)"
+            "description": "path is inside the running containers labelled forest.site=<site> (site required; no \"..\" segment): read through /proc/<container init pid>/root, symlinks resolved inside the container's root, offsets kept per container id. Records carry container.id, container.name, forest.compose.service and forest.log.origin=container_file (feature logs.container_files; agents without it never get such an entry)"
           },
           "compose_service": {
             "type": "string",
             "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$",
-            "description": "With container: only the containers labelled falak.service=<compose_service> (feature logs.container_files)"
+            "description": "With container: only the containers labelled forest.service=<compose_service> (feature logs.container_files)"
           },
           "origin": {
             "enum": [
@@ -169,7 +169,7 @@
               "php_fpm_slow"
             ],
             "default": "file",
-            "description": "falak.log.origin record attribute (Loki structured metadata falak_log_origin), the Logs tab's source filter: file, php_fpm (an own PHP-FPM master's error log), php_fpm_slow (a pool's slow log, records at WARN). Container sources are always container_file (feature logs.container_files)"
+            "description": "forest.log.origin record attribute (Loki structured metadata forest_log_origin), the Logs tab's source filter: file, php_fpm (an own PHP-FPM master's error log), php_fpm_slow (a pool's slow log, records at WARN). Container sources are always container_file (feature logs.container_files)"
           }
         }
       }

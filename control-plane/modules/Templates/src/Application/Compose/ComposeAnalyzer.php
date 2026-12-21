@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Templates\Application\Compose;
+namespace Forest\Templates\Application\Compose;
 
 /**
  * Structure + policy checks of a compose file, delegated to the compose runtime's

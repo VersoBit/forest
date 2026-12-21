@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Databases\Contracts\DatabaseProvisioner;
-use Falak\Databases\Domain\Models\Backup;
-use Falak\Databases\Domain\Models\Restore;
-use Falak\Identity\Contracts\Role;
+use Forest\Databases\Contracts\DatabaseProvisioner;
+use Forest\Databases\Domain\Models\Backup;
+use Forest\Databases\Domain\Models\Restore;
+use Forest\Identity\Contracts\Role;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use Tests\Support\FakeAgentGateway;
@@ -71,7 +71,7 @@ it('runs a SQL script in the database container without putting the password on 
     $password = $command['payload']['env']['DB_PASSWORD'];
     expect($command['handle']->id)->toBe($commandId)
         ->and($command['payload']['stdin'])->toContain('UPDATE users')
-        ->and($command['payload']['script'])->toContain('docker exec -i')->toContain("falak-db-{$instance->id}")
+        ->and($command['payload']['script'])->toContain('docker exec -i')->toContain("forest-db-{$instance->id}")
         ->and($command['payload']['script'])->not->toContain($password)
         ->and($command['payload']['mask'])->toBe(['DB_PASSWORD'])
         ->and($command['payload']['env']['DB_USERNAME'])->toBe('shop_user')

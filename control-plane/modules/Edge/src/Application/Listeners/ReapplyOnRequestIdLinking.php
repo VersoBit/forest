@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Edge\Application\Listeners;
+namespace Forest\Edge\Application\Listeners;
 
-use Falak\Edge\Contracts\EdgeRoutes;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Telemetry\Events\RequestIdLinkingChanged;
+use Forest\Edge\Contracts\EdgeRoutes;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Telemetry\Events\RequestIdLinkingChanged;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**

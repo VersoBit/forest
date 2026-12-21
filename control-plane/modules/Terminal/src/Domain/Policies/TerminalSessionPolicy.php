@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Terminal\Domain\Policies;
+namespace Forest\Terminal\Domain\Policies;
 
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Sandboxes\Contracts\SandboxDirectory;
-use Falak\Terminal\Domain\Models\TerminalSession;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Sandboxes\Contracts\SandboxDirectory;
+use Forest\Terminal\Domain\Models\TerminalSession;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Authenticatable;
 

@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Functions\Domain\Models;
+namespace Forest\Functions\Domain\Models;
 
-use Falak\Functions\Application\Code;
+use Forest\Functions\Application\Code;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;

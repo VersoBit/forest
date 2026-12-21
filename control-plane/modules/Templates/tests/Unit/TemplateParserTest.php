@@ -1,9 +1,9 @@
 <?php
 
-use Falak\Templates\Application\Catalog\TemplateParser;
-use Falak\Templates\Domain\Category;
-use Falak\Templates\Domain\InputType;
-use Falak\Templates\Domain\InvalidTemplate;
+use Forest\Templates\Application\Catalog\TemplateParser;
+use Forest\Templates\Domain\Category;
+use Forest\Templates\Domain\InputType;
+use Forest\Templates\Domain\InvalidTemplate;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -66,7 +66,7 @@ it('rejects schema violations with located messages', function (string $yaml, st
     'bad health check path' => ["name: A\nslug: a\nversion: 1.0.0\ndescription: d\ncategory: ai\npublic: [{service: web, port: 80, health_check_path: health}]", 'health_check_path must be a path starting with /'],
     'bad port' => ["name: A\nslug: a\nversion: 1.0.0\ndescription: d\ncategory: ai\npublic: [{service: web, port: 99999}]", 'port must be a port number'],
     'bad key' => ["name: A\nslug: a\nversion: 1.0.0\ndescription: d\ncategory: ai\npublic: [{service: web, port: 80}]\ninputs: [{key: lower}]", 'must be an environment variable name'],
-    'reserved key' => ["name: A\nslug: a\nversion: 1.0.0\ndescription: d\ncategory: ai\npublic: [{service: web, port: 80}]\ninputs: [{key: FALAK_X}]", 'reserved'],
+    'reserved key' => ["name: A\nslug: a\nversion: 1.0.0\ndescription: d\ncategory: ai\npublic: [{service: web, port: 80}]\ninputs: [{key: FOREST_X}]", 'reserved'],
     'duplicate key' => ["name: A\nslug: a\nversion: 1.0.0\ndescription: d\ncategory: ai\npublic: [{service: web, port: 80}]\ninputs: [{key: A}, {key: A}]", 'duplicate key'],
     'bad type' => ["name: A\nslug: a\nversion: 1.0.0\ndescription: d\ncategory: ai\npublic: [{service: web, port: 80}]\ninputs: [{key: A, type: color}]", 'type must be one of'],
     'bad generator' => ["name: A\nslug: a\nversion: 1.0.0\ndescription: d\ncategory: ai\npublic: [{service: web, port: 80}]\ninputs: [{key: A, type: secret, generate: random(9)}]", 'must be secret(n)'],
@@ -87,12 +87,12 @@ it('reads a public service\'s health check path', function () {
     expect($template->public)->toBe([['service' => 's3', 'port' => 9000, 'health_check_path' => '/minio/health/live'], ['service' => 'web', 'port' => 80]]);
 });
 
-it('reads min_falak, a plain semantic version', function () {
-    $template = (new TemplateParser)->parse(TEMPLATES_FIXTURE_TEMPLATE."\nmin_falak: 1.2.0", TEMPLATES_FIXTURE_COMPOSE);
+it('reads min_forest, a plain semantic version', function () {
+    $template = (new TemplateParser)->parse(TEMPLATES_FIXTURE_TEMPLATE."\nmin_forest: 1.2.0", TEMPLATES_FIXTURE_COMPOSE);
 
-    expect($template->minFalak)->toBe('1.2.0')
-        ->and((new TemplateParser)->parse(TEMPLATES_FIXTURE_TEMPLATE, TEMPLATES_FIXTURE_COMPOSE)->minFalak)->toBeNull()
-        ->and(parse_errors(TEMPLATES_FIXTURE_TEMPLATE."\nmin_falak: 1.2", TEMPLATES_FIXTURE_COMPOSE))->toContain('template.yaml: min_falak must be a version like 1.2.0');
+    expect($template->minForest)->toBe('1.2.0')
+        ->and((new TemplateParser)->parse(TEMPLATES_FIXTURE_TEMPLATE, TEMPLATES_FIXTURE_COMPOSE)->minForest)->toBeNull()
+        ->and(parse_errors(TEMPLATES_FIXTURE_TEMPLATE."\nmin_forest: 1.2", TEMPLATES_FIXTURE_COMPOSE))->toContain('template.yaml: min_forest must be a version like 1.2.0');
 });
 
 it('takes a Cool Icons key or ./icon.svg as the icon', function () {

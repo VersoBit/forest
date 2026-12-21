@@ -1,6 +1,6 @@
 <?php
 
-namespace Falak\Providers\Contracts\Data;
+namespace Forest\Providers\Contracts\Data;
 
 final readonly class Image
 {

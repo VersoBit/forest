@@ -1,16 +1,16 @@
 <?php
 
-namespace Falak\Edge\Application\Actions;
+namespace Forest\Edge\Application\Actions;
 
-use Falak\Edge\Application\ComposeServiceDomains;
-use Falak\Edge\Application\EdgeChanges;
-use Falak\Edge\Contracts\TlsMode;
-use Falak\Edge\Domain\Enums\WwwRedirect;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Edge\Domain\Models\PreviewDomain;
-use Falak\Edge\Events\DomainAdded;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Sites\Contracts\Data\SiteData;
+use Forest\Edge\Application\ComposeServiceDomains;
+use Forest\Edge\Application\EdgeChanges;
+use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Domain\Enums\WwwRedirect;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Edge\Domain\Models\PreviewDomain;
+use Forest\Edge\Events\DomainAdded;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Sites\Contracts\Data\SiteData;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -50,7 +50,7 @@ final class AddDomain
 
         $managed = (bool) config('controlplane.managed', false);
 
-        // In managed mode a domain requires TXT verification unless it is a Falak-issued preview host
+        // In managed mode a domain requires TXT verification unless it is a Forest-issued preview host
         // ($preview=true) or the site's test domain. The uniqueness check releases unverified claims
         // from other orgs so a verified claim can take their place.
         $this->ensureHostsAvailable($name, $www, null, 'name', $managed);

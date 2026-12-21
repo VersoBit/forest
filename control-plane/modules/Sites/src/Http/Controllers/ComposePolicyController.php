@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Sites\Http\Controllers;
+namespace Forest\Sites\Http\Controllers;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Sites\Domain\Models\OrganizationSettings;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Sites\Domain\Models\OrganizationSettings;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -48,7 +48,7 @@ final class ComposePolicyController extends Controller
         $data = $request->validate(['allow_privileged' => ['required', 'boolean']]);
 
         if ($data['allow_privileged'] && config('controlplane.managed')) {
-            throw ValidationException::withMessages(['allow_privileged' => 'Privileged compose files can\'t be allowed on this Falak.']);
+            throw ValidationException::withMessages(['allow_privileged' => 'Privileged compose files can\'t be allowed on this Forest.']);
         }
 
         $settings = OrganizationSettings::for($organizationId);

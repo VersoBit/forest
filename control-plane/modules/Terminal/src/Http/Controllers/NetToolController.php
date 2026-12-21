@@ -1,22 +1,22 @@
 <?php
 
-namespace Falak\Terminal\Http\Controllers;
+namespace Forest\Terminal\Http\Controllers;
 
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Terminal\Application\Actions\RunNetTool;
-use Falak\Terminal\Application\ConsoleTargets;
-use Falak\Terminal\Domain\Data\ConsoleTarget;
-use Falak\Terminal\Domain\Models\NetToolRun;
-use Falak\Terminal\Domain\Models\TerminalSession;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Terminal\Application\Actions\RunNetTool;
+use Forest\Terminal\Application\ConsoleTargets;
+use Forest\Terminal\Domain\Data\ConsoleTarget;
+use Forest\Terminal\Domain\Models\NetToolRun;
+use Forest\Terminal\Domain\Models\TerminalSession;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Network tools (docs/plans/network/tools.md) for the panel (session auth) and `falak net` (API token): run one from a
+ * Network tools (docs/plans/network/tools.md) for the panel (session auth) and `forest net` (API token): run one from a
  * server, a site or a database container, read a run with its output, list the user's last runs of a target.
  */
 final class NetToolController extends Controller

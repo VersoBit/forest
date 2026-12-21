@@ -1,20 +1,20 @@
 <?php
 
-use Falak\Edge\Application\DnsInstructions;
-use Falak\Edge\Application\GeneratedDomains;
-use Falak\Edge\Contracts\Data\DnsTarget;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Edge\Domain\Models\LoadBalancer;
-use Falak\Edge\Domain\Models\OrganizationSetting;
-use Falak\Edge\Infrastructure\Dns\DnsAnswer;
-use Falak\Edge\Infrastructure\Dns\DnsLookupFailed;
-use Falak\Edge\Infrastructure\Dns\DnsResolver;
-use Falak\Edge\Infrastructure\Dns\DohResolver;
-use Falak\Edge\Infrastructure\Dns\TlsProbe;
-use Falak\Identity\Contracts\Role;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
-use Falak\Sites\Domain\Models\Site;
+use Forest\Edge\Application\DnsInstructions;
+use Forest\Edge\Application\GeneratedDomains;
+use Forest\Edge\Contracts\Data\DnsTarget;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Edge\Domain\Models\LoadBalancer;
+use Forest\Edge\Domain\Models\OrganizationSetting;
+use Forest\Edge\Infrastructure\Dns\DnsAnswer;
+use Forest\Edge\Infrastructure\Dns\DnsLookupFailed;
+use Forest\Edge\Infrastructure\Dns\DnsResolver;
+use Forest\Edge\Infrastructure\Dns\DohResolver;
+use Forest\Edge\Infrastructure\Dns\TlsProbe;
+use Forest\Identity\Contracts\Role;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Sites\Domain\Models\Site;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 
@@ -116,7 +116,7 @@ it('offers the picker options for the leader server, the load balancer of a bala
         ->and($options['generated'])->toMatchArray(['suffix' => 'sslip.io', 'ipv4' => '63.182.218.247', 'available' => true, 'reason' => null])
         ->and(collect($options['targets'])->pluck('name')->all())->toBe(['app-2', 'app-1']);
 
-    config(['sites.test_domain' => 'falak.test']);
+    config(['sites.test_domain' => 'forest.test']);
     expect($this->getJson('/domains/options?server_ids[]='.$this->app1->id)->json('data.default'))->toBe('test');
 
     $bare = sites_server($this->organization->id, ['name' => 'fresh', 'ipv4' => null]);
@@ -167,7 +167,7 @@ it('creates a site with a custom domain through the API', function () {
 });
 
 it('keeps sites without a domain choice on the test domain only', function () {
-    config(['sites.test_domain' => 'falak.test']);
+    config(['sites.test_domain' => 'forest.test']);
 
     $this->post('/sites', sites_input([$this->app1->id]))->assertSessionHasNoErrors();
     $this->post('/sites', sites_input([$this->app1->id], ['name' => 'Blog', 'domain' => ['type' => 'test']]))->assertSessionHasNoErrors();

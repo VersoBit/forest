@@ -1,11 +1,11 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
-use Falak\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
-use Falak\Telemetry\Contracts\MetricsBackend;
-use Falak\Telemetry\Infrastructure\Metrics\MimirBackend;
-use Falak\Telemetry\Infrastructure\Metrics\VictoriaMetricsBackend;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryQueryFailed;
+use Forest\Telemetry\Contracts\Exceptions\TelemetryUnavailable;
+use Forest\Telemetry\Contracts\MetricsBackend;
+use Forest\Telemetry\Infrastructure\Metrics\MimirBackend;
+use Forest\Telemetry\Infrastructure\Metrics\VictoriaMetricsBackend;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -67,13 +67,13 @@ it('parses instant vectors and scalars', function () {
 });
 
 it('sends the Mimir tenant header and bearer token', function () {
-    config(['telemetry.metrics.backend' => 'mimir', 'telemetry.metrics.query_url' => 'http://mimir:9009/prometheus', 'telemetry.metrics.tenant' => 'falak', 'telemetry.metrics.token' => 'secret']);
+    config(['telemetry.metrics.backend' => 'mimir', 'telemetry.metrics.query_url' => 'http://mimir:9009/prometheus', 'telemetry.metrics.tenant' => 'forest', 'telemetry.metrics.token' => 'secret']);
     Http::fake(['mimir:9009/prometheus/api/v1/query' => Http::response(['status' => 'success', 'data' => ['resultType' => 'vector', 'result' => []]])]);
 
     expect(app(MetricsBackend::class)->query('up'))->toBe([]);
 
     Http::assertSent(fn (Request $request) => $request->url() === 'http://mimir:9009/prometheus/api/v1/query'
-        && $request->header('X-Scope-OrgID') === ['falak']
+        && $request->header('X-Scope-OrgID') === ['forest']
         && $request->header('Authorization') === ['Bearer secret']);
 });
 

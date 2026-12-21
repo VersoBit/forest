@@ -1,0 +1,12 @@
+#!/bin/sh
+# Link the host-built agent binary (repo mounted at /opt/forest/src) into PATH, if present.
+set -eu
+. /etc/forest/sim.env
+bin="/opt/forest/src/agent/bin/forest-agent-linux-${SIM_AGENT_ARCH}"
+if [ -f "$bin" ]; then
+  ln -sfn "$bin" /usr/local/bin/forest-agent
+  echo "forest-agent linked from $bin"
+else
+  rm -f /usr/local/bin/forest-agent
+  echo "forest-agent binary not built yet ($bin missing); skipping"
+fi

@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Volumes\Application\Actions;
+namespace Forest\Volumes\Application\Actions;
 
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Servers\Contracts\ServerDirectory;
-use Falak\Volumes\Application\AgentCommands;
-use Falak\Volumes\Contracts\VolumeKind;
-use Falak\Volumes\Domain\Enums\VolumeStatus;
-use Falak\Volumes\Domain\Models\Volume;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Volumes\Application\AgentCommands;
+use Forest\Volumes\Contracts\VolumeKind;
+use Forest\Volumes\Domain\Enums\VolumeStatus;
+use Forest\Volumes\Domain\Models\Volume;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -114,8 +114,8 @@ final class CreateVolume
             'server_id' => $serverId,
             'name' => $name,
             'kind' => $kind,
-            // Falak's own Docker volumes are prefixed: never confused with a compose stack's <project>_<key>.
-            'docker_name' => $kind === VolumeKind::Docker ? "falak-{$name}" : null,
+            // Forest's own Docker volumes are prefixed: never confused with a compose stack's <project>_<key>.
+            'docker_name' => $kind === VolumeKind::Docker ? "forest-{$name}" : null,
             'host_path' => $kind === VolumeKind::Bind ? $hostPath : null,
             'size_limit_bytes' => $kind === VolumeKind::Sized ? $sizeBytes : null,
             'protected' => $protected,
@@ -164,6 +164,6 @@ final class CreateVolume
             }
         }
 
-        throw ValidationException::withMessages(['host_path' => 'Host paths must be inside a directory allowed for volumes (FALAK_VOLUME_BIND_ALLOW).']);
+        throw ValidationException::withMessages(['host_path' => 'Host paths must be inside a directory allowed for volumes (FOREST_VOLUME_BIND_ALLOW).']);
     }
 }

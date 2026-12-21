@@ -11,14 +11,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/docker"
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
-var pinned = "ghcr.io/falak-sh/falak-postgres@sha256:" + strings.Repeat("a", 64)
+var pinned = "ghcr.io/versobit/forest-postgres@sha256:" + strings.Repeat("a", 64)
 
 func TestCreateBody(t *testing.T) {
 	db := New(Deps{FS: hostfs.FS{}})
@@ -31,11 +31,11 @@ func TestCreateBody(t *testing.T) {
 		t.Errorf("image/labels: %s %v", b.Image, b.Labels)
 	}
 	wantMounts := []docker.Mount{
-		{Type: "bind", Source: "/var/lib/falak/volumes/" + volID + "/data", Target: "/var/lib/postgresql/data"},
-		{Type: "bind", Source: "/var/lib/falak/volumes/" + volID + "/spool", Target: "/var/lib/falak/db/spool"},
-		{Type: "bind", Source: "/run/falak/secrets/falak-db-" + instID, Target: "/run/secrets", ReadOnly: true},
-		{Type: "bind", Source: "/etc/falak/db/" + instID + "/tls", Target: "/run/falak/db/tls", ReadOnly: true},
-		{Type: "bind", Source: "/etc/falak/db/" + instID + "/conf", Target: "/run/falak/db/conf", ReadOnly: true},
+		{Type: "bind", Source: "/var/lib/forest/volumes/" + volID + "/data", Target: "/var/lib/postgresql/data"},
+		{Type: "bind", Source: "/var/lib/forest/volumes/" + volID + "/spool", Target: "/var/lib/forest/db/spool"},
+		{Type: "bind", Source: "/run/forest/secrets/forest-db-" + instID, Target: "/run/secrets", ReadOnly: true},
+		{Type: "bind", Source: "/etc/forest/db/" + instID + "/tls", Target: "/run/forest/db/tls", ReadOnly: true},
+		{Type: "bind", Source: "/etc/forest/db/" + instID + "/conf", Target: "/run/forest/db/conf", ReadOnly: true},
 	}
 	if !slices.Equal(b.HostConfig.Mounts, wantMounts) || len(b.HostConfig.Binds) != 0 {
 		t.Errorf("mounts %+v", b.HostConfig.Mounts)
@@ -46,19 +46,19 @@ func TestCreateBody(t *testing.T) {
 	if b.HostConfig.RestartPolicy.Name != "unless-stopped" || b.StopTimeout == nil || *b.StopTimeout != 60 {
 		t.Errorf("restart/stop %+v %v", b.HostConfig.RestartPolicy, b.StopTimeout)
 	}
-	if b.Healthcheck == nil || strings.Join(b.Healthcheck.Test, " ") != "CMD falak-db health" {
+	if b.Healthcheck == nil || strings.Join(b.Healthcheck.Test, " ") != "CMD forest-db health" {
 		t.Errorf("healthcheck %+v", b.Healthcheck)
 	}
 	binds := b.HostConfig.PortBindings["5432/tcp"]
 	if len(binds) != 3 || binds[0] != (docker.PortBinding{HostIP: "127.0.0.1", HostPort: "20001"}) || binds[1].HostIP != "10.0.0.5" || binds[2].HostIP != "100.64.3.2" {
 		t.Errorf("port bindings %+v", binds)
 	}
-	if b.HostConfig.NetworkMode != s.Network || !slices.Equal(b.NetworkingConfig.EndpointsConfig[s.Network].Aliases, []string{"falak-db-" + instID}) {
+	if b.HostConfig.NetworkMode != s.Network || !slices.Equal(b.NetworkingConfig.EndpointsConfig[s.Network].Aliases, []string{"forest-db-" + instID}) {
 		t.Errorf("network %s %+v", b.HostConfig.NetworkMode, b.NetworkingConfig)
 	}
 	env := strings.Join(b.Env, "\n")
 	// Settings come from a file (a change is a restart, not a new container); no secret in the environment.
-	if !strings.Contains(env, "POSTGRES_PASSWORD_FILE=/run/secrets/password") || !strings.Contains(env, "FALAK_DB_SETTINGS_FILE=/run/falak/db/conf/settings.json") || strings.Contains(env, "max_connections") {
+	if !strings.Contains(env, "POSTGRES_PASSWORD_FILE=/run/secrets/password") || !strings.Contains(env, "FOREST_DB_SETTINGS_FILE=/run/forest/db/conf/settings.json") || strings.Contains(env, "max_connections") {
 		t.Errorf("env %s", env)
 	}
 
@@ -76,15 +76,15 @@ func TestCreateBody(t *testing.T) {
 
 	// Redis: the previous password file stays valid across restarts during an overlap.
 	s = spec()
-	s.Engine, s.Version, s.HostPort, s.Network, s.Aliases = "redis", "8", 0, "falak-env-01hzyenv000000000000000001", []string{"falak-db-old", "cache"}
+	s.Engine, s.Version, s.HostPort, s.Network, s.Aliases = "redis", "8", 0, "forest-env-01hzyenv000000000000000001", []string{"forest-db-old", "cache"}
 	b = db.createBody(s)
 	if len(b.HostConfig.PortBindings) != 0 || b.HostConfig.ShmSize != 0 || len(b.HostConfig.Mounts) != 5 || b.HostConfig.Mounts[0].Target != "/data" {
 		t.Errorf("redis body %+v", b.HostConfig)
 	}
-	if env := strings.Join(b.Env, " "); !strings.Contains(env, "FALAK_DB_PASSWORD_FILE=/run/secrets/password") || !strings.Contains(env, "FALAK_DB_PREVIOUS_PASSWORD_FILE=/run/secrets/password.previous") {
+	if env := strings.Join(b.Env, " "); !strings.Contains(env, "FOREST_DB_PASSWORD_FILE=/run/secrets/password") || !strings.Contains(env, "FOREST_DB_PREVIOUS_PASSWORD_FILE=/run/secrets/password.previous") {
 		t.Errorf("redis env %v", b.Env)
 	}
-	if got := b.NetworkingConfig.EndpointsConfig[s.Network].Aliases; !slices.Equal(got, []string{"falak-db-old", "cache"}) {
+	if got := b.NetworkingConfig.EndpointsConfig[s.Network].Aliases; !slices.Equal(got, []string{"forest-db-old", "cache"}) {
 		t.Errorf("aliases %v", got)
 	}
 
@@ -147,33 +147,33 @@ func TestInstanceCreateRunsTheContainerWithItsSecretsAsFiles(t *testing.T) {
 	if !r.Changed || r.Health != "healthy" || r.ImageDigest != spec().Digest || h.dock.pulls[0] != pinned {
 		t.Errorf("result %+v pulls %v", r, h.dock.pulls)
 	}
-	pw, err := os.ReadFile(h.path("/run/falak/secrets/falak-db-" + instID + "/password"))
+	pw, err := os.ReadFile(h.path("/run/forest/secrets/forest-db-" + instID + "/password"))
 	if err != nil || string(pw) != secret {
 		t.Fatalf("password file %q %v", pw, err)
 	}
-	if st, _ := os.Stat(h.path("/run/falak/secrets/falak-db-" + instID)); st.Mode().Perm() != 0o555 {
+	if st, _ := os.Stat(h.path("/run/forest/secrets/forest-db-" + instID)); st.Mode().Perm() != 0o555 {
 		t.Errorf("secrets dir mode %v", st.Mode().Perm())
 	}
-	if st, _ := os.Stat(h.path("/run/falak/secrets")); st.Mode().Perm() != 0o700 {
+	if st, _ := os.Stat(h.path("/run/forest/secrets")); st.Mode().Perm() != 0o700 {
 		t.Errorf("secrets parent mode %v", st.Mode().Perm())
 	}
-	if key, _ := os.ReadFile(h.path("/etc/falak/db/" + instID + "/tls/server.key")); string(key) != "KEY" {
+	if key, _ := os.ReadFile(h.path("/etc/forest/db/" + instID + "/tls/server.key")); string(key) != "KEY" {
 		t.Errorf("tls key %q", key)
 	}
-	if settings, _ := os.ReadFile(h.path("/etc/falak/db/" + instID + "/conf/settings.json")); string(settings) != `{"max_connections":200}` {
+	if settings, _ := os.ReadFile(h.path("/etc/forest/db/" + instID + "/conf/settings.json")); string(settings) != `{"max_connections":200}` {
 		t.Errorf("settings file %q", settings)
 	}
 	for _, sub := range []string{"data", "spool"} {
-		if _, err := os.Stat(h.path("/var/lib/falak/volumes/" + volID + "/" + sub)); err != nil {
+		if _, err := os.Stat(h.path("/var/lib/forest/volumes/" + volID + "/" + sub)); err != nil {
 			t.Error(err)
 		}
 	}
-	body := h.dock.bodies["falak-db-"+instID]
+	body := h.dock.bodies["forest-db-"+instID]
 	b, _ := json.Marshal(body)
 	if strings.Contains(string(b), secret) || strings.Contains(string(b), "KEY\"") {
 		t.Errorf("a secret is in the container spec: %s", b)
 	}
-	if h.dock.netLabels[spec().Network]["falak.network"] != "environment" {
+	if h.dock.netLabels[spec().Network]["forest.network"] != "environment" {
 		t.Errorf("network not created: %v", h.dock.netLabels)
 	}
 
@@ -185,7 +185,7 @@ func TestInstanceCreateRunsTheContainerWithItsSecretsAsFiles(t *testing.T) {
 	if err != nil || res.(InstanceResult).Changed || h.dock.called("create") || h.dock.called("stop") || h.dock.called("restart") {
 		t.Fatalf("idempotent update: %+v %v %v", res, err, h.dock.calls)
 	}
-	if _, err := os.Stat(h.path("/etc/falak/db/" + instID + "/tls/server.crt")); err != nil {
+	if _, err := os.Stat(h.path("/etc/forest/db/" + instID + "/tls/server.crt")); err != nil {
 		t.Error("an update without tls removed the certificate")
 	}
 
@@ -193,10 +193,10 @@ func TestInstanceCreateRunsTheContainerWithItsSecretsAsFiles(t *testing.T) {
 	p.Instance.Settings = []byte(`{"max_connections": 300}`)
 	p.Instance.MemoryBytes = 1 << 30
 	res, err = h.db.InstanceUpdate(context.Background(), p, stream())
-	if err != nil || !res.(InstanceResult).Restarted || !h.dock.called("update falak-db-"+instID+" 1073741824") || !h.dock.called("restart falak-db-"+instID+" 1m0s") || h.dock.called("create") {
+	if err != nil || !res.(InstanceResult).Restarted || !h.dock.called("update forest-db-"+instID+" 1073741824") || !h.dock.called("restart forest-db-"+instID+" 1m0s") || h.dock.called("create") {
 		t.Fatalf("settings update: %+v %v %v", res, err, h.dock.calls)
 	}
-	if settings, _ := os.ReadFile(h.path("/etc/falak/db/" + instID + "/conf/settings.json")); string(settings) != `{"max_connections":300}` {
+	if settings, _ := os.ReadFile(h.path("/etc/forest/db/" + instID + "/conf/settings.json")); string(settings) != `{"max_connections":300}` {
 		t.Errorf("settings file %q", settings)
 	}
 
@@ -210,7 +210,7 @@ func TestInstanceCreateRunsTheContainerWithItsSecretsAsFiles(t *testing.T) {
 	// New published addresses recreate it (Docker binds ports at creation).
 	h.dock.calls = nil
 	p.Instance.Publish = &Publish{Addresses: []string{"10.0.0.5"}, AllowedSources: []string{"10.0.0.7/32"}}
-	if _, err := h.db.InstanceUpdate(context.Background(), p, stream()); err != nil || !h.dock.called("stop falak-db-"+instID+" 1m0s") || !h.dock.called("create") {
+	if _, err := h.db.InstanceUpdate(context.Background(), p, stream()); err != nil || !h.dock.called("stop forest-db-"+instID+" 1m0s") || !h.dock.called("create") {
 		t.Fatalf("new address: %v %v", err, h.dock.calls)
 	}
 
@@ -224,7 +224,7 @@ func TestInstanceCreateRunsTheContainerWithItsSecretsAsFiles(t *testing.T) {
 
 func TestInstanceCreateRefusesAnotherDigest(t *testing.T) {
 	h := newHarness(t)
-	h.dock.images[pinned] = []string{"ghcr.io/falak-sh/falak-postgres@sha256:" + strings.Repeat("b", 64)}
+	h.dock.images[pinned] = []string{"ghcr.io/versobit/forest-postgres@sha256:" + strings.Repeat("b", 64)}
 	if _, err := h.db.InstanceCreate(context.Background(), createPayload(), stream()); err == nil || !strings.Contains(err.Error(), "pinned digest") {
 		t.Errorf("digest mismatch: %v", err)
 	}
@@ -255,7 +255,7 @@ func TestPublishedPortsAreFiltered(t *testing.T) {
 	if _, err := h.db.InstanceCreate(context.Background(), p, stream()); err != nil {
 		t.Fatal(err)
 	}
-	chain := "FALAK-DB-" + instID[10:]
+	chain := "FOREST-DB-" + instID[10:]
 	lines := strings.Join(h.run.Lines(), "\n")
 	for _, want := range []string{
 		"iptables -w -N " + chain,
@@ -325,7 +325,7 @@ func TestInstancePasswordRotatesThroughAFile(t *testing.T) {
 	}
 	var seen string
 	h.run.OnFunc("docker exec", func(c runnertest.Call) (runner.Result, error) {
-		b, _ := os.ReadFile(h.path("/run/falak/secrets/falak-db-" + instID + "/.password.new"))
+		b, _ := os.ReadFile(h.path("/run/forest/secrets/forest-db-" + instID + "/.password.new"))
 		seen = string(b)
 		return runner.Result{Stdout: []byte(`{"changed":true}`)}, nil
 	})
@@ -334,14 +334,14 @@ func TestInstancePasswordRotatesThroughAFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	line := h.run.Lines()[0]
-	if line != "docker exec falak-db-"+instID+" falak-db password set --file /run/secrets/.password.new" || seen != "n3w" {
+	if line != "docker exec forest-db-"+instID+" forest-db password set --file /run/secrets/.password.new" || seen != "n3w" {
 		t.Errorf("exec %q, file %q", line, seen)
 	}
-	pw, _ := os.ReadFile(h.path("/run/falak/secrets/falak-db-" + instID + "/password"))
+	pw, _ := os.ReadFile(h.path("/run/forest/secrets/forest-db-" + instID + "/password"))
 	if string(pw) != "n3w" {
 		t.Errorf("password file %q", pw)
 	}
-	if _, err := os.Stat(h.path("/run/falak/secrets/falak-db-" + instID + "/.password.new")); err == nil {
+	if _, err := os.Stat(h.path("/run/forest/secrets/forest-db-" + instID + "/.password.new")); err == nil {
 		t.Error(".password.new left behind")
 	}
 	// A retry of the same rotation is done already.
@@ -350,16 +350,16 @@ func TestInstancePasswordRotatesThroughAFile(t *testing.T) {
 		t.Errorf("retry %+v %v %v", res, err, h.run.Lines())
 	}
 
-	// falak-db failing keeps the current password file.
+	// forest-db failing keeps the current password file.
 	h2 := newHarness(t)
 	h2.db.InstanceCreate(context.Background(), createPayload(), stream())
 	h2.run.OnFunc("docker exec", func(runnertest.Call) (runner.Result, error) {
-		return runner.Result{ExitCode: 1, Stderr: []byte("falak-db: no")}, nil
+		return runner.Result{ExitCode: 1, Stderr: []byte("forest-db: no")}, nil
 	})
 	if _, err := h2.db.InstancePassword(context.Background(), PasswordPayload{ID: instID, Engine: "postgres", Password: "other"}, stream()); err == nil {
 		t.Fatal("a failed rotation succeeded")
 	}
-	if pw, _ := os.ReadFile(h2.path("/run/falak/secrets/falak-db-" + instID + "/password")); string(pw) != secret {
+	if pw, _ := os.ReadFile(h2.path("/run/forest/secrets/forest-db-" + instID + "/password")); string(pw) != secret {
 		t.Errorf("password file after a failure %q", pw)
 	}
 }
@@ -367,16 +367,16 @@ func TestInstancePasswordRotatesThroughAFile(t *testing.T) {
 func TestRedisPasswordsOverlapUntilRetired(t *testing.T) {
 	h := newHarness(t)
 	p := createPayload()
-	p.Instance.Engine, p.Instance.Version, p.Instance.Image = "redis", "8", "ghcr.io/falak-sh/falak-redis:8"
+	p.Instance.Engine, p.Instance.Version, p.Instance.Image = "redis", "8", "ghcr.io/versobit/forest-redis:8"
 	if _, err := h.db.InstanceCreate(context.Background(), p, stream()); err != nil {
 		t.Fatal(err)
 	}
-	dir := h.path("/run/falak/secrets/falak-db-" + instID)
+	dir := h.path("/run/forest/secrets/forest-db-" + instID)
 	h.run.Reset()
 	if _, err := h.db.InstancePassword(context.Background(), PasswordPayload{ID: instID, Engine: "redis", Password: "n3w", Mode: "add"}, stream()); err != nil {
 		t.Fatal(err)
 	}
-	if !h.run.Ran("docker exec falak-db-" + instID + " falak-db password set --file /run/secrets/.password.new --keep-current") {
+	if !h.run.Ran("docker exec forest-db-" + instID + " forest-db password set --file /run/secrets/.password.new --keep-current") {
 		t.Errorf("exec %v", h.run.Lines())
 	}
 	cur, _ := os.ReadFile(dir + "/password")
@@ -388,7 +388,7 @@ func TestRedisPasswordsOverlapUntilRetired(t *testing.T) {
 	if _, err := h.db.InstancePassword(context.Background(), PasswordPayload{ID: instID, Engine: "redis", Mode: "retire"}, stream()); err != nil {
 		t.Fatal(err)
 	}
-	if !h.run.Ran("docker exec falak-db-"+instID+" falak-db password set --file /run/secrets/password") || fileExists(dir+"/password.previous") {
+	if !h.run.Ran("docker exec forest-db-"+instID+" forest-db password set --file /run/secrets/password") || fileExists(dir+"/password.previous") {
 		t.Errorf("retire %v", h.run.Lines())
 	}
 	if err := (PasswordPayload{ID: instID, Engine: "postgres", Password: "x", Mode: "add"}).validate(); !commands.IsPayloadError(err) {
@@ -403,10 +403,10 @@ func TestInstanceSecretsAfterAReboot(t *testing.T) {
 	if _, err := h.db.InstanceCreate(context.Background(), createPayload(), stream()); err != nil {
 		t.Fatal(err)
 	}
-	dir := h.path("/run/falak/secrets/falak-db-" + instID)
+	dir := h.path("/run/forest/secrets/forest-db-" + instID)
 	os.Chmod(dir, 0o700)
 	os.RemoveAll(dir)
-	h.dock.containers["falak-db-"+instID].State.Running = false
+	h.dock.containers["forest-db-"+instID].State.Running = false
 	if r := h.db.Report(context.Background()); len(r) != 1 || !r[0].SecretsMissing || r[0].ID != instID {
 		t.Fatalf("report %+v", r)
 	}
@@ -439,15 +439,15 @@ func TestInstanceRestartStopDelete(t *testing.T) {
 		t.Fatalf("stop %+v %v", res, err)
 	}
 	res, err := h.db.InstanceDelete(context.Background(), IDPayload{ID: instID}, stream())
-	if err != nil || !res.(ChangedResult).Changed || h.dock.containers["falak-db-"+instID] != nil {
+	if err != nil || !res.(ChangedResult).Changed || h.dock.containers["forest-db-"+instID] != nil {
 		t.Fatalf("delete %+v %v", res, err)
 	}
-	for _, p := range []string{"/run/falak/secrets/falak-db-" + instID, "/etc/falak/db/" + instID} {
+	for _, p := range []string{"/run/forest/secrets/forest-db-" + instID, "/etc/forest/db/" + instID} {
 		if _, err := os.Stat(h.path(p)); err == nil {
 			t.Errorf("%s left behind", p)
 		}
 	}
-	if _, err := os.Stat(h.path("/var/lib/falak/volumes/" + volID + "/data")); err != nil {
+	if _, err := os.Stat(h.path("/var/lib/forest/volumes/" + volID + "/data")); err != nil {
 		t.Error("the data volume was touched")
 	}
 	// Never created: nothing to do.
@@ -466,35 +466,35 @@ func upgradeHarness(t *testing.T) (*harness, UpgradePayload) {
 		t.Fatal(err)
 	}
 	target := createPayload()
-	target.Instance.ID, target.Instance.Version, target.Instance.Image = instID2, "18", "ghcr.io/falak-sh/falak-postgres:18"
+	target.Instance.ID, target.Instance.Version, target.Instance.Image = instID2, "18", "ghcr.io/versobit/forest-postgres:18"
 	if _, err := h.db.InstanceCreate(ctx, target, stream()); err != nil {
 		t.Fatal(err)
 	}
 	h.run.Reset()
 	return h, UpgradePayload{Mode: "major", Source: UpgradeEnd{instID, "postgres"}, Target: UpgradeEnd{instID2, "postgres"},
 		Databases: []UpgradeDatabase{{Name: "app", Owner: "app"}}, Users: []UserSpec{{Username: "app", Password: "u-pw", Grants: []Grant{{Database: "app"}}}},
-		Network: spec().Network, Alias: "falak-db-" + instID}
+		Network: spec().Network, Alias: "forest-db-" + instID}
 }
 
 func TestInstanceUpgradeCopiesReadOnlyChecksCountsThenMovesTheAlias(t *testing.T) {
 	h, p := upgradeHarness(t)
 	ctx := context.Background()
 	var restored, specSeen string
-	h.run.OnFunc("docker exec falak-db-"+instID+" falak-db backup", func(runnertest.Call) (runner.Result, error) {
-		return runner.Result{Stdout: []byte("PGDMP-data"), Stderr: []byte(`falak-db-result: {"bytes":10}` + "\n")}, nil
+	h.run.OnFunc("docker exec forest-db-"+instID+" forest-db backup", func(runnertest.Call) (runner.Result, error) {
+		return runner.Result{Stdout: []byte("PGDMP-data"), Stderr: []byte(`forest-db-result: {"bytes":10}` + "\n")}, nil
 	})
-	h.run.OnFunc("docker exec -i falak-db-"+instID2+" falak-db restore", func(c runnertest.Call) (runner.Result, error) {
+	h.run.OnFunc("docker exec -i forest-db-"+instID2+" forest-db restore", func(c runnertest.Call) (runner.Result, error) {
 		restored = c.Stdin
 		return runner.Result{Stdout: []byte(`{}`)}, nil
 	})
-	h.run.OnFunc("docker exec falak-db-"+instID2+" falak-db user apply", func(c runnertest.Call) (runner.Result, error) {
+	h.run.OnFunc("docker exec forest-db-"+instID2+" forest-db user apply", func(c runnertest.Call) (runner.Result, error) {
 		path := c.Args[len(c.Args)-1]
-		b, _ := os.ReadFile(h.path("/run/falak/secrets/falak-db-" + instID2 + strings.TrimPrefix(path, "/run/secrets")))
+		b, _ := os.ReadFile(h.path("/run/forest/secrets/forest-db-" + instID2 + strings.TrimPrefix(path, "/run/secrets")))
 		specSeen = string(b)
 		return runner.Result{Stdout: []byte(`{"changed":true}`)}, nil
 	})
-	h.run.On("docker exec falak-db-"+instID+" falak-db table-counts", runner.Result{Stdout: []byte(`{"tables":{"public.items":1000,"public.users":3}}`)})
-	h.run.On("docker exec falak-db-"+instID2+" falak-db table-counts", runner.Result{Stdout: []byte(`{"tables":{"public.items":1000,"public.users":3}}`)})
+	h.run.On("docker exec forest-db-"+instID+" forest-db table-counts", runner.Result{Stdout: []byte(`{"tables":{"public.items":1000,"public.users":3}}`)})
+	h.run.On("docker exec forest-db-"+instID2+" forest-db table-counts", runner.Result{Stdout: []byte(`{"tables":{"public.items":1000,"public.users":3}}`)})
 	res, err := h.db.InstanceUpgrade(ctx, p, stream())
 	if err != nil {
 		t.Fatal(err)
@@ -513,11 +513,11 @@ func TestInstanceUpgradeCopiesReadOnlyChecksCountsThenMovesTheAlias(t *testing.T
 	}
 	// In order: databases, users, read-only source, copy (owned by the app user), counts.
 	order := []string{
-		"falak-db-" + instID2 + " falak-db database create --name app",
-		"falak-db-" + instID2 + " falak-db user apply --spec /run/secrets/.spec-",
-		"falak-db-" + instID + " falak-db readonly on",
-		"falak-db restore logical --database app --in - --owner app",
-		"falak-db-" + instID + " falak-db table-counts --database app",
+		"forest-db-" + instID2 + " forest-db database create --name app",
+		"forest-db-" + instID2 + " forest-db user apply --spec /run/secrets/.spec-",
+		"forest-db-" + instID + " forest-db readonly on",
+		"forest-db restore logical --database app --in - --owner app",
+		"forest-db-" + instID + " forest-db table-counts --database app",
 	}
 	at := 0
 	for _, want := range order {
@@ -530,10 +530,10 @@ func TestInstanceUpgradeCopiesReadOnlyChecksCountsThenMovesTheAlias(t *testing.T
 	if strings.Contains(all, "readonly off") {
 		t.Error("the retired source was made writable again")
 	}
-	if got := h.dock.networks[spec().Network]["falak-db-"+instID2]; !slices.Equal(got, []string{"falak-db-" + instID, "falak-db-" + instID2}) {
+	if got := h.dock.networks[spec().Network]["forest-db-"+instID2]; !slices.Equal(got, []string{"forest-db-" + instID, "forest-db-" + instID2}) {
 		t.Errorf("target aliases %v", got)
 	}
-	if !h.dock.called("disconnect "+spec().Network+" falak-db-"+instID) || !h.dock.called("stop falak-db-"+instID+" 1m0s") {
+	if !h.dock.called("disconnect "+spec().Network+" forest-db-"+instID) || !h.dock.called("stop forest-db-"+instID+" 1m0s") {
 		t.Errorf("source not retired: %v", h.dock.calls)
 	}
 	p.Source.Engine = "redis"
@@ -544,16 +544,16 @@ func TestInstanceUpgradeCopiesReadOnlyChecksCountsThenMovesTheAlias(t *testing.T
 
 func TestInstanceUpgradeWithDifferentCountsLeavesTheSourceServing(t *testing.T) {
 	h, p := upgradeHarness(t)
-	h.run.On("docker exec falak-db-"+instID+" falak-db table-counts", runner.Result{Stdout: []byte(`{"tables":{"public.items":1000}}`)})
-	h.run.On("docker exec falak-db-"+instID2+" falak-db table-counts", runner.Result{Stdout: []byte(`{"tables":{"public.items":999}}`)})
+	h.run.On("docker exec forest-db-"+instID+" forest-db table-counts", runner.Result{Stdout: []byte(`{"tables":{"public.items":1000}}`)})
+	h.run.On("docker exec forest-db-"+instID2+" forest-db table-counts", runner.Result{Stdout: []byte(`{"tables":{"public.items":999}}`)})
 	_, err := h.db.InstanceUpgrade(context.Background(), p, stream())
 	if err == nil || !strings.Contains(err.Error(), "public.items: 1000 rows, copied 999") {
 		t.Fatalf("mismatch: %v", err)
 	}
-	if !h.run.Ran("docker exec falak-db-" + instID + " falak-db readonly off") {
+	if !h.run.Ran("docker exec forest-db-" + instID + " forest-db readonly off") {
 		t.Errorf("source left read-only: %v", h.run.Lines())
 	}
-	if h.dock.called("stop falak-db-"+instID) || h.dock.called("disconnect "+spec().Network+" falak-db-"+instID) {
+	if h.dock.called("stop forest-db-"+instID) || h.dock.called("disconnect "+spec().Network+" forest-db-"+instID) {
 		t.Errorf("source stopped or moved after a failed copy: %v", h.dock.calls)
 	}
 }

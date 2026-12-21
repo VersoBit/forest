@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Telemetry\Infrastructure\Metrics;
+namespace Forest\Telemetry\Infrastructure\Metrics;
 
-use Falak\Telemetry\Infrastructure\HttpClient;
+use Forest\Telemetry\Infrastructure\HttpClient;
 
 /**
  * Grafana Mimir (http://mimir:9009/prometheus); multi-tenant via X-Scope-OrgID.

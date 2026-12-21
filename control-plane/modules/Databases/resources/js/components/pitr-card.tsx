@@ -1,4 +1,4 @@
-import { ManagedBadge, managedCovers } from '@/components/falak';
+import { ManagedBadge, managedCovers } from '@/components/forest';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -442,7 +442,7 @@ function PitrSettings({ instance, pitr, storageProviders }: { instance: Database
     };
 
     const customerInvalid = form.data.encryption_mode === 'customer' && !AGE_RECIPIENT.test(form.data.age_recipient.trim());
-    // Fields falak.yaml sets are read-only here (the server answers 422 to a change).
+    // Fields forest.yaml sets are read-only here (the server answers 422 to a change).
     const managed = (path: string) => managedCovers(instance.managed, path);
 
     return (
@@ -488,7 +488,7 @@ function PitrSettings({ instance, pitr, storageProviders }: { instance: Database
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="cp">Held by Falak (a key per segment, sealed)</SelectItem>
+                            <SelectItem value="cp">Held by Forest (a key per segment, sealed)</SelectItem>
                             <SelectItem value="customer">Held by you (age public key)</SelectItem>
                         </SelectContent>
                     </Select>
@@ -504,7 +504,7 @@ function PitrSettings({ instance, pitr, storageProviders }: { instance: Database
                             value={form.data.age_recipient}
                             onChange={(e) => form.setData('age_recipient', e.target.value)}
                         />
-                        <p className="text-muted-foreground text-xs">Restores will ask for the matching private key; Falak never has it.</p>
+                        <p className="text-muted-foreground text-xs">Restores will ask for the matching private key; Forest never has it.</p>
                         <InputError message={form.errors.age_recipient} />
                     </div>
                 )}

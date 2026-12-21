@@ -1,26 +1,26 @@
 <?php
 
-use Falak\Databases\Events\DatabaseCreated;
-use Falak\Databases\Events\RestoreFinished;
-use Falak\Deployments\Events\DeploymentFailed;
-use Falak\Deployments\Events\DeploymentSucceeded;
-use Falak\Fleet\Events\CommandFailed;
-use Falak\Fleet\Events\CommandFinished;
-use Falak\Identity\Contracts\Role;
-use Falak\Previews\Application\PreviewLifecycle;
-use Falak\Previews\Domain\Models\Preview;
-use Falak\Previews\Domain\Models\PreviewSettings;
-use Falak\Projects\Contracts\VariableReferences;
-use Falak\Projects\Domain\Models\Environment;
-use Falak\Projects\Domain\Models\Service;
-use Falak\Secrets\Application\Actions\CreateSecret;
-use Falak\Secrets\Contracts\SecretScope;
-use Falak\Sites\Domain\Models\EnvironmentVersion;
-use Falak\Sites\Domain\Models\Site;
-use Falak\SourceControl\Events\PullRequestClosed;
-use Falak\SourceControl\Events\PullRequestCommented;
-use Falak\SourceControl\Events\PullRequestOpened;
-use Falak\SourceControl\Events\PullRequestUpdated;
+use Forest\Databases\Events\DatabaseCreated;
+use Forest\Databases\Events\RestoreFinished;
+use Forest\Deployments\Events\DeploymentFailed;
+use Forest\Deployments\Events\DeploymentSucceeded;
+use Forest\Fleet\Events\CommandFailed;
+use Forest\Fleet\Events\CommandFinished;
+use Forest\Identity\Contracts\Role;
+use Forest\Previews\Application\PreviewLifecycle;
+use Forest\Previews\Domain\Models\Preview;
+use Forest\Previews\Domain\Models\PreviewSettings;
+use Forest\Projects\Contracts\VariableReferences;
+use Forest\Projects\Domain\Models\Environment;
+use Forest\Projects\Domain\Models\Service;
+use Forest\Secrets\Application\Actions\CreateSecret;
+use Forest\Secrets\Contracts\SecretScope;
+use Forest\Sites\Domain\Models\EnvironmentVersion;
+use Forest\Sites\Domain\Models\Site;
+use Forest\SourceControl\Events\PullRequestClosed;
+use Forest\SourceControl\Events\PullRequestCommented;
+use Forest\SourceControl\Events\PullRequestOpened;
+use Forest\SourceControl\Events\PullRequestUpdated;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
@@ -97,9 +97,9 @@ it('forks the base environment, creates the database, routes behind basic auth, 
     // One comment, edited along the way; the password never appears in it.
     expect($this->sc->comments)->toHaveCount(1);
     $comment = array_values($this->sc->comments)[0]['body'];
-    expect($comment)->toContain('https://pr-7-web.prv.example.com')->toContain('ready')->toContain('credentials in Falak')
+    expect($comment)->toContain('https://pr-7-web.prv.example.com')->toContain('ready')->toContain('credentials in Forest')
         ->not->toContain($preview->basic_password);
-    expect(collect($this->sc->statuses)->last())->toMatchArray(['state' => 'success', 'context' => 'falak/preview', 'sha' => str_repeat('c', 40)]);
+    expect(collect($this->sc->statuses)->last())->toMatchArray(['state' => 'success', 'context' => 'forest/preview', 'sha' => str_repeat('c', 40)]);
 });
 
 it('redeploys on a new head and tears everything down when the pull request closes', function () {
@@ -148,7 +148,7 @@ it('never deploys a fork\'s pull request on its own, runs it isolated on the for
     expect($preview->status)->toBe(Preview::WAITING_APPROVAL)
         ->and($preview->environment_id)->toBeNull()
         ->and($this->databases->created)->toBe([])
-        ->and(array_values($this->sc->comments)[0]['body'])->toContain('/falak preview');
+        ->and(array_values($this->sc->comments)[0]['body'])->toContain('/forest preview');
 
     app(PreviewLifecycle::class)->approve($preview, $this->user->id, 'ui', $preview->head_sha);
     $preview->refresh();
@@ -192,11 +192,11 @@ it('refuses a fork without a dedicated fork server, on a server hosting other si
         ->and($this->deployments->deployed)->toBe([]);
 })->with(['no fork server', 'production server', 'edge server', 'native runtime']);
 
-it('approves a fork through /falak preview only for members who connected that account id, for the head they saw', function () {
+it('approves a fork through /forest preview only for members who connected that account id, for the head they saw', function () {
     fork_ready($this);
     open_pr($this, fork: true);
     $preview = previews_sole();
-    $comment = fn (string $author, ?string $id, string $body = '/falak preview', ?string $at = null) => PullRequestCommented::dispatch(
+    $comment = fn (string $author, ?string $id, string $body = '/forest preview', ?string $at = null) => PullRequestCommented::dispatch(
         $this->organization->id, $this->connection->id, 'github', 'acme/shop', 7, '1', $author, $body, $id, new DateTimeImmutable($at ?? 'now'));
 
     // A stranger, a viewer who connected their account, and a login that matches a member's but not their id.
@@ -208,7 +208,7 @@ it('approves a fork through /falak preview only for members who connected that a
     $comment('grace', null);
     expect($preview->refresh()->status)->toBe(Preview::WAITING_APPROVAL)
         // At most one refusal reply per pull request and hour.
-        ->and(collect($this->sc->comments)->pluck('body')->filter(fn ($b) => str_contains($b, 'Only Falak project members'))->count())->toBe(1);
+        ->and(collect($this->sc->comments)->pluck('body')->filter(fn ($b) => str_contains($b, 'Only Forest project members'))->count())->toBe(1);
 
     // A member of another organization proves nothing.
     [$outsider] = memberOf(null, Role::Owner);
@@ -222,7 +222,7 @@ it('approves a fork through /falak preview only for members who connected that a
     expect($preview->refresh()->status)->toBe(Preview::WAITING_APPROVAL);
 
     $this->travel(2)->seconds();
-    $comment('grace', '1001', "/falak preview\nplease");
+    $comment('grace', '1001', "/forest preview\nplease");
     expect($preview->refresh()->status)->toBe(Preview::CREATING)->and($preview->approved_by)->toBe($this->user->id);
 });
 

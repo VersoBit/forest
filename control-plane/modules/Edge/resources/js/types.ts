@@ -1,4 +1,4 @@
-import { type ManagedConfig } from '@/components/falak';
+import { type ManagedConfig } from '@/components/forest';
 
 export type TlsMode = 'auto' | 'dns' | 'custom' | 'internal' | 'off';
 export type WwwRedirect = 'none' | 'to_www' | 'to_apex';
@@ -37,9 +37,9 @@ export interface EdgeDomain {
     verified_at: string | null;
     /** TXT record value for ownership verification; non-null only while unverified in managed mode. */
     verification_token: string | null;
-    /** Set by the project's falak.yaml: read-only here (edit the file). Null when the file doesn't manage it. */
+    /** Set by the project's forest.yaml: read-only here (edit the file). Null when the file doesn't manage it. */
     managed?: ManagedConfig | null;
-    /** Set when the domain is in a Cloudflare zone Falak manages (records created for it). */
+    /** Set when the domain is in a Cloudflare zone Forest manages (records created for it). */
     cloudflare: {
         zone: string;
         proxied: boolean;
@@ -181,7 +181,7 @@ export interface DnsCheckData {
         records: DnsRecord[];
         alternative: DnsRecord | null;
         notes: string[];
-        /** Records Falak creates itself (a Cloudflare zone it manages). */
+        /** Records Forest creates itself (a Cloudflare zone it manages). */
         managed_by?: { provider: 'cloudflare'; zone: string } | null;
     };
     certificate: { status: 'issued' | 'pending'; message: string; issuer: string | null; expires_at: string | null } | null;

@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Alerting\Infrastructure\Senders;
+namespace Forest\Alerting\Infrastructure\Senders;
 
-use Falak\Alerting\Domain\Enums\ChannelType;
+use Forest\Alerting\Domain\Enums\ChannelType;
 
 final class SenderRegistry
 {

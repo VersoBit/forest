@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Uptime\Domain\Probing;
+namespace Forest\Uptime\Domain\Probing;
 
-use Falak\Uptime\Domain\Enums\ErrorKind;
+use Forest\Uptime\Domain\Enums\ErrorKind;
 
 /**
  * The outcome of probing a target once. Times in milliseconds.

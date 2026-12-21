@@ -1,11 +1,11 @@
 <?php
 
-use Falak\Identity\Application\Actions\AssignRole;
-use Falak\Identity\Application\Actions\SyncPermissions;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Identity\Contracts\OrganizationDirectory;
-use Falak\Identity\Contracts\PermissionRegistry;
-use Falak\Identity\Contracts\Role as RoleEnum;
+use Forest\Identity\Application\Actions\AssignRole;
+use Forest\Identity\Application\Actions\SyncPermissions;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\OrganizationDirectory;
+use Forest\Identity\Contracts\PermissionRegistry;
+use Forest\Identity\Contracts\Role as RoleEnum;
 use Illuminate\Auth\Access\AuthorizationException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;

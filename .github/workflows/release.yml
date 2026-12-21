@@ -1,11 +1,11 @@
 # Release: push a tag vX.Y.Z (vX.Y.Z-rc.N = pre-release, not tagged `latest`).
 #   1. multi-arch images (native amd64 + arm64 runners, merged manifests) -> GHCR:
-#        ghcr.io/<owner>/falak-control-plane, falak-builder, falak-edge, falak-fn-bun, falak-fn-node,
-#        falak-fn-deno, falak-fn-python, falak-fn-go  :<tag> and :latest
-#   2. falak-agent / falak / falak-builder / falak-restore binaries (make build), falak-deploy.tar.gz, install.sh, falak-ctl,
+#        ghcr.io/versobit/forest-control-plane, forest-builder, forest-edge, forest-fn-bun, forest-fn-node,
+#        forest-fn-deno, forest-fn-python, forest-fn-go  :<tag> and :latest
+#   2. forest-agent / forest / forest-builder / forest-restore binaries (make build), forest-deploy.tar.gz, install.sh, forest-ctl,
 #      SHA256SUMS, SHA256SUMS.sig -> GitHub release assets. The bundle records the image digests (deploy/image-digests).
-#   SHA256SUMS.sig: Ed25519 signature by the FALAK_RELEASE_SIGNING_KEY secret (PEM PKCS#8); its public key is
-#   agent/internal/cli/release-signing.pub. No secret or no public key = no release.
+#   SHA256SUMS.sig: Ed25519 signature by the FOREST_RELEASE_SIGNING_KEY secret (PEM PKCS#8); its public key is
+#   agent/internal/cli/release-signing.pub. No secret, no Ed25519 public key, or a mismatched key pair = no release.
 # Otherwise only GITHUB_TOKEN is used. After the first release, make the GHCR packages public
 # (Package settings -> Change visibility) so servers can pull without logging in.
 name: release
@@ -32,23 +32,21 @@ jobs:
       contents: read
       packages: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      # Fail before hours of builds: the release job signs SHA256SUMS with this key.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Fail before hours of builds: the release job signs SHA256SUMS with this key. Verify the secret and the
+      # committed public key form a matching Ed25519 pair before any image is published.
       - name: Release signing is configured
         env:
-          FALAK_RELEASE_SIGNING_KEY: ${{ secrets.FALAK_RELEASE_SIGNING_KEY }}
-        run: |
-          [ -n "$FALAK_RELEASE_SIGNING_KEY" ] || { echo "::error::the FALAK_RELEASE_SIGNING_KEY secret is not set: refusing an unsigned release"; exit 1; }
-          grep -q '^-----BEGIN PUBLIC KEY-----$' agent/internal/cli/release-signing.pub \
-            || { echo "::error::agent/internal/cli/release-signing.pub holds no public key"; exit 1; }
+          FOREST_RELEASE_SIGNING_KEY: ${{ secrets.FOREST_RELEASE_SIGNING_KEY }}
+        run: bash deploy/tools/release-signing-preflight.sh agent/internal/cli/release-signing.pub
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Resolve the database image digests of this tag
-        run: tools/db-image-digests.sh "-${GITHUB_REF_NAME}" --wait 7200 --owner "${GITHUB_REPOSITORY_OWNER}"
+        run: tools/db-image-digests.sh "-${GITHUB_REF_NAME}" --wait 7200 --owner versobit
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: db-image-digests
@@ -100,7 +98,7 @@ jobs:
             dockerfile: runtimes/functions/go/Dockerfile
             context: runtimes/functions
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Pinned database images
         if: matrix.image == 'control-plane'
@@ -115,11 +113,11 @@ jobs:
 
       - name: Image name
         id: name
-        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/falak-${{ matrix.image }}" >> "$GITHUB_OUTPUT"
+        run: echo "image=ghcr.io/versobit/forest-${{ matrix.image }}" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -132,7 +130,7 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
           platforms: linux/${{ matrix.arch }}
-          build-args: FALAK_VERSION=${{ github.ref_name }}
+          build-args: FOREST_VERSION=${{ github.ref_name }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -172,7 +170,7 @@ jobs:
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -181,14 +179,18 @@ jobs:
       - name: Create multi-arch manifest (<tag>, and latest for final releases)
         working-directory: /tmp/digests
         run: |
-          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/falak-${{ matrix.image }}"
+          image="ghcr.io/versobit/forest-${{ matrix.image }}"
           tags=(-t "$image:${GITHUB_REF_NAME}")
           case "$GITHUB_REF_NAME" in *-*) ;; *) tags+=(-t "$image:latest") ;; esac
-          docker buildx imagetools create "${tags[@]}" $(printf "$image@sha256:%s " *)
+          refs=()
+          for digest in *; do
+            refs+=("$image@sha256:${digest}")
+          done
+          docker buildx imagetools create "${tags[@]}" "${refs[@]}"
           docker buildx imagetools inspect "$image:${GITHUB_REF_NAME}"
           mkdir -p /tmp/image-digest
           digest="$(docker buildx imagetools inspect "$image:${GITHUB_REF_NAME}" --format '{{json .Manifest}}' | jq -r .digest)"
-          echo "falak-${{ matrix.image }} $digest" > "/tmp/image-digest/falak-${{ matrix.image }}"
+          echo "forest-${{ matrix.image }} $digest" > "/tmp/image-digest/forest-${{ matrix.image }}"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -204,9 +206,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: agent/go.mod
           cache-dependency-path: agent/go.sum
@@ -223,19 +225,18 @@ jobs:
 
       - name: Assemble assets
         run: |
-          cat /tmp/image-digest/falak-* > /tmp/image-digests
-          [ "$(grep -cE '^falak-[a-z-]+ sha256:[0-9a-f]{64}$' /tmp/image-digests)" = 8 ] || { cat /tmp/image-digests; exit 1; }
-          FALAK_IMAGE_DIGESTS=/tmp/image-digests deploy/tools/release-assets.sh "${GITHUB_REF_NAME}" "${GITHUB_REPOSITORY}" dist
+          cat /tmp/image-digest/forest-* > /tmp/image-digests
+          [ "$(grep -cE '^forest-[a-z-]+ sha256:[0-9a-f]{64}$' /tmp/image-digests)" = 8 ] || { cat /tmp/image-digests; exit 1; }
+          FOREST_IMAGE_DIGESTS=/tmp/image-digests deploy/tools/release-assets.sh "${GITHUB_REF_NAME}" "${GITHUB_REPOSITORY}" dist
 
       - name: Sign SHA256SUMS
         env:
-          FALAK_RELEASE_SIGNING_KEY: ${{ secrets.FALAK_RELEASE_SIGNING_KEY }}
+          FOREST_RELEASE_SIGNING_KEY: ${{ secrets.FOREST_RELEASE_SIGNING_KEY }}
         run: |
-          key="$RUNNER_TEMP/release-signing.key"
-          (umask 077 && printf '%s\n' "$FALAK_RELEASE_SIGNING_KEY" > "$key")
-          openssl pkeyutl -sign -rawin -inkey "$key" -in dist/SHA256SUMS -out dist/SHA256SUMS.sig
-          rm -f "$key"
-          # The key pair matches what install.sh, falak-ctl, install-cli.sh and `falak update` check against.
+          bash deploy/tools/release-signing-preflight.sh agent/internal/cli/release-signing.pub
+          printf '%s\n' "$FOREST_RELEASE_SIGNING_KEY" \
+            | openssl pkeyutl -sign -rawin -inkey /dev/stdin -passin pass: -in dist/SHA256SUMS -out dist/SHA256SUMS.sig
+          # The key pair matches what install.sh, forest-ctl, install-cli.sh and `forest update` check against.
           openssl pkeyutl -verify -rawin -pubin -inkey agent/internal/cli/release-signing.pub -in dist/SHA256SUMS -sigfile dist/SHA256SUMS.sig
 
       - name: Create release
@@ -244,4 +245,4 @@ jobs:
         run: |
           prerelease=()
           case "$GITHUB_REF_NAME" in *-*) prerelease=(--prerelease) ;; esac
-          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes --title "Falak $GITHUB_REF_NAME" "${prerelease[@]}"
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes --title "Forest $GITHUB_REF_NAME" "${prerelease[@]}"

@@ -1,19 +1,19 @@
 <?php
 
-use Falak\Fleet\Infrastructure\ProtocolSchemas;
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Identity\Contracts\Role;
-use Falak\Servers\Contracts\ServerStatus;
-use Falak\Servers\Contracts\ServerType;
-use Falak\Servers\Domain\Enums\PhpVersionStatus;
-use Falak\Servers\Domain\Models\Server;
-use Falak\Servers\Events\PhpVersionChanged;
+use Forest\Fleet\Infrastructure\ProtocolSchemas;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Identity\Contracts\Role;
+use Forest\Servers\Contracts\ServerStatus;
+use Forest\Servers\Contracts\ServerType;
+use Forest\Servers\Domain\Enums\PhpVersionStatus;
+use Forest\Servers\Domain\Models\Server;
+use Forest\Servers\Events\PhpVersionChanged;
 use Illuminate\Support\Facades\Event;
 
 require_once __DIR__.'/../Support/helpers.php';
 
 beforeEach(function () {
-    config(['fleet.ca_path' => sys_get_temp_dir().'/falak-ca-test']);
+    config(['fleet.ca_path' => sys_get_temp_dir().'/forest-ca-test']);
     [$this->user, $this->organization] = actingAsMember(Role::Developer);
 
     $this->post('/servers', ['name' => 'web-1', 'type' => 'web', 'provider' => 'custom', 'stack' => ['php' => ['runtime' => 'fpm', 'versions' => ['8.4'], 'default' => '8.4']]]);
@@ -142,6 +142,80 @@ it('removes a PHP version by converging the plan without it', function () {
     expect($this->server->phpVersions()->pluck('version')->all())->toBe(['8.4'])
         ->and($this->server->refresh()->status->value)->toBe('active');
     Event::assertDispatched(PhpVersionChanged::class, fn ($e) => $e->version === '8.3' && $e->change === 'removed');
+});
+
+it('installs opt-in PHP 8.6 with versioned FrankenPHP on a capable Ubuntu 26.04 agent', function () {
+    Event::fake([PhpVersionChanged::class]);
+    $this->post('/servers', ['name' => 'web-86', 'type' => 'web', 'provider' => 'custom', 'stack' => ['php' => ['runtime' => 'frankenphp', 'versions' => ['8.5'], 'default' => '8.5']]]);
+    $server = Server::query()->where('name', 'web-86')->firstOrFail();
+    $agent = servers_enroll_agent($server, [
+        'os' => ['id' => 'ubuntu', 'version' => '26.04'],
+        'arch' => 'amd64',
+        'features' => ['runtime.php86'],
+        'runtimes' => ['php' => ['8.5']],
+        'php_available' => ['8.5', '8.6'],
+    ]);
+    servers_poll($agent['headers']);
+    servers_finish($agent['headers'], $server->refresh()->provision_command_id);
+
+    $this->get("/servers/{$server->id}/php")->assertInertia(fn ($page) => $page->where('phpOptions', ['8.6']));
+
+    $this->post("/servers/{$server->id}/php", ['version' => '8.6'])->assertSessionHasNoErrors();
+    $envelopes = collect(servers_poll($agent['headers']))->where('type', 'runtime.php.install')->values();
+    expect($envelopes)->toHaveCount(1);
+    $envelope = $envelopes[0];
+    expect($envelope['payload'])->toMatchArray(['version' => '8.6', 'fpm' => false, 'cli_default' => false])
+        ->and($envelope['payload']['frankenphp'])->toHaveKeys(['version', 'sha256', 'ini'])
+        ->and($envelope['payload']['frankenphp']['version'])->toBe('1.14.2')
+        ->and($envelope['payload']['frankenphp']['sha256'])->toBe('24a55149b01b14d6f08d547e765696d5db0cd0091a3db5acfd6c334b31dad540')
+        ->and($envelope['payload']['frankenphp']['ini']['memory_limit'])->toBe('512M')
+        ->and(schemaErrorsFor($envelope))->toBe([]);
+
+    servers_finish($agent['headers'], $envelope['id']);
+    expect($server->phpVersions()->where('version', '8.6')->value('status'))->toBe(PhpVersionStatus::Installed);
+});
+
+it('omits FrankenPHP from PHP 8.6 installs on PHP-FPM servers and includes FPM only there', function () {
+    $this->post('/servers', ['name' => 'fpm-86', 'type' => 'web', 'provider' => 'custom', 'stack' => ['php' => ['runtime' => 'fpm', 'versions' => ['8.4'], 'default' => '8.4']]]);
+    $server = Server::query()->where('name', 'fpm-86')->firstOrFail();
+    $agent = servers_enroll_agent($server, [
+        'os' => ['id' => 'ubuntu', 'version' => '26.04'],
+        'features' => ['runtime.php86'],
+        'runtimes' => ['php' => ['8.5']],
+        'php_available' => ['8.5', '8.6'],
+    ]);
+    servers_poll($agent['headers']);
+    servers_finish($agent['headers'], $server->refresh()->provision_command_id);
+
+    $this->post("/servers/{$server->id}/php", ['version' => '8.6'])->assertSessionHasNoErrors();
+    $envelope = collect(servers_poll($agent['headers']))->firstWhere('type', 'runtime.php.install');
+    expect($envelope['payload'])->toMatchArray(['version' => '8.6', 'fpm' => true])
+        ->and($envelope['payload'])->not->toHaveKey('frankenphp')
+        ->and(schemaErrorsFor($envelope))->toBe([]);
+});
+
+it('rejects PHP 8.6 on incapable agents and where packages are unavailable', function () {
+    $this->post('/servers', ['name' => 'old-86', 'type' => 'web', 'provider' => 'custom', 'stack' => ['php' => ['runtime' => 'frankenphp', 'versions' => ['8.4'], 'default' => '8.4']]]);
+    $server = Server::query()->where('name', 'old-86')->firstOrFail();
+    $agent = servers_enroll_agent($server, ['os' => ['id' => 'ubuntu', 'version' => '26.04']]);
+    servers_poll($agent['headers']);
+    servers_finish($agent['headers'], $server->refresh()->provision_command_id);
+
+    $this->post("/servers/{$server->id}/php", ['version' => '8.6'])
+        ->assertSessionHasErrors(['version' => 'PHP 8.6 needs a newer Forest agent (opt-in PHP 8.6 support such as the Sury repository and versioned FrankenPHP); update the agent first.']);
+    expect(collect(servers_poll($agent['headers']))->where('type', 'runtime.php.install'))->toHaveCount(0);
+
+    // A capable agent on a release with neither reported packages nor a repository it can configure fails closed.
+    $this->postJson('/agent/v1/heartbeat', fleet_heartbeat(['facts' => fleet_facts([
+        'os' => ['id' => 'debian', 'version' => '12'],
+        'features' => ['runtime.php86'],
+        'runtimes' => ['php' => ['8.4']],
+        'php_available' => ['8.4'],
+    ])]), $agent['headers'])->assertNoContent();
+    $this->post("/servers/{$server->id}/php", ['version' => '8.6'])
+        ->assertSessionHasErrors('version');
+    expect(session('errors')->first('version'))->toContain('packages are not available');
+    expect($server->phpVersions()->where('version', '8.6')->exists())->toBeFalse();
 });
 
 it('refuses PHP management on servers that do not run PHP or are not active', function () {

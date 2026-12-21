@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Sites\Contracts;
+namespace Forest\Sites\Contracts;
 
-use Falak\Sites\Contracts\Data\EnvironmentData;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\Data\SiteTargetData;
+use Forest\Sites\Contracts\Data\EnvironmentData;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\Data\SiteTargetData;
 
 /**
  * Read-only site lookups for other modules (Edge, Builds, Deployments, Processes, Telemetry, Insights).
@@ -65,15 +65,15 @@ interface SiteDirectory
     public function environment(string $siteId, ?int $version = null): ?EnvironmentData;
 
     /**
-     * Deploy script variables (FALAK_*) for a deployment; merged with exposed environment variables.
+     * Deploy script variables (FOREST_*) for a deployment; merged with exposed environment variables.
      *
-     * @param  array<string, string>  $context  e.g. FALAK_COMMIT, FALAK_RELEASE_DIR, FALAK_DEPLOYMENT_ID supplied by Deployments
+     * @param  array<string, string>  $context  e.g. FOREST_COMMIT, FOREST_RELEASE_DIR, FOREST_DEPLOYMENT_ID supplied by Deployments
      * @return array<string, string>
      */
     public function deployVariables(string $siteId, string $serverId, array $context = []): array;
 
     /**
-     * The static FALAK_* variables of the site on one of its servers (what site commands and consoles get). Empty for
+     * The static FOREST_* variables of the site on one of its servers (what site commands and consoles get). Empty for
      * an unknown site.
      *
      * @return array<string, string>

@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Edge\Application\Actions;
+namespace Forest\Edge\Application\Actions;
 
-use Falak\Edge\Application\EdgeChanges;
-use Falak\Edge\Domain\Models\Header;
-use Falak\Edge\Domain\Models\Redirect;
-use Falak\Edge\Domain\Models\SecurityRule;
-use Falak\Identity\Contracts\AuditLog;
+use Forest\Edge\Application\EdgeChanges;
+use Forest\Edge\Domain\Models\Header;
+use Forest\Edge\Domain\Models\Redirect;
+use Forest\Edge\Domain\Models\SecurityRule;
+use Forest\Identity\Contracts\AuditLog;
 
 /**
  * Deletes a redirect, security rule or header of a site.

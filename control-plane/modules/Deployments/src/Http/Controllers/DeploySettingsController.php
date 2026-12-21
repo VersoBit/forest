@@ -1,21 +1,21 @@
 <?php
 
-namespace Falak\Deployments\Http\Controllers;
+namespace Forest\Deployments\Http\Controllers;
 
-use Falak\Config\Contracts\ManagedResources;
-use Falak\Deployments\Application\Actions\UpdateDeploySettings;
-use Falak\Deployments\Application\Actions\UpdateWatchSettings;
-use Falak\Deployments\Application\Watch\Migrations;
-use Falak\Deployments\Domain\Enums\Strategy;
-use Falak\Deployments\Domain\Models\SiteSettings;
-use Falak\Deployments\Domain\Policies\DeploymentPermissions;
-use Falak\Identity\Contracts\AuditLog;
-use Falak\Kernel\Http\Controller;
-use Falak\Projects\Contracts\ProjectDirectory;
-use Falak\Projects\Contracts\ServiceKind;
-use Falak\Sites\Contracts\Data\SiteData;
-use Falak\Sites\Contracts\SiteDeploySettings;
-use Falak\Sites\Contracts\SiteRuntime;
+use Forest\Config\Contracts\ManagedResources;
+use Forest\Deployments\Application\Actions\UpdateDeploySettings;
+use Forest\Deployments\Application\Actions\UpdateWatchSettings;
+use Forest\Deployments\Application\Watch\Migrations;
+use Forest\Deployments\Domain\Enums\Strategy;
+use Forest\Deployments\Domain\Models\SiteSettings;
+use Forest\Deployments\Domain\Policies\DeploymentPermissions;
+use Forest\Identity\Contracts\AuditLog;
+use Forest\Kernel\Http\Controller;
+use Forest\Projects\Contracts\ProjectDirectory;
+use Forest\Projects\Contracts\ServiceKind;
+use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Contracts\SiteDeploySettings;
+use Forest\Sites\Contracts\SiteRuntime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -62,7 +62,7 @@ final class DeploySettingsController extends Controller
             'hookUrl' => $manage && $settings->hook_token ? $this->hookUrl($settings->hook_token) : null,
             'hasHook' => $settings->hook_token_hash !== null,
             'watch' => self::watchResource($data, $settings),
-            // Settings the project's falak.yaml manages (/deploy/...), read-only here.
+            // Settings the project's forest.yaml manages (/deploy/...), read-only here.
             'config' => app(ManagedResources::class)->managed('site', $data->id)->toArray(),
             'can' => ['manage' => $manage],
         ]]);
@@ -132,7 +132,7 @@ final class DeploySettingsController extends Controller
     }
 
     /**
-     * The watch settings the project's falak.yaml manages can't change here (422).
+     * The watch settings the project's forest.yaml manages can't change here (422).
      *
      * @param  array<string, mixed>  $input
      */

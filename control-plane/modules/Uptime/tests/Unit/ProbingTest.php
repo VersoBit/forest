@@ -1,19 +1,19 @@
 <?php
 
-use Falak\Uptime\Application\Probing\GuardedProber;
-use Falak\Uptime\Application\Probing\HttpExchange;
-use Falak\Uptime\Domain\Enums\ErrorKind;
-use Falak\Uptime\Domain\Enums\MonitorStatus;
-use Falak\Uptime\Domain\Enums\MonitorType;
-use Falak\Uptime\Domain\MonitorState;
-use Falak\Uptime\Domain\Probing\AddressGuard;
-use Falak\Uptime\Domain\Probing\CertificateInspector;
-use Falak\Uptime\Domain\Probing\ExpectedStatus;
-use Falak\Uptime\Domain\Probing\ProbeTarget;
-use Falak\Uptime\Domain\Probing\TlsReport;
-use Falak\Uptime\Tests\Support\FakeResolver;
-use Falak\Uptime\Tests\Support\FakeTransport;
-use Falak\Uptime\Tests\Support\Pki;
+use Forest\Uptime\Application\Probing\GuardedProber;
+use Forest\Uptime\Application\Probing\HttpExchange;
+use Forest\Uptime\Domain\Enums\ErrorKind;
+use Forest\Uptime\Domain\Enums\MonitorStatus;
+use Forest\Uptime\Domain\Enums\MonitorType;
+use Forest\Uptime\Domain\MonitorState;
+use Forest\Uptime\Domain\Probing\AddressGuard;
+use Forest\Uptime\Domain\Probing\CertificateInspector;
+use Forest\Uptime\Domain\Probing\ExpectedStatus;
+use Forest\Uptime\Domain\Probing\ProbeTarget;
+use Forest\Uptime\Domain\Probing\TlsReport;
+use Forest\Uptime\Tests\Support\FakeResolver;
+use Forest\Uptime\Tests\Support\FakeTransport;
+use Forest\Uptime\Tests\Support\Pki;
 
 require_once __DIR__.'/../Support/Fakes.php';
 require_once __DIR__.'/../Support/Pki.php';
@@ -209,7 +209,7 @@ it('judges certificate chains', function () {
     $chain = [$leaf, $pki->intermediatePem()];
 
     $ok = $inspector->inspect($chain, 'shop.example.com', $pki->caFile, $now);
-    expect($ok->problem)->toBeNull()->and($ok->chainTrusted)->toBeTrue()->and($ok->issuer)->toBe('Falak Test Intermediate')
+    expect($ok->problem)->toBeNull()->and($ok->chainTrusted)->toBeTrue()->and($ok->issuer)->toBe('Forest Test Intermediate')
         ->and($ok->daysLeft($now))->toBeGreaterThanOrEqual(89);
 
     expect($inspector->inspect($chain, 'a.example.org', $pki->caFile, $now)->problem)->toBeNull()

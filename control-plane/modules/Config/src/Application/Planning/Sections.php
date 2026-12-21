@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Config\Application\Planning;
+namespace Forest\Config\Application\Planning;
 
-use Falak\Config\Contracts\ConfigIssue;
-use Falak\Config\Contracts\Pointer;
-use Falak\Config\Contracts\Reconcilable;
+use Forest\Config\Contracts\ConfigIssue;
+use Forest\Config\Contracts\Pointer;
+use Forest\Config\Contracts\Reconcilable;
 
 /**
  * Who owns which part of the resolved file: prunes the file to a reconciler's sections (minus the longer sections

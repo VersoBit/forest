@@ -1,13 +1,13 @@
 <?php
 
-namespace Falak\Edge\Application;
+namespace Forest\Edge\Application;
 
-use Falak\Edge\Domain\Models\CloudflareZone;
-use Falak\Edge\Domain\Models\Domain;
-use Falak\Edge\Infrastructure\Cloudflare\CloudflareApi;
-use Falak\Edge\Infrastructure\Cloudflare\CloudflareError;
-use Falak\Edge\Infrastructure\Cloudflare\CloudflareGraphqlError;
-use Falak\Sites\Contracts\Data\SiteData;
+use Forest\Edge\Domain\Models\CloudflareZone;
+use Forest\Edge\Domain\Models\Domain;
+use Forest\Edge\Infrastructure\Cloudflare\CloudflareApi;
+use Forest\Edge\Infrastructure\Cloudflare\CloudflareError;
+use Forest\Edge\Infrastructure\Cloudflare\CloudflareGraphqlError;
+use Forest\Sites\Contracts\Data\SiteData;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -38,7 +38,7 @@ final class CloudflareAnalytics
     public const DATASETS = ['httpRequestsAdaptiveGroups', 'firewallEventsAdaptiveGroups', 'httpRequests1dGroups'];
 
     private const SETTINGS_QUERY = <<<'GRAPHQL'
-        query FalakAnalyticsSettings($zoneTag: string!) {
+        query ForestAnalyticsSettings($zoneTag: string!) {
           viewer {
             zones(filter: {zoneTag: $zoneTag}) {
               settings {
@@ -52,7 +52,7 @@ final class CloudflareAnalytics
         GRAPHQL;
 
     private const TRAFFIC_QUERY = <<<'GRAPHQL'
-        query FalakTraffic($zoneTag: string!, $since: Time!, $until: Time!, $hosts: [string!]!) {
+        query ForestTraffic($zoneTag: string!, $since: Time!, $until: Time!, $hosts: [string!]!) {
           viewer {
             zones(filter: {zoneTag: $zoneTag}) {
               cache: httpRequestsAdaptiveGroups(limit: 50, filter: {datetime_geq: $since, datetime_lt: $until, clientRequestHTTPHost_in: $hosts}, orderBy: [count_DESC]) {
@@ -78,7 +78,7 @@ final class CloudflareAnalytics
         GRAPHQL;
 
     private const THREATS_QUERY = <<<'GRAPHQL'
-        query FalakThreats($zoneTag: string!, $since: Time!, $until: Time!, $hosts: [string!]!) {
+        query ForestThreats($zoneTag: string!, $since: Time!, $until: Time!, $hosts: [string!]!) {
           viewer {
             zones(filter: {zoneTag: $zoneTag}) {
               actions: firewallEventsAdaptiveGroups(limit: 20, filter: {datetime_geq: $since, datetime_lt: $until, clientRequestHTTPHost_in: $hosts}, orderBy: [count_DESC]) {
@@ -95,7 +95,7 @@ final class CloudflareAnalytics
         GRAPHQL;
 
     private const DAILY_QUERY = <<<'GRAPHQL'
-        query FalakDaily($zoneTag: string!, $from: Date!, $to: Date!) {
+        query ForestDaily($zoneTag: string!, $from: Date!, $to: Date!) {
           viewer {
             zones(filter: {zoneTag: $zoneTag}) {
               days: httpRequests1dGroups(limit: 10, filter: {date_geq: $from, date_leq: $to}, orderBy: [date_ASC]) {

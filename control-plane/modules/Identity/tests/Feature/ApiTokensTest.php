@@ -1,13 +1,13 @@
 <?php
 
-use Falak\Identity\Application\Actions\ConfirmTwoFactor;
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Identity\Application\Actions\CreateOrganization;
-use Falak\Identity\Application\Actions\EnableTwoFactor;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Identity\Contracts\Role;
-use Falak\Identity\Domain\Models\AuditEntry;
-use Falak\Identity\Domain\Models\PersonalAccessToken;
+use Forest\Identity\Application\Actions\ConfirmTwoFactor;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Identity\Application\Actions\CreateOrganization;
+use Forest\Identity\Application\Actions\EnableTwoFactor;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\Role;
+use Forest\Identity\Domain\Models\AuditEntry;
+use Forest\Identity\Domain\Models\PersonalAccessToken;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Fortify;
@@ -78,7 +78,7 @@ it('needs a recent re-authentication (with the 2FA code when enabled) to create 
     app(EnableTwoFactor::class)($user);
     $key = Fortify::currentEncrypter()->decrypt($user->two_factor_secret);
     app(ConfirmTwoFactor::class)($user, $code = app(Google2FA::class)->getCurrentOtp($key));
-    Cache::forget('fortify.2fa_codes.'.md5($code));
+    Cache::forget('fortify.2fa_timestep.'.hash_hmac('sha256', $key, (string) config('app.key')));
 
     // With 2FA on, Laravel's plain password confirmation is not enough, nor is the password alone.
     $this->withSession(['auth.password_confirmed_at' => time()])->post('/settings/api-tokens', ['name' => 'CI', 'abilities' => ['*']])->assertRedirect('/confirm-password');

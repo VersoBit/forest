@@ -1,31 +1,31 @@
 <?php
 
-namespace Falak\Sandboxes\Http\Controllers\Api;
+namespace Forest\Sandboxes\Http\Controllers\Api;
 
-use Falak\Databases\Contracts\DatabaseDirectory;
-use Falak\Fleet\Contracts\AgentGateway;
-use Falak\Fleet\Contracts\Exceptions\CommandTimedOut;
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Sandboxes\Application\Actions\CreateSandbox;
-use Falak\Sandboxes\Application\Actions\DeleteSnapshot;
-use Falak\Sandboxes\Application\Actions\ExecInSandbox;
-use Falak\Sandboxes\Application\Actions\ImportDatabase;
-use Falak\Sandboxes\Application\Actions\KillSandbox;
-use Falak\Sandboxes\Application\Actions\PauseSandbox;
-use Falak\Sandboxes\Application\Actions\TakeSnapshot;
-use Falak\Sandboxes\Application\Actor;
-use Falak\Sandboxes\Application\Listeners\HandleCommandOutcome;
-use Falak\Sandboxes\Application\SandboxAgent;
-use Falak\Sandboxes\Domain\Models\Sandbox;
-use Falak\Sandboxes\Domain\Models\SandboxExec;
-use Falak\Sandboxes\Domain\Models\SandboxSnapshot;
-use Falak\Sandboxes\Domain\Policies\SandboxPolicy;
-use Falak\Sandboxes\Infrastructure\EloquentSandboxDirectory;
-use Falak\Secrets\Contracts\Secrets;
-use Falak\Servers\Contracts\Data\ServerData;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Databases\Contracts\DatabaseDirectory;
+use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\Exceptions\CommandTimedOut;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Sandboxes\Application\Actions\CreateSandbox;
+use Forest\Sandboxes\Application\Actions\DeleteSnapshot;
+use Forest\Sandboxes\Application\Actions\ExecInSandbox;
+use Forest\Sandboxes\Application\Actions\ImportDatabase;
+use Forest\Sandboxes\Application\Actions\KillSandbox;
+use Forest\Sandboxes\Application\Actions\PauseSandbox;
+use Forest\Sandboxes\Application\Actions\TakeSnapshot;
+use Forest\Sandboxes\Application\Actor;
+use Forest\Sandboxes\Application\Listeners\HandleCommandOutcome;
+use Forest\Sandboxes\Application\SandboxAgent;
+use Forest\Sandboxes\Domain\Models\Sandbox;
+use Forest\Sandboxes\Domain\Models\SandboxExec;
+use Forest\Sandboxes\Domain\Models\SandboxSnapshot;
+use Forest\Sandboxes\Domain\Policies\SandboxPolicy;
+use Forest\Sandboxes\Infrastructure\EloquentSandboxDirectory;
+use Forest\Secrets\Contracts\Secrets;
+use Forest\Servers\Contracts\Data\ServerData;
+use Forest\Servers\Contracts\ServerDirectory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -39,7 +39,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 use Throwable;
 
 /**
- * Sandboxes API v1 (docs/plans/SANDBOXES.md "HTTP API"), used by `falak sandbox`, `falak mcp` and the dashboard (the
+ * Sandboxes API v1 (docs/plans/SANDBOXES.md "HTTP API"), used by `forest sandbox`, `forest mcp` and the dashboard (the
  * same routes under the session). Sandboxes of other organizations are 404; actions on a sandbox that isn't running
  * are 409.
  */
@@ -480,9 +480,9 @@ final class SandboxApiController extends Controller
         return response((string) base64_decode((string) ($result['content'] ?? ''), true), 200, array_filter([
             'Content-Type' => 'application/octet-stream',
             'Content-Disposition' => 'attachment; filename="'.addcslashes(basename($path) ?: 'file', '"\\').'"',
-            'X-Falak-File-Size' => (string) (int) ($result['size'] ?? 0),
-            'X-Falak-File-Mode' => isset($result['mode']) ? (string) $result['mode'] : null,
-            'X-Falak-Truncated' => ($result['truncated'] ?? false) ? '1' : '0',
+            'X-Forest-File-Size' => (string) (int) ($result['size'] ?? 0),
+            'X-Forest-File-Mode' => isset($result['mode']) ? (string) $result['mode'] : null,
+            'X-Forest-Truncated' => ($result['truncated'] ?? false) ? '1' : '0',
             'Cache-Control' => 'no-store',
         ]));
     }

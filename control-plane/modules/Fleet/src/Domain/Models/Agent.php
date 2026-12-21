@@ -1,10 +1,10 @@
 <?php
 
-namespace Falak\Fleet\Domain\Models;
+namespace Forest\Fleet\Domain\Models;
 
-use Falak\Fleet\Contracts\AgentStatus;
-use Falak\Fleet\Contracts\Data\AgentInfo;
-use Falak\Fleet\Database\Factories\AgentFactory;
+use Forest\Fleet\Contracts\AgentStatus;
+use Forest\Fleet\Contracts\Data\AgentInfo;
+use Forest\Fleet\Database\Factories\AgentFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * An enrolled falak-agent. Its id is the CN of its client certificates.
+ * An enrolled forest-agent. Its id is the CN of its client certificates.
  *
  * @property string $id
  * @property string $organization_id

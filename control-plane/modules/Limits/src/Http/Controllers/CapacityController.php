@@ -1,11 +1,11 @@
 <?php
 
-namespace Falak\Limits\Http\Controllers;
+namespace Forest\Limits\Http\Controllers;
 
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Limits\Application\CapacityReport;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Limits\Application\CapacityReport;
+use Forest\Servers\Contracts\ServerDirectory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 

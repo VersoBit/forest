@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Functions of a falak.yaml (docs/plans/CONFIG_AS_CODE.md, phase 3): their code is the repository's files under
+        // Functions of a forest.yaml (docs/plans/CONFIG_AS_CODE.md, phase 3): their code is the repository's files under
         // `root` (null: written in the editor).
         Schema::table('functions_functions', function (Blueprint $table) {
             $table->string('root', 255)->nullable();

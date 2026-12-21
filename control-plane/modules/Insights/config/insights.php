@@ -3,7 +3,7 @@
 return [
     // Occurrences, per-minute aggregates and heartbeat runs older than this are pruned daily.
     // Issues themselves (and their counters) are kept.
-    'retention_days' => (int) env('FALAK_INSIGHTS_RETENTION_DAYS', 30),
+    'retention_days' => (int) env('FOREST_INSIGHTS_RETENTION_DAYS', 30),
 
     // Rows deleted per statement while pruning (keeps locks and WAL bursts small).
     'prune_chunk' => 5000,
@@ -21,7 +21,7 @@ return [
 
     'heartbeats' => [
         // Seconds after the expected run before a missing heartbeat counts as missed (per monitor override).
-        'grace_seconds' => (int) env('FALAK_INSIGHTS_HEARTBEAT_GRACE', 120),
+        'grace_seconds' => (int) env('FOREST_INSIGHTS_HEARTBEAT_GRACE', 120),
     ],
 
     'thresholds' => [

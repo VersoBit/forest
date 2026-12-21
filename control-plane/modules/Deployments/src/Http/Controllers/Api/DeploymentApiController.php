@@ -1,27 +1,27 @@
 <?php
 
-namespace Falak\Deployments\Http\Controllers\Api;
+namespace Forest\Deployments\Http\Controllers\Api;
 
-use Falak\Deployments\Application\Actions\TriggerDeployment;
-use Falak\Deployments\Application\Actions\UpdateWatchSettings;
-use Falak\Deployments\Application\Orchestration\Orchestrator;
-use Falak\Deployments\Domain\Enums\ReleaseStatus;
-use Falak\Deployments\Domain\Enums\Trigger;
-use Falak\Deployments\Domain\Models\Deployment;
-use Falak\Deployments\Domain\Models\OutputLine;
-use Falak\Deployments\Domain\Models\Release;
-use Falak\Deployments\Domain\Models\SiteSettings;
-use Falak\Deployments\Domain\Policies\DeploymentPermissions;
-use Falak\Deployments\Http\Controllers\DeploySettingsController;
-use Falak\Deployments\Http\Controllers\PresentsDeployments;
-use Falak\Deployments\Http\Controllers\ResolvesSites;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
+use Forest\Deployments\Application\Actions\TriggerDeployment;
+use Forest\Deployments\Application\Actions\UpdateWatchSettings;
+use Forest\Deployments\Application\Orchestration\Orchestrator;
+use Forest\Deployments\Domain\Enums\ReleaseStatus;
+use Forest\Deployments\Domain\Enums\Trigger;
+use Forest\Deployments\Domain\Models\Deployment;
+use Forest\Deployments\Domain\Models\OutputLine;
+use Forest\Deployments\Domain\Models\Release;
+use Forest\Deployments\Domain\Models\SiteSettings;
+use Forest\Deployments\Domain\Policies\DeploymentPermissions;
+use Forest\Deployments\Http\Controllers\DeploySettingsController;
+use Forest\Deployments\Http\Controllers\PresentsDeployments;
+use Forest\Deployments\Http\Controllers\ResolvesSites;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * Public API v1 used by the `falak` CLI (agent/internal/cli/api). Sanctum tokens pinned to one
+ * Public API v1 used by the `forest` CLI (agent/internal/cli/api). Sanctum tokens pinned to one
  * organization; abilities are permission names.
  */
 final class DeploymentApiController extends Controller

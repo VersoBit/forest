@@ -1,12 +1,12 @@
 <?php
 
-namespace Falak\Insights\Application\Actions;
+namespace Forest\Insights\Application\Actions;
 
 use Carbon\CarbonImmutable;
-use Falak\Insights\Application\HeartbeatTracker;
-use Falak\Insights\Application\IssueTracker;
-use Falak\Insights\Contracts\IssueKind;
-use Falak\Insights\Domain\Support\Fingerprinter;
+use Forest\Insights\Application\HeartbeatTracker;
+use Forest\Insights\Application\IssueTracker;
+use Forest\Insights\Contracts\IssueKind;
+use Forest\Insights\Domain\Support\Fingerprinter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;

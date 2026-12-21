@@ -15,12 +15,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OthmanHaba/falak/agent/internal/cgroup"
-	"github.com/OthmanHaba/falak/agent/internal/commands"
-	"github.com/OthmanHaba/falak/agent/internal/envlinks"
-	"github.com/OthmanHaba/falak/agent/internal/obs"
-	"github.com/OthmanHaba/falak/agent/internal/resources"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/cgroup"
+	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/envlinks"
+	"github.com/VersoBit/forest/agent/internal/obs"
+	"github.com/VersoBit/forest/agent/internal/resources"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // Options configures a Supervisor.
@@ -29,7 +29,7 @@ type Options struct {
 	// SecretsPath is a tmpfs file for the masked env variables of persisted programs: proc.json on disk keeps only
 	// the others. After a reboot it is gone and those programs wait (WaitingSites) until proc.apply sends them again.
 	SecretsPath string
-	LogDir      string // default program log directory (default /var/log/falak)
+	LogDir      string // default program log directory (default /var/log/forest)
 	Sink        obs.Sink
 	Logger      *slog.Logger
 	// Slices converges proc.apply `slices` (nil: a payload with slices is refused).
@@ -43,7 +43,7 @@ type Options struct {
 	// cgroup.UserCanEnter.
 	LookPath func(string) (string, error)
 	CanEnter func(dir string, uid, gid uint32, groups []uint32) error
-	// DefaultSlice is the slice unit a program without a slice of its own runs in (falak.slice on the control-plane
+	// DefaultSlice is the slice unit a program without a slice of its own runs in (forest.slice on the control-plane
 	// machine, so it is capped with every workload); "" = the agent's own cgroup.
 	DefaultSlice string
 }
@@ -53,10 +53,12 @@ type Supervisor struct {
 	opts Options
 	log  *slog.Logger
 
-	applyMu  sync.Mutex // serializes apply/restart/shutdown
-	mu       sync.Mutex
-	programs map[string]*program
-	waiting  map[string]waitingProgram // restored programs whose secrets are gone
+	applyMu        sync.Mutex // serializes apply/restart/shutdown/handoff
+	handoffPending bool       // an agent upgrade reserved the supervisor for its restart (applyMu)
+	handoffGen     uint64     // reservation generation: a stale release can't clear a later one (applyMu)
+	mu             sync.Mutex
+	programs       map[string]*program
+	waiting        map[string]waitingProgram // restored programs whose secrets are gone
 
 	systemdOnce sync.Once
 	systemdVer  int
@@ -78,7 +80,7 @@ type program struct {
 // New creates a Supervisor. Call Start to restore persisted state.
 func New(o Options) *Supervisor {
 	if o.LogDir == "" {
-		o.LogDir = "/var/log/falak"
+		o.LogDir = "/var/log/forest"
 	}
 	if o.Sink == nil {
 		o.Sink = obs.Nop{}
@@ -122,7 +124,7 @@ func (s *Supervisor) Register(reg *commands.Registry) {
 type (
 	ApplyPayload struct {
 		Programs []Program `json:"programs"`
-		// Slices is the full desired set of falak-<name>.slice units (programs' and PHP-FPM masters' limits).
+		// Slices is the full desired set of forest-<name>.slice units (programs' and PHP-FPM masters' limits).
 		Slices []cgroup.Slice `json:"slices,omitempty"`
 	}
 	ApplyResult struct {
@@ -194,21 +196,66 @@ func (s *Supervisor) Start(ctx context.Context) error {
 	return err
 }
 
-// stopOrphanScopes stops the falak-proc-*.scope units no restored program instance owns: programs of an agent that
+// AcquireHandoff reserves the supervisor for an agent restart: it fails closed while any program is supervised
+// (including one waiting for its secrets): the new agent cannot take over processes owned by this one. While the
+// reservation is held, proc.apply and proc.restart are refused so no program starts that the restart would orphan.
+// The returned release is idempotent and never clears a later reservation.
+func (s *Supervisor) AcquireHandoff() (func(), error) {
+	s.applyMu.Lock()
+	defer s.applyMu.Unlock()
+	if s.handoffPending {
+		return nil, errors.New("agent handoff already pending")
+	}
+	s.mu.Lock()
+	seen := make(map[string]bool, len(s.programs)+len(s.waiting))
+	names := make([]string, 0, len(s.programs)+len(s.waiting))
+	for name := range s.programs {
+		if !seen[name] {
+			seen[name] = true
+			names = append(names, name)
+		}
+	}
+	for name := range s.waiting {
+		if !seen[name] {
+			seen[name] = true
+			names = append(names, name)
+		}
+	}
+	s.mu.Unlock()
+	if len(names) > 0 {
+		sort.Strings(names)
+		return nil, fmt.Errorf("agent handoff unsafe: supervised programs present (%s); no process ownership transfer is available", strings.Join(names, ", "))
+	}
+	s.handoffPending = true
+	s.handoffGen++
+	gen := s.handoffGen
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			s.applyMu.Lock()
+			defer s.applyMu.Unlock()
+			if s.handoffGen == gen {
+				s.handoffPending = false
+			}
+		})
+	}, nil
+}
+
+// stopOrphanScopes stops the forest-proc-*.scope units no restored program instance owns: programs of an agent that
 // crashed run on in their scopes (outside the agent's cgroup), and a program removed meanwhile would never be stopped.
 // The scopes of restored programs are stopped by their own launch.
 func (s *Supervisor) stopOrphanScopes(ctx context.Context, restored []Program) {
 	if s.opts.Slices == nil {
 		return
 	}
-	res, err := s.opts.Systemd.Run(ctx, runner.Cmd{Name: "systemctl", Args: []string{"list-units", "--type=scope", "--all", "--plain", "--no-legend", "--no-pager", "falak-proc-*"}})
+	res, err := s.opts.Systemd.Run(ctx, runner.Cmd{Name: "systemctl", Args: []string{"list-units", "--type=scope", "--all", "--plain", "--no-legend", "--no-pager", "forest-proc-*"}})
 	if err != nil || res.ExitCode != 0 {
 		return
 	}
 	owned := map[string]bool{}
 	for _, p := range restored {
 		for i := 0; i < max(1, p.Numprocs); i++ {
-			owned["falak-proc-"+p.Name+"-"+itoa(i)+".scope"] = true
+			owned["forest-proc-"+p.Name+"-"+itoa(i)+".scope"] = true
 		}
 	}
 	for _, line := range strings.Split(string(res.Stdout), "\n") {
@@ -252,12 +299,19 @@ func (s *Supervisor) Shutdown() {
 
 // Apply converges to the desired program set (which replaces any program waiting for its secrets).
 func (s *Supervisor) Apply(ctx context.Context, desired []Program) (ApplyResult, error) {
-	return s.apply(ctx, desired, nil)
+	s.applyMu.Lock()
+	defer s.applyMu.Unlock()
+	return s.applyLocked(ctx, desired, nil)
 }
 
 // ApplyWithSlices converges the slices first (new limits apply live, programs moving into a slice find it ready),
 // then the programs, then removes the slices nothing uses any more.
 func (s *Supervisor) ApplyWithSlices(ctx context.Context, desired []Program, slices []cgroup.Slice) (ApplyResult, error) {
+	s.applyMu.Lock()
+	defer s.applyMu.Unlock()
+	if s.handoffPending {
+		return ApplyResult{}, errors.New("agent handoff pending: proc.apply refused")
+	}
 	// Invalid slices are skipped and reported, never the whole set: one service's bad limits must not stop the others.
 	valid, errs := cgroup.Partition(slices)
 	if s.opts.Slices == nil && len(valid) > 0 {
@@ -295,7 +349,7 @@ func (s *Supervisor) ApplyWithSlices(ctx context.Context, desired []Program, sli
 		}
 		programs[i] = p
 	}
-	res, err := s.Apply(ctx, programs)
+	res, err := s.applyLocked(ctx, programs, nil)
 	if len(errs) > 0 {
 		res.SliceErrors = errs
 	}
@@ -372,7 +426,17 @@ func (s *Supervisor) restartsOnce(counts *resources.Counter, add func(resources.
 }
 
 func (s *Supervisor) apply(ctx context.Context, desired []Program, waiting map[string]waitingProgram) (ApplyResult, error) {
+	s.applyMu.Lock()
+	defer s.applyMu.Unlock()
+	return s.applyLocked(ctx, desired, waiting)
+}
+
+// applyLocked converges the desired set; the caller holds applyMu.
+func (s *Supervisor) applyLocked(ctx context.Context, desired []Program, waiting map[string]waitingProgram) (ApplyResult, error) {
 	res := ApplyResult{Started: []string{}, Stopped: []string{}, Restarted: []string{}, Unchanged: []string{}}
+	if s.handoffPending {
+		return res, errors.New("agent handoff pending: proc.apply refused")
+	}
 	want := map[string]Program{}
 	for _, p := range desired {
 		if err := p.validate(); err != nil {
@@ -383,8 +447,6 @@ func (s *Supervisor) apply(ctx context.Context, desired []Program, waiting map[s
 		}
 		want[p.Name] = p.withDefaults(s.opts.LogDir)
 	}
-	s.applyMu.Lock()
-	defer s.applyMu.Unlock()
 
 	s.mu.Lock()
 	var toStop []*program
@@ -485,6 +547,9 @@ func (s *Supervisor) RestartSite(ctx context.Context, site string) ([]string, er
 func (s *Supervisor) Restart(ctx context.Context, names []string) error {
 	s.applyMu.Lock()
 	defer s.applyMu.Unlock()
+	if s.handoffPending {
+		return errors.New("agent handoff pending: proc.restart refused")
+	}
 	s.mu.Lock()
 	var targets []*program
 	if len(names) == 0 {

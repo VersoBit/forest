@@ -1,17 +1,17 @@
 <?php
 
-namespace Falak\Security\Application\Actions;
+namespace Forest\Security\Application\Actions;
 
-use Falak\Databases\Contracts\BackupPosture;
-use Falak\Network\Contracts\Firewalls;
-use Falak\Security\Domain\Enums\AuditStatus;
-use Falak\Security\Domain\Models\Audit;
-use Falak\Security\Domain\Models\Finding;
-use Falak\Security\Domain\Score;
-use Falak\Security\Events\CriticalFindingDetected;
-use Falak\Security\Events\SecurityScoreDropped;
-use Falak\Security\Events\UnexpectedPortDetected;
-use Falak\Servers\Contracts\ServerDirectory;
+use Forest\Databases\Contracts\BackupPosture;
+use Forest\Network\Contracts\Firewalls;
+use Forest\Security\Domain\Enums\AuditStatus;
+use Forest\Security\Domain\Models\Audit;
+use Forest\Security\Domain\Models\Finding;
+use Forest\Security\Domain\Score;
+use Forest\Security\Events\CriticalFindingDetected;
+use Forest\Security\Events\SecurityScoreDropped;
+use Forest\Security\Events\UnexpectedPortDetected;
+use Forest\Servers\Contracts\ServerDirectory;
 use Illuminate\Support\Facades\DB;
 
 /**

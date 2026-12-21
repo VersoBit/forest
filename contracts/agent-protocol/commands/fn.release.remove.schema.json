@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://falak.sh/agent-protocol/commands/fn.release.remove.schema.json",
-  "title": "fn.release.remove — deregister a function from falak-fn-gateway, remove its containers and releases",
-  "x-falak-redeliverable": true,
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/fn.release.remove.schema.json",
+  "title": "fn.release.remove — deregister a function from forest-fn-gateway, remove its containers and releases",
+  "x-forest-redeliverable": true,
   "type": "object",
   "additionalProperties": false,
   "required": [

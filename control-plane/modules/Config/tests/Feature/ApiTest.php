@@ -1,10 +1,10 @@
 <?php
 
-use Falak\Config\Domain\Enums\RunStatus;
-use Falak\Config\Domain\Enums\RunTrigger;
-use Falak\Config\Domain\Models\ConfigRun;
-use Falak\Identity\Application\Actions\CreateApiToken;
-use Falak\Identity\Contracts\Role;
+use Forest\Config\Domain\Enums\RunStatus;
+use Forest\Config\Domain\Enums\RunTrigger;
+use Forest\Config\Domain\Models\ConfigRun;
+use Forest\Identity\Application\Actions\CreateApiToken;
+use Forest\Identity\Contracts\Role;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -65,7 +65,7 @@ it('answers 422 in the contract shape for an invalid file and 409 without an ena
 
     $this->postJson("/api/v1/projects/{$project}/config/plan", ['file' => CONFIG_API_FILE, 'environment' => 'production'])
         ->assertStatus(422)
-        ->assertJsonPath('message', 'falak.yaml is invalid (1 error).')
+        ->assertJsonPath('message', 'forest.yaml is invalid (1 error).')
         ->assertJsonPath('errors.file.0', '/units/web/deploy/strategy: The data should match one item from enum.')
         ->assertJsonPath('config_errors.0.line', 8)
         ->assertJsonPath('config_errors.0.column', 17)

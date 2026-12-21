@@ -5,23 +5,23 @@ import (
 	"io"
 	"strings"
 
-	"github.com/OthmanHaba/falak/agent/internal/hostfs"
-	"github.com/OthmanHaba/falak/agent/internal/localedge"
-	"github.com/OthmanHaba/falak/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/localedge"
+	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
-// RefreshEdgeUnit brings an existing falak-edge.service written by an older agent up to the current unit, keeping its
+// RefreshEdgeUnit brings an existing forest-edge.service written by an older agent up to the current unit, keeping its
 // user, binary, FrankenPHP mode and groups. Only provisioning (and FrankenPHP installs) wrote the unit, so a server
-// provisioned before v0.10 kept a unit without RuntimeDirectory=falak-edge: /run/falak-edge never existed and Caddy
+// provisioned before v0.10 kept a unit without RuntimeDirectory=forest-edge: /run/forest-edge never existed and Caddy
 // refused every config that moved its admin API to the unix socket there. Called at agent start, which follows every
-// agent upgrade, and after falak-ctl made this the control-plane machine (the edge moves into falak.slice). No unit,
-// or one Falak doesn't manage: nothing to do. Restarts the edge only when the unit changed.
+// agent upgrade, and after forest-ctl made this the control-plane machine (the edge moves into forest.slice). No unit,
+// or one Forest doesn't manage: nothing to do. Restarts the edge only when the unit changed.
 func RefreshEdgeUnit(ctx context.Context, r runner.Runner, fs hostfs.FS) (bool, error) {
 	b, err := fs.ReadFile(EdgeUnitPath)
-	if err != nil || !strings.HasPrefix(string(b), "# Managed by Falak") {
+	if err != nil || !strings.HasPrefix(string(b), "# Managed by Forest") {
 		return false, nil
 	}
-	// Also when the machine became (or stopped being) the control-plane host: the edge moves into or out of falak.slice.
+	// Also when the machine became (or stopped being) the control-plane host: the edge moves into or out of forest.slice.
 	local, err := localedge.Load(fs, localedge.Path)
 	if err != nil {
 		return false, err
@@ -32,7 +32,7 @@ func RefreshEdgeUnit(ctx context.Context, r runner.Runner, fs hostfs.FS) (bool, 
 			slice = strings.TrimSpace(v)
 		}
 	}
-	if strings.Contains(string(b), "\nRuntimeDirectory=falak-edge\n") && slice == local.Slice() {
+	if strings.Contains(string(b), "\nRuntimeDirectory=forest-edge\n") && slice == local.Slice() {
 		return false, nil
 	}
 	u := EdgeUnit{FrankenPHP: strings.Contains(string(b), "PHPRC=")}

@@ -1,8 +1,8 @@
 <?php
 
-namespace Falak\Sites\Contracts;
+namespace Forest\Sites\Contracts;
 
-use Falak\Sites\Contracts\Exceptions\EnvironmentChanged;
+use Forest\Sites\Contracts\Exceptions\EnvironmentChanged;
 
 /**
  * Edits of a site's environment variables by other modules (e.g. Secrets promoting a variable to a secret).

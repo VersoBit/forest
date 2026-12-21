@@ -20,7 +20,7 @@ import {
     Tag,
     Textarea,
     toast,
-} from '@/components/falak';
+} from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { Link } from '@inertiajs/react';

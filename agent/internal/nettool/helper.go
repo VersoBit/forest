@@ -12,7 +12,7 @@ import (
 // ExitTimeout is the exit code of a run stopped by its timeout (as timeout(1)).
 const ExitTimeout = 124
 
-// HelperCommand is the agent subcommand that runs one tool: `falak-agent nettool`, the HelperSpec JSON on stdin (not
+// HelperCommand is the agent subcommand that runs one tool: `forest-agent nettool`, the HelperSpec JSON on stdin (not
 // argv: it would show in every process listing, the container's resolv.conf and hosts included).
 const HelperCommand = "nettool"
 
@@ -23,7 +23,7 @@ const maxSpec = 256 << 10
 // tool with its output on w. It returns the process exit code.
 func Main(ctx context.Context, args []string, stdin io.Reader, w io.Writer) int {
 	if len(args) != 0 {
-		fmt.Fprintln(w, "usage: falak-agent nettool < spec.json")
+		fmt.Fprintln(w, "usage: forest-agent nettool < spec.json")
 		return 2
 	}
 	raw, err := io.ReadAll(io.LimitReader(stdin, maxSpec+1))

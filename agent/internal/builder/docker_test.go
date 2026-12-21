@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/runner"
-	"github.com/OthmanHaba/falak/agent/internal/runner/runnertest"
+	"github.com/VersoBit/forest/agent/internal/runner"
+	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
 const digest = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
@@ -31,7 +31,7 @@ func writeMetadata(c runnertest.Call) (runner.Result, error) {
 func TestDockerBuildxGeneratedDockerfile(t *testing.T) {
 	f := &runnertest.Fake{}
 	fakeGit(t, f, filepath.Join(fixtures, "next"))
-	f.On("docker buildx inspect", runner.Result{ExitCode: 1, Stderr: []byte("no builder \"falak\" found")})
+	f.On("docker buildx inspect", runner.Result{ExitCode: 1, Stderr: []byte("no builder \"forest\" found")})
 	var dockerfile, dockerCfg string
 	f.OnFunc("docker buildx build", func(c runnertest.Call) (runner.Result, error) {
 		for i, a := range c.Args {
@@ -51,7 +51,7 @@ func TestDockerBuildxGeneratedDockerfile(t *testing.T) {
 	b := newBuilder(t, f)
 	var out bytes.Buffer
 	job := Job{ID: "b-docker", Mode: ModeDocker, Repo: Repo{URL: "https://x/y.git"}, Docker: &DockerSpec{
-		Image: "registry.falak.test:5000/acme/web:01JB", Tags: []string{"registry.falak.test:5000/acme/web:latest"},
+		Image: "registry.forest.test:5000/acme/web:01JB", Tags: []string{"registry.forest.test:5000/acme/web:latest"},
 		BuildArgs: map[string]string{"Z_ARG": "1", "A_ARG": "2"}, Platforms: []string{"linux/amd64", "linux/arm64"},
 		Registry: &RegistryAuth{Username: "robot", Password: "hunter2-pass"},
 	}}
@@ -59,10 +59,10 @@ func TestDockerBuildxGeneratedDockerfile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out.String())
 	}
-	if res.Image == nil || res.Image.Digest != digest || res.Image.Pinned != "registry.falak.test:5000/acme/web@"+digest || res.Image.Ref != job.Docker.Image {
+	if res.Image == nil || res.Image.Digest != digest || res.Image.Pinned != "registry.forest.test:5000/acme/web@"+digest || res.Image.Ref != job.Docker.Image {
 		t.Fatalf("image = %+v", res.Image)
 	}
-	if !f.Ran("docker buildx create --name falak --driver docker-container") {
+	if !f.Ran("docker buildx create --name forest --driver docker-container") {
 		t.Fatalf("builder not created: %v", f.Lines())
 	}
 	var build runnertest.Call
@@ -73,13 +73,13 @@ func TestDockerBuildxGeneratedDockerfile(t *testing.T) {
 	}
 	args := build.Args
 	cache := filepath.Join(b.CacheDir, "buildkit", cacheKey("", "https://x/y.git", ""))
-	wantSeq := []string{"buildx", "build", "--progress", "plain", "--builder", "falak", "--file"}
+	wantSeq := []string{"buildx", "build", "--progress", "plain", "--builder", "forest", "--file"}
 	if strings.Join(args[:7], " ") != strings.Join(wantSeq, " ") {
 		t.Fatalf("args = %v", args)
 	}
 	line := strings.Join(args, " ")
 	for _, want := range []string{
-		"--tag registry.falak.test:5000/acme/web:01JB --tag registry.falak.test:5000/acme/web:latest",
+		"--tag registry.forest.test:5000/acme/web:01JB --tag registry.forest.test:5000/acme/web:latest",
 		"--platform linux/amd64,linux/arm64",
 		"--build-arg A_ARG=2 --build-arg Z_ARG=1",
 		"--cache-to type=local,dest=" + cache + ",mode=max",
@@ -101,7 +101,7 @@ func TestDockerBuildxGeneratedDockerfile(t *testing.T) {
 		t.Fatalf("generated Dockerfile:\n%s", dockerfile)
 	}
 	wantAuth := base64.StdEncoding.EncodeToString([]byte("robot:hunter2-pass"))
-	if !strings.Contains(dockerCfg, `"registry.falak.test:5000"`) || !strings.Contains(dockerCfg, wantAuth) {
+	if !strings.Contains(dockerCfg, `"registry.forest.test:5000"`) || !strings.Contains(dockerCfg, wantAuth) {
 		t.Fatalf("docker config = %s", dockerCfg)
 	}
 	if strings.Contains(out.String(), "hunter2-pass") {
@@ -212,9 +212,58 @@ func TestDockerPushWithoutDigestFails(t *testing.T) {
 	}
 }
 
+func TestGenerateDockerfilePHP86BuildsVerifiedRedisAndIgbinary(t *testing.T) {
+	df, err := GenerateDockerfile(Plan{Runtime: "php", Framework: "laravel", Provider: "laravel", PHPVersion: "8.6", Port: 8080})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"FROM dunglas/frankenphp:1-php8.6",
+		"RUN install-php-extensions pdo_mysql pdo_pgsql intl mbstring zip bcmath pcntl opcache",
+		"https://github.com/igbinary/igbinary/archive/938c05d3eb953663b20f4bcc7ca5b4cafb249b52.tar.gz",
+		"b7d0b2f7062f3d06d227a687c9b271df84657e306cf6e444458751c489f422e6",
+		"docker-php-ext-enable igbinary",
+		"https://pecl.php.net/get/redis-6.4.0RC3.tgz",
+		"c5d77fdc847ace8168e5aa6167257d0c5fd0e4eda12c27477733f1548fd98b92",
+		"./configure --enable-redis-igbinary",
+		"docker-php-ext-enable redis",
+		`Redis::SERIALIZER_IGBINARY`,
+		`"pdo_mysql", "pdo_pgsql", "redis", "intl", "mbstring", "zip", "bcmath", "pcntl", "Zend OPcache", "igbinary"`,
+	} {
+		if !strings.Contains(df, want) {
+			t.Errorf("missing %q in\n%s", want, df)
+		}
+	}
+	if strings.Contains(df, "install-php-extensions pdo_mysql pdo_pgsql redis") {
+		t.Errorf("PHP 8.6 must not ask install-php-extensions for remote redis without PECL:\n%s", df)
+	}
+	ig := strings.Index(df, "docker-php-ext-enable igbinary")
+	redis := strings.Index(df, "docker-php-ext-enable redis")
+	if ig == -1 || redis == -1 || ig > redis {
+		t.Errorf("igbinary must be built before redis:\n%s", df)
+	}
+}
+
+func TestGenerateDockerfilesOlderPHPVersionsKeepExistingExtensionInstaller(t *testing.T) {
+	for _, version := range []string{"", "8.3", "8.4", "8.5"} {
+		df, err := GenerateDockerfile(Plan{Runtime: "php", Framework: "laravel", Provider: "laravel", PHPVersion: version, Port: 8080})
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantFrom := "FROM dunglas/frankenphp:1-php" + firstNonEmpty(version, "8.4")
+		if !strings.Contains(df, wantFrom) ||
+			!strings.Contains(df, "RUN install-php-extensions pdo_mysql pdo_pgsql redis intl mbstring zip bcmath pcntl opcache") {
+			t.Errorf("PHP %q changed:\n%s", version, df)
+		}
+		if strings.Contains(df, "938c05d3eb953663b20f4bcc7ca5b4cafb249b52") || strings.Contains(df, "redis-6.4.0RC3") {
+			t.Errorf("PHP %q must not use the PHP 8.6 source build path:\n%s", version, df)
+		}
+	}
+}
+
 func TestGenerateDockerfiles(t *testing.T) {
 	for fixture, wants := range map[string][]string{
-		"laravel":     {"FROM node:22-slim AS assets", "RUN npm ci --include=dev", "FROM dunglas/frankenphp:1-php8.3", "COPY --from=assets /app/public /app/public", "RUN composer install --no-dev", "ENV SERVER_NAME=:8080"},
+		"laravel":     {"FROM node:22-slim AS assets", "RUN npm ci --include=dev", "FROM dunglas/frankenphp:1-php8.3", "RUN install-php-extensions pdo_mysql pdo_pgsql redis intl mbstring zip bcmath pcntl opcache", "COPY --from=assets /app/public /app/public", "RUN composer install --no-dev", "ENV SERVER_NAME=:8080"},
 		"bun":         {"FROM oven/bun:1", "RUN bun install --frozen-lockfile", "RUN rm -rf node_modules && bun install --production", `CMD ["sh", "-c", "bun index.ts"]`},
 		"static":      {"FROM caddy:2-alpine", "COPY . /srv", "--listen\", \":8080"},
 		"vite-static": {"FROM node:20-slim AS build", "RUN corepack enable", "COPY --from=build /app/dist /srv"},

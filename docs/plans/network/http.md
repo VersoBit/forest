@@ -8,16 +8,16 @@ protocol and TLS versions of clients, and request ID linking from an access line
 Index and shared rules: [OBSERVABILITY.md, phase 4](../OBSERVABILITY.md#phase-4-network-v017x).
 
 ```
-Caddy (falak-edge) ── JSON access log /var/log/falak/access/<slug>.log
+Caddy (forest-edge) ── JSON access log /var/log/forest/access/<slug>.log
       │   (with edge.request_id: X-Request-Id stamped, passed upstream, echoed in the response)
       ▼
 agent logs.Tailer ── ParseAccessLine ──► Loki records kind=access (structured metadata, + new fields below)
       │
       └─► httpstats.Aggregator (every record, health checks left out)
-             └─► OTLP metrics falak.net.http.* every 60 s, per site ──► VictoriaMetrics (30 d)
+             └─► OTLP metrics forest.net.http.* every 60 s, per site ──► VictoriaMetrics (30 d)
 
 control plane (Telemetry module, "Traffic")
-  ├─ HTTP tab of a site / edge card of a server: charts from falak_net_http_* (Loki fallback), drill-down tables from LogQL
+  ├─ HTTP tab of a site / edge card of a server: charts from forest_net_http_* (Loki fallback), drill-down tables from LogQL
   ├─ EvaluateHttpTraffic (every 5 min, per organization, LogQL): slow endpoints → performance Issues, probes → security
   │    Issues, 5xx spike / scanner surge / slow endpoint alerts
   ├─ RecordBandwidth (every 10 min): hourly bytes per site → telemetry_http_bandwidth, monthly alert threshold
@@ -38,7 +38,7 @@ attributes and gains, all as **structured metadata** (never Loki labels: stream 
 | `tls.cipher` | `tls_cipher` | Go's name of the suite (`TLS_AES_128_GCM_SHA256`) |
 | `url.route` | `url_route` | the normalized path (below) |
 | `http.request.id` | `http_request_id` | the request id (edge-stamped, see Request IDs) |
-| `falak.threat.category` / `falak.threat.rule` | `falak_threat_category` / `falak_threat_rule` | a probe or attack pattern the request matched (below) |
+| `forest.threat.category` / `forest.threat.rule` | `forest_threat_category` / `forest_threat_rule` | a probe or attack pattern the request matched (below) |
 | trace id of the record | `trace_id` | from an incoming W3C `traceparent` header, when the client sent one |
 
 No feature is needed: records are free-form, older control planes ignore the fields, older agents' records just lack
@@ -86,25 +86,25 @@ Top-N tables need the raw dimensions (paths, IPs, user agents), which as metric 
 rule forbids client IPs as labels), so they stay in Loki, queried over the selected range only.
 
 `httpstats.Aggregator` (agent) receives every parsed access record (`logs.AccessObserver`), leaves out the control
-plane's health checks (`Falak-HealthCheck/*`), and every 60 s emits one ResourceMetrics per site (`service.name` = the
-site slug, enriched by the relay like every site resource; scope `falak-agent/http`, which like the workload scope
+plane's health checks (`Forest-HealthCheck/*`), and every 60 s emits one ResourceMetrics per site (`service.name` = the
+site slug, enriched by the relay like every site resource; scope `forest-agent/http`, which like the workload scope
 gets no deployment / release ids). Cumulative counters from agent start; series of a site that sent nothing for an
 hour are dropped.
 
 | Metric (OTLP) | Type | Unit | Attributes | Prometheus name |
 |---|---|---|---|---|
-| `falak.net.http.requests` | counter | {request} | `http.response.status_class` (`1xx` … `5xx`) | `falak_net_http_requests_total` |
-| `falak.net.http.io` | counter | By | `network.io.direction` (`receive` = request bodies, `transmit` = response bodies) | `falak_net_http_io_bytes_total` |
-| `falak.net.http.server.duration` | histogram | ms | — (buckets 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000) | `falak_net_http_server_duration_milliseconds_bucket` / `_sum` / `_count` |
-| `falak.net.http.protocol` | counter | {request} | `network.protocol.version` (`1.0`, `1.1`, `2`, `3`, `other`) | `falak_net_http_protocol_total` |
-| `falak.net.http.tls` | counter | {request} | `tls.protocol.version` (`1.0` … `1.3`, `none`, `other`) | `falak_net_http_tls_total` |
-| `falak.net.http.threats` | counter | {request} | `falak.threat.category` (the four above) | `falak_net_http_threats_total` |
+| `forest.net.http.requests` | counter | {request} | `http.response.status_class` (`1xx` … `5xx`) | `forest_net_http_requests_total` |
+| `forest.net.http.io` | counter | By | `network.io.direction` (`receive` = request bodies, `transmit` = response bodies) | `forest_net_http_io_bytes_total` |
+| `forest.net.http.server.duration` | histogram | ms | — (buckets 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000) | `forest_net_http_server_duration_milliseconds_bucket` / `_sum` / `_count` |
+| `forest.net.http.protocol` | counter | {request} | `network.protocol.version` (`1.0`, `1.1`, `2`, `3`, `other`) | `forest_net_http_protocol_total` |
+| `forest.net.http.tls` | counter | {request} | `tls.protocol.version` (`1.0` … `1.3`, `none`, `other`) | `forest_net_http_tls_total` |
+| `forest.net.http.threats` | counter | {request} | `forest.threat.category` (the four above) | `forest_net_http_threats_total` |
 
 Labels are fixed sets: at most 5 + 2 + 12 + 5 + 6 + 4 series per site. The edge view of a server is the same metrics
-summed over the sites it serves (`falak_server_id`). Sites are selected by `falak_org_id` + `service_name` (the slug),
+summed over the sites it serves (`forest_server_id`). Sites are selected by `forest_org_id` + `service_name` (the slug),
 like their access log, so a load balancer's records count too (its agent may know the site only by slug).
 
-Agents without the aggregator (before v0.17) have no `falak_net_http_*` series: the charts fall back to the LogQL of
+Agents without the aggregator (before v0.17) have no `forest_net_http_*` series: the charts fall back to the LogQL of
 phase 1 (requests / 5xx / p95) plus `sum_over_time(… | unwrap http_response_body_size)` for bytes; protocol and TLS
 charts stay empty for them (the panel says the agent needs an update).
 
@@ -122,7 +122,7 @@ range (`query_range` with start = end):
 | Status codes | `sum by (http_response_status_code) (count_over_time(sel [R]))` |
 | Protocols / TLS | `sum by (network_protocol_version)` / `sum by (tls_protocol_version)` over the range (from metrics when present) |
 | Countries / networks | top 500 client IPs (as above), looked up in the control plane, summed by country and by ASN |
-| Threats | `topk(100, sum by (client_address, falak_threat_rule) (count_over_time(sel \| falak_threat_rule!="" [R])))` + 404 storms (`sum by (client_address) (count_over_time(sel \| http_response_status_code="404" [R]))` ≥ 50) |
+| Threats | `topk(100, sum by (client_address, forest_threat_rule) (count_over_time(sel \| forest_threat_rule!="" [R])))` + 404 storms (`sum by (client_address) (count_over_time(sel \| http_response_status_code="404" [R]))` ≥ 50) |
 
 Ranges: 1h, 6h, 24h, 7d (Loki keeps 15 days). A range query costs one Loki query per table; the panel loads tables on
 demand (the tab shown).
@@ -160,9 +160,9 @@ Settings per site (`telemetry_http_settings`, `PUT /telemetry/sites/{id}/http/se
 `RecordBandwidth` (every 10 minutes) recomputes the last two complete hours per organization and upserts
 `telemetry_http_bandwidth` (site × hour: bytes out, bytes in, requests):
 
-- per edge (site × server): `sum by (service_name, falak_server_id, network_io_direction) (increase(falak_net_http_io_bytes_total{falak_org_id="…"}[1h]))`
+- per edge (site × server): `sum by (service_name, forest_server_id, network_io_direction) (increase(forest_net_http_io_bytes_total{forest_org_id="…"}[1h]))`
   at the hour's end (and requests); an edge without the series in that hour (an agent before v0.17) counts from its
-  access log, `sum by (service_name, falak_server_id) (sum_over_time({org, kind=access} | unwrap http_response_body_size | __error__="" [1h]))`.
+  access log, `sum by (service_name, forest_server_id) (sum_over_time({org, kind=access} | unwrap http_response_body_size | __error__="" [1h]))`.
   A site served by old and new agents side by side is counted whole and never twice (each edge from one source).
 - The month is the sum of its hours (UTC), kept 400 days (`telemetry.http.bandwidth_retention_days`) so last year's
   month can be compared. Response bodies only: headers and TLS overhead are not counted (documented in the UI).
@@ -173,13 +173,13 @@ Settings per site (`telemetry_http_settings`, `PUT /telemetry/sites/{id}/http/se
 
 The control plane downloads **DB-IP IP to Country Lite** and **IP to ASN Lite** (mmdb, CC BY 4.0, free, no account)
 once a month: `RefreshGeoDatabases` runs daily and fetches when a file is missing or older than 32 days, from
-`telemetry.geoip.country_url` / `asn_url` (env `FALAK_GEOIP_COUNTRY_URL`, `FALAK_GEOIP_ASN_URL`; defaults
+`telemetry.geoip.country_url` / `asn_url` (env `FOREST_GEOIP_COUNTRY_URL`, `FOREST_GEOIP_ASN_URL`; defaults
 `https://download.db-ip.com/free/dbip-country-lite-{Y}-{m}.mmdb.gz` and `…/dbip-asn-lite-{Y}-{m}.mmdb.gz`;
 `{Y}` / `{m}` are the current month, the previous month is tried when the current one is not published yet).
 The download is capped at `telemetry.geoip.max_bytes` (200 MB, compressed and decompressed alike; the Lite files are
 5–40 MB), gunzipped to `storage/app/geoip/<name>.mmdb.tmp`, opened to check it is a MaxMind DB of the expected kind
 (`database_type` naming the country or ASN database) and renamed over the old one; a failed download keeps the old
-file. `FALAK_GEOIP_ENABLED=false` turns it off (air-gapped
+file. `FOREST_GEOIP_ENABLED=false` turns it off (air-gapped
 installs).
 
 Lookups happen in the control plane (`GeoDatabases` with `MaxMindReader`, a small pure-PHP MaxMind DB reader: no extension, no package) on
@@ -202,7 +202,7 @@ country or network, and in the docs.
   source }`); stream C (protection) registers "Block IP" there. This stream only renders the slot.
 - **Security Issues** (Insights kind `security`, added to `IssueKind` additively): `EvaluateHttpTraffic` counts, per
   site and rule, the threat hits of the last complete 5-minute window
-  (`sum by (service_name, falak_threat_rule) (count_over_time({org, kind=access} | falak_threat_rule!="" [5m]))`), and
+  (`sum by (service_name, forest_threat_rule) (count_over_time({org, kind=access} | forest_threat_rule!="" [5m]))`), and
   404s per client IP (`404_storm`: ≥ `telemetry.http.storm_404` (100) 404s from one IP in the window). A site and rule
   with at least `telemetry.http.security_min_hits` (20) hits in the window is recorded through the Insights contract
   `SecurityFindings::scanner()` (fingerprint `sha256("http|<site id>|<rule>")`, title `Scanner probing /.env files`,
@@ -302,19 +302,19 @@ Endpoints (JSON, Telemetry module):
 | Piece | Older agent | Older control plane |
 |---|---|---|
 | New record attributes | absent: tables fall back (`url_path`), protocol / TLS / threats empty | ignored (metadata) |
-| `falak.net.http.*` | absent: charts from LogQL | unused series |
+| `forest.net.http.*` | absent: charts from LogQL | unused series |
 | `edge.request_id` | field stripped, config unchanged | never sent |
 
 ## Configuration and names
 
 | | |
 |---|---|
-| Agent | `logs.NormalizeRoute`, `logs.ClassifyThreat`, `logs.AccessObserver` (tailer hook), package `httpstats` (`Aggregator`, scope `falak-agent/http`), `edge.Payload.RequestID`, feature `edge.request_id` |
+| Agent | `logs.NormalizeRoute`, `logs.ClassifyThreat`, `logs.AccessObserver` (tailer hook), package `httpstats` (`Aggregator`, scope `forest-agent/http`), `edge.Payload.RequestID`, feature `edge.request_id` |
 | Control plane | `Telemetry\Application\Queries\HttpQueries`, `Application\Http\EvaluateHttpTraffic` / `RecordBandwidth`, job `AnalyzeHttpTraffic` (`evaluate` every 5 min, `bandwidth` every 10 min), `RefreshGeoDatabases` (daily 04:17), `Infrastructure\Geo\MaxMindReader` / `GeoDatabases`, `HttpTrafficController`, tables `telemetry_http_settings`, `telemetry_http_bandwidth` |
 | Insights | `PerformanceFindings` (`slowEndpoint`, `recoverSlowEndpoints`, `openSlowEndpoints`), `SecurityFindings` (`scanner`, `openScanners`), `IssueKind::Security` |
 | UI | Site tab `http` (order 350), server section `telemetry.edge-traffic`, slot `registerIpActions()` / `ipActionsFor()` (`network.ip-actions`) |
 | Settings | Observability → Request IDs (`telemetry_settings.request_id_linking`, off by default; contract `RequestIdLinking`, event `RequestIdLinkingChanged`) |
-| Env | `FALAK_HTTP_SLOW_MS` (1000), `FALAK_GEOIP_ENABLED`, `FALAK_GEOIP_PATH` (`storage/app/geoip`), `FALAK_GEOIP_COUNTRY_URL`, `FALAK_GEOIP_ASN_URL`; the rest under `telemetry.http` |
+| Env | `FOREST_HTTP_SLOW_MS` (1000), `FOREST_GEOIP_ENABLED`, `FOREST_GEOIP_PATH` (`storage/app/geoip`), `FOREST_GEOIP_COUNTRY_URL`, `FOREST_GEOIP_ASN_URL`; the rest under `telemetry.http` |
 
 ## Not in this stream
 

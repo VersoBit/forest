@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/OthmanHaba/falak/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/commands"
 )
 
 func TestApplyPayloadSecretsAreTheMaskedEnvValues(t *testing.T) {

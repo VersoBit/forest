@@ -38,6 +38,24 @@ func setXattrOnce(p, name string, want []byte) (bool, error) {
 	return err == nil, err
 }
 
+// grantEdgeReadFile grants the edge user read access to an env file through its POSIX access ACL. Atomic rewrites
+// replace the inode, so the ACL is applied after every write; a host without the edge user has nothing to grant.
+func grantEdgeReadFile(path string) error {
+	u, err := user.Lookup(EdgeUser)
+	if err != nil {
+		var unknown user.UnknownUserError
+		if errors.As(err, &unknown) {
+			return nil
+		}
+		return err
+	}
+	uid, err := strconv.ParseUint(u.Uid, 10, 32)
+	if err != nil {
+		return err
+	}
+	return syscall.Setxattr(path, aclAccessXattr, edgeReadACL(envFileMode, uint32(uid)), 0)
+}
+
 // closeDir makes a release or shared directory 0750 so other local users cannot enter it (bootstrap/cache/config.php
 // and .env hold the database password and APP_KEY), while the edge user keeps r-x through an ACL entry. Without
 // ACL support the directory stays 0755 (a Caddy edge outside the site group would lose its static files) and false

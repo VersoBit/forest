@@ -1,22 +1,22 @@
 <?php
 
-namespace Falak\Secrets\Http\Controllers\Api;
+namespace Forest\Secrets\Http\Controllers\Api;
 
-use Falak\Identity\Contracts\CurrentOrganization;
-use Falak\Identity\Contracts\OrganizationAccess;
-use Falak\Kernel\Http\Controller;
-use Falak\Secrets\Application\Actions\CreateSecret;
-use Falak\Secrets\Application\Actions\DeleteSecret;
-use Falak\Secrets\Application\Actions\RevealSecret;
-use Falak\Secrets\Application\Actions\RollBackSecret;
-use Falak\Secrets\Application\Actions\SetSecretValue;
-use Falak\Secrets\Application\Scopes;
-use Falak\Secrets\Contracts\Data\SecretAccessor;
-use Falak\Secrets\Contracts\SecretScope;
-use Falak\Secrets\Domain\Models\Secret;
-use Falak\Secrets\Domain\Policies\SecretPolicy;
-use Falak\Secrets\Http\Controllers\PresentsSecrets;
-use Falak\Secrets\Http\Requests\SecretRules;
+use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Kernel\Http\Controller;
+use Forest\Secrets\Application\Actions\CreateSecret;
+use Forest\Secrets\Application\Actions\DeleteSecret;
+use Forest\Secrets\Application\Actions\RevealSecret;
+use Forest\Secrets\Application\Actions\RollBackSecret;
+use Forest\Secrets\Application\Actions\SetSecretValue;
+use Forest\Secrets\Application\Scopes;
+use Forest\Secrets\Contracts\Data\SecretAccessor;
+use Forest\Secrets\Contracts\SecretScope;
+use Forest\Secrets\Domain\Models\Secret;
+use Forest\Secrets\Domain\Policies\SecretPolicy;
+use Forest\Secrets\Http\Controllers\PresentsSecrets;
+use Forest\Secrets\Http\Requests\SecretRules;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
