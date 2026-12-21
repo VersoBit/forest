@@ -1,3 +1,4 @@
+import { listenPrivate } from '@/hooks/use-echo-channel';
 import { echo } from '@/lib/echo';
 import { requestJson } from '@/lib/http';
 import { type Canvas } from '@/types';
@@ -51,9 +52,9 @@ export function useLiveCanvas(url: string, initial: Canvas) {
     useEffect(() => {
         if (!client || !siteKey) return;
         const channels = siteKey.split(',').map((id) => `deployments.site.${id}`);
-        channels.forEach((name) => client.private(name).listen('.deployment.updated', () => void refresh()));
+        const cleanups = channels.map((name) => listenPrivate(client, name, '.deployment.updated', () => void refresh()));
 
-        return () => channels.forEach((name) => client.leave(name));
+        return () => cleanups.forEach((cleanup) => cleanup());
     }, [client, siteKey, refresh]);
 
     return { canvas, setCanvas, refresh };

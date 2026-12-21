@@ -36,9 +36,8 @@ export default function Notifications({ notifications, filters, unreadCount }: P
     const [marking, setMarking] = useState(false);
 
     // New notifications refresh the list in place (polling when Reverb isn't available).
-    const realtime = useEchoChannel(userId ? `alerting.users.${userId}` : null, ['notification.created'], () => {
-        router.reload({ only: ['notifications', 'unreadCount'] });
-    });
+    const refresh = () => router.reload({ only: ['notifications', 'unreadCount'] });
+    const realtime = useEchoChannel(userId ? `alerting.users.${userId}` : null, ['notification.created'], refresh, refresh);
 
     useEffect(() => {
         if (realtime) return;

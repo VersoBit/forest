@@ -1,5 +1,6 @@
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
+import { xsrfToken } from './http';
 
 declare global {
     interface Window {
@@ -8,6 +9,18 @@ declare global {
 }
 
 let instance: Echo<'reverb'> | null | undefined;
+
+function broadcastAuthHeaders(): Record<string, string> {
+    const cookie = xsrfToken();
+
+    if (cookie) {
+        return { 'X-XSRF-TOKEN': cookie };
+    }
+
+    const token = typeof document === 'undefined' ? undefined : document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content;
+
+    return token ? { 'X-CSRF-TOKEN': token } : {};
+}
 
 /**
  * Lazily-created Echo client for Reverb. Returns null when broadcasting is not configured
@@ -42,18 +55,20 @@ export function echo(): Echo<'reverb'> | null {
     const port = Number(import.meta.env.VITE_REVERB_PORT ?? (window.location.port || (scheme === 'https' ? 443 : 80)));
 
     // Private channels authorize via POST /broadcasting/auth (session + CSRF).
-    const csrfToken = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-
     instance = new Echo({
         broadcaster: 'reverb',
-        csrfToken,
-        auth: { headers: { 'X-CSRF-TOKEN': csrfToken, Accept: 'application/json' } },
         key,
         wsHost: (import.meta.env.VITE_REVERB_HOST as string | undefined) ?? window.location.hostname,
         wsPort: port,
         wssPort: port,
         forceTLS: scheme === 'https',
         enabledTransports: ['ws', 'wss'],
+        channelAuthorization: {
+            endpoint: '/broadcasting/auth',
+            transport: 'ajax',
+            headers: { Accept: 'application/json' },
+            headersProvider: broadcastAuthHeaders,
+        },
     });
 
     return instance;

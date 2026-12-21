@@ -11,6 +11,7 @@ import { ServiceIcon } from '@/components/forest/service-icon';
 import { Skeleton } from '@/components/forest/skeleton';
 import { toast } from '@/components/forest/toast';
 import { Tooltip } from '@/components/forest/tooltip';
+import { listenPrivate } from '@/hooks/use-echo-channel';
 import InfrastructureLayout from '@/layouts/infrastructure-layout';
 import { serverState, ServerStatusBadge } from '@/layouts/server-layout';
 import { echo } from '@/lib/echo';
@@ -55,9 +56,9 @@ function useFleetChannels(ids: string[], onUpdate: () => void) {
         const client = echo();
         if (!client || !key) return;
         const names = key.split(',').map((id) => `servers.${id}`);
-        names.forEach((name) => client.private(name).listen('.server.updated', () => handler.current()));
+        const cleanups = names.map((name) => listenPrivate(client, name, '.server.updated', () => handler.current()));
 
-        return () => names.forEach((name) => client.leave(name));
+        return () => cleanups.forEach((cleanup) => cleanup());
     }, [key]);
 }
 

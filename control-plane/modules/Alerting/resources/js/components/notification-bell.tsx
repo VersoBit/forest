@@ -45,6 +45,9 @@ export function NotificationBell() {
             setCount((value) => value + 1);
             setLatest((items) => [payload.notification, ...items.filter((item) => item.id !== payload.notification.id)].slice(0, 5));
         },
+        () => {
+            void refresh();
+        },
     );
 
     useEffect(() => {
