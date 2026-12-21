@@ -6,14 +6,18 @@ use DateTimeImmutable;
 use Forest\Fleet\Domain\Models\CertificateAuthority;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use phpseclib4\Crypt\Common\PrivateKey;
 use phpseclib4\Crypt\EC;
 use phpseclib4\Crypt\EC\PrivateKey as EcPrivateKey;
 use phpseclib4\Crypt\EC\PublicKey as EcPublicKey;
 use phpseclib4\Crypt\PublicKeyLoader;
+use phpseclib4\Exception\UnexpectedValueException as PhpseclibUnexpectedValueException;
+use phpseclib4\Exception\UnsupportedValueException as PhpseclibUnsupportedValueException;
 use phpseclib4\File\CSR;
 use phpseclib4\File\X509;
 use RuntimeException;
+use SodiumException;
 use Throwable;
 
 /**
@@ -155,31 +159,74 @@ final class CertificateAuthorityService
     {
         try {
             $csr = CSR::load($csrPem);
-        } catch (Throwable) {
-            throw new InvalidCsr('The CSR could not be parsed.');
+        } catch (Throwable $e) {
+            $this->failCsr($e, 'parse');
+        }
+
+        try {
+            $key = $csr->getPublicKey();
+        } catch (Throwable $e) {
+            $this->failCsr($e, 'key');
         }
 
         try {
             $valid = $csr->validateSignature();
-        } catch (Throwable) {
-            $valid = false;
+        } catch (Throwable $e) {
+            $this->failCsr($e, 'verification');
         }
 
         if ($valid !== true) {
             throw new InvalidCsr('The CSR signature is invalid.');
         }
 
-        try {
-            $key = $csr->getPublicKey();
-        } catch (Throwable) {
-            throw new InvalidCsr('The CSR could not be parsed.');
+        if (! $key instanceof EcPublicKey) {
+            throw new InvalidCsr('The CSR must contain an ECDSA P-256 public key.');
         }
 
-        if (! $key instanceof EcPublicKey || $key->getCurve() !== self::CURVE) {
+        try {
+            $curve = $key->getCurve();
+        } catch (Throwable $e) {
+            $this->failCsr($e, 'key');
+        }
+
+        if ($curve !== self::CURVE) {
             throw new InvalidCsr('The CSR must contain an ECDSA P-256 public key.');
         }
 
         return $key;
+    }
+
+    /**
+     * @throws InvalidCsr
+     */
+    private function failCsr(Throwable $e, string $stage): never
+    {
+        if ($stage !== 'verification' && $this->isMalformedCsrInput($e)) {
+            throw new InvalidCsr('The CSR could not be parsed.', previous: $e);
+        }
+
+        $message = $stage === 'verification'
+            ? 'The CSR signature could not be verified.'
+            : 'The CSR could not be processed.';
+
+        Log::warning(
+            $stage === 'verification'
+                ? 'forest.fleet: CSR signature validation failed unexpectedly'
+                : 'forest.fleet: CSR processing failed unexpectedly',
+            [
+                'exception' => $e::class,
+                'stage' => $stage,
+            ],
+        );
+
+        throw new InvalidCsr($message, previous: $e);
+    }
+
+    private function isMalformedCsrInput(Throwable $e): bool
+    {
+        return $e instanceof SodiumException
+            || $e instanceof PhpseclibUnexpectedValueException
+            || $e instanceof PhpseclibUnsupportedValueException;
     }
 
     private function clientExtensions(X509 $cert): void
