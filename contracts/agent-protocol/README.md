@@ -63,6 +63,17 @@ A feature can also gate a whole **command**: the control plane only queues it fo
 (older agents would fail it as an unknown type). `provision.v2` adds `provision.inspect` and `provision.apply`
 `components`.
 
+## Runtime opt-in (`runtime.php86`)
+Opt-in PHP 8.6 (`runtime.php86`): `runtime.php.install` may carry `frankenphp` (a versioned, isolated FrankenPHP
+executable to install alongside PHP 8.6 on a FrankenPHP server; the shared edge binary `/usr/local/bin/frankenphp` is
+never replaced), `runtime.frankenphp.configure` may carry `php_version` (`8.6`, installed under
+`/opt/forest/frankenphp/<version>/frankenphp` with `as_edge: false`), and `facts` report `frankenphp` (`version`,
+`php_version` embedded PHP separately from host CLI PHP in `runtimes.php`, and `versioned` executables) plus
+`php_available` (actual `php<v>-cli` apt candidates). On Ubuntu 26.04 the agent configures the authenticated,
+origin-pinned Sury repository for opt-in PHP 8.6 with PHP 8.5 protected; PHP 8.5 stays from Ubuntu's archive, the empty
+Ondřej Resolute PPA is never probed/added, and existing user-managed PPA sources are left untouched. The agent verifies
+the Sury signing key fingerprint, and installs FPM packages only when the payload requests FPM.
+
 ## Machine check (`provision.v2`)
 `provision.inspect` is read-only: it reports the software already on the machine and where it came from
 (`$defs.result`: packages with their origin — `archive`, `vendor` with the repository URL, `manual` —, snaps, apt

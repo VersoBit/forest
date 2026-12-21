@@ -15,6 +15,7 @@ import { useMemo, type FormEventHandler, type ReactNode } from 'react';
 import { useCatalog, type Image, type Region, type Size } from '../components/catalog';
 import { ProviderIcon } from '../components/server-ui';
 import { type SshKeyOption, type StackComponent, type StackConfig } from '../types';
+import { togglePhpVersionSelection } from './php-version-selection';
 
 interface TypeOption {
     value: string;
@@ -35,6 +36,7 @@ interface Props {
     credentials: { id: string; name: string; provider: string }[];
     options: {
         php_versions: string[];
+        php_versions_opt_in?: string[];
         php_runtimes: Option[];
         node_versions: string[];
     };
@@ -189,9 +191,7 @@ export default function Create({ types, providers, credentials, options, sshKeys
 
     const togglePhpVersion = (version: string, checked: boolean) => {
         const php = data.stack.php ?? { runtime: 'frankenphp', versions: [], default: null };
-        const versions = checked ? [...new Set([...php.versions, version])].sort() : php.versions.filter((v) => v !== version);
-        const fallback = versions.length > 0 ? versions[versions.length - 1] : null;
-        setStack({ php: { ...php, versions, default: php.default && versions.includes(php.default) ? php.default : fallback } });
+        setStack({ php: togglePhpVersionSelection(php, version, checked, options.php_versions_opt_in ?? []) });
     };
 
     const toggleSshKey = (id: string, checked: boolean) =>

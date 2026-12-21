@@ -127,7 +127,8 @@
                   "8.2",
                   "8.3",
                   "8.4",
-                  "8.5"
+                  "8.5",
+                  "8.6"
                 ]
               },
               "minItems": 1,
@@ -141,7 +142,8 @@
                 "8.2",
                 "8.3",
                 "8.4",
-                "8.5"
+                "8.5",
+                "8.6"
               ]
             },
             "extensions": {
@@ -179,6 +181,48 @@
               "format": "uri",
               "default": "https://github.com/php/frankenphp/releases/download",
               "description": "Release download base: <mirror>/v<version>/frankenphp-linux-<arch>-gnu (an HTTPS mirror or caching proxy of GitHub releases)"
+            },
+            "versioned": {
+              "type": "array",
+              "description": "Versioned, isolated FrankenPHP executables for opt-in embedded PHP releases (e.g. PHP 8.6 -> FrankenPHP 1.14.2). Installed under /opt/forest/frankenphp/<version>/frankenphp; /usr/local/bin/frankenphp, its marker and forest-edge.service stay untouched.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "php_version",
+                  "version"
+                ],
+                "properties": {
+                  "php_version": {
+                    "enum": [
+                      "8.6"
+                    ]
+                  },
+                  "version": {
+                    "type": "string",
+                    "pattern": "^v?[0-9]+\\.[0-9]+\\.[0-9]+$"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "mirror": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "ini": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
+                    },
+                    "description": "php.ini directives written for this versioned FrankenPHP process under /etc/forest/frankenphp/<php_version>/php.ini"
+                  }
+                }
+              }
             }
           }
         },

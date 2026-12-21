@@ -162,3 +162,53 @@ func TestDockerAbsentIsNull(t *testing.T) {
 		t.Fatalf("docker should be null: %s", b)
 	}
 }
+
+func TestCollectReportsEmbeddedAndVersionedFrankenPHPAndAvailablePHP(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/etc/hostname", "web-1\n")
+	write(t, root, "/etc/os-release", "ID=ubuntu\nVERSION_ID=\"26.04\"\nVERSION_CODENAME=resolute\n")
+	os.MkdirAll(filepath.Join(root, "/etc/php/8.5"), 0o755)
+	os.MkdirAll(filepath.Join(root, "/etc/php/8.6"), 0o755)
+	for _, p := range []string{"/usr/local/bin/frankenphp", "/opt/forest/frankenphp/1.14.2/frankenphp"} {
+		full := filepath.Join(root, p)
+		os.MkdirAll(filepath.Dir(full), 0o755)
+		if err := os.WriteFile(full, []byte("bin"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fr := &runnertest.Fake{}
+	fr.On(root+"/usr/local/bin/frankenphp version", runner.Result{Stdout: []byte("FrankenPHP v1.13.6 PHP 8.5.13 Caddy v2.11.9 h1:x\n")})
+	fr.On(root+"/opt/forest/frankenphp/1.14.2/frankenphp version", runner.Result{Stdout: []byte("FrankenPHP v1.14.2 PHP 8.6.1 Caddy v2.11.9 h1:y\n")})
+	fr.On("apt-cache search", runner.Result{Stdout: []byte("php8.5-cli - command-line interpreter for the PHP scripting language\nphp8.6-cli - command-line interpreter for the PHP scripting language\n")})
+
+	f, err := Collect(context.Background(), fr, hostfs.FS{Root: root}, "v1.2.3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.Runtimes["php"]; len(got) != 2 || got[0] != "8.5" || got[1] != "8.6" {
+		t.Fatalf("host CLI php runtimes: %v", got)
+	}
+	if f.FrankenPHP == nil || f.FrankenPHP.Binary != "/usr/local/bin/frankenphp" || f.FrankenPHP.Version != "1.13.6" || f.FrankenPHP.PHPVersion != "8.5.13" {
+		t.Fatalf("shared frankenphp facts: %+v", f.FrankenPHP)
+	}
+	if len(f.FrankenPHP.Versioned) != 1 {
+		t.Fatalf("versioned frankenphp: %+v", f.FrankenPHP.Versioned)
+	}
+	v := f.FrankenPHP.Versioned[0]
+	if v.Binary != "/opt/forest/frankenphp/1.14.2/frankenphp" || v.Version != "1.14.2" || v.PHPVersion != "8.6.1" {
+		t.Fatalf("versioned frankenphp entry: %+v", v)
+	}
+	if len(f.PHPAvailable) != 2 || f.PHPAvailable[0] != "8.5" || f.PHPAvailable[1] != "8.6" {
+		t.Fatalf("php_available: %v", f.PHPAvailable)
+	}
+	b, _ := json.Marshal(f)
+	var m map[string]any
+	json.Unmarshal(b, &m)
+	frObj, ok := m["frankenphp"].(map[string]any)
+	if !ok || frObj["php_version"] != "8.5.13" {
+		t.Fatalf("facts.frankenphp: %s", b)
+	}
+	if _, ok := m["runtimes"].(map[string]any)["php"]; !ok {
+		t.Fatalf("runtimes.php missing: %s", b)
+	}
+}

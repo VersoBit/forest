@@ -513,3 +513,14 @@ YAML;
         ->and($services['worker']['restart'])->toBe('on-failure')
         ->and($services['cron'])->not->toHaveKey('restart');
 });
+
+it('keeps compose PHP service extraction on its original 8.4 default without a shared sites.default_php', function () {
+    expect(config('sites.default_php'))->toBeNull();
+
+    $created = app(SiteFactory::class)->create($this->organization->id, $this->user->id, compose_app_input($this));
+    $split = app(ComposeServiceExtraction::class)->toSite($created->site->id, 'app', [
+        'name' => 'extracted-app', 'runtime' => 'php-fpm', 'framework' => 'laravel',
+    ]);
+
+    expect($split->phpVersion)->toBe('8.4');
+});

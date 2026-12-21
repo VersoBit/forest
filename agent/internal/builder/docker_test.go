@@ -212,6 +212,55 @@ func TestDockerPushWithoutDigestFails(t *testing.T) {
 	}
 }
 
+func TestGenerateDockerfilePHP86BuildsVerifiedRedisAndIgbinary(t *testing.T) {
+	df, err := GenerateDockerfile(Plan{Runtime: "php", Framework: "laravel", Provider: "laravel", PHPVersion: "8.6", Port: 8080})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"FROM dunglas/frankenphp:1-php8.6",
+		"RUN install-php-extensions pdo_mysql pdo_pgsql intl mbstring zip bcmath pcntl opcache",
+		"https://github.com/igbinary/igbinary/archive/938c05d3eb953663b20f4bcc7ca5b4cafb249b52.tar.gz",
+		"b7d0b2f7062f3d06d227a687c9b271df84657e306cf6e444458751c489f422e6",
+		"docker-php-ext-enable igbinary",
+		"https://pecl.php.net/get/redis-6.4.0RC3.tgz",
+		"c5d77fdc847ace8168e5aa6167257d0c5fd0e4eda12c27477733f1548fd98b92",
+		"./configure --enable-redis-igbinary",
+		"docker-php-ext-enable redis",
+		`Redis::SERIALIZER_IGBINARY`,
+		`"pdo_mysql", "pdo_pgsql", "redis", "intl", "mbstring", "zip", "bcmath", "pcntl", "Zend OPcache", "igbinary"`,
+	} {
+		if !strings.Contains(df, want) {
+			t.Errorf("missing %q in\n%s", want, df)
+		}
+	}
+	if strings.Contains(df, "install-php-extensions pdo_mysql pdo_pgsql redis") {
+		t.Errorf("PHP 8.6 must not ask install-php-extensions for remote redis without PECL:\n%s", df)
+	}
+	ig := strings.Index(df, "docker-php-ext-enable igbinary")
+	redis := strings.Index(df, "docker-php-ext-enable redis")
+	if ig == -1 || redis == -1 || ig > redis {
+		t.Errorf("igbinary must be built before redis:\n%s", df)
+	}
+}
+
+func TestGenerateDockerfilesOlderPHPVersionsKeepExistingExtensionInstaller(t *testing.T) {
+	for _, version := range []string{"", "8.3", "8.4", "8.5"} {
+		df, err := GenerateDockerfile(Plan{Runtime: "php", Framework: "laravel", Provider: "laravel", PHPVersion: version, Port: 8080})
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantFrom := "FROM dunglas/frankenphp:1-php" + firstNonEmpty(version, "8.4")
+		if !strings.Contains(df, wantFrom) ||
+			!strings.Contains(df, "RUN install-php-extensions pdo_mysql pdo_pgsql redis intl mbstring zip bcmath pcntl opcache") {
+			t.Errorf("PHP %q changed:\n%s", version, df)
+		}
+		if strings.Contains(df, "938c05d3eb953663b20f4bcc7ca5b4cafb249b52") || strings.Contains(df, "redis-6.4.0RC3") {
+			t.Errorf("PHP %q must not use the PHP 8.6 source build path:\n%s", version, df)
+		}
+	}
+}
+
 func TestGenerateDockerfiles(t *testing.T) {
 	for fixture, wants := range map[string][]string{
 		"laravel":     {"FROM node:22-slim AS assets", "RUN npm ci --include=dev", "FROM dunglas/frankenphp:1-php8.3", "RUN install-php-extensions pdo_mysql pdo_pgsql redis intl mbstring zip bcmath pcntl opcache", "COPY --from=assets /app/public /app/public", "RUN composer install --no-dev", "ENV SERVER_NAME=:8080"},

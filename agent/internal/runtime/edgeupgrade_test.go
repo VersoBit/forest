@@ -77,6 +77,27 @@ func TestRefreshEdgeUnitKeepsAFrankenPHPUnitFrankenPHP(t *testing.T) {
 	}
 }
 
+// A versioned FrankenPHP executable for opt-in PHP 8.6 never becomes the edge binary or replaces the rollback unit.
+func TestRefreshEdgeUnitKeepsSharedFrankenPhpEdgeWhenVersionedExists(t *testing.T) {
+	fs := hostfs.FS{Root: t.TempDir()}
+	if _, err := fs.WriteFile(EdgeUnitPath, []byte("# Managed by Forest\n[Service]\nUser=caddy\nEnvironment=PHPRC=/etc/frankenphp\nExecStart="+FrankenPHPBinary+" run --environ --config /etc/forest/caddy/config.json\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mk(t, fs.Root, "/opt/forest/frankenphp/1.14.2")
+	if _, err := fs.WriteFile(FrankenPHPVersionedBinary("1.14.2"), []byte("versioned"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f := (&runnertest.Fake{}).On("getent passwd caddy", runner.Result{Stdout: []byte("caddy:x:998:998::/var/lib/caddy:/usr/sbin/nologin\n")})
+	if changed, err := RefreshEdgeUnit(context.Background(), f, fs); err != nil || !changed {
+		t.Fatalf("changed=%v err=%v", changed, err)
+	}
+	b, _ := fs.ReadFile(EdgeUnitPath)
+	unit := string(b)
+	if !strings.Contains(unit, "ExecStart="+FrankenPHPBinary+" run") || strings.Contains(unit, FrankenPHPRoot) {
+		t.Fatalf("versioned binary replaced the shared edge:\n%s", unit)
+	}
+}
+
 func TestRefreshEdgeUnitLeavesOtherUnitsAlone(t *testing.T) {
 	f := &runnertest.Fake{}
 	// No unit (not an edge server).

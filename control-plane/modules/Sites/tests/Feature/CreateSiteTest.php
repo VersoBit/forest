@@ -199,6 +199,99 @@ it('validates runtime compatibility with the servers', function () {
     expect(Site::query()->count())->toBe(0);
 });
 
+it('never lets opt-in PHP 8.6 become the implicit site default', function () {
+    $server = sites_server($this->organization->id, ['name' => 'mixed'], php: ['8.4', '8.5', '8.6'], phpRuntime: 'frankenphp');
+    $this->post('/sites', sites_input([$server->id], ['php_version' => null, 'name' => 'Default 85']))->assertSessionHasNoErrors();
+    expect(Site::query()->where('name', 'Default 85')->value('php_version'))->toBe('8.5');
+
+    // A server that only has opt-in 8.6 installed cannot silently receive the default 8.5 or 8.6.
+    $only86 = sites_server($this->organization->id, ['name' => 'only86'], php: ['8.6'], phpRuntime: 'frankenphp');
+    $this->post('/sites', sites_input([$only86->id], ['php_version' => null, 'name' => 'Default Fail']))->assertSessionHasErrors('server_ids');
+    expect(session('errors')->first('server_ids'))->toContain('PHP 8.5 is not installed');
+    expect(Site::query()->where('name', 'Default Fail')->exists())->toBeFalse();
+});
+
+it('gates opt-in PHP 8.6 selection on a capable agent, available packages and versioned FrankenPHP', function () {
+    $server = sites_server($this->organization->id, ['name' => 'php86'], php: ['8.6'], phpRuntime: 'frankenphp');
+    $base = ['runtimes' => ['php' => ['8.6']], 'php_available' => ['8.5', '8.6']];
+
+    sites_fake_agent_facts(['features' => [], ...$base]);
+    $this->post('/sites', sites_input([$server->id], ['php_version' => '8.6', 'name' => 'Old Agent']))->assertSessionHasErrors('server_ids');
+    expect(session('errors')->first('server_ids'))->toContain('does not support PHP 8.6');
+
+    sites_fake_agent_facts(['features' => ['runtime.php86'], 'runtimes' => ['php' => []], 'php_available' => ['8.5']]);
+    $this->post('/sites', sites_input([$server->id], ['php_version' => '8.6', 'name' => 'No Packages']))->assertSessionHasErrors('server_ids');
+    expect(session('errors')->first('server_ids'))->toContain('packages are not available');
+
+    sites_fake_agent_facts(['features' => ['runtime.php86'], ...$base]);
+    $this->post('/sites', sites_input([$server->id], ['php_version' => '8.6', 'name' => 'No Binary']))->assertSessionHasErrors('server_ids');
+    expect(session('errors')->first('server_ids'))->toContain('versioned FrankenPHP executable is missing');
+
+    sites_fake_agent_facts([
+        'features' => ['runtime.php86'],
+        ...$base,
+        'frankenphp' => [
+            'binary' => '/usr/local/bin/frankenphp', 'version' => '1.13.6', 'php_version' => '8.5.13',
+            'versioned' => [['binary' => '/opt/forest/frankenphp/1.14.2/frankenphp', 'version' => '1.14.2', 'php_version' => '8.6.1']],
+        ],
+    ]);
+    $this->post('/sites', sites_input([$server->id], ['php_version' => '8.6', 'name' => 'Opt In']))->assertSessionHasNoErrors();
+    $site = Site::query()->where('name', 'Opt In')->firstOrFail();
+    expect($site->php_version)->toBe('8.6')
+        ->and($site->php_port)->toBeGreaterThanOrEqual(7000)->toBeLessThanOrEqual(7999)
+        ->and($site->app_port)->toBeNull()
+        ->and($site->toData()->usesDedicatedFrankenPhp())->toBeTrue()
+        ->and($site->toData()->dedicatedFrankenPhpBinary())->toBe('/opt/forest/frankenphp/1.14.2/frankenphp')
+        ->and($site->toData()->dedicatedFrankenPhpDial())->toBe("127.0.0.1:{$site->php_port}");
+});
+
+it('gives opt-in PHP 8.6 FrankenPHP sites distinct dedicated ports and keeps FPM sites off the port pool', function () {
+    $agent = [
+        'features' => ['runtime.php86'], 'runtimes' => ['php' => ['8.4', '8.6']], 'php_available' => ['8.5', '8.6'],
+        'frankenphp' => [
+            'binary' => '/usr/local/bin/frankenphp', 'version' => '1.13.6', 'php_version' => '8.5.13',
+            'versioned' => [['binary' => '/opt/forest/frankenphp/1.14.2/frankenphp', 'version' => '1.14.2', 'php_version' => '8.6.1']],
+        ],
+    ];
+    sites_fake_agent_facts($agent);
+    $web = sites_server($this->organization->id, ['name' => 'web'], php: ['8.4', '8.6'], phpRuntime: 'frankenphp');
+    $this->post('/sites', sites_input([$web->id], ['php_version' => '8.6', 'name' => 'One']))->assertSessionHasNoErrors();
+    $this->post('/sites', sites_input([$web->id], ['php_version' => '8.6', 'name' => 'Two']))->assertSessionHasNoErrors();
+    $ports = Site::query()->whereIn('name', ['One', 'Two'])->pluck('php_port')->all();
+    expect($ports)->toHaveCount(2)->and(array_unique($ports))->toHaveCount(2);
+    // Switching back to a non-opt-in version on the shared edge releases the dedicated port.
+    $one = Site::query()->where('name', 'One')->firstOrFail();
+    $this->patch("/sites/{$one->id}", ['runtime' => 'frankenphp', 'php_version' => '8.4'])->assertSessionHasNoErrors();
+    expect($one->refresh()->php_port)->toBeNull();
+
+    $fpm = sites_server($this->organization->id, ['name' => 'fpm'], php: ['8.4', '8.6'], phpRuntime: 'fpm');
+    $this->post('/sites', sites_input([$fpm->id], ['runtime' => 'php-fpm', 'php_version' => '8.6', 'name' => 'Fpm 86']))->assertSessionHasNoErrors();
+    expect(Site::query()->where('name', 'Fpm 86')->value('php_port'))->toBeNull();
+    $pool = $this->agents->last('runtime.fpm.pool');
+    expect($pool['payload']['php_version'])->toBe('8.6');
+});
+
+it('moves a dedicated PHP 8.6 port when the site joins a server where another site uses it', function () {
+    sites_fake_agent_facts([
+        'features' => ['runtime.php86'], 'runtimes' => ['php' => ['8.6']], 'php_available' => ['8.6'],
+        'frankenphp' => [
+            'binary' => '/usr/local/bin/frankenphp', 'version' => '1.13.6', 'php_version' => '8.5.13',
+            'versioned' => [['binary' => '/opt/forest/frankenphp/1.14.2/frankenphp', 'version' => '1.14.2', 'php_version' => '8.6.1']],
+        ],
+    ]);
+    $a = sites_server($this->organization->id, ['name' => 'a'], php: ['8.6'], phpRuntime: 'frankenphp');
+    $b = sites_server($this->organization->id, ['name' => 'b'], php: ['8.6'], phpRuntime: 'frankenphp');
+    $this->post('/sites', sites_input([$a->id], ['php_version' => '8.6', 'name' => 'Alpha']))->assertSessionHasNoErrors();
+    $this->post('/sites', sites_input([$b->id], ['php_version' => '8.6', 'name' => 'Beta']))->assertSessionHasNoErrors();
+    $alpha = Site::query()->where('name', 'Alpha')->firstOrFail();
+    $beta = Site::query()->where('name', 'Beta')->firstOrFail();
+    expect($alpha->php_port)->toBe($beta->php_port); // isolated servers both allocate the first free port
+
+    $this->put("/sites/{$alpha->id}/targets", ['server_ids' => [$a->id, $b->id], 'leader_server_id' => $a->id])->assertSessionHasNoErrors();
+    expect($alpha->refresh()->php_port)->not->toBe($beta->php_port)
+        ->and($alpha->toData()->dedicatedFrankenPhpDial())->toBe("127.0.0.1:{$alpha->php_port}");
+});
+
 it('rejects servers of other organizations and foreign source control connections', function () {
     [, $other] = memberOf();
     $foreign = sites_server($other->id);

@@ -169,7 +169,10 @@ not provisioned yet. → `202 {"data": {"stack": {"php": {"runtime", "versions",
 Installs a PHP version (Servers → server → PHP → Install), e.g. one a forest.yaml unit's `php` needs. The agent installs
 it (`runtime.php.install`); `202 {"data": {"version": "8.3", "status": "installing", "command_id": "01k…"}}`. `422` on
 `version` for a version Forest doesn't offer or the server's OS can't install, one already installed or installing, a
-server that doesn't run PHP or isn't active. `404` for a server of another organization. Rate limited to 10/min.
+server that doesn't run PHP or isn't active. Opt-in PHP 8.6 also requires an agent with `runtime.php86`, available
+packages (reported by the agent or preparable on Ubuntu), and on FrankenPHP servers installs the versioned FrankenPHP
+executable alongside the CLI (`frankenphp` in the payload; the shared PHP 8.5 edge binary stays untouched). `404` for a
+server of another organization. Rate limited to 10/min.
 
 ### `GET /api/v1/servers/{server}/capacity` — `servers.view`
 What every service on the server may use against what it has (the agent's facts): each site, compose service,

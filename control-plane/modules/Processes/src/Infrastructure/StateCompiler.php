@@ -11,6 +11,7 @@ use Forest\Processes\Domain\Models\Daemon;
 use Forest\Processes\Domain\Models\OctaneRoute;
 use Forest\Processes\Domain\Models\Schedule;
 use Forest\Processes\Domain\Models\Worker;
+use Forest\Servers\Contracts\FrankenPhpRuntime;
 use Forest\Sites\Contracts\Data\LaravelSettings;
 use Forest\Sites\Contracts\Data\SiteData;
 use Forest\Sites\Contracts\OctaneServer;
@@ -150,6 +151,31 @@ final class StateCompiler
         $out = [];
         $php = $site->phpBinary();
         $laravel = $site->framework->isLaravel() && $site->runtime->isPhp();
+        $dedicated = $site->usesDedicatedFrankenPhp();
+        $dedicatedBinary = $dedicated ? $site->dedicatedFrankenPhpBinary() : null;
+        $dedicatedDir = $dedicated ? FrankenPhpRuntime::versionedDir((string) $site->phpVersion) : null;
+        $dedicatedIni = $dedicated ? FrankenPhpRuntime::phpIniDir((string) $site->phpVersion) : null;
+        $dedicatedReady = $dedicated && $dedicatedBinary !== null && $dedicatedDir !== null && $dedicatedIni !== null;
+
+        // Opt-in PHP (8.6) FrankenPHP sites never run inside the shared PHP 8.5 edge: a dedicated, versioned process
+        // serves them on 127.0.0.1:<php_port>, and the edge reverse-proxies to it. Without the versioned binary path
+        // the program is dropped (fail closed; never the shared edge).
+        if ($dedicatedReady && $site->phpPort !== null) {
+            $out[] = [$this->program(
+                $site, $serverId, $release, ProgramNames::frankenphp($site->slug),
+                [
+                    $dedicatedBinary, 'php-server',
+                    '--listen=127.0.0.1:'.$site->phpPort,
+                    '--root='.$site->documentRoot(),
+                    '--no-compress',
+                ],
+                ['stop_timeout_s' => max(1, (int) config('processes.octane_stop_timeout', 10))],
+                [
+                    'PHPRC' => $dedicatedIni,
+                    'PATH' => $dedicatedDir.':/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
+                ],
+            ), 'frankenphp', 'FrankenPHP PHP '.$site->phpVersion];
+        }
 
         // JavaScript runtimes serve the site themselves (Caddy proxies to app_port): supervise the
         // package's conventional start script in the current release.
@@ -183,9 +209,24 @@ final class StateCompiler
         $octaneStop = ['stop_timeout_s' => max(1, (int) config('processes.octane_stop_timeout', 10))];
 
         if ($laravel && OctaneRoutes::wantsOctane($site)) {
-            $out[] = [$this->program($site, $serverId, $release, ProgramNames::octane($site->slug), self::octaneCommand($php, $site->laravel->octaneServer ?? OctaneServer::Swoole, (int) $site->laravel->octanePort), $octaneStop), 'octane', 'Octane'];
+            $octaneServer = $site->laravel->octaneServer ?? OctaneServer::Swoole;
+            $missingDedicated = $dedicated && $octaneServer === OctaneServer::FrankenPhp && ! $dedicatedReady;
+            if (! $missingDedicated) {
+                $command = self::octaneCommand($php, $octaneServer, (int) $site->laravel->octanePort);
+                if ($dedicated && $octaneServer === OctaneServer::FrankenPhp) {
+                    $command = $this->checkedFrankenPhpOctaneCommand($site, $command);
+                }
+                $out[] = [$this->program($site, $serverId, $release, ProgramNames::octane($site->slug), $command, $octaneStop, $this->octaneEnv($site, $octaneServer)), 'octane', 'Octane'];
+            }
         } elseif ($draining !== null) {
-            $out[] = [$this->program($site, $serverId, $release, ProgramNames::octane($site->slug), self::octaneCommand($php, $draining->octane_server, $draining->port), $octaneStop), 'octane', 'Octane (stopping)'];
+            $missingDedicated = $dedicated && $draining->octane_server === OctaneServer::FrankenPhp && ! $dedicatedReady;
+            if (! $missingDedicated) {
+                $command = self::octaneCommand($php, $draining->octane_server, $draining->port);
+                if ($dedicated && $draining->octane_server === OctaneServer::FrankenPhp) {
+                    $command = $this->checkedFrankenPhpOctaneCommand($site, $command);
+                }
+                $out[] = [$this->program($site, $serverId, $release, ProgramNames::octane($site->slug), $command, $octaneStop, $this->octaneEnv($site, $draining->octane_server)), 'octane', 'Octane (stopping)'];
+            }
         }
 
         // The web process, Horizon and Octane share the site's slice.
@@ -446,6 +487,41 @@ final class StateCompiler
             'FOREST_RELEASE_ID' => strtoupper($release->releaseId),
             'FOREST_DEPLOYMENT_ID' => strtoupper($release->deploymentId),
         ];
+    }
+
+    /**
+     * Octane's FrankenPHP server finds `frankenphp` via PATH. Opt-in PHP (8.6) sites get the versioned executable's
+     * directory first (explicit path) plus its own PHPRC, never the shared PHP 8.5 edge binary (/usr/local/bin is
+     * deliberately absent from this PATH).
+     *
+     * @return array<string, string>
+     */
+    private function octaneEnv(SiteData $site, OctaneServer $server): array
+    {
+        if (! $site->usesDedicatedFrankenPhp() || $server !== OctaneServer::FrankenPhp) {
+            return [];
+        }
+
+        return [
+            'PATH' => FrankenPhpRuntime::versionedDir((string) $site->phpVersion).':/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin',
+            'PHPRC' => (string) FrankenPhpRuntime::phpIniDir((string) $site->phpVersion),
+        ];
+    }
+
+    /**
+     * Fail closed when the versioned FrankenPHP executable is missing: Octane would otherwise offer to download an
+     * unverified binary (or resolve a binary from another PATH entry).
+     *
+     * @param  list<string>  $command
+     * @return list<string>
+     */
+    private function checkedFrankenPhpOctaneCommand(SiteData $site, array $command): array
+    {
+        $binary = (string) $site->dedicatedFrankenPhpBinary();
+        $script = 'test -x '.escapeshellarg($binary).' || { echo "Forest: versioned FrankenPHP binary missing; refusing to start Octane" >&2; exit 1; }; exec '
+            .implode(' ', array_map('escapeshellarg', $command));
+
+        return ['/bin/bash', '-c', $script];
     }
 
     /**

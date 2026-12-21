@@ -47,6 +47,9 @@ func TestPHPInstall(t *testing.T) {
 	})
 	f.OnFunc("apt-get install", func(c runnertest.Call) (runner.Result, error) {
 		for _, a := range c.Args {
+			if strings.HasPrefix(a, "-") || a == "install" {
+				continue
+			}
 			installed[a] = true
 		}
 		return runner.Result{}, nil
@@ -67,6 +70,7 @@ func TestPHPInstall(t *testing.T) {
 	})
 	f.OnFunc("add-apt-repository", func(c runnertest.Call) (runner.Result, error) { return runner.Result{}, nil })
 	f.On("apt-cache policy php8.4-cli", runner.Result{Stdout: []byte("php8.4-cli:\n  Installed: (none)\n  Candidate: 8.4.13-1+ubuntu24.04.1+deb.sury.org+1\n")})
+	f.On("apt-cache policy php8.4-fpm", runner.Result{Stdout: []byte("php8.4-fpm:\n  Installed: (none)\n  Candidate: 8.4.13-1+ubuntu24.04.1+deb.sury.org+1\n")})
 	rt, root, st := setup(t, f, nil)
 	p := PHPInstallPayload{Version: "8.4", Extensions: []string{"mbstring", "intl", "pdo_mysql", "ctype", "redis"}, CLIDefault: true}
 	r, err := rt.PHPInstall(context.Background(), p, st)
@@ -111,6 +115,9 @@ func phpFake(archive ...string) (*runnertest.Fake, map[string]bool) {
 	})
 	f.OnFunc("apt-get install", func(c runnertest.Call) (runner.Result, error) {
 		for _, a := range c.Args {
+			if strings.HasPrefix(a, "-") || a == "install" {
+				continue
+			}
 			installed[a] = true
 		}
 		return runner.Result{}, nil
@@ -119,7 +126,7 @@ func phpFake(archive ...string) (*runnertest.Fake, map[string]bool) {
 		pkg := c.Args[1]
 		cand := "(none)"
 		for _, v := range archive {
-			if pkg == "php"+v+"-cli" {
+			if pkg == "php"+v+"-cli" || pkg == "php"+v+"-fpm" {
 				cand = v + ".0-1ubuntu1"
 			}
 		}
@@ -135,13 +142,13 @@ func phpFake(archive ...string) (*runnertest.Fake, map[string]bool) {
 	return f, installed
 }
 
-// ppaServer serves dists/<codename>/Release for the given codenames only.
+// ppaServer serves dists/<codename>/Release and InRelease for the given codenames only.
 func ppaServer(t *testing.T, codenames ...string) (*httptest.Server, *[]string) {
 	var hits []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits = append(hits, r.URL.Path)
 		for _, c := range codenames {
-			if r.URL.Path == "/ondrej/php/ubuntu/dists/"+c+"/Release" {
+			if r.URL.Path == "/ondrej/php/ubuntu/dists/"+c+"/Release" || r.URL.Path == "/ondrej/php/ubuntu/dists/"+c+"/InRelease" {
 				w.Write([]byte("Origin: LP-PPA-ondrej-php\n"))
 				return
 			}
@@ -157,8 +164,10 @@ func osRelease(t *testing.T, root, version, codename string) {
 	os.WriteFile(filepath.Join(root, "etc/os-release"), []byte("ID=ubuntu\nVERSION_ID=\""+version+"\"\nVERSION_CODENAME="+codename+"\n"), 0o644)
 }
 
-func TestPHPInstallFromUbuntuArchiveWhenThePPAHasNoRelease(t *testing.T) {
-	srv, hits := ppaServer(t, "noble", "jammy")
+func TestPHPInstallResoluteSkipsPPAAndUsesUbuntuArchive(t *testing.T) {
+	// The real Ondrej PPA returns Release/InRelease 200 for resolute, but its package list is empty. Resolute
+	// metadata is insufficient: PHP 8.5 must come from Ubuntu's archive with no PPA probe or add attempt.
+	srv, hits := ppaServer(t, "resolute")
 	f, installed := phpFake("8.5")
 	root := t.TempDir()
 	osRelease(t, root, "26.04", "resolute")
@@ -170,11 +179,15 @@ func TestPHPInstallFromUbuntuArchiveWhenThePPAHasNoRelease(t *testing.T) {
 	if err != nil || !r.(PHPInstallResult).Changed {
 		t.Fatal(r, err)
 	}
-	if len(*hits) != 1 || (*hits)[0] != "/ondrej/php/ubuntu/dists/resolute/Release" {
-		t.Fatalf("probe %v", *hits)
+	if len(*hits) != 0 {
+		t.Fatalf("must not probe the empty Resolute PPA metadata: %v", *hits)
 	}
-	if f.Ran("add-apt-repository") || !f.Ran("apt-get update") || !installed["php8.5-cli"] || !installed["php8.5-intl"] {
+	if f.Ran("add-apt-repository") || f.Ran("apt-get install software-properties-common") || !f.Ran("apt-get update") ||
+		!installed["php8.5-cli"] || !installed["php8.5-common"] || !installed["php8.5-fpm"] || !installed["php8.5-intl"] {
 		t.Fatalf("%v", f.Lines())
+	}
+	if _, err := os.Stat(filepath.Join(root, "etc/apt/sources.list.d/ondrej-ubuntu-php-resolute.sources")); err == nil {
+		t.Fatal("the empty Resolute PPA source must not be written")
 	}
 	st.Flush()
 	if out := col.Output(""); !strings.Contains(out, "ppa:ondrej/php has no packages for ubuntu 26.04 (resolute); installing PHP from the distribution's archive") {
@@ -189,6 +202,31 @@ func TestPHPInstallFromUbuntuArchiveWhenThePPAHasNoRelease(t *testing.T) {
 	}
 	if f.Ran("apt-get install") {
 		t.Fatal("must not try to install an unavailable version")
+	}
+}
+
+func TestPHPInstallResolutePreservesUserManagedPPA(t *testing.T) {
+	srv, hits := ppaServer(t, "resolute")
+	f, installed := phpFake("8.5")
+	root := t.TempDir()
+	mk(t, root, "/etc/apt/sources.list.d")
+	userPPA := filepath.Join(root, "etc/apt/sources.list.d/user-ondrej.list")
+	content := "# user-managed\ndeb https://ppa.launchpadcontent.net/ondrej/php/ubuntu resolute main\n"
+	os.WriteFile(userPPA, []byte(content), 0o644)
+	osRelease(t, root, "26.04", "resolute")
+	rt := New(Deps{Runner: f, FS: hostfs.FS{Root: root}, HTTP: srv.Client(), OndrejPPAURL: srv.URL + "/ondrej/php/ubuntu"})
+
+	if _, err := rt.PHPInstall(context.Background(), PHPInstallPayload{Version: "8.5", Extensions: []string{"intl"}}, commands.NewTestStream("c", &commands.Collector{})); err != nil {
+		t.Fatal(err)
+	}
+	if len(*hits) != 0 || f.Ran("add-apt-repository") || !installed["php8.5-intl"] {
+		t.Fatalf("PPA was touched (%v) or PHP 8.5 was not installed: %v", *hits, f.Lines())
+	}
+	if got, err := os.ReadFile(userPPA); err != nil || string(got) != content {
+		t.Fatalf("user-managed PPA changed: %v %q", err, got)
+	}
+	if _, err := os.Stat(userPPA + ".disabled-by-forest"); err == nil {
+		t.Fatal("user-managed PPA was disabled")
 	}
 }
 
@@ -217,7 +255,7 @@ func TestPHPInstallOnTheIncidentMachine(t *testing.T) {
 	if _, err := os.Stat(src + ".disabled-by-forest"); err != nil || !installed["php8.5-fpm"] || f.Ran("add-apt-repository") {
 		t.Fatalf("%v %v", err, f.Lines())
 	}
-	// Next time the disabled file does not count as the PPA: the release is probed and the PPA not re-added.
+	// Next time the disabled file does not count as the PPA and Resolute never re-probes or re-adds it.
 	if OndrejPPAPresent(hostfs.FS{Root: root}) {
 		t.Fatal("a .disabled-by-forest file is not a source")
 	}
@@ -225,7 +263,7 @@ func TestPHPInstallOnTheIncidentMachine(t *testing.T) {
 	if _, err := rt.PHPInstall(context.Background(), PHPInstallPayload{Version: "8.5", Extensions: []string{"intl"}}, st); err != nil {
 		t.Fatal(err)
 	}
-	if len(*hits) != 1 || f.Ran("add-apt-repository") || !installed["php8.5-intl"] {
+	if len(*hits) != 0 || f.Ran("add-apt-repository") || !installed["php8.5-intl"] {
 		t.Fatalf("%v %v", *hits, f.Lines())
 	}
 }

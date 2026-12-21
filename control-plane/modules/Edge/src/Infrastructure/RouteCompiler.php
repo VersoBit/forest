@@ -527,12 +527,25 @@ final class RouteCompiler
 
         $local = $site->appPort ? "127.0.0.1:{$site->appPort}" : null;
 
+        // A dedicated opt-in PHP site has no usable versioned binary path: drop its route, including Octane routing,
+        // instead of falling back to the shared edge (which runs a different PHP version).
+        if ($site->usesDedicatedFrankenPhp() && $site->dedicatedFrankenPhpBinary() === null) {
+            return null;
+        }
+
         if ($site->runtime->isPhp() && ($octane = $this->octaneHandler($site, $serverId)) !== null) {
             return $octane;
         }
 
         return match ($site->runtime) {
-            SiteRuntime::FrankenPhp => ['kind' => 'frankenphp', 'root' => $site->documentRoot()],
+            // Opt-in PHP (8.6) FrankenPHP sites are served by a dedicated versioned process, never by the shared
+            // PHP 8.5 edge interpreter; without its loopback port or versioned binary path the route fails closed
+            // (no route).
+            SiteRuntime::FrankenPhp => $site->usesDedicatedFrankenPhp()
+                ? ($site->dedicatedFrankenPhpBinary() !== null && $site->dedicatedFrankenPhpDial() !== null
+                    ? ['kind' => 'reverse_proxy', 'root' => $site->documentRoot(), 'upstreams' => [['dial' => $site->dedicatedFrankenPhpDial()]]]
+                    : null)
+                : ['kind' => 'frankenphp', 'root' => $site->documentRoot()],
             SiteRuntime::PhpFpm => $site->fpmSocket() ? ['kind' => 'php_fpm', 'root' => $site->documentRoot(), 'php_fpm_socket' => $site->fpmSocket()] : null,
             SiteRuntime::Static => ['kind' => 'static', 'root' => $site->documentRoot()],
             SiteRuntime::Node, SiteRuntime::Bun, SiteRuntime::Deno => $proxy($local),

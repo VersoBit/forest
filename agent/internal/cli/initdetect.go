@@ -476,7 +476,7 @@ func detectApp(repo fsRepo, rel string, opt detectOptions, d *detection) (*detec
 			if p := composer.Config.Platform["php"]; p != "" {
 				src = "config.platform.php " + p + " in composer.json"
 			}
-			if contains(supportedPHP, v) {
+			if phpVersionOffered(v) {
 				f.set("php", v, "detected: "+src)
 			} else {
 				d.Notes = append(d.Notes, fmt.Sprintf("%s: PHP %s (%s) isn't offered; Forest uses its default", key, v, src))

@@ -59,6 +59,10 @@ var Features = []string{
 	"logs.container_files",
 	// runtime.fpm.pool slowlog_timeout (the pool's slow log, /var/log/forest/php-fpm-slow/<pool>.log).
 	"runtime.fpm.slowlog",
+	// Opt-in PHP 8.6: side-by-side PHP 8.6 CLI/extensions/FPM via the authenticated Sury Ubuntu 26.04 repository
+	// (origin-pinned, PHP 8.5 protected), versioned isolated FrankenPHP 1.14.2 executables, runtime.php.install
+	// .frankenphp and facts.frankenphp / facts.php_available.
+	"runtime.php86",
 	// Database observability (docs/plans/OBSERVABILITY.md phase 3): db.instance.create|update instance.query_insights,
 	// and the db.observed request (engine metrics, slow queries, top statements).
 	"db.observability",

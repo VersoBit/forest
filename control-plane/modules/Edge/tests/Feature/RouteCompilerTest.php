@@ -326,6 +326,40 @@ it('serves a function path on one public service of a compose site', function ()
         ->and($web['mounts'][0])->toMatchArray(['path_prefix' => '/hooks', 'strip_prefix' => false]);
 });
 
+it('fails closed when a PHP 8.6 FrankenPHP site has no dedicated loopback port', function () {
+    $site = edge_site($this->sites, $this->org, [$this->web->id], ['slug' => 'missing', 'phpVersion' => '8.6', 'phpPort' => null]);
+    edge_domain($this->org, $site->id, 'missing.example.com', ['is_primary' => true]);
+
+    expect(edge_entry(edge_compile($this->web->id), strtolower($site->id)))->toBeNull();
+});
+
+it('routes opt-in PHP 8.6 FrankenPHP sites to their dedicated versioned process, never the shared edge', function () {
+    $site = edge_site($this->sites, $this->org, [$this->web->id], ['slug' => 'opt-in', 'phpVersion' => '8.6', 'phpPort' => 7012]);
+    edge_domain($this->org, $site->id, 'opt-in.example.com', ['is_primary' => true]);
+
+    $entry = edge_entry(edge_compile($this->web->id), strtolower($site->id));
+    expect($entry)->toMatchArray([
+        'kind' => 'reverse_proxy',
+        'root' => '/srv/forest/sites/opt-in/current/public',
+        'upstreams' => [['dial' => '127.0.0.1:7012']],
+    ]);
+    // An equally labelled PHP 8.5 site still uses the shared PHP 8.5 edge.
+    $legacy = edge_site($this->sites, $this->org, [$this->web->id], ['slug' => 'legacy', 'phpVersion' => '8.5', 'phpPort' => null]);
+    edge_domain($this->org, $legacy->id, 'legacy.example.com', ['is_primary' => true]);
+    expect(edge_entry(edge_compile($this->web->id), strtolower($legacy->id)))->toMatchArray(['kind' => 'frankenphp']);
+});
+
+it('drops opt-in PHP 8.6 routes when the versioned FrankenPHP config is missing', function () {
+    config(['servers.frankenphp.versioned' => []]);
+    $site = edge_site($this->sites, $this->org, [$this->web->id], ['slug' => 'missing-config', 'phpVersion' => '8.6', 'phpPort' => 7013]);
+    edge_domain($this->org, $site->id, 'missing-config.example.com', ['is_primary' => true]);
+
+    expect($site->usesDedicatedFrankenPhp())->toBeTrue()
+        ->and($site->dedicatedFrankenPhpBinary())->toBeNull()
+        ->and($site->dedicatedFrankenPhpDial())->toBeNull()
+        ->and(edge_entry(edge_compile($this->web->id), strtolower($site->id)))->toBeNull();
+});
+
 it('validates function paths and forgets them with their sites', function () {
     $site = edge_site($this->sites, $this->org, [$this->web->id], ['id' => strtolower((string) Str::ulid()), 'slug' => 'shop']);
     $function = edge_site($this->sites, $this->org, [$this->web->id], ['id' => strtolower((string) Str::ulid()), 'slug' => 'api-fn', 'runtime' => SiteRuntime::Function]);

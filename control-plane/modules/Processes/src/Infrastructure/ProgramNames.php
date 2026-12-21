@@ -26,6 +26,12 @@ final class ProgramNames
         return self::name($slug, 'octane');
     }
 
+    /** The dedicated FrankenPHP process serving an opt-in PHP (8.6) site outside the shared edge. */
+    public static function frankenphp(string $slug): string
+    {
+        return self::name($slug, 'frankenphp');
+    }
+
     public static function scheduler(string $slug): string
     {
         return self::name($slug, 'schedule');

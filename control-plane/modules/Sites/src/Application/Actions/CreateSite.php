@@ -154,6 +154,7 @@ final class CreateSite
         $this->rules->connection($organizationId, $data['source_connection_id'] ?? null);
 
         $appPort = null;
+        $phpPort = null;
         $containerPort = null;
         $compose = null;
         $slug = $this->slug((string) ($data['slug'] ?? '') ?: (string) $data['name']);
@@ -182,13 +183,16 @@ final class CreateSite
         } elseif ($runtime->proxiesToPort()) {
             $appPort = isset($data['app_port']) ? (int) $data['app_port'] : $this->rules->freePort($serverIds);
             $this->rules->portAvailable($appPort, $serverIds);
+        } elseif ($this->rules->requiresDedicatedFrankenPhp($runtime, $phpVersion)) {
+            // Opt-in PHP (8.6) served by FrankenPHP runs in its own versioned process; the edge proxies to its loopback port.
+            $phpPort = $this->rules->freePhpPort($serverIds);
         }
 
         $isolated = (bool) ($data['isolated'] ?? false);
 
         $variables = $this->variables($data['variables'] ?? null);
 
-        $site = DB::transaction(function () use ($organizationId, $userId, $data, $framework, $preset, $runtime, $buildMode, $phpVersion, $serverIds, $leaderId, $appPort, $containerPort, $slug, $isolated, $configure, $compose, $variables, $domain) {
+        $site = DB::transaction(function () use ($organizationId, $userId, $data, $framework, $preset, $runtime, $buildMode, $phpVersion, $serverIds, $leaderId, $appPort, $phpPort, $containerPort, $slug, $isolated, $configure, $compose, $variables, $domain) {
             $site = Site::query()->create([
                 'organization_id' => $organizationId,
                 'name' => $data['name'],
@@ -207,6 +211,7 @@ final class CreateSite
                 'unix_user' => $isolated ? $this->unixUser($slug) : (string) config('sites.unix_user', 'forest'),
                 'isolated' => $isolated,
                 'app_port' => $appPort,
+                'php_port' => $phpPort,
                 'container_port' => $containerPort,
                 'docker_image' => $data['docker_image'] ?? null,
                 'dockerfile' => $runtime === SiteRuntime::Docker ? ($data['dockerfile'] ?? (isset($data['docker_image']) ? null : 'Dockerfile')) : null,

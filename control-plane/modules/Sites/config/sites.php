@@ -1,6 +1,6 @@
 <?php
 
-return [
+$sitesConfig = [
     // Site directories live under <root>/<slug> (releases/, shared/, current).
     'root' => env('FOREST_SITES_ROOT', '/srv/forest/sites'),
 
@@ -71,4 +71,14 @@ return [
         // Names that stay secret whatever `except` says (VITE_API_SECRET is a secret wrongly sent to the browser).
         'always' => ['/SECRET/', '/PASSWORD/', '/TOKEN/', '/PRIVATE/'],
     ],
+
+    // Loopback ports of dedicated FrankenPHP processes for opt-in PHP versions (e.g. PHP 8.6); occupied per server.
+    'php_port_range' => [7000, 7999],
+
+    // Opt-in PHP 8.6 is appended to php_versions below; it is never selected implicitly.
+    'php_versions_opt_in' => ['8.6'],
 ];
+
+$sitesConfig['php_versions'] = [...$sitesConfig['php_versions'], ...$sitesConfig['php_versions_opt_in']];
+
+return $sitesConfig;

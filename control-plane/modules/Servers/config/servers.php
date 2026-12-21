@@ -1,14 +1,17 @@
 <?php
 
 return [
-    // PHP versions offered in the UI (must be allowed by runtime.php.install.schema.json).
-    'php_versions' => ['8.1', '8.2', '8.3', '8.4', '8.5'],
+    // PHP versions offered in the UI (must be allowed by runtime.php.install.schema.json). 8.6 is opt-in: it never
+    // becomes an implicit default and requires a capable agent (runtime.php86) and available packages.
+    'php_versions' => ['8.1', '8.2', '8.3', '8.4', '8.5', '8.6'],
+    'php_versions_opt_in' => ['8.6'],
     'default_php' => '8.4',
 
     // Releases where only some of those can be installed, keyed by the server's reported OS ("<id> <version>").
-    // ppa:ondrej/php has no packages for Ubuntu 26.04 yet, so PHP comes from Ubuntu's archive there: 8.5 only.
+    // On Ubuntu 26.04 PHP 8.5 comes from Ubuntu's archive; opt-in PHP 8.6 comes from the authenticated, origin-pinned
+    // Sury repository (the Ondřej Resolute index is empty). PHP 8.5 stays the implicit replacement/default.
     'php_versions_by_os' => [
-        'ubuntu 26.04' => ['8.5'],
+        'ubuntu 26.04' => ['8.5', '8.6'],
     ],
 
     // Installed for every PHP version (php<v>-<ext>).
@@ -27,6 +30,7 @@ return [
     'control_plane_reserve_mb' => (int) env('FOREST_CP_RESERVE_MB', 1536),
 
     'frankenphp' => [
+        // The shared edge and rollback binary: FrankenPHP 1.13.6 embeds PHP 8.5. Never mutated by site selection.
         'version' => env('FOREST_FRANKENPHP_VERSION', '1.13.6'),
         // Explicit checksum override for any version or architecture (FOREST_FRANKENPHP_SHA256).
         'sha256' => env('FOREST_FRANKENPHP_SHA256'),
@@ -36,6 +40,18 @@ return [
             '1.13.6' => [
                 'amd64' => '6fab090e78c2b2da0ba80877113f24d31b831a5ecbeb72ea069dd49f5e5c3174',
                 'arm64' => 'b5e7ac2b78cf7ce806051c5c9d85fd757c126cd36e9a17767fcbd4b1c6119803',
+            ],
+        ],
+        // Versioned, isolated executables for opt-in embedded PHP releases (installed under
+        // /opt/forest/frankenphp/<version>/frankenphp). FrankenPHP 1.14.2 embeds PHP 8.6.1; its upstream GNU release
+        // digests (amd64/arm64) were verified against the downloaded release bytes before pinning.
+        'versioned' => [
+            '8.6' => [
+                'version' => '1.14.2',
+                'sha256_by_arch' => [
+                    'amd64' => '24a55149b01b14d6f08d547e765696d5db0cd0091a3db5acfd6c334b31dad540',
+                    'arm64' => '424b9e13461be6e71a6d13851d3859e346c96c0d79d75e4509049ef164c3dd0d',
+                ],
             ],
         ],
     ],

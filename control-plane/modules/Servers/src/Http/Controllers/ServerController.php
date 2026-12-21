@@ -121,6 +121,7 @@ final class ServerController extends Controller
             ])->values(),
             'options' => [
                 'php_versions' => array_values((array) config('servers.php_versions')),
+                'php_versions_opt_in' => array_values((array) config('servers.php_versions_opt_in')),
                 'php_runtimes' => [['value' => 'frankenphp', 'label' => 'FrankenPHP'], ['value' => 'fpm', 'label' => 'PHP-FPM + Caddy']],
                 'node_versions' => array_map('strval', array_keys((array) config('servers.node_versions'))),
             ],

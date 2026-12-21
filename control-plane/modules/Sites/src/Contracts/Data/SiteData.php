@@ -4,6 +4,7 @@ namespace Forest\Sites\Contracts\Data;
 
 use Forest\Limits\Contracts\LimitDefaults;
 use Forest\Limits\Contracts\ResourceLimits;
+use Forest\Servers\Contracts\FrankenPhpRuntime;
 use Forest\Sites\Contracts\BuildMode;
 use Forest\Sites\Contracts\ComposeSource;
 use Forest\Sites\Contracts\Framework;
@@ -61,7 +62,28 @@ final readonly class SiteData
         public ?string $rootDirectory = null,
         public ResourceLimits $limits = new ResourceLimits,
         public array $composeLimits = [],
+        public ?int $phpPort = null,
     ) {}
+
+    /** Opt-in PHP releases served by FrankenPHP get a dedicated process (never the shared PHP 8.5 edge). */
+    public function usesDedicatedFrankenPhp(): bool
+    {
+        return FrankenPhpRuntime::requiresDedicatedProcess($this->runtime->value, $this->phpVersion);
+    }
+
+    /** The versioned FrankenPHP executable for this site's opt-in PHP release, or null when the shared edge serves it. */
+    public function dedicatedFrankenPhpBinary(): ?string
+    {
+        return $this->usesDedicatedFrankenPhp() ? FrankenPhpRuntime::versionedBinary((string) $this->phpVersion) : null;
+    }
+
+    /** The dedicated FrankenPHP process's upstream address (127.0.0.1:<php_port>). */
+    public function dedicatedFrankenPhpDial(): ?string
+    {
+        return $this->usesDedicatedFrankenPhp() && $this->dedicatedFrankenPhpBinary() !== null && $this->phpPort !== null
+            ? "127.0.0.1:{$this->phpPort}"
+            : null;
+    }
 
     /** Docker runtime: the in-container port (sites from before container_port listen on their host port). */
     public function listenPort(): ?int

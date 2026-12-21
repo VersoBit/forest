@@ -40,6 +40,8 @@ type Deps struct {
 	FrankenPHPBase string // default https://github.com/php/frankenphp/releases/download
 	EdgeUser       string // user running forest-edge.service and owning FPM socket group; default "caddy"
 	OndrejPPAURL   string // default https://ppa.launchpadcontent.net/ondrej/php/ubuntu (probed for the release)
+	SuryKeyURL     string // default https://packages.sury.org/php/apt.gpg
+	SuryRepoURL    string // default https://packages.sury.org/php/
 }
 
 // Runtime holds the executors.
@@ -64,6 +66,12 @@ func New(d Deps) *Runtime {
 	}
 	if d.OndrejPPAURL == "" {
 		d.OndrejPPAURL = "https://ppa.launchpadcontent.net/ondrej/php/ubuntu"
+	}
+	if d.SuryKeyURL == "" {
+		d.SuryKeyURL = "https://packages.sury.org/php/apt.gpg"
+	}
+	if d.SuryRepoURL == "" {
+		d.SuryRepoURL = "https://packages.sury.org/php/"
 	}
 	return &Runtime{d: d}
 }
@@ -92,6 +100,17 @@ type PHPInstallPayload struct {
 	Extensions []string `json:"extensions"`
 	FPM        *bool    `json:"fpm"`
 	CLIDefault bool     `json:"cli_default"`
+	// FrankenPHP installs the versioned, isolated FrankenPHP executable for an opt-in PHP 8.6 release on a
+	// FrankenPHP server (never the shared edge binary).
+	FrankenPHP *PHPFrankenPHPInstall `json:"frankenphp,omitempty"`
+}
+
+// PHPFrankenPHPInstall is the versioned FrankenPHP executable to install alongside an opt-in PHP version.
+type PHPFrankenPHPInstall struct {
+	Version string         `json:"version"`
+	SHA256  string         `json:"sha256,omitempty"`
+	Mirror  string         `json:"mirror,omitempty"`
+	INI     map[string]any `json:"ini,omitempty"`
 }
 
 // PHPInstallResult is its result.
@@ -183,15 +202,43 @@ func (rt *Runtime) ondrejServes(ctx context.Context, codename string) (bool, err
 	return resp.StatusCode == http.StatusOK, nil
 }
 
-// phpSource makes sure apt has a source for PHP: ppa:ondrej/php when it publishes this release, otherwise the
-// distribution's own archive (Ubuntu 26.04 "resolute" before the PPA builds for it: only PHP 8.5). Returns whether
-// the PPA was added and a note for the error when PHP must come from the distribution.
-func (rt *Runtime) phpSource(ctx context.Context, st commands.Stream) (added bool, note string, err error) {
+// ubuntuResolute reports whether this is Ubuntu 26.04 ("resolute"). ppa:ondrej/php publishes Resolute metadata
+// (Release/InRelease) with empty package lists, so probing metadata 200 is insufficient and the PPA must not be
+// added or modified: PHP 8.5 stays from Ubuntu's archive and opt-in PHP 8.6 comes from narrow, origin-pinned Sury.
+func ubuntuResolute(osr map[string]string) bool {
+	return strings.EqualFold(osr["ID"], "ubuntu") && (osr["VERSION_ID"] == "26.04" || strings.EqualFold(osr["VERSION_CODENAME"], "resolute"))
+}
+
+// phpSource makes sure apt has a source for PHP: on Ubuntu 26.04 ("resolute"), the authenticated Sury repository
+// for opt-in PHP 8.6 and the Ubuntu archive for other versions (never the empty Ondrej PPA, and without modifying an
+// existing PPA); elsewhere ppa:ondrej/php when it publishes this release, otherwise the distribution's own archive.
+// Returns whether add-apt-repository already updated the lists and a note for the error when PHP must come from the
+// distribution.
+func (rt *Runtime) phpSource(ctx context.Context, st commands.Stream, version string) (added bool, note string, err error) {
+	osr := facts.OSRelease(rt.d.FS)
+	codename := osr["VERSION_CODENAME"]
+	if ubuntuResolute(osr) {
+		if codename == "" {
+			codename = "resolute"
+		}
+		if version == "8.6" {
+			changed, err := rt.ensureSuryRepo(ctx, codename, st)
+			if err != nil {
+				return false, "", err
+			}
+			if changed {
+				fmt.Fprintln(st.Stdout(), "using the Sury PHP repository for opt-in PHP 8.6 (key fingerprint verified; origin-pinned; PHP 8.5 untouched)")
+			}
+			return false, "", nil
+		}
+		note = fmt.Sprintf("ppa:ondrej/php has no packages for %s %s (%s)", osr["ID"], osr["VERSION_ID"], codename)
+		fmt.Fprintf(st.Stdout(), "%s; installing PHP from the distribution's archive\n", note)
+		return false, note, nil
+	}
 	if OndrejPPAPresent(rt.d.FS) {
 		return false, "", nil
 	}
-	osr := facts.OSRelease(rt.d.FS)
-	if codename := osr["VERSION_CODENAME"]; codename != "" {
+	if codename != "" {
 		ok, err := rt.ondrejServes(ctx, codename)
 		if err == nil && !ok {
 			note = fmt.Sprintf("ppa:ondrej/php has no packages for %s %s (%s)", osr["ID"], osr["VERSION_ID"], codename)
@@ -243,22 +290,36 @@ func phpUnavailable(version, note string, available []string, osr map[string]str
 	return errors.New(msg + "; apt offers no PHP packages here")
 }
 
-// PHPInstall installs PHP from ppa:ondrej/php, or from the distribution's archive where the PPA does not publish
-// the release. A version neither has fails with the versions this release offers.
+// PHPInstall installs PHP from ppa:ondrej/php, the distribution's archive, or (for opt-in 8.6 on Ubuntu 26.04) the
+// authenticated, origin-pinned Sury repository. A version neither has fails with the versions this release offers.
 func (rt *Runtime) PHPInstall(ctx context.Context, p PHPInstallPayload, st commands.Stream) (any, error) {
 	if _, err := strconv.ParseFloat(p.Version, 64); err != nil {
 		return nil, &commands.PayloadError{Err: fmt.Errorf("invalid php version %q", p.Version)}
+	}
+	if p.FrankenPHP != nil && p.Version != "8.6" {
+		return nil, &commands.PayloadError{Err: fmt.Errorf("a versioned FrankenPHP install is only available for opt-in PHP 8.6, not %s", p.Version)}
 	}
 	fpm := p.FPM == nil || *p.FPM
 	res := PHPInstallResult{Binary: "/usr/bin/php" + p.Version}
 	apt := system.AptFor(rt.d.Runner, rt.d.FS, st)
 	pkgs := PHPPackages(p.Version, p.Extensions, fpm)
+	// Remember the CLI alternative before any apt run: Sury's php8.6-cli priority (86) must never silently replace a
+	// server's existing PHP 8.5 default, including when update-alternatives is in auto mode. The previous selection is
+	// locked to manual before apt if needed, and restored after installing an additional version.
+	prevAlt := ""
+	prevStatus := ""
+	if !p.CLIDefault {
+		if r, err := rt.d.Runner.Run(ctx, runner.Cmd{Name: "update-alternatives", Args: []string{"--query", "php"}}); err == nil && r.ExitCode == 0 {
+			prevAlt = alternativeValue(string(r.Stdout))
+			prevStatus = alternativeStatus(string(r.Stdout))
+		}
+	}
 	miss, err := apt.Missing(ctx, pkgs)
 	if err != nil {
 		return nil, err
 	}
 	if len(miss) > 0 {
-		added, note, err := rt.phpSource(ctx, st)
+		added, note, err := rt.phpSource(ctx, st, p.Version)
 		if err != nil {
 			return nil, err
 		}
@@ -274,7 +335,26 @@ func (rt *Runtime) PHPInstall(ctx context.Context, p PHPInstallPayload, st comma
 		if cand == "" {
 			return nil, phpUnavailable(p.Version, note, availablePHP(ctx, rt.d.Runner), facts.OSRelease(rt.d.FS))
 		}
-		if err := apt.InstallRaw(ctx, miss, "--no-install-recommends"); err != nil {
+		if fpm {
+			fpmCand, err := apt.Candidate(ctx, "php"+p.Version+"-fpm")
+			if err != nil {
+				return nil, err
+			}
+			if fpmCand == "" {
+				osr := facts.OSRelease(rt.d.FS)
+				release := strings.TrimSpace(osr["ID"] + " " + osr["VERSION_ID"])
+				if release == "" {
+					release = "this system"
+				}
+				return nil, fmt.Errorf("PHP %s FPM packages are not offered on %s; install it without FPM or use the FrankenPHP runtime", p.Version, release)
+			}
+		}
+		if !p.CLIDefault && prevAlt != "" && prevStatus == "auto" {
+			if err := rt.run(ctx, st, "update-alternatives", "--set", "php", prevAlt); err != nil {
+				return nil, err
+			}
+		}
+		if err := apt.InstallRaw(ctx, miss, "--no-install-recommends", "--no-remove"); err != nil {
 			return nil, err
 		}
 		res.Changed = added || len(miss) > 0
@@ -293,6 +373,19 @@ func (rt *Runtime) PHPInstall(ctx context.Context, p PHPInstallPayload, st comma
 			res.Changed = true
 		}
 	}
+	if p.FrankenPHP != nil {
+		off := false
+		fr, err := rt.FrankenPHPConfigure(ctx, FrankenPHPPayload{
+			Version: p.FrankenPHP.Version, SHA256: p.FrankenPHP.SHA256, Mirror: p.FrankenPHP.Mirror,
+			PHPVersion: p.Version, INI: p.FrankenPHP.INI, AsEdge: &off,
+		}, st)
+		if err != nil {
+			return nil, err
+		}
+		if r, ok := fr.(BinaryResult); ok && r.Changed {
+			res.Changed = true
+		}
+	}
 	if p.CLIDefault {
 		r, err := rt.d.Runner.Run(ctx, runner.Cmd{Name: "update-alternatives", Args: []string{"--query", "php"}})
 		if err != nil {
@@ -304,8 +397,37 @@ func (rt *Runtime) PHPInstall(ctx context.Context, p PHPInstallPayload, st comma
 			}
 			res.Changed = true
 		}
+	} else if prevAlt != "" {
+		r, err := rt.d.Runner.Run(ctx, runner.Cmd{Name: "update-alternatives", Args: []string{"--query", "php"}})
+		if err != nil {
+			return nil, err
+		}
+		if cur := alternativeValue(string(r.Stdout)); cur != "" && cur != prevAlt {
+			if err := rt.run(ctx, st, "update-alternatives", "--set", "php", prevAlt); err != nil {
+				return nil, err
+			}
+			res.Changed = true
+		}
 	}
 	return res, nil
+}
+
+func alternativeValue(out string) string {
+	for _, line := range strings.Split(out, "\n") {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "Value:"); ok {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+func alternativeStatus(out string) string {
+	for _, line := range strings.Split(out, "\n") {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "Status:"); ok {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
 }
 
 // ---- runtime.php.configure ----
@@ -400,6 +522,20 @@ func (rt *Runtime) PHPConfigure(ctx context.Context, p PHPConfigurePayload, st c
 			}
 			if err := rt.run(ctx, st, "systemctl", "reload", "php"+p.Version+"-fpm"); err != nil {
 				return nil, err
+			}
+		}
+	}
+	if p.SAPI == "" || p.SAPI == "all" {
+		iniDir := FrankenPHPVersionedIni(p.Version)
+		if rt.d.FS.Exists(iniDir) {
+			file := iniDir + "/php.ini"
+			changed, err := rt.d.FS.WriteFile(file, content, 0o644)
+			if err != nil {
+				return nil, err
+			}
+			res.Files = append(res.Files, file)
+			if changed {
+				res.Changed = true
 			}
 		}
 	}

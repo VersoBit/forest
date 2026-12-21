@@ -39,6 +39,7 @@ use Illuminate\Support\Carbon;
  * @property string $unix_user
  * @property bool $isolated
  * @property ?int $app_port loopback host port Caddy proxies to (Forest-allocated for Docker sites)
+ * @property ?int $php_port loopback port of the site's dedicated FrankenPHP process for opt-in PHP (8.6); null otherwise
  * @property ?int $container_port Docker sites: the port the app listens on inside its container
  * @property ?string $docker_image
  * @property ?string $dockerfile
@@ -96,6 +97,7 @@ class Site extends Model
             'push_to_deploy' => 'boolean',
             'isolated' => 'boolean',
             'app_port' => 'integer',
+            'php_port' => 'integer',
             'container_port' => 'integer',
             'test_domain_enabled' => 'boolean',
             'compose_source' => ComposeSource::class,
@@ -307,6 +309,7 @@ class Site extends Model
             unixUser: $this->unix_user,
             isolated: $this->isolated,
             appPort: $this->app_port,
+            phpPort: $this->php_port,
             dockerImage: $this->docker_image,
             dockerfile: $this->dockerfile,
             composeFile: $this->compose_file,

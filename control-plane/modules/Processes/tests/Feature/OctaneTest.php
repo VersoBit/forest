@@ -235,6 +235,47 @@ it('moves Octane back to Starting when its server changes and validates the serv
     Event::assertDispatched(OctaneRoutingChanged::class, fn ($e) => $e->port === null);
 });
 
+it('runs PHP 8.6 FrankenPHP sites in a dedicated versioned process and gives Octane the explicit versioned binary path', function () {
+    $site = processes_site($this->organization->id, [$this->web], [
+        'php_version' => '8.6', 'php_port' => 7020, 'test_domain_enabled' => true,
+    ]);
+
+    // Before Octane is verified the edge routes to the dedicated 8.6 process (never the shared 8.5 edge).
+    $this->converger->converge($this->web->id);
+    $entry = collect(app(EdgeRoutes::class)->compile($this->web->id)['sites'])->firstWhere('id', strtolower($site->id));
+    expect($entry)->toMatchArray(['kind' => 'reverse_proxy', 'upstreams' => [['dial' => '127.0.0.1:7020']]])
+        ->and($entry)->not->toHaveKey('php_fpm_socket');
+
+    octane_toggle($this, $site, true);
+    $settings = $site->refresh()->laravel;
+    $port = $settings->octanePort;
+    $programs = processes_programs($this->agents->last('proc.apply'));
+    $proc = $this->agents->last('proc.apply');
+
+    expect(processes_schema_errors($proc))->toBe([])
+        ->and($programs['shop.octane']['command'][0])->toBe('/bin/bash')
+        ->and($programs['shop.octane']['command'][1])->toBe('-c')
+        ->and($programs['shop.octane']['command'][2])->toContain("test -x '/opt/forest/frankenphp/1.14.2/frankenphp'")
+        ->and($programs['shop.octane']['command'][2])->toContain('|| { echo "Forest: versioned FrankenPHP binary missing; refusing to start Octane" >&2; exit 1; }; exec ')
+        ->and($programs['shop.octane']['command'][2])->toContain("'php8.6' 'artisan' 'octane:start' '--server=frankenphp'")
+        ->and($programs['shop.octane']['command'][2])->toContain("'--port={$port}'", "'--admin-port=".($port + 10000)."'")
+        ->and($programs['shop.octane']['command'][2])->not->toContain('/usr/local/bin')
+        ->and($programs['shop.octane']['env'])->toMatchArray([
+            'PATH' => '/opt/forest/frankenphp/1.14.2:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin',
+            'PHPRC' => '/etc/forest/frankenphp/8.6',
+        ])
+        ->and($programs['shop.octane']['env']['PATH'])->not->toContain('/usr/local/bin')
+        ->and($programs['shop.frankenphp']['command'][0])->toBe('/opt/forest/frankenphp/1.14.2/frankenphp')
+        ->and($programs['shop.frankenphp']['command'])->toContain('--listen=127.0.0.1:7020');
+    expect(collect(app(EdgeRoutes::class)->compile($this->web->id)['sites'])->firstWhere('id', strtolower($site->id)))
+        ->toMatchArray(['kind' => 'reverse_proxy', 'upstreams' => [['dial' => '127.0.0.1:7020']]]);
+
+    octane_settle($this, 'proc.apply');
+    $this->agents->succeed($this->agents->last('system.exec')['handle'], ['exit_code' => 0]);
+    expect(collect(app(EdgeRoutes::class)->compile($this->web->id)['sites'])->firstWhere('id', strtolower($site->id)))
+        ->toMatchArray(['kind' => 'reverse_proxy', 'upstreams' => [['dial' => "127.0.0.1:{$port}"]]]);
+});
+
 it('reports Octane server, port and per-server routing state for the settings section', function () {
     $site = processes_site($this->organization->id, [$this->web], ['test_domain_enabled' => true]);
 

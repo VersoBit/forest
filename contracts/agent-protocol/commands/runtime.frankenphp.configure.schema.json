@@ -35,9 +35,51 @@
     "as_edge": {
       "type": "boolean",
       "default": true,
-      "description": "Run forest-edge.service with frankenphp (a Caddy build) instead of caddy; admin API stays on localhost:2019"
+      "description": "Run forest-edge.service with frankenphp (a Caddy build) instead of caddy; admin API stays on localhost:2019. Never true with php_version"
+    },
+    "php_version": {
+      "enum": [
+        "8.6"
+      ],
+      "description": "Install the versioned FrankenPHP executable for this embedded PHP version under /opt/forest/frankenphp/<version>/, leaving the shared edge executable (/usr/local/bin/frankenphp) and its version marker untouched. A versioned binary is never the edge (feature runtime.php86)."
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "php_version"
+        ]
+      },
+      "then": {
+        "required": [
+          "as_edge"
+        ],
+        "properties": {
+          "as_edge": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "pattern": "^v?1\\.14\\.2$"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "php_version"
+        ]
+      }
+    }
+  ],
   "$defs": {
     "result": {
       "type": "object",

@@ -53,6 +53,16 @@ final class ProcessesController extends Controller
             $items[] = ['kind' => 'web', 'id' => null, 'program' => ProgramNames::app($site->slug), 'label' => 'Web process', 'command' => $start, 'detail' => $site->appPort !== null ? "PORT={$site->appPort}" : null, 'instances' => 1, 'server_ids' => []];
         }
 
+        if ($site->usesDedicatedFrankenPhp() && $site->phpPort !== null && $site->dedicatedFrankenPhpBinary() !== null) {
+            $items[] = [
+                'kind' => 'web', 'id' => null, 'program' => ProgramNames::frankenphp($site->slug),
+                'label' => 'FrankenPHP PHP '.$site->phpVersion,
+                'command' => (string) $site->dedicatedFrankenPhpBinary().' php-server',
+                'detail' => "127.0.0.1:{$site->phpPort}",
+                'instances' => 1, 'server_ids' => [],
+            ];
+        }
+
         if ($laravel && $site->laravel->horizon) {
             $items[] = ['kind' => 'horizon', 'id' => null, 'program' => ProgramNames::horizon($site->slug), 'label' => 'Horizon', 'command' => $site->phpBinary().' artisan horizon', 'detail' => null, 'instances' => 1, 'server_ids' => []];
         }
