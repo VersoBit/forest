@@ -10,7 +10,6 @@ use phpseclib4\Exception\UnexpectedValueException as PhpseclibUnexpectedValueExc
 use phpseclib4\Exception\UnsupportedAlgorithmException;
 use phpseclib4\File\CSR;
 use phpseclib4\File\X509;
-use SodiumException;
 
 require_once __DIR__.'/../Support/helpers.php';
 
