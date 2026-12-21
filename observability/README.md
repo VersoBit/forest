@@ -57,12 +57,16 @@ directly: `http://victoriametrics:8428` or `http://mimir:9009/prometheus`.
 
 | Service | Image | Memory limit | Measured RSS (sim, light load) | Retention |
 |---|---|---|---|---|
-| gateway | `caddy:2.11.4-alpine` | 64 MB | ~20 MB | – |
-| Loki (monolithic) | `grafana/loki:3.7.8` | 512 MB | ~45–80 MB | 15 d (`FOREST_LOGS_RETENTION=360h`) |
-| Tempo (monolithic) | `grafana/tempo:2.10.8` | 512 MB | ~40 MB | 15 d (`FOREST_TRACES_RETENTION=360h`) |
-| VictoriaMetrics | `victoriametrics/victoria-metrics:v1.152.0` | 512 MB | ~80 MB | 30 d (`FOREST_METRICS_RETENTION=30d`) |
+| gateway | `caddy:2.11.9-alpine` | 64 MB | ~20 MB | – |
+| Loki (monolithic) | `grafana/loki:3.7.11` | 512 MB | ~45–80 MB | 15 d (`FOREST_LOGS_RETENTION=360h`) |
+| Tempo (monolithic) | `grafana/tempo:2.10.11` | 512 MB | ~40 MB | 15 d (`FOREST_TRACES_RETENTION=360h`) |
+| VictoriaMetrics | `victoriametrics/victoria-metrics:v1.158.0` | 512 MB | ~80 MB | 30 d (`FOREST_METRICS_RETENTION=30d`) |
 | Mimir (monolithic) | `grafana/mimir:3.2.1` | 1 GB | ~60 MB idle (grows with series) | 30 d |
-| Grafana | `grafana/grafana:13.2.2` | 768 MB | ~300–400 MB | – |
+| Grafana | `grafana/grafana:13.2.8` | 768 MB | ~300–400 MB | – |
+
+Limits can be tuned with `FOREST_<SERVICE>_MEMORY` and `FOREST_<SERVICE>_GOMEMLIMIT`
+  (for example `FOREST_LOKI_MEMORY=1g` and `FOREST_LOKI_GOMEMLIMIT=768MiB`); Loki's
+  embedded cache is sized by `FOREST_LOKI_EMBEDDED_CACHE_MAX_SIZE_MB` (default 64).
 
 * **2 GB box**: use the VictoriaMetrics profile. The limits add up to about 2.4 GB, but in
   steady state the stack uses about 0.6–0.7 GB. Grafana is the largest process. The other

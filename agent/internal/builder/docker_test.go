@@ -214,7 +214,7 @@ func TestDockerPushWithoutDigestFails(t *testing.T) {
 
 func TestGenerateDockerfiles(t *testing.T) {
 	for fixture, wants := range map[string][]string{
-		"laravel":     {"FROM node:22-slim AS assets", "RUN npm ci --include=dev", "FROM dunglas/frankenphp:1-php8.3", "COPY --from=assets /app/public /app/public", "RUN composer install --no-dev", "ENV SERVER_NAME=:8080"},
+		"laravel":     {"FROM node:22-slim AS assets", "RUN npm ci --include=dev", "FROM dunglas/frankenphp:1-php8.3", "RUN install-php-extensions pdo_mysql pdo_pgsql redis intl mbstring zip bcmath pcntl opcache", "COPY --from=assets /app/public /app/public", "RUN composer install --no-dev", "ENV SERVER_NAME=:8080"},
 		"bun":         {"FROM oven/bun:1", "RUN bun install --frozen-lockfile", "RUN rm -rf node_modules && bun install --production", `CMD ["sh", "-c", "bun index.ts"]`},
 		"static":      {"FROM caddy:2-alpine", "COPY . /srv", "--listen\", \":8080"},
 		"vite-static": {"FROM node:20-slim AS build", "RUN corepack enable", "COPY --from=build /app/dist /srv"},

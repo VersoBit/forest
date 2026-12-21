@@ -27,8 +27,17 @@ return [
     'control_plane_reserve_mb' => (int) env('FOREST_CP_RESERVE_MB', 1536),
 
     'frankenphp' => [
-        'version' => env('FOREST_FRANKENPHP_VERSION', '1.13.2'),
+        'version' => env('FOREST_FRANKENPHP_VERSION', '1.13.6'),
+        // Explicit checksum override for any version or architecture (FOREST_FRANKENPHP_SHA256).
         'sha256' => env('FOREST_FRANKENPHP_SHA256'),
+        // Verified GNU release checksums for the managed default release, per architecture. Applied only to the
+        // configured version they belong to; an explicit FOREST_FRANKENPHP_SHA256 always wins.
+        'sha256_by_arch' => [
+            '1.13.6' => [
+                'amd64' => '6fab090e78c2b2da0ba80877113f24d31b831a5ecbeb72ea069dd49f5e5c3174',
+                'arm64' => 'b5e7ac2b78cf7ce806051c5c9d85fd757c126cd36e9a17767fcbd4b1c6119803',
+            ],
+        ],
     ],
 
     // Optional download mirrors for runtimes fetched over HTTPS during provisioning (air-gapped installs, a

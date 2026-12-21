@@ -52,7 +52,11 @@ jobs:
         with:
           persist-credentials: false
       - name: shellcheck
-        run: shellcheck images/db/*.sh
+        run: shellcheck images/db/*.sh images/db/mysql/*.sh
+      - name: MySQL client RPM series regression
+        run: images/db/mysql/series-test.sh
+      - name: Image digest bump regression
+        run: images/db/bump-test.sh
       - name: Matrices from versions.json
         id: plan
         run: |

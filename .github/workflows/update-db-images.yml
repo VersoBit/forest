@@ -1,0 +1,97 @@
+# Refresh the pinned database base-image digests weekly (and on demand from the default branch) and open or update a
+# pull request only when images/db/versions.json changes. It never pushes to the default branch, tags, deploys,
+# publishes images or auto-merges. Prerequisites: docs/DB_IMAGES.md, "Keeping base digests current".
+name: update-db-images
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-db-images
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Refresh image digests
+        run: images/db/bump.sh
+
+      - name: Check for digest changes
+        id: changes
+        run: |
+          set -euo pipefail
+          unexpected="$(git status --porcelain -- . ':(exclude)images/db/versions.json')"
+          if [ -n "$unexpected" ]; then
+            echo "bump.sh changed unexpected files:" >&2
+            printf '%s\n' "$unexpected" >&2
+            exit 1
+          fi
+          if git diff --quiet -- images/db/versions.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "images/db/versions.json is current; nothing to open."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git --no-pager diff --stat -- images/db/versions.json
+          fi
+
+      - name: Open or update the digest pull request
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          branch="automation/update-db-images"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          gh auth setup-git
+          remote_sha="$(git ls-remote origin "refs/heads/$branch" | cut -f1)"
+          unchanged=0
+          if [ -n "$remote_sha" ]; then
+            git fetch --no-tags origin "refs/heads/$branch:refs/remotes/origin/$branch"
+            if ! git diff --quiet "HEAD...refs/remotes/origin/$branch" -- . ':(exclude)images/db/versions.json'; then
+              echo "The automation branch contains unrelated changes. Review them before refreshing the pins." >&2
+              exit 1
+            fi
+            if git show "refs/remotes/origin/$branch:images/db/versions.json" | cmp -s - images/db/versions.json; then
+              unchanged=1
+            fi
+          fi
+          if [ "$unchanged" = 0 ]; then
+            git add -- images/db/versions.json
+            git commit --only -m "images: refresh pinned database base image digests" -- images/db/versions.json
+            if [ -n "$remote_sha" ]; then
+              git push --force-with-lease="refs/heads/$branch:$remote_sha" origin "HEAD:refs/heads/$branch"
+            else
+              git push origin "HEAD:refs/heads/$branch"
+            fi
+          else
+            echo "The automation branch already carries the refreshed pins; not rewriting it."
+          fi
+          existing="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" --base "$BASE_BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            echo "Pull request #$existing is up to date"
+          else
+            gh pr create --repo "$GITHUB_REPOSITORY" --base "$BASE_BRANCH" --head "$branch" \
+              --title "Refresh pinned database image digests" \
+              --body "Weekly refresh of images/db/versions.json from images/db/bump.sh. Review the digest changes and let CI build, test and scan the database images before merging."
+          fi

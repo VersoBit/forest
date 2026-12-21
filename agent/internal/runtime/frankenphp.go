@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"fmt"
+	"os"
 	"sort"
 	"strings"
 
@@ -39,7 +40,34 @@ const (
 	EdgeUnitPath     = "/etc/systemd/system/forest-edge.service"
 	EdgeBootstrap    = "/etc/forest/caddy/bootstrap.json"
 	frankenMarker    = "/etc/forest/frankenphp.version"
+	frankenStaging   = FrankenPHPBinary + ".new"
 )
+
+// managedFrankenPHPVersion is the default release whose verified GNU checksums are embedded in the agent.
+const managedFrankenPHPVersion = "1.13.6"
+
+// managedFrankenPHPSHA256 holds the upstream GNU release checksums, keyed by GOARCH. A server whose architecture was
+// unknown to the control plane (no sha256 in the plan) still gets a verified download from its own architecture.
+var managedFrankenPHPSHA256 = map[string]string{
+	"amd64": "6fab090e78c2b2da0ba80877113f24d31b831a5ecbeb72ea069dd49f5e5c3174",
+	"arm64": "b5e7ac2b78cf7ce806051c5c9d85fd757c126cd36e9a17767fcbd4b1c6119803",
+}
+
+// frankenPHPChecksum resolves the checksum to verify. An explicit checksum from the control plane always wins;
+// the managed release falls back to the agent's actual architecture. Anything else refuses to download unverified.
+func frankenPHPChecksum(version, arch, provided string) (string, error) {
+	provided = strings.TrimSpace(provided)
+	if provided != "" {
+		return strings.ToLower(provided), nil
+	}
+	if version == managedFrankenPHPVersion {
+		if sum, ok := managedFrankenPHPSHA256[arch]; ok {
+			return sum, nil
+		}
+		return "", &commands.PayloadError{Err: fmt.Errorf("no verified sha256 for FrankenPHP %s on %s", version, arch)}
+	}
+	return "", &commands.PayloadError{Err: fmt.Errorf("sha256 is required for FrankenPHP %s", version)}
+}
 
 func frankenArch(a string) (string, error) {
 	switch a {
@@ -61,12 +89,16 @@ func (rt *Runtime) FrankenPHPConfigure(ctx context.Context, p FrankenPHPPayload,
 	if err != nil {
 		return nil, err
 	}
+	sum, err := frankenPHPChecksum(ver, rt.d.Arch, p.SHA256)
+	if err != nil {
+		return nil, err
+	}
 	res := BinaryResult{Binary: FrankenPHPBinary}
-	marker := []byte(ver + " " + p.SHA256 + "\n")
+	marker := []byte(ver + " " + sum + "\n")
 	cur, _ := rt.d.FS.ReadFile(frankenMarker)
 	binOK := rt.d.FS.Exists(FrankenPHPBinary) && string(cur) == string(marker)
-	if binOK && p.SHA256 != "" {
-		if sum, err := system.FileSHA256(rt.d.FS.P(FrankenPHPBinary)); err != nil || sum != p.SHA256 {
+	if binOK {
+		if actual, err := system.FileSHA256(rt.d.FS.P(FrankenPHPBinary)); err != nil || actual != sum {
 			binOK = false
 		}
 	}
@@ -80,7 +112,19 @@ func (rt *Runtime) FrankenPHPConfigure(ctx context.Context, p FrankenPHPPayload,
 		// (php/frankenphp#2743).
 		url := fmt.Sprintf("%s/v%s/frankenphp-linux-%s-gnu", strings.TrimRight(base, "/"), ver, arch)
 		fmt.Fprintf(st.Stdout(), "downloading %s\n", url)
-		if _, _, err := Download(ctx, rt.d.HTTP, url, p.SHA256, rt.d.FS.P(FrankenPHPBinary), 0o755, nil); err != nil {
+		if _, err := rt.d.FS.Remove(frankenStaging); err != nil {
+			return nil, err
+		}
+		defer func() { _, _ = rt.d.FS.Remove(frankenStaging) }()
+		if _, _, err := Download(ctx, rt.d.HTTP, url, sum, rt.d.FS.P(frankenStaging), 0o755, nil); err != nil {
+			return nil, err
+		}
+		// Validate the staged candidate as the edge runs it against the persisted config before swapping the binary:
+		// a rejected build must leave the existing binary and version marker untouched.
+		if err := ValidateEdgeConfig(ctx, rt.d.Runner, rt.d.FS, EdgeUnit{Binary: frankenStaging, User: rt.d.EdgeUser, FrankenPHP: true}); err != nil {
+			return nil, fmt.Errorf("refusing FrankenPHP %s: %w", ver, err)
+		}
+		if err := os.Rename(rt.d.FS.P(frankenStaging), rt.d.FS.P(FrankenPHPBinary)); err != nil {
 			return nil, err
 		}
 		if _, err := rt.d.FS.WriteFile(frankenMarker, marker, 0o644); err != nil {

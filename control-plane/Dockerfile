@@ -11,10 +11,10 @@
 # FOREST_MIGRATE=1), agent-api (FrankenPHP for agent/builder long-polls, own thread pool), horizon, reverb,
 # scheduler, relay (the Go terminal relay). Runs as www-data. Proven topology: sim/compose.yml; production: deploy/compose.yml.
 
-ARG PHP_IMAGE=dunglas/frankenphp:1.13.2-php8.4-trixie
-ARG GO_IMAGE=golang:1.27-trixie
-# Caddy needs a newer Go than the agent does (v2.11.7: Go >= 1.26).
-ARG CADDY_GO_IMAGE=golang:1.26-trixie
+ARG PHP_IMAGE=dunglas/frankenphp:1.14.2-php8.4-trixie@sha256:50b1f31c3e88c9e5fb76e7e3892fe0bb2e40fc5262fbb45de81d678b865a5e6b
+ARG GO_IMAGE=golang:1.27.5-trixie
+# The standalone server edge Caddy build uses the same pinned Go toolchain.
+ARG CADDY_GO_IMAGE=golang:1.27.5-trixie
 
 # --- binaries: forest-agent / forest / forest-builder / forest-relay for linux amd64+arm64 (cross-compiled once) ---
 FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS binaries
@@ -58,7 +58,7 @@ RUN read -r version sha256 < /tmp/templates.lock \
 # agent installs it when a site gets a rate limit or a DNS-01 certificate. Versions pinned; CADDY_VERSION must be at least
 # the apt Caddy on servers (an older build lacks modules the edge has, and the agent refuses the swap).
 FROM --platform=$BUILDPLATFORM ${CADDY_GO_IMAGE} AS edge-caddy
-ARG CADDY_VERSION=v2.11.7
+ARG CADDY_VERSION=v2.11.9
 ARG XCADDY_VERSION=v0.4.7
 ARG CADDY_RATELIMIT_VERSION=v0.1.0
 ARG CADDY_DNS_CLOUDFLARE_VERSION=v0.2.4
@@ -86,14 +86,14 @@ WORKDIR /app
 
 # --- vendor: composer deps (no dev) -------------------------------------------------------------------
 FROM base AS vendor
-COPY --from=composer:2.10.3 /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2.11.4 /usr/bin/composer /usr/bin/composer
 ENV COMPOSER_ALLOW_SUPERUSER=1
 COPY control-plane/composer.json control-plane/composer.lock ./
 RUN --mount=type=cache,target=/root/.composer/cache \
     composer install --no-dev --no-scripts --no-autoloader --no-interaction --prefer-dist
 
 # --- assets: frontend build with bun --------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM oven/bun:1.4.2 AS assets
+FROM --platform=$BUILDPLATFORM oven/bun:1.5.0 AS assets
 WORKDIR /app
 COPY control-plane/package.json control-plane/bun.lock ./
 RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
@@ -109,7 +109,7 @@ LABEL org.opencontainers.image.title="forest-control-plane" \
       org.opencontainers.image.description="Forest control plane (Laravel + FrankenPHP) with baked agent/CLI/builder binaries" \
       org.opencontainers.image.version="${FOREST_VERSION}" \
       org.opencontainers.image.licenses="Apache-2.0"
-COPY --from=composer:2.10.3 /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2.11.4 /usr/bin/composer /usr/bin/composer
 COPY --from=vendor /app/vendor ./vendor
 COPY control-plane/ ./
 COPY --from=assets /app/public/build ./public/build

@@ -1,22 +1,22 @@
 {
-  "go_image": "golang:1.27-trixie@sha256:fbb7ae40b62ff8afe31662df570d39b4f5052ac32b90dae8e60d7657a20a74f4",
+  "go_image": "golang:1.27-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50",
   "images": [
-    {"engine": "postgres", "version": "15", "base": "postgres:15-bookworm@sha256:d4a8e1f88f475ee3e0137fa89d21ebc59f6c6ab16bf369ee92907607cc3455ae", "platforms": "linux/amd64,linux/arm64"},
-    {"engine": "postgres", "version": "16", "base": "postgres:16-bookworm@sha256:0ea6700a3b4f0ae6ce746519073558aed4d88a79d8d07622a9a644946c7319c4", "platforms": "linux/amd64,linux/arm64"},
-    {"engine": "postgres", "version": "17", "base": "postgres:17-bookworm@sha256:3645570cccdfa447589da9f57dd740faa29b30938e861289a5574b6ca6b03826", "platforms": "linux/amd64,linux/arm64"},
-    {"engine": "postgres", "version": "18", "base": "postgres:18-bookworm@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c", "platforms": "linux/amd64,linux/arm64"},
+    {"engine": "postgres", "version": "15", "base": "postgres:15-bookworm@sha256:d779f60c7ab018259d986f11f14f5ab741e76f94d2d8781019d1b946bb4bd4f7", "platforms": "linux/amd64,linux/arm64"},
+    {"engine": "postgres", "version": "16", "base": "postgres:16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa", "platforms": "linux/amd64,linux/arm64"},
+    {"engine": "postgres", "version": "17", "base": "postgres:17-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8", "platforms": "linux/amd64,linux/arm64"},
+    {"engine": "postgres", "version": "18", "base": "postgres:18-bookworm@sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0", "platforms": "linux/amd64,linux/arm64"},
     {"engine": "mysql", "version": "8.0", "base": "mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b", "platforms": "linux/amd64,linux/arm64",
      "args": {"XB_REPO": "pxb-80", "XB_PACKAGE": "percona-xtrabackup-80", "XB_VERSION": "8.0.35-36.1",
               "XB_SHA256_AMD64": "70b96ab53ec72aa91aec669ecaf0dceff90b000f3477ded9ea8645386a23cb04",
               "XB_SHA256_ARM64": "b545971aa9a68a863b1a5fc6db2efa8a55a47ac55a68f0fb340dfe381759162c"}},
-    {"engine": "mysql", "version": "8.4", "base": "mysql:8.4@sha256:6ea90827b1100f8f2ae306a539f86d2c264a26ed435a2a9f75551dd5c3aeb242", "platforms": "linux/amd64,linux/arm64",
+    {"engine": "mysql", "version": "8.4", "base": "mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac", "platforms": "linux/amd64,linux/arm64",
      "args": {"XB_REPO": "pxb-84-lts", "XB_PACKAGE": "percona-xtrabackup-84", "XB_VERSION": "8.4.0-7.1",
               "XB_SHA256_AMD64": "3ac6964c1face3a4eb90629bc0c2ee533da0e9a3e2084a146f45732d02f8d7d0",
               "XB_SHA256_ARM64": "69501ea1c68e7a7b99c89c986a357215dfdef2937df35438b160eed19e35d529"}},
-    {"engine": "mariadb", "version": "10.11", "base": "mariadb:10.11@sha256:7db29378d4fdab73f8123bbc2b48905c90d1a4b00cf848b028f1e81e623257f2", "platforms": "linux/amd64,linux/arm64"},
-    {"engine": "mariadb", "version": "11.4", "base": "mariadb:11.4@sha256:1292844148b311e4ed4300022a996d39083f415a963e970cf47cad1b3b18e3a6", "platforms": "linux/amd64,linux/arm64"},
-    {"engine": "redis", "version": "7.4", "base": "redis:7.4@sha256:4fa24486b8bcca8eec45ee0eb166edc674795e53a2b53d1a9ef263eecebaac85", "platforms": "linux/amd64,linux/arm64"},
-    {"engine": "redis", "version": "8", "base": "redis:8@sha256:c94085d298b738be22c9ccdc0ac3761fa6649df7dd82ad1d42367f3cb9714935", "platforms": "linux/amd64,linux/arm64"},
-    {"engine": "valkey", "version": "8.1", "base": "valkey/valkey:8.1@sha256:640c5e62cea04b6d6f2084232651d0cc70362d31f4f805e7be94dbed6855e8f2", "platforms": "linux/amd64,linux/arm64"}
+    {"engine": "mariadb", "version": "10.11", "base": "mariadb:10.11@sha256:c337adf7a93246ddfda55015e45c8c7a0c7cb04674e4fcde7f8c471dd4f1cf71", "platforms": "linux/amd64,linux/arm64"},
+    {"engine": "mariadb", "version": "11.4", "base": "mariadb:11.4@sha256:a106fece95d9c406df814614fb6c7922df0687a04b38810c794223e12758eca0", "platforms": "linux/amd64,linux/arm64"},
+    {"engine": "redis", "version": "7.4", "base": "redis:7.4@sha256:19f8c410eb398a34e767a57c9fd37cb9fb6e8c7b34439db8e8b856d861c10669", "platforms": "linux/amd64,linux/arm64"},
+    {"engine": "redis", "version": "8", "base": "redis:8@sha256:f0f308ce3b9a22a57e11df9e8d7fdfc48daf4351c3ca3d2c017a2fb0e9df071a", "platforms": "linux/amd64,linux/arm64"},
+    {"engine": "valkey", "version": "8.1", "base": "valkey/valkey:8.1@sha256:d7fbb828d41b0d6859be1f33d53f65b5f7c3f07a4052e6b83b3b3664d2f147cd", "platforms": "linux/amd64,linux/arm64"}
   ]
 }
