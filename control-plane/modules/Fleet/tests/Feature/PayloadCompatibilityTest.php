@@ -2,6 +2,7 @@
 
 use Forest\Fleet\Application\PayloadCompatibility;
 use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\Exceptions\InvalidCommandPayload;
 use Forest\Fleet\Domain\Models\Command;
 use Illuminate\Support\Str;
 
@@ -20,6 +21,20 @@ function compat_payload(): array
             ['id' => 'api', 'domains' => ['api.test'], 'kind' => 'static', 'root' => '/srv/api'],
         ],
     ];
+}
+
+function compat_protected_edge_payload(bool $fallback = false): array
+{
+    $site = [
+        'id' => 'origin', 'domains' => ['origin.example.test'], 'kind' => 'static', 'root' => '/srv/origin',
+        'tls' => ['mode' => 'acme', 'client_ca_file' => '/etc/forest/trust/origin.pem'],
+    ];
+
+    if ($fallback) {
+        $site['shared_fallback_hosts'] = ['*.tenant.example.test'];
+    }
+
+    return ['sites' => [$site]];
 }
 
 it('strips optional fields an agent does not list in its features', function () {
@@ -65,4 +80,42 @@ it('sends query insights only to agents with database observability', function (
     $apply = fn () => json_decode('{"instance":{"id":"01hzyinst00000000000000001","query_insights":true},"apply_query_insights":true,"password":"x"}');
     expect((array) PayloadCompatibility::adapt('db.instance.update', $apply(), []))->not->toHaveKey('apply_query_insights')
         ->and(PayloadCompatibility::adapt('db.instance.update', $apply(), ['db.observability'])->apply_query_insights)->toBeTrue();
+});
+
+it('refuses protected edge payloads for unsupported agents at dispatch without queueing a weakened command', function () {
+    $serverId = strtolower((string) Str::ulid());
+    fleet_enroll($this->organization->id, $serverId);
+
+    expect(fn () => app(AgentGateway::class)->dispatch($serverId, 'edge.caddy.apply', compat_protected_edge_payload()))
+        ->toThrow(InvalidCommandPayload::class, 'edge.origin_pull_client_auth')
+        ->and(fn () => app(AgentGateway::class)->dispatch($serverId, 'edge.caddy.apply', compat_protected_edge_payload(true)))
+        ->toThrow(InvalidCommandPayload::class, 'edge.origin_pull_client_auth');
+    expect(Command::query()->count())->toBe(0);
+
+    $fallbackServerId = strtolower((string) Str::ulid());
+    fleet_enroll($this->organization->id, $fallbackServerId, ['features' => ['edge.origin_pull_client_auth']]);
+
+    expect(fn () => app(AgentGateway::class)->dispatch($fallbackServerId, 'edge.caddy.apply', compat_protected_edge_payload(true)))
+        ->toThrow(InvalidCommandPayload::class, 'edge.shared_origin_fallback');
+    expect(Command::query()->count())->toBe(0);
+});
+
+it('keeps protected edge payloads intact for capable agents and ordinary routes compatible', function () {
+    $serverId = strtolower((string) Str::ulid());
+    fleet_enroll($this->organization->id, $serverId, ['features' => ['edge.access_log', 'edge.origin_pull_client_auth', 'edge.shared_origin_fallback']]);
+
+    $protected = compat_protected_edge_payload(true);
+    $handle = app(AgentGateway::class)->dispatch($serverId, 'edge.caddy.apply', $protected);
+    expect(json_decode(Command::query()->findOrFail($handle->id)->payload, true))
+        ->toEqual($protected)
+        ->and(json_decode(Command::query()->findOrFail($handle->id)->payload, true)['sites'][0]['tls']['client_ca_file'])
+        ->toBe('/etc/forest/trust/origin.pem')
+        ->and(json_decode(Command::query()->findOrFail($handle->id)->payload, true)['sites'][0]['shared_fallback_hosts'])
+        ->toBe(['*.tenant.example.test']);
+
+    $plainServerId = strtolower((string) Str::ulid());
+    fleet_enroll($this->organization->id, $plainServerId, ['features' => ['edge.access_log']]);
+    $plain = ['sites' => [['id' => 'plain', 'domains' => ['plain.test'], 'kind' => 'static', 'root' => '/srv/plain']]];
+    $handle = app(AgentGateway::class)->dispatch($plainServerId, 'edge.caddy.apply', $plain);
+    expect(json_decode(Command::query()->findOrFail($handle->id)->payload, true))->toEqual($plain);
 });

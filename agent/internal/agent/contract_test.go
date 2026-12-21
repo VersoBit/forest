@@ -605,6 +605,113 @@ func TestFactsValidate(t *testing.T) {
 	}
 }
 
+// edge.caddy.apply origin-pull client authentication: the schema validates the CA path and the executor decodes it.
+func TestEdgeOriginPullPayloads(t *testing.T) {
+	c := compiler(t)
+	sch, err := c.Compile(idBase + "commands/edge.caddy.apply.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg, cleanup := buildTestRegistry(t)
+	defer cleanup()
+	ex, _ := reg.Get("edge.caddy.apply")
+	base := `{"id":"shop","domains":["shop.example.com"],"kind":"static","root":"/srv/shop"`
+	for _, p := range []string{
+		`{"sites":[` + base + `,"tls":{"mode":"acme","client_ca_file":"/etc/forest/trust/origin-pull.pem"}}]}`,
+		`{"sites":[` + base + `,"tls":{"mode":"internal","client_ca_file":"/etc/forest/trust/a1-b.pem"}}]}`,
+	} {
+		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
+		if err := sch.Validate(v); err != nil {
+			t.Errorf("%s: %v", p, err)
+		}
+		if err := ex.(commands.PayloadChecker).CheckPayload([]byte(p)); err != nil {
+			t.Errorf("%s does not decode: %v", p, err)
+		}
+	}
+	for _, p := range []string{
+		`{"sites":[` + base + `,"tls":{"client_ca_file":"/etc/forest/certs/origin-pull.pem"}}]}`,
+		`{"sites":[` + base + `,"tls":{"client_ca_file":"/etc/forest/trust/../origin.pem"}}]}`,
+		`{"sites":[` + base + `,"tls":{"client_ca_file":"/etc/forest/trust/Origin.pem"}}]}`,
+		`{"sites":[` + base + `,"tls":{"client_ca_file":"/etc/forest/trust/a/b.pem"}}]}`,
+		`{"sites":[` + base + `,"tls":{"client_ca_file":"http://example.com/a.pem"}}]}`,
+	} {
+		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
+		if sch.Validate(v) == nil {
+			t.Errorf("%s: invalid payload accepted", p)
+		}
+	}
+}
+
+// edge.caddy.apply shared origin fallback fields, their conditional client CA requirement and mutual exclusion.
+func TestEdgeSharedFallbackPayloads(t *testing.T) {
+	c := compiler(t)
+	sch, err := c.Compile(idBase + "commands/edge.caddy.apply.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg, cleanup := buildTestRegistry(t)
+	defer cleanup()
+	ex, _ := reg.Get("edge.caddy.apply")
+	site := `{"id":"origin","domains":["origin.example.test"],"kind":"static","root":"/srv/origin","tls":{"mode":"acme","client_ca_file":"/etc/forest/trust/origin.pem"}`
+	for _, p := range []string{
+		`{"sites":[` + site + `,"shared_fallback_hosts":["*.tenant.example.test"]}]}`,
+		`{"sites":[` + site + `,"shared_fallback_any_host":true}]}`,
+	} {
+		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
+		if err := sch.Validate(v); err != nil {
+			t.Errorf("%s: %v", p, err)
+		}
+		if err := ex.(commands.PayloadChecker).CheckPayload([]byte(p)); err != nil {
+			t.Errorf("%s does not decode: %v", p, err)
+		}
+	}
+	withoutCA := `{"id":"origin","domains":["origin.example.test"],"kind":"static","root":"/srv/origin"`
+	for _, p := range []string{
+		`{"sites":[` + withoutCA + `,"shared_fallback_hosts":["*.tenant.example.test"]}]}`,
+		`{"sites":[` + withoutCA + `,"tls":{"mode":"acme"},"shared_fallback_hosts":["*.tenant.example.test"]}]}`,
+		`{"sites":[` + withoutCA + `,"shared_fallback_any_host":true}]}`,
+		`{"sites":[` + site + `,"shared_fallback_hosts":["*.tenant.example.test"],"shared_fallback_any_host":true}]}`,
+		`{"sites":[` + site + `,"shared_fallback_any_host":false}]}`,
+		`{"sites":[` + site + `,"shared_fallback_hosts":[]}]}`,
+		`{"sites":[` + site + `,"shared_fallback_hosts":["tenant.example.test"]}]}`,
+		`{"sites":[` + site + `,"shared_fallback_hosts":["*.tenant.example.test","*.tenant.example.test"]}]}`,
+	} {
+		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
+		if sch.Validate(v) == nil {
+			t.Errorf("%s: invalid payload accepted", p)
+		}
+	}
+}
+
+// edge.caddy.apply request_headers (compiled peer headers and function headers): strict header-name validation.
+func TestEdgeRequestHeadersSchema(t *testing.T) {
+	c := compiler(t)
+	sch, err := c.Compile(idBase + "commands/edge.caddy.apply.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := `{"sites":[{"id":"api","domains":["api.example.com"],"kind":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:3000"}],"request_headers":`
+	valid := base + `{"X-Edge-Peer":"{http.request.remote.host}","X-Forest-Function":"f"}}]}`
+	v, _ := jsonschema.UnmarshalJSON(strings.NewReader(valid))
+	if err := sch.Validate(v); err != nil {
+		t.Errorf("%s: %v", valid, err)
+	}
+	for _, hdr := range []string{
+		`{"1Peer":"x"}`,
+		`{"-Peer":"x"}`,
+		`{"X Peer":"x"}`,
+		`{"X-Peer\n":"x"}`,
+		`{"Bad:Header":"x"}`,
+		`{"` + strings.Repeat("A", 65) + `":"x"}`,
+	} {
+		p := base + hdr + `}]}`
+		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
+		if sch.Validate(v) == nil {
+			t.Errorf("%s: invalid request_headers accepted", p)
+		}
+	}
+}
+
 // edge.caddy.apply rate limits (edge.rate_limit): the schema and the executor's decoding agree.
 func TestEdgeRateLimitPayloads(t *testing.T) {
 	c := compiler(t)

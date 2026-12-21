@@ -69,6 +69,14 @@ return [
 
     'output_page_size' => 1000,
 
+    // Optional Cloudflare Access service-token headers for public-edge health probes: sent only to this exact host
+    // when both the client id and secret are set. Inject into the deployment worker only (never the web role).
+    'health_access' => [
+        'host' => env('FOREST_HEALTH_ACCESS_HOST'),
+        'client_id' => env('FOREST_HEALTH_ACCESS_CLIENT_ID'),
+        'client_secret' => env('FOREST_HEALTH_ACCESS_CLIENT_SECRET'),
+    ],
+
     // Seconds a trigger waits for another trigger of the same site to finish queueing (then 409, retry).
     'trigger_lock_wait' => 15,
 ];

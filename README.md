@@ -183,7 +183,7 @@ list of problems, ordered by severity, each with the command you would run to fi
 | `observability/` | Loki + Tempo + Grafana + VictoriaMetrics **or** Mimir, dashboards, alert rules |
 | `contracts/` | Agent protocol + telemetry contract (JSON Schemas shared by PHP and Go) |
 | `sim/` | Local end-to-end simulation: control plane + 3 Ubuntu 24.04 "servers" + builder + git + LGTM |
-| `docs/` | `API.md` (public REST API), `INTEGRATION-NOTES.md` (cross-module decisions, known limits) |
+| `docs/` | `API.md` (public REST API), `INTEGRATION-NOTES.md` (cross-module decisions, known limits), `EDGE.md` (edge ingress configuration and rollout) |
 
 Architecture and module boundaries: [`ARCHITECTURE.md`](ARCHITECTURE.md).
 

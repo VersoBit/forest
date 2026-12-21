@@ -1,6 +1,7 @@
 <?php
 
 use Forest\Fleet\Application\PayloadCompatibility;
+use Forest\Fleet\Contracts\Exceptions\InvalidCommandPayload;
 
 /*
  * Optional protocol fields are removed for agents that don't report the feature that introduced them.
@@ -85,4 +86,28 @@ it('strips the pool\'s slow log for agents without runtime.fpm.slowlog', functio
 
     expect(property_exists(PayloadCompatibility::adapt('runtime.fpm.pool', $pool(), []), 'slowlog_timeout'))->toBeFalse()
         ->and(PayloadCompatibility::adapt('runtime.fpm.pool', $pool(), ['runtime.fpm.slowlog'])->slowlog_timeout)->toBe(5);
+});
+
+it('refuses protected edge ingress fields for agents without the capability and leaves compatible payloads unchanged', function () {
+    $aop = fn () => json_decode(json_encode(['sites' => [[
+        'id' => 'origin', 'domains' => ['origin.example.test'], 'kind' => 'static', 'root' => '/srv/origin',
+        'tls' => ['mode' => 'acme', 'client_ca_file' => '/etc/forest/trust/origin.pem'],
+    ]]]));
+    $fallback = fn () => json_decode(json_encode(['sites' => [[
+        'id' => 'origin', 'domains' => ['origin.example.test'], 'kind' => 'static', 'root' => '/srv/origin',
+        'tls' => ['mode' => 'acme', 'client_ca_file' => '/etc/forest/trust/origin.pem'],
+        'shared_fallback_hosts' => ['*.tenant.example.test'],
+    ]]]));
+
+    expect(fn () => PayloadCompatibility::adapt('edge.caddy.apply', $aop(), []))
+        ->toThrow(InvalidCommandPayload::class, '/sites/0/tls/client_ca_file')
+        ->and(fn () => PayloadCompatibility::adapt('edge.caddy.apply', $fallback(), ['edge.origin_pull_client_auth']))
+        ->toThrow(InvalidCommandPayload::class, '/sites/0/shared_fallback_hosts')
+        ->and(PayloadCompatibility::adapt('edge.caddy.apply', $aop(), ['edge.origin_pull_client_auth'])->sites[0]->tls->client_ca_file)
+        ->toBe('/etc/forest/trust/origin.pem')
+        ->and(PayloadCompatibility::adapt('edge.caddy.apply', $fallback(), ['edge.origin_pull_client_auth', 'edge.shared_origin_fallback'])->sites[0]->shared_fallback_hosts)
+        ->toBe(['*.tenant.example.test']);
+
+    $plain = json_decode('{"sites":[{"id":"plain","domains":["plain.test"],"kind":"static","root":"/srv/plain"}]}');
+    expect(PayloadCompatibility::adapt('edge.caddy.apply', json_decode(json_encode($plain)), []))->toEqual($plain);
 });

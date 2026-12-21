@@ -2,6 +2,7 @@
 
 namespace Forest\Fleet\Application;
 
+use Forest\Fleet\Contracts\Exceptions\InvalidCommandPayload;
 use Forest\Fleet\Events\AgentVersionChanged;
 
 /**
@@ -93,6 +94,22 @@ final class PayloadCompatibility
     ];
 
     /**
+     * feature => [command type => list of field paths]. These settings protect routes or change routing semantics:
+     * removing them would weaken the command, so dispatch refuses a payload that uses them when the agent lacks the
+     * feature (even if the payload bypassed compilation, including after an agent downgrade or re-enrollment).
+     *
+     * @var array<string, array<string, list<string>>>
+     */
+    public const REFUSED = [
+        'edge.origin_pull_client_auth' => [
+            'edge.caddy.apply' => ['sites.*.tls.client_ca_file'],
+        ],
+        'edge.shared_origin_fallback' => [
+            'edge.caddy.apply' => ['sites.*.shared_fallback_hosts', 'sites.*.shared_fallback_any_host'],
+        ],
+    ];
+
+    /**
      * feature => [command type => [list field path => flag]]: agents without the feature do not get the list items whose
      * flag is true at all (applied first). For items whose meaning the flag changes: without it, a container log
      * source's path would be tailed on the host.
@@ -131,6 +148,8 @@ final class PayloadCompatibility
      */
     public static function adapt(string $type, object $document, array $features): object
     {
+        self::refuseUnsupported($type, $document, $features);
+
         // Values only an agent with the feature may get: older agents get the safe value instead (the field itself is
         // understood).
         foreach (self::VALUES as $feature => $commands) {
@@ -176,6 +195,67 @@ final class PayloadCompatibility
         }
 
         return $document;
+    }
+
+    /**
+     * Refuses payloads whose protected settings cannot be delivered to this agent (see REFUSED).
+     *
+     * @param  list<string>  $features
+     *
+     * @throws InvalidCommandPayload
+     */
+    private static function refuseUnsupported(string $type, object $document, array $features): void
+    {
+        $errors = [];
+
+        foreach (self::REFUSED as $feature => $commands) {
+            if (in_array($feature, $features, true) || ! isset($commands[$type])) {
+                continue;
+            }
+
+            foreach ($commands[$type] as $path) {
+                foreach (self::concretePointers($document, explode('.', $path)) as $pointer) {
+                    $errors[$pointer] = ["This payload requires the agent feature {$feature}; the agent does not support it, so the command was refused rather than weakened. Update the agent first."];
+                }
+            }
+        }
+
+        if ($errors !== []) {
+            throw new InvalidCommandPayload($type, $errors);
+        }
+    }
+
+    /**
+     * Concrete JSON pointers for a dotted path with "*" list segments.
+     *
+     * @param  list<string>  $segments
+     * @return list<string>
+     */
+    private static function concretePointers(mixed $node, array $segments, string $prefix = ''): array
+    {
+        if ($segments === []) {
+            return [$prefix];
+        }
+
+        $segment = array_shift($segments);
+
+        if ($segment === '*') {
+            $out = [];
+
+            if (is_array($node)) {
+                foreach (array_keys($node) as $index) {
+                    array_push($out, ...self::concretePointers($node[$index], $segments, "{$prefix}/{$index}"));
+                }
+            }
+
+            return $out;
+        }
+
+        if (is_object($node) && property_exists($node, $segment)) {
+            return self::concretePointers($node->{$segment}, $segments, "{$prefix}/{$segment}");
+        }
+
+        return [];
     }
 
     /**

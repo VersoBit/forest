@@ -6,6 +6,7 @@ use Forest\Edge\Contracts\Data\DomainData;
 use Forest\Edge\Contracts\EdgeRoutes;
 use Forest\Edge\Contracts\TlsMode;
 use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\Data\SiteData;
 use Forest\Sites\Contracts\SiteDirectory;
 use Forest\Sites\Contracts\SiteRuntime;
 use Illuminate\Http\Client\Factory as HttpFactory;
@@ -28,6 +29,8 @@ use Throwable;
 final class SiteHealthProbe
 {
     public const NO_ADDRESS = 'The server has no IP address to check.';
+
+    public const ORIGIN_PULL_MULTI_SERVER = 'A public origin-pull route cannot attest an individual server in a multi-server site.';
 
     public function __construct(
         private readonly HttpFactory $http,
@@ -60,17 +63,16 @@ final class SiteHealthProbe
             $addresses[$server->privateIpv4] ??= "{$server->privateIpv4} (private)";
         }
 
-        if ($addresses === []) {
-            return [false, self::NO_ADDRESS];
-        }
-
         $site = $this->sites->find($siteId);
+        $noAddress = $addresses === [];
         $checks = [];
 
         // A Docker site without a domain has no edge route (a compose service split out into its own site that only its
         // stack reaches): the swap already checked the container on the server.
         if ($site?->runtime === SiteRuntime::Docker && $site->testDomain === null && $this->edge->domainsFor($site->id) === []) {
-            return [true, 'No domain to check through the edge; the container passed its health check on the server.'];
+            return $noAddress
+                ? [false, self::NO_ADDRESS]
+                : [true, 'No domain to check through the edge; the container passed its health check on the server.'];
         }
 
         if ($site?->compose !== null) {
@@ -78,7 +80,9 @@ final class SiteHealthProbe
             $publicServices = $site->compose->publicServices;
 
             if ($publicServices === []) {
-                return [true, 'No public services to check; every container passed `docker compose up --wait`.'];
+                return $noAddress
+                    ? [false, self::NO_ADDRESS]
+                    : [true, 'No public services to check; every container passed `docker compose up --wait`.'];
             }
 
             foreach ($publicServices as $i => $public) {
@@ -112,13 +116,64 @@ final class SiteHealthProbe
         $healthy = true;
         $messages = [];
 
+        if ($noAddress) {
+            $anyOriginPull = false;
+
+            foreach ($checks as [$candidates]) {
+                [$host, $tls] = $candidates[0] ?? [null, TlsMode::Off];
+
+                if ($host !== null && $tls !== TlsMode::Off && $this->edge->originPullProtected($host)) {
+                    $anyOriginPull = true;
+
+                    break;
+                }
+            }
+
+            if (! $anyOriginPull) {
+                return [false, self::NO_ADDRESS];
+            }
+        }
+
         foreach ($checks as [$candidates, $checkPath, $accepts, $expectation, $service]) {
+            [$primaryHost, $primaryTls] = $candidates[0] ?? [null, TlsMode::Off];
+            $prefix = $service !== null && count($checks) > 1 ? "[{$service}] " : '';
+
+            if ($primaryHost !== null && $primaryTls !== TlsMode::Off && $this->edge->originPullProtected($primaryHost)) {
+                if (count($site?->serverIds() ?? []) > 1) {
+                    $healthy = false;
+                    $messages[] = $prefix.self::ORIGIN_PULL_MULTI_SERVER;
+
+                    continue;
+                }
+
+                if ($noAddress && ! $this->existingSingleTarget($site, $serverId)) {
+                    $healthy = false;
+                    $messages[] = $prefix.self::NO_ADDRESS;
+
+                    continue;
+                }
+            } elseif ($noAddress) {
+                $healthy = false;
+                $messages[] = $prefix.self::NO_ADDRESS;
+
+                continue;
+            }
+
             [$ok, $message] = $this->checkAny($addresses, $candidates, $checkPath, $timeout, $accepts, $expectation);
             $healthy = $healthy && $ok;
-            $messages[] = ($service !== null && count($checks) > 1 ? "[{$service}] " : '').$message;
+            $messages[] = $prefix.$message;
         }
 
         return [$healthy, implode('; ', $messages)];
+    }
+
+    private function existingSingleTarget(?SiteData $site, string $serverId): bool
+    {
+        if ($site === null || count($site->serverIds()) !== 1) {
+            return false;
+        }
+
+        return $site->target($serverId) !== null;
     }
 
     /**
@@ -131,6 +186,12 @@ final class SiteHealthProbe
      */
     private function checkAny(array $addresses, array $candidates, string $path, int $timeout, callable $accepts, string $expectation): array
     {
+        [$primaryHost, $primaryTls] = $candidates[0] ?? [null, TlsMode::Off];
+
+        if ($primaryHost !== null && $primaryTls !== TlsMode::Off && $this->edge->originPullProtected($primaryHost)) {
+            return $this->checkThroughPublicEdge($primaryHost, $path, $timeout, $accepts, $expectation);
+        }
+
         $failures = [];
 
         foreach ($addresses as $ip => $via) {
@@ -176,6 +237,68 @@ final class SiteHealthProbe
         } catch (Throwable $e) {
             return [false, sprintf('GET %s via %s failed: %s', $url, $via, $e->getMessage()), false];
         }
+    }
+
+    /**
+     * Public origin-pull route (client-certificate authenticated at the origin): a direct probe cannot present the
+     * proxy's client certificate, so check the public hostname with strict TLS verification and no redirects.
+     *
+     * @param  callable(int): bool  $accepts
+     * @return array{0: bool, 1: string}
+     */
+    private function checkThroughPublicEdge(string $host, string $path, int $timeout, callable $accepts, string $expectation): array
+    {
+        $path = $path === '' ? '/' : $path;
+
+        if (! str_starts_with($path, '/') || preg_match('/[\x00-\x1f\x7f\\\\#]/', $path) === 1) {
+            return [false, 'Invalid health check path: it must start with / and cannot alter the host.'];
+        }
+
+        $separator = str_contains($path, '?') ? '&' : '?';
+        $url = 'https://'.$host.$path.$separator.'forest_probe='.bin2hex(random_bytes(12));
+
+        if (parse_url($url, PHP_URL_SCHEME) !== 'https' || parse_url($url, PHP_URL_HOST) !== $host) {
+            return [false, 'Invalid health check path: it must start with / and cannot alter the host.'];
+        }
+
+        $headers = [
+            'User-Agent' => 'Forest-HealthCheck/1',
+            'Cache-Control' => 'no-cache',
+        ];
+        $access = config('deployments.health_access', []);
+        $accessHost = is_array($access) && is_string($access['host'] ?? null) ? $access['host'] : null;
+        $clientId = is_array($access) && is_string($access['client_id'] ?? null) ? $access['client_id'] : '';
+        $clientSecret = is_array($access) && is_string($access['client_secret'] ?? null) ? $access['client_secret'] : '';
+
+        if ($accessHost === $host && $clientId !== '' && $clientSecret !== '') {
+            $headers['CF-Access-Client-Id'] = $clientId;
+            $headers['CF-Access-Client-Secret'] = $clientSecret;
+        }
+
+        $started = microtime(true);
+
+        try {
+            $response = $this->http->timeout($timeout)->connectTimeout(min(5, $timeout))->withoutRedirecting()
+                ->withHeaders($headers)
+                ->withOptions(['verify' => true])
+                ->get($url);
+            $status = $response->status();
+
+            return [$accepts($status), sprintf('GET %s via public edge → %d in %d ms (%s)', $this->redact($url, $clientId, $clientSecret), $status, (int) ((microtime(true) - $started) * 1000), $expectation)];
+        } catch (Throwable $e) {
+            return [false, sprintf('GET %s via public edge failed: %s', $this->redact($url, $clientId, $clientSecret), $this->redact($e->getMessage(), $clientId, $clientSecret))];
+        }
+    }
+
+    private function redact(string $value, string $clientId, string $clientSecret): string
+    {
+        foreach ([$clientId, $clientSecret] as $secret) {
+            if ($secret !== '') {
+                $value = str_replace($secret, '[redacted]', $value);
+            }
+        }
+
+        return $value;
     }
 
     /**

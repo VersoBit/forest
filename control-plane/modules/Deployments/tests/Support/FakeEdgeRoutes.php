@@ -5,6 +5,7 @@ namespace Forest\Deployments\Tests\Support;
 use Forest\Edge\Contracts\Data\DomainData;
 use Forest\Edge\Contracts\EdgeRoutes;
 use Forest\Edge\Contracts\TlsMode;
+use Forest\Edge\Infrastructure\IngressConfig;
 use Forest\Fleet\Contracts\Data\CommandHandle;
 
 final class FakeEdgeRoutes implements EdgeRoutes
@@ -61,6 +62,11 @@ final class FakeEdgeRoutes implements EdgeRoutes
     public function testDomainTls(): TlsMode
     {
         return $this->testDomainTlsMode;
+    }
+
+    public function originPullProtected(string $host): bool
+    {
+        return IngressConfig::originPullProtected($host);
     }
 
     public function proxiesToOctane(string $siteId, string $serverId): bool

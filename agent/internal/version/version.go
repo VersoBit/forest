@@ -102,6 +102,12 @@ var Features = []string{
 	// edge.caddy.apply caddy_build with DNS-01 certificates: Forest's Caddy build (caddy-dns/cloudflare) is installed for
 	// them too, and an edge that cannot get it obtains them over HTTP instead of refusing every route.
 	"edge.caddy_dns",
+	// edge.caddy.apply sites[].tls.client_ca_file: per-hostname client certificate verification at the TLS origin
+	// (SNI-scoped tls_connection_policies with a file CA bundle under /etc/forest/trust/).
+	"edge.origin_pull_client_auth",
+	// edge.caddy.apply sites[].shared_fallback_hosts / shared_fallback_any_host: shared origin fallback routes for
+	// other Hosts at an origin-pull canonical SNI, and atomic swaps of both upstream handlers.
+	"edge.shared_origin_fallback",
 }
 
 var (

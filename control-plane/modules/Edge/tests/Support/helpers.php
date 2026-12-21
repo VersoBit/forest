@@ -7,7 +7,10 @@ use Forest\Edge\Domain\Models\Domain;
 use Forest\Edge\Tests\Support\FakeServerDirectory;
 use Forest\Edge\Tests\Support\FakeSiteDirectory;
 use Forest\Edge\Tests\Support\RecordingAgentGateway;
+use Forest\Fleet\Contracts\AgentDirectory;
 use Forest\Fleet\Contracts\AgentGateway;
+use Forest\Fleet\Contracts\AgentStatus;
+use Forest\Fleet\Contracts\Data\AgentInfo;
 use Forest\Fleet\Infrastructure\ProtocolSchemas;
 use Forest\Servers\Contracts\Data\ServerData;
 use Forest\Servers\Contracts\ServerDirectory;
@@ -42,6 +45,37 @@ function edge_fakes(): array
     app()->instance(AgentGateway::class, $agents);
 
     return ['sites' => $sites, 'servers' => $servers, 'agents' => $agents];
+}
+
+/**
+ * Bind an AgentDirectory advertising the given features per server id (servers absent from the map have none).
+ *
+ * @param  array<string, list<string>>  $featuresByServer
+ */
+function edge_agent_features(array $featuresByServer): void
+{
+    app()->instance(AgentDirectory::class, new class($featuresByServer) implements AgentDirectory
+    {
+        /** @param array<string, list<string>> $featuresByServer */
+        public function __construct(private array $featuresByServer) {}
+
+        public function forServer(string $serverId): ?AgentInfo
+        {
+            return isset($this->featuresByServer[$serverId])
+                ? new AgentInfo('a-'.$serverId, $serverId, AgentStatus::Online, 'v0.26.0', 'h', 'amd64', ['features' => $this->featuresByServer[$serverId]], [], new DateTimeImmutable, null, null)
+                : null;
+        }
+
+        public function forServers(array $serverIds): array
+        {
+            return array_filter(array_combine($serverIds, array_map(fn ($id) => $this->forServer($id), $serverIds)));
+        }
+
+        public function metrics(string $serverId, DateTimeInterface $since): array
+        {
+            return [];
+        }
+    });
 }
 
 /**

@@ -52,6 +52,12 @@ interface EdgeRoutes
     public function testDomainTls(): TlsMode;
 
     /**
+     * Whether requests for host require an authenticated origin-pull client certificate at the edge
+     * (edge.origin_pull_client_cas).
+     */
+    public function originPullProtected(string $host): bool;
+
+    /**
      * Whether the server's applied edge config — or one dispatched and not settled yet — reverse-proxies the site
      * to its Octane server (Processes waits for false before stopping a switched-off Octane).
      */

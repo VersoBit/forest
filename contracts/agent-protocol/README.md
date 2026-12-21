@@ -40,7 +40,7 @@ in the list items whose sibling flag is true). When an agent reports a new versi
 modules re-send state they would otherwise deduplicate.
 Current features: `edge.access_log`, `telemetry.log_kind`, `system.upgrade_agent.v2`, `fn.v1`, `fn.v2`, `fn.v3`,
 `compose.v2`, `docker.networks`, `docker.networks.create`, `compose.up.services`, `provision.v2`, `db.instances`,
-`terminal.v2`, `telemetry.workloads`, `telemetry.workloads.shared`, `db.observability`, `net.protection`, `edge.rate_limit`, `edge.caddy_dns`.
+`terminal.v2`, `telemetry.workloads`, `telemetry.workloads.shared`, `db.observability`, `net.protection`, `edge.rate_limit`, `edge.caddy_dns`, `edge.origin_pull_client_auth`, `edge.shared_origin_fallback`.
 Logs (docs/plans/OBSERVABILITY.md phase 2): `logs.container_files` (telemetry.configure `log_sources[]` `container`,
 `compose_service`, `multiline_pattern`, `origin`; container sources are removed whole for older agents,
 `PayloadCompatibility::DROP`), `runtime.fpm.slowlog` (runtime.fpm.pool `slowlog_timeout`).
@@ -184,6 +184,43 @@ when the edge's Caddy lacks `http.handlers.rate_limit`; rate limits it cannot ru
 `edge.caddy_dns` sends `caddy_build` for DNS-01 certificates too (a domain's `tls.dns`, `wildcard_certificates`): the
 agent installs the build when the edge's Caddy lacks the `dns.providers.<provider>` module, and an edge that cannot get
 it applies the config with those certificates over HTTP-01 (`rate_limits_refused` says why) instead of refusing it whole.
+
+## Edge ingress authentication and fallback (`edge.origin_pull_client_auth`, `edge.shared_origin_fallback`)
+`edge.origin_pull_client_auth` adds `edge.caddy.apply` `sites[].tls.client_ca_file` (exact path under
+`/etc/forest/trust/<name>.pem`). The agent validates the path syntax, refuses TLS-off sites, verifies the named CA file
+exists on the host and contains a currently valid signing Certificate Authority certificate (not merely a parseable
+leaf) before loading Caddy, and renders SNI-scoped `tls_connection_policies` with `require_and_verify` and a file CA.
+Exact SNI policies precede wildcard policies; explicit ordinary-TLS policies are inserted for unprotected exact hosts
+covered by a wildcard policy, followed by a trailing empty policy; `strict_sni_host` is enabled for ordinary mTLS
+routes. Wildcard map entries protect wildcard domain rows; an explicitly unprotected exact host stays on ordinary TLS
+even under a wildcard entry. A domain with a www redirect must list both its served and redirect hostnames with the
+same CA bundle (partial pairs and conflicting bundles are refused); test domains and legacy Compose domains configured
+in the map receive the same client CA. The compiler requires `edge.origin_pull_client_auth` on the server's agent and
+refuses backend, TLS-off and unavailable routes.
+
+`edge.shared_origin_fallback` adds mutually exclusive site fields `sites[].shared_fallback_hosts` (unique bounded
+wildcards) or `sites[].shared_fallback_any_host: true`, both requiring `tls.client_ca_file` and a single exact canonical
+domain without redirects; at most one site per edge may use `any_host`. The agent clones the canonical handlers into a
+terminal fallback route (`@id` `forest-fallback-<site id>`) whose reverse proxy uses the unique id
+`forest-fallback-upstreams-<site id>` (other duplicate `@id` values are stripped). When a fallback is present normal
+TLS routes match `{http.request.tls.server_name} == {http.request.host}`, the fallback matches the canonical SNI plus
+`not` all known routed hosts (and its bounded host matcher when bounded), bounded hosts join
+`automatic_https.skip_certificates`, `skip_unmapped_hosts` is false when server logs exist, and a route-scoped `vars`
+handler selects the canonical site's `access_logger_names` when it has an access log. Normal and fallback routes are
+ordered exact before wildcard before fallback. `Manager.SetUpstreams` (blue/green container swaps) updates the site's
+primary route, every numeric TLS group sibling (`<route id>-<n>`) across both Forest listeners (`forest` and
+`forest_http`) and every marked fallback handler in one Caddy load and restores all of them plus `bootstrap.json` on
+persistence failure; any covered fallback route without the swap marker is refused. The compiler requires
+`edge.shared_origin_fallback` on the server's agent.
+
+Connection-peer headers are compiled into the existing `sites[].request_headers` (`fn.v1`); header names must match
+`^[A-Za-z][A-Za-z0-9-]{0,63}$`. Both new ingress maps are validated strictly by the control plane and must be JSON
+objects (`{}` allowed; top-level lists, invalid hostnames and malformed values are refused). The control plane validates
+configuration, route shape and agent support; on-host CA existence and usable signing CA validation is checked by the
+agent. Dispatch refuses (with `InvalidCommandPayload`, before queueing) any `edge.caddy.apply` payload that uses
+`tls.client_ca_file` or shared fallback fields when the target agent lacks the corresponding feature; these protected
+fields are never silently stripped, so a downgraded or re-enrolled agent cannot receive a weakened route. Ordinary
+routes without those fields remain compatible with older agents.
 
 ## Secrets on servers (v0.10.0)
 **Env files on tmpfs.** `deploy.prepare` writes `env_file` to `/run/forest/env/<site>.env` (directory 0711 root, file
