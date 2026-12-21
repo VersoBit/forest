@@ -46,6 +46,7 @@ final class SetSiteTargets
 
         if ($added !== []) {
             $this->rules->targets($site->organization_id, $added, $site->runtime, $site->php_version, $site->build_mode);
+            $this->rules->nodeTargets($site->organization_id, $added, $site->runtime, $site->node_version);
         }
 
         $movedHostPort = false;

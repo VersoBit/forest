@@ -12,7 +12,7 @@ $sitesConfig = [
 
     // PHP versions a site can pin (runtime.fpm.pool.schema.json enum) and Node majors.
     'php_versions' => ['7.4', '8.0', '8.1', '8.2', '8.3', '8.4', '8.5'],
-    'node_versions' => ['18', '20', '22', '24'],
+    'node_versions' => ['18', '20', '22', '24', '26'],
     'default_node' => '22',
 
     // Installed on a server when a Bun / Deno site first targets it (official release binaries).

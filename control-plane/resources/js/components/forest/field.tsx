@@ -57,7 +57,7 @@ export function Field({ label, hint, error, id, required, aside, inline = false,
     );
 
     return (
-        <FieldContext.Provider value={{ id: controlId, describedBy, invalid: Boolean(error) }}>
+        <FieldContext value={{ id: controlId, describedBy, invalid: Boolean(error) }}>
             <div className={cn('grid gap-1.5', className)}>
                 {inline ? (
                     <div className="flex items-center gap-2.5">
@@ -85,6 +85,6 @@ export function Field({ label, hint, error, id, required, aside, inline = false,
                     </p>
                 )}
             </div>
-        </FieldContext.Provider>
+        </FieldContext>
     );
 }

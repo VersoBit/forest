@@ -10,6 +10,7 @@ use Forest\Servers\Domain\Enums\PhpVersionStatus;
 use Forest\Servers\Domain\Models\PhpVersion;
 use Forest\Servers\Domain\Models\Server;
 use Forest\Servers\Domain\Stack\Stack;
+use Forest\Sites\Contracts\NodeRuntime;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -24,6 +25,7 @@ final class AddStackRuntimes
         private readonly ProvisionServer $provision,
         private readonly AgentDirectory $directory,
         private readonly AuditLog $audit,
+        private readonly AgentDirectory $agents,
     ) {}
 
     /**
@@ -47,6 +49,11 @@ final class AddStackRuntimes
 
         if ($node !== null && $stack->node !== null) {
             $errors['stack.node'] = "This server already has Node.js {$stack->node}.";
+        }
+
+        if ($node !== null && NodeRuntime::isIsolated($node)
+            && ! ($this->agents->forServer($server->id)?->supports(NodeRuntime::FEATURE) ?? false)) {
+            $errors['stack.node'] = "The Forest agent on this server is too old for Node.js {$node}; update the agent first.";
         }
 
         if (! in_array($server->status, [ServerStatus::Active, ServerStatus::Error, ServerStatus::NeedsAttention], true)) {

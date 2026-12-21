@@ -137,6 +137,7 @@ func (s *Server) Next(ctx context.Context) (Job, error) {
 	}
 	req.Header.Set("Authorization", "Bearer "+s.Token)
 	req.Header.Set("Accept", "application/json")
+	req.Header.Set(HeaderBuilderFeatures, BuilderFeatureNode26)
 	resp, err := s.HTTP.Do(req)
 	if err != nil {
 		return Job{}, err

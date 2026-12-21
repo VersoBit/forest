@@ -26,8 +26,116 @@
       "type": "string",
       "format": "uri",
       "default": "https://nodejs.org/dist"
+    },
+    "npm_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "Optional isolated npm (and npx) version for opt-in Node toolchains (Node 26+: npm 12.2.3). When set, npm_sha256 is required."
+    },
+    "npm_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "SHA-256 of the npm-<version>.tgz tarball."
+    },
+    "npm_integrity": {
+      "type": "string",
+      "pattern": "^sha512-[A-Za-z0-9+/]+={0,2}$",
+      "description": "Optional registry SHA-512 integrity (SRI) of the npm tarball, verified in addition to npm_sha256."
+    },
+    "npm_mirror": {
+      "type": "string",
+      "format": "uri",
+      "default": "https://registry.npmjs.org",
+      "description": "npm registry mirror base: <mirror>/npm/-/npm-<version>.tgz"
+    },
+    "corepack_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "Optional Corepack version for opt-in Node toolchains (Node 26 ships no Corepack; 0.37.0 runs project-pinned pnpm/yarn). When set, corepack_sha256 is required."
+    },
+    "corepack_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "SHA-256 of the corepack-<version>.tgz tarball."
+    },
+    "corepack_integrity": {
+      "type": "string",
+      "pattern": "^sha512-[A-Za-z0-9+/]+={0,2}$",
+      "description": "Optional registry SHA-512 integrity (SRI) of the Corepack tarball, verified in addition to corepack_sha256."
+    },
+    "corepack_mirror": {
+      "type": "string",
+      "format": "uri",
+      "default": "https://registry.npmjs.org",
+      "description": "npm registry mirror base: <mirror>/corepack/-/corepack-<version>.tgz"
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "anyOf": [
+          {
+            "properties": {
+              "version": {
+                "pattern": "^26\\."
+              }
+            },
+            "required": [
+              "version"
+            ]
+          },
+          {
+            "required": [
+              "npm_version"
+            ]
+          },
+          {
+            "required": [
+              "npm_sha256"
+            ]
+          },
+          {
+            "required": [
+              "npm_integrity"
+            ]
+          },
+          {
+            "required": [
+              "npm_mirror"
+            ]
+          },
+          {
+            "required": [
+              "corepack_version"
+            ]
+          },
+          {
+            "required": [
+              "corepack_sha256"
+            ]
+          },
+          {
+            "required": [
+              "corepack_integrity"
+            ]
+          },
+          {
+            "required": [
+              "corepack_mirror"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "required": [
+          "npm_version",
+          "npm_sha256",
+          "corepack_version",
+          "corepack_sha256"
+        ]
+      }
+    }
+  ],
   "$defs": {
     "result": {
       "type": "object",

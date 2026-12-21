@@ -118,6 +118,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "forest-builder:", err)
 			return 2
 		}
+		// DecodeJob returns the fields decoded so far alongside an unknown-field error. A partial job with an id
+		// still runs (an old binary meeting node_version can build with its default Node), so polling builders are
+		// gated server-side and standalone `run --job` users must upgrade too.
 		// A job with an id always produces a started…finished event frame, even when invalid.
 		if _, err := b.Build(ctx, job, builder.NewNDJSONSink(stdout)); err != nil {
 			log.Error("build failed", "build_id", job.ID, "err", err)

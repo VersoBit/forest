@@ -250,6 +250,78 @@
               "format": "uri",
               "default": "https://nodejs.org/dist",
               "description": "nodejs.org/dist mirror used for every version (see runtime.node.install)"
+            },
+            "sha256": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "amd64": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "arm64": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                }
+              },
+              "description": "Optional verified tar.gz checksums by exact version and architecture (Node 26 opt-in)."
+            },
+            "toolchains": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "npm_version",
+                  "npm_sha256",
+                  "corepack_version",
+                  "corepack_sha256"
+                ],
+                "properties": {
+                  "npm_version": {
+                    "type": "string",
+                    "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+                  },
+                  "npm_sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "npm_integrity": {
+                    "type": "string",
+                    "pattern": "^sha512-[A-Za-z0-9+/]+={0,2}$"
+                  },
+                  "npm_mirror": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "corepack_version": {
+                    "type": "string",
+                    "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+                  },
+                  "corepack_sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "corepack_integrity": {
+                    "type": "string",
+                    "pattern": "^sha512-[A-Za-z0-9+/]+={0,2}$"
+                  },
+                  "corepack_mirror": {
+                    "type": "string",
+                    "format": "uri"
+                  }
+                }
+              },
+              "description": "Optional isolated toolchain pins per exact version (Node 26+: npm 12.2.3 with npx and Corepack 0.37.0)."
             }
           }
         },

@@ -83,10 +83,11 @@ func ParseProcSwaps(s string) []Swap {
 }
 
 const (
-	forestNodeRoot    = "/opt/forest/node/"
-	forestFrankenPHP  = "/usr/local/bin/frankenphp"
-	forestFrankenMark = "/etc/forest/frankenphp.version"
-	nodesourceDomain  = "nodesource.com"
+	forestNodeRoot          = "/opt/forest/node/"
+	forestNodeToolchainRoot = "/opt/forest/toolchains/node/"
+	forestFrankenPHP        = "/usr/local/bin/frankenphp"
+	forestFrankenMark       = "/etc/forest/frankenphp.version"
+	nodesourceDomain        = "nodesource.com"
 )
 
 var semverish = regexp.MustCompile(`v?(\d+\.\d+(?:\.\d+)?)`)
@@ -157,7 +158,7 @@ func (in *Inspector) nodes(ctx context.Context, r *Report) []Binary {
 	return out
 }
 
-var nodeDirVersion = regexp.MustCompile(`/(?:\.nvm/versions/node|opt/forest/node)/v?(\d+\.\d+\.\d+)/`)
+var nodeDirVersion = regexp.MustCompile(`/(?:\.nvm/versions/node|opt/forest/node|opt/forest/toolchains/node)/v?(\d+\.\d+\.\d+)/`)
 
 // nodeVersion tells a node's version without running it ("" when only the binary could tell).
 func (in *Inspector) nodeVersion(r *Report, path, source string) string {
@@ -206,7 +207,8 @@ func (in *Inspector) nodeSource(r *Report, path string) string {
 		target = t
 	}
 	switch {
-	case strings.HasPrefix(target, forestNodeRoot) || strings.HasPrefix(path, forestNodeRoot):
+	case strings.HasPrefix(target, forestNodeRoot) || strings.HasPrefix(path, forestNodeRoot),
+		strings.HasPrefix(target, forestNodeToolchainRoot) || strings.HasPrefix(path, forestNodeToolchainRoot):
 		return "forest"
 	case strings.Contains(path, "/.nvm/"):
 		return "nvm"

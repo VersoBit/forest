@@ -28,6 +28,7 @@ use Forest\Sites\Contracts\Data\ComposeConfig;
 use Forest\Sites\Contracts\Data\SitePlacement;
 use Forest\Sites\Contracts\DeployScriptSections;
 use Forest\Sites\Contracts\Framework;
+use Forest\Sites\Contracts\NodeRuntime;
 use Forest\Sites\Contracts\OctaneServer;
 use Forest\Sites\Contracts\SecretVariables;
 use Forest\Sites\Contracts\SiteFactory;
@@ -669,6 +670,7 @@ final class SitesReconciler implements Reconcilable, ValidatesConfig
             }
 
             array_push($issues, ...$this->serverIssues($scope, (string) $unit, $body, $type, $site));
+            array_push($issues, ...$this->nodeIssues($scope, (string) $unit, $body, $type, $site));
 
             if ($type === 'compose') {
                 array_push($issues, ...$this->validateCompose($scope, $resolved, (string) $unit, $body, $site));
@@ -763,6 +765,45 @@ final class SitesReconciler implements Reconcilable, ValidatesConfig
 
             if ($problem !== null) {
                 $at = $problem['field'] === 'php' && isset($body['php']) ? "{$base}/php" : ($type === 'app' && isset($body['runtime']) ? "{$base}/runtime" : $base);
+                $issues[] = ConfigIssue::error('value.unsupported', $at, $problem['message']);
+            }
+        }
+
+        return $issues;
+    }
+
+    /**
+     * Opt-in Node (26+) needs an agent with the isolated-toolchain feature on every server of the unit.
+     *
+     * @param  array<string, mixed>  $body
+     * @return list<ConfigIssue>
+     */
+    private function nodeIssues(ConfigScope $scope, string $unit, array $body, string $type, ?Site $site): array
+    {
+        if ($type !== 'app') {
+            return [];
+        }
+
+        $runtime = isset($body['runtime']) ? SiteRuntime::tryFrom((string) $body['runtime']) : $site?->runtime;
+        $node = isset($body['node']) ? (string) $body['node'] : $site?->node_version;
+
+        if ($runtime !== SiteRuntime::Node || $node === null || ! NodeRuntime::isIsolated($node)) {
+            return [];
+        }
+
+        if ($site !== null && $node === $site->node_version && ! isset($body['runtime'])) {
+            return [];
+        }
+
+        $base = '/units/'.Pointer::escape($unit);
+        $at = isset($body['node']) ? "{$base}/node" : $base;
+        $issues = [];
+
+        foreach ($site === null ? $this->serverIds($scope, $body) : $site->targets()->pluck('server_id')->all() as $serverId) {
+            $server = $this->servers->find((string) $serverId);
+            $problem = $server !== null ? app(SiteRules::class)->nodeProblem($server, $runtime, $node) : null;
+
+            if ($problem !== null) {
                 $issues[] = ConfigIssue::error('value.unsupported', $at, $problem['message']);
             }
         }

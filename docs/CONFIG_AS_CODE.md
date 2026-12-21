@@ -205,7 +205,7 @@ units:
 |---|---|---|
 | `runtime` | `frankenphp`, `php-fpm`, `node`, `bun`, `deno`, `static` or `docker`. A unit never switches between `docker` and a native runtime (it needs a new site): give it another key | — (required for a new unit) |
 | `framework` | Sets defaults such as the web directory and the deploy script | from the runtime; `laravel` for a new unit on a PHP runtime with a `laravel` block |
-| `php` / `node` | PHP version (`"8.4"`) / Node.js major version (`"22"`), among the versions the installation offers | the installation's |
+| `php` / `node` | PHP version (`"8.4"`) / Node.js major version (`"22"`; `"26"` is opt-in and needs the `runtime.node26` agent feature), among the versions the installation offers | the installation's |
 | `web_directory` | The public directory served, relative to the release (`public`). A `static` unit built natively ships its build output (`dist/`, `build/`…) as the release itself: leave it unset | the framework's |
 | `port` | `docker` runtime: the port the app listens on inside its container | — |
 | `image` | `docker` runtime, without `build`: deploy this prebuilt image instead of building (`ghcr.io/acme/web:1.2`), see [Image units](#image-units) | — |

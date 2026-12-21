@@ -91,6 +91,12 @@ final class PayloadCompatibility
         'edge.rate_limit' => [
             'edge.caddy.apply' => ['sites.*.rate_limits', 'caddy_build'],
         ],
+        // Opt-in Node 26 isolated toolchain: only agents with the feature understand the npm/Corepack pins and
+        // provision.apply per-version checksums/toolchains. Existing 22/24 plans carry none of these fields.
+        'runtime.node26' => [
+            'runtime.node.install' => ['npm_version', 'npm_sha256', 'npm_integrity', 'npm_mirror', 'corepack_version', 'corepack_sha256', 'corepack_integrity', 'corepack_mirror'],
+            'provision.apply' => ['runtimes.node.sha256', 'runtimes.node.toolchains'],
+        ],
     ];
 
     /**

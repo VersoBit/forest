@@ -22,8 +22,31 @@ return [
         '20' => env('FOREST_NODE_20', '20.19.5'),
         '22' => env('FOREST_NODE_22', '22.20.0'),
         '24' => env('FOREST_NODE_24', '24.9.0'),
+        '26' => env('FOREST_NODE_26', '26.15.1'),
     ],
     'default_node' => '22',
+
+    // Verified official Node tar.gz SHA-256 checksums per exact version and architecture (Node 26 opt-in).
+    'node_sha256_by_arch' => [
+        '26.15.1' => [
+            'amd64' => env('FOREST_NODE_26_SHA256_AMD64', '1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd'),
+            'arm64' => env('FOREST_NODE_26_SHA256_ARM64', '445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5'),
+        ],
+    ],
+
+    // Opt-in isolated toolchains per Node major. Node 26 ships npm 11.21.3 and no Corepack, so Forest installs and
+    // pins npm 12.2.3 (with npx) and Corepack 0.37.0 for project-pinned pnpm/yarn under
+    // /opt/forest/toolchains/node/<exact version>/bin. Existing majors (18–24) keep the global Node behaviour.
+    'node_toolchains' => [
+        '26' => [
+            'npm_version' => env('FOREST_NPM_VERSION', '12.2.3'),
+            'npm_sha256' => env('FOREST_NPM_SHA256', 'fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897'),
+            'npm_integrity' => env('FOREST_NPM_INTEGRITY', 'sha512-ovmNRRe76Jvcp1E6iOePQ6H9Zr4XMOrqgfaeGNhtRvP3XSl2Lo/a9C1N5/jRlLLrsqCem/omgGdZHpZ5a6yn1Q=='),
+            'corepack_version' => env('FOREST_COREPACK_VERSION', '0.37.0'),
+            'corepack_sha256' => env('FOREST_COREPACK_SHA256', '6d6d915f2ff791d251248003ba839842735be525adec278f7058755c51f5ef60'),
+            'corepack_integrity' => env('FOREST_COREPACK_INTEGRITY', 'sha512-UUwGVbTx7z3torUdJiXulXyhbU5T1KCpXamE5ol0COoO17+brpf26jy5ehZvG0Lo4tj2KRI1/c7oQkhYGWrTiw=='),
+        ],
+    ],
 
     // The control plane's own machine as a server: memory forest-ctl keeps for the control plane (forestcp.slice
     // MemoryMin), never allocatable to sites there. Must match the host's FOREST_CP_RESERVE_MB.
@@ -60,9 +83,13 @@ return [
     // caching proxy in front of GitHub / nodejs.org). Unset = the upstream release URLs.
     //   FOREST_FRANKENPHP_MIRROR  replaces https://github.com/php/frankenphp/releases/download
     //   FOREST_NODE_MIRROR        replaces https://nodejs.org/dist
+    //   FOREST_NPM_MIRROR         replaces https://registry.npmjs.org (npm tarballs)
+    //   FOREST_COREPACK_MIRROR    replaces https://registry.npmjs.org (Corepack tarballs)
     'mirrors' => [
         'frankenphp' => env('FOREST_FRANKENPHP_MIRROR'),
         'node' => env('FOREST_NODE_MIRROR'),
+        'npm' => env('FOREST_NPM_MIRROR'),
+        'corepack' => env('FOREST_COREPACK_MIRROR'),
     ],
 
     // Every server runs Docker (sites, compose stacks, functions and database containers).

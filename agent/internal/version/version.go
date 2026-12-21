@@ -41,6 +41,9 @@ var Features = []string{
 	// provision.inspect (read-only machine check) and provision.apply components (adopted components are verified,
 	// never installed).
 	"provision.v2",
+	// Opt-in Node 26 toolchain: runtime.node.install npm/corepack pins and mirrors (isolated npm 12.2.3, npx and
+	// Corepack 0.37.0 for project-pinned pnpm/yarn, libatomic1) and provision.apply runtimes.node sha256/toolchains.
+	"runtime.node26",
 	// db.instance.* and db.* on database containers (forest-db images), heartbeat `databases`, provision.apply
 	// docker.live_restore, docker.compose.up join_networks, networks[].environment.
 	"db.instances",

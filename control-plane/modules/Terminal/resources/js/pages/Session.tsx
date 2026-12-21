@@ -289,7 +289,7 @@ export default function Session({ session: initial, isOwner, can }: Props) {
     }, [initial.id, catchUp, markOpen]);
 
     /** Send on the relay socket when it's open (false: use the POST path). */
-    const relaySend = (data: string | Uint8Array): boolean => {
+    const relaySend = (data: string | Uint8Array<ArrayBuffer>): boolean => {
         const ws = socket.current;
 
         if (!ws || ws.readyState !== WebSocket.OPEN) return false;
