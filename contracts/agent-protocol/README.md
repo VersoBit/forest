@@ -155,7 +155,9 @@ have their spool shipped by the agent (`agent/internal/db/pitr.go`, docs/BACKUPS
 - `db.pitr.base`: `forest-db backup physical` like `db.backup` (result: `started_at`, `finished_at`, `start_wal`,
   `stop_wal` / `start_binlog`). `db.pitr.restore`: a new instance from a base and segments (each checked, decrypted
   and fully verified before use; `segments.*.encryption.key` and `identity` forgotten when it settled), recovered to
-  `target_time`, read-only, with row counts. `db.pitr.promote`: `readonly off`, and with `stop` the replaced instance
+  `target_time`, read-only, with row counts. `registry_auth` (feature `db.pitr.registry_auth`) pulls the copy's image
+  from an overridden private registry with a scoped pull credential, forgotten when it settled; older agents get the
+  restore without it. `db.pitr.promote`: `readonly off`, and with `stop` the replaced instance
   stops.
 
 ## Database observability (v0.16.0)

@@ -4,6 +4,7 @@ namespace Forest\Databases\Application\Actions;
 
 use Carbon\CarbonImmutable;
 use Forest\Databases\Application\AgentCommands;
+use Forest\Databases\Application\ImagePullCredentials;
 use Forest\Databases\Application\InstanceCertificates;
 use Forest\Databases\Application\InstancePorts;
 use Forest\Databases\Application\Passwords;
@@ -45,6 +46,7 @@ final class RestoreToTime
         private readonly InstanceCertificates $certificates,
         private readonly ServiceVolumes $volumes,
         private readonly AuditLog $audit,
+        private readonly ImagePullCredentials $pullCredentials,
     ) {}
 
     /** The copy's read-only account, for inspection (the source's accounts can write once it is promoted). */
@@ -167,6 +169,7 @@ final class RestoreToTime
                 'restore' => $restore->id,
                 'instance' => $spec,
                 'password' => $copy->root_password,
+                'registry_auth' => $this->pullCredentials->forInstance($copy),
                 'identity' => $customer ? $identity : null,
                 'base' => $objects['base'],
                 'segments' => $objects['segments'],

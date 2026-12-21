@@ -3,6 +3,7 @@
 namespace Forest\Databases\Application\Actions;
 
 use Forest\Databases\Application\AgentCommands;
+use Forest\Databases\Application\ImagePullCredentials;
 use Forest\Databases\Contracts\DrillStatus;
 use Forest\Databases\Domain\Enums\BackupStatus;
 use Forest\Databases\Domain\Models\Backup;
@@ -33,6 +34,7 @@ final class StartDrill
         private readonly BackupKeys $keys,
         private readonly ServerDirectory $servers,
         private readonly AuditLog $audit,
+        private readonly ImagePullCredentials $pullCredentials,
     ) {}
 
     /**
@@ -79,7 +81,7 @@ final class StartDrill
         }
 
         $drill->save();
-        $payload = CommandPayloads::drill($drill, $instance, $backup, $encryption, $url, $schedule->drill_query);
+        $payload = CommandPayloads::drill($drill, $instance, $backup, $encryption, $url, $schedule->drill_query, $this->pullCredentials->forInstance($instance));
         $key = "db.drill:{$drill->id}";
         $timeout = (int) config('databases.timeouts.drill', 7200);
 

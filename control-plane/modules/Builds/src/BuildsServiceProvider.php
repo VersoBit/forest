@@ -12,7 +12,9 @@ use Forest\Builds\Application\Jobs\ExpireBuilds;
 use Forest\Builds\Application\Jobs\PruneArtifacts;
 use Forest\Builds\Application\Jobs\PruneRegistry;
 use Forest\Builds\Application\Listeners\ManageServerBuilders;
+use Forest\Builds\Application\Registry;
 use Forest\Builds\Contracts\BuildService;
+use Forest\Builds\Contracts\ImageRegistry;
 use Forest\Builds\Domain\Models\Build;
 use Forest\Builds\Domain\Policies\BuildPolicy;
 use Forest\Builds\Http\Channels\BuildChannel;
@@ -43,6 +45,7 @@ class BuildsServiceProvider extends ModuleServiceProvider
      */
     public array $singletons = [
         BuildService::class => EloquentBuildService::class,
+        ImageRegistry::class => Registry::class,
     ];
 
     public function register(): void

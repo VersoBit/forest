@@ -433,8 +433,14 @@ func (st *observed) statements(cur []dbhelper.Statement) []ObservedStatement {
 	if len(cur) > 0 {
 		next := make(map[string]dbhelper.Statement, len(cur))
 		for _, s := range cur {
-			next[s.ID] = s
-			p, ok := st.stmts[s.ID]
+			// pg_stat_statements rows sharing a queryid (different database, role or nesting level) are separate
+			// counters: CounterKey tells them apart. Older helpers and MySQL digests have none, so their id is the key.
+			key := s.CounterKey
+			if key == "" {
+				key = s.ID
+			}
+			next[key] = s
+			p, ok := st.stmts[key]
 			if !st.haveStmts || !ok {
 				continue // no baseline yet: its delta is unknown
 			}

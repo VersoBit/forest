@@ -4,6 +4,7 @@ namespace Forest\Databases\Application\Actions;
 
 use Forest\Databases\Application\AgentCommands;
 use Forest\Databases\Application\Identifiers;
+use Forest\Databases\Application\ImagePullCredentials;
 use Forest\Databases\Application\InstanceCertificates;
 use Forest\Databases\Application\InstancePorts;
 use Forest\Databases\Application\Passwords;
@@ -48,6 +49,7 @@ final class CreateInstance
         private readonly ProjectDirectory $projects,
         private readonly AuditLog $audit,
         private readonly QueryInsights $queryInsights,
+        private readonly ImagePullCredentials $pullCredentials,
     ) {}
 
     /**
@@ -202,7 +204,7 @@ final class CreateInstance
         $handle = $this->commands->dispatch(
             $instance->server_id,
             'db.instance.create',
-            CommandPayloads::instance($instance, $tls),
+            CommandPayloads::instance($instance, $tls, null, $this->pullCredentials->forInstance($instance)),
             (int) config('databases.timeouts.instance', 1800),
             "db.instance.create:{$instance->id}",
             'server_id',

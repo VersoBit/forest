@@ -49,8 +49,8 @@ func TestObservePostgres(t *testing.T) {
 			return pgObserved + "\n", nil
 		case strings.Contains(sql, "pg_stat_statements s"):
 			// As psql prints a json_agg (one element per line, as seen live): the result is taken whole all the same.
-			return `[{"id":"-123","database":"shop","calls":10,"total_ms":2500.5,"max_ms":900,"rows":10,"query":"SELECT * FROM orders WHERE id = $1"}, ` + "\n " +
-				`{"id":"77","database":"shop","calls":1,"total_ms":3,"max_ms":3,"rows":0,"query":"ALTER ROLE app PASSWORD 'hunter2'"}]`, nil
+			return `[{"id":"-123","dbid":"16384","userid":"10","toplevel":true,"database":"shop","calls":10,"total_ms":2500.5,"max_ms":900,"rows":10,"query":"SELECT * FROM orders WHERE id = $1"}, ` + "\n " +
+				`{"id":"77","dbid":"16385","userid":"10","toplevel":false,"database":"shop","calls":1,"total_ms":3,"max_ms":3,"rows":0,"query":"ALTER ROLE app PASSWORD 'hunter2'"}]`, nil
 		case strings.Contains(sql, "pg_database_size"):
 			return `[{"name":"shop","size_bytes":2000000},{"name":"bad=name","size_bytes":10},{"name":"postgres","size_bytes":800}]`, nil
 		case strings.Contains(sql, "pg_stat_user_tables"):
@@ -63,7 +63,11 @@ func TestObservePostgres(t *testing.T) {
 	if err := th.Observe(context.Background(), true, ""); err != nil {
 		t.Fatal(err)
 	}
+	raw := th.out.String()
 	o := observation(t, th)
+	if strings.Contains(raw, `"dbid"`) || strings.Contains(raw, `"userid"`) {
+		t.Errorf("raw ids leaked into the observation: %s", raw)
+	}
 	if o.Version != "17.2" || o.Counters["cache_hits"] != 9900 || o.Counters["deadlocks"] != 2 {
 		t.Errorf("counters: %+v", o)
 	}
@@ -78,6 +82,14 @@ func TestObservePostgres(t *testing.T) {
 	}
 	if o.QueryInsights.Status != "on" || len(o.Statements) != 2 || o.Statements[0].ID != "pg:-123" || o.Statements[0].Source != "pg_stat_statements" {
 		t.Fatalf("statements: %+v %+v", o.QueryInsights, o.Statements)
+	}
+	for _, s := range o.Statements {
+		if len(s.CounterKey) != 64 || strings.Trim(s.CounterKey, "0123456789abcdef") != "" {
+			t.Errorf("counter key %q (a lower-case hex SHA-256)", s.CounterKey)
+		}
+	}
+	if o.Statements[0].CounterKey == o.Statements[1].CounterKey {
+		t.Errorf("rows sharing a queryid share a counter key: %+v", o.Statements)
 	}
 	if strings.Contains(o.Statements[1].Query, "hunter2") {
 		t.Errorf("a utility statement's literal was kept: %q", o.Statements[1].Query)
@@ -141,6 +153,34 @@ func TestObservePostgresQueryInsights(t *testing.T) {
 		if len(o.Statements) != 0 || len(o.Tables) != 0 {
 			t.Errorf("detail sections without --detail")
 		}
+	}
+}
+
+func TestPGStatementsCounterKey(t *testing.T) {
+	for _, want := range []string{"s.dbid::text AS dbid", "s.userid::text AS userid", "s.toplevel"} {
+		if !strings.Contains(pgStatementsSQL, want) {
+			t.Errorf("pgStatementsSQL lacks %q", want)
+		}
+	}
+
+	rows := `[{"id":"42","dbid":"1","userid":"2","toplevel":true,"database":"a","calls":1,"total_ms":1,"max_ms":1,"rows":0,"query":"SELECT 1"},` +
+		`{"id":"42","dbid":"3","userid":"2","toplevel":true,"database":"b","calls":1,"total_ms":1,"max_ms":1,"rows":0,"query":"SELECT 1"},` +
+		`{"id":"42","dbid":"1","userid":"4","toplevel":true,"database":"a","calls":1,"total_ms":1,"max_ms":1,"rows":0,"query":"SELECT 1"},` +
+		`{"id":"42","dbid":"1","userid":"2","toplevel":false,"database":"a","calls":1,"total_ms":1,"max_ms":1,"rows":0,"query":"SELECT 1"}]`
+	var o Observation
+	if err := parsePGStatements(rows, &o); err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, s := range o.Statements {
+		// The wire id never changes; the counter key tells the rows apart (a different dbid, userid or toplevel).
+		if s.ID != "pg:42" || len(s.CounterKey) != 64 || seen[s.CounterKey] {
+			t.Errorf("statement %+v", s)
+		}
+		seen[s.CounterKey] = true
+	}
+	if len(seen) != 4 {
+		t.Errorf("counter keys %v", seen)
 	}
 }
 

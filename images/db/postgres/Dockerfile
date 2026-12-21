@@ -26,15 +26,28 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 FROM ${BASE_IMAGE}
 ARG FOREST_VERSION=dev
 ARG ENGINE_VERSION
+# pgvector, installed from the PostgreSQL archive: the regular PGDG repositories no longer carry this exact build,
+# and the extension must match the server's major. Both amd64 and arm64 packages exist. Only PostgreSQL 18 installs it.
+ARG PGVECTOR_PACKAGE_VERSION=0.8.6-1.pgdg12+2
 LABEL org.opencontainers.image.title="forest-postgres" \
       org.opencontainers.image.description="PostgreSQL ${ENGINE_VERSION} for Forest managed databases (official image + forest-db)" \
       org.opencontainers.image.version="${ENGINE_VERSION}-${FOREST_VERSION}" \
       org.opencontainers.image.licenses="PostgreSQL AND Apache-2.0" \
       sh.forest.db.engine="postgres"
-# Security updates published after the pinned base (the weekly rebuild picks them up).
-RUN apt-get update \
- && apt-get upgrade -y --no-install-recommends \
- && rm -rf /var/lib/apt/lists/*
+# Security updates published after the pinned base (the weekly rebuild picks them up), and pgvector for PostgreSQL 18
+# from the signed archive repository (removed again before the lists, so the image keeps no extra source).
+RUN set -eux; \
+    apt-get update; \
+    apt-get upgrade -y --no-install-recommends; \
+    if [ "${ENGINE_VERSION}" = "18" ]; then \
+        apt-get install -y --no-install-recommends ca-certificates; \
+        echo 'deb [signed-by=/usr/local/share/keyrings/postgres.gpg.asc] https://apt-archive.postgresql.org/pub/repos/apt bookworm-pgdg-archive main' \
+            > /etc/apt/sources.list.d/pgdg-archive.list; \
+        apt-get update; \
+        apt-get install -y --no-install-recommends "postgresql-18-pgvector=${PGVECTOR_PACKAGE_VERSION}"; \
+        rm -f /etc/apt/sources.list.d/pgdg-archive.list; \
+    fi; \
+    rm -rf /var/lib/apt/lists/*
 COPY --from=forest-db /forest-db /usr/local/bin/forest-db
 ENV FOREST_DB_ENGINE=postgres \
     FOREST_DB_SPOOL=/var/lib/forest/db/spool

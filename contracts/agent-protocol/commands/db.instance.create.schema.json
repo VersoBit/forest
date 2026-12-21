@@ -3,6 +3,9 @@
   "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/db.instance.create.schema.json",
   "title": "db.instance.create — pull a Forest database image and run an instance's container (forest-db-<id>) on its volume, wait until healthy; converges like db.instance.update when it exists",
   "x-forest-redeliverable": true,
+  "x-forest-forget-secrets": [
+    "registry_auth.password"
+  ],
   "type": "object",
   "additionalProperties": false,
   "required": [

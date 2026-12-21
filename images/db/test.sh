@@ -200,6 +200,13 @@ redis | valkey)
 	echo "$obs" | jq -e '.gauges.used_memory > 0 and .gauges.maxmemory > 0 and .labels.maxmemory_policy == "noeviction"' >/dev/null || fail "kv gauges: $obs"
 	;;
 esac
+# PostgreSQL 18 ships pgvector natively: the extension is available and installs at the pinned version.
+if [ "$engine" = postgres ] && [ "$version" -eq 18 ]; then
+	step "pgvector extension"
+	expect "pgvector available" "$(sql "$c" postgres "SELECT default_version FROM pg_available_extensions WHERE name = 'vector'")" 0.8.6
+	sql "$c" postgres 'CREATE EXTENSION IF NOT EXISTS vector' >/dev/null
+	expect "pgvector installed" "$(sql "$c" postgres "SELECT extversion FROM pg_extension WHERE extname = 'vector'")" 0.8.6
+fi
 case "$engine" in
 postgres | mysql | mariadb)
 	docker exec "$c" forest-db reload | jq -e '.reloaded == true' >/dev/null || fail "forest-db reload"
