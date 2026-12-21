@@ -63,6 +63,20 @@ echo "ok: healthy with cap-drop ALL + ${caps[*]}, no-new-privileges, pids 512"
 
 case "$engine" in
 redis | valkey)
+	# The server must stay unprivileged with no effective capabilities under the restricted drill cap set.
+	comm="$(docker exec "$name" cat /proc/1/comm)" || exit 1
+	[ "$comm" = "${engine}-server" ] || { echo "FAIL: expected ${engine}-server at pid 1, got '$comm'" >&2; exit 1; }
+	proc_status="$(docker exec "$name" cat /proc/1/status)" || exit 1
+	uid_line="$(sed -n 's/^Uid:[[:space:]]*//p' <<<"$proc_status")"
+	cap_eff="$(sed -n 's/^CapEff:[[:space:]]*//p' <<<"$proc_status")"
+	read -r uid_real uid_effective uid_saved uid_fs <<<"$uid_line"
+	if [ -z "$uid_real" ] || [ "$uid_real" = 0 ] || [ "$uid_effective" = 0 ] || [ "$uid_saved" = 0 ] || [ "$uid_fs" = 0 ]; then
+		echo "FAIL: $engine server runs as root (Uid: '$uid_line')" >&2
+		exit 1
+	fi
+	[ "$cap_eff" = 0000000000000000 ] \
+		|| { echo "FAIL: $engine server retains effective capabilities ($cap_eff)" >&2; exit 1; }
+	echo "ok: $engine server runs unprivileged (uid $uid_effective) with no effective caps"
 	table_counts="$(docker exec "$name" forest-db table-counts)" || exit 1
 	grep -q tables <<<"$table_counts"
 	;;

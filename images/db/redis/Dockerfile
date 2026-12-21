@@ -35,6 +35,21 @@ RUN apt-get update \
 COPY --from=forest-db /forest-db /usr/local/bin/forest-db
 ENV FOREST_DB_ENGINE=redis
 # The official entrypoint drops to the redis user after preparing /data.
+# Redis 8's stock entrypoint clears the capability bounding set with setpriv, which needs CAP_SETPCAP; Forest's
+# restore drills deliberately grant only CHOWN,DAC_OVERRIDE,FOWNER,SETUID,SETGID (and no-new-privileges). Keep the
+# stock entrypoint unchanged and, when setpriv cannot apply the bounding set, exec it as the redis user directly
+# (forest-db init already prepared /run/forest-db, /data and the config/ACL ownership). Normal startup still
+# delegates to the stock entrypoint as root.
+RUN mv /usr/local/bin/docker-entrypoint.sh /usr/local/bin/redis-entrypoint.sh \
+ && printf '%s\n' \
+      '#!/bin/sh' \
+      'set -eu' \
+      'if [ "$(id -u)" = 0 ] && ! /usr/bin/setpriv --bounding-set=-all /bin/true 2>/dev/null; then' \
+      '  exec /usr/bin/setpriv --reuid redis --regid redis --clear-groups /usr/local/bin/redis-entrypoint.sh "$@"' \
+      'fi' \
+      'exec /usr/local/bin/redis-entrypoint.sh "$@"' \
+      > /usr/local/bin/docker-entrypoint.sh \
+ && chmod 0755 /usr/local/bin/docker-entrypoint.sh
 HEALTHCHECK --interval=10s --timeout=10s --start-period=30s --retries=3 CMD ["forest-db", "health"]
 ENTRYPOINT ["forest-db", "init"]
 CMD []
