@@ -324,7 +324,24 @@ pass "local-server disable: env file, edge settings and the forest.slice cap go"
 
 # --- update: output also in state/host/update-<UTC>.log; the new forest-ctl writes the host units -----------------
 fetch_bundle() { :; }
-install_bundle() { printf '#!/bin/sh\necho "new ctl: $*" >> "%s"\n' "$work/new-ctl" > "$FOREST_DIR/deploy/forest-ctl"; }
+install_bundle() {
+  mkdir -p "$FOREST_DIR/deploy.prev"
+  cat > "$FOREST_DIR/deploy.prev/compose.yml" <<'YAML'
+services:
+  registry:
+    image: registry:2.8.3
+  tempo:
+    image: grafana/tempo:2.10.11
+YAML
+  cat > "$FOREST_DIR/deploy/compose.yml" <<'YAML'
+services:
+  registry:
+    image: registry:2.8.4
+  tempo:
+    image: grafana/tempo:2.10.12
+YAML
+  printf '#!/bin/sh\necho "new ctl: $*" >> "%s"\n' "$work/new-ctl" > "$FOREST_DIR/deploy/forest-ctl"
+}
 pull_images() { echo "pulling (stub)"; return 1; }
 restore_prev_bundle() { :; }
 out="$( (cmd_update --version v0.23.0 --skip-backup) 2>&1)" && fail "the stubbed update should fail at the pull"
