@@ -31,6 +31,9 @@ type Deps struct {
 	// RunningSHA256 reports the checksum of the running executable (version.BinarySHA256).
 	RunningSHA256 func() string
 	Restart       func() error // restarts the agent service after an upgrade
+	// AcquireHandoff reserves the supervisor for an upgrade's restart (supervisor.Supervisor.AcquireHandoff): it
+	// fails when supervised programs are present and blocks proc.apply/proc.restart until the returned release runs.
+	AcquireHandoff func() (release func(), err error)
 	// SiteSecrets returns the values of keys in a site's env file (system.exec `site`); nil = none.
 	SiteSecrets  func(site string, keys []string) []string
 	RestartDelay time.Duration

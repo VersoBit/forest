@@ -227,15 +227,17 @@ systemctl() { printf '%s\n' "$*" >> "$systemctl_log"; [ "$1" != enable ]; }
 cmd_ensure_host >/dev/null 2>&1 || fail "ensure-host failed when enabling the path unit fails"
 [ ! -e "$HOST/channel.json" ] || fail "channel.json written although forest-host.path could not be enabled"
 systemctl() { printf '%s\n' "$*" >> "$systemctl_log"; }
-grep -qx 'MemoryMin=1536M' "$S/forestcp.slice" && grep -qx 'CPUWeight=1000' "$S/forestcp.slice" && grep -qx 'IOWeight=500' "$S/forestcp.slice" && grep -qx 'ManagedOOMPreference=avoid' "$S/forestcp.slice" || fail "forestcp.slice: $(cat "$S/forestcp.slice")"
+grep -qx 'Before=slices.target' "$S/forestcp.slice" && ! grep -q '^MemoryMin=' "$S/forestcp.slice" || fail "forestcp.slice: $(cat "$S/forestcp.slice")"
+grep -qx 'MemoryMin=1536M' "$S/forestcp.slice.d/50-reserve.conf" && grep -qx 'CPUWeight=1000' "$S/forestcp.slice.d/50-reserve.conf" && grep -qx 'IOWeight=500' "$S/forestcp.slice.d/50-reserve.conf" && grep -qx 'ManagedOOMPreference=avoid' "$S/forestcp.slice.d/50-reserve.conf" || fail "forestcp reserve drop-in: $(cat "$S/forestcp.slice.d/50-reserve.conf" 2>/dev/null)"
 [ ! -e "$S/forest.slice.d/50-host-cap.conf" ] || fail "forest.slice cap without a local server"
 [ "$(env_get FOREST_CP_SLICE)" = forestcp.slice ] && [ "$(env_get FOREST_BUILDER_CPUS)" = 3 ] && [ -z "$(env_get FOREST_BUILDER_SLICE)" ] || fail "slice env: $(grep SLICE "$ENV_FILE")"
 DOCKER_CGROUP_DRIVER=cgroupfs cmd_ensure_host >/dev/null 2>&1 || fail "ensure-host failed with cgroupfs"
 grep -qx 'FOREST_CP_SLICE=' "$ENV_FILE" || fail "cgroupfs: FOREST_CP_SLICE should be set empty"
+[ ! -e "$S/forestcp.slice.d/50-reserve.conf" ] || fail "cgroupfs left the Forest reserve drop-in"
 [ "$(env_get FOREST_EDGE_IP)" = 10.213.77.250 ] || fail "FOREST_EDGE_IP: $(env_get FOREST_EDGE_IP)"
 [ "$(edge_ip_of 10.20.0.0/16)" = 10.20.0.250 ] && ! edge_ip_of 10.213.77.0/25 >/dev/null && ! edge_ip_of fd00::/64 >/dev/null || fail "edge_ip_of"
 (mem_total_mb() { :; }; ensure_slices) >/dev/null 2>&1 && fail "ensure_slices went on without the memory size"
-pass "ensure-host: forest-host.path/.service, channel.json, forestcp.slice (MemoryMin, CPUWeight 1000, IOWeight 500, oomd avoid), no forest.slice cap, FOREST_EDGE_IP=.250; cgroupfs skips slices; no MemTotal stops"
+pass "ensure-host: forest-host.path/.service, channel.json, forestcp.slice + forestcp.slice.d/50-reserve.conf (MemoryMin, CPUWeight 1000, IOWeight 500, oomd avoid), no forest.slice cap, FOREST_EDGE_IP=.250; cgroupfs skips/cleans slices; no MemTotal stops"
 
 for pair in 99:3 0:3 x:3 2:2 3:3; do
   env_set FOREST_BUILDER_CPUS "${pair%%:*}"

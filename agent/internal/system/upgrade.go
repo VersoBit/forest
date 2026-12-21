@@ -64,37 +64,76 @@ func (s *System) UpgradeAgent(ctx context.Context, p UpgradePayload, st commands
 		}
 		fmt.Fprintf(st.Stdout(), "forest-agent %s is installed but not running yet\n", p.Version)
 		res.Changed = true
-		s.scheduleRestart(restart)
+		if err := s.withHandoff(restart, func(release func()) error {
+			return s.scheduleRestart(restart, release)
+		}); err != nil {
+			return nil, err
+		}
 		return res, nil
 	}
-	tmp := bin + ".new"
-	fmt.Fprintf(st.Stdout(), "downloading forest-agent %s from %s\n", p.Version, p.URL)
-	if _, _, err := Download(ctx, s.d.HTTP, p.URL, strings.ToLower(p.SHA256), tmp, 0o755, nil); err != nil {
-		return nil, err
-	}
-	fmt.Fprintf(st.Stdout(), "checksum verified (sha256 %s)\n", strings.ToLower(p.SHA256))
-	reported, err := s.preflight(ctx, tmp)
+	err := s.withHandoff(restart, func(release func()) error {
+		tmp := bin + ".new"
+		fmt.Fprintf(st.Stdout(), "downloading forest-agent %s from %s\n", p.Version, p.URL)
+		if _, _, err := Download(ctx, s.d.HTTP, p.URL, strings.ToLower(p.SHA256), tmp, 0o755, nil); err != nil {
+			return err
+		}
+		fmt.Fprintf(st.Stdout(), "checksum verified (sha256 %s)\n", strings.ToLower(p.SHA256))
+		reported, err := s.preflight(ctx, tmp)
+		if err != nil {
+			_ = os.Remove(tmp)
+			return fmt.Errorf("the downloaded forest-agent does not run on this host, keeping %s: %w", s.d.AgentVersion, err)
+		}
+		if reported != "" {
+			res.Version = reported
+		}
+		prev := bin + ".prev"
+		_ = os.Remove(prev)
+		if err := keepCopy(bin, prev); err != nil {
+			_ = os.Remove(tmp)
+			return fmt.Errorf("backup of the current binary: %w", err)
+		}
+		if err := os.Rename(tmp, bin); err != nil {
+			_ = os.Remove(tmp)
+			return err
+		}
+		res.Changed = true
+		fmt.Fprintf(st.Stdout(), "installed forest-agent %s at %s (previous binary kept as %s)\n", res.Version, bin, prev)
+		return s.scheduleRestart(restart, release)
+	})
 	if err != nil {
-		_ = os.Remove(tmp)
-		return nil, fmt.Errorf("the downloaded forest-agent does not run on this host, keeping %s: %w", s.d.AgentVersion, err)
-	}
-	if reported != "" {
-		res.Version = reported
-	}
-	prev := bin + ".prev"
-	_ = os.Remove(prev)
-	if err := keepCopy(bin, prev); err != nil {
-		_ = os.Remove(tmp)
-		return nil, fmt.Errorf("backup of the current binary: %w", err)
-	}
-	if err := os.Rename(tmp, bin); err != nil {
-		_ = os.Remove(tmp)
 		return nil, err
 	}
-	res.Changed = true
-	fmt.Fprintf(st.Stdout(), "installed forest-agent %s at %s (previous binary kept as %s)\n", res.Version, bin, prev)
-	s.scheduleRestart(restart)
 	return res, nil
+}
+
+// withHandoff runs fn with the supervisor's handoff reservation when the agent will restart. The reservation is
+// acquired before any binary is downloaded or replaced; it is released on every error and kept closed across a
+// successful swap and scheduled restart (the restart callback releases it if the restart fails to begin).
+func (s *System) withHandoff(restart bool, fn func(release func()) error) error {
+	if !restart {
+		return fn(nil)
+	}
+	if s.d.AcquireHandoff == nil {
+		return errors.New("agent restart requires a supervised handoff: refusing to replace the binary")
+	}
+	release, err := s.d.AcquireHandoff()
+	if err != nil {
+		return err
+	}
+	if release == nil {
+		return errors.New("agent handoff reservation was not granted: refusing to replace the binary")
+	}
+	keep := false
+	defer func() {
+		if !keep {
+			release()
+		}
+	}()
+	if err := fn(release); err != nil {
+		return err
+	}
+	keep = true
+	return nil
 }
 
 // preflight runs `<bin> version` and returns its trimmed output.
@@ -112,16 +151,23 @@ func (s *System) preflight(ctx context.Context, bin string) (string, error) {
 	return out, nil
 }
 
-func (s *System) scheduleRestart(restart bool) {
-	if !restart || s.d.Restart == nil {
-		return
+func (s *System) scheduleRestart(restart bool, release func()) error {
+	if !restart {
+		return nil
+	}
+	if s.d.Restart == nil {
+		return errors.New("agent restart is not configured: the new binary is staged but not running")
 	}
 	// Delay so the finished event is flushed to the control plane before we go down.
 	time.AfterFunc(s.d.RestartDelay, func() {
 		if err := s.d.Restart(); err != nil {
 			s.d.Logger.Error("agent restart after upgrade failed", "err", err)
+			if release != nil {
+				release()
+			}
 		}
 	})
+	return nil
 }
 
 // keepCopy preserves bin as prev: a hard link when possible, else a copy (e.g. bin is a symlink into a read-only

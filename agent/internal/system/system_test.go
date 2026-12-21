@@ -250,7 +250,8 @@ func TestUpgradeAgent(t *testing.T) {
 	run := (&runnertest.Fake{}).On(bin+".new version", runner.Result{Stdout: []byte("v1.1.0\n")})
 	running := "old-running-sum"
 	s := New(Deps{Runner: run, HTTP: srv.Client(), BinaryPath: bin, AgentVersion: "v1.0.0", RunningSHA256: func() string { return running },
-		RestartDelay: time.Millisecond, Restart: func() error { restarted <- struct{}{}; return nil }})
+		RestartDelay: time.Millisecond, Restart: func() error { restarted <- struct{}{}; return nil },
+		AcquireHandoff: func() (func(), error) { return func() {}, nil }})
 	st := commands.NewTestStream("c", &commands.Collector{})
 	// sha mismatch is rejected and leaves the binary untouched
 	if _, err := s.UpgradeAgent(context.Background(), UpgradePayload{Version: "v1.1.0", URL: srv.URL, SHA256: strings.Repeat("0", 64)}, st); err == nil || !strings.Contains(err.Error(), "sha256") {
@@ -308,7 +309,9 @@ func TestUpgradeAgentKeepsWorkingBinaryWhenTheNewOneDoesNotRun(t *testing.T) {
 	os.WriteFile(bin, []byte("old"), 0o755)
 	run := (&runnertest.Fake{}).On(bin+".new version", runner.Result{ExitCode: 126, Stderr: []byte("exec format error")})
 	restarted := false
-	s := New(Deps{Runner: run, HTTP: srv.Client(), BinaryPath: bin, AgentVersion: "v1.0.0", Restart: func() error { restarted = true; return nil }})
+	released := 0
+	s := New(Deps{Runner: run, HTTP: srv.Client(), BinaryPath: bin, AgentVersion: "v1.0.0", Restart: func() error { restarted = true; return nil },
+		AcquireHandoff: func() (func(), error) { return func() { released++ }, nil }})
 	_, err := s.UpgradeAgent(context.Background(), UpgradePayload{Version: "v1.1.0", URL: srv.URL, SHA256: sum}, commands.NewTestStream("c", &commands.Collector{}))
 	if err == nil || !strings.Contains(err.Error(), "does not run") {
 		t.Fatalf("err = %v", err)
@@ -318,6 +321,9 @@ func TestUpgradeAgentKeepsWorkingBinaryWhenTheNewOneDoesNotRun(t *testing.T) {
 	}
 	if _, err := os.Stat(bin + ".new"); !os.IsNotExist(err) {
 		t.Fatal("broken download left behind")
+	}
+	if released != 1 {
+		t.Fatalf("handoff released %d times after a failed upgrade, want 1", released)
 	}
 	time.Sleep(10 * time.Millisecond)
 	if restarted {
@@ -333,7 +339,9 @@ func TestUpgradeAgentReplacesASymlinkedBinary(t *testing.T) {
 	os.WriteFile(target, []byte("old"), 0o755)
 	bin := filepath.Join(dir, "forest-agent")
 	os.Symlink(target, bin)
-	s := New(Deps{Runner: &runnertest.Fake{}, HTTP: srv.Client(), BinaryPath: bin, AgentVersion: "dev"})
+	s := New(Deps{Runner: &runnertest.Fake{}, HTTP: srv.Client(), BinaryPath: bin, AgentVersion: "dev",
+		AcquireHandoff: func() (func(), error) { t.Error("handoff acquired for a staged-only upgrade"); return func() {}, nil },
+		Restart:        func() error { t.Error("restart scheduled for a staged-only upgrade"); return nil }})
 	if _, err := s.UpgradeAgent(context.Background(), UpgradePayload{Version: "v1.1.0", URL: srv.URL, SHA256: sum, Restart: new(bool)}, commands.NewTestStream("c", &commands.Collector{})); err != nil {
 		t.Fatal(err)
 	}
@@ -348,6 +356,258 @@ func TestUpgradeAgentReplacesASymlinkedBinary(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(bin + ".prev"); string(b) != "old" {
 		t.Fatal("no backup")
+	}
+}
+
+func upgradeServerCounting(t *testing.T, body []byte) (*httptest.Server, string, *atomic.Int32) {
+	t.Helper()
+	var hits atomic.Int32
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.Write(body)
+	}))
+	t.Cleanup(srv.Close)
+	sum := sha256.Sum256(body)
+	return srv, hex.EncodeToString(sum[:]), &hits
+}
+
+func TestUpgradeAgentRequiresHandoffBeforeDownload(t *testing.T) {
+	newBin := []byte("#!new-binary")
+	srv, sum, hits := upgradeServerCounting(t, newBin)
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "forest-agent")
+	os.WriteFile(bin, []byte("old"), 0o755)
+	restart := func() error { t.Error("restart after a refused upgrade"); return nil }
+	st := commands.NewTestStream("c", &commands.Collector{})
+
+	// Default restart (nil) and an explicit true both need a handoff reservation before anything is fetched.
+	explicitTrue := true
+	for _, payload := range []UpgradePayload{
+		{Version: "v1.1.0", URL: srv.URL, SHA256: sum},
+		{Version: "v1.1.0", URL: srv.URL, SHA256: sum, Restart: &explicitTrue},
+	} {
+		s := New(Deps{Runner: &runnertest.Fake{}, HTTP: srv.Client(), BinaryPath: bin, AgentVersion: "v1.0.0", Restart: restart})
+		if _, err := s.UpgradeAgent(context.Background(), payload, st); err == nil || !strings.Contains(err.Error(), "handoff") {
+			t.Fatalf("without AcquireHandoff: %v", err)
+		}
+	}
+	// A denied reservation (supervised programs present) also stops before the download.
+	s := New(Deps{Runner: &runnertest.Fake{}, HTTP: srv.Client(), BinaryPath: bin, AgentVersion: "v1.0.0", Restart: restart,
+		AcquireHandoff: func() (func(), error) { return nil, errors.New("supervised programs present") }})
+	if _, err := s.UpgradeAgent(context.Background(), UpgradePayload{Version: "v1.1.0", URL: srv.URL, SHA256: sum}, st); err == nil || !strings.Contains(err.Error(), "supervised programs present") {
+		t.Fatalf("refused handoff: %v", err)
+	}
+	if hits.Load() != 0 {
+		t.Fatalf("downloaded %d times before the handoff was granted", hits.Load())
+	}
+	if b, _ := os.ReadFile(bin); string(b) != "old" {
+		t.Fatal("binary touched before the handoff was granted")
+	}
+	if _, err := os.Stat(bin + ".new"); !os.IsNotExist(err) {
+		t.Fatal("partial download left behind")
+	}
+	// Stage-only (restart: false) needs neither a callback nor a reservation.
+	s = New(Deps{Runner: (&runnertest.Fake{}).On(bin+".new version", runner.Result{Stdout: []byte("v1.1.0\n")}), HTTP: srv.Client(), BinaryPath: bin, AgentVersion: "v1.0.0"})
+	if _, err := s.UpgradeAgent(context.Background(), UpgradePayload{Version: "v1.1.0", URL: srv.URL, SHA256: sum, Restart: new(bool)}, st); err != nil {
+		t.Fatalf("stage-only upgrade: %v", err)
+	}
+	if hits.Load() != 1 {
+		t.Fatalf("stage-only downloaded %d times, want 1", hits.Load())
+	}
+}
+
+func TestUpgradeAgentRejectsNilHandoffRelease(t *testing.T) {
+	newBin := []byte("#!new-binary")
+	srv, sum, hits := upgradeServerCounting(t, newBin)
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "forest-agent")
+	os.WriteFile(bin, []byte("old"), 0o755)
+	var restarted atomic.Bool
+	st := commands.NewTestStream("c", &commands.Collector{})
+	s := New(Deps{Runner: &runnertest.Fake{}, HTTP: srv.Client(), BinaryPath: bin, AgentVersion: "v1.0.0",
+		RestartDelay:   time.Millisecond,
+		Restart:        func() error { restarted.Store(true); return nil },
+		AcquireHandoff: func() (func(), error) { return nil, nil }})
+	if _, err := s.UpgradeAgent(context.Background(), UpgradePayload{Version: "v1.1.0", URL: srv.URL, SHA256: sum}, st); err == nil || !strings.Contains(err.Error(), "handoff reservation") {
+		t.Fatalf("nil release: %v", err)
+	}
+	if hits.Load() != 0 {
+		t.Fatalf("downloaded %d times despite nil handoff release", hits.Load())
+	}
+	if b, _ := os.ReadFile(bin); string(b) != "old" {
+		t.Fatal("binary replaced despite nil handoff release")
+	}
+	if _, err := os.Stat(bin + ".new"); !os.IsNotExist(err) {
+		t.Fatal("download left behind despite nil handoff release")
+	}
+	if _, err := os.Stat(bin + ".prev"); !os.IsNotExist(err) {
+		t.Fatal("previous binary written despite nil handoff release")
+	}
+
+	// A staged binary restart also refuses to schedule anything without a release.
+	os.WriteFile(bin, newBin, 0o755)
+	running := "old-running-sum"
+	staged := New(Deps{Runner: &runnertest.Fake{}, HTTP: srv.Client(), BinaryPath: bin, AgentVersion: "v1.0.0",
+		RunningSHA256:  func() string { return running },
+		RestartDelay:   time.Millisecond,
+		Restart:        func() error { restarted.Store(true); return nil },
+		AcquireHandoff: func() (func(), error) { return nil, nil }})
+	if _, err := staged.UpgradeAgent(context.Background(), UpgradePayload{Version: "v1.1.0", URL: srv.URL, SHA256: sum}, st); err == nil || !strings.Contains(err.Error(), "handoff reservation") {
+		t.Fatalf("staged nil release: %v", err)
+	}
+	time.Sleep(10 * time.Millisecond)
+	if restarted.Load() {
+		t.Fatal("restart scheduled despite nil handoff release")
+	}
+}
+
+func TestUpgradeAgentStagedRestartAndNoOpSelfChecks(t *testing.T) {
+	newBin := []byte("#!new-binary")
+	srv, sum := upgradeServer(t, newBin)
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "forest-agent")
+	os.WriteFile(bin, newBin, 0o755)
+	restarted := make(chan struct{}, 2)
+	var acquired, released atomic.Int32
+	running := "old-running-sum"
+	s := New(Deps{Runner: &runnertest.Fake{}, HTTP: srv.Client(), BinaryPath: bin, AgentVersion: "v1.0.0", RunningSHA256: func() string { return running },
+		RestartDelay: time.Millisecond, Restart: func() error { restarted <- struct{}{}; return nil },
+		AcquireHandoff: func() (func(), error) { acquired.Add(1); return func() { released.Add(1) }, nil }})
+	st := commands.NewTestStream("c", &commands.Collector{})
+	// The staged binary matches, the running process is older: reserve before scheduling its restart.
+	r, err := s.UpgradeAgent(context.Background(), UpgradePayload{Version: "v1.1.0", URL: srv.URL, SHA256: sum}, st)
+	if err != nil || !r.(UpgradeResult).Changed || acquired.Load() != 1 || released.Load() != 0 {
+		t.Fatalf("%v %v acquired=%d released=%d", r, err, acquired.Load(), released.Load())
+	}
+	select {
+	case <-restarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("no restart for the staged binary")
+	}
+	// Already installed and running is a true no-op: no reservation, no restart, and no callback is needed.
+	running = sum
+	noop := New(Deps{Runner: &runnertest.Fake{}, HTTP: srv.Client(), BinaryPath: bin, AgentVersion: "v1.0.0", RunningSHA256: func() string { return running }})
+	r, err = noop.UpgradeAgent(context.Background(), UpgradePayload{Version: "v1.1.0", URL: srv.URL, SHA256: sum}, st)
+	if err != nil || r.(UpgradeResult).Changed || r.(UpgradeResult).Version != "v1.0.0" {
+		t.Fatalf("no-op: %v %v", r, err)
+	}
+	// A staged restart without a handoff callback is refused and never schedules a restart.
+	running = "old-running-sum"
+	var restartedBad atomic.Bool
+	noCallback := New(Deps{Runner: &runnertest.Fake{}, HTTP: srv.Client(), BinaryPath: bin, AgentVersion: "v1.0.0", RunningSHA256: func() string { return running },
+		RestartDelay: time.Millisecond, Restart: func() error { restartedBad.Store(true); return nil }})
+	if _, err := noCallback.UpgradeAgent(context.Background(), UpgradePayload{Version: "v1.1.0", URL: srv.URL, SHA256: sum}, st); err == nil || !strings.Contains(err.Error(), "handoff") {
+		t.Fatalf("staged restart without AcquireHandoff: %v", err)
+	}
+	time.Sleep(10 * time.Millisecond)
+	if restartedBad.Load() {
+		t.Fatal("restart scheduled without a handoff callback")
+	}
+	// Stage-only on the staged binary does not consume the callback either.
+	var stagedAcquired atomic.Int32
+	stageOnly := New(Deps{Runner: &runnertest.Fake{}, HTTP: srv.Client(), BinaryPath: bin, AgentVersion: "v1.0.0", RunningSHA256: func() string { return running },
+		AcquireHandoff: func() (func(), error) { stagedAcquired.Add(1); return func() {}, nil },
+		Restart:        func() error { t.Error("restart after a stage-only staged upgrade"); return nil }})
+	r, err = stageOnly.UpgradeAgent(context.Background(), UpgradePayload{Version: "v1.1.0", URL: srv.URL, SHA256: sum, Restart: new(bool)}, st)
+	if err != nil || !r.(UpgradeResult).Changed || stagedAcquired.Load() != 0 {
+		t.Fatalf("stage-only staged: %v %v acquired=%d", r, err, stagedAcquired.Load())
+	}
+}
+
+func TestUpgradeAgentHandoffErrorReleaseAndRetry(t *testing.T) {
+	newBin := []byte("#!new-binary")
+	srv, sum := upgradeServer(t, newBin)
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "forest-agent")
+	os.WriteFile(bin, []byte("old"), 0o755)
+	var failPreflight atomic.Bool
+	failPreflight.Store(true)
+	run := (&runnertest.Fake{}).OnFunc(bin+".new version", func(runnertest.Call) (runner.Result, error) {
+		if failPreflight.Load() {
+			return runner.Result{ExitCode: 126, Stderr: []byte("exec format error")}, nil
+		}
+		return runner.Result{Stdout: []byte("v1.1.0\n")}, nil
+	})
+	restarted := make(chan struct{}, 1)
+	var acquired, released atomic.Int32
+	s := New(Deps{Runner: run, HTTP: srv.Client(), BinaryPath: bin, AgentVersion: "v1.0.0", RestartDelay: time.Millisecond,
+		Restart:        func() error { restarted <- struct{}{}; return nil },
+		AcquireHandoff: func() (func(), error) { acquired.Add(1); return func() { released.Add(1) }, nil }})
+	st := commands.NewTestStream("c", &commands.Collector{})
+	if _, err := s.UpgradeAgent(context.Background(), UpgradePayload{Version: "v1.1.0", URL: srv.URL, SHA256: sum}, st); err == nil || !strings.Contains(err.Error(), "does not run") {
+		t.Fatalf("failed preflight: %v", err)
+	}
+	if acquired.Load() != 1 || released.Load() != 1 {
+		t.Fatalf("failed upgrade: acquired=%d released=%d", acquired.Load(), released.Load())
+	}
+	failPreflight.Store(false)
+	r, err := s.UpgradeAgent(context.Background(), UpgradePayload{Version: "v1.1.0", URL: srv.URL, SHA256: sum}, st)
+	if err != nil || !r.(UpgradeResult).Changed || acquired.Load() != 2 || released.Load() != 1 {
+		t.Fatalf("retry: %v %v acquired=%d released=%d", r, err, acquired.Load(), released.Load())
+	}
+	select {
+	case <-restarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("no restart after the retried upgrade")
+	}
+}
+
+func TestUpgradeAgentScheduleFailureReleasesHandoff(t *testing.T) {
+	newBin := []byte("#!new-binary")
+	srv, sum := upgradeServer(t, newBin)
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "forest-agent")
+	os.WriteFile(bin, []byte("old"), 0o755)
+	var acquired, released atomic.Int32
+	running := "old-running-sum"
+	s := New(Deps{Runner: (&runnertest.Fake{}).On(bin+".new version", runner.Result{Stdout: []byte("v1.1.0\n")}), HTTP: srv.Client(), BinaryPath: bin, AgentVersion: "v1.0.0",
+		RunningSHA256:  func() string { return running },
+		AcquireHandoff: func() (func(), error) { acquired.Add(1); return func() { released.Add(1) }, nil }})
+	st := commands.NewTestStream("c", &commands.Collector{})
+	// No restart callback: the swap succeeded but the restart cannot be scheduled, so the reservation is released.
+	if _, err := s.UpgradeAgent(context.Background(), UpgradePayload{Version: "v1.1.0", URL: srv.URL, SHA256: sum}, st); err == nil || !strings.Contains(err.Error(), "restart is not configured") {
+		t.Fatalf("missing restart callback: %v", err)
+	}
+	if acquired.Load() != 1 || released.Load() != 1 {
+		t.Fatalf("schedule failure: acquired=%d released=%d", acquired.Load(), released.Load())
+	}
+	// The staged binary is picked up by the next retry once a restart callback exists.
+	restarted := make(chan struct{}, 1)
+	s.d.Restart = func() error { restarted <- struct{}{}; return nil }
+	s.d.RestartDelay = time.Millisecond
+	r, err := s.UpgradeAgent(context.Background(), UpgradePayload{Version: "v1.1.0", URL: srv.URL, SHA256: sum}, st)
+	if err != nil || !r.(UpgradeResult).Changed || acquired.Load() != 2 || released.Load() != 1 {
+		t.Fatalf("staged retry: %v %v acquired=%d released=%d", r, err, acquired.Load(), released.Load())
+	}
+	select {
+	case <-restarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("no restart on the staged retry")
+	}
+}
+
+func TestUpgradeAgentAsyncRestartFailureReleasesHandoff(t *testing.T) {
+	newBin := []byte("#!new-binary")
+	srv, sum := upgradeServer(t, newBin)
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "forest-agent")
+	os.WriteFile(bin, []byte("old"), 0o755)
+	released := make(chan struct{}, 1)
+	var count atomic.Int32
+	s := New(Deps{Runner: (&runnertest.Fake{}).On(bin+".new version", runner.Result{Stdout: []byte("v1.1.0\n")}), HTTP: srv.Client(), BinaryPath: bin, AgentVersion: "v1.0.0",
+		RestartDelay:   time.Millisecond,
+		Restart:        func() error { return errors.New("systemd restart failed") },
+		AcquireHandoff: func() (func(), error) { return func() { count.Add(1); released <- struct{}{} }, nil }})
+	if _, err := s.UpgradeAgent(context.Background(), UpgradePayload{Version: "v1.1.0", URL: srv.URL, SHA256: sum}, commands.NewTestStream("c", &commands.Collector{})); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-released:
+	case <-time.After(2 * time.Second):
+		t.Fatal("handoff not released after the asynchronous restart failed")
+	}
+	if count.Load() != 1 {
+		t.Fatalf("released %d times, want 1", count.Load())
 	}
 }
 
