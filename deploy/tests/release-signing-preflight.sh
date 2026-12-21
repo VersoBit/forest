@@ -9,7 +9,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 helper="$here/../tools/release-signing-preflight.sh"
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 pass() { printf 'ok - %s\n' "$*"; }
-if ! openssl pkeyutl -help 2>&1 | grep -q rawin; then echo "skip - no OpenSSL 3"; exit 0; fi
+if ! openssl_help="$(openssl pkeyutl -help 2>&1)" || ! grep -q rawin <<<"$openssl_help"; then echo "skip - no OpenSSL 3"; exit 0; fi
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/forest-release-preflight.XXXXXX")"
 trap 'rm -rf -- "$work"' EXIT

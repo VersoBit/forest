@@ -97,10 +97,18 @@ if [[ -n "$stack_profile" ]]; then
   for _ in $(seq 1 100); do
     _id="forest-obs-smoke-$$-$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
     _net="${_id}-net"
-    if docker network ls --format '{{.Name}}' 2>/dev/null | grep -qxF "$_net"; then continue; fi
-    if docker volume ls --format '{{.Name}}' 2>/dev/null | grep -Eq "^${_id}[_-]"; then continue; fi
-    if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -Eq "^${_id}[-_]"; then continue; fi
-    if docker compose ls -aq 2>/dev/null | grep -qxF "$_id"; then continue; fi
+    _existing="$(docker network ls --format '{{.Name}}' 2>/dev/null)" \
+      || { echo "could not list Docker networks while choosing a fixture project" >&2; exit 1; }
+    if grep -qxF "$_net" <<<"$_existing"; then continue; fi
+    _existing="$(docker volume ls --format '{{.Name}}' 2>/dev/null)" \
+      || { echo "could not list Docker volumes while choosing a fixture project" >&2; exit 1; }
+    if grep -Eq "^${_id}[_-]" <<<"$_existing"; then continue; fi
+    _existing="$(docker ps -a --format '{{.Names}}' 2>/dev/null)" \
+      || { echo "could not list Docker containers while choosing a fixture project" >&2; exit 1; }
+    if grep -Eq "^${_id}[-_]" <<<"$_existing"; then continue; fi
+    _existing="$(docker compose ls -aq 2>/dev/null)" \
+      || { echo "could not list Docker Compose projects while choosing a fixture project" >&2; exit 1; }
+    if grep -qxF "$_id" <<<"$_existing"; then continue; fi
     project="$_id"
     FOREST_OBSERVABILITY_NETWORK="$_net"
     break

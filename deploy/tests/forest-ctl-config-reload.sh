@@ -38,11 +38,11 @@ YAML
 }
 
 export FOREST_DIR="$work/forest" FOREST_PROJECT="$project" FOREST_CTL_SOURCED=1
-cleanup() {
+cleanup_test() {
   docker compose -p "$project" -f "$FOREST_DIR/deploy/compose.yml" down -t 0 >/dev/null 2>&1 || true
   rm -rf "$work"
 }
-trap cleanup EXIT
+trap cleanup_test EXIT
 
 docker image inspect "$image" >/dev/null 2>&1 || docker pull -q "$image" >/dev/null
 bundle "$FOREST_DIR" 'loki: v1' '{"v": 1}'
@@ -50,6 +50,12 @@ printf 'COMPOSE_PROFILES=\n' > "$FOREST_DIR/.env"
 
 # shellcheck source=/dev/null
 . "$here/../forest-ctl"
+# forest-ctl installs its own cleanup() and EXIT trap for its temporary directories; keep both teardowns.
+cleanup_test_and_ctl() {
+  cleanup_test
+  cleanup
+}
+trap cleanup_test_and_ctl EXIT
 
 compose up -d --wait >/dev/null 2>&1
 ids() { compose ps --format '{{.Service}}={{.ID}}' | sort; }
@@ -70,7 +76,7 @@ pass "drift detected for exactly the services mounting changed files ($drift)"
 
 out="$(wait_healthy 120 2>&1)"
 after="$(ids)"
-printf '%s\n' "$out" | grep -q 'recreated grafana loki' || fail "wait_healthy should report the recreated services: $out"
+grep -q 'recreated grafana loki' <<<"$out" || fail "wait_healthy should report the recreated services: $out"
 [ "$(compose exec -T loki cat /etc/loki/loki.yaml)" = 'loki: v2' ] || fail "loki must see the new loki.yaml"
 [ "$(compose exec -T grafana cat /var/lib/grafana/dashboards/forest/app.json)" = '{"v": 2}' ] || fail "grafana must see the new dashboard"
 for svc in loki grafana; do

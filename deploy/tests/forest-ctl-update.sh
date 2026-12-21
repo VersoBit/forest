@@ -159,7 +159,7 @@ grep -q "Pre-update backup: $LAST_BACKUP" "$UPDATE_OUT" || fail "backup path not
 grep -q 'cold rollback' "$UPDATE_OUT" || fail "cold rollback instructions missing: $(cat "$UPDATE_OUT")"
 grep -q 'stub control-plane failure log' "$UPDATE_OUT" || fail "failure logs not preserved in output: $(cat "$UPDATE_OUT")"
 log="$(latest_log)"
-[ -n "$log" ] && [ -f "$log" ] || fail "update evidence log missing"
+if [ -z "$log" ] || [ ! -f "$log" ]; then fail "update evidence log missing"; fi
 if ! { grep -q 'NO AUTOMATIC ROLLBACK' "$log" && grep -q 'cold rollback' "$log"; }; then
   fail "evidence log missing failure/instructions: $(cat "$log")"
 fi

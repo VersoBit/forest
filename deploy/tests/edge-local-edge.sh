@@ -42,7 +42,11 @@ docker run -d --name "$p-off" --network "$net" "${common[@]}" "$img" >/dev/null
 ready "$p-off" || fail "the edge did not start without FOREST_LOCAL_EDGE"
 [ "$(docker exec "$p-off" ls /etc/caddy/global /etc/caddy/sites | tr '\n' ' ')" = "/etc/caddy/global: tls.caddyfile  /etc/caddy/sites: " ] \
   || fail "files rendered without FOREST_LOCAL_EDGE: $(docker exec "$p-off" ls /etc/caddy/global /etc/caddy/sites | tr '\n' ' ')"
-docker exec "$p-off" curl -fsS http://localhost:2019/config/ | grep -q 'layer4\|proxy_protocol' && fail "listener wrappers without FOREST_LOCAL_EDGE"
+off_config="$(docker exec "$p-off" curl -fsS http://localhost:2019/config/)" \
+  || fail "could not read the running config without FOREST_LOCAL_EDGE"
+if grep -q 'layer4\|proxy_protocol' <<<"$off_config"; then
+  fail "listener wrappers without FOREST_LOCAL_EDGE"
+fi
 pass "FOREST_LOCAL_EDGE unset: no local-edge file, no listener wrapper"
 
 # --- a bad upstream refuses to start ------------------------------------------------------------------------

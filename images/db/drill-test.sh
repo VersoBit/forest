@@ -63,15 +63,18 @@ echo "ok: healthy with cap-drop ALL + ${caps[*]}, no-new-privileges, pids 512"
 
 case "$engine" in
 redis | valkey)
-	docker exec "$name" forest-db table-counts | grep -q tables
+	table_counts="$(docker exec "$name" forest-db table-counts)" || exit 1
+	grep -q tables <<<"$table_counts"
 	;;
 *)
 	docker exec "$name" forest-db database create --name app >/dev/null
 	docker exec "$name" forest-db backup logical --database app --out - >"$work/app.dump" 2>/dev/null
 	docker exec "$name" forest-db database create --name app_copy >/dev/null
 	docker exec -i "$name" forest-db restore logical --database app_copy --in - <"$work/app.dump" >/dev/null
-	docker exec "$name" forest-db table-counts --database app_copy | grep -q tables
-	printf 'SELECT 1' | docker exec -i "$name" forest-db query --database app_copy | grep -q '"rows":1'
+	table_counts="$(docker exec "$name" forest-db table-counts --database app_copy)" || exit 1
+	grep -q tables <<<"$table_counts"
+	query_out="$(printf 'SELECT 1' | docker exec -i "$name" forest-db query --database app_copy)" || exit 1
+	grep -q '"rows":1' <<<"$query_out"
 	;;
 esac
 echo "PASS drill hardening $engine $version"

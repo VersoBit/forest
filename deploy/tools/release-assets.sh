@@ -50,7 +50,7 @@ cp "$stage/deploy/install.sh" "$out/install.sh"
 cp "$stage/deploy/forest-ctl" "$out/forest-ctl"
 cp "$stage/deploy/install-cli.sh" "$out/install-cli.sh"
 
-if tar --version 2>/dev/null | grep -q GNU; then
+if tar_version="$(tar --version 2>/dev/null)" && grep -q GNU <<<"$tar_version"; then
   tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@${SOURCE_DATE_EPOCH:-0}" \
     -C "$stage" -czf "$out/forest-deploy.tar.gz" deploy observability
 else

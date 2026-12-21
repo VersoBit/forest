@@ -30,7 +30,8 @@ render ''
 [ "$(q '.services["control-plane"].environment.TRUSTED_PROXIES')" = 10.213.77.0/24 ] || fail "fallback TRUSTED_PROXIES"
 pass "the edge has FOREST_EDGE_IP on the edge network and the app trusts only it (the subnet when unset)"
 
-bad="$(q '.services | to_entries[] | select(.key != "builder") | select(.value.cgroup_parent != "forestcp.slice" or .value.oom_score_adj != -900) | .key')"
+bad="$(q '.services | to_entries[] | select(.key != "builder") | select(.value.cgroup_parent != "forestcp.slice" or .value.oom_score_adj != -900) | .key')" \
+  || fail "could not inspect service isolation"
 [ -z "$bad" ] || fail "not in forestcp.slice / oom -900: $bad"
 if ! { [ "$(q '.services.builder.oom_score_adj')" = 500 ] && [ "$(q '.services.builder.deploy.resources.limits.pids')" = 4096 ]; }; then fail "builder caps"; fi
 pass "every service but the builder runs in forestcp.slice with OOM score -900; the builder is capped"
@@ -53,10 +54,19 @@ done
 pass "postgres, valkey, registry, edge, builder and the observability services: cap_drop ALL + their few caps, no-new-privileges; Tempo as its own uid"
 
 [ "$(q '.services["host-init"].healthcheck | [.interval, (.start_interval // "none")] | join(" ")')" = "2s none" ] || fail "host-init healthcheck: $(q '.services["host-init"].healthcheck')"
-q '.services["host-init"].entrypoint | join(" ")' | grep -q 'chown 0:33 /state/host' || fail "host-init chown (default uid 33)"
+if ! qout="$(q '.services["host-init"].entrypoint | join(" ")')" ||
+   ! grep -q 'chown 0:33 /state/host' <<<"$qout"; then
+  fail "host-init chown (default uid 33)"
+fi
 FOREST_APP_UID=1000 render ''
-q '.services["host-init"].entrypoint | join(" ")' | grep -q 'chown 0:1000 /state/host' || fail "host-init ignores FOREST_APP_UID"
-if ! { [ "$(q '.services.builder.environment.FOREST_BUILD_MIN_FREE_GB')" = "" ] && [ "$(q '.services.builder.environment.FOREST_BUILD_ABORT_FREE_GB')" = "" ]; }; then fail "builder disk floors should default empty"; fi
+if ! qout="$(q '.services["host-init"].entrypoint | join(" ")')" ||
+   ! grep -q 'chown 0:1000 /state/host' <<<"$qout"; then
+  fail "host-init ignores FOREST_APP_UID"
+fi
+qout="$(q '.services.builder.environment.FOREST_BUILD_MIN_FREE_GB')" || fail "could not inspect builder disk floor default"
+[ "$qout" = "" ] || fail "builder disk floors should default empty"
+qout="$(q '.services.builder.environment.FOREST_BUILD_ABORT_FREE_GB')" || fail "could not inspect builder abort floor default"
+[ "$qout" = "" ] || fail "builder disk floors should default empty"
 render $'FOREST_BUILD_MIN_FREE_GB=20\nFOREST_BUILD_ABORT_FREE_GB=4'
 if ! { [ "$(q '.services.builder.environment.FOREST_BUILD_MIN_FREE_GB')" = 20 ] && [ "$(q '.services.builder.environment.FOREST_BUILD_ABORT_FREE_GB')" = 4 ]; }; then fail "builder disk floors not passed"; fi
 pass "host-init: 2 s healthcheck without start_interval, group = FOREST_APP_UID (33); the builder gets FOREST_BUILD_MIN/ABORT_FREE_GB (empty: its defaults)"
@@ -74,11 +84,18 @@ FOREST_REGISTRY_PASSWORD=operator-secret'
 [ "$(q '.services.registry.environment.REGISTRY_AUTH')" = token ] || fail "registry without token auth"
 [ "$(q '.services.registry.environment.REGISTRY_AUTH_TOKEN_REALM')" = https://p.test/api/internal/registry/token ] || fail "realm: $(q '.services.registry.environment.REGISTRY_AUTH_TOKEN_REALM')"
 [ "$(q '.services.registry.volumes[] | select(.target == "/etc/forest/registry-token.crt") | .read_only')" = true ] || fail "token certificate not mounted read-only"
-if q '.services.edge.environment' | grep -q operator-secret; then fail "the edge gets the registry operator credential"; fi
+qout="$(q '.services.edge.environment')" || fail "could not inspect edge environment"
+if grep -q operator-secret <<<"$qout"; then fail "the edge gets the registry operator credential"; fi
 pass "the registry checks tokens from the control plane's realm; the edge no longer holds the registry credential"
 # /v2/ answers 401 under token auth, so a health check there never passes (v1.3.0 update rolled back on it).
-q '.services.registry.healthcheck.test | join(" ")' | grep -q '/v2/' && fail "registry health check probes /v2/ (401 with token auth)"
-q '.services.registry.healthcheck.test | join(" ")' | grep -q "127.0.0.1:5001/debug/health" || fail "registry health check: $(q '.services.registry.healthcheck.test | join(" ")')"
+qout="$(q '.services.registry.healthcheck.test | join(" ")')" || fail "could not inspect registry health check"
+if grep -q '/v2/' <<<"$qout"; then
+  fail "registry health check probes /v2/ (401 with token auth)"
+fi
+if ! qout="$(q '.services.registry.healthcheck.test | join(" ")')" ||
+   ! grep -q "127.0.0.1:5001/debug/health" <<<"$qout"; then
+  fail "registry health check: $(q '.services.registry.healthcheck.test | join(" ")')"
+fi
 [ "$(q '.services.registry.environment.REGISTRY_HTTP_DEBUG_ADDR')" = 127.0.0.1:5001 ] || fail "registry debug listener not on loopback"
 pass "the registry health check uses the loopback debug listener, not /v2/"
 
@@ -110,16 +127,17 @@ for knob in shared_buffers=128MB effective_cache_size=1GB work_mem=4MB maintenan
   jq -e --arg k "$knob" '.services.postgres.command | index($k) != null' "$work/out.json" >/dev/null \
     || fail "postgres default missing $knob"
 done
-pg_cmd="$(q '.services.postgres.command | join(" ")')"
-printf '%s\n' "$pg_cmd" | grep -Eq '(^| )(synchronous_commit|fsync|full_page_writes)=(off|false|0)' \
-  && fail "postgres durability setting disabled by default"
-val_cmd="$(q '.services.valkey.command[2]')"
+pg_cmd="$(q '.services.postgres.command | join(" ")')" || fail "could not inspect postgres command"
+if grep -Eq '(^| )(synchronous_commit|fsync|full_page_writes)=(off|false|0)' <<<"$pg_cmd"; then
+  fail "postgres durability setting disabled by default"
+fi
+val_cmd="$(q '.services.valkey.command[2]')" || fail "could not inspect valkey command"
 for piece in "--requirepass \"\$\$REDISCLI_AUTH\"" "--appendonly \"\$\$FOREST_VALKEY_APPENDONLY\"" \
   "--appendfsync \"\$\$FOREST_VALKEY_APPENDFSYNC\"" "--maxmemory \"\$\$FOREST_VALKEY_MAXMEMORY\"" \
   "--maxmemory-policy \"\$\$FOREST_VALKEY_MAXMEMORY_POLICY\""; do
   [[ "$val_cmd" == *"$piece"* ]] || fail "valkey command missing quoted placeholder $piece"
 done
-if printf '%s' "$val_cmd" | grep -Fq -- "\${FOREST_VALKEY_"; then fail "valkey command interpolates tuning values"; fi
+if grep -Fq -- "\${FOREST_VALKEY_" <<<"$val_cmd"; then fail "valkey command interpolates tuning values"; fi
 jq -e '.services.valkey.environment |
   .FOREST_VALKEY_APPENDONLY == "yes" and .FOREST_VALKEY_APPENDFSYNC == "everysec" and
   .FOREST_VALKEY_MAXMEMORY == "128mb" and .FOREST_VALKEY_MAXMEMORY_POLICY == "noeviction"' "$work/out.json" >/dev/null \
@@ -159,7 +177,7 @@ for knob in shared_buffers=1GB effective_cache_size=6GB work_mem=16MB maintenanc
   jq -e --arg k "$knob" '.services.postgres.command | index($k) != null' "$work/out.json" >/dev/null \
     || fail "postgres override missing $knob"
 done
-val_cmd="$(q '.services.valkey.command[2]')"
+val_cmd="$(q '.services.valkey.command[2]')" || fail "could not inspect valkey command override"
 for piece in "--requirepass \"\$\$REDISCLI_AUTH\"" "--appendonly \"\$\$FOREST_VALKEY_APPENDONLY\"" \
   "--appendfsync \"\$\$FOREST_VALKEY_APPENDFSYNC\"" "--maxmemory \"\$\$FOREST_VALKEY_MAXMEMORY\"" \
   "--maxmemory-policy \"\$\$FOREST_VALKEY_MAXMEMORY_POLICY\""; do
@@ -191,9 +209,11 @@ jq -e '.services.horizon.environment |
 [ "$(q '.services.horizon.environment.FOREST_AGENT_API_THREADS')" = 128 ] \
   || fail "horizon no longer inherits the complete control-plane environment"
 for var in FOREST_HEALTH_ACCESS_HOST FOREST_HEALTH_ACCESS_CLIENT_ID FOREST_HEALTH_ACCESS_CLIENT_SECRET; do
-  leaked="$(jq -r --arg v "$var" '[.services | to_entries[] | select(.key != "horizon") | select((.value.environment // {}) | has($v))] | length' "$work/out.json")"
+  leaked="$(jq -r --arg v "$var" '[.services | to_entries[] | select(.key != "horizon") | select((.value.environment // {}) | has($v))] | length' "$work/out.json")" \
+    || fail "could not inspect $var leakage"
   [ "$leaked" = 0 ] || fail "$var leaked into $leaked non-horizon services"
 done
-leaked="$(jq -r '[.services | to_entries[] | select(.key != "horizon") | ((.value.environment // {}) | to_entries[] | select(.value == "client-secret-value") | .key)] | length' "$work/out.json")"
+leaked="$(jq -r '[.services | to_entries[] | select(.key != "horizon") | ((.value.environment // {}) | to_entries[] | select(.value == "client-secret-value") | .key)] | length' "$work/out.json")" \
+  || fail "could not inspect health access secret leakage"
 [ "$leaked" = 0 ] || fail "the health access secret leaked into another service"
 pass "only horizon receives the optional public health check credentials; no other service gets them"

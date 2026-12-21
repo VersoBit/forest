@@ -119,7 +119,11 @@ compose() {
 
 running_services() { compose ps --services --status running 2>/dev/null || true; }
 
-is_running() { running_services | grep -qx "$1"; }
+is_running() {
+  local running
+  running="$(running_services)" || return 1
+  grep -qx "$1" <<<"$running"
+}
 
 # Utility container for volume access: the postgres image is always present locally.
 util_image() { echo "postgres:17.12"; }
@@ -731,11 +735,12 @@ verify_sums_sig() {
 # release recorded in FILE (deploy/image-digests in the signed bundle). No FILE (a source checkout): nothing to check.
 # Kept identical in deploy/install.sh and deploy/forest-ctl.
 verify_image_digests() {
-  local name digest
+  local name digest refs
   [ -f "$1" ] || return 0
   while read -r name digest; do
     case "$name" in forest-control-plane | forest-edge | forest-builder) ;; *) continue ;; esac
-    if ! docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$2/$name:$3" 2>/dev/null | grep -qF "@$digest"; then
+    if ! refs="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$2/$name:$3" 2>/dev/null)" ||
+       ! grep -qF "@$digest" <<<"$refs"; then
       warn "$2/$name:$3 is not the image release $3 recorded ($digest)"
       return 1
     fi
@@ -1241,14 +1246,17 @@ cmd_backup() {
   [ -s "$work/db.dump" ] || die "pg_dump produced an empty dump"
   [ "$quiet" = 1 ] || ok "database ($(du -h "$work/db.dump" | cut -f1))"
 
-  local vol vols="$BACKUP_VOLUMES"
+  local vol vols="$BACKUP_VOLUMES" ca_listing
   [ "$registry" = 1 ] && vols="$vols registry-data"
   for vol in $vols; do
     docker run --rm -v "$(volume "$vol"):/data:ro" "$(util_image)" tar -C /data -czf - . > "$work/$vol.tar.gz" \
       || die "could not archive volume $vol"
   done
   # The Fleet CA key is in the database (encrypted with APP_KEY); ca.pem + agent-api cert are in forest-ca.
-  tar -tzf "$work/forest-ca.tar.gz" 2>/dev/null | grep -q 'ca.pem' || warn "Fleet CA certificate not found in the forest-ca volume (no agents enrolled yet?)"
+  if ! ca_listing="$(tar -tzf "$work/forest-ca.tar.gz" 2>/dev/null)" ||
+     ! grep -q 'ca.pem' <<<"$ca_listing"; then
+    warn "Fleet CA certificate not found in the forest-ca volume (no agents enrolled yet?)"
+  fi
   [ "$quiet" = 1 ] || ok "volumes: ${vols// /, }"
 
   # The KEK decrypts every secret in db.dump. It (and the KMS / Vault credentials that reach it) goes into the
@@ -1951,7 +1959,11 @@ workload_tasks_max() { # 80 % of the kernel's task limit, min(pid_max, threads-m
   if [[ "$m" =~ ^[0-9]+$ ]] && [ "$m" -ge 1000 ]; then printf '%s' $((m * 80 / 100)); else printf '16384'; fi
 }
 docker_systemd_driver() { [ "$(docker info --format '{{.CgroupDriver}}' 2>/dev/null || true)" = systemd ]; }
-cgroup_recursiveprot() { grep -E '^cgroup2 ' /proc/mounts 2>/dev/null | grep -q memory_recursiveprot; }
+cgroup_recursiveprot() {
+  local cgroup2
+  cgroup2="$(grep -E '^cgroup2 ' /proc/mounts 2>/dev/null)" || return 1
+  grep -q memory_recursiveprot <<<"$cgroup2"
+}
 local_edge_enabled() { [ "$(env_get FOREST_LOCAL_EDGE)" = 1 ]; }
 CP_RESERVE_DROPIN="forestcp.slice.d/50-reserve.conf"
 HOST_CAP_DROPIN="forest.slice.d/50-host-cap.conf"
@@ -2323,7 +2335,7 @@ dr_setup() {
 
   case "$endpoint" in https://*|http://*) ;; *) die "--endpoint must be an http(s) URL (got '${endpoint}')" ;; esac
   [ -n "$bucket" ] || die "--bucket is required"
-  printf '%s' "$bucket" | grep -Eq '^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$' || die "--bucket '$bucket' is not a valid bucket name"
+  grep -Eq '^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$' <<<"$bucket" || die "--bucket '$bucket' is not a valid bucket name"
   [ -n "$access" ] || die "--access-key is required"
   [ -n "$secret" ] || die "the secret key is required (--secret-key-file FILE or FOREST_BACKUP_S3_SECRET_KEY)"
   [ -n "$pass" ] || die "the DR passphrase is required: uploads are always encrypted (--passphrase-file FILE or FOREST_BACKUP_PASSPHRASE)"
@@ -2539,7 +2551,7 @@ drill_run() {
   fi
 
   local report failed keys
-  if report="$(keys_check_json)" && printf '%s' "$report" | grep -q '"ok":true'; then
+  if report="$(keys_check_json)" && grep -q '"ok":true' <<<"$report"; then
     keys="$(json_number data_keys "$report")"
     drill_check "encryption keys" 1 "the KEK unwraps all ${keys:-?} data keys"
   else
@@ -2889,7 +2901,10 @@ resolve() {
 }
 
 port_listening() {
-  if command -v ss >/dev/null 2>&1; then ss -Hltn "sport = :$1" 2>/dev/null | grep -q .
+  local listening
+  if command -v ss >/dev/null 2>&1; then
+    listening="$(ss -Hltn "sport = :$1" 2>/dev/null)" || return 1
+    grep -q . <<<"$listening"
   else (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
   fi
 }
@@ -2960,7 +2975,7 @@ cmd_domain() {
 PANEL_TAILNET_RANGES="100.64.0.0/10 fd7a:115c:a1e0::/48"
 cmd_panel_access() {
   require_install
-  local sub="${1:-status}" allow ip
+  local sub="${1:-status}" allow ip ts_status ts_compact
   case "$sub" in
     tailnet)
       if ! ip="$(tailscale ip -4 2>/dev/null | head -1)" || [ -z "$ip" ]; then
@@ -2970,7 +2985,9 @@ cmd_panel_access() {
         exit 1
       fi
       # Devices reach the panel through this machine's advertised route: refuse until it is approved.
-      if ! tailscale status --json --peers=false 2>/dev/null | tr -d ' \t\n' | grep -q '"PrimaryRoutes":\["'; then
+      if ! ts_status="$(tailscale status --json --peers=false 2>/dev/null)" ||
+         ! ts_compact="$(printf '%s' "$ts_status" | tr -d ' \t\n')" ||
+         ! grep -q '"PrimaryRoutes":\["' <<<"$ts_compact"; then
         bad "this machine's route is not approved yet: tailnet devices would not reach the panel"
         say "  Approve it in the Tailscale admin console (Machines → this machine → Edit route settings), then run this again."
         exit 1

@@ -132,11 +132,12 @@ verify_sums_sig() {
 # release recorded in FILE (deploy/image-digests in the signed bundle). No FILE (a source checkout): nothing to check.
 # Kept identical in deploy/install.sh and deploy/forest-ctl.
 verify_image_digests() {
-  local name digest
+  local name digest refs
   [ -f "$1" ] || return 0
   while read -r name digest; do
     case "$name" in forest-control-plane | forest-edge | forest-builder) ;; *) continue ;; esac
-    if ! docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$2/$name:$3" 2>/dev/null | grep -qF "@$digest"; then
+    if ! refs="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$2/$name:$3" 2>/dev/null)" ||
+       ! grep -qF "@$digest" <<<"$refs"; then
       warn "$2/$name:$3 is not the image release $3 recorded ($digest)"
       return 1
     fi
@@ -227,7 +228,7 @@ fi
 
 # --- validation -----------------------------------------------------------------------------------------
 [ -n "$DOMAIN" ] || die "--domain is required (e.g. --domain forest.example.com)"
-printf '%s' "$DOMAIN" | grep -Eq '^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$' \
+grep -Eq '^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$' <<<"$DOMAIN" \
   || die "--domain '$DOMAIN' is not a valid lower-case DNS name"
 case "$TLS" in acme|internal) ;; *) die "--tls must be acme or internal" ;; esac
 if [ "$TLS" = acme ]; then
@@ -235,7 +236,7 @@ if [ "$TLS" = acme ]; then
   { [ "$HTTP_PORT" = 80 ] && [ "$HTTPS_PORT" = 443 ]; } || die "Let's Encrypt needs ports 80/443 (use --tls internal for custom ports)"
 fi
 [ -n "$ADMIN_EMAIL" ] || ADMIN_EMAIL="admin@$DOMAIN"
-printf '%s' "$ADMIN_EMAIL" | grep -Eq '^[^@ ]+@[^@ ]+\.[^@ ]+$' || die "invalid e-mail: $ADMIN_EMAIL"
+grep -Eq '^[^@ ]+@[^@ ]+\.[^@ ]+$' <<<"$ADMIN_EMAIL" || die "invalid e-mail: $ADMIN_EMAIL"
 # restore_from_valid REF : s3://latest or s3://<backup name> (forest-backup-…, no path).
 restore_from_valid() {
   case "$1" in
@@ -283,11 +284,12 @@ preflight() {
   elif [ "$free_gb" -lt 25 ]; then warn "${free_gb} GB free disk (25+ GB recommended for artifacts, backups and images)"
   else ok "disk: ${free_gb} GB free"; fi
 
-  local p holder
+  local p holder edge_containers
   for p in "$HTTP_PORT" "$HTTPS_PORT"; do
     holder="$(ss -Hltnp "sport = :$p" 2>/dev/null | sed -n 's/.*users:(("\([^"]*\)".*/\1/p' | head -1 || true)"
     if [ -z "$holder" ]; then ok "port $p free"
-    elif docker ps --format '{{.Names}}' 2>/dev/null | grep -q "^${FOREST_PROJECT}-edge-"; then ok "port $p in use by Forest (re-run)"
+    elif edge_containers="$(docker ps --format '{{.Names}}' 2>/dev/null)" &&
+         grep -q "^${FOREST_PROJECT}-edge-" <<<"$edge_containers"; then ok "port $p in use by Forest (re-run)"
     else die "port $p is in use by '$holder'. Stop it (e.g. systemctl disable --now nginx apache2 caddy) and re-run."; fi
   done
 
@@ -524,9 +526,10 @@ write_kek() {
 }
 
 check_subnet() {
-  local subnet prefix
+  local subnet prefix routes filtered
   subnet="$(env_get FOREST_EDGE_SUBNET)"; prefix="${subnet%.*}."
-  if ip route 2>/dev/null | grep -v 'br-' | grep -q "^${prefix}"; then
+  if routes="$(ip route 2>/dev/null)" && filtered="$(grep -v 'br-' <<<"$routes")" &&
+     grep -q "^${prefix}" <<<"$filtered"; then
     die "FOREST_EDGE_SUBNET $subnet overlaps a network on this host. Set another /24 in $ENV_FILE (FOREST_EDGE_SUBNET=...) and re-run."
   fi
 }
@@ -577,7 +580,7 @@ create_admin() {
   info "First administrator"
   local out password
   out="$(dc exec -T control-plane php artisan forest:admin "$ADMIN_EMAIL" --json 2>/dev/null | tail -1 || true)"
-  printf '%s' "$out" | grep -q '"user_id"' || die "forest:admin failed: $out (retry: forest-ctl admin create $ADMIN_EMAIL)"
+  grep -q '"user_id"' <<<"$out" || die "forest:admin failed: $out (retry: forest-ctl admin create $ADMIN_EMAIL)"
   password="$(printf '%s' "$out" | sed -n 's/.*"password":"\([^"]*\)".*/\1/p')"
   if [ -n "$password" ]; then
     ADMIN_PASSWORD="$password"

@@ -31,10 +31,12 @@ set -euo pipefail
 printf '%s\n' "$*" >> "$STUB_CALLS"
 case "${1:-}" in
   network|volume|ps)
+    if [ "${STUB_LIST_FAIL:-}" = "$1" ]; then exit "${STUB_LIST_RC:-1}"; fi
     exit 0 ;;
   compose)
     case "${2:-}" in
       ls)
+        if [ "${STUB_LIST_FAIL:-}" = compose-ls ]; then exit "${STUB_LIST_RC:-1}"; fi
         printf '%s\n' forest forest-observability forest-sim
         exit 0 ;;
     esac
@@ -201,6 +203,25 @@ if grep -Fq -- "forest-existing" <<<"$down_args" || grep -Fq -- "forest-observab
 fi
 if grep -Fq -- "$repo/observability/.env" <<<"$down_args"; then fail "teardown passed operator .env: $down_args"; fi
 pass "--stack ignores polluted env, uses loopback-only generated fixture, and tears down only its own project"
+
+# --- Docker list failures abort fixture allocation before any compose up -----------------------
+for list_cmd in network volume ps compose-ls; do
+  : > "$STUB_CALLS"
+  : > "$STUB_CURL_CALLS"
+  rm -f "$STUB_ENV" "$STUB_FIXTURE"
+  set +e
+  run_smoke "STUB_LIST_FAIL=$list_cmd" -- --stack mimir >"$work/list-fail-$list_cmd.out" 2>&1
+  rc=$?
+  set -e
+  [ "$rc" != 0 ] || fail "Docker list failure ($list_cmd) should abort the smoke test"
+  grep -q 'could not list Docker' "$work/list-fail-$list_cmd.out" \
+    || fail "Docker list failure ($list_cmd) diagnostic missing: $(cat "$work/list-fail-$list_cmd.out")"
+  if grep -q ' up ' "$STUB_CALLS"; then
+    fail "compose up ran after Docker list failure ($list_cmd): $(cat "$STUB_CALLS")"
+  fi
+  if [ -e "$STUB_ENV" ]; then fail "compose env was written after Docker list failure ($list_cmd)"; fi
+done
+pass "Docker list failures abort fixture allocation before any compose up"
 
 # --- successful teardown resets fixture_started: one down, stack curl starts with -q ----------
 : > "$STUB_CALLS"

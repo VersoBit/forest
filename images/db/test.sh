@@ -151,7 +151,9 @@ start "$c" "$id-data" ${qi_env[@]+"${qi_env[@]}"}
 wait_healthy "$c"
 docker exec "$c" forest-db health | jq -e '.status == "healthy"' >/dev/null || fail "health JSON"
 docker exec "$c" forest-db version | jq -e ".engine == \"$engine\"" >/dev/null || fail "version JSON"
-if docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$c" | grep -q "$password"; then
+env_out="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$c")" \
+	|| fail "could not inspect the container environment"
+if grep -q "$password" <<<"$env_out"; then
 	fail "the password is in the container's environment"
 fi
 
@@ -181,14 +183,14 @@ postgres)
 	echo "$obs" | jq -e '(.warnings // []) | map(select(startswith("pg_stat_statements"))) | length == 0' >/dev/null ||
 		fail "pg_stat_statements warnings: $(echo "$obs" | jq -c .warnings)"
 	echo "$obs" | jq -e '(.statements | length) >= 3' >/dev/null || fail "postgres statements: $(echo "$obs" | jq -c .statements)"
-	echo "$obs" | grep -q secret-literal && fail "a literal reached the observation"
+	if grep -q secret-literal <<<"$obs"; then fail "a literal reached the observation"; fi
 	;;
 mysql | mariadb)
 	sql "$c" mysql "SELECT SLEEP(1.2), 'secret-literal'" >/dev/null
 	obs=$(docker exec "$c" forest-db observe --cursor "$cursor") || fail "forest-db observe --cursor failed"
 	echo "$obs" | jq -c '.slow'
 	echo "$obs" | jq -e '[.slow[] | select(.query | startswith("SELECT SLEEP(?), ?"))] | length == 1' >/dev/null || fail "slow log entry: $obs"
-	echo "$obs" | grep -q secret-literal && fail "a literal reached the observation"
+	if grep -q secret-literal <<<"$obs"; then fail "a literal reached the observation"; fi
 	echo "$obs" | jq -e '.counters.slow_queries >= 1 and .counters.cache_hits >= 0' >/dev/null || fail "mysql counters: $obs"
 	;;
 redis | valkey)
@@ -196,7 +198,7 @@ redis | valkey)
 	obs=$(docker exec "$c" forest-db observe --cursor "$cursor") || fail "forest-db observe --cursor failed"
 	echo "$obs" | jq -c '.slow'
 	echo "$obs" | jq -e '[.slow[] | select(.query | startswith("EVAL"))] | length >= 1' >/dev/null || fail "SLOWLOG entry: $obs"
-	echo "$obs" | grep -q '3000000' && fail "an argument reached the observation"
+	if grep -q '3000000' <<<"$obs"; then fail "an argument reached the observation"; fi
 	echo "$obs" | jq -e '.gauges.used_memory > 0 and .gauges.maxmemory > 0 and .labels.maxmemory_policy == "noeviction"' >/dev/null || fail "kv gauges: $obs"
 	;;
 esac
@@ -246,7 +248,12 @@ redis | valkey)
 	expect maxmemory "$(kv "$c" INFO memory | tr -d '\r' | sed -n 's/^maxmemory://p')" 429496729
 	# Plaintext TCP by default (the private network); TLS-only needs require_tls (see the redis-512m-require-tls golden).
 	expect tcp "$(docker exec -e REDISCLI_AUTH="$password" "$c" "$engine-cli" -h 127.0.0.1 -p 6379 --no-auth-warning PING)" PONG
-	if docker exec "$c" "$engine-cli" -s /run/forest-db/server.sock PING 2>/dev/null | grep -q PONG; then
+	ping_rc=0
+	redis_ping="$(docker exec "$c" "$engine-cli" -s /run/forest-db/server.sock PING 2>"$work/ping.err")" || ping_rc=$?
+	if [ "$ping_rc" != 0 ] && grep -qiE 'cannot connect to the docker daemon|permission denied while trying to connect|error response from daemon|no such container|oci runtime|docker:' "$work/ping.err"; then
+		fail "could not run unauthenticated PING: $(cat "$work/ping.err")"
+	fi
+	if grep -q PONG <<<"$redis_ping"; then
 		fail "PING without a password succeeded"
 	fi
 	;;
@@ -257,7 +264,8 @@ if [ "$engine" = redis ] || [ "$engine" = valkey ]; then
 	kv "$c" SET forest:smoke before >/dev/null
 	docker exec "$c" forest-db backup logical --out - >"$work/dump.rdb" 2>"$work/backup.err"
 	result_of "$work/backup.err" | jq -e '.format == "rdb" and .bytes > 0' >/dev/null || fail "backup result: $(cat "$work/backup.err")"
-	head -c 5 "$work/dump.rdb" | grep -q REDIS || fail "not an RDB file"
+	rdb_header="$(head -c 5 "$work/dump.rdb")" || fail "not an RDB file"
+	grep -q REDIS <<<"$rdb_header" || fail "not an RDB file"
 	kv "$c" SET forest:smoke after >/dev/null
 	docker stop -t 30 "$c" >/dev/null
 	helper "$id-data" restore logical --in - <"$work/dump.rdb" | jq -e '.restored' >/dev/null

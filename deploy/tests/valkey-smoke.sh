@@ -119,15 +119,15 @@ verify_workload() { # verify_workload NAME LABEL
   expect "$label reserved score" "$(vcli "$n" ZSCORE forest:queues:default:reserved job-r)" '50'
   expect "$label cache" "$(vcli "$n" GET forest:cache:product:1)" '{"id":1,"name":"smoke"}'
   got="$(vcli "$n" TTL forest:cache:product:1)"
-  [[ "$got" =~ ^[0-9]+$ ]] && [ "$got" -gt 0 ] || fail "$label cache TTL: $got"
+  if ! [[ "$got" =~ ^[0-9]+$ ]] || ! [ "$got" -gt 0 ]; then fail "$label cache TTL: $got"; fi
   expect "$label session user" "$(vcli "$n" HGET forest:session:sess1 user_id)" '7'
   expect "$label session csrf" "$(vcli "$n" HGET forest:session:sess1 csrf)" 'tok1'
   got="$(vcli "$n" TTL forest:session:sess1)"
-  [[ "$got" =~ ^[0-9]+$ ]] && [ "$got" -gt 0 ] || fail "$label session TTL: $got"
+  if ! [[ "$got" =~ ^[0-9]+$ ]] || ! [ "$got" -gt 0 ]; then fail "$label session TTL: $got"; fi
   expect "$label rate limit" "$(vcli "$n" GET forest:ratelimit:api)" '1'
   expect "$label lock" "$(vcli "$n" GET forest:lock:deploy)" 'owner1'
   got="$(vcli "$n" PTTL forest:lock:deploy)"
-  [[ "$got" =~ ^[0-9]+$ ]] && [ "$got" -gt 0 ] || fail "$label lock PTTL: $got"
+  if ! [[ "$got" =~ ^[0-9]+$ ]] || ! [ "$got" -gt 0 ]; then fail "$label lock PTTL: $got"; fi
 }
 
 test_pubsub() { # test_pubsub NAME
