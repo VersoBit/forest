@@ -6,7 +6,10 @@
 #     restores older services;
 #   - --no-auto-rollback --skip-backup still quiesces safely with no backup;
 #   - --no-auto-rollback keeps the existing pre-start pull-failure behavior (restore previous
-#     bundle/version, nothing started) and the normal success path.
+#     bundle/version, nothing started) and the normal success path;
+#   - Registry 2 -> 3 and Tempo 2 -> 3 upgrades without --no-auto-rollback automatically switch a
+#     failed health update to quiesce-only (warn, no old start, preserve upgraded bundle/version);
+#   - ordinary patch/minor image updates still auto-restore and ignore unrelated image values.
 #   deploy/tests/forest-ctl-update.sh
 # shellcheck disable=SC2317,SC2329,SC2016  # stubs (compose/fetch/install/wait/health …) called by sourced forest-ctl
 set -euo pipefail
@@ -34,6 +37,8 @@ NEW_CTL="$work/new-ctl.log"
 HOST="$FOREST_DIR/state/host"
 LAST_BACKUP="$work/forest-backup-pre-update.tar.gz"
 PULL_RC=0 WAIT_RC=1 HEALTH_RC=1 STOP_RC=0 KILL_RC=0 UPDATE_RC=0
+NEW_COMPOSE=""
+NEW_COMPOSE_MODE=""
 
 reset_state() {
   rm -rf "$FOREST_DIR"
@@ -47,6 +52,8 @@ reset_state() {
   LAST_BACKUP="$work/forest-backup-pre-update.tar.gz"
   rm -f "$LAST_BACKUP" "$LAST_BACKUP.sha256" "$UPDATE_OUT"
   PULL_RC=0 WAIT_RC=1 HEALTH_RC=1 STOP_RC=0 KILL_RC=0 UPDATE_RC=0
+  NEW_COMPOSE=""
+  NEW_COMPOSE_MODE=""
 }
 
 require_install() { [ -f "$FOREST_DIR/.env" ] || die "missing test .env"; }
@@ -62,7 +69,16 @@ cmd_backup() { printf 'cmd_backup %s\n' "$*" >> "$CALLS"; : > "$LAST_BACKUP"; }
 fetch_bundle() {
   printf 'fetch_bundle %s %s\n' "$1" "$(basename "$2")" >> "$CALLS"
   mkdir -p "$2/deploy" "$2/observability"
-  printf 'new compose %s\n' "$1" > "$2/deploy/compose.yml"
+  case "$NEW_COMPOSE_MODE" in
+    missing) ;;
+    directory) mkdir -p "$2/deploy/compose.yml" ;;
+    *)
+      if [ -n "$NEW_COMPOSE" ]; then
+        printf '%s\n' "$NEW_COMPOSE" > "$2/deploy/compose.yml"
+      else
+        printf 'new compose %s\n' "$1" > "$2/deploy/compose.yml"
+      fi ;;
+  esac
   printf 'new marker %s\n' "$1" > "$2/observability/marker"
 }
 install_bundle() {
@@ -121,6 +137,37 @@ run_update() {
 latest_log() {
   find "$HOST" -maxdepth 1 -type f -name 'update-*.log' -printf '%T@ %p\n' | sort -nr | sed -n '1p' | cut -d' ' -f2-
 }
+assert_auto_quiesce() { # assert_auto_quiesce LABEL OLD_COMPOSE NEW_COMPOSE EXPECTED_WARNING
+  local log
+  reset_state
+  printf '%s\n' "$2" > "$FOREST_DIR/deploy/compose.yml"
+  NEW_COMPOSE="$3"
+  WAIT_RC=1 HEALTH_RC=1
+  run_update --version v0.23.0
+  [ "$UPDATE_RC" != 0 ] || fail "$1 failed update should exit non-zero"
+  grep -qF "UNSAFE HOT ROLLBACK: $4" "$UPDATE_OUT" || fail "$1 warning missing: $(cat "$UPDATE_OUT")"
+  grep -q 'Starting the previous stack on those upgraded volumes is unsafe' "$UPDATE_OUT" || fail "$1 unsafe-volume explanation missing: $(cat "$UPDATE_OUT")"
+  grep -q 'docs/SERVICE_UPGRADES.md' "$UPDATE_OUT" || fail "$1 runbook reference missing: $(cat "$UPDATE_OUT")"
+  grep -q 'NO AUTOMATIC ROLLBACK' "$UPDATE_OUT" || fail "$1 quiesce-only notice missing: $(cat "$UPDATE_OUT")"
+  grep -q 'upgraded data volumes require cold rollback' "$UPDATE_OUT" || fail "$1 failure heading missing: $(cat "$UPDATE_OUT")"
+  grep -q 'compose logs version=v0.23.0 args=logs --tail=200 control-plane' "$CALLS" || fail "$1 did not preserve failure logs: $(cat "$CALLS")"
+  grep -q 'compose ps version=v0.23.0' "$CALLS" || fail "$1 did not preserve compose ps evidence"
+  grep -q 'stub control-plane failure log' "$UPDATE_OUT" || fail "$1 failure logs not preserved in output"
+  grep -q 'compose stop version=v0.23.0 args=stop --timeout 180' "$CALLS" || fail "$1 did not quiesce: $(cat "$CALLS")"
+  if grep -Eq 'restore_prev_bundle|do_restore|compose other|compose up' "$CALLS"; then
+    fail "$1 rollback touched/started older services: $(cat "$CALLS")"
+  fi
+  [ "$(env_get FOREST_VERSION)" = v0.23.0 ] || fail "$1 changed FOREST_VERSION to $(env_get FOREST_VERSION)"
+  [ "$(cat "$FOREST_DIR/deploy/compose.yml")" = "$NEW_COMPOSE" ] || fail "$1 did not preserve target deploy bundle"
+  [ "$(cat "$FOREST_DIR/deploy.prev/compose.yml")" = "$2" ] || fail "$1 did not preserve previous deploy evidence"
+  [ "$(cat "$FOREST_DIR/observability.prev/marker")" = "old marker" ] || fail "$1 did not preserve previous observability evidence"
+  [ -f "$LAST_BACKUP" ] || fail "$1 pre-update backup missing"
+  log="$(latest_log)"
+  if [ -z "$log" ] || [ ! -f "$log" ]; then fail "$1 update evidence log missing"; fi
+  grep -qF "UNSAFE HOT ROLLBACK: $4" "$log" || fail "$1 evidence log missing warning"
+  grep -q 'NO AUTOMATIC ROLLBACK' "$log" || fail "$1 evidence log missing quiesce instructions"
+  pass "$1 without flag automatically quiesces only and warns against hot rollback"
+}
 
 # --- default automatic rollback on failed health (unchanged) -----------------------------------
 reset_state
@@ -136,6 +183,91 @@ if grep -q 'compose stop' "$CALLS"; then fail "default rollback unexpectedly use
 [ "$(cat "$FOREST_DIR/deploy/compose.yml")" = "old compose" ] || fail "default rollback did not restore deploy/"
 grep -q 'rolling back to v0.22.0' "$UPDATE_OUT" || fail "default rollback message missing: $(cat "$UPDATE_OUT")"
 pass "default failed health still rolls back automatically (previous bundle, version, backup restore)"
+
+# --- Registry 2 -> 3 without --no-auto-rollback: auto quiesce-only, warn, no old start -----------
+assert_auto_quiesce "Registry 2->3" \
+  'services:
+  registry:
+    image: "registry:2.8.3@sha256:0123456789abcdef" # previous' \
+  "services:
+  registry:
+    image: 'registry:3.1.4@sha256:fedcba9876543210' # upgraded" \
+  "Distribution Registry 2 -> 3"
+
+# --- Tempo 2 -> 3 without --no-auto-rollback: auto quiesce-only, warn, no old start --------------
+assert_auto_quiesce "Tempo 2->3" \
+  $'services:\n  tempo:\n    image: \'grafana/tempo:2.10.11@sha256:0123456789abcdef\'\n  loki:\n    image: grafana/loki:3.7.11' \
+  $'services:\n  tempo:\n    image: "grafana/tempo:3.1.2@sha256:fedcba9876543210" # upgraded\n  loki:\n    image: grafana/loki:3.7.11' \
+  "Grafana Tempo 2 -> 3"
+
+# --- both majors crossing together: single warning names both and evidence is preserved ----------
+assert_auto_quiesce "Registry 2->3 + Tempo 2->3" \
+  $'services:\n  registry:\n    image: registry:2.8.3\n  tempo:\n    image: "grafana/tempo:2.10.11"' \
+  $'services:\n  registry:\n    image: \'registry:3.1.4\'\n  tempo:\n    image: grafana/tempo:3.1.2 # upgraded' \
+  "Distribution Registry 2 -> 3 and Grafana Tempo 2 -> 3"
+
+# --- missing/unreadable compose cannot be inspected: fail before services, restore previous ------
+for mode in missing directory; do
+  reset_state
+  NEW_COMPOSE_MODE="$mode"
+  WAIT_RC=0 HEALTH_RC=0
+  run_update --version v0.23.0
+  [ "$UPDATE_RC" != 0 ] || fail "uninspectable compose ($mode) update should exit non-zero"
+  grep -q 'could not inspect compose images' "$UPDATE_OUT" || fail "uninspectable compose ($mode) warning missing: $(cat "$UPDATE_OUT")"
+  grep -q 'restoring the previous bundle without starting services' "$UPDATE_OUT" || fail "uninspectable compose ($mode) restore notice missing: $(cat "$UPDATE_OUT")"
+  grep -q '^restore_prev_bundle$' "$CALLS" || fail "uninspectable compose ($mode) did not restore previous bundle: $(cat "$CALLS")"
+  if grep -Eq 'pull_images|wait_healthy|health_check|compose |do_restore|after_update_images' "$CALLS"; then
+    fail "uninspectable compose ($mode) started or changed services: $(cat "$CALLS")"
+  fi
+  [ "$(env_get FOREST_VERSION)" = v0.22.0 ] || fail "uninspectable compose ($mode) changed FOREST_VERSION to $(env_get FOREST_VERSION)"
+  [ "$(cat "$FOREST_DIR/deploy/compose.yml")" = "old compose" ] || fail "uninspectable compose ($mode) did not restore previous deploy"
+  [ "$(cat "$FOREST_DIR/observability/marker")" = "old marker" ] || fail "uninspectable compose ($mode) did not restore previous observability"
+  [ ! -s "$NEW_CTL" ] || fail "uninspectable compose ($mode) ran the new forest-ctl: $(cat "$NEW_CTL")"
+done
+pass "missing/unreadable compose fails before any service starts and restores the previous bundle/version"
+
+# --- ordinary patch/minor images still auto-restore; unrelated image values do not trigger ------
+reset_state
+old_compose=$'services:
+  registry:
+    image: registry:2.8.3
+  tempo:
+    image: grafana/tempo:2.10.11
+  grafana:
+    image: grafana/grafana:13.2.8
+  other:
+    image: myregistry:2.8.3
+  nested:
+    image: example/registry:2.8.3
+  # image: grafana/tempo:2.10.11
+  command_note: ["echo", "registry:2.8.3"]'
+printf '%s\n' "$old_compose" > "$FOREST_DIR/deploy/compose.yml"
+NEW_COMPOSE=$'services:
+  registry:
+    image: registry:2.8.4
+  tempo:
+    image: grafana/tempo:2.10.12
+  grafana:
+    image: grafana/grafana:13.4.0
+  other:
+    image: myregistry:3.1.4
+  nested:
+    image: example/registry:3.1.4
+  # image: registry:3.1.4
+  command_note: ["echo", "registry:3.1.4"]'
+WAIT_RC=1 HEALTH_RC=1
+run_update --version v0.23.0
+[ "$UPDATE_RC" != 0 ] || fail "ordinary failed update should exit non-zero"
+if grep -q 'UNSAFE HOT ROLLBACK' "$UPDATE_OUT"; then
+  fail "ordinary patch/minor update unexpectedly disabled auto rollback: $(cat "$UPDATE_OUT")"
+fi
+grep -q '^restore_prev_bundle$' "$CALLS" || fail "ordinary patch/minor did not restore the previous bundle: $(cat "$CALLS")"
+grep -q "do_restore $LAST_BACKUP 0 1" "$CALLS" || fail "ordinary patch/minor did not restore the pre-update backup: $(cat "$CALLS")"
+if grep -q 'compose stop' "$CALLS"; then fail "ordinary patch/minor unexpectedly used the quiesce-only path"; fi
+[ "$(env_get FOREST_VERSION)" = v0.22.0 ] || fail "ordinary patch/minor did not restore FOREST_VERSION: $(env_get FOREST_VERSION)"
+[ "$(cat "$FOREST_DIR/deploy/compose.yml")" = "$old_compose" ] || fail "ordinary patch/minor did not restore previous deploy bundle"
+grep -q 'rolling back to v0.22.0' "$UPDATE_OUT" || fail "ordinary patch/minor rollback message missing: $(cat "$UPDATE_OUT")"
+pass "ordinary patch/minor updates still auto-restore and unrelated images/comments do not trigger"
 
 # --- no-auto-rollback on failed health: quiesce only, preserve evidence, no older services ------
 reset_state

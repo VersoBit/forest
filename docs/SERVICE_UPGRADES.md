@@ -32,14 +32,24 @@ files/version, `.env`, PostgreSQL dump and the volumes present in that backup, t
 the excluded service volumes (including Valkey/Tempo/Grafana) and any other state written during the failed attempt in
 place. Do not treat automatic rollback as a deterministic rollback of this service upgrade.
 
-For the four-service migration below, do not run the old installed `/usr/local/bin/forest-ctl update` alone or the
-panel's one-click Update: neither can pass `--no-auto-rollback`, and on a health failure they start the previous stack
-against the already-upgraded Tempo/Grafana volumes. Section 4 instead invokes the **verified target release's**
-`deploy/forest-ctl` with `--no-auto-rollback`: on failed health after the new images start, that mode attempts to quiesce
-the upgraded stack without starting any older services, preserves the upgraded bundle, `.prev` tree, logs/backup/volumes
-and prints cold-rollback instructions, then returns nonzero. If stopping/quiescing itself fails, the mode warns and the
-operator must investigate and verify the upgraded stack is stopped before any recovery step. Ordinary updates keep the
-default automatic-rollback behavior; old installed CLIs do not recognize the new flag.
+For the four-service migration below, do not run the **old installed** `/usr/local/bin/forest-ctl update` alone or the
+panel's one-click Update: the old installed CLI cannot pass `--no-auto-rollback` and does not recognize the upgraded
+volume transitions, so on a health failure it starts the previous stack against the already-upgraded Tempo/Grafana
+volumes. Section 4 instead invokes the **verified target release's (upgraded)** `deploy/forest-ctl` with
+`--no-auto-rollback`: on failed health after the new images start, that mode attempts to quiesce the upgraded stack
+without starting any older services, preserves the upgraded bundle, `.prev` tree, logs/backup/volumes and prints
+cold-rollback instructions, then returns nonzero. If stopping/quiescing itself fails, the mode warns and the operator
+must investigate and verify the upgraded stack is stopped before any recovery step.
+
+The upgraded CLI also compares `deploy.prev/compose.yml` and `deploy/compose.yml` after installing the target bundle:
+it reads the shipped bundle's standalone literal `image:` values (optional quotes, trailing comments, CRLF endings and
+`@sha256` digests; not general YAML) once from each file. For a Distribution Registry `2.` → `3.` or Grafana Tempo
+`2.` → `3.` image transition it automatically enables the quiesce-only mode even when `--no-auto-rollback` was omitted
+and warns that hot rollback into upgraded volumes is unsafe, referring to this document. If either compose file cannot
+be inspected, the update aborts before pulling or starting any service and restores the previous bundle/version. That
+automatic guard is a safety net for those two image boundaries and does not replace the explicit flag and cold procedure
+for the full four-service migration. Ordinary updates that do not cross those two boundaries keep the default
+automatic-rollback behavior; old installed CLIs do not recognize the flag or the automatic transition check.
 
 A cold snapshot restore is likewise a point-in-time rollback: every write after the snapshot is lost from the restored
 data, including database rows, app storage, Valkey queues/cache/sessions, Tempo traces, Grafana users/annotations and
@@ -526,15 +536,18 @@ separate. Do not put snapshots inside a Docker volume.
 
 ### 4. Upgrade with the verified target CLI and no automatic rollback
 
-Neither the panel's one-click Update (host-run starts the installed old `forest-ctl update --version` without the flag)
-nor the ordinary old installed `/usr/local/bin/forest-ctl update` path can perform this migration: they cannot pass
-`--no-auto-rollback` and fall back to automatic in-place rollback. Do not use them here. Instead run the **verified
-target release's** `deploy/forest-ctl` from a separate directory, with operator-supplied `TARGET_REPO`,
-`TARGET_VERSION` (exact tag from the release notes), and a separately trusted local release public key in
-`FOREST_TRUSTED_RELEASE_PUBKEY` (readable, nonempty, independently verified from the release trust setup; never
-downloaded from the tag being executed). This flow also requires `/opt/forest/.env` not to set `FOREST_DEPLOY_SOURCE`;
-if it is set, clear it (or use a separately verified target checkout and its `deploy/forest-ctl`). Do not copy the target
-script over `/usr/local/bin/forest-ctl` first; keep it in its separate `TARGET_DIR`.
+Do not use the panel's one-click Update (host-run starts the installed **old** `forest-ctl update --version` without
+the flag) or the **old installed** `/usr/local/bin/forest-ctl update` path for this migration: the old installed CLI
+cannot pass `--no-auto-rollback` and does not detect upgraded volumes, so it falls back to automatic in-place rollback.
+Instead run the **verified target release's (upgraded)** `deploy/forest-ctl` from a separate directory, with
+operator-supplied `TARGET_REPO`, `TARGET_VERSION` (exact tag from the release notes), and a separately trusted local
+release public key in `FOREST_TRUSTED_RELEASE_PUBKEY` (readable, nonempty, independently verified from the release trust
+setup; never downloaded from the tag being executed). The upgraded CLI supports `--no-auto-rollback` and also
+auto-enables quiesce-only behavior for Registry `2.` → `3.` and Tempo `2.` → `3.` image transitions with a warning to
+this document, but keep the explicit flag below for the full four-service migration. This flow also requires
+`/opt/forest/.env` not to set `FOREST_DEPLOY_SOURCE`; if it is set, clear it (or use a separately verified target
+checkout and its `deploy/forest-ctl`). Do not copy the target script over `/usr/local/bin/forest-ctl` first; keep it in
+its separate `TARGET_DIR`.
 
 ```bash
 set -euo pipefail
@@ -615,13 +628,16 @@ FOREST_DIR=/opt/forest FOREST_PROJECT="$PROJECT" \
   bash "$TARGET_DIR/deploy/forest-ctl" update --version "$TARGET_VERSION" --no-auto-rollback
 ```
 
-If the update fails health after starting the new images, `--no-auto-rollback` attempts to stop/quiesce the upgraded
-stack without starting previous services and warns if both stop and kill fail. It leaves the upgraded bundle/version/
-volumes and `.prev` trees, update log and backup paths in place and returns nonzero. Do not assume it stopped cleanly or
-that any backup succeeded: if a stop/kill warning appeared, investigate and verify every upgraded service is stopped
-before any snapshot or recovery step; never start older services on upgraded volumes. Keep the evidence and continue to
-step 5 using the pre-upgrade cold backups/snapshots that step 3 actually verified. `--skip-backup` is safe only if step 3
-completed and verified the cold backup; the no-auto-rollback path handles it either way.
+If the update fails health after starting the new images, the upgraded CLI's `--no-auto-rollback` mode attempts to
+stop/quiesce the upgraded stack without starting previous services and warns if both stop and kill fail. It leaves the
+upgraded bundle/version/volumes and `.prev` trees, update log and backup paths in place and returns nonzero. The upgraded
+CLI also automatically enters this quiesce-only mode (with a warning referring to this document) when it detects a
+Registry `2.` → `3.` or Tempo `2.` → `3.` image transition, even without the explicit flag; the old installed CLI does
+not. Do not assume the upgraded stack stopped cleanly or that any backup succeeded: if a stop/kill warning appeared,
+investigate and verify every upgraded service is stopped before any snapshot or recovery step; never start older
+services on upgraded volumes. Keep the evidence and continue to step 5 using the pre-upgrade cold backups/snapshots
+that step 3 actually verified. `--skip-backup` is safe only if step 3 completed and verified the cold backup; the
+no-auto-rollback path handles it either way.
 
 ```bash
 # Upgrade/verify commands for a successful update (previous Forest images are kept; third-party images stay on host).
@@ -640,10 +656,11 @@ fi
 
 Rollback restores the previous deploy/observability files, `.env`, previous images and the cold pre-upgrade data.
 First retain the current post-upgrade state separately for recovery; never overwrite the pre-upgrade snapshots. If
-`--no-auto-rollback` returned nonzero after services started, it attempted to stop/quiesce the upgraded stack and preserved
-the target bundle/version, `.prev`, logs and volumes; do not assume it stopped cleanly. Investigate any stop/kill warning
+the upgraded CLI's `--no-auto-rollback` path (explicit, or auto-triggered by a Registry `2.` → `3.` or Tempo `2.` → `3.`
+transition) returned nonzero after services started, it attempted to stop/quiesce the upgraded stack and preserved the
+target bundle/version, `.prev`, logs and volumes; do not assume it stopped cleanly. Investigate any stop/kill warning
 and verify every upgraded service is stopped before creating snapshots or restoring anything (the stop/check at the start
-of this block fails closed). Do not rerun the old CLI or start older services on upgraded volumes. If the shell
+of this block fails closed). Do not rerun the old installed CLI or start older services on upgraded volumes. If the shell
 exited or the update failed, re-source `/var/backups/forest-upgrade-state` and the helpers as noted above before
 continuing.
 
@@ -1109,10 +1126,12 @@ test verifies a digest pushed through 2.8.3 pulls unchanged through 3.1.4, new t
 credentials get the requested access; scoped credentials are limited to their repositories/sub-repositories and
 actions). Distribution 3 resolves the signing certificate in `rootcertbundle` by its **RFC 7638 JWK thumbprint** in
 the JWT `kid` header and rejects Distribution 2 libtrust key IDs; Distribution 2.8.3 rejects JWK-thumbprint tokens.
-Upgrade or roll back the **control plane and registry together** (`forest-ctl update` does this; never change only the
-registry image tag). The rollback procedure above restores the previous control-plane deploy files/image and the cold
-`registry-data` archive from the pre-upgrade backup, keeping both sides paired. Docker Engine 29/containerd 2.4 tries
-an OAuth `POST` to the realm and falls back to the v2 `GET` token request when the token route returns `405`.
+Upgrade the **control plane and registry together** (`forest-ctl update` upgrades them together; never change only the
+registry image tag). The upgraded CLI detects a Distribution Registry `2.` → `3.` transition before starting images and
+automatically disables hot rollback with a warning referring to this document; the old installed CLI does not. The
+cold rollback procedure above restores the previous control-plane deploy files/image and the cold `registry-data`
+archive from the pre-upgrade backup, keeping both sides paired. Docker Engine 29/containerd 2.4 tries an OAuth `POST`
+to the realm and falls back to the v2 `GET` token request when the token route returns `405`.
 
 ### Tempo `2.10.11` -> `3.1.2`
 
@@ -1133,9 +1152,11 @@ Do not assume a 10s stop/drain: a 2.10.11 query-frontend can hang on stop after 
 ingester and metrics-generator terminated, so use the explicit generous stop timeout and confirm nothing remains
 running before snapshotting. Tempo 3 reads existing 2.x blocks from `tempo-data` automatically; Tempo 3.1 writes new
 blocks as vParquet5 with replication factor 1 (RF1). Upstream's Tempo 2.x -> 3.0 guide documents no in-place downgrade;
-do not treat a raw Tempo 3 -> 2.10.11 restart or RF1 compatibility flags as supported rollback. Rollback restores the
-verified cold `tempo-data` snapshot with the previous `tempo.yaml` and `grafana/tempo:2.10.11` image. Any traces
-ingested after the snapshot are lost from the restored volume.
+do not treat a raw Tempo 3 -> 2.10.11 restart or RF1 compatibility flags as supported rollback. The upgraded CLI
+detects a Grafana Tempo `2.` → `3.` transition from the previous/new compose files before starting images and
+automatically switches failed health to quiesce-only rollback with a warning referring to this document; the old
+installed CLI does not. Rollback restores the verified cold `tempo-data` snapshot with the previous `tempo.yaml` and
+`grafana/tempo:2.10.11` image. Any traces ingested after the snapshot are lost from the restored volume.
 
 **Operator note.** Tempo 3.1.2 logs a startup warning about an unowned file entry during WAL replay (the WAL `blocks`
 subdirectory in this layout) and, while idle, an upstream `error calling scheduler ... no jobs found` line every

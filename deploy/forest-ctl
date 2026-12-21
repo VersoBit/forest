@@ -666,6 +666,52 @@ restore_prev_bundle() {
   done
 }
 
+compose_image_refs() { # compose_image_refs FILE : literal image values from shipped deploy/compose.yml, one per line
+  # The shipped bundle's deploy/compose.yml uses standalone literal `image:` values (not anchors or flow maps),
+  # with optional quotes, trailing comments, CRLF endings and optional @sha256 digests.
+  local file="$1"
+  [ -f "$file" ] && [ -r "$file" ] || return 1
+  awk '
+    {
+      sub(/\r$/, "")
+      if ($0 !~ /^[[:space:]]*image:/) next
+      val = $0
+      sub(/^[[:space:]]*image:[[:space:]]*/, "", val)
+      sub(/[[:space:]]+#.*$/, "", val)
+      sub(/^["\047]/, "", val)
+      sub(/["\047][[:space:]]*$/, "", val)
+      sub(/@.*$/, "", val)
+      sub(/^[[:space:]]+/, "", val)
+      sub(/[[:space:]]+$/, "", val)
+      if (val != "") print val
+    }
+  ' "$file" || return 1
+}
+
+image_list_has_major() { # image_list_has_major IMAGES REPOSITORY MAJOR : REPOSITORY:MAJOR.* in normalized image refs
+  local images="$1" want_repo="$2" major="$3" ref image repo rest name tag
+  while IFS= read -r ref; do
+    [ -n "$ref" ] || continue
+    image="${ref%%@*}"
+    case "$image" in
+      */*) repo="${image%/*}"; rest="${image##*/}" ;;
+      *) repo=""; rest="$image" ;;
+    esac
+    case "$rest" in
+      *:*) name="${rest%:*}"; tag="${rest##*:}" ;;
+      *) continue ;;
+    esac
+    if [ -n "$repo" ]; then name="$repo/$name"; fi
+    case "$name" in
+      registry|library/registry|docker.io/library/registry|index.docker.io/library/registry) name=registry ;;
+      grafana/tempo|docker.io/grafana/tempo|index.docker.io/grafana/tempo) name=grafana/tempo ;;
+    esac
+    [ "$name" = "$want_repo" ] || continue
+    case "$tag" in "$major".*) return 0 ;; esac
+  done <<<"$images"
+  return 1
+}
+
 # pull_attempts VALUE : VALUE when it is a positive integer, else 4 (with a warning).
 pull_attempts() {
   case "$1" in
@@ -2656,7 +2702,7 @@ dr_drill() {
 
 cmd_update() {
   require_install
-  local target="" skip_backup=0 no_auto_rollback=0
+  local target="" skip_backup=0 no_auto_rollback=0 auto_cold_rollback=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --version) target="$2"; shift ;;
@@ -2696,6 +2742,32 @@ cmd_update() {
   tmpdir staged
   fetch_bundle "$target" "$staged"
   install_bundle "$staged"; rm -rf "$staged"
+  local prev_compose="$FOREST_DIR/deploy.prev/compose.yml" new_compose="$FOREST_DIR/deploy/compose.yml"
+  local prev_images="" new_images="" inspect_failed=0
+  if ! prev_images="$(compose_image_refs "$prev_compose")"; then inspect_failed=1; fi
+  if ! new_images="$(compose_image_refs "$new_compose")"; then inspect_failed=1; fi
+  if [ "$inspect_failed" = 1 ]; then
+    bad "could not inspect compose images in $prev_compose and $new_compose for upgraded volumes; restoring the previous bundle without starting services"
+    env_set FOREST_VERSION "$prev"; restore_prev_bundle
+    return 1
+  fi
+  local cold_rollback_upgrade=""
+  if image_list_has_major "$prev_images" registry 2 &&
+     image_list_has_major "$new_images" registry 3; then
+    cold_rollback_upgrade="Distribution Registry 2 -> 3"
+  fi
+  if image_list_has_major "$prev_images" grafana/tempo 2 &&
+     image_list_has_major "$new_images" grafana/tempo 3; then
+    cold_rollback_upgrade="${cold_rollback_upgrade:+$cold_rollback_upgrade and }Grafana Tempo 2 -> 3"
+  fi
+  if [ -n "$cold_rollback_upgrade" ] && [ "$no_auto_rollback" != 1 ]; then
+    no_auto_rollback=1
+    auto_cold_rollback=1
+    warn "UNSAFE HOT ROLLBACK: $cold_rollback_upgrade upgrades existing data volumes in place"
+    warn "  Starting the previous stack on those upgraded volumes is unsafe (no in-place downgrade)."
+    warn "  Automatic rollback is disabled for this update; failed health will quiesce the upgraded stack,"
+    warn "  preserve evidence and direct you to the cold rollback procedure in docs/SERVICE_UPGRADES.md."
+  fi
   env_set FOREST_VERSION "$target"
   ensure_registry_env
   ensure_kek --quiet
@@ -2721,7 +2793,11 @@ cmd_update() {
   fi
 
   if [ "$no_auto_rollback" = 1 ]; then
-    bad "update to $target failed — --no-auto-rollback: quiescing the upgraded stack (no automatic rollback)"
+    if [ "$auto_cold_rollback" = 1 ]; then
+      bad "update to $target failed — upgraded data volumes require cold rollback: quiescing the upgraded stack (no automatic rollback)"
+    else
+      bad "update to $target failed — --no-auto-rollback: quiescing the upgraded stack (no automatic rollback)"
+    fi
     compose logs --tail=200 control-plane 2>&1 | sed 's/^/    /' >&2 || true
     compose ps 2>&1 | sed 's/^/    /' >&2 || true
     if ! compose stop --timeout 180 >/dev/null 2>&1; then
