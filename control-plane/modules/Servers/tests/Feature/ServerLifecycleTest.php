@@ -23,7 +23,7 @@ use Forest\Servers\Events\ServerDeleted;
 use Forest\Servers\Events\ServerProvisioned;
 use Forest\Servers\Tests\Support\FakeProviderGateway;
 use Illuminate\Support\Facades\Event;
-use phpseclib3\Crypt\EC;
+use phpseclib4\Crypt\EC;
 
 require_once __DIR__.'/../Support/helpers.php';
 

@@ -6,7 +6,7 @@ use Forest\SourceControl\Infrastructure\Providers\GitHubAppTokens;
 use Forest\SourceControl\Infrastructure\Providers\GitHubClient;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use phpseclib3\Crypt\RSA;
+use phpseclib4\Crypt\RSA;
 
 beforeEach(function () {
     $this->key = RSA::createKey(2048);

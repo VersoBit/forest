@@ -122,7 +122,7 @@ it('asks for the two-factor code when 2FA is enabled', function () {
     $this->postJson('/secrets/reauthenticate', ['password' => 'password'])->assertJsonValidationErrors('code');
     // The code that confirmed 2FA a moment ago can't be replayed; let the test use it once more.
     $code = app(Google2FA::class)->getCurrentOtp($key);
-    Cache::forget('fortify.2fa_codes.'.md5($code));
+    Cache::forget('fortify.2fa_timestep.'.hash_hmac('sha256', $key, (string) config('app.key')));
     $this->postJson('/secrets/reauthenticate', ['password' => 'password', 'code' => $code])->assertNoContent();
     $this->postJson("/secrets/{$secret->id}/reveal")->assertOk()->assertJsonPath('data.value', 'pk');
 });

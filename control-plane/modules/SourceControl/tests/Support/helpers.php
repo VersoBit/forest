@@ -5,7 +5,7 @@ use Forest\SourceControl\Domain\Models\Connection;
 use Forest\SourceControl\Domain\Models\GitHubApp;
 use Forest\SourceControl\Domain\Models\Webhook;
 use Illuminate\Testing\TestResponse;
-use phpseclib3\Crypt\RSA;
+use phpseclib4\Crypt\RSA;
 
 /**
  * @param  array<string, mixed>  $credentials

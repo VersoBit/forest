@@ -5,10 +5,10 @@ use Forest\Fleet\Domain\Models\Agent;
 use Forest\Fleet\Domain\Models\Certificate;
 use Forest\Fleet\Infrastructure\ProtocolSchemas;
 use Illuminate\Testing\TestResponse;
-use phpseclib3\Crypt\Common\PrivateKey;
-use phpseclib3\Crypt\EC;
-use phpseclib3\Crypt\RSA;
-use phpseclib3\File\X509;
+use phpseclib4\Crypt\Common\PrivateKey;
+use phpseclib4\Crypt\EC;
+use phpseclib4\Crypt\RSA;
+use phpseclib4\File\CSR;
 
 /**
  * @return array{0: string, 1: PrivateKey} [csr pem, private key]
@@ -16,11 +16,11 @@ use phpseclib3\File\X509;
 function fleet_csr(string $cn = 'web-1', string $algorithm = 'ec'): array
 {
     $key = $algorithm === 'rsa' ? RSA::createKey(2048) : EC::createKey($algorithm === 'ec' ? 'nistp256' : $algorithm);
-    $x509 = new X509;
-    $x509->setPrivateKey($key);
-    $x509->setDNProp('id-at-commonName', $cn);
+    $csr = new CSR($key->getPublicKey());
+    $csr->setSubjectDN(['id-at-commonName' => $cn]);
+    $key->sign($csr);
 
-    return [$x509->saveCSR($x509->signCSR()), $key];
+    return [(string) $csr, $key];
 }
 
 /**

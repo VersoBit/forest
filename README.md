@@ -176,7 +176,7 @@ list of problems, ordered by severity, each with the command you would run to fi
 
 | Part | What it is |
 |---|---|
-| `control-plane/` | Laravel 12 **modular monolith** (17 modules under `modules/`) + Inertia React TypeScript UI |
+| `control-plane/` | Laravel 13 **modular monolith** (17 modules under `modules/`) + Inertia React TypeScript UI |
 | `agent/` | Go: `forest-agent` (servers, ~10 MB, ~17 MB RAM), `forest` (CLI), `forest-builder` (build worker) |
 | `packages/apm-laravel` | `versobit/forest-apm-laravel` — Nightwatch-equivalent instrumentation (Laravel 12/13) |
 | `packages/apm-node` | `@versobit/forest-apm-node` — OpenTelemetry preset for Node/Bun/Deno/TypeScript apps |

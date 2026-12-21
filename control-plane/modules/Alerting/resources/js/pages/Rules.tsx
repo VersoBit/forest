@@ -310,7 +310,7 @@ export default function Rules({ rules: allRules, channels, hasChannel, defaultCh
                                             <span className="font-medium">{area.group}</span>
                                             <SeverityTag severity={rule.min_severity} />
                                         </span>
-                                        <span className="flex flex-wrap gap-1">
+                                        <span className="flex min-w-0 flex-wrap gap-1">
                                             {types.map((type) => (
                                                 <Tag key={type.type} tone={SEVERITY_TONE[type.severity]}>
                                                     {type.label}
@@ -397,7 +397,7 @@ export default function Rules({ rules: allRules, channels, hasChannel, defaultCh
                             cell: (rule) => (
                                 <span className={cn('grid gap-1 py-1.5', !rule.enabled && 'opacity-60')}>
                                     <span className="font-medium">{rule.name}</span>
-                                    <span className="flex max-w-md flex-wrap gap-1">
+                                    <span className="flex max-w-md min-w-0 flex-wrap gap-1">
                                         <SeverityTag severity={rule.min_severity} />
                                         {rule.event_types.map((pattern) => (
                                             <Tag key={pattern}>{labelFor(pattern)}</Tag>

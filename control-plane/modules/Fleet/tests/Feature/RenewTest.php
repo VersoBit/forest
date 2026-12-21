@@ -2,7 +2,7 @@
 
 use Forest\Fleet\Infrastructure\Pki\CertificateAuthorityService;
 use Illuminate\Support\Str;
-use phpseclib3\File\X509;
+use phpseclib4\File\X509;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -27,9 +27,8 @@ it('renews the certificate and retires the old one once the new one is used', fu
     $this->postJson('/agent/v1/heartbeat', fleet_heartbeat(), fleet_mtls($new))->assertNoContent();
     $this->postJson('/agent/v1/heartbeat', fleet_heartbeat(), fleet_mtls($old))->assertUnauthorized();
 
-    $x509 = new X509;
-    $x509->loadX509($response->json('cert_pem'));
-    expect($x509->getDNProp('id-at-commonName'))->toBe([$this->enrolled['agent']->id]);
+    $x509 = X509::load($response->json('cert_pem'));
+    expect(array_map('strval', $x509->getSubjectDNProps('id-at-commonName')))->toBe([$this->enrolled['agent']->id]);
 });
 
 it('validates the renew body', function (string $case) {

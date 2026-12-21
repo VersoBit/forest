@@ -103,6 +103,8 @@ it('asks to confirm blocking a peer the server connects to', function () {
 });
 
 it('lifts the auto-bans a manual block covers', function () {
+    $this->freezeSecond();
+
     guards_report(['bans' => [['cidr' => '203.0.113.66', 'until' => now()->addHour()->toIso8601String(), 'failures' => 12]]])->assertOk();
     expect(IpBlock::query()->sole()->source)->toBe('auto');
 

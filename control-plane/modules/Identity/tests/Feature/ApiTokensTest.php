@@ -78,7 +78,7 @@ it('needs a recent re-authentication (with the 2FA code when enabled) to create 
     app(EnableTwoFactor::class)($user);
     $key = Fortify::currentEncrypter()->decrypt($user->two_factor_secret);
     app(ConfirmTwoFactor::class)($user, $code = app(Google2FA::class)->getCurrentOtp($key));
-    Cache::forget('fortify.2fa_codes.'.md5($code));
+    Cache::forget('fortify.2fa_timestep.'.hash_hmac('sha256', $key, (string) config('app.key')));
 
     // With 2FA on, Laravel's plain password confirmation is not enough, nor is the password alone.
     $this->withSession(['auth.password_confirmed_at' => time()])->post('/settings/api-tokens', ['name' => 'CI', 'abilities' => ['*']])->assertRedirect('/confirm-password');

@@ -14,7 +14,7 @@ infra-deployment/
 ├── ARCHITECTURE.md              ← this file (the contract)
 ├── contracts/
 │   └── agent-protocol/          ← JSON Schemas shared by control plane (PHP) and agent (Go)
-├── control-plane/               ← Laravel 12 modular monolith + Inertia React TS
+├── control-plane/               ← Laravel 13 modular monolith + Inertia React TS
 │   ├── app/                     ← framework glue only (no business logic)
 │   ├── modules/<Module>/        ← ALL business logic lives here
 │   └── tests/Architecture/      ← Pest arch tests enforcing module boundaries
@@ -210,8 +210,8 @@ Requests (with timeline) · queries · jobs & attempts · outgoing HTTP · mail 
 
 | Concern | Choice |
 |---|---|
-| Control plane | Laravel 12, PHP 8.4, Postgres 17, Redis/Valkey, Horizon, Reverb |
-| UI | Inertia 2 + React 19 + TypeScript (strict) + Tailwind 4 + shadcn/ui, ⌘K palette |
+| Control plane | Laravel 13, PHP 8.4, Postgres 17, Redis/Valkey, Horizon, Reverb |
+| UI | Inertia 3 + React 19 + TypeScript (strict) + Tailwind 4 + shadcn/ui, ⌘K palette |
 | Agent/CLI/Builder | Go 1.25, zero CGO, single static binaries |
 | Edge | Caddy 2 / FrankenPHP (admin API, automatic ACME) |
 | Builds | Railpack, BuildKit, distribution registry |

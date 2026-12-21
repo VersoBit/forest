@@ -10,7 +10,7 @@ use Forest\SourceControl\Infrastructure\Providers\GitHubClient;
 use Forest\SourceControl\Infrastructure\Providers\GitLabClient;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
-use phpseclib3\Crypt\RSA;
+use phpseclib4\Crypt\RSA;
 
 require_once __DIR__.'/../Support/helpers.php';
 
