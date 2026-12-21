@@ -4,6 +4,7 @@ import laravel from 'laravel-vite-plugin';
 import { defineConfig } from 'vite';
 
 const MONACO_MARKER = '/node_modules/monaco-editor/esm/';
+// Pre-minification source-byte budget per Monaco chunk (roughly 350 kB after minification).
 const MONACO_BUDGET = 850_000;
 
 function isMonacoModule(id) {
@@ -58,6 +59,7 @@ function clientGroups() {
             priority: 100,
         },
         {
+            // Dependency-first walk of the static Monaco graph keeps chunk edges acyclic; dynamically imported languages stay lazy.
             name: (id, ctx) => {
                 if (!planned) {
                     planned = true;
@@ -66,6 +68,7 @@ function clientGroups() {
 
                 return monacoGroups.get(id) ?? null;
             },
+            debugName: 'monaco',
             test: isMonacoModule,
             includeDependenciesRecursively: false,
             priority: 90,
