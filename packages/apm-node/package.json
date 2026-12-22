@@ -1,6 +1,6 @@
 {
   "name": "@versobit/forest-apm-node",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Forest APM for Node.js, Bun and Deno: an OpenTelemetry preset that exports Nightwatch-style request, outgoing request, query, cache and exception telemetry to the local forest-agent.",
   "license": "Apache-2.0",
   "author": "Rylea Stark (VersoBit)",

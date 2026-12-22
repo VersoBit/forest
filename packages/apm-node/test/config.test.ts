@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'bun:test';
 import { DEFAULT_ENDPOINT, DEFAULT_SOCKET, resolveOptions } from '../src/config.js';
+import { VERSION as EXPORTED_VERSION } from '../src/index.js';
+import { forestResourceAttributes } from '../src/resource.js';
+import { VERSION } from '../src/version.js';
 
 describe('endpoint / socket resolution', () => {
   test('an explicit HTTP endpoint wins over a socket', () => {
@@ -23,5 +27,14 @@ describe('endpoint / socket resolution', () => {
 
   test('the default socket path is documented and exported', () => {
     expect(DEFAULT_SOCKET).toBe('/run/forest/otlp.sock');
+  });
+});
+
+describe('package version parity', () => {
+  test('VERSION and resource attributes match package.json version', () => {
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
+    expect(VERSION).toBe(pkg.version);
+    expect(EXPORTED_VERSION).toBe(pkg.version);
+    expect(forestResourceAttributes({ serviceName: 'test', resourceAttributes: {} })['telemetry.sdk.version']).toBe(pkg.version);
   });
 });
