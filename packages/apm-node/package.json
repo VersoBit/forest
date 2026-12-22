@@ -1,6 +1,6 @@
 {
   "name": "@versobit/forest-apm-node",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Forest APM for Node.js, Bun and Deno: an OpenTelemetry preset that exports Nightwatch-style request, outgoing request, query, cache and exception telemetry to the local forest-agent.",
   "license": "Apache-2.0",
   "author": "Rylea Stark (VersoBit)",
@@ -19,7 +19,7 @@
   },
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.15.0"
   },
   "sideEffects": [
     "./dist/register.js"
@@ -58,31 +58,31 @@
     "prepublishOnly": "bun run typecheck && bun run build && bun test"
   },
   "dependencies": {
-    "@opentelemetry/api": "^1.9.1",
-    "@opentelemetry/api-logs": "^0.222.0",
-    "@opentelemetry/context-async-hooks": "^2.11.0",
-    "@opentelemetry/core": "^2.11.0",
-    "@opentelemetry/exporter-logs-otlp-http": "^0.222.0",
-    "@opentelemetry/exporter-metrics-otlp-http": "^0.222.0",
-    "@opentelemetry/exporter-trace-otlp-http": "^0.222.0",
-    "@opentelemetry/instrumentation": "^0.222.0",
-    "@opentelemetry/instrumentation-express": "^0.70.0",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/api-logs": "^0.223.0",
+    "@opentelemetry/context-async-hooks": "^3.2.0",
+    "@opentelemetry/core": "^3.2.0",
+    "@opentelemetry/exporter-logs-otlp-http": "^0.303.0",
+    "@opentelemetry/exporter-metrics-otlp-http": "^0.303.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.303.0",
+    "@opentelemetry/instrumentation": "^0.303.0",
+    "@opentelemetry/instrumentation-express": "^0.75.0",
     "@opentelemetry/instrumentation-fastify": "^0.57.0",
-    "@opentelemetry/instrumentation-http": "^0.222.0",
-    "@opentelemetry/instrumentation-ioredis": "^0.70.0",
-    "@opentelemetry/instrumentation-mysql2": "^0.68.0",
-    "@opentelemetry/instrumentation-pg": "^0.74.0",
-    "@opentelemetry/instrumentation-undici": "^0.32.0",
-    "@opentelemetry/resources": "^2.11.0",
-    "@opentelemetry/sdk-logs": "^0.222.0",
-    "@opentelemetry/sdk-metrics": "^2.11.0",
-    "@opentelemetry/sdk-node": "^0.222.0",
-    "@opentelemetry/sdk-trace-base": "^2.11.0",
-    "import-in-the-middle": "^3.5.1"
+    "@opentelemetry/instrumentation-http": "^0.303.0",
+    "@opentelemetry/instrumentation-ioredis": "^0.75.0",
+    "@opentelemetry/instrumentation-mysql2": "^0.73.0",
+    "@opentelemetry/instrumentation-pg": "^0.80.0",
+    "@opentelemetry/instrumentation-undici": "^0.37.0",
+    "@opentelemetry/resources": "^3.2.0",
+    "@opentelemetry/sdk-logs": "^3.2.0",
+    "@opentelemetry/sdk-metrics": "^3.2.0",
+    "@opentelemetry/sdk-node": "^0.303.0",
+    "@opentelemetry/sdk-trace": "^3.2.0",
+    "import-in-the-middle": "^3.7.2"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.2",
-    "@types/node": "^26.6.3",
-    "typescript": "^7.0.2"
+    "@types/bun": "^1.5.0",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
   }
 }

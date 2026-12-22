@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Smoke test for the built-in Distribution Registry upgrade (2.8.3 -> 3.1.4) with the control plane's
+# Smoke test for the built-in Distribution Registry upgrade (2.8.3 -> 3.1.5) with the control plane's
 # Docker Registry v2 token auth contract:
 #   - Distribution 3 verifies JWTs signed with the registry token key (rootcertbundle) and looks up the key by
 #     its RFC 7638 JWK thumbprint in the `kid` header;
 #   - a v2 (2.8.3) volume keeps its docker/registry/v2 layout: an image pushed and pinned by digest under 2.8.3 is
-#     readable after replacing the container with 3.1.4 on the same volume, pushes keep the digest, and a rollback
-#     to 2.8.3 still reads what 3.1.4 wrote (old libtrust `kid` tokens included);
+#     readable after replacing the container with 3.1.5 on the same volume, pushes keep the digest, and a rollback
+#     to 2.8.3 still reads what 3.1.5 wrote (old libtrust `kid` tokens included);
 #   - operator credentials get the requested access; a scoped credential only gets its repository (and
 #     sub-repositories) and allowed actions (pull vs pull+push), so it cannot push or pull another repository.
 # Everything runs on loopback ports, with unique container/volume names and temp credentials, and is removed on exit.
@@ -189,7 +189,7 @@ start_token_server() { # start_token_server jwk|libtrust
   fail "token server did not answer /healthz"
 }
 
-start_registry() { # start_registry 2.8.3|3.1.4
+start_registry() { # start_registry 2.8.3|3.1.5
   local tag="$1"
   docker rm -f "$name" >/dev/null 2>&1 || true
   docker run -d --name "$name" -p "127.0.0.1:$reg_port:5000" \
@@ -265,23 +265,23 @@ digest_v2="$(push_digest "$op_cfg" "$host/$repo:v2")" || fail "push to registry:
 pass "registry:2.8.3 accepts the old libtrust kid token and stores $repo:v2 ($digest_v2)"
 
 docker rm -f "$name" >/dev/null
-docker run --rm --entrypoint sh -v "$vol:/v:ro" registry:3.1.4 -c 'test -d /v/docker/registry/v2/repositories' \
+docker run --rm --entrypoint sh -v "$vol:/v:ro" registry:3.1.5 -c 'test -d /v/docker/registry/v2/repositories' \
   || fail "registry:2.8.3 did not write the docker/registry/v2 storage layout"
 pass "the v2 volume keeps the docker/registry/v2 layout"
 
-# --- Phase 2: 3.1.4 (RFC 7638 JWK thumbprint `kid`) on the same volume -------------------------------------
+# --- Phase 2: 3.1.5 (RFC 7638 JWK thumbprint `kid`) on the same volume -------------------------------------
 start_token_server jwk
-start_registry 3.1.4
+start_registry 3.1.5
 docker exec "$name" wget -q -O /dev/null http://127.0.0.1:5001/debug/health \
-  || fail "registry:3.1.4 loopback debug health endpoint failed"
-[ "$(curl -s -o /dev/null -w '%{http_code}' "http://$host/v2/")" = 401 ] || fail "registry:3.1.4 /v2/ is not token protected"
-pass "registry:3.1.4 starts read-only with the hardened flags and answers /debug/health"
+  || fail "registry:3.1.5 loopback debug health endpoint failed"
+[ "$(curl -s -o /dev/null -w '%{http_code}' "http://$host/v2/")" = 401 ] || fail "registry:3.1.5 /v2/ is not token protected"
+pass "registry:3.1.5 starts read-only with the hardened flags and answers /debug/health"
 
-docker_login "$op_cfg" forest "$op_password" || fail "operator login failed on registry:3.1.4"
+docker_login "$op_cfg" forest "$op_password" || fail "operator login failed on registry:3.1.5"
 pull_out="$(DOCKER_CONFIG="$op_cfg" docker pull "$host/$repo@$digest_v2" 2>&1)" || {
-  printf '%s\n' "$pull_out" >&2; fail "registry:3.1.4 could not pull the v2 digest $digest_v2"; }
-grep -q "Digest: $digest_v2" <<<"$pull_out" || fail "registry:3.1.4 pull did not preserve the v2 digest: $pull_out"
-pass "a v2 digest pinned image pulls unchanged through registry:3.1.4"
+  printf '%s\n' "$pull_out" >&2; fail "registry:3.1.5 could not pull the v2 digest $digest_v2"; }
+grep -q "Digest: $digest_v2" <<<"$pull_out" || fail "registry:3.1.5 pull did not preserve the v2 digest: $pull_out"
+pass "a v2 digest pinned image pulls unchanged through registry:3.1.5"
 
 op_token="$(bearer_token forest "$op_password" "repository:$repo:pull,push")"
 code="$(api_get "$op_token" "/v2/$repo/manifests/$digest_v2")"
@@ -290,11 +290,11 @@ grep -qi "^docker-content-digest: $digest_v2" "$work/api-headers" || fail "manif
 op_token="$(bearer_token forest "$op_password" "repository:$repo:pull")"
 code="$(api_get "$op_token" "/v2/$repo/tags/list")"
 if [ "$code" = 200 ] && grep -q '"v2"' "$work/api-body"; then :; else fail "tags/list after upgrade: $code $(cat "$work/api-body")"; fi
-pass "the retained v2 tag and digest manifest are served by registry:3.1.4"
+pass "the retained v2 tag and digest manifest are served by registry:3.1.5"
 
 docker tag "$local_image_id" "$host/$repo:v3-copy"
 push_out="$(push_digest "$op_cfg" "$host/$repo:v3-copy")" \
-  || fail "operator push of a new tag failed on registry:3.1.4"
+  || fail "operator push of a new tag failed on registry:3.1.5"
 [ "$push_out" = "$digest_v2" ] || fail "a new tag push changed the digest: got $push_out, want $digest_v2"
 [ "$(api_get "$op_token" "/v2/$repo/manifests/$digest_v2")" = 200 ] || fail "digest manifest missing after new tag push"
 pass "pushing the same image under a new tag preserves the digest ($digest_v2)"
@@ -340,7 +340,7 @@ fi
 DOCKER_CONFIG="$push_cfg" docker image rm "$host/$other_repo:denied-push" >/dev/null 2>&1 || true
 pass "scoped push credentials cover only their repository/sub-repositories and preserve digests"
 
-# --- Phase 3: rollback to 2.8.3 on the same volume reads what 3.1.4 wrote ---------------------------------
+# --- Phase 3: rollback to 2.8.3 on the same volume reads what 3.1.5 wrote ---------------------------------
 docker rm -f "$name" >/dev/null
 # forest-ctl registry gc stops the registry and runs the Distribution 3 binary with its new config path
 # as `compose run --rm ... registry` (same hardened flags, env and certificate mount as the service).
@@ -355,9 +355,9 @@ docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-pr
   -e REGISTRY_AUTH_TOKEN_ISSUER=forest \
   -e REGISTRY_AUTH_TOKEN_ROOTCERTBUNDLE=/etc/forest/registry-token.crt \
   -e REGISTRY_HTTP_DEBUG_ADDR=127.0.0.1:5001 \
-  registry:3.1.4 garbage-collect --delete-untagged --dry-run /etc/distribution/config.yml >"$work/gc.log" 2>&1 \
-  || { cat "$work/gc.log" >&2; fail "registry:3.1.4 garbage-collect failed with /etc/distribution/config.yml"; }
-pass "registry:3.1.4 garbage-collect --delete-untagged --dry-run accepts /etc/distribution/config.yml"
+  registry:3.1.5 garbage-collect --delete-untagged --dry-run /etc/distribution/config.yml >"$work/gc.log" 2>&1 \
+  || { cat "$work/gc.log" >&2; fail "registry:3.1.5 garbage-collect failed with /etc/distribution/config.yml"; }
+pass "registry:3.1.5 garbage-collect --delete-untagged --dry-run accepts /etc/distribution/config.yml"
 start_token_server libtrust
 start_registry 2.8.3
 docker_login "$op_cfg" forest "$op_password" || fail "operator login failed on the rolled-back registry:2.8.3"
@@ -370,4 +370,4 @@ for tag in v2 v3-copy scoped-push; do
   grep -q "\"$tag\"" "$work/api-body" || fail "2.8.3 tags/list missing $tag after rollback: $(cat "$work/api-body")"
 done
 [ "$(api_get "$op_token" "/v2/$repo/manifests/$digest_v2")" = 200 ] || fail "2.8.3 manifest by digest after rollback"
-pass "rolling back to 2.8.3 on the same volume still reads the 3.1.4 tags and digest"
+pass "rolling back to 2.8.3 on the same volume still reads the 3.1.5 tags and digest"

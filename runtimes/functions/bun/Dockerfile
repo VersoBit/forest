@@ -1,6 +1,6 @@
 # Forest function runtime: Bun (+ Hono by import). See README.md for the forest-fn-install / forest-fn-serve / forest-fn-run
 # convention. Build context: runtimes/functions (the JS runtimes share shared/: tracer, entry loader, scheduled runs).
-FROM oven/bun:1.4.2-slim
+FROM oven/bun:1.5.0-slim
 
 COPY shared/ /opt/forest-fn/shared/
 COPY bun/install.ts bun/serve.ts /opt/forest-fn/bun/

@@ -9,14 +9,14 @@
      "args": {"XB_REPO": "pxb-80", "XB_PACKAGE": "percona-xtrabackup-80", "XB_VERSION": "8.0.35-36.1",
               "XB_SHA256_AMD64": "70b96ab53ec72aa91aec669ecaf0dceff90b000f3477ded9ea8645386a23cb04",
               "XB_SHA256_ARM64": "b545971aa9a68a863b1a5fc6db2efa8a55a47ac55a68f0fb340dfe381759162c"}},
-    {"engine": "mysql", "version": "8.4", "base": "mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac", "platforms": "linux/amd64,linux/arm64",
-     "args": {"XB_REPO": "pxb-84-lts", "XB_PACKAGE": "percona-xtrabackup-84", "XB_VERSION": "8.4.0-7.1",
-              "XB_SHA256_AMD64": "3ac6964c1face3a4eb90629bc0c2ee533da0e9a3e2084a146f45732d02f8d7d0",
-              "XB_SHA256_ARM64": "69501ea1c68e7a7b99c89c986a357215dfdef2937df35438b160eed19e35d529"}},
+    {"engine": "mysql", "version": "8.4", "base": "mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea", "platforms": "linux/amd64,linux/arm64",
+     "args": {"XB_REPO": "pxb-84-lts", "XB_PACKAGE": "percona-xtrabackup-84", "XB_VERSION": "8.4.0-8.1",
+              "XB_SHA256_AMD64": "7e545f1893630f550f97953dc1e08ec9cd84d772b191e724e9c3e48d2e114d73",
+              "XB_SHA256_ARM64": "871098ce052d779fb94bd3ec24ef2eb22fd5d4df9af900eb19ee50f2a969e706"}},
     {"engine": "mariadb", "version": "10.11", "base": "mariadb:10.11@sha256:c337adf7a93246ddfda55015e45c8c7a0c7cb04674e4fcde7f8c471dd4f1cf71", "platforms": "linux/amd64,linux/arm64"},
     {"engine": "mariadb", "version": "11.4", "base": "mariadb:11.4@sha256:a106fece95d9c406df814614fb6c7922df0687a04b38810c794223e12758eca0", "platforms": "linux/amd64,linux/arm64"},
     {"engine": "redis", "version": "7.4", "base": "redis:7.4@sha256:19f8c410eb398a34e767a57c9fd37cb9fb6e8c7b34439db8e8b856d861c10669", "platforms": "linux/amd64,linux/arm64"},
     {"engine": "redis", "version": "8", "base": "redis:8@sha256:f0f308ce3b9a22a57e11df9e8d7fdfc48daf4351c3ca3d2c017a2fb0e9df071a", "platforms": "linux/amd64,linux/arm64"},
-    {"engine": "valkey", "version": "8.1", "base": "valkey/valkey:8.1@sha256:d7fbb828d41b0d6859be1f33d53f65b5f7c3f07a4052e6b83b3b3664d2f147cd", "platforms": "linux/amd64,linux/arm64"}
+    {"engine": "valkey", "version": "8.1", "base": "valkey/valkey:8.1@sha256:77155c89fcd7fd7a2c129f308630ca0807dc152b913897c7b03e5cfc29197dc0", "platforms": "linux/amd64,linux/arm64"}
   ]
 }

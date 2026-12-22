@@ -51,11 +51,11 @@ return [
 
     // Cloudflare Tunnel (Settings → Cloudflare → Servers): the cloudflared release servers run, pinned by checksum.
     'cloudflared' => [
-        'version' => env('FOREST_CLOUDFLARED_VERSION', '2026.9.3'),
+        'version' => env('FOREST_CLOUDFLARED_VERSION', '2026.12.2'),
         'url' => env('FOREST_CLOUDFLARED_URL', 'https://github.com/cloudflare/cloudflared/releases/download/{version}/cloudflared-linux-{arch}'),
         'sha256' => [
-            'amd64' => env('FOREST_CLOUDFLARED_SHA256_AMD64', '77e26d8d900e0b8469f416239d14b5f296525fdf79fee6f511ef55609e3fbac2'),
-            'arm64' => env('FOREST_CLOUDFLARED_SHA256_ARM64', 'aaeb2d7d0da3614634c7e03ab13487a1522c2e79165ed2929cfe23d5e95b326d'),
+            'amd64' => env('FOREST_CLOUDFLARED_SHA256_AMD64', '758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2'),
+            'arm64' => env('FOREST_CLOUDFLARED_SHA256_ARM64', '4dcab96c353485a9b7f3919c2762f2875560553469460c821a696b6f16e2d947'),
         ],
     ],
 

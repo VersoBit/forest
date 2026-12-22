@@ -1,5 +1,5 @@
 import { SpanKind, type Attributes } from '@opentelemetry/api';
-import { BasicTracerProvider, InMemorySpanExporter, SimpleSpanProcessor, type ReadableSpan } from '@opentelemetry/sdk-trace-base';
+import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider, type ReadableSpan } from '@opentelemetry/sdk-trace';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { ForestSpanProcessor } from '../src/mapping.js';
@@ -9,8 +9,8 @@ import { DEFAULT_REDACT_KEYS, type RedactCallback } from '../src/config.js';
 /** A local (non-global) provider whose spans go through the Forest processor into memory. */
 export function localProvider(redact?: RedactCallback) {
   const exporter = new InMemorySpanExporter();
-  const provider = new BasicTracerProvider({
-    spanProcessors: [new ForestSpanProcessor(new SimpleSpanProcessor(exporter), new Redactor(DEFAULT_REDACT_KEYS), redact)],
+  const provider = new TracerProvider({
+    spanProcessors: [new ForestSpanProcessor(new SimpleSpanProcessor({ exporter }), new Redactor(DEFAULT_REDACT_KEYS), redact)],
   });
   const tracer = provider.getTracer('test');
 

@@ -16,8 +16,8 @@ $sitesConfig = [
     'default_node' => '22',
 
     // Installed on a server when a Bun / Deno site first targets it (official release binaries).
-    'bun_version' => env('FOREST_BUN_VERSION', '1.4.2'),
-    'deno_version' => env('FOREST_DENO_VERSION', '2.9.7'),
+    'bun_version' => env('FOREST_BUN_VERSION', '1.5.0'),
+    'deno_version' => env('FOREST_DENO_VERSION', '2.9.9'),
     // Optional release download mirrors (unset = GitHub releases): FOREST_BUN_MIRROR replaces
     // https://github.com/oven-sh/bun/releases/download, FOREST_DENO_MIRROR https://github.com/denoland/deno/releases/download.
     'bun_mirror' => env('FOREST_BUN_MIRROR'),

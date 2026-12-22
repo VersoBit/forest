@@ -4,7 +4,7 @@ This release moves four third-party images used by the control-plane stack and t
 
 | Service | Previous | Upgraded | Volume key |
 |---|---|---|---|
-| Distribution Registry | `registry:2.8.3` | `registry:3.1.4` | `registry-data` |
+| Distribution Registry | `registry:2.8.3` | `registry:3.1.5` | `registry-data` |
 | Tempo | `grafana/tempo:2.10.11` | `grafana/tempo:3.1.2` | `tempo-data` |
 | Grafana | `grafana/grafana:13.2.8` | `grafana/grafana:13.4.0` | `grafana-data` |
 | Valkey | `valkey/valkey:9.1.5-alpine` | `valkey/valkey:9.2.2-alpine` | `valkey-data` |
@@ -1109,7 +1109,7 @@ mounts volumes discovered and verified for this project.
 
 ## Service notes
 
-### Distribution Registry `2.8.3` -> `3.1.4`
+### Distribution Registry `2.8.3` -> `3.1.5`
 
 **Configuration.** Forest configures the registry through environment variables, unchanged in Distribution 3:
 `REGISTRY_STORAGE_DELETE_ENABLED`, `REGISTRY_HTTP_RELATIVEURLS`, `REGISTRY_LOG_LEVEL`, `REGISTRY_AUTH=token`,
@@ -1119,7 +1119,7 @@ loopback debug listener still serves `/debug/health` on `127.0.0.1:5001`, and th
 root filesystem and dropped capabilities.
 
 **Storage.** Distribution 3 keeps the `docker/registry/v2` layout, so `registry-data` is reused in place. The smoke
-test verifies a digest pushed through 2.8.3 pulls unchanged through 3.1.4, new tags preserve the digest, and
+test verifies a digest pushed through 2.8.3 pulls unchanged through 3.1.5, new tags preserve the digest, and
 `garbage-collect --delete-untagged --dry-run` accepts `/etc/distribution/config.yml`.
 
 **Scoped token authentication and paired rollback.** The control-plane token server contract is unchanged (operator

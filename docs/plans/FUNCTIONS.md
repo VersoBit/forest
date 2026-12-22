@@ -318,7 +318,7 @@ Every runtime image ships `forest-fn-install`, `forest-fn-serve` and `forest-fn-
 | `bun` | `oven/bun` slim | `index.ts` | `default` Hono app / `{ fetch }` / fetch function; `scheduled(event)` | bare imports → `bun install` (lock kept) |
 | `node` | `node:24-slim` | `index.ts` (Node strips TypeScript types natively; use erasable syntax) | same as Bun | bare imports → generated `package.json` → `npm install` (`package-lock.json` kept) |
 | `deno` | `denoland/deno` (Debian) | `index.ts` | same as Bun | bare imports → `deno.json` imports `npm:<pkg>` (or the user's own `deno.json` / `package.json`) → `deno install` into `/app` |
-| `python` | `python:3.13-slim` + `uv` | `main.py` | `app` (an ASGI app: FastAPI, Starlette, …); `scheduled(event)` (sync or async) | a PEP 723 `# /// script` block or `requirements.txt` → `uv` into `/app/.venv` (`requirements.lock` kept); the image provides `uvicorn` |
+| `python` | `python:3.14-slim` + `uv` | `main.py` | `app` (an ASGI app: FastAPI, Starlette, …); `scheduled(event)` (sync or async) | a PEP 723 `# /// script` block or `requirements.txt` → `uv` into `/app/.venv` (`requirements.lock` kept); the image provides `uvicorn` |
 
 - **TypeScript starters** are shared by bun, node and deno: Hono, the Web APIs, and npm packages that run on all
   three (e.g. `postgres`).

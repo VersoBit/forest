@@ -22,7 +22,7 @@ import (
 const fakeTSKey = "tskey-auth-test"
 
 func tsPayload() TailscalePayload {
-	return TailscalePayload{State: "present", Version: "1.104.1", URL: "https://pkgs.tailscale.com/stable/tailscale_1.104.1_amd64.tgz",
+	return TailscalePayload{State: "present", Version: "1.106.6", URL: "https://pkgs.tailscale.com/stable/tailscale_1.106.6_amd64.tgz",
 		SHA256: strings.Repeat("a", 64), AuthKey: fakeTSKey, Hostname: "forest-main-1", AdvertiseRoutes: []string{"203.0.113.10/32", "2001:db8::10/128"}}
 }
 
@@ -92,7 +92,7 @@ func tsTarball(t *testing.T) []byte {
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
 	for name, body := range map[string]string{"tailscale": "#!/bin/sh\n", "tailscaled": "#!/bin/sh\n", "systemd/tailscaled.service": "[Unit]\n"} {
-		_ = tw.WriteHeader(&tar.Header{Name: "tailscale_1.104.1_amd64/" + name, Mode: 0o755, Size: int64(len(body)), Typeflag: tar.TypeReg})
+		_ = tw.WriteHeader(&tar.Header{Name: "tailscale_1.106.6_amd64/" + name, Mode: 0o755, Size: int64(len(body)), Typeflag: tar.TypeReg})
 		_, _ = tw.Write([]byte(body))
 	}
 	if err := tw.Close(); err != nil {
@@ -135,10 +135,10 @@ func TestTailscaleApplyJoinsAndRemoves(t *testing.T) {
 	})
 	n := New(Deps{Runner: f, FS: hostfs.FS{Root: root}, HTTP: srv.Client()})
 	p := tsPayload()
-	p.URL, p.SHA256 = srv.URL+"/tailscale_1.104.1_amd64.tgz", hex.EncodeToString(sum[:])
+	p.URL, p.SHA256 = srv.URL+"/tailscale_1.106.6_amd64.tgz", hex.EncodeToString(sum[:])
 
 	r, err := n.TailscaleApply(context.Background(), p, st)
-	want := TailscaleResult{Changed: true, Active: true, Version: "1.104.1", BackendState: "Running", Hostname: "forest-main-1", IPv4: "100.64.0.5", IPv6: "fd7a:115c:a1e0::5", RoutesApproved: true}
+	want := TailscaleResult{Changed: true, Active: true, Version: "1.106.6", BackendState: "Running", Hostname: "forest-main-1", IPv4: "100.64.0.5", IPv6: "fd7a:115c:a1e0::5", RoutesApproved: true}
 	if err != nil || r != want {
 		t.Fatal(r, err)
 	}

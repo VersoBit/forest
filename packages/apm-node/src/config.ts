@@ -31,7 +31,7 @@ export interface ForestOptions {
   redact?: RedactCallback;
   /** Enable Node auto-instrumentation (http, undici/fetch, pg, mysql2, ioredis, express, fastify). Default: true on Node. */
   autoInstrument?: boolean;
-  /** Export OTLP logs (for @opentelemetry/api-logs / log bridges). Default true. */
+  /** Export OTLP logs from @opentelemetry/api and @opentelemetry/api-logs bridges. Default true. */
   logs?: boolean;
   /** Export OTLP metrics (http server/client duration histograms etc.). Default true on Node. */
   metrics?: boolean;

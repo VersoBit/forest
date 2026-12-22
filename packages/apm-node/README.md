@@ -1,6 +1,6 @@
 # @versobit/forest-apm-node
 
-Forest APM for **Node.js 20+, Bun and Deno**. It is a thin preset over the official OpenTelemetry JS SDK. It exports traces, logs and metrics as OTLP/HTTP JSON to the local `forest-agent` — over its Unix socket on Node, or HTTP (`http://127.0.0.1:4318`) when the socket is absent or an explicit endpoint is set. Spans are normalised to the [Forest telemetry contract](../../contracts/telemetry/README.md) (`forest.event.type` = `request` / `outgoing_request` / `query` / `cache`).
+Forest APM for **Node.js 22.15.0+, Bun and Deno**. It is a thin preset over the official OpenTelemetry JS SDK. It exports traces, logs and metrics as OTLP/HTTP JSON to the local `forest-agent` — over its Unix socket on Node, or HTTP (`http://127.0.0.1:4318`) when the socket is absent or an explicit endpoint is set. Spans are normalised to the [Forest telemetry contract](../../contracts/telemetry/README.md) (`forest.event.type` = `request` / `outgoing_request` / `query` / `cache`).
 
 ## Install
 

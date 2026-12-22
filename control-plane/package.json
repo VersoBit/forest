@@ -25,7 +25,7 @@
         "prettier": "^3.10.3",
         "prettier-plugin-organize-imports": "^4.3.0",
         "prettier-plugin-tailwindcss": "^0.8.1",
-        "typescript-eslint": "^8.76.0",
+        "typescript-eslint": "^8.77.0",
         "vitest": "^5.1.2"
     },
     "dependencies": {
@@ -59,7 +59,7 @@
         "cmdk": "^1.1.1",
         "concurrently": "^10.1.0",
         "date-fns": "^4.4.0",
-        "globals": "^17.15.0",
+        "globals": "^17.15.1",
         "laravel-echo": "^2.6.3",
         "laravel-vite-plugin": "^3.2.1",
         "lucide-react": "^1.94.0",
@@ -73,13 +73,13 @@
         "tailwindcss": "^4.3.5",
         "tailwindcss-animate": "^1.0.7",
         "typescript": "npm:@typescript/typescript6@^6.0.2",
-        "vite": "^8.4.4"
+        "vite": "^8.4.5"
     },
     "optionalDependencies": {
         "@tailwindcss/oxide-linux-x64-gnu": "^4.3.5",
         "lightningcss-linux-x64-gnu": "^1.33.0"
     },
     "overrides": {
-        "dompurify": "3.4.17"
+        "dompurify": "3.5.2"
     }
 }

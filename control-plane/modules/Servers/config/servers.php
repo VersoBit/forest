@@ -19,9 +19,9 @@ return [
 
     // Node majors offered, pinned to exact releases (provision.apply wants full semver).
     'node_versions' => [
-        '20' => env('FOREST_NODE_20', '20.19.5'),
-        '22' => env('FOREST_NODE_22', '22.20.0'),
-        '24' => env('FOREST_NODE_24', '24.9.0'),
+        '20' => env('FOREST_NODE_20', '20.20.2'),
+        '22' => env('FOREST_NODE_22', '22.24.0'),
+        '24' => env('FOREST_NODE_24', '24.24.0'),
         '26' => env('FOREST_NODE_26', '26.15.1'),
     ],
     'default_node' => '22',

@@ -102,7 +102,7 @@ services:
     networks: [observability]
 
   victoriametrics:
-    image: victoriametrics/victoria-metrics:v1.158.0
+    image: victoriametrics/victoria-metrics:v1.159.0
     profiles: [victoriametrics]
     restart: unless-stopped
     logging: *logging
@@ -130,7 +130,7 @@ services:
     networks: [observability]
 
   mimir:
-    image: grafana/mimir:3.2.1
+    image: grafana/mimir:3.2.7
     profiles: [mimir]
     restart: unless-stopped
     logging: *logging
