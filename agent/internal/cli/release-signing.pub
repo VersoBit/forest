@@ -1,1 +1,3 @@
-# Populate with VersoBit's Forest Ed25519 public key before tagging a production release.
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAIIOQZuStk0OdQMYkurOLvXRrsYAQOkvzjuIIbgs63rA=
+-----END PUBLIC KEY-----
