@@ -421,8 +421,8 @@ single-target sites). With `site` and `tls=1`, `certificate` reports what the si
 
 ## Projects
 
-Projects → environments → services (sites / databases). Every organization has a `Default` project (`is_default`);
-new sites and databases without a placement land in its `production` environment. Environments are addressed by
+Projects → environments → services (sites / databases). Every organization starts with a `Default` project (`is_default`);
+new sites and databases without a placement land in the current default project's `production` environment. Environments are addressed by
 slug or id.
 
 ```json
@@ -435,7 +435,7 @@ slug or id.
 ### `POST /api/v1/projects` `{name, description?, icon?}` — `projects.manage`
 Creates the project with its `production` environment. `201`.
 ### `PATCH /api/v1/projects/{project}` · `DELETE /api/v1/projects/{project}` — `projects.manage`
-Only empty, non-default projects can be deleted (`422` otherwise).
+Only empty projects can be deleted, and at least one project must remain in the organization (`422` otherwise). Deleting the current default project promotes the oldest remaining project.
 ### `GET /api/v1/projects/{project}/environments` — `projects.view`
 ### `POST /api/v1/projects/{project}/environments` `{name, from_environment_id?}` — `projects.manage`
 With `from_environment_id` (also needs `sites.create`), every site is copied through `Sites\Contracts\SiteFactory`

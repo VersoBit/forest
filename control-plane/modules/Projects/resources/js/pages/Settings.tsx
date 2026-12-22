@@ -21,6 +21,7 @@ import { canvasUrl, type ProjectAbilities, type ProjectDetail, type ProjectEnvir
 
 interface Props {
     project: ProjectDetail;
+    isOnlyProject: boolean;
     can: ProjectAbilities;
 }
 
@@ -74,7 +75,7 @@ function RenameEnvironmentDialog({
 }
 
 /** /projects/{p}/settings: name, environments (create / duplicate / rename / delete) and the danger zone. */
-export default function Settings({ project, can }: Props) {
+export default function Settings({ project, isOnlyProject, can }: Props) {
     const general = useForm({ name: project.name, description: project.description ?? '' });
     const [creating, setCreating] = useState<{ from: string | null } | null>(null);
     const [renaming, setRenaming] = useState<ProjectEnvironment | null>(null);
@@ -268,15 +269,17 @@ export default function Settings({ project, can }: Props) {
                             <div className="grid gap-0.5">
                                 <span className="text-fg text-sm font-medium">Delete this project</span>
                                 <span className="text-fg-muted text-sm">
-                                    {project.is_default
-                                        ? 'The default project holds services created outside a project and cannot be deleted.'
-                                        : 'Removes the project and its environments. Delete its services first.'}
+                                    {isOnlyProject
+                                        ? 'An organization must keep at least one project. Create another project before deleting this one.'
+                                        : project.is_default
+                                          ? 'Removes the project and its environments, and makes another project the default. Delete its services first.'
+                                          : 'Removes the project and its environments. Delete its services first.'}
                                 </span>
                             </div>
                             <Button
                                 variant="danger"
                                 icon={<Trash2 />}
-                                disabled={project.is_default}
+                                disabled={isOnlyProject}
                                 onClick={() => {
                                     setError(undefined);
                                     setDeletingProject(true);
@@ -310,7 +313,11 @@ export default function Settings({ project, can }: Props) {
                 open={deletingProject}
                 onOpenChange={setDeletingProject}
                 title={`Delete ${project.name}?`}
-                description="This removes the project and all of its environments. It cannot be undone."
+                description={
+                    project.is_default
+                        ? 'This removes the project and all of its environments, and promotes the oldest remaining project to default. It cannot be undone.'
+                        : 'This removes the project and all of its environments. It cannot be undone.'
+                }
                 confirmText={project.name}
                 confirmLabel="Delete project"
                 onConfirm={deleteProject}

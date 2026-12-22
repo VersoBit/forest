@@ -7,6 +7,7 @@ use Forest\Identity\Contracts\OrganizationAccess;
 use Forest\Kernel\Http\Controller;
 use Forest\Projects\Application\Actions\CreateProject;
 use Forest\Projects\Application\Actions\DeleteProject;
+use Forest\Projects\Application\Actions\EnsureDefaultProject;
 use Forest\Projects\Application\Actions\ToggleFavorite;
 use Forest\Projects\Application\Actions\UpdateProject;
 use Forest\Projects\Application\Canvas\ProjectSummaries;
@@ -50,7 +51,7 @@ final class ProjectController extends Controller
             'setup' => fn () => [
                 'gitConnected' => $sourceControl->connections($organizationId) !== [],
                 'hasServer' => $servers->forOrganization($organizationId) !== [],
-                'hasProject' => collect($projects)->contains(fn (array $project) => ! $project['is_default'] || $project['services_count'] > 0),
+                'hasProject' => collect($projects)->contains(fn (array $project) => ! $project['is_default'] || $project['name'] !== EnsureDefaultProject::NAME || $project['services_count'] > 0),
                 'hasDeployment' => collect($projects)->contains(fn (array $project) => $project['last_deployment'] !== null),
             ],
             'can' => ['create' => $this->access->can($request->user(), $organizationId, ProjectPolicy::MANAGE)],
@@ -105,6 +106,7 @@ final class ProjectController extends Controller
 
         return Inertia::render('Projects/Settings', [
             'project' => $this->project($project),
+            'isOnlyProject' => Project::query()->where('organization_id', $project->organization_id)->count() <= 1,
             'can' => $this->abilities($this->access, $request->user(), $project->organization_id),
         ]);
     }
