@@ -67,11 +67,11 @@ return [
 
     // Tailscale (docs/plans/TAILSCALE.md): the pinned static release net.tailscale.apply installs (checksum-verified).
     'tailscale' => [
-        'version' => '1.104.1',
+        'version' => '1.106.6',
         'url' => 'https://pkgs.tailscale.com/stable/tailscale_{version}_{arch}.tgz',
         'sha256' => [
-            'amd64' => '108d1d96ecf410d305571e173516f27038f870919a9b89c914a167c6d33a4528',
-            'arm64' => 'f60294374967f3dfd8cf57bbbd474d6cfce32d123e3a8ddeab82a87940daa806',
+            'amd64' => 'c5913f5e0ffe507759df6bdc318c6668b808dd798dd48ccdb085403c3b702eb7',
+            'arm64' => '76acc25127c51ea02241030e996e986144d8b9e1097140bba84bd37853ed0c28',
         ],
         // tailscaled --port: accepted from anywhere for direct (peer-to-peer) connections.
         'port' => 41641,

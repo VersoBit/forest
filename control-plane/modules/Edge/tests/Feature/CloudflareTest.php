@@ -325,7 +325,7 @@ it('routes a server through a Cloudflare Tunnel and back', function () {
     ])
         ->and(edge_compile($this->web1->id)['trusted_proxies'])->toContain('127.0.0.1/32');
 
-    CommandFinished::dispatch($tunnel->refresh()->command_id, $this->org, $this->web1->id, 'net.tunnel.apply', 'k', 0, ['changed' => true, 'active' => true, 'version' => '2026.9.3']);
+    CommandFinished::dispatch($tunnel->refresh()->command_id, $this->org, $this->web1->id, 'net.tunnel.apply', 'k', 0, ['changed' => true, 'active' => true, 'version' => '2026.12.2']);
 
     // Running: one proxied CNAME to the tunnel instead of the A / AAAA records.
     expect(collect($this->cf->recordsOf($this->zoneId))->map(fn ($r) => "{$r['type']} {$r['name']} {$r['content']} ".($r['proxied'] ? 'proxied' : 'dns-only'))->all())

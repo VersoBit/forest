@@ -1,7 +1,7 @@
 # Forest function runtime: Python
 
 The image Forest runs Python functions with (`fn.release.apply` → `forest-fn-gateway`). It's based on
-`python:3.13-slim`, with `uv` for dependencies and `uvicorn` for serving. Build context: `runtimes/functions`, file
+`python:3.14-slim`, with `uv` for dependencies and `uvicorn` for serving. Build context: `runtimes/functions`, file
 `python/Dockerfile`.
 
 ```python

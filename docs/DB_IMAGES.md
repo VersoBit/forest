@@ -132,8 +132,14 @@ The container starts as root, like the base image; the official entrypoint drops
 | Password file | `POSTGRES_PASSWORD_FILE` | `MYSQL_ROOT_PASSWORD_FILE` / `MARIADB_ROOT_PASSWORD_FILE` | `FOREST_DB_PASSWORD_FILE` |
 | Port | 5432 | 3306 | 6379 (TLS-only when TLS is on) |
 
-PostgreSQL 18 images install the native `pgvector` extension (`vector` 0.8.6) from the signed PostgreSQL archive, so
-`CREATE EXTENSION vector` works in any database. The 18 volume is mounted at `/var/lib/postgresql` while
+PostgreSQL 18 images include `pgvector` 1.0.0 from the base image's signed `bookworm-pgdg` repository.
+Run `CREATE EXTENSION vector` to enable it in a new database. Replacing the image leaves existing databases
+at their installed extension version. In each database that already uses pgvector, run `ALTER EXTENSION vector UPDATE`
+to follow the `0.8.6 → 0.8.7 → 1.0.0` upgrade path. Version 1.0 enables iterative scans for HNSW indexes by
+default (`hnsw.iterative_scan = strict_order`). Check filtered nearest-neighbor queries for changes in result
+counts and latency.
+
+The PostgreSQL 18 volume is mounted at `/var/lib/postgresql` while
 `PGDATA` is `/var/lib/postgresql/18/docker`: `forest-db init` hands that mount root to the engine's user without
 touching the existing data tree (a symlink or a non-directory there is refused), so the postgres user can traverse a
 root-owned volume root after dropping privileges.

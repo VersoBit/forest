@@ -526,7 +526,7 @@ services:
   # the registry verifies it with the certificate (forest-ctl creates both). Deletes are enabled for `forest-ctl registry gc`.
   registry:
     <<: [*caps, *hardened]
-    image: registry:3.1.4
+    image: registry:3.1.5
     logging: *logging
     restart: unless-stopped
     read_only: true
@@ -627,7 +627,7 @@ services:
 
   victoriametrics:
     <<: [*caps, *hardened]
-    image: victoriametrics/victoria-metrics:v1.158.0
+    image: victoriametrics/victoria-metrics:v1.159.0
     profiles: [observability]
     restart: unless-stopped
     logging: *logging

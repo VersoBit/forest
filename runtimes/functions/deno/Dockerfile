@@ -1,6 +1,6 @@
 # Forest function runtime: Deno 2 (TypeScript, Hono or any fetch handler, npm: / jsr: packages). Build context:
 # runtimes/functions. See README.md for the forest-fn-install / forest-fn-serve / forest-fn-run convention.
-FROM denoland/deno:debian-2.9.7
+FROM denoland/deno:debian-2.9.9
 
 COPY shared/ /opt/forest-fn/shared/
 COPY deno/install.mjs deno/serve.mjs /opt/forest-fn/deno/

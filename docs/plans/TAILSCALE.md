@@ -35,8 +35,8 @@ Payload:
 ```json
 {
   "state": "present",
-  "version": "1.104.1",
-  "url": "https://pkgs.tailscale.com/stable/tailscale_1.104.1_amd64.tgz",
+  "version": "1.106.6",
+  "url": "https://pkgs.tailscale.com/stable/tailscale_1.106.6_amd64.tgz",
   "sha256": "<of the tarball>",
   "auth_key": "tskey-auth-...",
   "hostname": "forest-main-1",

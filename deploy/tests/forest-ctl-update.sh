@@ -191,7 +191,7 @@ assert_auto_quiesce "Registry 2->3" \
     image: "registry:2.8.3@sha256:0123456789abcdef" # previous' \
   "services:
   registry:
-    image: 'registry:3.1.4@sha256:fedcba9876543210' # upgraded" \
+    image: 'registry:3.1.5@sha256:fedcba9876543210' # upgraded" \
   "Distribution Registry 2 -> 3"
 
 # --- Tempo 2 -> 3 without --no-auto-rollback: auto quiesce-only, warn, no old start --------------
@@ -203,7 +203,7 @@ assert_auto_quiesce "Tempo 2->3" \
 # --- both majors crossing together: single warning names both and evidence is preserved ----------
 assert_auto_quiesce "Registry 2->3 + Tempo 2->3" \
   $'services:\n  registry:\n    image: registry:2.8.3\n  tempo:\n    image: "grafana/tempo:2.10.11"' \
-  $'services:\n  registry:\n    image: \'registry:3.1.4\'\n  tempo:\n    image: grafana/tempo:3.1.2 # upgraded' \
+  $'services:\n  registry:\n    image: \'registry:3.1.5\'\n  tempo:\n    image: grafana/tempo:3.1.2 # upgraded' \
   "Distribution Registry 2 -> 3 and Grafana Tempo 2 -> 3"
 
 # --- missing/unreadable compose cannot be inspected: fail before services, restore previous ------
@@ -250,11 +250,11 @@ NEW_COMPOSE=$'services:
   grafana:
     image: grafana/grafana:13.4.0
   other:
-    image: myregistry:3.1.4
+    image: myregistry:3.1.5
   nested:
-    image: example/registry:3.1.4
-  # image: registry:3.1.4
-  command_note: ["echo", "registry:3.1.4"]'
+    image: example/registry:3.1.5
+  # image: registry:3.1.5
+  command_note: ["echo", "registry:3.1.5"]'
 WAIT_RC=1 HEALTH_RC=1
 run_update --version v0.23.0
 [ "$UPDATE_RC" != 0 ] || fail "ordinary failed update should exit non-zero"

@@ -1,1 +1,1 @@
-{"state": "present", "version": "2026.9.3", "url": "https://github.com/cloudflare/cloudflared/releases/download/2026.9.3/cloudflared-linux-amd64", "sha256": "77e26d8d900e0b8469f416239d14b5f296525fdf79fee6f511ef55609e3fbac2", "token": "example-tunnel-run-token"}
+{"state": "present", "version": "2026.12.2", "url": "https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/cloudflared-linux-amd64", "sha256": "758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2", "token": "example-tunnel-run-token"}

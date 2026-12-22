@@ -1,6 +1,6 @@
 # Forest function runtime: Node.js 24 (TypeScript by type stripping, Hono or any fetch handler). Build context:
 # runtimes/functions. See README.md for the forest-fn-install / forest-fn-serve / forest-fn-run convention.
-FROM node:24.21.0-slim
+FROM node:24.24.0-slim
 
 COPY shared/ /opt/forest-fn/shared/
 COPY node/install.mjs node/serve.mjs /opt/forest-fn/node/

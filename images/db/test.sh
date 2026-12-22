@@ -205,9 +205,11 @@ esac
 # PostgreSQL 18 ships pgvector natively: the extension is available and installs at the pinned version.
 if [ "$engine" = postgres ] && [ "$version" -eq 18 ]; then
 	step "pgvector extension"
-	expect "pgvector available" "$(sql "$c" postgres "SELECT default_version FROM pg_available_extensions WHERE name = 'vector'")" 0.8.6
+	expect "pgvector available" "$(sql "$c" postgres "SELECT default_version FROM pg_available_extensions WHERE name = 'vector'")" 1.0.0
+	expect "pgvector upgrade path" "$(sql "$c" postgres "SELECT path FROM pg_extension_update_paths('vector') WHERE source = '0.8.6' AND target = '1.0.0'")" 0.8.6--0.8.7--1.0.0
 	sql "$c" postgres 'CREATE EXTENSION IF NOT EXISTS vector' >/dev/null
-	expect "pgvector installed" "$(sql "$c" postgres "SELECT extversion FROM pg_extension WHERE extname = 'vector'")" 0.8.6
+	expect "pgvector installed" "$(sql "$c" postgres "SELECT extversion FROM pg_extension WHERE extname = 'vector'")" 1.0.0
+	expect "pgvector HNSW iterative scans" "$(sql "$c" postgres "LOAD 'vector'; SHOW hnsw.iterative_scan")" strict_order
 fi
 case "$engine" in
 postgres | mysql | mariadb)

@@ -379,7 +379,7 @@ it('forbids viewers from creating sites', function () {
 });
 
 it('installs the Bun or Deno runtime on each target before it is ready', function (string $runtime, string $command, string $version) {
-    config(['sites.bun_version' => '1.4.2', 'sites.deno_version' => '2.9.7']);
+    config(['sites.bun_version' => '1.5.0', 'sites.deno_version' => '2.9.9']);
     $server = sites_server($this->organization->id);
 
     $this->post('/sites', sites_input([$server->id], ['name' => 'api', 'framework' => 'node', 'runtime' => $runtime, 'php_version' => null]))->assertSessionHasNoErrors();
@@ -395,8 +395,8 @@ it('installs the Bun or Deno runtime on each target before it is ready', functio
 
     expect($target->refresh()->status)->toBe(TargetStatus::Ready);
 })->with([
-    'bun' => ['bun', 'runtime.bun.install', '1.4.2'],
-    'deno' => ['deno', 'runtime.deno.install', '2.9.7'],
+    'bun' => ['bun', 'runtime.bun.install', '1.5.0'],
+    'deno' => ['deno', 'runtime.deno.install', '2.9.9'],
 ]);
 
 it('downloads Bun or Deno from a configured mirror', function (string $runtime, string $command, string $key) {

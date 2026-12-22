@@ -68,9 +68,9 @@ it('joins a server: schema-valid payload with its routes, the key only in the pa
     expect(network_schema_errors('net.tailscale.apply', $command['payload']))->toBe([])
         ->and($command['payload'])->toMatchArray([
             'state' => 'present',
-            'version' => '1.104.1',
-            'url' => 'https://pkgs.tailscale.com/stable/tailscale_1.104.1_amd64.tgz',
-            'sha256' => '108d1d96ecf410d305571e173516f27038f870919a9b89c914a167c6d33a4528',
+            'version' => '1.106.6',
+            'url' => 'https://pkgs.tailscale.com/stable/tailscale_1.106.6_amd64.tgz',
+            'sha256' => 'c5913f5e0ffe507759df6bdc318c6668b808dd798dd48ccdb085403c3b702eb7',
             'auth_key' => TS_KEY,
             'hostname' => 'forest-main-1',
             'advertise_routes' => ['62.171.130.153/32', '2a02:c207::1/128'],
@@ -97,11 +97,11 @@ it('settles the node from the result, and records failures without the key', fun
     $node = ts_join($this);
     $command = $this->agents->last('net.tailscale.apply', $this->server->id);
 
-    $this->agents->succeed($command['handle'], ['changed' => true, 'active' => true, 'backend_state' => 'Running', 'version' => '1.104.1',
+    $this->agents->succeed($command['handle'], ['changed' => true, 'active' => true, 'backend_state' => 'Running', 'version' => '1.106.6',
         'hostname' => 'forest-main-1', 'ipv4' => '100.101.102.103', 'ipv6' => 'fd7a:115c:a1e0::1', 'routes_approved' => true]);
 
     expect($node->refresh())->status->toBe(TailscaleNode::ACTIVE)
-        ->ipv4->toBe('100.101.102.103')->ipv6->toBe('fd7a:115c:a1e0::1')->routes_approved->toBeTrue()->version->toBe('1.104.1')->error->toBeNull()
+        ->ipv4->toBe('100.101.102.103')->ipv6->toBe('fd7a:115c:a1e0::1')->routes_approved->toBeTrue()->version->toBe('1.106.6')->error->toBeNull()
         ->and(app(Tailnet::class)->joined($this->server->id))->toBeTrue()
         ->and($this->agents->last('net.tailscale.apply')['payload']['auth_key'])->toBe('[forgotten]');
 

@@ -1,5 +1,5 @@
 import { SpanKind, SpanStatusCode, type Attributes, type Context } from '@opentelemetry/api';
-import type { ReadableSpan, Span, SpanProcessor } from '@opentelemetry/sdk-trace-base';
+import type { ReadableSpan, Span, SpanProcessor } from '@opentelemetry/sdk-trace';
 import type { RedactCallback } from './config.js';
 import { Redactor } from './redact.js';
 

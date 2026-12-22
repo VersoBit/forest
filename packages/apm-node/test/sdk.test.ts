@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
-import { logs, SeverityNumber } from '@opentelemetry/api-logs';
-import { InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace-base';
+import { logs, SeverityNumber, SpanKind, SpanStatusCode } from '@opentelemetry/api';
+import { logs as legacyLogs } from '@opentelemetry/api-logs';
+import { LoggerProvider } from '@opentelemetry/sdk-logs';
+import { InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace';
 import { recordException, shutdown, start, withForestRequest } from '../src/index.js';
 import { attrs, fakeOtlpServer, otlpSpans } from './helpers.js';
 
@@ -9,7 +10,7 @@ const base = { metrics: false, captureProcessErrors: false } as const;
 
 function memory(options: Parameters<typeof start>[0] = {}) {
   const exporter = new InMemorySpanExporter();
-  const handle = start({ ...base, logs: false, ...options }, { mode: 'basic', spanExporter: exporter, spanProcessorFactory: (e) => new SimpleSpanProcessor(e) });
+  const handle = start({ ...base, logs: false, ...options }, { mode: 'basic', spanExporter: exporter, spanProcessorFactory: (exporter) => new SimpleSpanProcessor({ exporter }) });
   return { exporter, handle };
 }
 
@@ -111,6 +112,31 @@ describe('sampling', () => {
 });
 
 describe('OTLP exporter roundtrip (fake agent)', () => {
+  test('shares one provider between log APIs and releases it on shutdown', async () => {
+    const handle = start(base, { mode: 'basic' });
+    const provider = logs.getLoggerProvider();
+    expect(legacyLogs.getLoggerProvider()).toBe(provider);
+    await handle.shutdown();
+    expect(logs.getLoggerProvider()).not.toBe(provider);
+    expect(legacyLogs.getLoggerProvider()).not.toBe(provider);
+  });
+
+  for (const [name, api] of [['stable', logs], ['legacy', legacyLogs]] as const) {
+    test(`leaves an application-owned ${name} logger provider registered`, async () => {
+      const appProvider = new LoggerProvider({ processors: [] });
+      api.setGlobalLoggerProvider(appProvider);
+      try {
+        const handle = start(base, { mode: 'basic' });
+        expect(api.getLoggerProvider()).toBe(appProvider);
+        await handle.shutdown();
+        expect(api.getLoggerProvider()).toBe(appProvider);
+      } finally {
+        api.disable();
+        await appProvider.shutdown();
+      }
+    });
+  }
+
   test('traces and logs arrive as OTLP/HTTP JSON with resource attrs, mapping and redaction', async () => {
     const agent = await fakeOtlpServer();
     process.env.FOREST_SITE_ID = '01JSITE';
@@ -122,6 +148,7 @@ describe('OTLP exporter roundtrip (fake agent)', () => {
       const handler = withForestRequest(
         async () => {
           logs.getLogger('app').emit({ body: 'order placed', severityNumber: SeverityNumber.INFO, severityText: 'INFO', attributes: { order: 7, password: 'hunter2' } });
+          legacyLogs.getLogger('app').emit({ body: 'order confirmed', attributes: { token: 'secret' } });
           return new Response('ok');
         },
         { route: '/orders', captureHeaders: ['authorization'] },
@@ -149,11 +176,16 @@ describe('OTLP exporter roundtrip (fake agent)', () => {
       expect(span!.resource).toMatchObject({ 'service.name': 'shop-example-com', 'forest.site.id': '01JSITE', 'forest.release.id': '01JREL' });
 
       const logPayload = agent.received.find((r) => r.path === '/v1/logs')!.body;
-      const record = logPayload.resourceLogs[0].scopeLogs[0].logRecords[0];
+      const records = logPayload.resourceLogs[0].scopeLogs[0].logRecords;
+      expect(records).toHaveLength(2);
+      const [record, legacyRecord] = records;
       expect(record.body.stringValue).toBe('order placed');
       expect(record.traceId).toBe(span!.traceId);
       expect(record.spanId).toBe(span!.spanId);
       expect(attrs(record.attributes)).toMatchObject({ order: 7, password: '[redacted]' });
+      expect(legacyRecord.body.stringValue).toBe('order confirmed');
+      expect(legacyRecord.traceId).toBe(span!.traceId);
+      expect(attrs(legacyRecord.attributes)).toMatchObject({ token: '[redacted]' });
     } finally {
       delete process.env.FOREST_SITE_ID;
       delete process.env.FOREST_RELEASE_ID;

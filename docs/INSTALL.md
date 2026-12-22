@@ -741,7 +741,7 @@ If step 3, 4 or 5 fails, `forest-ctl` **rolls back automatically**. It restores 
 `FOREST_VERSION`, restores the database, storage and Fleet CA from the pre-update backup (the new migrations
 may already have run), and starts the previous version again.
 
-### Upgrading control-plane services: Registry 3.1.4, Tempo 3.1.2, Grafana 13.4.0, Valkey 9.2.2
+### Upgrading control-plane services: Registry 3.1.5, Tempo 3.1.2, Grafana 13.4.0, Valkey 9.2.2
 
 This release moves four third-party images; their volumes are reused, but **there is no supported in-place downgrade**.
 Upstream Tempo documents no in-place downgrade from 3.x and Grafana recommends a [shutdown backup of its SQLite
@@ -762,7 +762,7 @@ update`'s automatic rollback does not restore Valkey/Tempo/Grafana volumes and d
 deterministic rollback restores the cold pre-upgrade data with the previous images/configuration, retains post-upgrade
 data for recovery, and never deletes unrelated volumes. In short:
 
-- **Registry 3.1.4** keeps the `registry-data` v2 layout (digest- and tag-preserving both ways). The control-plane
+- **Registry 3.1.5** keeps the `registry-data` v2 layout (digest- and tag-preserving both ways). The control-plane
   token issuer and registry must move together because Distribution 3 resolves the signing certificate by its RFC 7638
   JWK thumbprint `kid`; roll back both together using the previous deploy files/images and the cold pre-upgrade
   `registry-data` backup. `forest-ctl registry gc` uses the Distribution 3 config path `/etc/distribution/config.yml`.

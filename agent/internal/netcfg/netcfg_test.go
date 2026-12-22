@@ -329,7 +329,7 @@ func TestTunnelApplyInstallsRunsAndRemoves(t *testing.T) {
 	root := t.TempDir()
 	f := &runnertest.Fake{}
 	n := New(Deps{Runner: f, FS: hostfs.FS{Root: root}, HTTP: srv.Client()})
-	p := TunnelPayload{State: "present", Version: "2026.9.3", URL: srv.URL + "/cloudflared-linux-amd64", SHA256: hex.EncodeToString(sum[:]), Token: "tok-123"}
+	p := TunnelPayload{State: "present", Version: "2026.12.2", URL: srv.URL + "/cloudflared-linux-amd64", SHA256: hex.EncodeToString(sum[:]), Token: "tok-123"}
 
 	r, err := n.TunnelApply(context.Background(), p, st)
 	if err != nil || !r.(TunnelResult).Changed || !r.(TunnelResult).Active {

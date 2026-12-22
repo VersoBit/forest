@@ -1,5 +1,5 @@
-import { context, propagation, trace } from '@opentelemetry/api';
-import { logs } from '@opentelemetry/api-logs';
+import { context, logs, propagation, trace, type Context } from '@opentelemetry/api';
+import { logs as legacyLogs } from '@opentelemetry/api-logs';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { CompositePropagator, W3CBaggagePropagator, W3CTraceContextPropagator } from '@opentelemetry/core';
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http';
@@ -10,14 +10,13 @@ import { BatchLogRecordProcessor, LoggerProvider, type LogRecordProcessor, type 
 import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import {
-  BasicTracerProvider,
   BatchSpanProcessor,
   ParentBasedSampler,
   TraceIdRatioBasedSampler,
+  TracerProvider,
   type SpanExporter,
   type SpanProcessor,
-} from '@opentelemetry/sdk-trace-base';
-import type { Context } from '@opentelemetry/api';
+} from '@opentelemetry/sdk-trace';
 import { resolveOptions, type ForestOptions, type ResolvedOptions } from './config.js';
 import { runtime } from './env.js';
 import { installProcessHandlers } from './exceptions.js';
@@ -100,7 +99,7 @@ const noop: ForestHandle = {
 /**
  * Start Forest APM. Idempotent: a second call returns the running handle.
  *
- * Node: NodeSDK + auto-instrumentations. Bun / Deno: a BasicTracerProvider with the same
+ * Node: NodeSDK + auto-instrumentations. Bun / Deno: a TracerProvider with the same
  * exporters and processors (instrument handlers with `withForestRequest`).
  */
 export function start(options: ForestOptions = {}, overrides: StartOverrides = {}): ForestHandle {
@@ -115,13 +114,14 @@ export function start(options: ForestOptions = {}, overrides: StartOverrides = {
   const exportEndpoint = opts.transport === 'unix' ? UNIX_EXPORT_ENDPOINT : opts.endpoint;
   const transportOptions = opts.transport === 'unix' ? { httpAgentOptions: unixSocketAgentFactory(opts.socket) } : {};
   const exporter = overrides.spanExporter ?? new OTLPTraceExporter({ url: `${exportEndpoint}/v1/traces`, timeoutMillis: EXPORT_TIMEOUT_MS, ...transportOptions });
-  const inner = overrides.spanProcessorFactory?.(exporter) ?? new BatchSpanProcessor(exporter);
+  const inner = overrides.spanProcessorFactory?.(exporter) ?? new BatchSpanProcessor({ exporter });
   const spanProcessor = new ForestSpanProcessor(inner, redactor, opts.redact);
   const logProcessor = opts.logs
     ? new ForestLogProcessor(new BatchLogRecordProcessor({ exporter: new OTLPLogExporter({ url: `${exportEndpoint}/v1/logs`, timeoutMillis: EXPORT_TIMEOUT_MS, ...transportOptions }) }), redactor)
     : undefined;
 
   const mode = overrides.mode ?? (runtime() === 'node' ? 'node' : 'basic');
+  const previousLoggerProvider = logs.getLoggerProvider();
   let uninstall = () => {};
   let flush: () => Promise<void>;
   let stop: () => Promise<void>;
@@ -137,16 +137,15 @@ export function start(options: ForestOptions = {}, overrides: StartOverrides = {
       sampler,
       spanProcessors: [spanProcessor],
       logRecordProcessors: logProcessor ? [logProcessor] : [],
-      ...(opts.metrics
-        ? {
-            metricReaders: [
-              new PeriodicExportingMetricReader({
-                exporter: new OTLPMetricExporter({ url: `${exportEndpoint}/v1/metrics`, timeoutMillis: EXPORT_TIMEOUT_MS, ...transportOptions }),
-                exportIntervalMillis: 60_000,
-              }),
-            ],
-          }
-        : {}),
+      // Omitting metricReaders lets NodeSDK create a default exporter even when metrics are disabled.
+      metricReaders: opts.metrics
+        ? [
+            new PeriodicExportingMetricReader({
+              exporter: new OTLPMetricExporter({ url: `${exportEndpoint}/v1/metrics`, timeoutMillis: EXPORT_TIMEOUT_MS, ...transportOptions }),
+              exportIntervalMillis: 60_000,
+            }),
+          ]
+        : [],
       instrumentations: opts.autoInstrument ? nodeInstrumentations(opts) : [],
     });
     sdk.start();
@@ -157,7 +156,7 @@ export function start(options: ForestOptions = {}, overrides: StartOverrides = {
     };
     stop = () => sdk.shutdown();
   } else {
-    const provider = new BasicTracerProvider({ resource, sampler, spanProcessors: [spanProcessor] });
+    const provider = new TracerProvider({ resource, sampler, spanProcessors: [spanProcessor] });
     context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
     propagation.setGlobalPropagator(
       new CompositePropagator({ propagators: [new W3CTraceContextPropagator(), new W3CBaggagePropagator()] }),
@@ -180,9 +179,13 @@ export function start(options: ForestOptions = {}, overrides: StartOverrides = {
       trace.disable();
       context.disable();
       propagation.disable();
-      logs.disable();
     };
   }
+
+  // SDK 3 registers logs through @opentelemetry/api. Older log bridges use a separate global.
+  const registeredLoggerProvider = logs.getLoggerProvider();
+  const ownsLoggerProvider = registeredLoggerProvider !== previousLoggerProvider;
+  if (logProcessor && ownsLoggerProvider) legacyLogs.setGlobalLoggerProvider(registeredLoggerProvider);
 
   if (opts.captureProcessErrors) {
     uninstall = installProcessHandlers(() => {
@@ -196,6 +199,10 @@ export function start(options: ForestOptions = {}, overrides: StartOverrides = {
     shutdown: async () => {
       uninstall();
       if (active === handle) active = undefined;
+      if (ownsLoggerProvider) {
+        if (legacyLogs.getLoggerProvider() === registeredLoggerProvider) legacyLogs.disable();
+        if (logs.getLoggerProvider() === registeredLoggerProvider) logs.disable();
+      }
       await bounded(stop(), EXPORT_TIMEOUT_MS + 500);
     },
   };

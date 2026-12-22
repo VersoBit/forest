@@ -106,8 +106,8 @@ down before backing up SQLite (https://grafana.com/docs/grafana/latest/administr
 | gateway | `caddy:2.11.9-alpine` | 64 MB | ~20 MB | – |
 | Loki (monolithic) | `grafana/loki:3.7.11` | 512 MB | ~45–80 MB | 15 d (`FOREST_LOGS_RETENTION=360h`) |
 | Tempo (monolithic) | `grafana/tempo:3.1.2` | 512 MB | ~40 MB | 15 d (`FOREST_TRACES_RETENTION=360h`) |
-| VictoriaMetrics | `victoriametrics/victoria-metrics:v1.158.0` | 512 MB | ~80 MB | 30 d (`FOREST_METRICS_RETENTION=30d`) |
-| Mimir (monolithic) | `grafana/mimir:3.2.1` | 1 GB | ~60 MB idle (grows with series) | 30 d |
+| VictoriaMetrics | `victoriametrics/victoria-metrics:v1.159.0` | 512 MB | ~80 MB | 30 d (`FOREST_METRICS_RETENTION=30d`) |
+| Mimir (monolithic) | `grafana/mimir:3.2.7` | 1 GB | ~60 MB idle (grows with series) | 30 d |
 | Grafana | `grafana/grafana:13.4.0` | 768 MB | ~300–400 MB | – |
 
 Limits can be tuned with `FOREST_<SERVICE>_MEMORY` and `FOREST_<SERVICE>_GOMEMLIMIT`
