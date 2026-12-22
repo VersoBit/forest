@@ -105,7 +105,7 @@ Never put the token in a URL, a committed file or the transcript. Read it from `
 |---|---|---|
 | `GET /api/v1/projects` · `GET /api/v1/projects/{project}` | `projects.view` | With `environments[]` (`slug`, `is_production`) |
 | `POST /api/v1/projects` `{name, description?, icon?}` | `projects.manage` | Creates it with a `production` environment |
-| `PATCH\|DELETE /api/v1/projects/{project}` | `projects.manage` | Only empty, non-default projects can be deleted |
+| `PATCH\|DELETE /api/v1/projects/{project}` | `projects.manage` | Only empty projects can be deleted, and one must remain; deleting the default promotes the oldest remaining project |
 | `GET\|POST /api/v1/projects/{project}/environments` `{name, from_environment_id?}` | view / manage | `from_environment_id` copies the sites (no databases) |
 | `PATCH\|DELETE /api/v1/projects/{project}/environments/{environment}` | `projects.manage` | Only empty, non-production environments can be deleted |
 | `POST /api/v1/projects/{project}/environments/{environment}/services` | `projects.manage` + `databases.manage` / `sites.create` | Canvas create. Database: `{kind: "database", engine: postgresql\|mysql\|mariadb\|redis\|valkey, server_id, name, version?, memory_mb?, disk_gb?}`; site: the `POST /sites` body with `kind: "site"` |
