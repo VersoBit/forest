@@ -48,7 +48,8 @@
   "files": [
     "dist",
     "examples",
-    "README.md"
+    "README.md",
+    "NOTICE"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",

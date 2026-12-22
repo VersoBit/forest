@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fails when a tracked file path or content still names the product's previous
 # name (either historical token, case-insensitive).
-# Only content in the two exact NOTICE paths and five exact attribution lines
+# Only content in the three exact NOTICE paths and five exact attribution lines
 # is allowed.
 #   tools/check-brand.sh
 set -euo pipefail
@@ -33,6 +33,7 @@ fi
 excluded=(
     ':(exclude,literal)NOTICE'
     ':(exclude,literal)packages/apm-laravel/NOTICE'
+    ':(exclude,literal)packages/apm-node/NOTICE'
     ':(exclude,literal)README.md'
     ':(exclude,literal)packages/apm-laravel/README.md'
     ':(exclude,literal)packages/apm-laravel/composer.json'

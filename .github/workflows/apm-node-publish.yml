@@ -1,0 +1,81 @@
+# Publish @versobit/forest-apm-node to npm using Trusted Publishing (OIDC) — no NPM_TOKEN secret required.
+#
+# One-time setup on npmjs.com (after the initial bootstrap publish of 0.1.0, because npm only lets you attach
+# a Trusted Publisher to an existing package):
+#   Package -> Settings -> Trusted Publisher -> Add trusted publisher -> GitHub Actions
+#     Organization or user: VersoBit
+#     Repository:           forest
+#     Workflow filename:    apm-node-publish.yml
+#     Environment name:     (leave blank unless you later add a GitHub Environment gate here)
+#
+# Push tag apm-node-vX.Y.Z (or apm-node-vX.Y.Z-rc.N for dist-tag `next`) matching packages/apm-node/package.json.
+name: apm-node-publish
+
+on:
+  push:
+    tags: ['apm-node-v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apm-node-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write # Required for npm OIDC Trusted Publishing and provenance attestations
+    defaults:
+      run:
+        working-directory: packages/apm-node
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      # Intentionally omit registry-url so setup-node does not inject a blank NODE_AUTH_TOKEN into .npmrc,
+      # which can interfere with npm's OIDC Trusted Publishing negotiation.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Verify npm CLI supports OIDC Trusted Publishing (>= 11.5.1)
+        run: |
+          node -e '
+            const { execFileSync } = require("node:child_process");
+            const ver = execFileSync("npm", ["--version"], { encoding: "utf8" }).trim();
+            const [maj, min, pat] = ver.split(".").map((n) => parseInt(n, 10));
+            const ok = maj > 11 || (maj === 11 && (min > 5 || (min === 5 && pat >= 1)));
+            console.log(`npm ${ver}`);
+            if (!ok) {
+              console.error(`npm >= 11.5.1 is required for OIDC Trusted Publishing (got ${ver})`);
+              process.exit(1);
+            }
+          '
+
+      - name: Verify tag matches package.json version
+        id: meta
+        run: |
+          set -euo pipefail
+          tag_version="${GITHUB_REF_NAME#apm-node-v}"
+          [[ "$tag_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "bad tag: $GITHUB_REF_NAME"; exit 1; }
+          pkg_version="$(node -p "require('./package.json').version")"
+          [ "$tag_version" = "$pkg_version" ] || { echo "tag version ($tag_version) does not match package.json ($pkg_version)"; exit 1; }
+          case "$tag_version" in
+            *-*) dist_tag=next ;;
+            *) dist_tag=latest ;;
+          esac
+          echo "version=$tag_version" >> "$GITHUB_OUTPUT"
+          echo "dist_tag=$dist_tag" >> "$GITHUB_OUTPUT"
+          echo "Publishing @versobit/forest-apm-node@${tag_version} (dist-tag: ${dist_tag})"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Publish with OIDC provenance (runs prepublishOnly)
+        run: npm publish --provenance --access public --tag "${{ steps.meta.outputs.dist_tag }}"
