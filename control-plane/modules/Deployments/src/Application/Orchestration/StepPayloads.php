@@ -16,6 +16,7 @@ use Forest\Limits\Contracts\ResourceLimits;
 use Forest\Projects\Contracts\ProjectDirectory;
 use Forest\Projects\Contracts\ServiceKind;
 use Forest\Projects\Contracts\VariableReferences;
+use Forest\Sites\Contracts\ComposeLabels;
 use Forest\Sites\Contracts\ComposeServiceExtraction;
 use Forest\Sites\Contracts\ComposeSites;
 use Forest\Sites\Contracts\Data\SharedPath;
@@ -261,7 +262,7 @@ final class StepPayloads
             'wait' => true,
             'wait_timeout_s' => max(1, min(3600, (int) config('deployments.compose.wait_timeout', 300))),
             ...($bootstrap !== [] ? ['services' => $bootstrap] : []),
-            // The stack's containers join the environment's network, where its database containers are.
+            // The agent also honors the opt-out when connecting services after startup.
             ...(($network = $this->environmentNetwork($site->id)) !== null ? ['join_networks' => [$network]] : []),
         ];
     }
@@ -269,7 +270,7 @@ final class StepPayloads
     /**
      * compose.forest.yaml, generated per deploy (null when there is nothing to add):
      *
-     *  - the environment's network as an external network of every service (but those with a network_mode), so
+     *  - the environment's network as an external network of services without network_mode or an explicit opt-out, so
      *    containers start on it and reach the environment's databases by name from their first healthcheck. Compose
      *    merges a service's networks with the file's: a service on its implicit `default` network keeps it;
      *  - each service's resource limits ({@see ResourceLimits::composeService()}: mem_limit / cpus / pids_limit and
@@ -294,7 +295,8 @@ final class StepPayloads
 
             $override = ($limits[(string) $name] ?? null)?->composeService() ?? [];
 
-            if ($network !== null && ! isset($service['network_mode'])) {
+            $labels = ComposeLabels::parse($service['labels'] ?? []);
+            if ($network !== null && ! isset($service['network_mode']) && ($labels[ComposeLabels::ENVIRONMENT_NETWORK] ?? null) !== 'none') {
                 $override['networks'] = [...(empty($service['networks']) ? ['default' => (object) []] : []), $network => (object) []];
             }
 

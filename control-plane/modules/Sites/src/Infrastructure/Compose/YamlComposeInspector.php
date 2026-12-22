@@ -3,6 +3,7 @@
 namespace Forest\Sites\Infrastructure\Compose;
 
 use Forest\Sites\Contracts\ComposeInspector;
+use Forest\Sites\Contracts\ComposeLabels;
 use Forest\Sites\Contracts\Data\ComposeServiceSummary;
 use Forest\Sites\Contracts\Data\ComposeSummary;
 use Symfony\Component\Yaml\Exception\ParseException;
@@ -19,7 +20,7 @@ final class YamlComposeInspector implements ComposeInspector
     public const LEADER_COMMAND_LABEL = 'forest.deploy.leader_command';
 
     /** "none" keeps a service off the environment network, where the environment's databases answer (agent). */
-    public const ENVIRONMENT_NETWORK_LABEL = 'forest.environment_network';
+    public const ENVIRONMENT_NETWORK_LABEL = ComposeLabels::ENVIRONMENT_NETWORK;
 
     public function parse(string $yaml): ComposeSummary
     {
@@ -250,22 +251,7 @@ final class YamlComposeInspector implements ComposeInspector
      */
     public static function labels(mixed $labels): array
     {
-        if (! is_array($labels)) {
-            return [];
-        }
-
-        if (! array_is_list($labels)) {
-            return array_map(fn ($value) => is_scalar($value) ? (is_bool($value) ? ($value ? 'true' : 'false') : (string) $value) : '', array_combine(array_map('strval', array_keys($labels)), $labels));
-        }
-
-        $map = [];
-
-        foreach ($labels as $label) {
-            [$key, $value] = array_pad(explode('=', (string) $label, 2), 2, '');
-            $map[$key] = $value;
-        }
-
-        return $map;
+        return ComposeLabels::parse($labels);
     }
 
     /** Relative paths that stay inside the release directory (./data, data/config). */

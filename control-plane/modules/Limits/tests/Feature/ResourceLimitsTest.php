@@ -54,6 +54,24 @@ it('maps limits to a slice and supervisor program fields', function () {
         ->and(ResourceLimits::fromArray(['restart_policy' => 'always', 'log_max_size' => 5])->hasCgroupLimits())->toBeFalse();
 });
 
+it('keeps opted-out services off the environment network at creation without dropping limits', function (array $labels) {
+    $network = 'forest-env-01hzyenv000000000000000001';
+    $worker = ['image' => 'worker', 'labels' => $labels, 'networks' => ['internal']];
+    $yaml = Yaml::dump(['services' => ['worker' => $worker, 'web' => ['image' => 'web']]], 6);
+    $override = Yaml::parse((string) StepPayloads::forestOverride($yaml, $network, [
+        'worker' => ResourceLimits::fromArray(['memory_limit' => 256]),
+    ]));
+
+    expect($override['services']['worker'])->not->toHaveKey('networks')
+        ->and($override['services']['worker']['mem_limit'])->toBe('256M')
+        ->and($override['services']['web']['networks'])->toHaveKeys(['default', $network])
+        ->and($override['networks'][$network]['external'])->toBeTrue()
+        ->and(StepPayloads::forestOverride(Yaml::dump(['services' => ['worker' => $worker]], 6), $network))->toBeNull();
+})->with([
+    'map labels' => [['forest.environment_network' => 'none']],
+    'list labels' => [['forest.environment_network=none']],
+]);
+
 it('tells live-updatable changes from those needing a new container', function () {
     $a = ResourceLimits::fromArray(['memory_limit' => 256, 'cpus' => 1]);
 
