@@ -122,6 +122,9 @@ trait PresentsVolumes
             'server_id' => $backup->server_id,
             'schedule_id' => $backup->schedule_id,
             'storage_provider_id' => $backup->storage_provider_id,
+            'backend' => $backup->backend->value,
+            'kopia_snapshot_id' => $backup->kopia_snapshot_id,
+            'kopia_root_id' => $backup->kopia_root_id,
             'trigger' => $backup->trigger,
             'consistency' => $backup->consistency->value,
             'status' => $backup->status->value,
@@ -150,6 +153,7 @@ trait PresentsVolumes
     {
         return [
             'id' => $schedule->id,
+            'backend' => $schedule->backend->value,
             'managed' => app(ManagedResources::class)->managed('backup_schedule', $schedule->id)->toArray(),
             'storage_provider_id' => $schedule->storage_provider_id,
             'cron' => $schedule->cron,
@@ -191,7 +195,7 @@ trait PresentsVolumes
             'step' => $operation->step,
             'error' => $operation->error,
             'meta' => array_intersect_key((array) $operation->meta, array_flip(['path', 'from', 'to', 'source_id', 'source_name', 'backup_id', 'swap_from'])),
-            'result' => array_intersect_key((array) $operation->result, array_flip(['bytes', 'files', 'size_bytes', 'name', 'format', 'redeployed', 'source_kept'])),
+            'result' => array_intersect_key((array) $operation->result, array_flip(['bytes', 'files', 'size_bytes', 'name', 'format', 'redeployed', 'source_kept', 'restored_paths'])),
             'created_at' => $operation->created_at->toIso8601String(),
             'finished_at' => $operation->finished_at?->toIso8601String(),
         ];

@@ -8,6 +8,7 @@ use Forest\Databases\Application\Actions\InstanceLifecycle;
 use Forest\Databases\Application\Actions\UpdateInstance;
 use Forest\Databases\Application\Actions\UpgradeInstance;
 use Forest\Databases\Application\ConnectionInfo;
+use Forest\Databases\Contracts\KopiaStorage;
 use Forest\Databases\Domain\Enums\Engine;
 use Forest\Databases\Domain\Enums\InstanceStatus;
 use Forest\Databases\Domain\Models\Backup;
@@ -123,6 +124,7 @@ final class DatabaseInstanceController extends Controller
             'restores' => $restores->map(fn (Restore $restore) => $this->presentRestore($restore))->values(),
             'pitr' => $this->presentPitr($instance),
             'storageProviders' => $this->providers($organizationId),
+            'kopia' => app(KopiaStorage::class)->repository($organizationId)?->toArray(),
             'restoreTargets' => $this->restoreTargets($instance),
             'options' => $this->instanceOptions($instance),
             'can' => $this->abilities($user, $organizationId),

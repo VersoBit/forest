@@ -175,4 +175,21 @@ return [
     // Off by default: otherwise any storage admin could make the control plane probe internal services.
     // Ignored on a managed install (controlplane.managed).
     'allow_private_endpoints' => (bool) env('FOREST_STORAGE_ALLOW_PRIVATE_ENDPOINTS', false),
+
+    // Per-organization direct-to-S3 Kopia repositories (opt-in alternative to FKB1 backups).
+    'kopia' => [
+        'binary' => env('FOREST_KOPIA_BINARY', 'kopia'),
+        'version' => '0.23.1',
+        'binaries_path' => env('FOREST_KOPIA_BINARIES_PATH'),
+        'checksums' => [
+            'amd64' => '416d0f84a3dbb321a8b2d8f0997b1a0a6e915babe79ee76fa6e4d2bd1e1c5178',
+            'arm64' => 'a4ffbc019e0b0f932e2632054e73ec521dc1e80172a00095369c53ecf4e5a6cb',
+        ],
+        'upstream_url' => 'https://github.com/kopia/kopia/releases/download/v{version}/kopia-{version}-linux-{arch_release}.tar.gz',
+        'maintenance_owner' => 'forest@forest-cp',
+        'timeouts' => [
+            'cli' => 300,
+            'maintenance' => 1800,
+        ],
+    ],
 ];

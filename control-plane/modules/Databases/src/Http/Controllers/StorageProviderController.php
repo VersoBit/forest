@@ -5,7 +5,9 @@ namespace Forest\Databases\Http\Controllers;
 use Forest\Databases\Application\Actions\DeleteStorageProvider;
 use Forest\Databases\Application\Actions\SaveStorageProvider;
 use Forest\Databases\Application\Actions\VerifyStorageProvider;
+use Forest\Databases\Contracts\KopiaStorage;
 use Forest\Databases\Domain\Enums\StorageDriver;
+use Forest\Databases\Domain\Models\KopiaRepository;
 use Forest\Databases\Domain\Models\StorageProvider;
 use Forest\Databases\Domain\Policies\DatabasesPolicy;
 use Forest\Identity\Contracts\CurrentOrganization;
@@ -26,7 +28,7 @@ final class StorageProviderController extends Controller
         private readonly OrganizationAccess $access,
     ) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request, KopiaStorage $kopia): Response
     {
         $organizationId = $this->organization->requireId();
         $this->access->authorize($request->user(), $organizationId, DatabasesPolicy::VIEW);
@@ -41,6 +43,8 @@ final class StorageProviderController extends Controller
                 'default_region' => $driver->defaultRegion(),
                 'region_hint' => $driver->regionHint(),
             ])->values(),
+            'kopia' => $kopia->repository($organizationId)?->toArray(),
+            'kopia_compressions' => KopiaRepository::COMPRESSIONS,
             'can' => ['manage' => $this->access->can($request->user(), $organizationId, DatabasesPolicy::STORAGE)],
         ]);
     }

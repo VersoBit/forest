@@ -2,6 +2,7 @@
 
 namespace Forest\Volumes\Domain\Models;
 
+use Forest\Databases\Contracts\BackupBackend;
 use Forest\Databases\Contracts\DrillFrequency;
 use Forest\Volumes\Domain\Enums\Consistency;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -15,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property string $organization_id
  * @property string $volume_id
  * @property ?string $storage_provider_id a Databases storage provider (BackupStorage); null once it was deleted
+ * @property BackupBackend $backend
  * @property string $cron 5-field cron expression, evaluated in UTC
  * @property ?int $retention_count keep at most N successful backups
  * @property ?int $retention_days delete successful backups older than N days
@@ -46,6 +48,7 @@ class BackupSchedule extends Model
     protected function casts(): array
     {
         return [
+            'backend' => BackupBackend::class,
             'consistency' => Consistency::class,
             'drill' => DrillFrequency::class,
             'last_drill_at' => 'datetime',
@@ -56,6 +59,11 @@ class BackupSchedule extends Model
             'last_run_at' => 'datetime',
             'next_run_at' => 'datetime',
         ];
+    }
+
+    public function isKopia(): bool
+    {
+        return $this->backend === BackupBackend::Kopia;
     }
 
     /**

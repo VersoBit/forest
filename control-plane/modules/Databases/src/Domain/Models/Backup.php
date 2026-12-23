@@ -2,6 +2,7 @@
 
 namespace Forest\Databases\Domain\Models;
 
+use Forest\Databases\Contracts\BackupBackend;
 use Forest\Databases\Domain\Enums\BackupStatus;
 use Forest\Databases\Domain\Enums\Compression;
 use Forest\Databases\Domain\Enums\Engine;
@@ -25,6 +26,13 @@ use Illuminate\Support\Carbon;
  * @property string $database_name
  * @property Engine $engine
  * @property ?string $storage_provider_id
+ * @property BackupBackend $backend
+ * @property ?string $kopia_repository_id
+ * @property ?string $kopia_snapshot_id
+ * @property ?string $kopia_root_id
+ * @property ?string $kopia_source_host
+ * @property ?string $kopia_source_path
+ * @property ?string $kopia_format
  * @property string $object_key
  * @property Compression $compression
  * @property ?string $encryption_mode cp|customer
@@ -79,6 +87,7 @@ class Backup extends Model
     protected function casts(): array
     {
         return [
+            'backend' => BackupBackend::class,
             'engine' => Engine::class,
             'compression' => Compression::class,
             'status' => BackupStatus::class,
@@ -104,9 +113,24 @@ class Backup extends Model
         return $this->belongsTo(StorageProvider::class);
     }
 
+    public function isKopia(): bool
+    {
+        return $this->backend === BackupBackend::Kopia;
+    }
+
     public function isRestorable(): bool
     {
-        return $this->status === BackupStatus::Succeeded && $this->sha256 !== null && $this->storage_provider_id !== null
+        if ($this->status !== BackupStatus::Succeeded || $this->storage_provider_id === null) {
+            return false;
+        }
+
+        if ($this->isKopia()) {
+            return $this->kopia_repository_id !== null
+                && $this->kopia_snapshot_id !== null
+                && $this->kopia_root_id !== null;
+        }
+
+        return $this->sha256 !== null
             && ($this->encryption_mode === BackupKeys::CUSTOMER || ($this->encryption_mode === BackupKeys::CP && $this->wrapped_key !== null));
     }
 

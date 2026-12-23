@@ -12,13 +12,22 @@ import { router, useForm } from '@inertiajs/react';
 import { formatDistanceToNow } from 'date-fns';
 import { FlaskConical, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
-import { isKeyValue, type DatabaseInstance, type DatabaseRow, type ScheduleRow, type StorageOption } from '../types';
+import {
+    isKeyValue,
+    type BackupBackend,
+    type DatabaseInstance,
+    type DatabaseRow,
+    type KopiaRepositorySummary,
+    type ScheduleRow,
+    type StorageOption,
+} from '../types';
 
 interface Props {
     instance: DatabaseInstance;
     schedules: ScheduleRow[];
     databases: DatabaseRow[];
     storageProviders: StorageOption[];
+    kopia?: KopiaRepositorySummary | null;
     canManage: boolean;
     /** The organization's other servers drills may run on. */
     drillServers?: { id: string; name: string }[];
@@ -33,6 +42,7 @@ const PRESETS = [
 
 interface ScheduleForm {
     name: string;
+    backend: BackupBackend;
     storage_provider_id: string;
     database_ids: string[];
     cron: string;
@@ -41,13 +51,16 @@ interface ScheduleForm {
     enabled: boolean;
 }
 
-export function SchedulesCard({ instance, schedules, databases, storageProviders, canManage, drillServers = [] }: Props) {
+export function SchedulesCard({ instance, schedules, databases, storageProviders, kopia = null, canManage, drillServers = [] }: Props) {
     const [editing, setEditing] = useState<ScheduleRow | 'new' | null>(null);
     const [protection, setProtection] = useState<ProtectionValue>(protectionFrom());
     const withQuery = !isKeyValue(instance.engine);
+    const kopiaReady = !!kopia?.ready;
+    const defaultBackend: BackupBackend = kopiaReady && kopia?.default_for_new ? 'kopia' : 'fkb1';
     const [deleting, setDeleting] = useState<ScheduleRow | null>(null);
     const form = useForm<ScheduleForm>({
         name: 'Nightly',
+        backend: defaultBackend,
         storage_provider_id: storageProviders[0]?.id ?? '',
         database_ids: [],
         cron: '0 3 * * *',
@@ -62,6 +75,7 @@ export function SchedulesCard({ instance, schedules, databases, storageProviders
         if (schedule === 'new') {
             form.setData({
                 name: 'Nightly',
+                backend: defaultBackend,
                 storage_provider_id: storageProviders[0]?.id ?? '',
                 database_ids: databases.map((d) => d.id),
                 cron: '0 3 * * *',
@@ -73,6 +87,7 @@ export function SchedulesCard({ instance, schedules, databases, storageProviders
         } else {
             form.setData({
                 name: schedule.name,
+                backend: schedule.backend ?? 'fkb1',
                 storage_provider_id: schedule.storage_provider_id,
                 database_ids: schedule.database_ids,
                 cron: schedule.cron,
@@ -84,6 +99,23 @@ export function SchedulesCard({ instance, schedules, databases, storageProviders
         }
 
         setEditing(schedule);
+    };
+
+    const enableKopiaQuick = () => {
+        if (!kopiaReady || databases.length === 0) return;
+        router.post(
+            `/databases/instances/${instance.id}/schedules`,
+            {
+                name: 'Kopia hourly',
+                backend: 'kopia',
+                storage_provider_id: kopia?.storage_provider_id ?? null,
+                database_ids: databases.map((d) => d.id),
+                cron: '0 * * * *',
+                retention_count: 24,
+                enabled: true,
+            },
+            { preserveScroll: true },
+        );
     };
 
     const submit: FormEventHandler = (event) => {
@@ -112,14 +144,21 @@ export function SchedulesCard({ instance, schedules, databases, storageProviders
             <CardHeader className="flex flex-row items-center justify-between gap-2 border-b py-4">
                 <CardTitle className="text-base">Backup schedules</CardTitle>
                 {canManage && (
-                    <Button
-                        size="sm"
-                        onClick={() => open('new')}
-                        disabled={storageProviders.length === 0 || databases.length === 0}
-                        title={storageProviders.length === 0 ? 'Add a storage provider first' : undefined}
-                    >
-                        <Plus /> New schedule
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        {kopiaReady && schedules.length === 0 && databases.length > 0 && (
+                            <Button size="sm" variant="outline" onClick={enableKopiaQuick}>
+                                Enable Kopia schedule
+                            </Button>
+                        )}
+                        <Button
+                            size="sm"
+                            onClick={() => open('new')}
+                            disabled={(storageProviders.length === 0 && !kopiaReady) || databases.length === 0}
+                            title={storageProviders.length === 0 && !kopiaReady ? 'Add a storage provider first' : undefined}
+                        >
+                            <Plus /> New schedule
+                        </Button>
+                    </div>
                 )}
             </CardHeader>
             <CardContent className="px-0">
@@ -137,11 +176,16 @@ export function SchedulesCard({ instance, schedules, databases, storageProviders
                                         <ManagedBadge config={schedule.managed} />
                                     </div>
                                     <div className="text-muted-foreground text-xs">
+                                        {schedule.backend === 'kopia' ? 'Kopia · ' : ''}
                                         <span className="font-mono">{schedule.cron}</span> UTC → {schedule.storage_provider} ·{' '}
                                         {schedule.databases.join(', ')} · keep {schedule.retention_count ?? '∞'} /{' '}
                                         {schedule.retention_days ? `${schedule.retention_days}d` : '∞'} ·{' '}
-                                        {schedule.encryption_mode === 'customer' ? 'your age key' : 'keys held by Forest'} ·{' '}
-                                        {schedule.drill === 'off' ? 'no drills' : `${schedule.drill} drills`}
+                                        {schedule.backend === 'kopia'
+                                            ? 'org Kopia key'
+                                            : schedule.encryption_mode === 'customer'
+                                              ? 'your age key'
+                                              : 'keys held by Forest'}{' '}
+                                        · {schedule.drill === 'off' ? 'no drills' : `${schedule.drill} drills`}
                                     </div>
                                     {schedule.drills.length > 0 && (
                                         <div className="mt-1">
@@ -216,22 +260,46 @@ export function SchedulesCard({ instance, schedules, databases, storageProviders
                                 <Input id="schedule-name" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} />
                                 <InputError message={form.errors.name} />
                             </div>
-                            <div className="grid gap-2">
-                                <Label>Storage provider</Label>
-                                <Select value={form.data.storage_provider_id} onValueChange={(value) => form.setData('storage_provider_id', value)}>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Choose" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {storageProviders.map((provider) => (
-                                            <SelectItem key={provider.id} value={provider.id}>
-                                                {provider.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                <InputError message={form.errors.storage_provider_id} />
-                            </div>
+                            {kopiaReady && (
+                                <div className="grid gap-2">
+                                    <Label>Backup engine</Label>
+                                    <Select value={form.data.backend} onValueChange={(value) => form.setData('backend', value as BackupBackend)}>
+                                        <SelectTrigger>
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="fkb1">Standard (FKB1)</SelectItem>
+                                            <SelectItem value="kopia">Kopia (Direct to S3)</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <InputError message={form.errors.backend} />
+                                </div>
+                            )}
+                            {form.data.backend === 'kopia' ? (
+                                <div className="text-muted-foreground grid content-center text-xs sm:col-span-2">
+                                    Stores snapshots in the organization Kopia repository ({kopia?.bucket}/{kopia?.full_prefix}).
+                                </div>
+                            ) : (
+                                <div className="grid gap-2">
+                                    <Label>Storage provider</Label>
+                                    <Select
+                                        value={form.data.storage_provider_id}
+                                        onValueChange={(value) => form.setData('storage_provider_id', value)}
+                                    >
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Choose" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {storageProviders.map((provider) => (
+                                                <SelectItem key={provider.id} value={provider.id}>
+                                                    {provider.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <InputError message={form.errors.storage_provider_id} />
+                                </div>
+                            )}
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor="schedule-cron">Schedule (cron)</Label>
@@ -303,6 +371,7 @@ export function SchedulesCard({ instance, schedules, databases, storageProviders
                             errors={form.errors as Record<string, string | undefined>}
                             servers={drillServers}
                             withQuery={withQuery}
+                            kopia={form.data.backend === 'kopia'}
                         />
                         <label className="flex items-center gap-2 text-sm">
                             <Checkbox checked={form.data.enabled} onCheckedChange={(value) => form.setData('enabled', value === true)} />

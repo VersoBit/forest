@@ -146,9 +146,40 @@ export interface DatabaseUserRow {
     created_at: string;
 }
 
+export type BackupBackend = 'fkb1' | 'kopia';
+
+export interface KopiaRepositorySummary {
+    id: string;
+    storage_provider_id: string;
+    storage_provider_name: string;
+    bucket: string;
+    prefix: string;
+    full_prefix: string;
+    compression: string;
+    object_lock_enabled: boolean;
+    object_lock_days: number;
+    default_for_new: boolean;
+    status: string;
+    status_message: string | null;
+    ready: boolean;
+    initialized_at: string | null;
+    verified_at: string | null;
+    last_maintenance_at: string | null;
+    last_maintenance_status: string | null;
+    last_maintenance_error: string | null;
+    retention: {
+        hourly: number | null;
+        daily: number | null;
+        weekly: number | null;
+        monthly: number | null;
+        annual: number | null;
+    };
+}
+
 export interface ScheduleRow {
     id: string;
     name: string;
+    backend?: BackupBackend;
     /** The unit's `backups` in forest.yaml: read-only here. */
     managed?: ManagedConfig | null;
     cron: string;
@@ -182,6 +213,10 @@ export interface BackupRow {
     engine: EngineName;
     engine_version: string | null;
     storage_provider: string | null;
+    backend?: BackupBackend;
+    kopia_snapshot_id?: string | null;
+    kopia_root_id?: string | null;
+    kopia_format?: string | null;
     object_key: string;
     compression: 'zstd';
     /** Null: taken before encryption (not restorable). */

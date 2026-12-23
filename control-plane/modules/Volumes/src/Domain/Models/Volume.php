@@ -142,6 +142,14 @@ class Volume extends Model
         return $this->attachments->contains(fn (Attachment $attachment) => $attachment->attachable_type === AttachableType::Database);
     }
 
+    /** Whether this volume can be backed up with Kopia (docker, sized, or shared_path directory). */
+    public function supportsKopia(): bool
+    {
+        return $this->kind->supportsKopia()
+            && ! $this->holdsDatabase()
+            && ! ($this->kind === VolumeKind::SharedPath && $this->sharedFile());
+    }
+
     /** Fraction of its limit in use (sized volumes; null when unknown). */
     public function usage(): ?float
     {

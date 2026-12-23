@@ -3,7 +3,10 @@
 namespace Forest\Databases\Application\Actions;
 
 use Forest\Databases\Application\AgentCommands;
+use Forest\Databases\Contracts\BackupBackend;
 use Forest\Databases\Contracts\DrillFrequency;
+use Forest\Databases\Contracts\Exceptions\KopiaUnavailable;
+use Forest\Databases\Contracts\KopiaStorage;
 use Forest\Databases\Domain\Enums\BackupStatus;
 use Forest\Databases\Domain\Enums\Compression;
 use Forest\Databases\Domain\Enums\ResourceStatus;
@@ -16,6 +19,7 @@ use Forest\Databases\Infrastructure\CommandPayloads;
 use Forest\Databases\Infrastructure\ObjectStorage\ObjectStores;
 use Forest\Identity\Contracts\AuditLog;
 use Forest\Kernel\Security\BackupKeys;
+use Forest\Servers\Contracts\ServerDirectory;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -34,6 +38,8 @@ final class RunBackup
         private readonly ObjectStores $stores,
         private readonly BackupKeys $keys,
         private readonly AuditLog $audit,
+        private readonly KopiaStorage $kopia,
+        private readonly ServerDirectory $servers,
     ) {}
 
     /**
@@ -42,11 +48,22 @@ final class RunBackup
      */
     public function __invoke(
         Database $database,
-        StorageProvider $provider,
+        ?StorageProvider $provider = null,
         string $trigger = 'manual',
         ?BackupSchedule $schedule = null,
         ?string $actorId = null,
+        ?BackupBackend $backend = null,
     ): Backup {
+        $backend ??= $schedule?->backend ?? BackupBackend::Fkb1;
+
+        if ($backend === BackupBackend::Kopia) {
+            return $this->runKopia($database, $trigger, $schedule, $actorId);
+        }
+
+        if ($provider === null || $provider->organization_id !== $database->organization_id) {
+            throw ValidationException::withMessages(['storage_provider_id' => 'Choose a storage provider of this organization.']);
+        }
+
         $scheduleId = $schedule?->id;
         $compression = Compression::Zstd;
         // A customer-held schedule never falls back to keys Forest holds: without a valid recipient, the backup fails.
@@ -55,10 +72,6 @@ final class RunBackup
         $instance = $database->instance;
         $background = $trigger === 'scheduled';
         $noun = $instance->engine->isKeyValue() ? 'Instance' : 'Database';
-
-        if ($provider->organization_id !== $database->organization_id) {
-            throw ValidationException::withMessages(['storage_provider_id' => 'Choose a storage provider of this organization.']);
-        }
 
         if (! $background && ($database->status !== ResourceStatus::Active || ! $instance->isRunning())) {
             throw ValidationException::withMessages(['database' => "{$noun} \"{$database->name}\" is not active."]);
@@ -144,6 +157,94 @@ final class RunBackup
             'storage_provider' => $provider->name,
             'trigger' => $trigger,
             'encryption' => $backup->encryption_mode,
+        ], $database->organization_id);
+
+        return $backup;
+    }
+
+    private function runKopia(Database $database, string $trigger, ?BackupSchedule $schedule, ?string $actorId): Backup
+    {
+        $instance = $database->instance;
+        $background = $trigger === 'scheduled';
+        $noun = $instance->engine->isKeyValue() ? 'Instance' : 'Database';
+
+        if (! $background && ($database->status !== ResourceStatus::Active || ! $instance->isRunning())) {
+            throw ValidationException::withMessages(['database' => "{$noun} \"{$database->name}\" is not active."]);
+        }
+
+        $backup = new Backup;
+        $backup->id = strtolower((string) Str::ulid());
+        $backup->fill([
+            'organization_id' => $database->organization_id,
+            'schedule_id' => $schedule?->id,
+            'database_id' => $database->id,
+            'database_instance_id' => $instance->id,
+            'server_id' => $database->server_id,
+            'server_name' => $instance->server_name,
+            'instance_name' => $instance->name,
+            'database_name' => $database->name,
+            'engine' => $instance->engine,
+            'engine_version' => $instance->version,
+            'backend' => BackupBackend::Kopia,
+            'object_key' => '',
+            'compression' => Compression::Zstd,
+            'encryption_mode' => BackupKeys::CP,
+            'cipher' => 'kopia',
+            'trigger' => $trigger,
+            'status' => BackupStatus::Pending,
+            'requested_by' => $actorId,
+        ]);
+
+        if ($database->status !== ResourceStatus::Active || ! $instance->isRunning()) {
+            $backup->fill(['status' => BackupStatus::Failed, 'error' => $database->status !== ResourceStatus::Active ? "{$noun} is {$database->status->value}." : "The database server is {$instance->status->value}.", 'finished_at' => now()])->save();
+            $this->failed($backup);
+
+            return $backup;
+        }
+
+        $server = $this->servers->find($database->server_id);
+
+        try {
+            $connection = $this->kopia->connection($database->organization_id, serverArch: $server?->arch);
+        } catch (KopiaUnavailable $e) {
+            if (! $background) {
+                throw ValidationException::withMessages(['backend' => $e->getMessage()]);
+            }
+
+            $backup->fill(['status' => BackupStatus::Failed, 'error' => $e->getMessage(), 'finished_at' => now()])->save();
+            $this->failed($backup);
+
+            return $backup;
+        }
+
+        $backup->fill([
+            'storage_provider_id' => $connection->storageProviderId,
+            'kopia_repository_id' => $connection->repositoryId,
+        ]);
+
+        $counts = $schedule !== null && $schedule->drill !== DrillFrequency::Off;
+        $payload = CommandPayloads::kopiaBackup($instance, $database->name, $connection->payload, $counts);
+        $key = "kopia.db.backup:{$backup->id}";
+        $timeout = (int) config('databases.timeouts.backup', 3600);
+
+        $handle = $background
+            ? $this->commands->tryDispatch($database->server_id, 'kopia.db.backup', $payload, $timeout, $key)
+            : $this->commands->dispatch($database->server_id, 'kopia.db.backup', $payload, $timeout, $key, 'database');
+
+        if (! $handle) {
+            $backup->fill(['status' => BackupStatus::Failed, 'error' => AgentCommands::NOT_CONNECTED, 'finished_at' => now()])->save();
+            $this->failed($backup);
+
+            return $backup;
+        }
+
+        $backup->fill(['command_id' => $handle->id, 'started_at' => now()])->save();
+
+        $this->audit->record('databases.backup_started', 'backup', $backup->id, [
+            'database' => $database->name,
+            'instance_id' => $instance->id,
+            'backend' => BackupBackend::Kopia->value,
+            'trigger' => $trigger,
         ], $database->organization_id);
 
         return $backup;

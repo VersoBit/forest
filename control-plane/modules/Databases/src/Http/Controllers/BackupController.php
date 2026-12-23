@@ -88,6 +88,10 @@ final class BackupController extends Controller
     {
         $this->authorize('restore', $backup);
 
+        if ($backup->isKopia()) {
+            throw ValidationException::withMessages(['backup' => 'Kopia backups use your organization repository password. Export the Recovery Kit under Settings → Backup storage.']);
+        }
+
         if ($backup->isCustomerHeld() || $backup->wrapped_key === null || $backup->encryption_mode !== BackupKeys::CP) {
             throw ValidationException::withMessages(['backup' => $backup->isCustomerHeld()
                 ? 'This backup\'s key is customer-held: Forest never had it. Use your age identity with forest-restore.'
@@ -118,6 +122,10 @@ final class BackupController extends Controller
     public function download(Request $request, Backup $backup, ObjectStores $stores, AuditLog $audit): RedirectResponse|JsonResponse
     {
         $this->authorize('restore', $backup);
+
+        if ($backup->isKopia()) {
+            throw ValidationException::withMessages(['backup' => 'Kopia snapshots are stored in chunks and cannot be downloaded directly as one file. Restore through Forest or use the Kopia CLI with your Recovery Kit.']);
+        }
 
         if (! $backup->isRestorable() || ! $backup->storageProvider) {
             throw ValidationException::withMessages(['backup' => 'Only successful backups whose storage provider still exists can be downloaded.']);

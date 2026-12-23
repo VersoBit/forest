@@ -42,6 +42,7 @@ var Catalogue = []string{
 	"docker.pull", "docker.run", "docker.stop", "docker.compose.up", "docker.compose.down", "docker.compose.pull", "docker.compose.ps", "docker.compose.restart", "docker.prune", "docker.update",
 	"telemetry.configure",
 	"volume.create", "volume.resize", "volume.delete", "volume.inventory", "volume.archive", "volume.restore", "volume.clone", "volume.browse", "volume.download", "volume.drill",
+	"kopia.volume.backup", "kopia.volume.restore", "kopia.volume.drill", "kopia.db.backup", "kopia.db.restore", "kopia.db.drill",
 	"terminal.open", "terminal.input", "terminal.resize", "terminal.close",
 	"security.audit", "security.fix", "security.undo",
 	"sandbox.prepare", "sandbox.create", "sandbox.exec", "sandbox.files.read", "sandbox.files.list", "sandbox.files.write", "sandbox.files.delete",

@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/kopia.db.restore.schema.json",
+  "title": "kopia.db.restore — stream a Kopia database/keystore snapshot via `kopia show` into `forest-db restore logical` (with optional SHA-256 verification)",
+  "x-forest-forget-secrets": [
+    "kopia.access_key_id",
+    "kopia.secret_access_key",
+    "kopia.password"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "instance",
+    "engine",
+    "database",
+    "kopia",
+    "root_id"
+  ],
+  "properties": {
+    "instance": {
+      "type": "string",
+      "pattern": "^[0-9a-z]{26}$"
+    },
+    "engine": {
+      "enum": [
+        "postgres",
+        "mysql",
+        "mariadb",
+        "redis",
+        "valkey"
+      ]
+    },
+    "database": {
+      "type": "string"
+    },
+    "kopia": {
+      "$ref": "#/$defs/kopia"
+    },
+    "root_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "filename": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "plaintext_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "owner": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,62}$"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "engine": {
+            "enum": [
+              "postgres",
+              "mysql",
+              "mariadb"
+            ]
+          }
+        },
+        "required": [
+          "engine"
+        ]
+      },
+      "then": {
+        "properties": {
+          "database": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,62}$"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "kopia": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "endpoint",
+        "bucket",
+        "access_key_id",
+        "secret_access_key",
+        "password",
+        "source_host",
+        "binary"
+      ],
+      "properties": {
+        "endpoint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "region": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "bucket": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$"
+        },
+        "prefix": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "disable_tls": {
+          "type": "boolean",
+          "default": false
+        },
+        "access_key_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "secret: ephemeral S3 access key id"
+        },
+        "secret_access_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "secret: ephemeral S3 secret access key"
+        },
+        "password": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 256,
+          "description": "secret: Kopia repository password"
+        },
+        "source_host": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        "source_user": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "default": "forest"
+        },
+        "binary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "url",
+            "sha256",
+            "format"
+          ],
+          "properties": {
+            "version": {
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+            },
+            "url": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "format": {
+              "enum": [
+                "binary",
+                "tar.gz"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bytes"
+      ],
+      "properties": {
+        "bytes": {
+          "type": "integer"
+        },
+        "duration_ms": {
+          "type": "integer"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

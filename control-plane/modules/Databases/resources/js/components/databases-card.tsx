@@ -11,28 +11,34 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useForm } from '@inertiajs/react';
 import { Archive, Plus, Trash2 } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
-import { type DatabaseInstance, type DatabaseRow, type StorageOption } from '../types';
+import { type BackupBackend, type DatabaseInstance, type DatabaseRow, type KopiaRepositorySummary, type StorageOption } from '../types';
 import { StatusBadge } from './database-ui';
 
 interface Props {
     instance: DatabaseInstance;
     databases: DatabaseRow[];
     storageProviders: StorageOption[];
+    kopia?: KopiaRepositorySummary | null;
     canManage: boolean;
     defaults: { charset: string | null; collation: string | null };
 }
 
-export function DatabasesCard({ instance, databases, storageProviders, canManage, defaults }: Props) {
+export function DatabasesCard({ instance, databases, storageProviders, kopia = null, canManage, defaults }: Props) {
     const [creating, setCreating] = useState(false);
     const [deleting, setDeleting] = useState<DatabaseRow | null>(null);
     const [backingUp, setBackingUp] = useState<DatabaseRow | null>(null);
     const keyValue = instance.kind === 'key_value';
     const mysql = instance.engine === 'mysql' || instance.engine === 'mariadb';
     const noun = keyValue ? 'keyspace' : 'database';
+    const kopiaReady = !!kopia?.ready;
+    const defaultBackend: BackupBackend = kopiaReady && kopia?.default_for_new ? 'kopia' : 'fkb1';
 
     const create = useForm({ name: '', charset: '', collation: '', with_user: true, user: { username: '', password: '' } });
     const destroy = useForm({ confirm: '' });
-    const backup = useForm({ storage_provider_id: storageProviders[0]?.id ?? '' });
+    const backup = useForm<{ storage_provider_id: string; backend: BackupBackend }>({
+        storage_provider_id: storageProviders[0]?.id ?? '',
+        backend: defaultBackend,
+    });
 
     const submitCreate: FormEventHandler = (event) => {
         event.preventDefault();
@@ -111,8 +117,8 @@ export function DatabasesCard({ instance, databases, storageProviders, canManage
                                             <Button
                                                 variant="ghost"
                                                 size="icon"
-                                                disabled={database.status !== 'active' || storageProviders.length === 0}
-                                                title={storageProviders.length === 0 ? 'Add a storage provider first' : 'Back up now'}
+                                                disabled={database.status !== 'active' || (storageProviders.length === 0 && !kopiaReady)}
+                                                title={storageProviders.length === 0 && !kopiaReady ? 'Add a storage provider first' : 'Back up now'}
                                                 aria-label={`Back up ${database.name}`}
                                                 onClick={() => setBackingUp(database)}
                                             >
@@ -256,29 +262,59 @@ export function DatabasesCard({ instance, databases, storageProviders, canManage
                                 The agent dumps the database and uploads it straight to the bucket via a presigned URL.
                             </DialogDescription>
                         </DialogHeader>
-                        <div className="grid gap-2">
-                            <Label>Storage provider</Label>
-                            <Select value={backup.data.storage_provider_id} onValueChange={(value) => backup.setData('storage_provider_id', value)}>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Choose a provider" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {storageProviders.map((provider) => (
-                                        <SelectItem key={provider.id} value={provider.id}>
-                                            {provider.name} ({provider.bucket})
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <InputError message={backup.errors.storage_provider_id} />
-                        </div>
-                        <p className="text-muted-foreground text-xs">Compressed (zstd) and encrypted with a key of its own, held by Forest.</p>
+                        {kopiaReady && (
+                            <div className="grid gap-2">
+                                <Label>Backup engine</Label>
+                                <Select value={backup.data.backend} onValueChange={(value) => backup.setData('backend', value as BackupBackend)}>
+                                    <SelectTrigger>
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="fkb1">Standard (FKB1)</SelectItem>
+                                        <SelectItem value="kopia">Kopia (Direct to S3)</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <InputError message={backup.errors.backend} />
+                            </div>
+                        )}
+                        {backup.data.backend === 'kopia' ? (
+                            <p className="text-muted-foreground text-xs">
+                                Streams straight into your organization Kopia repository ({kopia?.bucket}/{kopia?.full_prefix}) with deduplication.
+                            </p>
+                        ) : (
+                            <>
+                                <div className="grid gap-2">
+                                    <Label>Storage provider</Label>
+                                    <Select
+                                        value={backup.data.storage_provider_id}
+                                        onValueChange={(value) => backup.setData('storage_provider_id', value)}
+                                    >
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Choose a provider" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {storageProviders.map((provider) => (
+                                                <SelectItem key={provider.id} value={provider.id}>
+                                                    {provider.name} ({provider.bucket})
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <InputError message={backup.errors.storage_provider_id} />
+                                </div>
+                                <p className="text-muted-foreground text-xs">
+                                    Compressed (zstd) and encrypted with a key of its own, held by Forest.
+                                </p>
+                            </>
+                        )}
                         <InputError message={(backup.errors as Record<string, string | undefined>).database} />
                         <DialogFooter>
                             <Button type="button" variant="ghost" onClick={() => setBackingUp(null)}>
                                 Cancel
                             </Button>
-                            <Button disabled={backup.processing || !backup.data.storage_provider_id}>Start backup</Button>
+                            <Button disabled={backup.processing || (backup.data.backend !== 'kopia' && !backup.data.storage_provider_id)}>
+                                Start backup
+                            </Button>
                         </DialogFooter>
                     </form>
                 </DialogContent>

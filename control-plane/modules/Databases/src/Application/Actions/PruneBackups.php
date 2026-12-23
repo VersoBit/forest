@@ -2,6 +2,8 @@
 
 namespace Forest\Databases\Application\Actions;
 
+use Forest\Databases\Contracts\Exceptions\KopiaUnavailable;
+use Forest\Databases\Contracts\KopiaStorage;
 use Forest\Databases\Domain\Enums\BackupStatus;
 use Forest\Databases\Domain\Models\Backup;
 use Forest\Databases\Domain\Models\BackupSchedule;
@@ -20,6 +22,7 @@ final class PruneBackups
     public function __construct(
         private readonly ObjectStores $stores,
         private readonly AuditLog $audit,
+        private readonly KopiaStorage $kopia,
     ) {}
 
     /**
@@ -68,6 +71,26 @@ final class PruneBackups
 
     public function prune(Backup $backup): bool
     {
+        if ($backup->isKopia()) {
+            if ($backup->kopia_repository_id === null || $backup->kopia_snapshot_id === null) {
+                $backup->forceFill(['prune_error' => 'Kopia snapshot reference is missing.'])->save();
+
+                return false;
+            }
+
+            try {
+                $this->kopia->deleteSnapshot($backup->organization_id, $backup->kopia_repository_id, $backup->kopia_snapshot_id);
+            } catch (KopiaUnavailable $e) {
+                $backup->forceFill(['prune_error' => mb_substr($e->getMessage(), 0, 1000)])->save();
+
+                return false;
+            }
+
+            $backup->forceFill(['status' => BackupStatus::Pruned, 'pruned_at' => now(), 'prune_error' => null])->save();
+
+            return true;
+        }
+
         if (! $backup->storageProvider) {
             $backup->forceFill(['prune_error' => 'Storage provider was deleted.'])->save();
 

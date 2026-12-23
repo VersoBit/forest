@@ -3,9 +3,12 @@
 namespace Forest\Volumes\Application;
 
 use Forest\Databases\Contracts\BackupStorage;
+use Forest\Databases\Contracts\Exceptions\KopiaUnavailable;
 use Forest\Databases\Contracts\Exceptions\StorageUnavailable;
+use Forest\Databases\Contracts\KopiaStorage;
 use Forest\Kernel\Security\BackupKeys;
 use Forest\Kernel\Security\DecryptionFailed;
+use Forest\Servers\Contracts\ServerDirectory;
 use Forest\Volumes\Application\Actions\PruneVolumeBackups;
 use Forest\Volumes\Domain\Enums\BackupStatus;
 use Forest\Volumes\Domain\Enums\OperationKind;
@@ -30,6 +33,8 @@ final class Transfers
         private readonly Redeployer $redeployer,
         private readonly PruneVolumeBackups $prune,
         private readonly BackupKeys $keys,
+        private readonly KopiaStorage $kopia,
+        private readonly ServerDirectory $servers,
     ) {}
 
     /**
@@ -41,6 +46,41 @@ final class Transfers
      */
     public function restore(Operation $operation, VolumeBackup $backup, Volume $target, bool $background = false, #[\SensitiveParameter] ?string $identity = null): bool
     {
+        if ($backup->isKopia()) {
+            $server = $this->servers->find((string) $target->server_id);
+
+            try {
+                $connection = $this->kopia->connection($backup->organization_id, $backup->kopia_repository_id, $server?->arch);
+            } catch (KopiaUnavailable $e) {
+                $this->failed($operation, $target, $e->getMessage());
+
+                return false;
+            }
+
+            $payload = array_filter([
+                'mode' => 'volume',
+                ...AgentCommands::createPayload($target),
+                'kopia' => $connection->payload,
+                'root_id' => $backup->kopia_root_id,
+            ], fn ($v) => $v !== null);
+            $key = "kopia.volume.restore:{$operation->id}";
+
+            $handle = $background
+                ? $this->commands->tryDispatch((string) $target->server_id, 'kopia.volume.restore', $payload, $key)
+                : $this->commands->dispatch((string) $target->server_id, 'kopia.volume.restore', $payload, $key, 'server_id');
+
+            if ($handle === null) {
+                $this->failed($operation, $target, AgentCommands::NOT_CONNECTED);
+
+                return false;
+            }
+
+            $target->forceFill(['command_id' => $handle->id])->save();
+            $operation->forceFill(['step' => 'restore', 'command_id' => $handle->id, 'meta' => [...(array) $operation->meta, 'backup_id' => $backup->id]])->save();
+
+            return true;
+        }
+
         try {
             $url = $this->storage->presignGet($backup->organization_id, (string) $backup->storage_provider_id, $backup->object_key);
             $encryption = $this->keys->opening((string) $backup->encryption_mode, $backup->wrapped_key, $backup->organization_id, $backup->id, $identity);

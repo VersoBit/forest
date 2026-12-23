@@ -125,6 +125,7 @@ trait PresentsDatabases
         return [
             'id' => $schedule->id,
             'name' => $schedule->name,
+            'backend' => $schedule->backend->value,
             'managed' => app(ManagedResources::class)->managed('backup_schedule', $schedule->id)->toArray(),
             'cron' => $schedule->cron,
             'storage_provider_id' => $schedule->storage_provider_id,
@@ -183,6 +184,10 @@ trait PresentsDatabases
             'engine' => $backup->engine->value,
             'engine_version' => $backup->engine_version,
             'storage_provider' => $backup->storageProvider?->name,
+            'backend' => $backup->backend->value,
+            'kopia_snapshot_id' => $backup->kopia_snapshot_id,
+            'kopia_root_id' => $backup->kopia_root_id,
+            'kopia_format' => $backup->kopia_format,
             'object_key' => $backup->object_key,
             'compression' => $backup->compression->value,
             'encryption_mode' => $backup->encryption_mode,

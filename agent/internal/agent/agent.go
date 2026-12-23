@@ -31,6 +31,7 @@ import (
 	"github.com/VersoBit/forest/agent/internal/fngateway"
 	"github.com/VersoBit/forest/agent/internal/functions"
 	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/kopia"
 	"github.com/VersoBit/forest/agent/internal/localedge"
 	"github.com/VersoBit/forest/agent/internal/metrics"
 	"github.com/VersoBit/forest/agent/internal/netcfg"
@@ -92,6 +93,7 @@ type Components struct {
 	Functions  *functions.Functions
 	DB         *db.DB
 	Volumes    *volumes.Service
+	Kopia      *kopia.Service
 	// Protection holds the block sets and the auth-log observer (docs/plans/network/protection.md).
 	Protection *protect.Protection
 	// Events queues OOM kills and restarts for the heartbeat.
@@ -201,6 +203,9 @@ func Build(d Deps) *Components {
 	vols := volumes.New(volumes.Deps{Runner: d.Runner, FS: d.FS, HTTP: d.HTTP, Docker: docker.NewClient(cfg.DockerSock), Logger: log.With("component", "volumes"),
 		Root: filepath.Join(cfg.StateDir, "volumes"), SitesRoot: cfg.SitesRoot, BindAllow: cfg.BindAllow()})
 	vols.Register(reg)
+	kp := kopia.New(kopia.Deps{Runner: d.Runner, FS: d.FS, HTTP: d.HTTP, DB: dbs, Volumes: vols,
+		RunDir: cfg.RunDir, StateDir: cfg.StateDir, Logger: log.With("component", "kopia")})
+	kp.Register(reg)
 	security.New(security.Deps{Runner: d.Runner, FS: d.FS, Logger: log.With("component", "security"), SitesRoot: cfg.SitesRoot, RunDir: cfg.RunDir,
 		StateDir: cfg.StateDir}).Register(reg)
 	d.Telemetry.Register(reg)
@@ -219,7 +224,7 @@ func Build(d Deps) *Components {
 		Logger: log.With("component", "sandbox"), Root: d.FS.P(filepath.Join(cfg.StateDir, "sandboxes"))})
 	sbx.Register(reg)
 
-	return &Components{Registry: reg, Supervisor: sup, Cron: sched, PTY: terms, Docker: dock, Edge: edgeMgr, Deployer: dep, Functions: fns, DB: dbs, Volumes: vols,
+	return &Components{Registry: reg, Supervisor: sup, Cron: sched, PTY: terms, Docker: dock, Edge: edgeMgr, Deployer: dep, Functions: fns, DB: dbs, Volumes: vols, Kopia: kp,
 		Protection: prot, Events: &resources.Queue{}, Network: network, EBPF: probe, Sandboxes: sbx}
 }
 

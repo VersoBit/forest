@@ -9,6 +9,7 @@ import {
     type DatabaseRow,
     type DatabaseUserRow,
     type InstanceOptions,
+    type KopiaRepositorySummary,
     type RestoreRow,
     type RestoreTarget,
     type ScheduleRow,
@@ -25,6 +26,7 @@ export interface DatabasePanelData {
     backups: BackupRow[];
     restores: RestoreRow[];
     storage_providers: StorageOption[];
+    kopia?: KopiaRepositorySummary | null;
     restore_targets: RestoreTarget[];
     options: InstanceOptions;
     can: { manage: boolean; reveal: boolean; restore: boolean; manage_storage: boolean };

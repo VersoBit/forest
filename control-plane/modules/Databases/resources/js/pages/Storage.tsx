@@ -16,7 +16,8 @@ import { cn } from '@/lib/utils';
 import { router, useForm, usePage } from '@inertiajs/react';
 import { HardDrive, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { useState, type FormEventHandler } from 'react';
-import { type StorageProviderRow } from '../types';
+import { KopiaRepositoryCard } from '../components/kopia-repository-card';
+import { type KopiaRepositorySummary, type StorageProviderRow } from '../types';
 
 interface DriverOption {
     value: StorageProviderRow['driver'];
@@ -29,6 +30,8 @@ interface DriverOption {
 interface Props {
     providers: StorageProviderRow[];
     drivers: DriverOption[];
+    kopia: KopiaRepositorySummary | null;
+    kopia_compressions: string[];
     can: { manage: boolean };
 }
 
@@ -76,7 +79,7 @@ function localErrors(data: ProviderForm): Partial<Record<keyof ProviderForm, str
     return errors;
 }
 
-export default function Storage({ providers, drivers, can }: Props) {
+export default function Storage({ providers, drivers, kopia, kopia_compressions, can }: Props) {
     const [editing, setEditing] = useState<StorageProviderRow | 'new' | null>(null);
     const [deleting, setDeleting] = useState<StorageProviderRow | null>(null);
     const [verifying, setVerifying] = useState<string | null>(null);
@@ -288,6 +291,8 @@ export default function Storage({ providers, drivers, can }: Props) {
                     }
                 />
             )}
+
+            <KopiaRepositoryCard repository={kopia} providers={providers} compressions={kopia_compressions} canManage={can.manage} />
 
             <Dialog
                 open={editing !== null}

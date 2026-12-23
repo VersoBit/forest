@@ -4,9 +4,11 @@ namespace Forest\Databases\Application\Actions;
 
 use Cron\CronExpression;
 use Forest\Databases\Application\DrillQuery;
+use Forest\Databases\Contracts\BackupBackend;
 use Forest\Databases\Contracts\DrillFrequency;
 use Forest\Databases\Domain\Models\BackupSchedule;
 use Forest\Databases\Domain\Models\DatabaseInstance;
+use Forest\Databases\Domain\Models\KopiaRepository;
 use Forest\Databases\Domain\Models\StorageProvider;
 use Forest\Identity\Contracts\AuditLog;
 use Forest\Kernel\Security\BackupKeys;
@@ -30,7 +32,7 @@ final class SaveBackupSchedule
     ) {}
 
     /**
-     * @param  array{name: string, storage_provider_id: string, database_ids: list<string>, cron: string, retention_count?: ?int, retention_days?: ?int, enabled?: ?bool, encryption_mode?: ?string, age_recipient?: ?string, drill?: ?string, drill_query?: ?string, drill_server_id?: ?string}  $data
+     * @param  array{name: string, storage_provider_id?: ?string, backend?: ?string, database_ids: list<string>, cron: string, retention_count?: ?int, retention_days?: ?int, enabled?: ?bool, encryption_mode?: ?string, age_recipient?: ?string, drill?: ?string, drill_query?: ?string, drill_server_id?: ?string}  $data
      */
     public function __invoke(DatabaseInstance $instance, array $data, ?BackupSchedule $schedule = null, ?string $actorId = null): BackupSchedule
     {
@@ -40,7 +42,25 @@ final class SaveBackupSchedule
             throw ValidationException::withMessages(['cron' => 'Enter a 5-field cron expression, e.g. "0 3 * * *".']);
         }
 
-        $providerExists = StorageProvider::query()->where('organization_id', $instance->organization_id)->whereKey($data['storage_provider_id'])->exists();
+        $backend = BackupBackend::tryFrom((string) ($data['backend'] ?? $schedule?->backend?->value ?? BackupBackend::Fkb1->value));
+
+        if ($backend === null) {
+            throw ValidationException::withMessages(['backend' => 'Choose a supported backup engine (fkb1 or kopia).']);
+        }
+
+        $providerId = (string) ($data['storage_provider_id'] ?? $schedule?->storage_provider_id ?? '');
+
+        if ($backend === BackupBackend::Kopia) {
+            $repo = KopiaRepository::query()->with('storageProvider')->where('organization_id', $instance->organization_id)->first();
+
+            if ($repo === null || ! $repo->isReady()) {
+                throw ValidationException::withMessages(['backend' => 'Configure and verify a Kopia repository under Settings → Backup storage first.']);
+            }
+
+            $providerId = $repo->storage_provider_id;
+        }
+
+        $providerExists = StorageProvider::query()->where('organization_id', $instance->organization_id)->whereKey($providerId)->exists();
 
         if (! $providerExists) {
             throw ValidationException::withMessages(['storage_provider_id' => 'Choose a storage provider of this organization.']);
@@ -54,14 +74,15 @@ final class SaveBackupSchedule
         }
 
         $enabled = $data['enabled'] ?? true;
-        $protection = $this->protection($instance, $data, $schedule);
+        $protection = $this->protection($instance, $backend === BackupBackend::Kopia ? [...$data, 'encryption_mode' => BackupKeys::CP, 'age_recipient' => null] : $data, $schedule);
 
-        $schedule = DB::transaction(function () use ($instance, $data, $schedule, $cron, $valid, $enabled, $actorId, $protection) {
+        $schedule = DB::transaction(function () use ($instance, $data, $schedule, $cron, $valid, $enabled, $actorId, $protection, $backend, $providerId) {
             $schedule ??= new BackupSchedule(['organization_id' => $instance->organization_id, 'database_instance_id' => $instance->id, 'created_by' => $actorId]);
             $drillChanged = ! $schedule->exists || $schedule->drill !== $protection['drill'];
             $schedule->fill([
                 'name' => $data['name'],
-                'storage_provider_id' => $data['storage_provider_id'],
+                'backend' => $backend,
+                'storage_provider_id' => $providerId,
                 'cron' => $cron,
                 'retention_count' => $data['retention_count'] ?? null,
                 'retention_days' => $data['retention_days'] ?? null,

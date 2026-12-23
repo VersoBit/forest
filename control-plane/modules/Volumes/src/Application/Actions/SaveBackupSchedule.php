@@ -3,8 +3,10 @@
 namespace Forest\Volumes\Application\Actions;
 
 use Cron\CronExpression;
+use Forest\Databases\Contracts\BackupBackend;
 use Forest\Databases\Contracts\BackupStorage;
 use Forest\Databases\Contracts\DrillFrequency;
+use Forest\Databases\Contracts\KopiaStorage;
 use Forest\Identity\Contracts\AuditLog;
 use Forest\Kernel\Security\BackupKeys;
 use Forest\Projects\Contracts\ProjectDirectory;
@@ -28,6 +30,7 @@ final class SaveBackupSchedule
         private readonly ProjectDirectory $projects,
         private readonly ServerDirectory $servers,
         private readonly AuditLog $audit,
+        private readonly KopiaStorage $kopia,
     ) {}
 
     /**
@@ -35,7 +38,7 @@ final class SaveBackupSchedule
      */
     public function __invoke(
         Volume $volume,
-        string $storageProviderId,
+        ?string $storageProviderId,
         string $cron,
         ?int $retentionCount,
         ?int $retentionDays,
@@ -47,17 +50,36 @@ final class SaveBackupSchedule
         ?string $ageRecipient = null,
         ?string $drill = null,
         ?string $drillServerId = null,
+        ?BackupBackend $backend = null,
     ): BackupSchedule {
-        if (! $volume->kind->portable()) {
-            throw ValidationException::withMessages(['volume' => 'Only Docker and sized volumes can be backed up.']);
-        }
+        $backend ??= $schedule?->backend ?? BackupBackend::Fkb1;
 
-        if ($volume->holdsDatabase()) {
-            throw ValidationException::withMessages(['volume' => 'A database’s data volume is backed up with the database.']);
-        }
+        if ($backend === BackupBackend::Kopia) {
+            if (! $volume->supportsKopia()) {
+                throw ValidationException::withMessages(['volume' => 'Kopia supports Docker volumes, sized volumes, and shared directories (not database data volumes or single shared files).']);
+            }
 
-        if ($this->storage->find($volume->organization_id, $storageProviderId) === null) {
-            throw ValidationException::withMessages(['storage_provider_id' => 'Choose a storage provider of this organization.']);
+            $repo = $this->kopia->repository($volume->organization_id);
+
+            if ($repo === null || ! $repo->isReady()) {
+                throw ValidationException::withMessages(['backend' => 'Configure and verify a Kopia repository under Settings → Backup storage first.']);
+            }
+
+            $storageProviderId = $repo->storageProviderId;
+            $encryptionMode = BackupKeys::CP;
+            $ageRecipient = null;
+        } else {
+            if (! $volume->kind->portable()) {
+                throw ValidationException::withMessages(['volume' => 'Only Docker and sized volumes can be backed up.']);
+            }
+
+            if ($volume->holdsDatabase()) {
+                throw ValidationException::withMessages(['volume' => 'A database’s data volume is backed up with the database.']);
+            }
+
+            if ($storageProviderId === null || $this->storage->find($volume->organization_id, $storageProviderId) === null) {
+                throw ValidationException::withMessages(['storage_provider_id' => 'Choose a storage provider of this organization.']);
+            }
         }
 
         if (! CronExpression::isValidExpression($cron) || count(preg_split('/\s+/', trim($cron)) ?: []) !== 5) {
@@ -96,7 +118,8 @@ final class SaveBackupSchedule
         $schedule ??= new BackupSchedule(['organization_id' => $volume->organization_id, 'volume_id' => $volume->id, 'created_by' => $actorId]);
         $drillChanged = ! $schedule->exists || $schedule->drill !== $frequency;
         $schedule->forceFill([
-            'storage_provider_id' => strtolower($storageProviderId),
+            'backend' => $backend,
+            'storage_provider_id' => strtolower((string) $storageProviderId),
             'cron' => trim($cron),
             'retention_count' => $retentionCount,
             'retention_days' => $retentionDays,

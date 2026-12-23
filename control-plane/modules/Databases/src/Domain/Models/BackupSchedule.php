@@ -2,6 +2,7 @@
 
 namespace Forest\Databases\Domain\Models;
 
+use Forest\Databases\Contracts\BackupBackend;
 use Forest\Databases\Contracts\DrillFrequency;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -16,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property string $organization_id
  * @property string $database_instance_id
  * @property string $storage_provider_id
+ * @property BackupBackend $backend
  * @property string $name
  * @property string $cron 5-field cron expression, evaluated in UTC
  * @property ?int $retention_count keep at most N successful backups per database
@@ -51,6 +53,7 @@ class BackupSchedule extends Model
     protected function casts(): array
     {
         return [
+            'backend' => BackupBackend::class,
             'drill' => DrillFrequency::class,
             'enabled' => 'boolean',
             'retention_count' => 'integer',
@@ -84,6 +87,11 @@ class BackupSchedule extends Model
     public function drills(): HasMany
     {
         return $this->hasMany(Drill::class, 'schedule_id')->latest()->orderByDesc('id');
+    }
+
+    public function isKopia(): bool
+    {
+        return $this->backend === BackupBackend::Kopia;
     }
 
     /**

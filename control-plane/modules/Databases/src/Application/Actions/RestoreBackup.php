@@ -3,6 +3,8 @@
 namespace Forest\Databases\Application\Actions;
 
 use Forest\Databases\Application\AgentCommands;
+use Forest\Databases\Contracts\Exceptions\KopiaUnavailable;
+use Forest\Databases\Contracts\KopiaStorage;
 use Forest\Databases\Domain\Enums\ResourceStatus;
 use Forest\Databases\Domain\Enums\RestoreStatus;
 use Forest\Databases\Domain\Models\Backup;
@@ -13,6 +15,7 @@ use Forest\Databases\Infrastructure\ObjectStorage\ObjectStores;
 use Forest\Identity\Contracts\AuditLog;
 use Forest\Kernel\Security\BackupKeys;
 use Forest\Kernel\Security\DecryptionFailed;
+use Forest\Servers\Contracts\ServerDirectory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -33,6 +36,8 @@ final class RestoreBackup
         private readonly ObjectStores $stores,
         private readonly BackupKeys $keys,
         private readonly AuditLog $audit,
+        private readonly KopiaStorage $kopia,
+        private readonly ServerDirectory $servers,
     ) {}
 
     public function __invoke(Backup $backup, DatabaseInstance $target, string $databaseName, ?string $actorId = null, #[\SensitiveParameter] ?string $identity = null): Restore
@@ -41,7 +46,7 @@ final class RestoreBackup
             throw ValidationException::withMessages(['backup' => 'Only successful, encrypted backups whose storage provider still exists can be restored.']);
         }
 
-        if ($backup->isCustomerHeld() && ! BackupKeys::validIdentity(trim((string) $identity))) {
+        if (! $backup->isKopia() && $backup->isCustomerHeld() && ! BackupKeys::validIdentity(trim((string) $identity))) {
             throw ValidationException::withMessages(['identity' => 'This backup\'s key is customer-held: paste the age identity (AGE-SECRET-KEY-1…) that matches its recipient.']);
         }
 
@@ -70,6 +75,51 @@ final class RestoreBackup
 
         if ($running) {
             throw ValidationException::withMessages(['database' => "A restore into \"{$databaseName}\" is already running."]);
+        }
+
+        if ($backup->isKopia()) {
+            $server = $this->servers->find($target->server_id);
+
+            try {
+                $connection = $this->kopia->connection($backup->organization_id, $backup->kopia_repository_id, $server?->arch);
+            } catch (KopiaUnavailable $e) {
+                throw ValidationException::withMessages(['backup' => $e->getMessage()]);
+            }
+
+            $restore = DB::transaction(function () use ($backup, $target, $databaseName, $actorId, $connection) {
+                $restore = Restore::query()->create([
+                    'organization_id' => $backup->organization_id,
+                    'backup_id' => $backup->id,
+                    'database_instance_id' => $target->id,
+                    'server_id' => $target->server_id,
+                    'database_name' => $databaseName,
+                    'status' => RestoreStatus::Pending,
+                    'requested_by' => $actorId,
+                ]);
+
+                $handle = $this->commands->dispatch(
+                    $target->server_id,
+                    'kopia.db.restore',
+                    CommandPayloads::kopiaRestore($target, $databaseName, $backup, $connection->payload),
+                    (int) config('databases.timeouts.restore', 3600),
+                    "kopia.db.restore:{$restore->id}",
+                    'database_instance_id',
+                );
+
+                $restore->forceFill(['command_id' => $handle->id])->save();
+
+                return $restore;
+            });
+
+            $this->audit->record('databases.restore_requested', 'backup', $backup->id, [
+                'restore_id' => $restore->id,
+                'source_database' => $backup->database_name,
+                'target_instance_id' => $target->id,
+                'target_database' => $databaseName,
+                'backend' => 'kopia',
+            ], $backup->organization_id);
+
+            return $restore;
         }
 
         $url = $this->stores->for($backup->storageProvider)->presignGet($backup->object_key, (int) config('databases.download_url_ttl', 21600));

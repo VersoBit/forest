@@ -95,4 +95,9 @@ interface ServiceVolumes
      * @return list<string> provider ids
      */
     public function backupStorageFor(array $siteIds): array;
+
+    /**
+     * Whether any volume backup schedule in the organization still uses Kopia.
+     */
+    public function hasKopiaSchedules(string $organizationId): bool;
 }

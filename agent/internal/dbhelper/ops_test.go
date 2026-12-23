@@ -286,6 +286,20 @@ func TestBackupLogical(t *testing.T) {
 		t.Errorf("result %v", res)
 	}
 
+	th = newTestHelper(t, Postgres)
+	th.run.handle = func(c Cmd) (string, error) { return "PGDMP-raw", nil }
+	if code := Main(context.Background(), th.Helper, []string{"backup", "logical", "--database", "app", "--out", "-", "--uncompressed"}); code != 0 {
+		t.Fatalf("backup logical --uncompressed exit %d: %s", code, th.errOut.String())
+	}
+	cmd, _ = th.run.call("pg_dump")
+	if got := strings.Join(cmd.Args, " "); got != "-h /var/run/postgresql -p 5432 -U postgres -Fc -Z 0 -d app" {
+		t.Errorf("pg_dump --uncompressed %s", got)
+	}
+	res = streamResultOf(t, th.errOut.String())
+	if res["format"] != "pg_dump-custom" {
+		t.Errorf("format %v", res)
+	}
+
 	th = newTestHelper(t, MySQL)
 	if err := th.BackupLogical(context.Background(), "shop", "-"); err != nil {
 		t.Fatal(err)

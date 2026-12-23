@@ -6,8 +6,10 @@ use Forest\Alerting\Contracts\AlertTypes;
 use Forest\Alerting\Contracts\Severity;
 use Forest\Config\Contracts\Reconcilable;
 use Forest\Databases\Application\Actions\RecordObservation;
+use Forest\Databases\Application\Actions\RunKopiaMaintenance;
 use Forest\Databases\Application\Jobs\CheckBackupHealth;
 use Forest\Databases\Application\Jobs\MaintainInstances;
+use Forest\Databases\Application\Jobs\MaintainKopiaRepositories;
 use Forest\Databases\Application\Jobs\MaintainPitr;
 use Forest\Databases\Application\Jobs\PruneObservations;
 use Forest\Databases\Application\Jobs\RunDueBackups;
@@ -23,12 +25,14 @@ use Forest\Databases\Contracts\DatabaseConnections;
 use Forest\Databases\Contracts\DatabaseDirectory;
 use Forest\Databases\Contracts\DatabaseProvisioner;
 use Forest\Databases\Contracts\DatabaseRecovery;
+use Forest\Databases\Contracts\KopiaStorage;
 use Forest\Databases\Domain\Models\Backup;
 use Forest\Databases\Domain\Models\BackupSchedule;
 use Forest\Databases\Domain\Models\Database;
 use Forest\Databases\Domain\Models\DatabaseInstance;
 use Forest\Databases\Domain\Models\DatabaseUser;
 use Forest\Databases\Domain\Models\Drill;
+use Forest\Databases\Domain\Models\KopiaRepository;
 use Forest\Databases\Domain\Models\PitrSegment;
 use Forest\Databases\Domain\Models\Restore;
 use Forest\Databases\Domain\Models\StorageProvider;
@@ -48,6 +52,9 @@ use Forest\Databases\Infrastructure\EloquentBackupPosture;
 use Forest\Databases\Infrastructure\EloquentDatabaseConnections;
 use Forest\Databases\Infrastructure\EloquentDatabaseDirectory;
 use Forest\Databases\Infrastructure\EloquentDatabaseRecovery;
+use Forest\Databases\Infrastructure\EloquentKopiaStorage;
+use Forest\Databases\Infrastructure\Kopia\KopiaCli;
+use Forest\Databases\Infrastructure\Kopia\KopiaRunner;
 use Forest\Databases\Infrastructure\ObjectStorageBackupStorage;
 use Forest\Fleet\Contracts\AgentRequests;
 use Forest\Fleet\Events\AgentDatabasesReported;
@@ -80,6 +87,8 @@ class DatabasesServiceProvider extends ModuleServiceProvider
         DatabaseRecovery::class => EloquentDatabaseRecovery::class,
         BackupStorage::class => ObjectStorageBackupStorage::class,
         BackupPosture::class => EloquentBackupPosture::class,
+        KopiaStorage::class => EloquentKopiaStorage::class,
+        KopiaRunner::class => KopiaCli::class,
     ];
 
     public function register(): void
@@ -92,7 +101,7 @@ class DatabasesServiceProvider extends ModuleServiceProvider
 
     protected function bootModule(): void
     {
-        foreach ([DatabaseInstance::class, Database::class, DatabaseUser::class, StorageProvider::class, BackupSchedule::class, Backup::class, Restore::class, Drill::class, PitrSegment::class] as $model) {
+        foreach ([DatabaseInstance::class, Database::class, DatabaseUser::class, StorageProvider::class, KopiaRepository::class, BackupSchedule::class, Backup::class, Restore::class, Drill::class, PitrSegment::class] as $model) {
             Gate::policy($model, DatabasesPolicy::class);
         }
 
@@ -107,6 +116,7 @@ class DatabasesServiceProvider extends ModuleServiceProvider
         $types->register(BackupFailed::ALERT_TYPE, 'Database backup failed', 'Databases', Severity::Critical, 'Review backups');
         $types->register('databases.backup_missed', 'No database backup within twice the schedule interval', 'Databases', Severity::Critical, 'Review backups');
         $types->register('databases.storage_unreachable', 'Backup storage unreachable', 'Databases', Severity::Critical, 'Check storage');
+        $types->register(RunKopiaMaintenance::ALERT_FAILED, 'Kopia repository maintenance failed', 'Databases', Severity::Warning, 'Check Kopia settings');
         $types->register('databases.connections_high', 'Database connections above 80% of the limit', 'Databases', Severity::Warning, 'Tune instance settings');
         $types->register(BackupSucceeded::ALERT_TYPE, 'Database backups succeed again', 'Databases', Severity::Info);
         $types->register(RestoreFinished::ALERT_FAILED, 'Database restore failed', 'Databases', Severity::Critical);
@@ -150,6 +160,8 @@ class DatabasesServiceProvider extends ModuleServiceProvider
             $schedule->job(new MaintainInstances)->everyTenMinutes()->name('databases:maintenance')->withoutOverlapping();
             $schedule->job(new MaintainPitr)->everyMinute()->name('databases:pitr')->withoutOverlapping();
             $schedule->job(new MaintainPitr(prune: true))->hourly()->name('databases:pitr-prune')->withoutOverlapping();
+            $schedule->job(new MaintainKopiaRepositories(full: false))->hourly()->name('databases:kopia-maintenance-quick')->withoutOverlapping();
+            $schedule->job(new MaintainKopiaRepositories(full: true))->dailyAt('04:15')->name('databases:kopia-maintenance-full')->withoutOverlapping();
             $schedule->job(new PruneObservations)->dailyAt('03:40')->name('databases:observations-prune')->withoutOverlapping();
             $schedule->job(new CheckBackupHealth)->everyFiveMinutes()->name('databases:backup-health')->withoutOverlapping()
                 ->when(fn () => now()->minute % 30 !== 0);

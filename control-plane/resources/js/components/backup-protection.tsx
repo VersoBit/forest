@@ -91,6 +91,7 @@ export function ProtectionFields({
     errors,
     servers,
     withQuery,
+    kopia = false,
 }: {
     value: ProtectionValue;
     onChange: (value: ProtectionValue) => void;
@@ -98,35 +99,50 @@ export function ProtectionFields({
     servers: { id: string; name: string }[];
     /** SQL engines: a check query. */
     withQuery: boolean;
+    /** Kopia backups use the organization repository password (hide FKB1 cp/age key selector). */
+    kopia?: boolean;
 }) {
     const set = (patch: Partial<ProtectionValue>) => onChange({ ...value, ...patch });
 
     return (
         <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
-            <Field
-                label="Backup keys"
-                hint={
-                    value.encryption_mode === 'cp'
-                        ? 'Forest holds each backup’s key, sealed under your organization’s key.'
-                        : 'Encrypted to your age key: Forest can’t read these backups, or check them in drills.'
-                }
-                error={errors.encryption_mode}
-            >
-                <Select
-                    value={value.encryption_mode}
-                    onValueChange={(mode) => set({ encryption_mode: mode as EncryptionMode })}
-                    options={[
-                        { value: 'cp', label: 'Held by Forest' },
-                        { value: 'customer', label: 'Customer-held (age)' },
-                    ]}
-                />
-            </Field>
-            {value.encryption_mode === 'customer' ? (
-                <Field label="age public key" hint="age1… from age-keygen. Keep the private key safe: restores need it." error={errors.age_recipient}>
-                    <Input value={value.age_recipient} onChange={(event) => set({ age_recipient: event.target.value })} mono placeholder="age1…" />
-                </Field>
-            ) : (
-                <span className="hidden sm:block" />
+            {!kopia && (
+                <>
+                    <Field
+                        label="Backup keys"
+                        hint={
+                            value.encryption_mode === 'cp'
+                                ? 'Forest holds each backup’s key, sealed under your organization’s key.'
+                                : 'Encrypted to your age key: Forest can’t read these backups, or check them in drills.'
+                        }
+                        error={errors.encryption_mode}
+                    >
+                        <Select
+                            value={value.encryption_mode}
+                            onValueChange={(mode) => set({ encryption_mode: mode as EncryptionMode })}
+                            options={[
+                                { value: 'cp', label: 'Held by Forest' },
+                                { value: 'customer', label: 'Customer-held (age)' },
+                            ]}
+                        />
+                    </Field>
+                    {value.encryption_mode === 'customer' ? (
+                        <Field
+                            label="age public key"
+                            hint="age1… from age-keygen. Keep the private key safe: restores need it."
+                            error={errors.age_recipient}
+                        >
+                            <Input
+                                value={value.age_recipient}
+                                onChange={(event) => set({ age_recipient: event.target.value })}
+                                mono
+                                placeholder="age1…"
+                            />
+                        </Field>
+                    ) : (
+                        <span className="hidden sm:block" />
+                    )}
+                </>
             )}
             <Field label="Restore drills" hint="The latest backup is restored on a throwaway instance and checked." error={errors.drill}>
                 <Select
@@ -176,10 +192,15 @@ export function ProtectionFields({
 export function BackupBadges({
     backup,
 }: {
-    backup: { encryption_mode: EncryptionMode | null; verified_at: string | null; drill_status: string | null };
+    backup: { backend?: 'fkb1' | 'kopia'; encryption_mode: EncryptionMode | null; verified_at: string | null; drill_status: string | null };
 }) {
     return (
         <span className="inline-flex flex-wrap gap-1">
+            {backup.backend === 'kopia' && (
+                <Tag tone="info" title="Stored in the organization Kopia repository (deduplicated, direct to S3)">
+                    Kopia
+                </Tag>
+            )}
             {backup.encryption_mode === null ? (
                 <Tag tone="warning">unencrypted</Tag>
             ) : (
@@ -245,7 +266,7 @@ export function formatSeconds(seconds: number): string {
 }
 
 /** Re-authentication before exporting a key: the password, plus the authenticator code when 2FA is on. */
-function ReauthDialog({ open, onClose, onConfirmed }: { open: boolean; onClose: () => void; onConfirmed: () => void }) {
+export function ReauthDialog({ open, onClose, onConfirmed }: { open: boolean; onClose: () => void; onConfirmed: () => void }) {
     const [password, setPassword] = useState('');
     const [code, setCode] = useState('');
     const [error, setError] = useState<string | null>(null);

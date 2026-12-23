@@ -23,6 +23,7 @@ import {
     type DatabaseRow,
     type DatabaseUserRow,
     type InstanceOptions,
+    type KopiaRepositorySummary,
     type PitrState,
     type RestoreRow,
     type RestoreTarget,
@@ -40,6 +41,7 @@ interface Props {
     restores: RestoreRow[];
     pitr: PitrState;
     storageProviders: StorageOption[];
+    kopia?: KopiaRepositorySummary | null;
     restoreTargets: RestoreTarget[];
     options: InstanceOptions;
     can: { manage: boolean; reveal: boolean; restore: boolean; manageStorage: boolean; console: boolean };
@@ -57,6 +59,7 @@ export default function Show({
     restores,
     pitr,
     storageProviders,
+    kopia = null,
     restoreTargets,
     options,
     can,
@@ -140,6 +143,7 @@ export default function Show({
                             instance={instance}
                             databases={databases}
                             storageProviders={storageProviders}
+                            kopia={kopia}
                             canManage={can.manage}
                             defaults={{ charset: options.default_charset ?? null, collation: options.default_collation ?? null }}
                         />
@@ -164,6 +168,7 @@ export default function Show({
                     schedules={schedules}
                     databases={databases}
                     storageProviders={storageProviders}
+                    kopia={kopia}
                     canManage={can.manage}
                     drillServers={options.drill_servers}
                 />

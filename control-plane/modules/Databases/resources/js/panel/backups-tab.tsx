@@ -29,7 +29,7 @@ import { type ServiceTabProps } from '@/lib/registry';
 import { Link } from '@inertiajs/react';
 import { Archive, CalendarClock, Download, FlaskConical, KeyRound, Play, Plus, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { AGE_IDENTITY, isKeyValue, needsIdentity, type BackupRow, type ScheduleRow } from '../types';
+import { AGE_IDENTITY, isKeyValue, needsIdentity, type BackupBackend, type BackupRow, type ScheduleRow } from '../types';
 import { formatBytes, mutate, useDatabasePanel, type DatabasePanelData } from './api';
 
 function RestoreDialog({
@@ -161,8 +161,11 @@ function RestoreDialog({
 }
 
 function ScheduleForm({ data, onDone, reload }: { data: DatabasePanelData; onDone: () => void; reload: () => Promise<void> }) {
+    const kopiaReady = !!data.kopia?.ready;
+    const defaultBackend: BackupBackend = kopiaReady && data.kopia?.default_for_new ? 'kopia' : 'fkb1';
     const [form, setForm] = useState({
         name: 'Nightly',
+        backend: defaultBackend,
         cron: '0 3 * * *',
         storage_provider_id: data.storage_providers[0]?.id ?? '',
         retention_count: '14',
@@ -177,6 +180,7 @@ function ScheduleForm({ data, onDone, reload }: { data: DatabasePanelData; onDon
         try {
             await requestJson(`/databases/instances/${data.instance.id}/schedules`, 'POST', {
                 ...form,
+                storage_provider_id: form.backend === 'kopia' ? (data.kopia?.storage_provider_id ?? null) : form.storage_provider_id,
                 retention_count: form.retention_count ? Number(form.retention_count) : null,
                 database_ids: [data.database.id],
                 enabled: true,
@@ -199,13 +203,31 @@ function ScheduleForm({ data, onDone, reload }: { data: DatabasePanelData; onDon
             <Field label="Schedule (cron)" hint="0 3 * * * = every day at 03:00 UTC" error={errors.cron}>
                 <Input value={form.cron} onChange={(event) => setForm({ ...form, cron: event.target.value })} mono />
             </Field>
-            <Field label="Storage" error={errors.storage_provider_id}>
-                <Select
-                    value={form.storage_provider_id}
-                    onValueChange={(value) => setForm({ ...form, storage_provider_id: value })}
-                    options={data.storage_providers.map((provider) => ({ value: provider.id, label: `${provider.name} · ${provider.bucket}` }))}
-                />
-            </Field>
+            {kopiaReady && (
+                <Field label="Backup engine" error={errors.backend}>
+                    <Select
+                        value={form.backend}
+                        onValueChange={(value) => setForm({ ...form, backend: value as BackupBackend })}
+                        options={[
+                            { value: 'fkb1', label: 'Standard (FKB1)' },
+                            { value: 'kopia', label: 'Kopia (Direct to S3)' },
+                        ]}
+                    />
+                </Field>
+            )}
+            {form.backend === 'kopia' ? (
+                <div className="text-fg-muted grid content-center text-xs">
+                    Uses the organization Kopia repository ({data.kopia?.bucket}/{data.kopia?.full_prefix}).
+                </div>
+            ) : (
+                <Field label="Storage" error={errors.storage_provider_id}>
+                    <Select
+                        value={form.storage_provider_id}
+                        onValueChange={(value) => setForm({ ...form, storage_provider_id: value })}
+                        options={data.storage_providers.map((provider) => ({ value: provider.id, label: `${provider.name} · ${provider.bucket}` }))}
+                    />
+                </Field>
+            )}
             <Field
                 label="Keep last"
                 hint={`Backups kept per ${isKeyValue(data.instance.engine) ? 'instance' : 'database'}`}
@@ -223,6 +245,7 @@ function ScheduleForm({ data, onDone, reload }: { data: DatabasePanelData; onDon
                 errors={errors}
                 servers={data.options.drill_servers}
                 withQuery={!isKeyValue(data.instance.engine)}
+                kopia={form.backend === 'kopia'}
             />
             {errors.form && <p className="text-danger text-xs sm:col-span-2">{errors.form}</p>}
             <div className="flex justify-end gap-2 sm:col-span-2">
@@ -241,6 +264,7 @@ function ScheduleForm({ data, onDone, reload }: { data: DatabasePanelData; onDon
 function scheduleBody(schedule: ScheduleRow): Record<string, unknown> {
     return {
         name: schedule.name,
+        backend: schedule.backend ?? 'fkb1',
         storage_provider_id: schedule.storage_provider_id,
         database_ids: schedule.database_ids,
         cron: schedule.cron,
@@ -300,7 +324,14 @@ function ProtectionDialog({
             }
         >
             <form id="schedule-protection" onSubmit={submit} className="grid gap-4">
-                <ProtectionFields value={value} onChange={setValue} errors={errors} servers={data.options.drill_servers} withQuery={withQuery} />
+                <ProtectionFields
+                    value={value}
+                    onChange={setValue}
+                    errors={errors}
+                    servers={data.options.drill_servers}
+                    withQuery={withQuery}
+                    kopia={schedule?.backend === 'kopia'}
+                />
                 {errors.form && <p className="text-danger text-xs">{errors.form}</p>}
                 {schedule && (
                     <Field label="Last drills">
@@ -316,6 +347,7 @@ function ProtectionDialog({
 export function DatabaseBackupsTab({ ctx }: ServiceTabProps) {
     const { data, error, reload } = useDatabasePanel(ctx);
     const [storage, setStorage] = useState<string | null>(null);
+    const [backend, setBackend] = useState<BackupBackend | null>(null);
     const [addingSchedule, setAddingSchedule] = useState(false);
     const [restoring, setRestoring] = useState<BackupRow | null>(null);
     const [protecting, setProtecting] = useState<ScheduleRow | null>(null);
@@ -326,9 +358,11 @@ export function DatabaseBackupsTab({ ctx }: ServiceTabProps) {
 
     const { can } = data;
     const noun = isKeyValue(data.instance.engine) ? 'instance' : 'database';
+    const kopiaReady = !!data.kopia?.ready;
+    const chosenBackend: BackupBackend = backend ?? (kopiaReady && data.kopia?.default_for_new ? 'kopia' : 'fkb1');
     const provider = storage ?? data.storage_providers[0]?.id ?? null;
 
-    if (data.storage_providers.length === 0 && data.backups.length === 0) {
+    if (data.storage_providers.length === 0 && !kopiaReady && data.backups.length === 0) {
         return (
             <EmptyState
                 icon={<Archive />}
@@ -359,7 +393,19 @@ export function DatabaseBackupsTab({ ctx }: ServiceTabProps) {
                 <div className="border-border bg-surface-1 flex flex-wrap items-center gap-3 rounded-lg border p-3">
                     <Archive className="text-fg-muted size-4" aria-hidden />
                     <span className="text-fg flex-1 text-sm">Back up {data.database.name} now</span>
-                    {data.storage_providers.length > 1 && (
+                    {kopiaReady && (
+                        <Select
+                            size="sm"
+                            aria-label="Backup engine"
+                            value={chosenBackend}
+                            onValueChange={(value) => setBackend(value as BackupBackend)}
+                            options={[
+                                { value: 'fkb1', label: 'Standard (FKB1)' },
+                                { value: 'kopia', label: 'Kopia (S3)' },
+                            ]}
+                        />
+                    )}
+                    {chosenBackend === 'fkb1' && data.storage_providers.length > 1 && (
                         <Select
                             size="sm"
                             aria-label="Storage"
@@ -372,13 +418,16 @@ export function DatabaseBackupsTab({ ctx }: ServiceTabProps) {
                         size="sm"
                         variant="primary"
                         loading={backingUp}
-                        disabled={!provider}
+                        disabled={chosenBackend === 'fkb1' && !provider}
                         onClick={async () => {
                             setBackingUp(true);
                             await mutate(
                                 'POST',
                                 `/databases/databases/${data.database.id}/backups`,
-                                { storage_provider_id: provider },
+                                {
+                                    backend: chosenBackend,
+                                    storage_provider_id: chosenBackend === 'kopia' ? (data.kopia?.storage_provider_id ?? null) : provider,
+                                },
                                 { success: 'Backup started', reload },
                             );
                             setBackingUp(false);
@@ -395,10 +444,35 @@ export function DatabaseBackupsTab({ ctx }: ServiceTabProps) {
                 aside={
                     can.manage &&
                     !addingSchedule &&
-                    data.storage_providers.length > 0 && (
-                        <Button size="sm" icon={<Plus />} onClick={() => setAddingSchedule(true)}>
-                            New schedule
-                        </Button>
+                    (data.storage_providers.length > 0 || kopiaReady) && (
+                        <div className="flex flex-wrap gap-2">
+                            {kopiaReady && data.schedules.length === 0 && (
+                                <Button
+                                    size="sm"
+                                    onClick={() =>
+                                        void mutate(
+                                            'POST',
+                                            `/databases/instances/${data.instance.id}/schedules`,
+                                            {
+                                                name: 'Kopia hourly',
+                                                backend: 'kopia',
+                                                storage_provider_id: data.kopia?.storage_provider_id ?? null,
+                                                database_ids: [data.database.id],
+                                                cron: '0 * * * *',
+                                                retention_count: 24,
+                                                enabled: true,
+                                            },
+                                            { success: 'Kopia schedule enabled', reload },
+                                        )
+                                    }
+                                >
+                                    Enable Kopia schedule
+                                </Button>
+                            )}
+                            <Button size="sm" icon={<Plus />} onClick={() => setAddingSchedule(true)}>
+                                New schedule
+                            </Button>
+                        </div>
                     )
                 }
                 bare
@@ -446,7 +520,14 @@ export function DatabaseBackupsTab({ ctx }: ServiceTabProps) {
                                 const last = schedule.drills[0];
                                 return (
                                     <span className="flex flex-wrap items-center gap-1">
-                                        <Tag icon={<KeyRound />}>{schedule.encryption_mode === 'customer' ? 'your key' : 'Forest'}</Tag>
+                                        {schedule.backend === 'kopia' && <Tag tone="info">Kopia</Tag>}
+                                        <Tag icon={<KeyRound />}>
+                                            {schedule.backend === 'kopia'
+                                                ? 'org Kopia key'
+                                                : schedule.encryption_mode === 'customer'
+                                                  ? 'your key'
+                                                  : 'Forest'}
+                                        </Tag>
                                         <Tag>{schedule.drill === 'off' ? 'no drills' : `${schedule.drill} drills`}</Tag>
                                         {last && (
                                             <Tag tone={last.status === 'passed' ? 'success' : last.status === 'failed' ? 'danger' : 'faint'}>
@@ -548,13 +629,17 @@ export function DatabaseBackupsTab({ ctx }: ServiceTabProps) {
                     rowActions={(backup) => [
                         ...(can.restore && backup.restorable
                             ? [
-                                  {
-                                      label: 'Download',
-                                      icon: <Download />,
-                                      onSelect: () => window.location.assign(`/databases/backups/${backup.id}/download`),
-                                  },
+                                  ...(backup.backend !== 'kopia'
+                                      ? [
+                                            {
+                                                label: 'Download',
+                                                icon: <Download />,
+                                                onSelect: () => window.location.assign(`/databases/backups/${backup.id}/download`),
+                                            },
+                                        ]
+                                      : []),
                                   { label: 'Restore…', icon: <RotateCcw />, onSelect: () => setRestoring(backup) },
-                                  ...(backup.encryption_mode === 'cp'
+                                  ...(backup.backend !== 'kopia' && backup.encryption_mode === 'cp'
                                       ? [
                                             {
                                                 label: 'Export backup key…',
