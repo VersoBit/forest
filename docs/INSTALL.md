@@ -741,7 +741,7 @@ If step 3, 4 or 5 fails, `forest-ctl` **rolls back automatically**. It restores 
 `FOREST_VERSION`, restores the database, storage and Fleet CA from the pre-update backup (the new migrations
 may already have run), and starts the previous version again.
 
-### Upgrading control-plane services: Registry 3.1.5, Tempo 3.1.2, Grafana 13.4.0, Valkey 9.2.2
+### Upgrading control-plane services: Registry 3.1.5, Tempo 3.1.2, Grafana 13.4.1, Valkey 9.2.2
 
 This release moves four third-party images; their volumes are reused, but **there is no supported in-place downgrade**.
 Upstream Tempo documents no in-place downgrade from 3.x and Grafana recommends a [shutdown backup of its SQLite
@@ -774,7 +774,7 @@ data for recovery, and never deletes unrelated volumes. In short:
   query-frontend can hang on stop after a recent by-ID query even once ingester/metrics-generator terminate, so allow
   a generous stop timeout. Rollback restores the snapshot
   with the previous `tempo.yaml` and `grafana/tempo:2.10.11` image (do not use an RF1 config tweak or in-place downgrade).
-- **Grafana 13.4.0** loads the same provisioned datasources, dashboards and alert rules without provisioning
+- **Grafana 13.4.1** loads the same provisioned datasources, dashboards and alert rules without provisioning
   warnings/errors; plugin app preinstall, auto-update and plugin-update checks are disabled by default
   (`FOREST_GRAFANA_PREINSTALL_DISABLED=false` restores stock preinstall). Rollback restores the cold pre-upgrade
   `grafana-data` snapshot with `grafana/grafana:13.2.8` and the previous config; an in-place same-volume downgrade is

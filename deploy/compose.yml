@@ -655,7 +655,7 @@ services:
 
   grafana:
     <<: [*caps, *hardened]
-    image: grafana/grafana:13.4.0
+    image: grafana/grafana:13.4.1
     profiles: [observability]
     restart: unless-stopped
     logging: *logging
