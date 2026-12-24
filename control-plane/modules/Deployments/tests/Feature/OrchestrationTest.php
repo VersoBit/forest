@@ -19,7 +19,9 @@ use Forest\Deployments\Events\DeploymentRolledBack;
 use Forest\Deployments\Events\DeploymentStarted;
 use Forest\Deployments\Events\DeploymentSucceeded;
 use Forest\Deployments\Events\ReleaseActivated;
+use Forest\Fleet\Contracts\AgentStatus;
 use Forest\Fleet\Contracts\CommandStatus;
+use Forest\Fleet\Domain\Models\Agent;
 use Forest\Fleet\Events\CommandFinished;
 use Forest\Fleet\Events\CommandOutputReceived;
 use Forest\Sites\Contracts\SiteDirectory;
@@ -571,6 +573,30 @@ it('resumes a deployment whose command events were lost', function () {
 
     expect($world->agents->dispatched('deploy.fetch'))->toHaveCount(1)
         ->and($deployment->refresh()->status)->toBe(DeploymentStatus::Deploying);
+});
+
+it('says in the log that a step waits for an offline agent', function () {
+    $world = deploy_world(servers: 2);
+
+    foreach ([AgentStatus::Offline, AgentStatus::Online] as $index => $status) {
+        Agent::factory()->create([
+            'server_id' => $world->servers[$index]->id,
+            'organization_id' => $world->organization->id,
+            'status' => $status,
+            'last_heartbeat_at' => '2026-12-23 16:59:30',
+        ]);
+    }
+
+    $deployment = deploy($world);
+    $world->builds->succeed();
+    deploy_run_all($world->agents);
+
+    $notes = OutputLine::query()->where('deployment_id', $deployment->id)->where('data', 'like', '%agent is offline%')->get();
+    expect($deployment->refresh()->status)->toBe(DeploymentStatus::Succeeded)
+        ->and($notes->pluck('server_id')->unique()->all())->toBe([$world->servers[0]->id])
+        ->and($notes[0]->data)->toContain('(last seen 2026-12-23 16:59 UTC). This step starts when the agent reconnects')
+        ->and($notes[0]->data)->toContain('Check forest-agent on the server.')
+        ->and($notes[0]->stream)->toBe('stderr');
 });
 
 it('records agent output per server and phase', function () {
