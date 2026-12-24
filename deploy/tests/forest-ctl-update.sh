@@ -248,7 +248,7 @@ NEW_COMPOSE=$'services:
   tempo:
     image: grafana/tempo:2.10.12
   grafana:
-    image: grafana/grafana:13.4.0
+    image: grafana/grafana:13.4.1
   other:
     image: myregistry:3.1.5
   nested:

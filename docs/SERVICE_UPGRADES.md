@@ -6,7 +6,7 @@ This release moves four third-party images used by the control-plane stack and t
 |---|---|---|---|
 | Distribution Registry | `registry:2.8.3` | `registry:3.1.5` | `registry-data` |
 | Tempo | `grafana/tempo:2.10.11` | `grafana/tempo:3.1.2` | `tempo-data` |
-| Grafana | `grafana/grafana:13.2.8` | `grafana/grafana:13.4.0` | `grafana-data` |
+| Grafana | `grafana/grafana:13.2.8` | `grafana/grafana:13.4.1` | `grafana-data` |
 | Valkey | `valkey/valkey:9.1.5-alpine` | `valkey/valkey:9.2.2-alpine` | `valkey-data` |
 
 The compose files, `tempo.yaml` and Grafana provisioning in the release carry every required configuration change.
@@ -1163,10 +1163,10 @@ subdirectory in this layout) and, while idle, an upstream `error calling schedul
 15 seconds plus a Prometheus remote-write WAL-replay error on a fresh volume. They do not affect trace ingest, TraceQL
 queries or span-metrics remote write (verified by the smoke test).
 
-### Grafana `13.2.8` -> `13.4.0`
+### Grafana `13.2.8` -> `13.4.1`
 
 **Provisioning and plugin downloads.** The provisioned datasources (`Metrics`, `Loki`, `Tempo`), the six dashboards in
-folder *Forest* and the seven Grafana-managed alert rules load unchanged in Grafana 13.4.0, and all three built-in
+folder *Forest* and the seven Grafana-managed alert rules load unchanged in Grafana 13.4.1, and all three built-in
 datasource health endpoints return `status: OK`. `observability/grafana/provisioning/plugins/forest.yaml` is an explicit
 empty plugin-app list inside the read-only provisioning mount so the loader does not report a missing directory. Both
 the standalone `observability/compose.yml` stack (and the simulation, which includes it) and the deployment
@@ -1186,7 +1186,7 @@ in-place Grafana downgrade after the SQLite migrations have run. The supported r
 pre-upgrade `grafana-data` snapshot and previous `grafana/grafana:13.2.8` image/config; post-snapshot Grafana changes
 (users, annotations, dashboard edits) are lost from the restored volume and retained only in the post-upgrade archive.
 
-**Unrelated startup logs (recorded verbatim).** On a fresh `grafana-data` volume, Grafana 13.4.0 logs nine warnings at
+**Unrelated startup logs (recorded verbatim).** On a fresh `grafana-data` volume, Grafana 13.4.1 logs nine warnings at
 its stock `warn` level, none of them from provisioning or plugins: one `settings` deprecation notice for the stock
 `[security]x_xss_protection` setting, and eight migrator warnings that already-executed migrations were not recorded
 in the migration log (`alert_configuration`, `dashboard_public_config` x2, `file`, `file_meta`,

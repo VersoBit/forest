@@ -63,7 +63,7 @@ directly: `http://victoriametrics:8428` or `http://mimir:9009/prometheus`.
 
 ## Upgrading
 
-This stack runs Tempo `3.1.2` and Grafana `13.4.0`. Full operator migration and rollback steps for these and the
+This stack runs Tempo `3.1.2` and Grafana `13.4.1`. Full operator migration and rollback steps for these and the
 control-plane services are in [`../docs/SERVICE_UPGRADES.md`](../docs/SERVICE_UPGRADES.md): quiesce gateway ingress,
 Grafana queries and alert reads, shut down the Tempo 2 ingester with
 [`POST /shutdown`](https://grafana.com/docs/tempo/v2.10.x/api_docs/#shutdown) (Tempo 2.10 `/flush` only flushes to the
@@ -82,7 +82,7 @@ down before backing up SQLite (https://grafana.com/docs/grafana/latest/administr
   described in [`../docs/SERVICE_UPGRADES.md`](../docs/SERVICE_UPGRADES.md); restore the cold pre-upgrade `tempo-data`
   snapshot with the previous `tempo.yaml` and `grafana/tempo:2.10.11`. Do not rely on `/flush`, RF1 compatibility flags
   or an in-place downgrade for the snapshot.
-* **Grafana 13.2.8 -> 13.4.0:** the same provisioned datasources, dashboards and alert rules load cleanly;
+* **Grafana 13.2.8 -> 13.4.1:** the same provisioned datasources, dashboards and alert rules load cleanly;
   `grafana/provisioning/plugins/forest.yaml` is an explicit empty app list so the read-only provisioning mount does
   not report a missing directory. `GF_PLUGINS_PREINSTALL_DISABLED=true`,
   `GF_PLUGINS_PREINSTALL_AUTO_UPDATE=false` and `GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES=false` are the defaults
@@ -108,7 +108,7 @@ down before backing up SQLite (https://grafana.com/docs/grafana/latest/administr
 | Tempo (monolithic) | `grafana/tempo:3.1.2` | 512 MB | ~40 MB | 15 d (`FOREST_TRACES_RETENTION=360h`) |
 | VictoriaMetrics | `victoriametrics/victoria-metrics:v1.159.0` | 512 MB | ~80 MB | 30 d (`FOREST_METRICS_RETENTION=30d`) |
 | Mimir (monolithic) | `grafana/mimir:3.2.7` | 1 GB | ~60 MB idle (grows with series) | 30 d |
-| Grafana | `grafana/grafana:13.4.0` | 768 MB | ~300–400 MB | – |
+| Grafana | `grafana/grafana:13.4.1` | 768 MB | ~300–400 MB | – |
 
 Limits can be tuned with `FOREST_<SERVICE>_MEMORY` and `FOREST_<SERVICE>_GOMEMLIMIT`
   (for example `FOREST_LOKI_MEMORY=1g` and `FOREST_LOKI_GOMEMLIMIT=768MiB`); Loki's

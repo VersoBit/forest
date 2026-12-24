@@ -103,7 +103,7 @@ pass "the registry health check uses the loopback debug listener, not /v2/"
 render ''
 for want in "postgres postgres:17.12" "host-init postgres:17.12" "valkey valkey/valkey:9.2.2-alpine" \
   "gateway caddy:2.11.9-alpine" "loki grafana/loki:3.7.11" "tempo grafana/tempo:3.1.2" \
-  "victoriametrics victoriametrics/victoria-metrics:v1.159.0" "grafana grafana/grafana:13.4.0" \
+  "victoriametrics victoriametrics/victoria-metrics:v1.159.0" "grafana grafana/grafana:13.4.1" \
   "registry registry:3.1.5"; do
   svc="${want%% *}"; image="${want#* }"
   [ "$(q ".services[\"$svc\"].image")" = "$image" ] || fail "$svc image: $(q ".services[\"$svc\"].image") (want $image)"
