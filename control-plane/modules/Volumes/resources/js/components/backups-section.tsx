@@ -25,30 +25,37 @@ import {
     toast,
 } from '@/components/forest';
 import { formatBytes } from '@/lib/utils';
-import { Archive, CalendarClock, FlaskConical, KeyRound, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { router } from '@inertiajs/react';
+import { Archive, CalendarClock, FlaskConical, FolderSearch, KeyRound, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
     CONSISTENCY_OPTIONS,
     GIB,
+    type BackupBackend,
     type BackupSchedule,
     type Consistency,
+    type KopiaRepositorySummary,
     type ServerOption,
     type StorageProvider,
     type Volume,
     type VolumeBackup,
 } from '../types';
 import { useVolumeAction } from './api';
+import { SnapshotBrowserDialog } from './snapshot-browser-dialog';
 
 interface Props {
     volume: Volume;
     backups: VolumeBackup[];
     schedules: BackupSchedule[];
     providers: StorageProvider[];
+    kopia?: KopiaRepositorySummary | null;
     servers: ServerOption[];
     canManage: boolean;
+    canBrowse?: boolean;
 }
 
 interface ScheduleForm {
+    backend: BackupBackend;
     storage_provider_id: string;
     cron: string;
     retention_count: string;
@@ -57,14 +64,20 @@ interface ScheduleForm {
     enabled: boolean;
 }
 
-/** Backups of a volume: run one now, schedules with retention, the snapshots with restore (into a new volume). */
-export function BackupsSection({ volume, backups, schedules, providers, servers, canManage }: Props) {
+/** Backups of a volume: run one now, schedules with retention, the snapshots with restore (into a new volume or selective files). */
+export function BackupsSection({ volume, backups, schedules, providers, kopia = null, servers, canManage, canBrowse = false }: Props) {
+    const supportsFkb1 = volume.kind === 'docker' || volume.kind === 'sized';
+    const supportsKopia = supportsFkb1 || (volume.kind === 'shared_path' && volume.shared_type === 'directory');
+    const kopiaReady = !!kopia?.ready;
+    const defaultBackend: BackupBackend = !supportsFkb1 ? 'kopia' : kopiaReady && kopia?.default_for_new ? 'kopia' : 'fkb1';
+
     const [backingUp, setBackingUp] = useState(false);
     const [editing, setEditing] = useState<BackupSchedule | 'new' | null>(null);
     const [restoring, setRestoring] = useState<VolumeBackup | null>(null);
+    const [browsing, setBrowsing] = useState<VolumeBackup | null>(null);
     const [deleting, setDeleting] = useState<VolumeBackup | null>(null);
-    const [now, setNow] = useState({ storage_provider_id: providers[0]?.id ?? '', consistency: 'none' as Consistency });
-    const [schedule, setSchedule] = useState<ScheduleForm>(emptySchedule(providers));
+    const [now, setNow] = useState({ backend: defaultBackend, storage_provider_id: providers[0]?.id ?? '', consistency: 'none' as Consistency });
+    const [schedule, setSchedule] = useState<ScheduleForm>(emptySchedule(providers, defaultBackend));
     const [restore, setRestore] = useState({ server_id: '', name: '', size_gib: '', swap: false, identity: '' });
     const [protection, setProtection] = useState<ProtectionValue>(protectionFrom());
     const action = useVolumeAction();
@@ -74,9 +87,10 @@ export function BackupsSection({ volume, backups, schedules, providers, servers,
 
     useEffect(() => {
         setProtection(protectionFrom(editing && editing !== 'new' ? editing : undefined));
-        if (editing === 'new') setSchedule(emptySchedule(providers));
+        if (editing === 'new') setSchedule(emptySchedule(providers, defaultBackend));
         else if (editing)
             setSchedule({
+                backend: editing.backend ?? 'fkb1',
                 storage_provider_id: editing.storage_provider_id ?? providers[0]?.id ?? '',
                 cron: editing.cron,
                 retention_count: editing.retention_count?.toString() ?? '',
@@ -102,12 +116,22 @@ export function BackupsSection({ volume, backups, schedules, providers, servers,
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [restoring]);
 
-    if (volume.kind !== 'docker' && volume.kind !== 'sized') {
+    if (!supportsKopia) {
         return (
-            <Section title="Backups" description="Only Docker and sized volumes are backed up by Forest.">
+            <Section title="Backups" description="Only Docker, sized, and shared directory volumes are backed up by Forest.">
                 <p className="text-fg-muted text-sm">
-                    {volume.kind === 'shared_path' ? 'Shared paths live with their site on every server.' : 'Host paths are the server’s own files.'}
+                    {volume.kind === 'shared_path'
+                        ? 'Single shared files are kept with their site on every server.'
+                        : 'Host paths are the server’s own files.'}
                 </p>
+            </Section>
+        );
+    }
+
+    if (!supportsFkb1 && !kopiaReady && backups.length === 0 && schedules.length === 0) {
+        return (
+            <Section title="Backups" description="Shared directory volumes are backed up using your organization Kopia repository (Direct to S3).">
+                <Callout tone="info">Configure Kopia under Settings → Backup storage to back up this shared directory.</Callout>
             </Section>
         );
     }
@@ -115,6 +139,7 @@ export function BackupsSection({ volume, backups, schedules, providers, servers,
     const saveSchedule = async () => {
         const body = {
             ...schedule,
+            storage_provider_id: schedule.backend === 'kopia' ? (kopia?.storage_provider_id ?? null) : schedule.storage_provider_id,
             retention_count: schedule.retention_count ? Number(schedule.retention_count) : null,
             retention_days: schedule.retention_days ? Number(schedule.retention_days) : null,
             ...protectionPayload(protection, false),
@@ -126,15 +151,37 @@ export function BackupsSection({ volume, backups, schedules, providers, servers,
         if (ok !== null) setEditing(null);
     };
 
+    const enableKopiaQuick = () => {
+        if (!kopiaReady) return;
+        void action.run(
+            'POST',
+            `/volumes/${volume.id}/schedules`,
+            {
+                backend: 'kopia',
+                storage_provider_id: kopia?.storage_provider_id ?? null,
+                cron: '0 * * * *',
+                retention_count: 24,
+                consistency: 'none',
+                enabled: true,
+            },
+            'Kopia schedule enabled',
+        );
+    };
+
     return (
         <Section
             title="Backups"
-            description="Consistent snapshots in your backup storage, compressed and encrypted with a key of their own, restored into a new volume (never over live data)."
+            description="Consistent snapshots in your backup storage (FKB1 archives or deduplicated Kopia snapshots with single-file restore)."
             bare
             aside={
                 canManage &&
-                providers.length > 0 && (
+                ((providers.length > 0 && supportsFkb1) || kopiaReady) && (
                     <>
+                        {kopiaReady && schedules.length === 0 && (
+                            <Button size="sm" onClick={enableKopiaQuick}>
+                                Enable Kopia schedule
+                            </Button>
+                        )}
                         <Button size="sm" icon={<CalendarClock />} onClick={() => setEditing('new')}>
                             Add schedule
                         </Button>
@@ -142,8 +189,11 @@ export function BackupsSection({ volume, backups, schedules, providers, servers,
                             size="sm"
                             variant="primary"
                             icon={<Archive />}
-                            onClick={() => setBackingUp(true)}
-                            disabled={volume.status !== 'active'}
+                            onClick={() => {
+                                setNow({ backend: defaultBackend, storage_provider_id: providers[0]?.id ?? '', consistency: 'none' });
+                                setBackingUp(true);
+                            }}
+                            disabled={volume.status !== 'active' && volume.kind !== 'shared_path'}
                         >
                             Back up now
                         </Button>
@@ -151,7 +201,9 @@ export function BackupsSection({ volume, backups, schedules, providers, servers,
                 )
             }
         >
-            {providers.length === 0 && <Callout tone="info">Add backup storage (Settings → Backup storage) to back up volumes.</Callout>}
+            {providers.length === 0 && !kopiaReady && (
+                <Callout tone="info">Add backup storage (Settings → Backup storage) to back up volumes.</Callout>
+            )}
 
             {schedules.length > 0 && (
                 <DataTable<BackupSchedule>
@@ -188,7 +240,10 @@ export function BackupsSection({ volume, backups, schedules, providers, servers,
                             hideOnMobile: true,
                             cell: (row) => (
                                 <span className="flex flex-wrap items-center gap-1">
-                                    <Tag icon={<KeyRound />}>{row.encryption_mode === 'customer' ? 'your key' : 'Forest'}</Tag>
+                                    {row.backend === 'kopia' && <Tag tone="info">Kopia</Tag>}
+                                    <Tag icon={<KeyRound />}>
+                                        {row.backend === 'kopia' ? 'org Kopia key' : row.encryption_mode === 'customer' ? 'your key' : 'Forest'}
+                                    </Tag>
                                     <Tag>{row.drill === 'off' ? 'no drills' : `${row.drill} drills`}</Tag>
                                     {row.drills[0] && (
                                         <Tag
@@ -277,15 +332,28 @@ export function BackupsSection({ volume, backups, schedules, providers, servers,
                     },
                 ]}
                 rowActions={
-                    canManage
+                    canManage || canBrowse
                         ? (row) => [
-                              {
-                                  label: 'Restore into a new volume',
-                                  icon: <RotateCcw />,
-                                  disabled: !row.restorable,
-                                  onSelect: () => setRestoring(row),
-                              },
-                              ...(row.restorable && row.encryption_mode === 'cp'
+                              ...(canBrowse && row.backend === 'kopia' && row.restorable
+                                  ? [
+                                        {
+                                            label: 'Browse & restore files…',
+                                            icon: <FolderSearch />,
+                                            onSelect: () => setBrowsing(row),
+                                        },
+                                    ]
+                                  : []),
+                              ...(canManage && supportsFkb1
+                                  ? [
+                                        {
+                                            label: 'Restore into a new volume',
+                                            icon: <RotateCcw />,
+                                            disabled: !row.restorable || row.volume_kind === 'shared_path',
+                                            onSelect: () => setRestoring(row),
+                                        },
+                                    ]
+                                  : []),
+                              ...(canManage && row.restorable && row.backend !== 'kopia' && row.encryption_mode === 'cp'
                                   ? [
                                         {
                                             label: 'Export backup key…',
@@ -294,14 +362,18 @@ export function BackupsSection({ volume, backups, schedules, providers, servers,
                                         },
                                     ]
                                   : []),
-                              { type: 'separator' },
-                              {
-                                  label: 'Delete backup',
-                                  icon: <Trash2 />,
-                                  danger: true,
-                                  disabled: row.status === 'pending',
-                                  onSelect: () => setDeleting(row),
-                              },
+                              ...(canManage
+                                  ? [
+                                        { type: 'separator' as const },
+                                        {
+                                            label: 'Delete backup',
+                                            icon: <Trash2 />,
+                                            danger: true,
+                                            disabled: row.status === 'pending',
+                                            onSelect: () => setDeleting(row),
+                                        },
+                                    ]
+                                  : []),
                           ]
                         : undefined
                 }
@@ -319,9 +391,15 @@ export function BackupsSection({ volume, backups, schedules, providers, servers,
                         <Button
                             variant="primary"
                             loading={action.busy}
-                            disabled={!now.storage_provider_id}
+                            disabled={now.backend !== 'kopia' && !now.storage_provider_id}
                             onClick={async () => {
-                                if ((await action.run('POST', `/volumes/${volume.id}/backups`, now, 'Backup started')) !== null) setBackingUp(false);
+                                const payload = {
+                                    backend: now.backend,
+                                    storage_provider_id: now.backend === 'kopia' ? (kopia?.storage_provider_id ?? null) : now.storage_provider_id,
+                                    consistency: now.consistency,
+                                };
+                                if ((await action.run('POST', `/volumes/${volume.id}/backups`, payload, 'Backup started')) !== null)
+                                    setBackingUp(false);
                             }}
                         >
                             Back up
@@ -330,13 +408,31 @@ export function BackupsSection({ volume, backups, schedules, providers, servers,
                 }
             >
                 <div className="grid gap-4">
-                    <Field label="Storage" error={action.errors.storage_provider_id}>
-                        <Select
-                            value={now.storage_provider_id}
-                            onValueChange={(value) => setNow({ ...now, storage_provider_id: value })}
-                            options={providerOptions(providers)}
-                        />
-                    </Field>
+                    {supportsFkb1 && kopiaReady && (
+                        <Field label="Backup engine" error={action.errors.backend}>
+                            <Select
+                                value={now.backend}
+                                onValueChange={(value) => setNow({ ...now, backend: value as BackupBackend })}
+                                options={[
+                                    { value: 'fkb1', label: 'Standard (FKB1)' },
+                                    { value: 'kopia', label: 'Kopia (Direct to S3)' },
+                                ]}
+                            />
+                        </Field>
+                    )}
+                    {now.backend === 'kopia' ? (
+                        <p className="text-fg-muted text-xs">
+                            Streams straight into your organization Kopia repository ({kopia?.bucket}/{kopia?.full_prefix}) with deduplication.
+                        </p>
+                    ) : (
+                        <Field label="Storage" error={action.errors.storage_provider_id}>
+                            <Select
+                                value={now.storage_provider_id}
+                                onValueChange={(value) => setNow({ ...now, storage_provider_id: value })}
+                                options={providerOptions(providers)}
+                            />
+                        </Field>
+                    )}
                     <Field
                         label="Consistency"
                         error={action.errors.consistency}
@@ -363,7 +459,7 @@ export function BackupsSection({ volume, backups, schedules, providers, servers,
                         <Button
                             variant="primary"
                             loading={action.busy}
-                            disabled={!schedule.cron.trim() || !schedule.storage_provider_id}
+                            disabled={!schedule.cron.trim() || (schedule.backend !== 'kopia' && !schedule.storage_provider_id)}
                             onClick={() => void saveSchedule()}
                         >
                             Save schedule
@@ -375,13 +471,31 @@ export function BackupsSection({ volume, backups, schedules, providers, servers,
                     <Field label="Cron (UTC)" required error={action.errors.cron} hint="e.g. 0 3 * * * for every day at 03:00 UTC.">
                         <Input mono value={schedule.cron} onChange={(event) => setSchedule({ ...schedule, cron: event.target.value })} />
                     </Field>
-                    <Field label="Storage" error={action.errors.storage_provider_id}>
-                        <Select
-                            value={schedule.storage_provider_id}
-                            onValueChange={(value) => setSchedule({ ...schedule, storage_provider_id: value })}
-                            options={providerOptions(providers)}
-                        />
-                    </Field>
+                    {supportsFkb1 && kopiaReady && (
+                        <Field label="Backup engine" error={action.errors.backend}>
+                            <Select
+                                value={schedule.backend}
+                                onValueChange={(value) => setSchedule({ ...schedule, backend: value as BackupBackend })}
+                                options={[
+                                    { value: 'fkb1', label: 'Standard (FKB1)' },
+                                    { value: 'kopia', label: 'Kopia (Direct to S3)' },
+                                ]}
+                            />
+                        </Field>
+                    )}
+                    {schedule.backend === 'kopia' ? (
+                        <p className="text-fg-muted text-xs">
+                            Uses the organization Kopia repository ({kopia?.bucket}/{kopia?.full_prefix}).
+                        </p>
+                    ) : (
+                        <Field label="Storage" error={action.errors.storage_provider_id}>
+                            <Select
+                                value={schedule.storage_provider_id}
+                                onValueChange={(value) => setSchedule({ ...schedule, storage_provider_id: value })}
+                                options={providerOptions(providers)}
+                            />
+                        </Field>
+                    )}
                     <div className="grid grid-cols-2 gap-4">
                         <Field label="Keep at most" error={action.errors.retention_count}>
                             <Input
@@ -412,7 +526,14 @@ export function BackupsSection({ volume, backups, schedules, providers, servers,
                     <Field label="Enabled" inline>
                         <Switch checked={schedule.enabled} onCheckedChange={(checked) => setSchedule({ ...schedule, enabled: checked })} />
                     </Field>
-                    <ProtectionFields value={protection} onChange={setProtection} errors={action.errors} servers={drillServers} withQuery={false} />
+                    <ProtectionFields
+                        value={protection}
+                        onChange={setProtection}
+                        errors={action.errors}
+                        servers={drillServers}
+                        withQuery={false}
+                        kopia={schedule.backend === 'kopia'}
+                    />
                     {editing && editing !== 'new' && (
                         <Field label="Last drills">
                             <DrillHistory drills={editing.drills} />
@@ -545,7 +666,15 @@ export function BackupsSection({ volume, backups, schedules, providers, servers,
 
             {keys.dialog}
 
-            {canManage && providers.length > 0 && schedules.length === 0 && (
+            <SnapshotBrowserDialog
+                backup={browsing}
+                volumeName={volume.name}
+                canManage={canManage}
+                onClose={() => setBrowsing(null)}
+                onRestored={() => router.reload({ only: ['operations'] })}
+            />
+
+            {canManage && ((providers.length > 0 && supportsFkb1) || kopiaReady) && schedules.length === 0 && (
                 <p className="text-fg-faint flex items-center gap-1 text-xs">
                     <Plus className="size-3" aria-hidden /> No schedule: back it up regularly with Add schedule.
                 </p>
@@ -554,8 +683,9 @@ export function BackupsSection({ volume, backups, schedules, providers, servers,
     );
 }
 
-function emptySchedule(providers: StorageProvider[]): ScheduleForm {
+function emptySchedule(providers: StorageProvider[], backend: BackupBackend): ScheduleForm {
     return {
+        backend,
         storage_provider_id: providers[0]?.id ?? '',
         cron: '0 3 * * *',
         retention_count: '7',

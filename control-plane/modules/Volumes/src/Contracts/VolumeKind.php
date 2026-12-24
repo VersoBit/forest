@@ -40,4 +40,10 @@ enum VolumeKind: string
     {
         return $this === self::Docker || $this === self::Sized;
     }
+
+    /** Its data can be snapshotted directly to Kopia (including classic site shared directories). */
+    public function supportsKopia(): bool
+    {
+        return $this === self::Docker || $this === self::Sized || $this === self::SharedPath;
+    }
 }

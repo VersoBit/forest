@@ -27,7 +27,8 @@ final class BackupScheduleController extends Controller
     {
         return [
             'name' => ['required', 'string', 'max:100'],
-            'storage_provider_id' => ['required', 'string'],
+            'storage_provider_id' => ['nullable', 'required_unless:backend,kopia', 'string'],
+            'backend' => ['sometimes', 'in:fkb1,kopia'],
             'database_ids' => ['required', 'array', 'min:1', 'max:200'],
             'database_ids.*' => ['string'],
             'cron' => ['required', 'string', 'max:120'],

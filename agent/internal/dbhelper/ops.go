@@ -101,6 +101,12 @@ func checkStdio(dir, flag string) error {
 
 // BackupLogical is `forest-db backup logical --database DB --out -`.
 func (h *Helper) BackupLogical(ctx context.Context, database, out string) error {
+	return h.BackupLogicalUncompressed(ctx, database, out, false)
+}
+
+// BackupLogicalUncompressed runs `forest-db backup logical`, passing `-Z 0` to Postgres `pg_dump -Fc` when uncompressed
+// is true so content-defined chunking stores (Kopia) can deduplicate unchanged data across snapshots.
+func (h *Helper) BackupLogicalUncompressed(ctx context.Context, database, out string, uncompressed bool) error {
 	if err := checkStdio(out, "--out"); err != nil {
 		return err
 	}
@@ -112,9 +118,12 @@ func (h *Helper) BackupLogical(ctx context.Context, database, out string) error 
 	switch h.Engine {
 	case Postgres:
 		res.Format = "pg_dump-custom"
-		if err := h.Run.Run(ctx, Cmd{Name: "pg_dump", Args: []string{
-			"-h", pgSocketDir, "-p", strconv.Itoa(pgPort), "-U", h.pgUser(), "-Fc", "-d", database,
-		}, Stdout: st, Stderr: h.Stderr}); err != nil {
+		pgArgs := []string{"-h", pgSocketDir, "-p", strconv.Itoa(pgPort), "-U", h.pgUser(), "-Fc"}
+		if uncompressed {
+			pgArgs = append(pgArgs, "-Z", "0")
+		}
+		pgArgs = append(pgArgs, "-d", database)
+		if err := h.Run.Run(ctx, Cmd{Name: "pg_dump", Args: pgArgs, Stdout: st, Stderr: h.Stderr}); err != nil {
 			return err
 		}
 	case MySQL, MariaDB:

@@ -51,10 +51,13 @@ final class HandleCommandOutcome implements ShouldHandleEventsAfterCommit, Shoul
 
     private const INSTANCE_TYPES = ['db.instance.create', 'db.instance.update', 'db.instance.restart', 'db.instance.delete', 'db.instance.password', 'db.instance.secrets', 'db.instance.upgrade'];
 
-    private const TYPES = ['db.create', 'db.drop', 'db.user.apply', 'db.backup', 'db.restore', 'db.drill', 'db.pitr.base', 'db.pitr.restore', 'db.pitr.promote', ...self::INSTANCE_TYPES];
+    private const TYPES = ['db.create', 'db.drop', 'db.user.apply', 'db.backup', 'db.restore', 'db.drill', 'db.pitr.base', 'db.pitr.restore', 'db.pitr.promote', 'kopia.db.backup', 'kopia.db.restore', 'kopia.db.drill', ...self::INSTANCE_TYPES];
 
     /** Payload secrets dropped once a command settled: backup keys, a customer's age identity, a scoped registry pull credential. */
     private const KEY_PATHS = ['encryption.key', 'encryption.identity', 'registry_auth.password'];
+
+    /** Kopia payload secrets dropped once a command settled. */
+    private const KOPIA_PATHS = ['kopia.access_key_id', 'kopia.secret_access_key', 'kopia.password', 'registry_auth.password'];
 
     /** db.pitr.restore: every object's key, the identity, the copy's password, its certificate's key and its registry credential. */
     private const PITR_RESTORE_PATHS = ['password', 'identity', 'base.encryption.key', 'segments.*.encryption.key', 'instance.tls.private_key', 'inspection.password', 'registry_auth.password'];
@@ -128,8 +131,14 @@ final class HandleCommandOutcome implements ShouldHandleEventsAfterCommit, Shoul
             return;
         }
 
-        if (in_array($type, ['db.backup', 'db.restore', 'db.drill', 'db.pitr.base', 'db.pitr.restore'], true)) {
-            if (! $this->agents->forgetSecrets($commandId, $type === 'db.pitr.restore' ? self::PITR_RESTORE_PATHS : self::KEY_PATHS)) {
+        if (in_array($type, ['db.backup', 'db.restore', 'db.drill', 'db.pitr.base', 'db.pitr.restore', 'kopia.db.backup', 'kopia.db.restore', 'kopia.db.drill'], true)) {
+            $paths = match (true) {
+                $type === 'db.pitr.restore' => self::PITR_RESTORE_PATHS,
+                str_starts_with($type, 'kopia.') => self::KOPIA_PATHS,
+                default => self::KEY_PATHS,
+            };
+
+            if (! $this->agents->forgetSecrets($commandId, $paths)) {
                 // Not settled yet as far as Fleet knows: the fleet sweep forgets them later.
                 Log::info('Command secrets left for the fleet sweep.', ['command_id' => $commandId]);
             }
@@ -139,8 +148,9 @@ final class HandleCommandOutcome implements ShouldHandleEventsAfterCommit, Shoul
             'db.create', 'db.drop' => $this->database($commandId, $succeeded, $error),
             'db.user.apply' => $this->user($commandId, $succeeded, $error),
             'db.backup' => $this->backup($commandId, $succeeded, $error, $result ?? []),
-            'db.restore' => $this->restore($commandId, $succeeded, $error, $result ?? []),
-            'db.drill' => ($this->drills)($commandId, $succeeded, $error, $result ?? []),
+            'kopia.db.backup' => $this->kopiaBackup($commandId, $succeeded, $error, $result ?? []),
+            'db.restore', 'kopia.db.restore' => $this->restore($commandId, $succeeded, $error, $result ?? []),
+            'db.drill', 'kopia.db.drill' => ($this->drills)($commandId, $succeeded, $error, $result ?? []),
             'db.pitr.base' => $this->pitr->base($commandId, $succeeded, $error, $result ?? []),
             'db.pitr.restore' => $this->pitr->restored($commandId, $succeeded, $error, $result ?? []),
             'db.pitr.promote' => $this->pitr->promoted($key, $succeeded, $error),
@@ -480,6 +490,60 @@ final class HandleCommandOutcome implements ShouldHandleEventsAfterCommit, Shoul
         ])->save();
 
         BackupSucceeded::dispatch($backup->id, $backup->organization_id, $backup->server_id, $backup->server_name, $backup->database_name, (int) $backup->size_bytes, (string) $sha, $durationMs, $backup->schedule_id, $backup->trigger);
+
+        if ($backup->schedule_id !== null) {
+            PruneScheduleBackups::dispatch($backup->schedule_id);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $result  kopia.db.backup $defs/result
+     */
+    private function kopiaBackup(string $commandId, bool $succeeded, ?string $error, array $result): void
+    {
+        $backup = Backup::query()->where('command_id', $commandId)->first();
+
+        if (! $backup || $backup->status === BackupStatus::Succeeded || $backup->status === BackupStatus::Pruned
+            || ($backup->status === BackupStatus::Failed && ! $succeeded)) {
+            return;
+        }
+
+        $snapshotId = is_string($result['snapshot_id'] ?? null) && $result['snapshot_id'] !== '' ? $result['snapshot_id'] : null;
+        $rootId = is_string($result['root_id'] ?? null) && $result['root_id'] !== '' ? $result['root_id'] : null;
+        $plainSha = is_string($result['plaintext_sha256'] ?? null) && preg_match('/^[a-f0-9]{64}$/', $result['plaintext_sha256']) === 1 ? $result['plaintext_sha256'] : null;
+
+        if ($succeeded && ($snapshotId === null || $rootId === null || $plainSha === null)) {
+            [$succeeded, $error] = [false, 'The agent returned incomplete Kopia snapshot metadata.'];
+        }
+
+        $finishedAt = now();
+        $durationMs = isset($result['duration_ms']) ? (int) $result['duration_ms'] : (int) $backup->created_at->diffInMilliseconds($finishedAt);
+
+        if (! $succeeded) {
+            $backup->forceFill(['status' => BackupStatus::Failed, 'error' => $error, 'finished_at' => $finishedAt, 'duration_ms' => $durationMs])->save();
+            BackupFailed::dispatch($backup->id, $backup->organization_id, $backup->server_id, $backup->server_name, $backup->database_name, (string) $error, $backup->schedule_id, $backup->trigger);
+
+            return;
+        }
+
+        $backup->forceFill([
+            'status' => BackupStatus::Succeeded,
+            'kopia_snapshot_id' => $snapshotId,
+            'kopia_root_id' => $rootId,
+            'kopia_source_host' => is_string($result['source_host'] ?? null) ? $result['source_host'] : null,
+            'kopia_source_path' => is_string($result['source_path'] ?? null) ? $result['source_path'] : null,
+            'kopia_format' => is_string($result['format'] ?? null) ? $result['format'] : null,
+            'size_bytes' => (int) ($result['size_bytes'] ?? 0),
+            'uncompressed_bytes' => is_int($result['uncompressed_bytes'] ?? null) && $result['uncompressed_bytes'] > 0 ? $result['uncompressed_bytes'] : null,
+            'sha256' => $plainSha,
+            'plaintext_sha256' => $plainSha,
+            'table_counts' => self::counts($result['table_counts'] ?? null),
+            'duration_ms' => $durationMs,
+            'error' => null,
+            'finished_at' => $finishedAt,
+        ])->save();
+
+        BackupSucceeded::dispatch($backup->id, $backup->organization_id, $backup->server_id, $backup->server_name, $backup->database_name, (int) $backup->size_bytes, (string) $plainSha, $durationMs, $backup->schedule_id, $backup->trigger);
 
         if ($backup->schedule_id !== null) {
             PruneScheduleBackups::dispatch($backup->schedule_id);

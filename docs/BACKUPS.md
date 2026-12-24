@@ -237,3 +237,42 @@ until `pitr.recovered` resolves it.
 containers (the image pushed to a throwaway local registry for its digest, a fake control plane and S3): rows, a base,
 more rows, T, `DROP TABLE`, the spool shipped, a restore to T into a new instance, the rows back, read-only until
 promoted.
+
+## Kopia deduplicated backups (Direct to S3)
+
+Alongside `FKB1` archives and native SQL PITR, each organization can optionally configure a shared **Kopia** (`v0.23.1`)
+repository under **Settings → Backup storage**, backed by any existing organization storage provider (`s3`, `r2`, `b2`,
+`spaces`, `minio`). Existing `FKB1` schedules, manual backups, asymmetric `age` keys, volume move/clone, and SQL PITR
+remain unchanged.
+
+- **Scope.** One repository per organization (`databases_kopia_repositories`), opt-in per schedule or manual backup
+  (with an optional `default_for_new` toggle for new schedules). Covers SQL databases (`postgresql`, `mysql`, `mariadb`),
+  keystores (`redis`, `valkey`), and site volumes (`docker`, `sized`, and directory `shared_path` volumes — excluding
+  database data volumes and single shared files).
+- **Direct-to-S3 credentials.** Servers never persist Kopia or S3 credentials. The control plane generates a 256-bit
+  repository password (stored with the `Sealed` cast) and sends ephemeral credentials inside `kopia.*` commands
+  (`x-forest-forget-secrets`), passed to `kopia` solely via environment variables (`AWS_ACCESS_KEY_ID`,
+  `AWS_SECRET_ACCESS_KEY`, `KOPIA_PASSWORD`) with a tmpfs config directory removed on exit and `--no-persist-credentials`.
+- **Ransomware protection (Object Lock).** When initializing a new repository, S3 Object Lock can be enabled with
+  per-object `COMPLIANCE` retention managed by Kopia. Use a dedicated bucket with Object Lock enabled and **no**
+  bucket-level default retention policy; Kopia sets retention per object and extends locks during full maintenance
+  (`--extend-object-locks=true`).
+- **Centralized maintenance.** Managed servers connect with `--override-hostname=forest-org-<id>` and never run
+  auto-maintenance (`--owner=forest@forest-cp`). The control plane runs quick maintenance hourly and full maintenance
+  daily at `04:15` UTC (including `snapshot verify --verify-files-percent=1`), alerting on failure
+  (`databases.kopia_maintenance_failed`).
+- **Recovery Kit.** Admins can export the offline Recovery Kit (`POST /databases/kopia/recovery-kit`), gated by recent
+  password/2FA re-authentication and recorded in the audit log. It contains the bucket/endpoint/prefix, repository
+  password, and an offline `kopia repository connect s3 ...` command so snapshots remain recoverable without Forest.
+- **Database and keystore dumps.** SQL backups stream logical dumps into `kopia snapshot create --stdin-file`:
+  PostgreSQL uses `pg_dump -Fc -Z 0` (`forest-db --uncompressed`) so Kopia deduplicates effectively; MySQL/MariaDB stream
+  SQL dumps; Redis/Valkey snapshot `dump.rdb`. Kopia rows store `encryption_mode = 'cp'` and keep restore drills working
+  with the existing drill runners.
+- **Site volumes and granular restore.** Directory snapshots allow browsing straight from S3 in the control plane
+  (`GET /volumes/backups/{backup}/browse`, audited, admins only) and restoring selected files or folders back into the
+  volume (`POST /volumes/backups/{backup}/restore-paths`) via symlink-safe `os.Root` copying, with optional
+  `target_subpath` and `overwrite` defaulting to `false`.
+- **Binary delivery.** `control-plane/Dockerfile` bakes verified `kopia-linux-amd64` and `kopia-linux-arm64` binaries
+  (with `.sha256` sidecars) into `/opt/forest/bin/` (served at `/install/kopia/kopia-linux-{arch}`) and installs
+  `/usr/local/bin/kopia` for control-plane maintenance and snapshot browsing. Agents cache verified binaries and fall back
+  to the pinned upstream release tarball when no baked binary is present.

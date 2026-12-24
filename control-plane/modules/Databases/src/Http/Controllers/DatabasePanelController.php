@@ -4,6 +4,7 @@ namespace Forest\Databases\Http\Controllers;
 
 use Forest\Databases\Application\Actions\UpdateInstance;
 use Forest\Databases\Application\ConnectionInfo;
+use Forest\Databases\Contracts\KopiaStorage;
 use Forest\Databases\Domain\Enums\InstanceStatus;
 use Forest\Databases\Domain\Models\Backup;
 use Forest\Databases\Domain\Models\BackupSchedule;
@@ -72,6 +73,7 @@ final class DatabasePanelController extends Controller
             'restores' => $restores->map(fn (Restore $restore) => $this->presentRestore($restore))->values(),
             'storage_providers' => StorageProvider::query()->where('organization_id', $organizationId)->orderBy('name')->get(['id', 'name', 'driver', 'bucket'])
                 ->map(fn (StorageProvider $provider) => ['id' => $provider->id, 'name' => $provider->name, 'driver' => $provider->driver->value, 'bucket' => $provider->bucket])->values(),
+            'kopia' => app(KopiaStorage::class)->repository($organizationId)?->toArray(),
             'restore_targets' => $this->restoreTargets($instance),
             'options' => [
                 'privileges' => $instance->engine->privileges(),

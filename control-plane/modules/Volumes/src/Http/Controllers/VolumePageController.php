@@ -4,6 +4,7 @@ namespace Forest\Volumes\Http\Controllers;
 
 use Forest\Databases\Contracts\BackupStorage;
 use Forest\Databases\Contracts\Data\StorageProviderData;
+use Forest\Databases\Contracts\KopiaStorage;
 use Forest\Identity\Contracts\CurrentOrganization;
 use Forest\Identity\Contracts\OrganizationAccess;
 use Forest\Identity\Contracts\Role;
@@ -99,7 +100,7 @@ final class VolumePageController extends Controller
     }
 
     /** GET /volumes/{id}: the page, or (JSON) the same props for the canvas panel's volume layer. */
-    public function show(Request $request, Volume $volume, BackupStorage $storage): Response|JsonResponse
+    public function show(Request $request, Volume $volume, BackupStorage $storage, KopiaStorage $kopia): Response|JsonResponse
     {
         $this->authorize('view', $volume);
         $volume->load(['attachments', 'schedules']);
@@ -121,6 +122,7 @@ final class VolumePageController extends Controller
             'schedules' => $volume->schedules->map(fn ($schedule) => $this->presentSchedule($schedule))->values(),
             'operations' => $operations->map(fn (Operation $operation) => $this->presentOperation($operation))->values(),
             'storage_providers' => array_map(fn (StorageProviderData $provider) => $provider->toArray(), $storage->providers($organizationId)),
+            'kopia' => $kopia->repository($organizationId)?->toArray(),
             'servers' => array_values(array_map(fn (ServerData $server) => ['id' => $server->id, 'name' => $server->name, 'docker' => $server->docker],
                 app(ServerDirectory::class)->forOrganization($organizationId, activeOnly: true))),
             'attachable_sites' => $this->attachableSites($volume),

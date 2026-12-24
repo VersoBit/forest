@@ -1,0 +1,292 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/kopia.db.drill.schema.json",
+  "title": "kopia.db.drill — restore drill of a Kopia database/keystore snapshot into a throwaway container",
+  "x-forest-forget-secrets": [
+    "kopia.access_key_id",
+    "kopia.secret_access_key",
+    "kopia.password",
+    "registry_auth.password"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "drill",
+    "instance",
+    "database",
+    "kopia",
+    "root_id",
+    "checks"
+  ],
+  "properties": {
+    "drill": {
+      "type": "string",
+      "pattern": "^[0-9a-z]{26}$"
+    },
+    "instance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engine",
+        "version",
+        "image",
+        "digest",
+        "memory_bytes"
+      ],
+      "properties": {
+        "engine": {
+          "enum": [
+            "postgres",
+            "mysql",
+            "mariadb",
+            "redis",
+            "valkey"
+          ]
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)?$"
+        },
+        "image": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "memory_bytes": {
+          "type": "integer",
+          "minimum": 33554432
+        },
+        "cpus": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 64
+        }
+      }
+    },
+    "database": {
+      "type": "string"
+    },
+    "kopia": {
+      "$ref": "#/$defs/kopia"
+    },
+    "root_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "filename": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "plaintext_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "uncompressed_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "table_counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "tolerance_percent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "query": {
+          "type": "string",
+          "maxLength": 4000
+        }
+      }
+    },
+    "registry_auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "server",
+        "username",
+        "password"
+      ],
+      "properties": {
+        "server": {
+          "type": "string"
+        },
+        "username": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string",
+          "description": "secret"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "kopia": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "endpoint",
+        "bucket",
+        "access_key_id",
+        "secret_access_key",
+        "password",
+        "source_host",
+        "binary"
+      ],
+      "properties": {
+        "endpoint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "region": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "bucket": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$"
+        },
+        "prefix": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "disable_tls": {
+          "type": "boolean",
+          "default": false
+        },
+        "access_key_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "secret: ephemeral S3 access key id"
+        },
+        "secret_access_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "secret: ephemeral S3 secret access key"
+        },
+        "password": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 256,
+          "description": "secret: Kopia repository password"
+        },
+        "source_host": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        "source_user": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "default": "forest"
+        },
+        "binary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "url",
+            "sha256",
+            "format"
+          ],
+          "properties": {
+            "version": {
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+            },
+            "url": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "format": {
+              "enum": [
+                "binary",
+                "tar.gz"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "checks",
+        "download_ms",
+        "restore_ms",
+        "duration_ms",
+        "tables"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "passed",
+            "failed",
+            "skipped"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/check"
+          }
+        },
+        "download_ms": {
+          "type": "integer"
+        },
+        "restore_ms": {
+          "type": "integer"
+        },
+        "duration_ms": {
+          "type": "integer"
+        },
+        "tables": {
+          "type": "integer"
+        }
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "passed"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "detail": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

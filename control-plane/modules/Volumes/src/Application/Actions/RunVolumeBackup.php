@@ -2,12 +2,17 @@
 
 namespace Forest\Volumes\Application\Actions;
 
+use Forest\Databases\Contracts\BackupBackend;
 use Forest\Databases\Contracts\BackupStorage;
+use Forest\Databases\Contracts\Exceptions\KopiaUnavailable;
 use Forest\Databases\Contracts\Exceptions\StorageUnavailable;
+use Forest\Databases\Contracts\KopiaStorage;
 use Forest\Identity\Contracts\AuditLog;
 use Forest\Kernel\Security\BackupKeys;
 use Forest\Servers\Contracts\ServerDirectory;
+use Forest\Sites\Contracts\SiteDirectory;
 use Forest\Volumes\Application\AgentCommands;
+use Forest\Volumes\Contracts\VolumeKind;
 use Forest\Volumes\Domain\Enums\BackupStatus;
 use Forest\Volumes\Domain\Enums\Consistency;
 use Forest\Volumes\Domain\Enums\VolumeStatus;
@@ -34,6 +39,8 @@ final class RunVolumeBackup
         private readonly ServerDirectory $servers,
         private readonly BackupKeys $keys,
         private readonly AuditLog $audit,
+        private readonly KopiaStorage $kopia,
+        private readonly SiteDirectory $sites,
     ) {}
 
     /**
@@ -43,15 +50,22 @@ final class RunVolumeBackup
      */
     public function __invoke(
         Volume $volume,
-        string $storageProviderId,
+        ?string $storageProviderId,
         Consistency $consistency = Consistency::None,
         string $trigger = 'manual',
         ?string $scheduleId = null,
         ?string $actorId = null,
+        ?BackupBackend $backend = null,
     ): VolumeBackup {
         $background = $trigger === 'scheduled';
-        $provider = $this->storage->find($volume->organization_id, $storageProviderId);
         $schedule = $scheduleId !== null ? BackupSchedule::query()->find($scheduleId) : null;
+        $backend ??= $schedule?->backend ?? BackupBackend::Fkb1;
+
+        if ($backend === BackupBackend::Kopia && ! in_array($trigger, ['move', 'clone'], true)) {
+            return $this->runKopia($volume, $consistency, $trigger, $scheduleId, $actorId);
+        }
+
+        $provider = $storageProviderId !== null ? $this->storage->find($volume->organization_id, $storageProviderId) : null;
         // A customer-held schedule never falls back to keys Forest holds: without a valid recipient, the backup fails.
         $customer = $schedule !== null && $schedule->encryption_mode === BackupKeys::CUSTOMER;
 
@@ -150,6 +164,105 @@ final class RunVolumeBackup
             'name' => $volume->name,
             'backup_id' => $backup->id,
             'storage_provider' => $provider?->name,
+            'trigger' => $trigger,
+        ], $volume->organization_id);
+
+        return $backup;
+    }
+
+    private function runKopia(Volume $volume, Consistency $consistency, string $trigger, ?string $scheduleId, ?string $actorId): VolumeBackup
+    {
+        $background = $trigger === 'scheduled';
+        $volume->loadMissing('attachments');
+        $serverId = $volume->server_id;
+
+        if ($serverId === null && $volume->kind === VolumeKind::SharedPath) {
+            $siteId = $volume->attachments->first()?->attachable_id;
+            $serverId = $siteId !== null ? $this->sites->leader($siteId)?->serverId : null;
+        }
+
+        $error = match (true) {
+            ! $volume->supportsKopia() => 'Kopia supports Docker volumes, sized volumes, and shared directories.',
+            $volume->status !== VolumeStatus::Active && $volume->kind !== VolumeKind::SharedPath => "The volume is {$volume->status->value}.",
+            $serverId === null => 'The volume has no active server to snapshot from.',
+            default => null,
+        };
+
+        if ($error !== null && ! $background) {
+            throw ValidationException::withMessages(['volume' => $error]);
+        }
+
+        $backup = new VolumeBackup;
+        $backup->id = strtolower((string) Str::ulid());
+        $backup->forceFill([
+            'organization_id' => $volume->organization_id,
+            'volume_id' => $volume->id,
+            'volume_name' => $volume->name,
+            'volume_kind' => $volume->kind,
+            'server_id' => $serverId,
+            'schedule_id' => $scheduleId,
+            'backend' => BackupBackend::Kopia,
+            'object_key' => '',
+            'consistency' => $consistency,
+            'trigger' => $trigger,
+            'status' => BackupStatus::Pending,
+            'volume_size_bytes' => $volume->size_limit_bytes,
+            'encryption_mode' => BackupKeys::CP,
+            'cipher' => 'kopia',
+            'compression' => 'zstd',
+            'requested_by' => $actorId,
+        ]);
+
+        if ($error !== null) {
+            $backup->forceFill(['status' => BackupStatus::Failed, 'error' => $error, 'finished_at' => now()])->save();
+
+            return $backup;
+        }
+
+        $server = $this->servers->find((string) $serverId);
+
+        try {
+            $connection = $this->kopia->connection($volume->organization_id, serverArch: $server?->arch);
+        } catch (KopiaUnavailable $e) {
+            if (! $background) {
+                throw ValidationException::withMessages(['backend' => $e->getMessage()]);
+            }
+
+            $backup->forceFill(['status' => BackupStatus::Failed, 'error' => $e->getMessage(), 'finished_at' => now()])->save();
+
+            return $backup;
+        }
+
+        $backup->forceFill([
+            'storage_provider_id' => $connection->storageProviderId,
+            'kopia_repository_id' => $connection->repositoryId,
+        ]);
+
+        $payload = [
+            'volume' => $volume->ref(),
+            'kopia' => $connection->payload,
+            'source_path' => "/forest/volume/{$volume->id}",
+            'consistency' => $consistency->value,
+            'compression' => $connection->compression,
+        ];
+        $key = "kopia.volume.backup:{$backup->id}";
+
+        $handle = $background
+            ? $this->commands->tryDispatch((string) $serverId, 'kopia.volume.backup', $payload, $key)
+            : $this->commands->dispatch((string) $serverId, 'kopia.volume.backup', $payload, $key);
+
+        if ($handle === null) {
+            $backup->forceFill(['status' => BackupStatus::Failed, 'error' => AgentCommands::NOT_CONNECTED, 'finished_at' => now()])->save();
+
+            return $backup;
+        }
+
+        $backup->forceFill(['command_id' => $handle->id, 'started_at' => now()])->save();
+
+        $this->audit->record('volumes.backup_started', 'volume', $volume->id, [
+            'name' => $volume->name,
+            'backup_id' => $backup->id,
+            'backend' => BackupBackend::Kopia->value,
             'trigger' => $trigger,
         ], $volume->organization_id);
 

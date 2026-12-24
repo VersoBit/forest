@@ -7,10 +7,16 @@ use Forest\Databases\Http\Controllers\DatabaseInstanceController;
 use Forest\Databases\Http\Controllers\DatabaseObservabilityController;
 use Forest\Databases\Http\Controllers\DatabasePanelController;
 use Forest\Databases\Http\Controllers\DatabaseUserController;
+use Forest\Databases\Http\Controllers\KopiaRepositoryController;
 use Forest\Databases\Http\Controllers\PitrController;
 use Forest\Databases\Http\Controllers\StorageProviderController;
 use Forest\Kernel\Http\LegacyRedirect;
 use Illuminate\Support\Facades\Route;
+
+Route::get('install/kopia/kopia-linux-{arch}', [KopiaRepositoryController::class, 'binary'])
+    ->where('arch', 'amd64|arm64')
+    ->middleware('throttle:60,1')
+    ->name('databases.kopia.binary');
 
 Route::middleware(['auth', 'org'])->group(function () {
     // Backup storage lives in the settings shell (docs/UI_DESIGN.md §3); the old URL redirects.
@@ -67,6 +73,13 @@ Route::middleware(['auth', 'org'])->prefix('databases')->name('databases.')->gro
     Route::put('storage/{storageProvider}', [StorageProviderController::class, 'update'])->name('storage.update');
     Route::post('storage/{storageProvider}/verify', [StorageProviderController::class, 'verify'])->name('storage.verify');
     Route::delete('storage/{storageProvider}', [StorageProviderController::class, 'destroy'])->name('storage.destroy');
+
+    Route::post('kopia', [KopiaRepositoryController::class, 'save'])->name('kopia.store');
+    Route::put('kopia', [KopiaRepositoryController::class, 'save'])->name('kopia.update');
+    Route::post('kopia/verify', [KopiaRepositoryController::class, 'verify'])->name('kopia.verify');
+    Route::post('kopia/maintenance', [KopiaRepositoryController::class, 'maintenance'])->middleware('throttle:5,1')->name('kopia.maintenance');
+    Route::post('kopia/recovery-kit', [KopiaRepositoryController::class, 'recoveryKit'])->middleware(['reauthenticated', 'throttle:10,1'])->name('kopia.recovery-kit');
+    Route::delete('kopia', [KopiaRepositoryController::class, 'destroy'])->name('kopia.destroy');
 
     // Legacy / short link to one database: opens its canvas panel.
     Route::get('{database}', [DatabasePanelController::class, 'show'])->where('database', '[0-9A-Za-z]{26}')->name('databases.open');

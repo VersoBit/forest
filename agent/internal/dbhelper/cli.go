@@ -24,7 +24,8 @@ commands:
   observe [--detail] [--cursor JSON]    engine metrics, slow queries and (--detail) top statements, sizes, unused indexes
   reload                                render the config again and apply the slow query threshold without a restart
                                         (postgres, mysql, mariadb)
-  backup logical --database DB --out -  dump to stdout (postgres, mysql, mariadb; redis/valkey: RDB, no --database)
+  backup logical --database DB --out - [--uncompressed]
+                                        dump to stdout (postgres, mysql, mariadb; redis/valkey: RDB, no --database)
   backup physical --out -               base backup to stdout (postgres tar, mysql/mariadb xbstream)
   restore logical [--database DB] --in - [--clean | --swap] [--owner ROLE]
                                         postgres --swap: into a scratch database, renamed in on success; --owner: hand
@@ -104,22 +105,23 @@ func dispatch(ctx context.Context, h *Helper, args []string) error {
 	fs.SetOutput(h.Stderr)
 	engine := fs.String("engine", string(h.Engine), "engine (default: FOREST_DB_ENGINE)")
 	var (
-		memory   = new(int64)
-		settings = new(string)
-		database = new(string)
-		out, in  = new(string), new(string)
-		clean    = new(bool)
-		ro       RecoverOptions
-		from     = new(string)
-		noFlush  = new(bool)
-		restart  = new(bool)
-		dbo      DatabaseOptions
-		file     = new(string)
-		owner    = new(string)
-		swap     = new(bool)
-		keep     = new(bool)
-		detail   = new(bool)
-		cursor   = new(string)
+		memory       = new(int64)
+		settings     = new(string)
+		database     = new(string)
+		out, in      = new(string), new(string)
+		clean        = new(bool)
+		ro           RecoverOptions
+		from         = new(string)
+		noFlush      = new(bool)
+		restart      = new(bool)
+		dbo          DatabaseOptions
+		file         = new(string)
+		owner        = new(string)
+		swap         = new(bool)
+		keep         = new(bool)
+		detail       = new(bool)
+		cursor       = new(string)
+		uncompressed = new(bool)
 	)
 	var extra []string
 	switch cmd {
@@ -137,6 +139,7 @@ func dispatch(ctx context.Context, h *Helper, args []string) error {
 	case "backup logical":
 		fs.StringVar(database, "database", "", "database to dump")
 		fs.StringVar(out, "out", "", "output (-: stdout)")
+		fs.BoolVar(uncompressed, "uncompressed", false, "postgres: disable pg_dump compression (-Z 0) for deduplicated backup stores")
 	case "backup physical":
 		fs.StringVar(out, "out", "", "output (-: stdout)")
 	case "restore logical":
@@ -222,7 +225,7 @@ func dispatch(ctx context.Context, h *Helper, args []string) error {
 		defer cancel()
 		return h.Reload(ctx)
 	case "backup logical":
-		return h.BackupLogical(ctx, *database, *out)
+		return h.BackupLogicalUncompressed(ctx, *database, *out, *uncompressed)
 	case "backup physical":
 		return h.BackupPhysical(ctx, *out)
 	case "restore logical":

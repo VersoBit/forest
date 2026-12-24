@@ -100,6 +100,9 @@ export function BackupsTable({ backups, showServer = false, canManage, canRestor
                                 {showServer && <span className="text-muted-foreground"> · {backup.server_name}</span>}
                                 <div className="text-muted-foreground text-xs">
                                     {backup.trigger} → {backup.storage_provider ?? 'deleted provider'}
+                                    {backup.kopia_snapshot_id && (
+                                        <span className="ml-1 font-mono">· snap {backup.kopia_snapshot_id.slice(0, 12)}</span>
+                                    )}
                                 </div>
                                 <div className="mt-1">
                                     <BackupBadges backup={backup} />
@@ -118,7 +121,7 @@ export function BackupsTable({ backups, showServer = false, canManage, canRestor
                             </TableCell>
                             {(canManage || canRestore) && (
                                 <TableCell className="text-right whitespace-nowrap">
-                                    {canRestore && backup.restorable && (
+                                    {canRestore && backup.restorable && backup.backend !== 'kopia' && (
                                         <Button variant="ghost" size="icon" aria-label="Download" title="Download" asChild>
                                             <a href={`/databases/backups/${backup.id}/download`}>
                                                 <Download />
@@ -130,7 +133,7 @@ export function BackupsTable({ backups, showServer = false, canManage, canRestor
                                             <RotateCcw />
                                         </Button>
                                     )}
-                                    {canRestore && backup.restorable && backup.encryption_mode === 'cp' && (
+                                    {canRestore && backup.restorable && backup.backend !== 'kopia' && backup.encryption_mode === 'cp' && (
                                         <Button
                                             variant="ghost"
                                             size="icon"

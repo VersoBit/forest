@@ -16,6 +16,23 @@ ARG GO_IMAGE=golang:1.27.5-trixie
 # The standalone server edge Caddy build uses the same pinned Go toolchain.
 ARG CADDY_GO_IMAGE=golang:1.27.5-trixie
 
+# --- kopia: pinned Kopia CLI for linux amd64+arm64 (verified SHA-256), served to agents & used on the control plane ---
+FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS kopia
+ARG KOPIA_VERSION=0.23.1
+ARG KOPIA_SHA256_AMD64=416d0f84a3dbb321a8b2d8f0997b1a0a6e915babe79ee76fa6e4d2bd1e1c5178
+ARG KOPIA_SHA256_ARM64=a4ffbc019e0b0f932e2632054e73ec521dc1e80172a00095369c53ecf4e5a6cb
+RUN mkdir -p /out \
+ && for spec in "amd64:x64:${KOPIA_SHA256_AMD64}" "arm64:arm64:${KOPIA_SHA256_ARM64}"; do \
+      arch="${spec%%:*}"; rest="${spec#*:}"; rel="${rest%%:*}"; sum="${rest#*:}"; \
+      curl -fsSL "https://github.com/kopia/kopia/releases/download/v${KOPIA_VERSION}/kopia-${KOPIA_VERSION}-linux-${rel}.tar.gz" -o "/tmp/kopia-${arch}.tar.gz" \
+      && echo "${sum}  /tmp/kopia-${arch}.tar.gz" | sha256sum -c - \
+      && mkdir -p "/tmp/kopia-${arch}" \
+      && tar -xzf "/tmp/kopia-${arch}.tar.gz" -C "/tmp/kopia-${arch}" --strip-components=1 --no-same-owner \
+      && install -m 0755 "/tmp/kopia-${arch}/kopia" "/out/kopia-linux-${arch}" \
+      && (cd /out && sha256sum "kopia-linux-${arch}" > "kopia-linux-${arch}.sha256") \
+      && rm -rf "/tmp/kopia-${arch}" "/tmp/kopia-${arch}.tar.gz" || exit 1; \
+    done
+
 # --- binaries: forest-agent / forest / forest-builder / forest-relay for linux amd64+arm64 (cross-compiled once) ---
 FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS binaries
 ARG FOREST_VERSION=dev
@@ -115,9 +132,11 @@ COPY control-plane/ ./
 COPY --from=assets /app/public/build ./public/build
 COPY --from=binaries /out/ /opt/forest/bin/
 COPY --from=edge-caddy /out/ /opt/forest/bin/
+COPY --from=kopia /out/ /opt/forest/bin/
 # The terminal relay runs in this image (entrypoint role `relay`), so it is built for the image's own arch.
 ARG TARGETARCH
 COPY --from=binaries /out-relay/forest-relay-linux-${TARGETARCH} /usr/local/bin/forest-relay
+COPY --chmod=0755 --from=kopia /out/kopia-linux-${TARGETARCH} /usr/local/bin/kopia
 COPY contracts/ /opt/forest/contracts/
 COPY --from=catalog /out/ /opt/forest/templates/
 COPY observability/grafana/dashboards/ /opt/forest/observability/grafana/dashboards/

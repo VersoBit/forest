@@ -2,12 +2,15 @@
 
 namespace Forest\Volumes\Http\Controllers;
 
+use Forest\Databases\Contracts\BackupBackend;
 use Forest\Identity\Contracts\AuditLog;
 use Forest\Identity\Contracts\OrganizationAccess;
 use Forest\Kernel\Http\Controller;
 use Forest\Kernel\Security\BackupKeys;
+use Forest\Volumes\Application\Actions\BrowseVolumeSnapshot;
 use Forest\Volumes\Application\Actions\PruneVolumeBackups;
 use Forest\Volumes\Application\Actions\RestoreVolumeBackup;
+use Forest\Volumes\Application\Actions\RestoreVolumeSnapshotPaths;
 use Forest\Volumes\Application\Actions\RunVolumeBackup;
 use Forest\Volumes\Application\Actions\SaveBackupSchedule;
 use Forest\Volumes\Application\Actions\StartVolumeDrill;
@@ -35,11 +38,13 @@ final class VolumeBackupController extends Controller
     {
         $this->authorize('manage', $volume);
         $data = $request->validate([
-            'storage_provider_id' => ['required', 'string', 'size:26'],
+            'storage_provider_id' => ['nullable', 'required_unless:backend,kopia', 'string', 'size:26'],
+            'backend' => ['sometimes', 'in:fkb1,kopia'],
             'consistency' => ['sometimes', Rule::enum(Consistency::class)],
         ]);
 
-        $backup = $run($volume, $data['storage_provider_id'], Consistency::from($data['consistency'] ?? 'none'), 'manual', actorId: $request->user()?->getAuthIdentifier());
+        $backend = BackupBackend::from($data['backend'] ?? 'fkb1');
+        $backup = $run($volume, $data['storage_provider_id'] ?? null, Consistency::from($data['consistency'] ?? 'none'), 'manual', actorId: $request->user()?->getAuthIdentifier(), backend: $backend);
 
         return $this->done($request, $this->presentBackup($backup), 202);
     }
@@ -96,12 +101,54 @@ final class VolumeBackupController extends Controller
     }
 
     /**
+     * GET /volumes/backups/{backup}/browse?path=...: browse a Kopia volume snapshot tree (audited, admins only).
+     */
+    public function browseSnapshot(Request $request, VolumeBackup $backup, BrowseVolumeSnapshot $browse): JsonResponse
+    {
+        $this->authorize('browse', $backup);
+        $data = $request->validate([
+            'path' => ['nullable', 'string', 'max:4096'],
+        ]);
+
+        return response()->json(['data' => $browse($backup, (string) ($data['path'] ?? ''))]);
+    }
+
+    /**
+     * POST /volumes/backups/{backup}/restore-paths: restore selected files/folders from a Kopia snapshot into the volume.
+     */
+    public function restorePaths(Request $request, VolumeBackup $backup, RestoreVolumeSnapshotPaths $restore): RedirectResponse|JsonResponse
+    {
+        $this->authorize('manage', $backup);
+        $this->authorize('browse', $backup);
+        $data = $request->validate([
+            'paths' => ['required', 'array', 'min:1', 'max:200'],
+            'paths.*' => ['required', 'string', 'max:4096'],
+            'target_subpath' => ['nullable', 'string', 'max:4096'],
+            'overwrite' => ['sometimes', 'boolean'],
+        ]);
+
+        $operation = $restore(
+            $backup,
+            array_values($data['paths']),
+            $data['target_subpath'] ?? null,
+            (bool) ($data['overwrite'] ?? false),
+            $request->user()?->getAuthIdentifier(),
+        );
+
+        return $this->done($request, $this->presentOperation($operation), 202);
+    }
+
+    /**
      * POST /volumes/backups/{backup}/key: the archive's data key as a forest-restore key file. It opens the volume's
      * data, so it takes the browse permission (admins) and a recent re-authentication, and is audited.
      */
     public function exportKey(VolumeBackup $backup, BackupKeys $keys, AuditLog $audit): JsonResponse
     {
         $this->authorize('browse', $backup);
+
+        if ($backup->isKopia()) {
+            throw ValidationException::withMessages(['backup' => 'Kopia backups use your organization repository password. Export the Recovery Kit under Settings → Backup storage.']);
+        }
 
         if ($backup->isCustomerHeld() || $backup->wrapped_key === null || $backup->encryption_mode !== BackupKeys::CP) {
             throw ValidationException::withMessages(['backup' => $backup->isCustomerHeld()
@@ -154,7 +201,8 @@ final class VolumeBackupController extends Controller
     private function save(Request $request, Volume $volume, SaveBackupSchedule $save, ?BackupSchedule $schedule): BackupSchedule
     {
         $data = $request->validate([
-            'storage_provider_id' => ['required', 'string', 'size:26'],
+            'storage_provider_id' => ['nullable', 'required_unless:backend,kopia', 'string', 'size:26'],
+            'backend' => ['sometimes', 'in:fkb1,kopia'],
             'cron' => ['required', 'string', 'max:64'],
             'retention_count' => ['nullable', 'integer', 'between:1,1000'],
             'retention_days' => ['nullable', 'integer', 'between:1,3650'],
@@ -175,7 +223,7 @@ final class VolumeBackupController extends Controller
 
         return $save(
             $volume,
-            $data['storage_provider_id'],
+            $data['storage_provider_id'] ?? null,
             $data['cron'],
             isset($data['retention_count']) ? (int) $data['retention_count'] : null,
             isset($data['retention_days']) ? (int) $data['retention_days'] : null,
@@ -187,6 +235,7 @@ final class VolumeBackupController extends Controller
             $data['age_recipient'] ?? null,
             $data['drill'] ?? null,
             array_key_exists('drill_server_id', $data) ? (string) $data['drill_server_id'] : null,
+            isset($data['backend']) ? BackupBackend::from($data['backend']) : null,
         );
     }
 }

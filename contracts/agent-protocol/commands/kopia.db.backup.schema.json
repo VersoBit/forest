@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/VersoBit/forest/main/contracts/agent-protocol/commands/kopia.db.backup.schema.json",
+  "title": "kopia.db.backup — stream `forest-db backup logical` directly into the organization's S3-compatible Kopia repository via stdin",
+  "x-forest-forget-secrets": [
+    "kopia.access_key_id",
+    "kopia.secret_access_key",
+    "kopia.password"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "instance",
+    "engine",
+    "database",
+    "kopia",
+    "source_path"
+  ],
+  "properties": {
+    "instance": {
+      "type": "string",
+      "pattern": "^[0-9a-z]{26}$"
+    },
+    "engine": {
+      "enum": [
+        "postgres",
+        "mysql",
+        "mariadb",
+        "redis",
+        "valkey"
+      ]
+    },
+    "database": {
+      "type": "string"
+    },
+    "kopia": {
+      "$ref": "#/$defs/kopia"
+    },
+    "source_path": {
+      "type": "string",
+      "pattern": "^/forest/db/[0-9a-z]{26}/[A-Za-z0-9_.-]+$"
+    },
+    "table_counts": {
+      "type": "boolean"
+    },
+    "uncompressed": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "engine": {
+            "enum": [
+              "postgres",
+              "mysql",
+              "mariadb"
+            ]
+          }
+        },
+        "required": [
+          "engine"
+        ]
+      },
+      "then": {
+        "properties": {
+          "database": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,62}$"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "kopia": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "endpoint",
+        "bucket",
+        "access_key_id",
+        "secret_access_key",
+        "password",
+        "source_host",
+        "binary"
+      ],
+      "properties": {
+        "endpoint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "region": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "bucket": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$"
+        },
+        "prefix": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "disable_tls": {
+          "type": "boolean",
+          "default": false
+        },
+        "access_key_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "secret: ephemeral S3 access key id"
+        },
+        "secret_access_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "secret: ephemeral S3 secret access key"
+        },
+        "password": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 256,
+          "description": "secret: Kopia repository password"
+        },
+        "source_host": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        "source_user": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "default": "forest"
+        },
+        "binary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "url",
+            "sha256",
+            "format"
+          ],
+          "properties": {
+            "version": {
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+            },
+            "url": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "format": {
+              "enum": [
+                "binary",
+                "tar.gz"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "snapshot_id",
+        "root_id",
+        "source_host",
+        "source_path",
+        "size_bytes",
+        "uncompressed_bytes",
+        "plaintext_sha256",
+        "format"
+      ],
+      "properties": {
+        "snapshot_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "root_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_host": {
+          "type": "string"
+        },
+        "source_path": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "uncompressed_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "uploaded_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "plaintext_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "format": {
+          "type": "string"
+        },
+        "rdb": {
+          "type": "string",
+          "pattern": "^(REDIS[0-9]{4}|VALKEY[0-9]{3})$"
+        },
+        "table_counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "kopia_version": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

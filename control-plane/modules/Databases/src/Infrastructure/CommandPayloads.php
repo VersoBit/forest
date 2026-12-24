@@ -247,6 +247,93 @@ final class CommandPayloads
     }
 
     /**
+     * kopia.db.backup: stream `forest-db backup logical` straight into Kopia via stdin.
+     *
+     * @param  array<string, mixed>  $kopia
+     * @return array<string, mixed>
+     */
+    public static function kopiaBackup(DatabaseInstance $instance, string $database, #[\SensitiveParameter] array $kopia, bool $tableCounts = false): array
+    {
+        return array_filter([
+            'instance' => $instance->id,
+            'engine' => $instance->engine->protocol(),
+            'database' => $database,
+            'kopia' => $kopia,
+            'source_path' => "/forest/db/{$instance->id}/{$database}",
+            'table_counts' => $tableCounts ?: null,
+            'uncompressed' => $instance->engine === Engine::PostgreSql ? true : null,
+        ], fn ($value) => $value !== null);
+    }
+
+    /**
+     * kopia.db.restore: stream a Kopia database/keystore snapshot straight into the target instance.
+     *
+     * @param  array<string, mixed>  $kopia
+     * @return array<string, mixed>
+     */
+    public static function kopiaRestore(DatabaseInstance $instance, string $database, Backup $backup, #[\SensitiveParameter] array $kopia): array
+    {
+        $row = $instance->databases()->where('name', $database)->first();
+
+        return array_filter([
+            'instance' => $instance->id,
+            'engine' => $instance->engine->protocol(),
+            'database' => $database,
+            'kopia' => $kopia,
+            'root_id' => $backup->kopia_root_id,
+            'filename' => self::kopiaDumpFilename($backup->engine),
+            'plaintext_sha256' => $backup->plaintext_sha256,
+            'owner' => $row !== null ? self::owner($instance, $row) : null,
+        ], fn ($value) => $value !== null);
+    }
+
+    /**
+     * kopia.db.drill: restore a Kopia database/keystore snapshot into a throwaway container and check it.
+     *
+     * @param  array<string, mixed>  $kopia
+     * @param  ?array{server: string, username: string, password: string}  $registryAuth
+     * @return array<string, mixed>
+     */
+    public static function kopiaDrill(Drill $drill, DatabaseInstance $instance, Backup $backup, #[\SensitiveParameter] array $kopia, ?string $query, ?array $registryAuth = null): array
+    {
+        $memory = min((int) $instance->memory_bytes, (int) config('databases.drills.memory_bytes', 512 * 1024 ** 2));
+        $memory = max($memory, (int) (config('databases.memory.min.'.$instance->engine->value) ?? 256 * 1024 ** 2));
+
+        return array_filter([
+            'drill' => $drill->id,
+            'instance' => [
+                'engine' => $instance->engine->protocol(),
+                'version' => $instance->version,
+                'image' => $instance->image,
+                'digest' => $instance->image_digest,
+                'memory_bytes' => $memory,
+                'cpus' => (float) config('databases.drills.cpus', 1),
+            ],
+            'database' => $backup->database_name,
+            'kopia' => $kopia,
+            'root_id' => $backup->kopia_root_id,
+            'filename' => self::kopiaDumpFilename($backup->engine),
+            'plaintext_sha256' => $backup->plaintext_sha256,
+            'uncompressed_bytes' => $backup->uncompressed_bytes,
+            'checks' => array_filter([
+                'table_counts' => $backup->table_counts ?: null,
+                'tolerance_percent' => (float) config('databases.drills.tolerance_percent', 10),
+                'query' => $instance->engine->isKeyValue() ? null : ($query ?: null),
+            ], fn ($value) => $value !== null),
+            'registry_auth' => $registryAuth,
+        ], fn ($value) => $value !== null);
+    }
+
+    public static function kopiaDumpFilename(Engine $engine): string
+    {
+        return match (true) {
+            $engine === Engine::PostgreSql => 'dump.pgdump',
+            $engine->isKeyValue() => 'dump.rdb',
+            default => 'dump.sql',
+        };
+    }
+
+    /**
      * PostgreSQL: the role that owns a database's objects after a restore or a copy (pg_restore --no-owner leaves them to
      * the superuser, and the app's migrations then fail): the oldest user with all privileges on it.
      */

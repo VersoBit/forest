@@ -2,6 +2,7 @@
 
 namespace Forest\Volumes\Domain\Models;
 
+use Forest\Databases\Contracts\BackupBackend;
 use Forest\Kernel\Security\BackupKeys;
 use Forest\Volumes\Contracts\VolumeKind;
 use Forest\Volumes\Domain\Enums\BackupStatus;
@@ -24,6 +25,12 @@ use Illuminate\Support\Carbon;
  * @property ?string $server_id
  * @property ?string $schedule_id
  * @property ?string $storage_provider_id
+ * @property BackupBackend $backend
+ * @property ?string $kopia_repository_id
+ * @property ?string $kopia_snapshot_id
+ * @property ?string $kopia_root_id
+ * @property ?string $kopia_source_host
+ * @property ?string $kopia_source_path
  * @property string $object_key
  * @property Consistency $consistency
  * @property string $trigger manual|scheduled|move|clone
@@ -70,6 +77,7 @@ class VolumeBackup extends Model
     protected function casts(): array
     {
         return [
+            'backend' => BackupBackend::class,
             'volume_kind' => VolumeKind::class,
             'consistency' => Consistency::class,
             'status' => BackupStatus::class,
@@ -93,9 +101,24 @@ class VolumeBackup extends Model
         return $this->belongsTo(Volume::class);
     }
 
+    public function isKopia(): bool
+    {
+        return $this->backend === BackupBackend::Kopia;
+    }
+
     public function restorable(): bool
     {
-        return $this->status === BackupStatus::Succeeded && $this->sha256 !== null && $this->storage_provider_id !== null
+        if ($this->status !== BackupStatus::Succeeded || $this->storage_provider_id === null) {
+            return false;
+        }
+
+        if ($this->isKopia()) {
+            return $this->kopia_repository_id !== null
+                && $this->kopia_snapshot_id !== null
+                && $this->kopia_root_id !== null;
+        }
+
+        return $this->sha256 !== null
             && ($this->encryption_mode === BackupKeys::CUSTOMER || ($this->encryption_mode === BackupKeys::CP && $this->wrapped_key !== null));
     }
 

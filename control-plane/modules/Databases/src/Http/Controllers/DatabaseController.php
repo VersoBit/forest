@@ -5,6 +5,7 @@ namespace Forest\Databases\Http\Controllers;
 use Forest\Databases\Application\Actions\CreateDatabase;
 use Forest\Databases\Application\Actions\DeleteDatabase;
 use Forest\Databases\Application\Actions\RunBackup;
+use Forest\Databases\Contracts\BackupBackend;
 use Forest\Databases\Domain\Models\Database;
 use Forest\Databases\Domain\Models\DatabaseInstance;
 use Forest\Databases\Domain\Models\StorageProvider;
@@ -60,12 +61,16 @@ final class DatabaseController extends Controller
         $this->authorize('manage', $database);
 
         $data = $request->validate([
-            'storage_provider_id' => ['required', 'string'],
+            'storage_provider_id' => ['nullable', 'required_unless:backend,kopia', 'string'],
+            'backend' => ['sometimes', 'in:fkb1,kopia'],
         ]);
 
-        $provider = StorageProvider::query()->where('organization_id', $database->organization_id)->findOrFail($data['storage_provider_id']);
+        $backend = BackupBackend::from($data['backend'] ?? 'fkb1');
+        $provider = $backend === BackupBackend::Kopia
+            ? null
+            : StorageProvider::query()->where('organization_id', $database->organization_id)->findOrFail($data['storage_provider_id']);
 
-        $run($database, $provider, 'manual', null, $request->user()?->getAuthIdentifier());
+        $run($database, $provider, 'manual', null, $request->user()?->getAuthIdentifier(), $backend);
 
         return back();
     }

@@ -36,10 +36,13 @@ final class HandleCommandOutcome implements ShouldHandleEventsAfterCommit, Shoul
 {
     use SkipsSandboxCommands;
 
-    private const TYPES = ['volume.create', 'volume.delete', 'volume.resize', 'volume.archive', 'volume.restore', 'volume.clone', 'volume.download', 'volume.inventory', 'volume.drill'];
+    private const TYPES = ['volume.create', 'volume.delete', 'volume.resize', 'volume.archive', 'volume.restore', 'volume.clone', 'volume.download', 'volume.inventory', 'volume.drill', 'kopia.volume.backup', 'kopia.volume.restore', 'kopia.volume.drill'];
 
     /** Payload secrets dropped once a command settled: archive keys, a customer's age identity. */
     private const KEY_PATHS = ['encryption.key', 'encryption.identity'];
+
+    /** Kopia payload secrets dropped once a command settled. */
+    private const KOPIA_PATHS = ['kopia.access_key_id', 'kopia.secret_access_key', 'kopia.password'];
 
     public function __construct(
         private readonly Transfers $transfers,
@@ -69,20 +72,23 @@ final class HandleCommandOutcome implements ShouldHandleEventsAfterCommit, Shoul
      */
     private function settle(string $type, string $commandId, string $organizationId, bool $succeeded, ?string $error, array $result, string $serverId = ''): void
     {
-        if (in_array($type, ['volume.archive', 'volume.restore', 'volume.drill'], true)) {
-            if (! $this->agents->forgetSecrets($commandId, self::KEY_PATHS)) {
+        if (in_array($type, ['volume.archive', 'volume.restore', 'volume.drill', 'kopia.volume.backup', 'kopia.volume.restore', 'kopia.volume.drill'], true)) {
+            $paths = str_starts_with($type, 'kopia.') ? self::KOPIA_PATHS : self::KEY_PATHS;
+
+            if (! $this->agents->forgetSecrets($commandId, $paths)) {
                 // Not settled yet as far as Fleet knows: the fleet sweep forgets them later.
                 Log::info('Command secrets left for the fleet sweep.', ['command_id' => $commandId]);
             }
         }
 
         match ($type) {
-            'volume.drill' => ($this->drills)($commandId, $succeeded, $error, $result),
+            'volume.drill', 'kopia.volume.drill' => ($this->drills)($commandId, $succeeded, $error, $result),
             'volume.create' => $this->created($commandId, $succeeded, $error, $result),
             'volume.delete' => $this->deleted($commandId, $succeeded, $error),
             'volume.resize' => $this->resized($commandId, $succeeded, $error, $result),
             'volume.archive' => $this->archived($commandId, $succeeded, $error, $result),
-            'volume.restore', 'volume.clone' => $this->filled($commandId, $succeeded, $error, $result),
+            'kopia.volume.backup' => $this->kopiaBackedUp($commandId, $succeeded, $error, $result),
+            'volume.restore', 'volume.clone', 'kopia.volume.restore' => $this->filledOrPaths($commandId, $succeeded, $error, $result),
             'volume.download' => $this->downloaded($commandId, $succeeded, $error, $result),
             'volume.inventory' => $succeeded ? $this->inventory($organizationId, $serverId, $result) : null,
         };
@@ -213,6 +219,71 @@ final class HandleCommandOutcome implements ShouldHandleEventsAfterCommit, Shoul
         }
 
         $this->transfers->restore($operation, $backup, $target, background: true);
+    }
+
+    /**
+     * @param  array<string, mixed>  $result  kopia.volume.backup $defs/result
+     */
+    private function kopiaBackedUp(string $commandId, bool $succeeded, ?string $error, array $result): void
+    {
+        $backup = VolumeBackup::query()->where('command_id', $commandId)->first();
+
+        if ($backup === null || in_array($backup->status, [BackupStatus::Succeeded, BackupStatus::Pruned], true)
+            || ($backup->status === BackupStatus::Failed && ! $succeeded)) {
+            return;
+        }
+
+        $snapshotId = is_string($result['snapshot_id'] ?? null) && $result['snapshot_id'] !== '' ? $result['snapshot_id'] : null;
+        $rootId = is_string($result['root_id'] ?? null) && $result['root_id'] !== '' ? $result['root_id'] : null;
+        $previous = VolumeBackup::query()->whereKeyNot($backup->id)->whereNotNull('finished_at')
+            ->when($backup->schedule_id !== null, fn ($q) => $q->where('schedule_id', $backup->schedule_id), fn ($q) => $q->whereNull('schedule_id')->where('volume_id', $backup->volume_id))
+            ->latest('finished_at')->value('status');
+
+        if ($succeeded && ($snapshotId === null || $rootId === null)) {
+            [$succeeded, $error] = [false, 'The agent returned incomplete Kopia snapshot metadata.'];
+        }
+
+        $backup->forceFill($succeeded ? [
+            'status' => BackupStatus::Succeeded,
+            'kopia_snapshot_id' => $snapshotId,
+            'kopia_root_id' => $rootId,
+            'kopia_source_host' => is_string($result['source_host'] ?? null) ? $result['source_host'] : null,
+            'kopia_source_path' => is_string($result['source_path'] ?? null) ? $result['source_path'] : null,
+            'size_bytes' => (int) ($result['size_bytes'] ?? 0),
+            'uncompressed_bytes' => (int) ($result['size_bytes'] ?? 0),
+            'files' => is_int($result['files'] ?? null) ? $result['files'] : null,
+            'duration_ms' => isset($result['duration_ms']) ? (int) $result['duration_ms'] : null,
+            'error' => null,
+            'finished_at' => now(),
+        ] : [
+            'status' => BackupStatus::Failed,
+            'error' => $error,
+            'finished_at' => now(),
+        ])->save();
+
+        if ($succeeded && $backup->schedule_id !== null) {
+            PruneScheduleBackups::dispatch($backup->schedule_id);
+        }
+
+        if (! $succeeded || $previous === BackupStatus::Failed) {
+            VolumeBackupFinished::dispatch($succeeded, $backup->id, $backup->organization_id, $backup->volume_id, $backup->volume_name, $backup->schedule_id, $succeeded ? null : $error);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $result
+     */
+    private function filledOrPaths(string $commandId, bool $succeeded, ?string $error, array $result): void
+    {
+        $operation = $this->operation($commandId);
+
+        if ($operation !== null && $operation->meta('mode') === 'paths') {
+            $succeeded ? $operation->succeed($result) : $operation->fail((string) $error);
+
+            return;
+        }
+
+        $this->filled($commandId, $succeeded, $error, $result);
     }
 
     /**

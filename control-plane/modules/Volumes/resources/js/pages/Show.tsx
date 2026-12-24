@@ -34,6 +34,7 @@ import {
     volumeStatus,
     type BackupSchedule,
     type Consistency,
+    type KopiaRepositorySummary,
     type ServerOption,
     type StorageProvider,
     type Volume,
@@ -49,6 +50,7 @@ export interface VolumeProps {
     schedules: BackupSchedule[];
     operations: VolumeOperation[];
     storage_providers: StorageProvider[];
+    kopia?: KopiaRepositorySummary | null;
     servers: ServerOption[];
     attachable_sites: { id: string; name: string }[];
     browsable: boolean;
@@ -106,6 +108,7 @@ export function VolumeDetail({
     schedules,
     operations,
     storage_providers,
+    kopia = null,
     servers,
     attachable_sites,
     browsable,
@@ -306,8 +309,10 @@ export function VolumeDetail({
                         backups={backups}
                         schedules={schedules}
                         providers={storage_providers}
+                        kopia={kopia}
                         servers={servers}
                         canManage={can.manage}
+                        canBrowse={can.browse}
                     />
                 )}
 

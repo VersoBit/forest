@@ -5,6 +5,7 @@ namespace Forest\Databases\Application\Actions;
 use Forest\Databases\Application\AgentCommands;
 use Forest\Databases\Application\ImagePullCredentials;
 use Forest\Databases\Contracts\DrillStatus;
+use Forest\Databases\Contracts\KopiaStorage;
 use Forest\Databases\Domain\Enums\BackupStatus;
 use Forest\Databases\Domain\Models\Backup;
 use Forest\Databases\Domain\Models\BackupSchedule;
@@ -35,6 +36,7 @@ final class StartDrill
         private readonly ServerDirectory $servers,
         private readonly AuditLog $audit,
         private readonly ImagePullCredentials $pullCredentials,
+        private readonly KopiaStorage $kopia,
     ) {}
 
     /**
@@ -62,7 +64,7 @@ final class StartDrill
 
         $skip = match (true) {
             $backup === null => 'No successful backup of this schedule to restore yet.',
-            $backup->isCustomerHeld() => 'The backups\' keys are customer-held: Forest cannot restore them to check (restore one yourself with your age identity).',
+            ! $backup->isKopia() && $backup->isCustomerHeld() => 'The backups\' keys are customer-held: Forest cannot restore them to check (restore one yourself with your age identity).',
             $instance->image_digest === null => 'The instance has no pinned image to restore into.',
             default => null,
         };
@@ -71,23 +73,39 @@ final class StartDrill
             return $this->skipped($drill, $skip);
         }
 
-        try {
-            $encryption = $this->keys->opening(BackupKeys::CP, $backup->wrapped_key, $backup->organization_id, $backup->id);
-            $url = $this->stores->for($backup->storageProvider)->presignGet($backup->object_key, (int) config('databases.download_url_ttl', 21600));
-        } catch (DecryptionFailed) {
-            return $this->failed($drill, 'The backup\'s key can\'t be opened.');
-        } catch (Throwable $e) {
-            return $this->failed($drill, mb_substr('Storage: '.$e->getMessage(), 0, 1000));
-        }
+        if ($backup->isKopia()) {
+            $server = $this->servers->find($serverId);
 
-        $drill->save();
-        $payload = CommandPayloads::drill($drill, $instance, $backup, $encryption, $url, $schedule->drill_query, $this->pullCredentials->forInstance($instance));
-        $key = "db.drill:{$drill->id}";
+            try {
+                $connection = $this->kopia->connection($backup->organization_id, $backup->kopia_repository_id, $server?->arch);
+            } catch (Throwable $e) {
+                return $this->failed($drill, mb_substr('Kopia: '.$e->getMessage(), 0, 1000));
+            }
+
+            $drill->save();
+            $payload = CommandPayloads::kopiaDrill($drill, $instance, $backup, $connection->payload, $schedule->drill_query, $this->pullCredentials->forInstance($instance));
+            $key = "kopia.db.drill:{$drill->id}";
+            $commandType = 'kopia.db.drill';
+        } else {
+            try {
+                $encryption = $this->keys->opening(BackupKeys::CP, $backup->wrapped_key, $backup->organization_id, $backup->id);
+                $url = $this->stores->for($backup->storageProvider)->presignGet($backup->object_key, (int) config('databases.download_url_ttl', 21600));
+            } catch (DecryptionFailed) {
+                return $this->failed($drill, 'The backup\'s key can\'t be opened.');
+            } catch (Throwable $e) {
+                return $this->failed($drill, mb_substr('Storage: '.$e->getMessage(), 0, 1000));
+            }
+
+            $drill->save();
+            $payload = CommandPayloads::drill($drill, $instance, $backup, $encryption, $url, $schedule->drill_query, $this->pullCredentials->forInstance($instance));
+            $key = "db.drill:{$drill->id}";
+            $commandType = 'db.drill';
+        }
         $timeout = (int) config('databases.timeouts.drill', 7200);
 
         $handle = $manual
-            ? $this->commands->dispatch($serverId, 'db.drill', $payload, $timeout, $key, 'schedule')
-            : $this->commands->tryDispatch($serverId, 'db.drill', $payload, $timeout, $key);
+            ? $this->commands->dispatch($serverId, $commandType, $payload, $timeout, $key, 'schedule')
+            : $this->commands->tryDispatch($serverId, $commandType, $payload, $timeout, $key);
 
         if ($handle === null) {
             return $this->skipped($drill, AgentCommands::NOT_CONNECTED);

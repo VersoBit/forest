@@ -6,6 +6,38 @@ import { type ManagedConfig } from '@/components/forest';
 export type VolumeKind = 'docker' | 'sized' | 'bind' | 'shared_path';
 export type VolumeStatus = 'pending' | 'active' | 'failed' | 'deleting';
 export type Consistency = 'none' | 'pause' | 'stop';
+export type BackupBackend = 'fkb1' | 'kopia';
+
+export interface KopiaRepositorySummary {
+    id: string;
+    storage_provider_id: string;
+    storage_provider_name: string;
+    bucket: string;
+    prefix: string;
+    full_prefix: string;
+    compression: string;
+    object_lock_enabled: boolean;
+    object_lock_days: number;
+    default_for_new: boolean;
+    status: string;
+    status_message: string | null;
+    ready: boolean;
+}
+
+export interface SnapshotBrowseEntry {
+    name: string;
+    path: string;
+    type: 'file' | 'dir' | 'symlink' | 'other';
+    size: number;
+    mtime: string;
+}
+
+export interface SnapshotBrowseResult {
+    path: string;
+    entries: SnapshotBrowseEntry[];
+    total: number;
+    truncated: boolean;
+}
 
 export interface VolumeAttachment {
     id: string;
@@ -56,6 +88,9 @@ export interface VolumeBackup {
     server_id: string | null;
     schedule_id: string | null;
     storage_provider_id: string | null;
+    backend?: BackupBackend;
+    kopia_snapshot_id?: string | null;
+    kopia_root_id?: string | null;
     trigger: 'manual' | 'scheduled' | 'move' | 'clone';
     consistency: Consistency;
     status: 'pending' | 'succeeded' | 'failed' | 'pruned';
@@ -79,6 +114,7 @@ export interface VolumeBackup {
 
 export interface BackupSchedule {
     id: string;
+    backend?: BackupBackend;
     /** The volume's `backups` in forest.yaml: read-only here. */
     managed?: ManagedConfig | null;
     storage_provider_id: string | null;

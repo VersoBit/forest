@@ -149,6 +149,14 @@ final class ActionServiceVolumes implements ServiceVolumes
             ->pluck('storage_provider_id')->unique()->map(fn ($id) => (string) $id)->values()->all();
     }
 
+    public function hasKopiaSchedules(string $organizationId): bool
+    {
+        return BackupSchedule::query()
+            ->where('organization_id', $organizationId)
+            ->where('backend', 'kopia')
+            ->exists();
+    }
+
     public static function data(Volume $volume): VolumeData
     {
         return new VolumeData(
