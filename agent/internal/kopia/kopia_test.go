@@ -73,9 +73,9 @@ type testStream struct {
 	out, err bytes.Buffer
 }
 
-func (s *testStream) Stdout() io.Writer { return &s.out }
-func (s *testStream) Stderr() io.Writer { return &s.err }
-func (s *testStream) Progress(float64)  {}
+func (s *testStream) Stdout() io.Writer   { return &s.out }
+func (s *testStream) Stderr() io.Writer   { return &s.err }
+func (s *testStream) Progress(float64)    {}
 func (s *testStream) Emit(string, string) {}
 
 func newTestRepo(url, sum, format string) RepoConfig {
