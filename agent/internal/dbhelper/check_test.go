@@ -63,9 +63,17 @@ func TestQueryPostgresAsATemporaryReadOnlyRole(t *testing.T) {
 		t.Fatalf("calls %d", len(calls))
 	}
 	create, run, drop := stdins[0], stdins[1], stdins[4]
-	role := strings.Fields(create)[2]
+	var role string
+	for _, line := range strings.Split(create, "\n") {
+		if rest, ok := strings.CutPrefix(line, "CREATE ROLE "); ok {
+			role = strings.Fields(rest)[0]
+			break
+		}
+	}
 	if !strings.HasPrefix(role, `"forest_check_`) || !strings.Contains(create, "NOSUPERUSER") || !strings.Contains(create, "GRANT pg_read_all_data") ||
-		!strings.Contains(create, "statement_timeout = '60s'") || !strings.Contains(create, "default_transaction_read_only = on") {
+		!strings.Contains(create, "statement_timeout = '60s'") || !strings.Contains(create, "default_transaction_read_only = on") ||
+		!strings.HasPrefix(create, "BEGIN;\n") || !strings.HasSuffix(create, "COMMIT;\n") ||
+		!strings.Contains(create, "GRANT CONNECT ON DATABASE \"app\" TO "+role+";") {
 		t.Errorf("create %q", create)
 	}
 	// The check connects as the role, not the superuser, to the database.
