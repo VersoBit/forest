@@ -22,7 +22,7 @@ final class Sections
     /**
      * @param  list<Reconcilable>  $reconcilers
      */
-    public function __construct(private readonly array $reconcilers)
+    public function __construct(array $reconcilers)
     {
         foreach ($reconcilers as $reconciler) {
             $list = array_map(SectionPattern::parse(...), $reconciler->sections());
@@ -297,13 +297,5 @@ final class Sections
                 unset($value[$k]);
             }
         }
-    }
-
-    /**
-     * @return list<Reconcilable>
-     */
-    public function reconcilers(): array
-    {
-        return $this->reconcilers;
     }
 }

@@ -10,13 +10,4 @@ enum MonitorType: string
     case Tcp = 'tcp';
     /** TLS handshake only, chain inspected. */
     case Tls = 'tls';
-
-    public function label(): string
-    {
-        return match ($this) {
-            self::Http => 'HTTP(S)',
-            self::Tcp => 'TCP port',
-            self::Tls => 'TLS handshake',
-        };
-    }
 }

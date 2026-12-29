@@ -763,10 +763,6 @@ final class RouteCompiler
             $tls = ['mode' => $role === 'backend' ? 'off' : ($this->testDomainTls === 'internal' ? 'internal' : 'acme')];
 
             if ($ca !== null) {
-                if (($tls['mode'] ?? '') === 'off') {
-                    throw new RuntimeException("Origin-pull client authentication for {$testHost} cannot be used with TLS off.");
-                }
-
                 $this->requireAgentFeature($serverId, self::ORIGIN_PULL);
                 $tls['client_ca_file'] = $ca;
             }

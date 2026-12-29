@@ -63,7 +63,7 @@ final class CreatePrivateNetwork
     {
         do {
             $name = 'wg-'.Str::lower(Str::random(8));
-        } while (PrivateNetwork::query()->where('interface', $name)->exists() || ! preg_match('/^[a-z0-9-]{1,15}$/', $name));
+        } while (PrivateNetwork::query()->where('interface', $name)->exists());
 
         return $name;
     }

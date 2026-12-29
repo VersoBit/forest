@@ -490,7 +490,7 @@ final class CanvasReadModel
             Framework::Node => match ($site->runtime) {
                 SiteRuntime::Bun => 'bun',
                 SiteRuntime::Deno => 'deno',
-                SiteRuntime::Docker, SiteRuntime::Compose => 'docker',
+                SiteRuntime::Docker => 'docker',
                 default => 'node',
             },
             default => $site->framework->value,

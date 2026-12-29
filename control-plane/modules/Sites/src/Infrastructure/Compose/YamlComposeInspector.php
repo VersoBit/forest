@@ -31,7 +31,7 @@ final class YamlComposeInspector implements ComposeInspector
         }
 
         try {
-            $doc = self::load($yaml);
+            $doc = Yaml::parse($yaml);
         } catch (ParseException $e) {
             return new ComposeSummary([], [], [], ['YAML: '.$e->getMessage()]);
         }
@@ -195,7 +195,7 @@ final class YamlComposeInspector implements ComposeInspector
                 }
             }
 
-            [$named, $binds, $mounts] = $this->volumes($service['volumes'] ?? [], $volumes);
+            [$named, $binds, $mounts] = $this->volumes($service['volumes'] ?? []);
 
             foreach ($binds as $source) {
                 if (str_contains($source, 'docker.sock')) {
@@ -211,7 +211,7 @@ final class YamlComposeInspector implements ComposeInspector
                 $warnings[] = "Host ports of {$name} (".implode(', ', $published).') are not published; Forest publishes public services itself.';
             }
 
-            $labels = self::labels($service['labels'] ?? []);
+            $labels = ComposeLabels::parse($service['labels'] ?? []);
             $leader = isset($labels[self::LEADER_COMMAND_LABEL]) && trim($labels[self::LEADER_COMMAND_LABEL]) !== '' ? trim($labels[self::LEADER_COMMAND_LABEL]) : null;
 
             $healthcheck = is_array($service['healthcheck'] ?? null) && ($service['healthcheck']['disable'] ?? false) !== true;
@@ -235,16 +235,6 @@ final class YamlComposeInspector implements ComposeInspector
     }
 
     /**
-     * YAML → array. Compose files are YAML 1.2-ish; Symfony handles anchors and merge keys.
-     *
-     * @throws ParseException
-     */
-    public static function load(string $yaml): mixed
-    {
-        return Yaml::parse($yaml);
-    }
-
-    /**
      * Labels in Forest's namespace (forest.*) a compose file may not set. forest.deploy.leader_command and
      * forest.environment_network are the stack's own; forest.site, forest.release and forest.service are the ones Forest's rendering sets (and overwrites).
      *
@@ -252,17 +242,7 @@ final class YamlComposeInspector implements ComposeInspector
      */
     public static function forestLabels(mixed $labels): array
     {
-        return array_values(array_filter(array_keys(self::labels($labels)), fn (string $key) => str_starts_with(strtolower($key), 'forest.') && ! in_array($key, [self::LEADER_COMMAND_LABEL, self::ENVIRONMENT_NETWORK_LABEL, 'forest.site', 'forest.release', 'forest.service'], true)));
-    }
-
-    /**
-     * Normalise `labels` (map or list of "k=v") into a map.
-     *
-     * @return array<string, string>
-     */
-    public static function labels(mixed $labels): array
-    {
-        return ComposeLabels::parse($labels);
+        return array_values(array_filter(array_keys(ComposeLabels::parse($labels)), fn (string $key) => str_starts_with(strtolower($key), 'forest.') && ! in_array($key, [self::LEADER_COMMAND_LABEL, self::ENVIRONMENT_NETWORK_LABEL, 'forest.site', 'forest.release', 'forest.service'], true)));
     }
 
     /** Relative paths that stay inside the release directory (./data, data/config). */
@@ -290,10 +270,9 @@ final class YamlComposeInspector implements ComposeInspector
     }
 
     /**
-     * @param  list<string>  $declared  top-level named volumes
      * @return array{0: list<string>, 1: list<string>, 2: list<array{volume: string, target: string, read_only: bool}>} named volumes, bind sources, named volume mounts
      */
-    private function volumes(mixed $volumes, array $declared): array
+    private function volumes(mixed $volumes): array
     {
         $named = [];
         $binds = [];

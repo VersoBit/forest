@@ -30,7 +30,7 @@ final readonly class PemCertificate
      */
     public static function parse(string $certPem, #[SensitiveParameter] string $keyPem, ?string $chainPem = null): self
     {
-        $certPem = self::firstBlock(trim($certPem), 'CERTIFICATE')
+        $certPem = (preg_match('/-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----/s', trim($certPem), $m) === 1 ? $m[0] : null)
             ?? throw new InvalidArgumentException('The certificate must be PEM encoded (-----BEGIN CERTIFICATE-----).');
 
         $info = @openssl_x509_parse($certPem);
@@ -119,10 +119,5 @@ final readonly class PemCertificate
         }
 
         return array_values(array_unique(array_filter($names, fn (string $name) => preg_match('/^(\*\.)?[a-z0-9.-]+$/', $name) === 1)));
-    }
-
-    private static function firstBlock(string $pem, string $label): ?string
-    {
-        return preg_match("/-----BEGIN {$label}-----.+?-----END {$label}-----/s", $pem, $m) === 1 ? $m[0] : null;
     }
 }

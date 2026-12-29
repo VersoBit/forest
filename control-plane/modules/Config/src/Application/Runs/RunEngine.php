@@ -449,7 +449,7 @@ final class RunEngine
         $run->forceFill([...$extra, 'status' => $status, 'error' => $error, 'finished_at' => now()])->save();
 
         if ($status === RunStatus::Failed && $was !== RunStatus::Failed) {
-            DB::afterCommit(fn () => ConfigRunFailed::dispatch($run->organization_id, $run->project_id, $run->id, $run->environment, Presenters::run($run)['url'], '', (string) $error));
+            DB::afterCommit(fn () => ConfigRunFailed::dispatch($run->organization_id, $run->project_id, $run->id, $run->environment, Presenters::run($run)['url'], (string) $error));
         }
 
         return $run;
@@ -478,7 +478,7 @@ final class RunEngine
             $rules = implode(', ', array_unique(array_map(fn ($c) => (string) $c->rule, $plan->changes->risky())));
             $hash = RiskSet::hash($plan->changes->changes);
             DB::afterCommit(function () use ($run, $rules, $message, $hash) {
-                ConfigRunAwaitingApproval::dispatch($run->organization_id, $run->project_id, $run->id, $run->environment, Presenters::run($run)['url'], $rules, '', $hash);
+                ConfigRunAwaitingApproval::dispatch($run->organization_id, $run->project_id, $run->id, $run->environment, Presenters::run($run)['url'], $rules, $hash);
 
                 if ($run->trigger === RunTrigger::Push) {
                     $this->notice->post($run, $message);

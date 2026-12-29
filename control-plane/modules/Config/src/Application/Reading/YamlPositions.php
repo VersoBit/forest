@@ -2,8 +2,6 @@
 
 namespace Forest\Config\Application\Reading;
 
-use Forest\Config\Contracts\Pointer;
-
 /**
  * Line and column of the values of a YAML file by JSON Pointer. symfony/yaml keeps no positions, so this is a small
  * structural scanner of its own: block mappings and sequences by indentation, `- key: value` items, single and
@@ -48,17 +46,7 @@ final class YamlPositions implements Positions
 
     public function find(string $pointer, bool $key = false): ?array
     {
-        $node = $this->root;
-
-        foreach (Pointer::tokens($pointer) as $token) {
-            $node = $node->children[$token] ?? null;
-
-            if ($node === null) {
-                return null;
-            }
-        }
-
-        return $key ? ['line' => $node->keyLine, 'column' => $node->keyColumn] : ['line' => $node->line, 'column' => $node->column];
+        return $this->root->find($pointer, $key);
     }
 
     /** Index of the next non-blank line at or after $i. */

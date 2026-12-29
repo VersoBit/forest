@@ -23,7 +23,6 @@ final class ConfigRunAwaitingApproval implements Alertable
         public string $environment,
         public string $url,
         public string $rules = '',
-        public string $error = '',
         public string $planHash = '',
     ) {}
 

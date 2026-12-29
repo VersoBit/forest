@@ -96,7 +96,7 @@ final class RunOnPush implements ShouldQueue
 
         $productionBranch = $this->productionBranch($source, $file->document, $environments);
 
-        if ($event->branch === $productionBranch && $file->ok() && ! ImplicitEnvironment::applies($file->document)) {
+        if ($event->branch === $productionBranch && ! ImplicitEnvironment::applies($file->document)) {
             // [decision] The production branch's file creates every environment it declares (bound to any branch):
             // their runs come with pushes to their branches.
             foreach (array_keys((array) $file->document->environments) as $slug) {
@@ -140,13 +140,11 @@ final class RunOnPush implements ShouldQueue
             }
         }
 
-        if ($file->ok()) {
-            // [decision] A file without `environments` declares production only: the others it bound are released.
-            $declared = ImplicitEnvironment::applies($file->document)
-                ? array_values(array_map(fn (EnvironmentData $e) => $e->slug, array_filter($environments, fn (EnvironmentData $e) => $e->isProduction && ! $e->isPreview)))
-                : array_keys((array) $file->document->environments);
-            $this->released($source, $event, $declared);
-        }
+        // [decision] A file without `environments` declares production only: the others it bound are released.
+        $declared = ImplicitEnvironment::applies($file->document)
+            ? array_values(array_map(fn (EnvironmentData $e) => $e->slug, array_filter($environments, fn (EnvironmentData $e) => $e->isProduction && ! $e->isPreview)))
+            : array_keys((array) $file->document->environments);
+        $this->released($source, $event, $declared);
     }
 
     /**
