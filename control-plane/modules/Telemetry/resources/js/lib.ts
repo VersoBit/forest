@@ -1,35 +1,8 @@
-export class HttpError extends Error {
-    constructor(
-        public status: number,
-        message: string,
-    ) {
-        super(message);
-    }
-}
+import { requestJson } from '@/lib/http';
 
 /** GET a JSON endpoint of this app (session auth), surfacing `{ message }` bodies as errors. */
-export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
-    const response = await fetch(url, {
-        credentials: 'same-origin',
-        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-        signal,
-    });
-
-    if (!response.ok) {
-        let message = `HTTP ${response.status}`;
-
-        try {
-            const body = (await response.json()) as { message?: string; errors?: Record<string, string[]> };
-            const firstError = body.errors ? Object.values(body.errors)[0]?.[0] : undefined;
-            message = firstError ?? body.message ?? message;
-        } catch {
-            // non-JSON error body
-        }
-
-        throw new HttpError(response.status, message);
-    }
-
-    return (await response.json()) as T;
+export function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+    return requestJson<T>(url, 'GET', undefined, { signal });
 }
 
 export function queryString(params: Record<string, string | number | boolean | null | undefined>): string {
