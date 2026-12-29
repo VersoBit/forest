@@ -182,7 +182,13 @@ class KeyRing
     private function settle(string $id): bool
     {
         if (! DataKey::query()->whereKey($id)->exists()) {
-            unset($this->pending[$id]);
+            unset($this->pending[$id], $this->material[$id]);
+
+            foreach ($this->active as $purpose => [$key]) {
+                if ($key->id === $id) {
+                    unset($this->active[$purpose]);
+                }
+            }
 
             return false;
         }

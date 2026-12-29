@@ -16,8 +16,10 @@ use Forest\Identity\Contracts\CurrentOrganization;
 use Forest\Identity\Contracts\Role;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Tests\Support\FakeAgentGateway;
 
 require_once __DIR__.'/../Support/helpers.php';
@@ -149,6 +151,38 @@ it('runs due schedules exactly once and advances next_run_at', function () {
         ->and($schedule->next_run_at->toIso8601String())->toBe('2026-09-28T03:00:00+00:00')
         ->and($schedule->last_run_at)->not->toBeNull()
         ->and(count($this->agents->dispatched('db.backup')))->toBe(1);
+});
+
+it('runs every due schedule when more than a thousand are due', function () {
+    Carbon::setTestNow('2026-09-27 03:00:10');
+    $now = now();
+    $rows = [];
+
+    for ($i = 0; $i < 1005; $i++) {
+        $rows[] = [
+            'id' => strtolower((string) Str::ulid()),
+            'organization_id' => $this->organization->id,
+            'database_instance_id' => $this->engine->id,
+            'storage_provider_id' => $this->provider->id,
+            'name' => "Nightly {$i}",
+            'cron' => '0 3 * * *',
+            'enabled' => true,
+            'next_run_at' => $now->copy()->subMinute(),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+    }
+
+    foreach (array_chunk($rows, 50) as $chunk) {
+        DB::table('databases_backup_schedules')->insert($chunk);
+    }
+
+    (new RunDueBackups)->handle(app(RunBackupSchedule::class), app(CurrentOrganization::class));
+
+    expect(BackupSchedule::query()->count())->toBe(1005)
+        ->and(BackupSchedule::query()->where('next_run_at', '<=', now())->count())->toBe(0)
+        ->and(BackupSchedule::query()->whereNotNull('last_run_at')->count())->toBe(1005)
+        ->and(BackupSchedule::query()->where('next_run_at', '>', now())->count())->toBe(1005);
 });
 
 it('marks scheduled backups failed when the agent is offline', function () {
