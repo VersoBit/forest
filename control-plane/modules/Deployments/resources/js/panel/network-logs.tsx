@@ -1,6 +1,7 @@
 import { Button, EmptyState, LogViewer, Select, type LogLine } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { type ServicePanelContext } from '@/lib/registry';
+import { formatBytes } from '@/lib/utils';
 import { Globe, RefreshCw, ScrollText } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { type Deployment } from '../types';
@@ -36,14 +37,6 @@ const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
     { value: '4xx', label: '4xx' },
     { value: '5xx', label: '5xx' },
 ];
-
-function formatBytes(bytes: number | null): string {
-    if (bytes === null) return '—';
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-
-    return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
 
 function toLine(entry: AccessEntry): LogLine {
     const target = entry.query ? `${entry.path}?${entry.query}` : entry.path;

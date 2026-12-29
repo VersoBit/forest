@@ -84,15 +84,3 @@ export interface CustomTemplateDetail extends CustomTemplateRow {
 export function detailUrl(template: Pick<TemplateSummary, 'source' | 'slug'>): string {
     return `/templates/${template.source}/${template.slug}`;
 }
-
-/** The Forest slug a name becomes (CreateSite::slug), for previewing test domains. */
-export function slugify(value: string): string {
-    return (
-        value
-            .toLowerCase()
-            .normalize('NFKD')
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/^-+|-+$/g, '')
-            .slice(0, 44) || 'site'
-    );
-}

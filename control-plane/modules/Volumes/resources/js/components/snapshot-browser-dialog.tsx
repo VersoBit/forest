@@ -3,7 +3,7 @@ import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { formatBytes } from '@/lib/utils';
 import { ChevronRight, File, Folder, FolderOpen, Link2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type SnapshotBrowseEntry, type SnapshotBrowseResult, type VolumeBackup } from '../types';
+import { type BrowseEntry, type BrowseResult, type VolumeBackup } from '../types';
 
 interface Props {
     backup: VolumeBackup | null;
@@ -16,7 +16,7 @@ interface Props {
 /** Browse a Kopia volume snapshot straight from S3 and selectively restore files or folders into the volume. */
 export function SnapshotBrowserDialog({ backup, volumeName, canManage, onClose, onRestored }: Props) {
     const [path, setPath] = useState('');
-    const [result, setResult] = useState<SnapshotBrowseResult | null>(null);
+    const [result, setResult] = useState<BrowseResult | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [selected, setSelected] = useState<string[]>([]);
@@ -49,7 +49,7 @@ export function SnapshotBrowserDialog({ backup, volumeName, canManage, onClose, 
         setError(null);
         try {
             const params = new URLSearchParams(path ? { path } : {});
-            const response = await requestJson<{ data: SnapshotBrowseResult }>(`/volumes/backups/${backup.id}/browse?${params}`);
+            const response = await requestJson<{ data: BrowseResult }>(`/volumes/backups/${backup.id}/browse?${params}`);
             if (alive.current) setResult(response.data);
         } catch (e) {
             if (alive.current) setError(e instanceof HttpError ? (Object.values(e.errors)[0] ?? e.message) : errorMessage(e));
@@ -145,7 +145,7 @@ export function SnapshotBrowserDialog({ backup, volumeName, canManage, onClose, 
                 {error && <Callout tone="danger">{error}</Callout>}
 
                 <div className="max-h-72 overflow-y-auto">
-                    <DataTable<SnapshotBrowseEntry>
+                    <DataTable<BrowseEntry>
                         label="Snapshot entries"
                         rows={entries}
                         loading={loading && !result}
@@ -159,7 +159,7 @@ export function SnapshotBrowserDialog({ backup, volumeName, canManage, onClose, 
                                           id: 'select',
                                           header: <span className="sr-only">Select</span>,
                                           width: '36px',
-                                          cell: (row: SnapshotBrowseEntry) => (
+                                          cell: (row: BrowseEntry) => (
                                               <span onClick={(event) => event.stopPropagation()}>
                                                   <Checkbox
                                                       checked={selected.includes(row.path)}

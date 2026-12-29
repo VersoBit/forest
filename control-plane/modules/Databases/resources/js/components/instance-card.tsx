@@ -1,4 +1,4 @@
-import { ManagedBadge, managedCovers } from '@/components/forest';
+import { ManagedBadge, StatusBadge, managedCovers } from '@/components/forest';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,7 +12,6 @@ import { format } from 'date-fns';
 import { ArrowUpCircle, KeyRound, RotateCw, Settings2, Trash2 } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 import { type DatabaseInstance, type InstanceOptions } from '../types';
-import { StatusBadge } from './database-ui';
 
 interface Props {
     instance: DatabaseInstance;

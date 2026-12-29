@@ -12,11 +12,6 @@ export interface FileChange {
     status: FileStatus;
 }
 
-/** The entrypoint first, then the rest by path. */
-export function sortedPaths(files: FunctionFiles, entry: string): string[] {
-    return Object.keys(files).sort((a, b) => (a === entry ? -1 : b === entry ? 1 : a.localeCompare(b)));
-}
-
 /** Per-file changes from `from` to `to`, by path. */
 export function fileChanges(from: FunctionFiles, to: FunctionFiles): FileChange[] {
     const paths = [...new Set([...Object.keys(from), ...Object.keys(to)])].sort();

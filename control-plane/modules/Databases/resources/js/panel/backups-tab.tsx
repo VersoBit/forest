@@ -26,11 +26,12 @@ import {
 } from '@/components/forest';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { type ServiceTabProps } from '@/lib/registry';
+import { formatBytes } from '@/lib/utils';
 import { Link } from '@inertiajs/react';
 import { Archive, CalendarClock, Download, FlaskConical, KeyRound, Play, Plus, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { AGE_IDENTITY, isKeyValue, needsIdentity, type BackupBackend, type BackupRow, type ScheduleRow } from '../types';
-import { formatBytes, mutate, useDatabasePanel, type DatabasePanelData } from './api';
+import { mutate, useDatabasePanel, type DatabasePanelData } from './api';
 
 function RestoreDialog({
     backup,

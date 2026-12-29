@@ -3,8 +3,6 @@ export type DeploymentStatus = 'queued' | 'waiting' | 'building' | 'deploying' |
 export type StepStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'skipped';
 export type Phase = 'build' | 'fetch' | 'prepare' | 'migrate' | 'activate' | 'restart' | 'healthcheck' | 'rollback';
 
-export const PHASES: Phase[] = ['fetch', 'prepare', 'migrate', 'activate', 'restart', 'healthcheck', 'rollback'];
-
 export interface Deployment {
     id: string;
     site_id: string;

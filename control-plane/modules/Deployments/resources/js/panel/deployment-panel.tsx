@@ -21,12 +21,11 @@ import {
 } from '@/components/forest';
 import { timeZoneLabel } from '@/components/forest/log-viewer';
 import { useJson } from '@/hooks/use-json';
-import { errorMessage, requestJson } from '@/lib/http';
 import { type ServiceLayerProps } from '@/lib/registry';
 import { AlertTriangle, Ban, Copy, Globe, Rocket, RotateCcw } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { type Deployment } from '../types';
-import { deploy, deploymentsUrl, durationMs, firstLine, liveDeploymentId, rollback, type DeploymentsOverview } from './api';
+import { cancelDeployment, deploy, deploymentsUrl, durationMs, firstLine, liveDeploymentId, rollback, type DeploymentsOverview } from './api';
 import { CommitTag, triggerLabel } from './deployment-row';
 import { NetworkLogs } from './network-logs';
 import { PHASES, timelineRows, useDeployment } from './use-deployment';
@@ -156,7 +155,7 @@ export function DeploymentPanel({ ctx, record, tab, onTabChange, close }: Servic
     // Shared (cached) with the Deployments tab underneath: is this the deployment whose release is live? Fetched again
     // when the deployment finishes: the copy from while it ran still names the previous release as live.
     const { data: overview, reload: reloadOverview } = useJson<DeploymentsOverview>(deploymentsUrl(siteId));
-    const { url, detail, error, terminal, refresh, buildLines, deployLines } = useDeployment(siteId, record, () => {
+    const { detail, error, terminal, refresh, buildLines, deployLines } = useDeployment(siteId, record, () => {
         ctx.refresh();
         void reloadOverview();
     });
@@ -219,14 +218,7 @@ export function DeploymentPanel({ ctx, record, tab, onTabChange, close }: Servic
                             danger: true,
                             onSelect: () =>
                                 void act('cancel', async () => {
-                                    try {
-                                        await requestJson(`${url}/cancel`, 'POST', {});
-                                        toast.success(`Deployment #${deployment.number} cancelled`);
-                                        await refresh();
-                                        ctx.refresh();
-                                    } catch (e) {
-                                        toast.error('Could not cancel', errorMessage(e));
-                                    }
+                                    if (await cancelDeployment(ctx, deployment)) await refresh();
                                 }),
                         },
                     ]
