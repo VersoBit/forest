@@ -206,16 +206,9 @@ func (t *Tee) releaseHeldLocked() {
 
 func (t *Tee) reportedByAPMLocked(h heldLog) bool {
 	for _, x := range t.apmExc[h.e.SiteID] {
-		if x.key == h.key && absDuration(x.at.Sub(h.seen)) <= APMMatchWindow {
+		if x.key == h.key && x.at.Sub(h.seen).Abs() <= APMMatchWindow {
 			return true
 		}
 	}
 	return false
-}
-
-func absDuration(d time.Duration) time.Duration {
-	if d < 0 {
-		return -d
-	}
-	return d
 }

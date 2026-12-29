@@ -69,10 +69,7 @@ func (o *Outbox) dropOutputLocked() {
 	for id, q := range o.queues {
 		// Never drop the prefix Flush is posting right now: a success removes exactly that prefix, and losing
 		// entries inside it would shift unposted events and corrupt pending accounting.
-		skip := o.inflight[id]
-		if skip > len(q) {
-			skip = len(q)
-		}
+		skip := min(o.inflight[id], len(q))
 		kept := q[:0]
 		kept = append(kept, q[:skip]...)
 		for _, e := range q[skip:] {
@@ -151,10 +148,7 @@ func (o *Outbox) Flush(ctx context.Context) error {
 		for {
 			o.mu.Lock()
 			q := o.queues[id]
-			n := len(q)
-			if n > o.MaxBatch {
-				n = o.MaxBatch
-			}
+			n := min(len(q), o.MaxBatch)
 			if n == 0 {
 				o.mu.Unlock()
 				break

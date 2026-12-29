@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/VersoBit/forest/agent/internal/otlp"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
@@ -22,18 +23,6 @@ var bounds = func() []float64 {
 }()
 
 func bucketOf(slot int) int { return min(max(0, slot-1), len(bounds)) }
-
-func str(k, v string) *commonpb.KeyValue {
-	return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: v}}}
-}
-
-func with(attrs []*commonpb.KeyValue, kv ...*commonpb.KeyValue) []*commonpb.KeyValue {
-	return append(append(make([]*commonpb.KeyValue, 0, len(attrs)+len(kv)), attrs...), kv...)
-}
-
-func workloadAttrs(kind, name string, extra ...*commonpb.KeyValue) []*commonpb.KeyValue {
-	return append([]*commonpb.KeyValue{str("forest.workload.kind", kind), str("forest.workload.name", name)}, extra...)
-}
 
 // counter is a cumulative series: what the kernel counted since the agent started, per workload and labels.
 type counter struct {
@@ -80,7 +69,7 @@ func (c *Collector) add(w *workload, metric string, v float64, now time.Time, la
 		if v == 0 {
 			return
 		}
-		s = &counter{wl: w.id, owner: w.owner, name: metric, res: w.res, attrs: with(w.attrs, kv...), labelled: labelled, pending: v, seen: now}
+		s = &counter{wl: w.id, owner: w.owner, name: metric, res: w.res, attrs: otlp.With(w.attrs, kv...), labelled: labelled, pending: v, seen: now}
 		c.counters[k] = s
 		return
 	}

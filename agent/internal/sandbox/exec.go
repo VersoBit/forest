@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -224,22 +226,22 @@ func (s *Service) Exec(ctx context.Context, p ExecPayload, _ commands.Stream) (a
 	}
 	switch {
 	case len(p.Cmd) == 0:
-		return nil, payloadErr("cmd is empty")
+		return nil, commands.PayloadErrorf("cmd is empty")
 	case p.TimeoutS < 1 || p.TimeoutS > 120:
-		return nil, payloadErr("timeout_s must be 1–120")
+		return nil, commands.PayloadErrorf("timeout_s must be 1–120")
 	case p.MaxOutput < 0 || p.MaxOutput > maxOutput:
-		return nil, payloadErr("max_output must be at most %d", maxOutput)
+		return nil, commands.PayloadErrorf("max_output must be at most %d", maxOutput)
 	case p.Cwd != "" && checkPath(p.Cwd) != nil:
-		return nil, payloadErr("cwd must be an absolute path")
+		return nil, commands.PayloadErrorf("cwd must be an absolute path")
 	}
 	for k := range p.Env {
 		if !envKeyRe.MatchString(k) {
-			return nil, payloadErr("invalid env name %q", k)
+			return nil, commands.PayloadErrorf("invalid env name %q", k)
 		}
 	}
 	for _, a := range p.Cmd {
 		if strings.ContainsRune(a, 0) {
-			return nil, payloadErr("cmd contains a NUL byte")
+			return nil, commands.PayloadErrorf("cmd contains a NUL byte")
 		}
 	}
 	if p.MaxOutput == 0 {
@@ -249,11 +251,11 @@ func (s *Service) Exec(ctx context.Context, p ExecPayload, _ commands.Stream) (a
 	if p.Stdin != "" {
 		b, err := base64.StdEncoding.DecodeString(p.Stdin)
 		if err != nil || len(b) > maxStdin {
-			return nil, payloadErr("stdin must be base64, at most 1 MB decoded")
+			return nil, commands.PayloadErrorf("stdin must be base64, at most 1 MB decoded")
 		}
 		r.stdin = b
 	}
-	for _, k := range sortedKeys(p.Env) {
+	for _, k := range slices.Sorted(maps.Keys(p.Env)) {
 		r.env = append(r.env, k+"="+p.Env[k])
 	}
 	o, err := s.execIn(ctx, p.ID, r)
@@ -269,7 +271,7 @@ func (s *Service) Exec(ctx context.Context, p ExecPayload, _ commands.Stream) (a
 // checkPath accepts absolute paths without NUL bytes.
 func checkPath(p string) error {
 	if !strings.HasPrefix(p, "/") || strings.ContainsRune(p, 0) || len(p) > 4096 {
-		return payloadErr("path must be absolute (and without NUL bytes)")
+		return commands.PayloadErrorf("path must be absolute (and without NUL bytes)")
 	}
 	return nil
 }
@@ -339,7 +341,7 @@ func (s *Service) ReadFile(ctx context.Context, p ReadPayload, _ commands.Stream
 		return nil, err
 	}
 	if p.MaxBytes < 1 || p.MaxBytes > maxFile {
-		return nil, payloadErr("max_bytes must be 1–%d", maxFile)
+		return nil, commands.PayloadErrorf("max_bytes must be 1–%d", maxFile)
 	}
 	out, err := s.fileExec(ctx, p.ID, readScript, nil, p.MaxBytes+64, p.Path, strconv.Itoa(p.MaxBytes))
 	if err != nil {
@@ -469,11 +471,11 @@ func (s *Service) WriteFile(ctx context.Context, p WritePayload, _ commands.Stre
 		p.Mode = "0644"
 	}
 	if !modeRe.MatchString(p.Mode) {
-		return nil, payloadErr("invalid mode %q", p.Mode)
+		return nil, commands.PayloadErrorf("invalid mode %q", p.Mode)
 	}
 	b, err := base64.StdEncoding.DecodeString(p.Content)
 	if err != nil || len(b) > maxFile {
-		return nil, payloadErr("content must be base64, at most 5 MB decoded")
+		return nil, commands.PayloadErrorf("content must be base64, at most 5 MB decoded")
 	}
 	script := writeMkdirScript
 	if p.Mkdirs != nil && !*p.Mkdirs {

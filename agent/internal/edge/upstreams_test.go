@@ -28,7 +28,7 @@ func multiGroupPayload() Payload {
 
 func dialsOf(t *testing.T, cfg any, id string) string {
 	t.Helper()
-	node := findID(cfg, id)
+	node := findConfigObject(cfg, id)
 	if node == nil {
 		t.Fatalf("handler %s missing", id)
 	}
@@ -79,7 +79,7 @@ func TestSetUpstreamsRejectsMissingMarkerOnSecondaryFallback(t *testing.T) {
 	if _, err := m.Apply(context.Background(), multiGroupPayload(), stream()); err != nil {
 		t.Fatal(err)
 	}
-	fallback := findID(fc.cfg, FallbackUpstreamsID("site-1"))
+	fallback := findConfigObject(fc.cfg, FallbackUpstreamsID("site-1"))
 	if fallback == nil {
 		t.Fatal("secondary fallback handler missing")
 	}

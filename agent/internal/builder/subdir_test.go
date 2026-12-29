@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -52,7 +53,7 @@ func TestNativeBuildOfASubdirPackagesOnlyThatFolder(t *testing.T) {
 	for _, h := range tarEntries(t, data) {
 		names = append(names, h.Name)
 	}
-	if !contains(names, "index.html") || contains(names, "README.md") || contains(names, "apps/web/index.html") {
+	if !slices.Contains(names, "index.html") || slices.Contains(names, "README.md") || slices.Contains(names, "apps/web/index.html") {
 		t.Fatalf("artifact entries %v", names)
 	}
 }

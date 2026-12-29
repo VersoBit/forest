@@ -646,16 +646,8 @@ func (f *Functions) RefreshGateway(ctx context.Context) error {
 	if _, err := os.Stat(f.d.FS.P(GatewayUnitPath)); err != nil {
 		return nil
 	}
-	return f.ensureGateway(ctx, quietStream{})
+	return f.ensureGateway(ctx, commands.DiscardStream())
 }
-
-// quietStream drops the output of start-up work that no command is waiting for.
-type quietStream struct{}
-
-func (quietStream) Stdout() io.Writer   { return io.Discard }
-func (quietStream) Stderr() io.Writer   { return io.Discard }
-func (quietStream) Progress(float64)    {}
-func (quietStream) Emit(string, string) {}
 
 // ensureGateway installs/updates the unit and makes sure a gateway of this agent's version answers.
 func (f *Functions) ensureGateway(ctx context.Context, st commands.Stream) error {

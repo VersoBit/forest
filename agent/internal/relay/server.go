@@ -214,7 +214,7 @@ func (s *Server) serveAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	conn.SetReadLimit(MaxMessage)
 	p := s.newPeer(conn, true, claims.Sub)
-	defer p.stop()
+	defer p.kill()
 	var h *hub
 	for h = s.hub(sid); !h.attachAgent(p); h = s.hub(sid) {
 	}
@@ -258,7 +258,7 @@ func (s *Server) serveClient(w http.ResponseWriter, r *http.Request) {
 	}
 	conn.SetReadLimit(MaxClientInput)
 	p := s.newPeer(conn, claims.W, claims.Sub)
-	defer p.stop()
+	defer p.kill()
 	var h *hub
 	for h = s.hub(sid); !h.attachClient(p); h = s.hub(sid) {
 	}
@@ -605,8 +605,6 @@ func (p *peer) kill() {
 		_ = p.conn.CloseNow()
 	})
 }
-
-func (p *peer) stop() { p.kill() }
 
 func (p *peer) writeLoop() {
 	for {

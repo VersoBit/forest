@@ -7,6 +7,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -50,11 +51,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if d := os.Getenv("FOREST_BUILDER_DIR"); d != "" {
 		defRoot = d
 	}
-	workDir := fs.String("work-dir", envOr("FOREST_BUILDER_WORK_DIR", filepath.Join(defRoot, "work")), "workspace root (env FOREST_BUILDER_WORK_DIR)")
-	cacheDir := fs.String("cache-dir", envOr("FOREST_BUILDER_CACHE_DIR", filepath.Join(defRoot, "cache")), "persistent build cache (env FOREST_BUILDER_CACHE_DIR)")
-	artifacts := fs.String("artifacts-dir", envOr("FOREST_BUILDER_ARTIFACTS_DIR", filepath.Join(defRoot, "artifacts")), "local artifact dir when a job has no upload URL (env FOREST_BUILDER_ARTIFACTS_DIR)")
+	workDir := fs.String("work-dir", cmp.Or(os.Getenv("FOREST_BUILDER_WORK_DIR"), filepath.Join(defRoot, "work")), "workspace root (env FOREST_BUILDER_WORK_DIR)")
+	cacheDir := fs.String("cache-dir", cmp.Or(os.Getenv("FOREST_BUILDER_CACHE_DIR"), filepath.Join(defRoot, "cache")), "persistent build cache (env FOREST_BUILDER_CACHE_DIR)")
+	artifacts := fs.String("artifacts-dir", cmp.Or(os.Getenv("FOREST_BUILDER_ARTIFACTS_DIR"), filepath.Join(defRoot, "artifacts")), "local artifact dir when a job has no upload URL (env FOREST_BUILDER_ARTIFACTS_DIR)")
 	keep := fs.Bool("keep-workspace", false, "do not delete the workspace after the build (debugging)")
-	logLevel := fs.String("log-level", envOr("FOREST_LOG_LEVEL", "info"), "debug|info|warn|error")
+	logLevel := fs.String("log-level", cmp.Or(os.Getenv("FOREST_LOG_LEVEL"), "info"), "debug|info|warn|error")
 	var (
 		jobFile    *string
 		url, token *string
@@ -71,7 +72,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		url = fs.String("url", os.Getenv("FOREST_URL"), "control-plane base URL (env FOREST_URL)")
 		token = fs.String("token", os.Getenv("FOREST_BUILDER_TOKEN"), "builder token (env FOREST_BUILDER_TOKEN)")
 		host, _ := os.Hostname()
-		name = fs.String("name", envOr("FOREST_BUILDER_NAME", host), "builder name (env FOREST_BUILDER_NAME)")
+		name = fs.String("name", cmp.Or(os.Getenv("FOREST_BUILDER_NAME"), host), "builder name (env FOREST_BUILDER_NAME)")
 		wait = fs.Int("wait", 30, "long-poll seconds")
 		once = fs.Bool("once", false, "exit after one job")
 	case "detect":
@@ -164,11 +165,4 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 0
 	}
 	return 0
-}
-
-func envOr(k, d string) string {
-	if v := os.Getenv(k); v != "" {
-		return v
-	}
-	return d
 }
