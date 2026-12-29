@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -158,7 +160,7 @@ func validateOffline(f configFile, env string) validation {
 		return v
 	}
 	v.doc = doc
-	fileEnvs := sortedMapKeys(asMapAny(doc["environments"]))
+	fileEnvs := slices.Sorted(maps.Keys(asMapAny(doc["environments"])))
 	v.Environments = append(v.Environments, fileEnvs...)
 
 	schemaIssues, err := configspec.Validate(doc)
@@ -408,7 +410,7 @@ func (a *App) defaultEnvironment(f configFile, doc map[string]any) (string, erro
 	branch := a.gitBranch(filepath.Dir(a.abs(f.Path)))
 	if branch != "" {
 		var match []string
-		for _, k := range sortedMapKeys(envs) {
+		for _, k := range slices.Sorted(maps.Keys(envs)) {
 			if str(asMapAny(envs[k])["branch"]) == branch {
 				match = append(match, k)
 			}
@@ -421,7 +423,7 @@ func (a *App) defaultEnvironment(f configFile, doc map[string]any) (string, erro
 		}
 	}
 	if len(envs) == 1 {
-		return sortedMapKeys(envs)[0], nil
+		return slices.Sorted(maps.Keys(envs))[0], nil
 	}
 	if len(envs) == 0 {
 		return "", nil // the project's production environment (the caller asks the control plane)
@@ -430,5 +432,5 @@ func (a *App) defaultEnvironment(f configFile, doc map[string]any) (string, erro
 	if branch == "" {
 		why = "not on a git branch"
 	}
-	return "", usagef("%s: pick one with -e (%s)", why, strings.Join(sortedMapKeys(envs), ", "))
+	return "", usagef("%s: pick one with -e (%s)", why, strings.Join(slices.Sorted(maps.Keys(envs)), ", "))
 }

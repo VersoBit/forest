@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -92,7 +93,7 @@ func (n *Net) loadOrCreateKey(iface string) ([]byte, bool, error) {
 // RenderWireGuard renders /etc/wireguard/<if>.conf.
 func RenderWireGuard(p WireGuardPayload, priv []byte) (string, error) {
 	if _, _, err := net.ParseCIDR(p.Address); err != nil {
-		return "", perr("invalid address %q", p.Address)
+		return "", commands.PayloadErrorf("invalid address %q", p.Address)
 	}
 	port := p.ListenPort
 	if port == 0 {
@@ -103,20 +104,20 @@ func RenderWireGuard(p WireGuardPayload, priv []byte) (string, error) {
 		base64.StdEncoding.EncodeToString(priv), p.Address, port)
 	for _, peer := range p.Peers {
 		if !wgKeyRe.MatchString(peer.PublicKey) {
-			return "", perr("invalid peer public key %q", peer.PublicKey)
+			return "", commands.PayloadErrorf("invalid peer public key %q", peer.PublicKey)
 		}
 		if len(peer.AllowedIPs) == 0 {
-			return "", perr("peer %s: allowed_ips required", peer.PublicKey)
+			return "", commands.PayloadErrorf("peer %s: allowed_ips required", peer.PublicKey)
 		}
 		for _, a := range peer.AllowedIPs {
 			if _, _, err := net.ParseCIDR(a); err != nil {
-				return "", perr("peer %s: invalid allowed ip %q", peer.PublicKey, a)
+				return "", commands.PayloadErrorf("peer %s: invalid allowed ip %q", peer.PublicKey, a)
 			}
 		}
 		fmt.Fprintf(&b, "\n[Peer]\nPublicKey = %s\nAllowedIPs = %s\n", peer.PublicKey, strings.Join(peer.AllowedIPs, ", "))
 		if peer.Endpoint != "" {
 			if _, _, err := net.SplitHostPort(peer.Endpoint); err != nil || strings.ContainsAny(peer.Endpoint, "\n\r ") {
-				return "", perr("peer %s: invalid endpoint %q", peer.PublicKey, peer.Endpoint)
+				return "", commands.PayloadErrorf("peer %s: invalid endpoint %q", peer.PublicKey, peer.Endpoint)
 			}
 			fmt.Fprintf(&b, "Endpoint = %s\n", peer.Endpoint)
 		}
@@ -147,12 +148,7 @@ var wgToolsMu sync.Mutex
 // agent itself (GenerateKey), so nothing else needs the tools.
 func (n *Net) ensureWireGuardTools(ctx context.Context, st commands.Stream) error {
 	present := func() bool {
-		for _, p := range []string{"/usr/bin/wg-quick", "/bin/wg-quick", "/usr/sbin/wg-quick", "/usr/local/bin/wg-quick"} {
-			if n.d.FS.Exists(p) {
-				return true
-			}
-		}
-		return false
+		return slices.ContainsFunc([]string{"/usr/bin/wg-quick", "/bin/wg-quick", "/usr/sbin/wg-quick", "/usr/local/bin/wg-quick"}, n.d.FS.Exists)
 	}
 	if present() {
 		return nil
@@ -180,7 +176,7 @@ func (n *Net) WireGuardApply(ctx context.Context, p WireGuardPayload, st command
 		iface = DefaultInterface
 	}
 	if !wgIfRe.MatchString(iface) {
-		return nil, perr("invalid interface %q", iface)
+		return nil, commands.PayloadErrorf("invalid interface %q", iface)
 	}
 	conf := "/etc/wireguard/" + iface + ".conf"
 	unit := "wg-quick@" + iface

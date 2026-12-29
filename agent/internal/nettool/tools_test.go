@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -114,7 +115,7 @@ func TestTCP(t *testing.T) {
 	n := fakeNames(&fakeResolver{})
 	var out bytes.Buffer
 	if code := runTCP(context.Background(), HelperSpec{Spec: Spec{Tool: ToolTCP, Target: "local.test", Port: port, Count: 1}}, n, &out); code != 0 ||
-		!strings.Contains(out.String(), "local.test resolves to 127.0.0.1") || !strings.Contains(out.String(), "attempt 1: connected to 127.0.0.1:"+portString(port)) {
+		!strings.Contains(out.String(), "local.test resolves to 127.0.0.1") || !strings.Contains(out.String(), "attempt 1: connected to 127.0.0.1:"+strconv.Itoa(port)) {
 		t.Fatalf("open port: %d\n%s", code, out.String())
 	}
 	ln.Close()

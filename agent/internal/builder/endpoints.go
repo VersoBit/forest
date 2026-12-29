@@ -1,6 +1,9 @@
 package builder
 
-import "net/url"
+import (
+	"fmt"
+	"net/url"
+)
 
 // Control-plane endpoints used by `forest-builder serve`. All paths live here so they are easy to adjust
 // while the Builds module API is being built. Authenticated with `Authorization: Bearer <builder token>`.
@@ -27,10 +30,10 @@ const (
 
 // HeartbeatPath returns the heartbeat path for a build.
 func HeartbeatPath(buildID string) string {
-	return sprintf(pathBuildHeartbeat, url.PathEscape(buildID))
+	return fmt.Sprintf(pathBuildHeartbeat, url.PathEscape(buildID))
 }
 
 // EventsPath returns the event ingestion path for a build.
 func EventsPath(buildID string) string {
-	return sprintf(pathBuildEvents, url.PathEscape(buildID))
+	return fmt.Sprintf(pathBuildEvents, url.PathEscape(buildID))
 }

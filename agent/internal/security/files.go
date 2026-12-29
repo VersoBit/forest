@@ -183,9 +183,6 @@ func (s *Security) fileChecks(ctx context.Context, _ AuditPayload) []Check {
 			continue
 		}
 		s.walk(ctx, dir, tmpWalkDepth, tmpWalkEntries, nil, func(p string, d fs.DirEntry) {
-			if d.IsDir() && strings.HasPrefix(d.Name(), "systemd-private-") {
-				return
-			}
 			if !d.Type().IsRegular() {
 				return
 			}

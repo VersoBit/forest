@@ -6,6 +6,7 @@ package httpstats
 import (
 	"context"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -122,10 +123,8 @@ func (a *Aggregator) ObserveAccess(rec obs.LogRecord) {
 }
 
 func oneOf(v string, set []string, fallback string) string {
-	for _, s := range set {
-		if s == v {
-			return v
-		}
+	if slices.Contains(set, v) {
+		return v
 	}
 	return fallback
 }
@@ -187,29 +186,24 @@ func (a *Aggregator) encode(slug string, s *site, now time.Time) *metricspb.Reso
 	}
 	sum := s.durSum
 	ms := []*metricspb.Metric{
-		counter("forest.net.http.requests", "{request}", byKey(s.classes, "http.response.status_class", statusClasses)),
-		counter("forest.net.http.io", "By", []*metricspb.NumberDataPoint{
+		otlp.Counter("forest.net.http.requests", "{request}", byKey(s.classes, "http.response.status_class", statusClasses)...),
+		otlp.Counter("forest.net.http.io", "By", []*metricspb.NumberDataPoint{
 			point(s.rx, otlp.Str("network.io.direction", "receive")),
 			point(s.tx, otlp.Str("network.io.direction", "transmit")),
-		}),
+		}...),
 		{Name: "forest.net.http.server.duration", Unit: "ms", Data: &metricspb.Metric_Histogram{Histogram: &metricspb.Histogram{
 			AggregationTemporality: metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_CUMULATIVE,
 			DataPoints: []*metricspb.HistogramDataPoint{{StartTimeUnixNano: start, TimeUnixNano: ts, Count: s.durCount,
 				Sum: &sum, BucketCounts: append([]uint64(nil), s.buckets...), ExplicitBounds: Buckets}},
 		}}},
-		counter("forest.net.http.protocol", "{request}", byKey(s.protocols, "network.protocol.version", protocols)),
-		counter("forest.net.http.tls", "{request}", byKey(s.tls, "tls.protocol.version", tlsVersions)),
+		otlp.Counter("forest.net.http.protocol", "{request}", byKey(s.protocols, "network.protocol.version", protocols)...),
+		otlp.Counter("forest.net.http.tls", "{request}", byKey(s.tls, "tls.protocol.version", tlsVersions)...),
 	}
 	if len(s.threats) > 0 {
-		ms = append(ms, counter("forest.net.http.threats", "{request}", byKey(s.threats, "forest.threat.category", logs.ThreatCategories)))
+		ms = append(ms, otlp.Counter("forest.net.http.threats", "{request}", byKey(s.threats, "forest.threat.category", logs.ThreatCategories)...))
 	}
 	return &metricspb.ResourceMetrics{
 		Resource:     &resourcepb.Resource{Attributes: []*commonpb.KeyValue{otlp.Str("service.name", slug)}},
 		ScopeMetrics: []*metricspb.ScopeMetrics{{Scope: &commonpb.InstrumentationScope{Name: otlp.HTTPScope}, Metrics: ms}},
 	}
-}
-
-func counter(name, unit string, pts []*metricspb.NumberDataPoint) *metricspb.Metric {
-	return &metricspb.Metric{Name: name, Unit: unit, Data: &metricspb.Metric_Sum{Sum: &metricspb.Sum{
-		DataPoints: pts, IsMonotonic: true, AggregationTemporality: metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_CUMULATIVE}}}
 }

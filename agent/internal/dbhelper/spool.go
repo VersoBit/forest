@@ -63,23 +63,12 @@ func spoolFile(src, dir, kind, name string) (Spooled, error) {
 		return r, err
 	}
 
-	tmp, err := tempFile(target, name)
+	tmp, n, sum, err := copyTemp(target, name, in)
 	if err != nil {
 		return Spooled{}, fmt.Errorf("spool: %w", err)
 	}
-	defer os.Remove(tmp.Name())
-	h := sha256.New()
-	n, err := io.Copy(io.MultiWriter(tmp, h), in)
-	if err == nil {
-		err = tmp.Sync()
-	}
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		return Spooled{}, fmt.Errorf("spool: %w", err)
-	}
-	if err := os.Link(tmp.Name(), dst); err != nil {
+	defer os.Remove(tmp)
+	if err := os.Link(tmp, dst); err != nil {
 		if errors.Is(err, fs.ErrExist) {
 			// Someone spooled the same name meanwhile: fine if it is the same file.
 			if _, err := in.Seek(0, io.SeekStart); err != nil {
@@ -95,7 +84,7 @@ func spoolFile(src, dir, kind, name string) (Spooled, error) {
 	if err := syncDir(target); err != nil {
 		return Spooled{}, fmt.Errorf("spool: %w", err)
 	}
-	return Spooled{Name: name, Path: dst, Bytes: n, SHA256: hex.EncodeToString(h.Sum(nil))}, nil
+	return Spooled{Name: name, Path: dst, Bytes: n, SHA256: sum}, nil
 }
 
 // sameAs reports whether dst exists with exactly src's content. A dst with different content is a conflict.
@@ -198,11 +187,24 @@ func fetchFile(dir, name, dst string) (Spooled, error) {
 	} else if !st.Mode().IsRegular() {
 		return Spooled{}, usageErr("%s is not a regular file", src)
 	}
-	tmp, err := tempFile(filepath.Dir(dst), filepath.Base(dst))
+	tmp, n, sum, err := copyTemp(filepath.Dir(dst), filepath.Base(dst), in)
 	if err != nil {
 		return Spooled{}, err
 	}
-	defer os.Remove(tmp.Name())
+	defer os.Remove(tmp)
+	if err := os.Rename(tmp, dst); err != nil {
+		return Spooled{}, err
+	}
+	return Spooled{Name: name, Path: dst, Bytes: n, SHA256: sum}, nil
+}
+
+// copyTemp copies in into a temporary file beside dir/name, synced and closed, returning its path, the number of
+// bytes copied and their SHA-256. On error the temporary file is removed.
+func copyTemp(dir, name string, in io.Reader) (string, int64, string, error) {
+	tmp, err := tempFile(dir, name)
+	if err != nil {
+		return "", 0, "", err
+	}
 	h := sha256.New()
 	n, err := io.Copy(io.MultiWriter(tmp, h), in)
 	if err == nil {
@@ -212,10 +214,8 @@ func fetchFile(dir, name, dst string) (Spooled, error) {
 		err = cerr
 	}
 	if err != nil {
-		return Spooled{}, err
+		os.Remove(tmp.Name())
+		return "", 0, "", err
 	}
-	if err := os.Rename(tmp.Name(), dst); err != nil {
-		return Spooled{}, err
-	}
-	return Spooled{Name: name, Path: dst, Bytes: n, SHA256: hex.EncodeToString(h.Sum(nil))}, nil
+	return tmp.Name(), n, hex.EncodeToString(h.Sum(nil)), nil
 }

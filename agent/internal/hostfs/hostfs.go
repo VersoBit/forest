@@ -39,6 +39,25 @@ func (f FS) ReadFile(p string) ([]byte, error) { return os.ReadFile(f.P(p)) }
 // lives on the host, e.g. /proc/<pid>/cwd), not one under Root.
 func (f FS) Readlink(p string) (string, error) { return os.Readlink(f.P(p)) }
 
+// ProcStart returns a process's start time (field 22 of /proc/<pid>/stat, after the parenthesised command).
+func ProcStart(fsys FS, pid int) (uint64, bool) {
+	b, err := fsys.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	if err != nil {
+		return 0, false
+	}
+	s := string(b)
+	i := strings.LastIndexByte(s, ')')
+	if i < 0 {
+		return 0, false
+	}
+	f := strings.Fields(s[i+1:])
+	if len(f) < 20 {
+		return 0, false
+	}
+	v, err := strconv.ParseUint(f[19], 10, 64)
+	return v, err == nil
+}
+
 // EvalSymlinks resolves every symlink in host path p (like filepath.EvalSymlinks) and returns the host path it
 // names: under a re-rooted FS an absolute link target is a host path too, resolved under Root.
 func (f FS) EvalSymlinks(p string) (string, error) {
@@ -187,6 +206,23 @@ func LookupIDs(usr, group string) (int, int, error) {
 func SHA256(b []byte) string {
 	s := sha256.Sum256(b)
 	return hex.EncodeToString(s[:])
+}
+
+var mountEscaper = strings.NewReplacer(`\040`, " ", `\011`, "\t", `\012`, "\n", `\134`, `\`)
+
+// Mounted reports whether path is a mountpoint (/proc/self/mountinfo field 5).
+func Mounted(path string) bool {
+	b, err := os.ReadFile("/proc/self/mountinfo")
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		f := strings.Fields(line)
+		if len(f) > 4 && mountEscaper.Replace(f[4]) == path {
+			return true
+		}
+	}
+	return false
 }
 
 // ParseMode parses an octal mode string ("0644", "755"); empty returns def.

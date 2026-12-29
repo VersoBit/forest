@@ -3,10 +3,8 @@ package runtime
 import (
 	"archive/tar"
 	"context"
-	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/base64"
-	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,14 +13,10 @@ import (
 	"testing"
 
 	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 	"github.com/VersoBit/forest/agent/internal/runner"
 	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
-
-func tgzSum(b []byte) string {
-	s := sha256.Sum256(b)
-	return hex.EncodeToString(s[:])
-}
 
 func tgzSRI(b []byte) string {
 	s := sha512.Sum512(b)
@@ -93,14 +87,14 @@ func node26Server(t *testing.T, node, npm, corepack []byte, hits *int) *httptest
 func node26Payload(srv *httptest.Server, node, npm, corepack []byte) NodePayload {
 	return NodePayload{
 		Version:           "26.15.1",
-		SHA256:            tgzSum(node),
+		SHA256:            hostfs.SHA256(node),
 		Mirror:            srv.URL + "/mirrors/node",
 		NpmVersion:        "12.2.3",
-		NpmSHA256:         tgzSum(npm),
+		NpmSHA256:         hostfs.SHA256(npm),
 		NpmIntegrity:      tgzSRI(npm),
 		NpmMirror:         srv.URL + "/registry",
 		CorepackVersion:   "0.37.0",
-		CorepackSHA256:    tgzSum(corepack),
+		CorepackSHA256:    hostfs.SHA256(corepack),
 		CorepackIntegrity: tgzSRI(corepack),
 		CorepackMirror:    srv.URL + "/registry",
 	}
@@ -266,7 +260,7 @@ func TestNodeLegacyInstallDoesNotTouchToolchainOrLibatomic(t *testing.T) {
 	defer srv.Close()
 	f := &runnertest.Fake{}
 	rt, root, st := setup(t, f, srv.Client())
-	r, err := rt.NodeInstall(context.Background(), NodePayload{Version: "22.11.0", SHA256: tgzSum(archive), Mirror: srv.URL}, st)
+	r, err := rt.NodeInstall(context.Background(), NodePayload{Version: "22.11.0", SHA256: hostfs.SHA256(archive), Mirror: srv.URL}, st)
 	if err != nil || !r.(NodeResult).Changed {
 		t.Fatal(r, err)
 	}

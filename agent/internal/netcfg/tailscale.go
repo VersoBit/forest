@@ -237,24 +237,7 @@ func (n *Net) TailscaleApply(ctx context.Context, p TailscalePayload, st command
 		}
 		changed = true
 	}
-	unitChanged, err := n.d.FS.WriteFile(TailscaleUnitPath, []byte(RenderTailscaleUnit()), 0o644)
-	if err != nil {
-		return nil, err
-	}
-	changed = changed || unitChanged
-	if unitChanged {
-		if err := run("daemon-reload"); err != nil {
-			return nil, err
-		}
-	}
-	if err := run("enable", tailscaleUnit); err != nil {
-		return nil, err
-	}
-	if changed {
-		err = run("restart", tailscaleUnit)
-	} else {
-		err = run("start", tailscaleUnit)
-	}
+	changed, err = n.convergeUnit(run, TailscaleUnitPath, tailscaleUnit, RenderTailscaleUnit(), changed)
 	if err != nil {
 		return nil, err
 	}

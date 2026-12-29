@@ -270,7 +270,7 @@ func archiveHost(repo string) bool {
 
 // snaps lists installed snaps (none when snapd is absent).
 func (in *Inspector) snaps(ctx context.Context, r *Report) error {
-	if !in.exists("/usr/bin/snap") {
+	if !in.d.FS.Exists("/usr/bin/snap") {
 		return nil
 	}
 	out, err := in.output(ctx, "snap", "list")

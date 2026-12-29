@@ -2,6 +2,7 @@ package protect
 
 import (
 	"net/netip"
+	"slices"
 	"sort"
 	"time"
 )
@@ -113,7 +114,7 @@ func (t *tracker) add(evs []AuthEvent, window time.Duration, banable bool) {
 			if ev.At.After(st.LastAt) {
 				st.LastAt = ev.At
 			}
-			if ev.User != "" && len(st.Users) < maxUsers && !contains(st.Users, ev.User) {
+			if ev.User != "" && len(st.Users) < maxUsers && !slices.Contains(st.Users, ev.User) {
 				st.Users = append(st.Users, ev.User)
 			}
 			if !banable {
@@ -238,13 +239,4 @@ func (t *tracker) report() []SourceStat {
 	}
 	t.pass = map[netip.Prefix]*SourceStat{}
 	return out
-}
-
-func contains(ss []string, s string) bool {
-	for _, x := range ss {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
