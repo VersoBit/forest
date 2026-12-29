@@ -1,6 +1,7 @@
 import { Button, Callout, CopyButton, Field, Input, Section, Select, Switch, Textarea } from '@/components/forest';
 import ObservabilityLayout from '@/layouts/observability-layout';
 import { HttpError, requestJson } from '@/lib/http';
+import { slugify } from '@/lib/utils';
 import { router } from '@inertiajs/react';
 import { ArrowDown, ArrowUp, ExternalLink, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -22,17 +23,9 @@ interface Props {
     can: { publish: boolean };
 }
 
-function slugify(value: string): string {
-    return value
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-        .slice(0, 64);
-}
-
 function StatusPageForm({ project, monitors, canPublish }: { project: Project; monitors: Props['monitors']; canPublish: boolean }) {
     const [form, setForm] = useState({
-        slug: project.page?.slug ?? slugify(project.name),
+        slug: project.page?.slug ?? slugify(project.name, { maxLength: 64 }),
         title: project.page?.title ?? `${project.name} status`,
         description: project.page?.description ?? '',
         enabled: project.page?.enabled ?? false,

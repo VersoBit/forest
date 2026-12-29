@@ -26,14 +26,13 @@ export { IntegrationIcon, IntegrationTile, type IntegrationIconProps } from './i
 export { Kbd } from './kbd';
 export { KeyValue, type KeyValueItem } from './key-value';
 export { LogViewer, stripAnsi, type LogLine, type LogViewerProps } from './log-viewer';
-export { ForestLogo, ForestMark } from './logo';
+export { ForestMark } from './logo';
 export { ManagedBadge, managedCovers, pointer, type ManagedConfig } from './managed-badge';
 export {
     Menu,
     MenuActions,
     MenuCheckboxItem,
     MenuContent,
-    MenuGroup,
     MenuItem,
     MenuLabel,
     MenuLink,
@@ -43,7 +42,7 @@ export {
     type MenuAction,
     type MenuItemProps,
 } from './menu';
-export { MetricChart, type MetricChartProps, type MetricPoint, type MetricSeries } from './metric-chart';
+export { MetricChart, chartTimeFormat, type MetricChartProps, type MetricPoint, type MetricSeries } from './metric-chart';
 export { OrgSwitcher } from './org-switcher';
 export { Panel, type PanelProps, type PanelTab, type PanelUrlSync } from './panel';
 export { PanelHeader, PanelStack, type PanelHeaderProps, type PanelLayer, type PanelStackProps } from './panel-stack';
