@@ -122,3 +122,20 @@ func TestExecKillPathsSignalOnceWhileRunning(t *testing.T) {
 		})
 	}
 }
+
+func TestExecFastOutputLimitPreservesEndReason(t *testing.T) {
+	m := New(Options{Logger: quiet(), MaxOutput: 100})
+	// Writes well past MaxOutput into the PTY kernel buffer and exits immediately.
+	script := "printf '%0500d' 0"
+	var out bytes.Buffer
+	_, end, err := m.exec(context.Background(), shHelper(script), 5*time.Second, &out)
+	if err != nil {
+		t.Fatalf("err = %v", err)
+	}
+	if end != endOutput {
+		t.Fatalf("end = %q, want %q (output=%q)", end, endOutput, out.String())
+	}
+	if !strings.Contains(out.String(), "output truncated") {
+		t.Fatalf("output missing truncation marker: %q", out.String())
+	}
+}

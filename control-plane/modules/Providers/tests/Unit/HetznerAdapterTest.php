@@ -210,6 +210,14 @@ it('uploads a new ssh key and retries with a suffixed name on name conflicts', f
         ->and($posts[1][0]['public_key'])->toBe('ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILhfLAQI6GIEE8z6YcLPiiVBw4Tu9QD2miHt6Q8acbUV');
 });
 
+it('deletes ssh keys idempotently', function () {
+    Http::fake(['*' => Http::response(['error' => ['message' => 'not found']], 404)]);
+
+    hetzner()->deleteSshKey('5');
+
+    Http::assertSent(fn (Request $r) => $r->method() === 'DELETE' && $r->url() === 'https://api.hetzner.cloud/v1/ssh_keys/5');
+});
+
 it('wraps connection failures', function () {
     Http::fake(fn () => throw new ConnectionException('timed out'));
 
