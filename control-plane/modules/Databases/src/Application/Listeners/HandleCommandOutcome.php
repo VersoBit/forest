@@ -173,7 +173,7 @@ final class HandleCommandOutcome implements ShouldHandleEventsAfterCommit, Shoul
             'db.instance.update' => $this->updated($instance, $commandId, $succeeded, $error, $observed),
             'db.instance.restart' => $instance->forceFill([...($succeeded ? $observed : []), 'status_message' => $succeeded ? null : "Restart failed: {$error}"])->save(),
             'db.instance.delete' => $this->deleted($instance, $succeeded, $error),
-            'db.instance.password' => $this->passwordRotated($instance, $succeeded, $error, $result),
+            'db.instance.password' => $this->passwordRotated($instance, $succeeded, $error),
             'db.instance.secrets' => $succeeded ? null : $instance->forceFill(['status_message' => "Restoring its password file failed: {$error}"])->save(),
             'db.instance.upgrade' => $this->upgraded($instance, $succeeded, $error),
         };
@@ -304,10 +304,8 @@ final class HandleCommandOutcome implements ShouldHandleEventsAfterCommit, Shoul
      * db.instance.password: the new password replaces the stored one once the agent set it. A Redis / Valkey rotation
      * (mode add) keeps the previous one valid until password_overlap_until (MaintainInstances retires it); a retire ends
      * the overlap.
-     *
-     * @param  array<string, mixed>  $result
      */
-    private function passwordRotated(DatabaseInstance $instance, bool $succeeded, ?string $error, array $result = []): void
+    private function passwordRotated(DatabaseInstance $instance, bool $succeeded, ?string $error): void
     {
         if ($instance->next_root_password === null) {
             // A retire (the only password command without a new password) ended the overlap.

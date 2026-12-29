@@ -7,6 +7,7 @@ use Forest\Projects\Contracts\ProjectDirectory;
 use Forest\Projects\Contracts\ServiceKind;
 use Forest\Sites\Application\Compose\ComposeNetworks;
 use Forest\Sites\Application\Compose\ForestAdjustments;
+use Forest\Sites\Contracts\ComposeLabels;
 use Forest\Sites\Contracts\ComposeServiceExtraction;
 use Forest\Sites\Contracts\ComposeSites;
 use Forest\Sites\Contracts\ComposeSource;
@@ -188,7 +189,7 @@ final class EloquentComposeSites implements ComposeSites
 
         if ($config !== null) {
             try {
-                $loaded = YamlComposeInspector::load($yaml);
+                $loaded = Yaml::parse($yaml);
             } catch (ParseException $e) {
                 throw new ComposeRenderException('Invalid compose file: '.$e->getMessage());
             }
@@ -222,7 +223,7 @@ final class EloquentComposeSites implements ComposeSites
 
         try {
             /** @var array<string, mixed> $doc */
-            $doc = YamlComposeInspector::load($yaml);
+            $doc = Yaml::parse($yaml);
         } catch (ParseException $e) {
             throw new ComposeRenderException('Invalid compose file: '.$e->getMessage());
         }
@@ -270,7 +271,7 @@ final class EloquentComposeSites implements ComposeSites
                 $service['ports'] = ["127.0.0.1:{$hostPorts[$name]}:{$public?->port}"];
             }
 
-            $labels = YamlComposeInspector::labels($service['labels'] ?? []);
+            $labels = ComposeLabels::parse($service['labels'] ?? []);
 
             if (isset($labels[YamlComposeInspector::LEADER_COMMAND_LABEL]) && trim($labels[YamlComposeInspector::LEADER_COMMAND_LABEL]) !== '') {
                 $argv = self::argv($labels[YamlComposeInspector::LEADER_COMMAND_LABEL]);
@@ -302,7 +303,7 @@ final class EloquentComposeSites implements ComposeSites
         }
 
         try {
-            $doc = YamlComposeInspector::load($yaml);
+            $doc = Yaml::parse($yaml);
         } catch (ParseException) {
             return $yaml;
         }

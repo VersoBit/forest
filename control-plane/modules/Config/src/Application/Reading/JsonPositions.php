@@ -2,8 +2,6 @@
 
 namespace Forest\Config\Application\Reading;
 
-use Forest\Config\Contracts\Pointer;
-
 /**
  * Line and column of the values of a JSON file by JSON Pointer (a small scanner over the text; the file has already
  * been decoded, so it is valid JSON).
@@ -38,17 +36,7 @@ final class JsonPositions implements Positions
 
     public function find(string $pointer, bool $key = false): ?array
     {
-        $node = $this->root;
-
-        foreach (Pointer::tokens($pointer) as $token) {
-            $node = $node->children[$token] ?? null;
-
-            if ($node === null) {
-                return null;
-            }
-        }
-
-        return $key ? ['line' => $node->keyLine, 'column' => $node->keyColumn] : ['line' => $node->line, 'column' => $node->column];
+        return $this->root->find($pointer, $key);
     }
 
     /**

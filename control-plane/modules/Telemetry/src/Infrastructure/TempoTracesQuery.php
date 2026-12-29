@@ -28,7 +28,7 @@ final class TempoTracesQuery implements TracesQuery
         $response = $this->http->get("/api/v2/traces/{$traceId}", $query);
 
         // Older Tempo versions have no v2 endpoint.
-        if (in_array($response->status(), [404, 405], true) && ! $this->looksLikeTraceNotFound($response->body())) {
+        if (in_array($response->status(), [404, 405], true) && stripos($response->body(), 'trace not found') === false) {
             $response = $this->http->get("/api/traces/{$traceId}", $query);
         }
 
@@ -202,10 +202,5 @@ final class TempoTracesQuery implements TracesQuery
             '1', 'STATUS_CODE_OK' => 'ok',
             default => 'unset',
         };
-    }
-
-    private function looksLikeTraceNotFound(string $body): bool
-    {
-        return stripos($body, 'trace not found') !== false;
     }
 }

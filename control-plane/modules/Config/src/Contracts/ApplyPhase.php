@@ -18,12 +18,4 @@ enum ApplyPhase: string
      * mounts. They go live with the release that expects them.
      */
     case WithRelease = 'B';
-
-    public function label(): string
-    {
-        return match ($this) {
-            self::BeforeBuild => 'Before build',
-            self::WithRelease => 'With the release',
-        };
-    }
 }

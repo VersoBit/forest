@@ -1,9 +1,8 @@
 <?php
 
 use Forest\Identity\Contracts\Role;
-use Forest\Sites\Contracts\Data\SiteData;
+use Forest\Sites\Domain\Models\ComposeVersion;
 use Forest\Templates\Application\Catalog\TemplateParser;
-use Forest\Templates\Application\Compose\SiteCompose;
 
 require_once __DIR__.'/../Support/helpers.php';
 require_once __DIR__.'/../../../Projects/tests/Support/helpers.php';
@@ -41,20 +40,14 @@ beforeEach(function () {
         'MODE' => 'production',
         'FEATURE_X' => 'true',
         'CALLBACK' => 'https://shop.acme.com/callback',
-    ], attributes: ['runtime' => 'compose', 'framework' => 'docker']);
+    ], attributes: [
+        'runtime' => 'compose',
+        'framework' => 'docker',
+        'compose_source' => 'inline',
+        'public_services' => [['service' => 'app', 'port' => 3000, 'domain' => 'shop.acme.com']],
+    ]);
 
-    app()->instance(SiteCompose::class, new class implements SiteCompose
-    {
-        public function content(SiteData $site): ?string
-        {
-            return SITE_COMPOSE;
-        }
-
-        public function publicServices(SiteData $site): array
-        {
-            return [['service' => 'app', 'port' => 3000, 'domain' => 'shop.acme.com']];
-        }
-    });
+    ComposeVersion::query()->create(['site_id' => $this->site->id, 'version' => 1, 'content' => SITE_COMPOSE, 'created_at' => now()]);
 });
 
 it('drafts a template from a compose site without leaking secrets', function () {
@@ -86,18 +79,7 @@ it('drafts a template from a compose site without leaking secrets', function () 
 });
 
 it('refuses sites without stored compose content and other organizations\' sites', function () {
-    app()->instance(SiteCompose::class, new class implements SiteCompose
-    {
-        public function content(SiteData $site): ?string
-        {
-            return null;
-        }
-
-        public function publicServices(SiteData $site): array
-        {
-            return [];
-        }
-    });
+    ComposeVersion::query()->where('site_id', $this->site->id)->delete();
 
     $this->postJson("/settings/templates/from-site/{$this->site->id}")->assertUnprocessable()->assertJsonValidationErrors('site');
 
