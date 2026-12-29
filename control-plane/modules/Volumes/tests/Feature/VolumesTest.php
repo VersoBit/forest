@@ -25,8 +25,10 @@ use Forest\Volumes\Domain\Models\Volume;
 use Forest\Volumes\Domain\Models\VolumeBackup;
 use Forest\Volumes\Events\VolumeAlmostFull;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\Support\FakeAgentGateway;
 
@@ -290,6 +292,40 @@ it('backs up on schedule through a presigned URL, prunes by retention and restor
         ->and($this->deployments->deployed)->toHaveCount(1);
 
     Carbon::setTestNow();
+});
+
+it('runs every due volume schedule when more than a thousand are due', function () {
+    Carbon::setTestNow('2026-10-07 03:00:10');
+    $now = now();
+    $volume = volumes_volume($this->organization->id, $this->server);
+    $rows = [];
+
+    for ($i = 0; $i < 1005; $i++) {
+        $rows[] = [
+            'id' => strtolower((string) Str::ulid()),
+            'organization_id' => $this->organization->id,
+            'volume_id' => $volume->id,
+            'storage_provider_id' => null,
+            'cron' => '0 3 * * *',
+            'consistency' => 'none',
+            'enabled' => true,
+            'next_run_at' => $now->copy()->subMinute(),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+    }
+
+    foreach (array_chunk($rows, 50) as $chunk) {
+        DB::table('volumes_backup_schedules')->insert($chunk);
+    }
+
+    (new RunDueVolumeBackups)->handle(app(RunVolumeBackup::class), app(CurrentOrganization::class));
+
+    expect(BackupSchedule::query()->count())->toBe(1005)
+        ->and(BackupSchedule::query()->where('next_run_at', '<=', now())->count())->toBe(0)
+        ->and(BackupSchedule::query()->whereNotNull('last_run_at')->count())->toBe(1005)
+        ->and(BackupSchedule::query()->where('next_run_at', '>', now())->count())->toBe(1005)
+        ->and(VolumeBackup::query()->where('trigger', 'scheduled')->count())->toBe(1005);
 });
 
 it('moves a volume to another server: archive, restore there, hand the services over, delete the source', function () {
