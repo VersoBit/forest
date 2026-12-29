@@ -62,21 +62,53 @@ export function safeRawUrl(raw) {
 
 /** scheme://host[:port]/path of a URL: no userinfo, no query, no fragment, secret segments redacted. */
 export function safeUrl(url) {
-  return `${url.protocol}//${url.host}${redactPath(url.pathname)}`;
+  const path = redactPath(url.pathname).replace(/%7Bredacted%7D/gi, REDACTED);
+  return `${url.protocol}//${url.host}${path}`;
 }
 
 const URL_IN_TEXT = /[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^\s"'<>`]+/g;
+
+/**
+ * Peels sentence/wrapper punctuation off a URL match from free text, keeping brackets that pair with one inside the
+ * URL (Wikipedia-style titles stay intact). The stripped suffix is returned verbatim.
+ */
+function splitTrailingPunctuation(raw) {
+  let end = raw.length;
+  while (end > 0) {
+    const ch = raw[end - 1];
+    if (".,;:!?".includes(ch)) {
+      end--;
+      continue;
+    }
+    if (ch === ")" || ch === "]" || ch === "}") {
+      const open = ch === ")" ? "(" : ch === "]" ? "[" : "{";
+      let opens = 0;
+      let closes = 0;
+      for (let i = 0; i < end; i++) {
+        if (raw[i] === open) opens++;
+        else if (raw[i] === ch) closes++;
+      }
+      if (closes > opens) {
+        end--;
+        continue;
+      }
+    }
+    break;
+  }
+  return [raw.slice(0, end), raw.slice(end)];
+}
 
 /** Free text (an error message) with every URL it quotes made safe. */
 export function redactText(text) {
   if (!text.includes("://")) return text;
   return text.replace(URL_IN_TEXT, (raw) => {
-    let url;
+    const [url, suffix] = splitTrailingPunctuation(raw);
+    let parsed;
     try {
-      url = new URL(raw);
+      parsed = new URL(url);
     } catch {
-      return safeRawUrl(raw);
+      return safeRawUrl(url) + suffix;
     }
-    return url.host ? safeUrl(url) : safeRawUrl(raw);
+    return (parsed.host ? safeUrl(parsed) : safeRawUrl(url)) + suffix;
   });
 }

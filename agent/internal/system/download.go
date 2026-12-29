@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -49,27 +50,46 @@ func Download(ctx context.Context, client *http.Client, url, wantSHA, dst string
 	}
 }
 
+func safeDownloadURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme == "" || u.Host == "" || u.Opaque != "" {
+		return "<invalid URL>"
+	}
+	path := u.EscapedPath()
+	if path == "" {
+		path = "/"
+	}
+	return u.Scheme + "://" + u.Host + path
+}
+
+func sanitizeDownloadError(err error) error {
+	if ue, ok := err.(*url.Error); ok {
+		return &url.Error{Op: ue.Op, URL: safeDownloadURL(ue.URL), Err: sanitizeDownloadError(ue.Err)}
+	}
+	return err
+}
+
 func downloadOnce(ctx context.Context, client *http.Client, url, wantSHA, dst string, mode os.FileMode, headers map[string]string) (string, int64, error) {
 	if !strings.HasPrefix(url, "https://") {
-		return "", 0, permanentError{fmt.Errorf("refusing non-HTTPS download %s", url)}
+		return "", 0, permanentError{fmt.Errorf("refusing non-HTTPS download %s", safeDownloadURL(url))}
 	}
 	if client == nil {
 		client = http.DefaultClient
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return "", 0, permanentError{err}
+		return "", 0, permanentError{sanitizeDownloadError(err)}
 	}
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", 0, err
+		return "", 0, sanitizeDownloadError(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		err := fmt.Errorf("GET %s: %s", url, resp.Status)
+		err := fmt.Errorf("GET %s: %s", safeDownloadURL(url), resp.Status)
 		if resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests {
 			return "", 0, err
 		}
@@ -92,7 +112,7 @@ func downloadOnce(ctx context.Context, client *http.Client, url, wantSHA, dst st
 	sum := hex.EncodeToString(h.Sum(nil))
 	if wantSHA != "" && !strings.EqualFold(sum, wantSHA) {
 		tmp.Close()
-		return sum, n, permanentError{fmt.Errorf("sha256 mismatch for %s: got %s, want %s", url, sum, wantSHA)}
+		return sum, n, permanentError{fmt.Errorf("sha256 mismatch for %s: got %s, want %s", safeDownloadURL(url), sum, wantSHA)}
 	}
 	if err := tmp.Chmod(mode); err != nil {
 		tmp.Close()
