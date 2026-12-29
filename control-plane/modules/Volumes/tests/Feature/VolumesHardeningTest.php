@@ -24,6 +24,7 @@ require_once __DIR__.'/../Support/helpers.php';
 */
 
 beforeEach(function () {
+    databases_fake_dns();
     $this->agents = FakeAgentGateway::install();
     $this->deployments = VolumesFakeDeployments::install();
     [$this->user, $this->organization] = actingAsMember(Role::Admin);
@@ -94,7 +95,7 @@ it('lets only admins mount host paths and lift protection', function () {
 });
 
 it('never clones, backs up or restores a database’s data volume outside the database', function () {
-    $provider = volumes_provider($this->organization->id);
+    $provider = databases_provider($this->organization);
     $volume = volumes_volume($this->organization->id, $this->server, 'pgdata');
     $volume->attachments()->create(['attachable_type' => AttachableType::Database, 'attachable_id' => strtolower((string) Str::ulid()), 'mount_path' => '/var/lib/postgresql/data']);
 
@@ -107,7 +108,7 @@ it('never clones, backs up or restores a database’s data volume outside the da
 
 it('keeps a moved volume’s services stopped from the archive, and brings them back where they were when the move fails', function () {
     Http::fake();
-    $provider = volumes_provider($this->organization->id);
+    $provider = databases_provider($this->organization);
     $target = volumes_server($this->organization->id, 'app-2');
     $volume = volumes_volume($this->organization->id, $this->server);
     $site = volumes_docker_site($this->organization->id, [$this->server]);
@@ -119,7 +120,7 @@ it('keeps a moved volume’s services stopped from the archive, and brings them 
 
     $archive = $this->agents->last('volume.archive');
     expect($archive['payload'])->toMatchArray(['consistency' => 'stop', 'keep_stopped' => true])
-        ->and(volumes_schema_errors($archive))->toBe([]);
+        ->and(databases_schema_errors($archive))->toBe([]);
 
     $this->agents->succeed($archive['handle'], ['size_bytes' => 1, 'sha256' => str_repeat('a', 64), 'location' => 'x', 'plaintext_sha256' => str_repeat('b', 64),
         'encryption' => 'cp', 'key_id' => $archive['payload']['encryption']['key_id'], 'cipher' => 'aes-256-gcm', 'compression' => 'zstd']);

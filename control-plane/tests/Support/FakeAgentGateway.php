@@ -86,6 +86,10 @@ final class FakeAgentGateway implements AgentGateway
 
     public function dispatch(string $serverId, string $type, array|object $payload, int $timeout = 600, ?string $idempotencyKey = null): CommandHandle
     {
+        if (isset($this->unavailable[$serverId])) {
+            throw AgentUnavailable::forServer($serverId);
+        }
+
         if (! $this->schemas->hasCommand($type)) {
             throw UnknownCommandType::named($type);
         }
@@ -95,10 +99,6 @@ final class FakeAgentGateway implements AgentGateway
 
         if ($errors !== []) {
             throw new InvalidCommandPayload($type, $errors);
-        }
-
-        if (isset($this->unavailable[$serverId])) {
-            throw AgentUnavailable::forServer($serverId);
         }
 
         if ($idempotencyKey !== null) {

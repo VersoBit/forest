@@ -5,12 +5,12 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-work="$(mktemp -d "${TMPDIR:-/tmp}/forest-ctl-test.XXXXXX")"
-work="$(cd "$work" && pwd -P)"
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
+work=""
+init_workdir forest-ctl-test
 project="forestctltest$$"
 image="${FOREST_TEST_IMAGE:-busybox:1.37}"
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
 
 bundle() { # bundle DIR LOKI_CONTENT DASHBOARD_CONTENT
   mkdir -p "$1/deploy" "$1/observability/loki" "$1/observability/tempo" "$1/observability/grafana/dashboards"
@@ -40,22 +40,20 @@ YAML
 export FOREST_DIR="$work/forest" FOREST_PROJECT="$project" FOREST_CTL_SOURCED=1
 cleanup_test() {
   docker compose -p "$project" -f "$FOREST_DIR/deploy/compose.yml" down -t 0 >/dev/null 2>&1 || true
-  rm -rf "$work"
 }
-trap cleanup_test EXIT
+trap_workdir cleanup_test
 
 docker image inspect "$image" >/dev/null 2>&1 || docker pull -q "$image" >/dev/null
 bundle "$FOREST_DIR" 'loki: v1' '{"v": 1}'
 printf 'COMPOSE_PROFILES=\n' > "$FOREST_DIR/.env"
 
-# shellcheck source=/dev/null
-. "$here/../forest-ctl"
+load_forest_ctl
 # forest-ctl installs its own cleanup() and EXIT trap for its temporary directories; keep both teardowns.
 cleanup_test_and_ctl() {
   cleanup_test
   cleanup
 }
-trap cleanup_test_and_ctl EXIT
+trap_workdir cleanup_test_and_ctl
 
 compose up -d --wait >/dev/null 2>&1
 ids() { compose ps --format '{{.Service}}={{.ID}}' | sort; }

@@ -14,6 +14,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\HandleExceptions;
 use Illuminate\Foundation\Vite;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\HtmlString;
 use Laravel\Octane\ApplicationFactory;
@@ -70,6 +71,7 @@ beforeEach(function () {
     $this->alice->markEmailAsVerified();
     $this->bob->markEmailAsVerified();
     $this->shared = $app->make(CreateOrganization::class)($this->alice, 'Shared Org');
+    $app->make(Router::class)->middleware(['web', 'auth'])->get('/_flash-test', fn () => back()->with('success', 'Saved.'));
     $app->forgetScopedInstances();
 
     $this->jars = [];
@@ -188,7 +190,9 @@ it('flushes one-shot flashes and never shows them to the next request', function
     through($this, 'alice', 'POST', '/login', ['email' => 'alice@example.test', 'password' => 'alice-password-123']);
     through($this, 'bob', 'POST', '/login', ['email' => 'bob@example.test', 'password' => 'bob-password-1234']);
 
-    through($this, 'alice', 'PUT', '/organizations/current', ['organization_id' => $this->shared->id]);
+    through($this, 'alice', 'GET', '/_flash-test');
 
+    expect(page(through($this, 'alice', 'GET', '/settings/profile'))['props']['flash'])->toBe(['success' => 'Saved.']);
+    expect(page(through($this, 'alice', 'GET', '/settings/profile'))['props']['flash'])->toBe([]);
     expect(page(through($this, 'bob', 'GET', '/settings/profile'))['props']['flash'])->toBe([]);
 });

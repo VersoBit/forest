@@ -5,8 +5,8 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
 
 fn="$(sed -n '/^valid_hosts() {/,/^}/p' "$here/../edge/entrypoint.sh")"
 [ -n "$fn" ] || fail "valid_hosts not found in edge/entrypoint.sh"
