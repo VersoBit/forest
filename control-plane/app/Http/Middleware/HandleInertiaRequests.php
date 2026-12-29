@@ -120,7 +120,7 @@ class HandleInertiaRequests extends Middleware
     {
         $icons = self::iconServer();
 
-        return array_merge(parent::share($request), [
+        return [
             ...parent::share($request),
             'name' => config('app.name'),
             // Cool Icons-compatible icon server base URL (canvas icon picker, picked icons); null when off or invalid.
@@ -132,7 +132,7 @@ class HandleInertiaRequests extends Middleware
             'flash' => fn () => self::flash($request),
             // Props registered by modules (e.g. Projects' `forest` navigation model).
             ...app(SharedProps::class)->for($request),
-        ]);
+        ];
     }
 
     /**

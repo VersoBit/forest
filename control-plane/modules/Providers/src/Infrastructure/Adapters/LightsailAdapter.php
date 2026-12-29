@@ -180,6 +180,13 @@ final class LightsailAdapter extends HttpProviderAdapter
         return "{$this->region}:{$keyPairName}";
     }
 
+    public function deleteSshKey(string $id): void
+    {
+        [$region, $name] = $this->splitId($id);
+
+        $this->op('DeleteKeyPair', ['keyPairName' => $name], $region, allowNotFound: true);
+    }
+
     protected function client(): PendingRequest
     {
         return Http::baseUrl($this->endpoint($this->region));

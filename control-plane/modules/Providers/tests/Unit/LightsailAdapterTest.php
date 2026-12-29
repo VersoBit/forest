@@ -193,3 +193,11 @@ it('imports key pairs once under a deterministic name', function () {
         'publicKeyBase64' => 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILhfLAQI6GIEE8z6YcLPiiVBw4Tu9QD2miHt6Q8acbUV',
     ]);
 });
+
+it('deletes key pairs in their region', function () {
+    Http::fake(['*' => Http::response(['operation' => []])]);
+
+    lightsail()->deleteSshKey('eu-west-1:dev-abc');
+
+    Http::assertSent(fn (Request $r) => isLightsailOp($r, 'DeleteKeyPair', 'eu-west-1') && json_decode($r->body(), true) === ['keyPairName' => 'dev-abc']);
+});
