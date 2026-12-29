@@ -2,6 +2,8 @@
 
 namespace Forest\Databases\Infrastructure\Kopia;
 
+use Forest\Kernel\Support\BinaryChecksums;
+
 /**
  * Resolves the pinned Kopia binary delivered to agents: prefers the pre-baked binary in binaries_path served at
  * /install/kopia/kopia-linux-<arch> (format "binary"), falling back to the pinned official GitHub release tarball.
@@ -26,21 +28,7 @@ final class KopiaBuilds
     {
         $file = $this->file($arch);
 
-        if ($file === null) {
-            return null;
-        }
-
-        $sidecar = "{$file}.sha256";
-
-        if (is_file($sidecar) && filemtime($sidecar) >= filemtime($file)) {
-            $sum = strtolower(trim(explode(' ', (string) file_get_contents($sidecar))[0]));
-
-            if (preg_match('/^[a-f0-9]{64}$/', $sum) === 1) {
-                return $sum;
-            }
-        }
-
-        return hash_file('sha256', $file) ?: null;
+        return $file === null ? null : BinaryChecksums::forFile($file);
     }
 
     /**
