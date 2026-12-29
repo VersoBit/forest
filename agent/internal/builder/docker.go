@@ -131,9 +131,14 @@ func (d dockerBuild) BuildctlArgs() []string {
 
 func (b *Builder) buildDocker(ctx context.Context, j *job) (*ImageResult, error) {
 	spec := *j.Docker
+	contextRel := firstNonEmpty(spec.Context, ".")
+	contextDir, err := checkoutPath(j.src, j.app, contextRel)
+	if err != nil {
+		return nil, fmt.Errorf("docker context %q: %w", contextRel, err)
+	}
 	d := dockerBuild{
 		Spec:         spec,
-		ContextDir:   filepath.Join(j.app, filepath.FromSlash(firstNonEmpty(spec.Context, "."))),
+		ContextDir:   contextDir,
 		CacheDir:     filepath.Join(b.CacheDir, "buildkit", cacheKey(j.OrganizationID, j.Repo.URL, j.Subdir)+suffix(j.cacheSuffix)),
 		MetadataFile: filepath.Join(j.ws, "metadata.json"),
 		CacheNS:      j.OrganizationID,
@@ -158,14 +163,22 @@ func (b *Builder) buildDocker(ctx context.Context, j *job) (*ImageResult, error)
 	}
 
 	// Dockerfile: explicit → repo Dockerfile → railpack plan → generated per detected stack.
+	var repoDF string
+	if spec.Dockerfile == "" {
+		if repoDF, err = repoDockerfile(j.src, j.app); err != nil {
+			return nil, fmt.Errorf("dockerfile %q: %w", "Dockerfile", err)
+		}
+	}
 	switch df := spec.Dockerfile; {
 	case df != "":
-		d.Dockerfile = filepath.Join(j.app, filepath.FromSlash(df))
+		if d.Dockerfile, err = checkoutPath(j.src, j.app, df); err != nil {
+			return nil, fmt.Errorf("dockerfile %q: %w", df, err)
+		}
 		if _, err := os.Stat(d.Dockerfile); err != nil {
 			return nil, fmt.Errorf("dockerfile %q: %w", df, err)
 		}
-	case fileExists(filepath.Join(j.app, "Dockerfile")):
-		d.Dockerfile = filepath.Join(j.app, "Dockerfile")
+	case repoDF != "":
+		d.Dockerfile = repoDF
 	case b.railpackEnabled(nil) && !explicitOptInNode(j):
 		j.logf("No Dockerfile; preparing a Railpack build plan")
 		plan := filepath.Join(j.ws, "railpack", "railpack-plan.json")
@@ -377,6 +390,43 @@ func writeDockerConfig(dir, image string, a RegistryAuth) error {
 		return err
 	}
 	return os.WriteFile(filepath.Join(dir, "config.json"), b, 0o600)
+}
+
+// checkoutPath joins rel (relative to the app root) to app and refuses absolute paths, paths that escape the
+// checkout and symlinks that resolve outside it.
+func checkoutPath(src, app, rel string) (string, error) {
+	p := filepath.FromSlash(rel)
+	if filepath.IsAbs(p) {
+		return "", errors.New("must be relative to the app root")
+	}
+	full := filepath.Join(app, p)
+	if relSrc, err := filepath.Rel(src, full); err != nil || filepath.IsAbs(relSrc) || relSrc == ".." || strings.HasPrefix(relSrc, ".."+string(filepath.Separator)) {
+		return "", errors.New("resolves outside the repository")
+	}
+	if err := insideCheckout(src, full); err != nil {
+		return "", err
+	}
+	return full, nil
+}
+
+// repoDockerfile returns <app>/Dockerfile when it is a file. A symlink (dangling ones included) is resolved and
+// must stay inside the checkout.
+func repoDockerfile(src, app string) (string, error) {
+	p := filepath.Join(app, "Dockerfile")
+	if _, err := os.Lstat(p); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", nil
+		}
+		return "", err
+	}
+	full, err := checkoutPath(src, app, "Dockerfile")
+	if err != nil {
+		return "", err
+	}
+	if !fileExists(full) {
+		return "", nil
+	}
+	return full, nil
 }
 
 func fileExists(p string) bool {

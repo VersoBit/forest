@@ -180,6 +180,72 @@ func TestDockerSiteRefusedOnTheControlPlaneHost(t *testing.T) {
 	}
 }
 
+// A compose service on network_mode cannot bypass the control plane's networks without declaring `networks:`.
+func TestComposeNetworkModeCannotJoinTheControlPlane(t *testing.T) {
+	asControlPlaneHost(t, "forest.slice")
+	files := []ComposeFile{{Name: "compose.yaml", Content: "services: {}\n"}}
+	svc := func(mode string) string {
+		return `{"services":{"web":{"image":"nginx","network_mode":"` + mode + `"}}}`
+	}
+	for _, tc := range []struct {
+		name, mode, want string
+	}{
+		{"forest_backend", "forest_backend", "network forest_backend (the control plane's)"},
+		{"forest_default", "forest_default", "network forest_default (the control plane's)"},
+		{"forest-edge", "forest-edge", "network forest-edge (the control plane's)"},
+		{"environment network", "forest-env-01hzyenv000000000000000001", "network forest-env-01hzyenv000000000000000001 (the control plane's)"},
+		{"uppercase forest", "FOREST-env-123", "network FOREST-env-123 (the control plane's)"},
+		{"cp-explicit", "cp-explicit", "network cp-explicit (the control plane's)"},
+	} {
+		name, mode, want := tc.name, tc.mode, tc.want
+		t.Run("network_mode "+name, func(t *testing.T) {
+			s, e, fr, _, _ := newSvc(t)
+			e.networks["forest_backend"], e.networks["cp-explicit"] = nil, nil
+			e.networkLabels = map[string]map[string]string{"cp-explicit": {LabelComposeProject: "forest"}}
+			fr.On("docker compose -p shop -f compose.yaml config", runner.Result{Stdout: []byte(svc(mode))})
+			fin, _ := exec1(t, s, "docker.compose.up", ComposeUpPayload{Project: "shop", Directory: "/srv/r", Files: files})
+			if fin.Error == "" || fr.Ran("docker compose -p shop -f compose.yaml up") {
+				t.Fatalf("deployed: %+v %v", fin, fr.Lines())
+			}
+			if !strings.Contains(fin.Error, want+" is not allowed on the control-plane machine") {
+				t.Fatalf("error %q", fin.Error)
+			}
+		})
+	}
+	for _, mode := range []string{"none", "bridge", "default", "service:web"} {
+		t.Run("network_mode "+mode+" allowed", func(t *testing.T) {
+			s, _, fr, _, _ := newSvc(t)
+			fr.On("docker compose -p shop -f compose.yaml config", runner.Result{Stdout: []byte(svc(mode))})
+			fin, _ := exec1(t, s, "docker.compose.up", ComposeUpPayload{Project: "shop", Directory: "/srv/r", Files: files})
+			if fin.Error != "" {
+				t.Fatalf("allowed network_mode %s refused: %+v", mode, fin)
+			}
+		})
+	}
+}
+
+// A compose service declaring an environment network is refused, while a tenant project whose slug starts with
+// forest- keeps its own generated network.
+func TestComposeEnvironmentNetworkAndForestPrefixedProject(t *testing.T) {
+	asControlPlaneHost(t, "forest.slice")
+	files := []ComposeFile{{Name: "compose.yaml", Content: "services: {}\n"}}
+	envCfg := `{"services":{"web":{"networks":{"n":null}}},"networks":{"n":{"name":"forest-env-01hzyenv000000000000000001","external":true}}}`
+	s, _, fr, _, _ := newSvc(t)
+	fr.On("docker compose -p shop -f compose.yaml config", runner.Result{Stdout: []byte(envCfg)})
+	fin, _ := exec1(t, s, "docker.compose.up", ComposeUpPayload{Project: "shop", Directory: "/srv/r", Files: files})
+	if !strings.Contains(fin.Error, "network forest-env-01hzyenv000000000000000001 (the control plane's) is not allowed on the control-plane machine") {
+		t.Fatalf("error %q", fin.Error)
+	}
+
+	s, _, fr, _, _ = newSvc(t)
+	ownCfg := `{"services":{"web":{"networks":{"default":null}}},"networks":{"default":{"name":"forest-demo_default"}}}`
+	fr.On("docker compose -p forest-demo -f compose.yaml config", runner.Result{Stdout: []byte(ownCfg)})
+	fin, _ = exec1(t, s, "docker.compose.up", ComposeUpPayload{Project: "forest-demo", Directory: "/srv/r", Files: files})
+	if fin.Error != "" {
+		t.Fatalf("own project network refused: %+v %v", fin, fr.Lines())
+	}
+}
+
 func TestPruneSparesTheLocalEdgeProject(t *testing.T) {
 	asControlPlaneHost(t, "")
 	Local.ProjectName = "forestcp"
