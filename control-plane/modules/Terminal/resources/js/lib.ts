@@ -1,3 +1,4 @@
+import { httpFetch } from '@/lib/http';
 import { type TerminalSessionData } from './types';
 
 /** Decode base64 (raw PTY bytes) into a byte array for xterm.write(). */
@@ -55,22 +56,8 @@ export function targetLabel(session: Pick<TerminalSessionData, 'target_type' | '
     return `${session.target_name ?? session.target_type}${where} on ${session.server_name}`;
 }
 
-export function csrfToken(): string {
-    return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-}
-
-export async function postJson(url: string, body: unknown): Promise<Response> {
-    return fetch(url, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': csrfToken(),
-            'X-Requested-With': 'XMLHttpRequest',
-        },
-        body: JSON.stringify(body),
-    });
+export function postJson(url: string, body: unknown): Promise<Response> {
+    return httpFetch(url, { method: 'POST', body });
 }
 
 export function formatBytes(bytes: number): string {
