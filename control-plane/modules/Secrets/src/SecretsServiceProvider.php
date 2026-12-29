@@ -29,11 +29,6 @@ use Illuminate\Support\Facades\Gate;
 
 class SecretsServiceProvider extends ModuleServiceProvider
 {
-    /**
-     * Contract => implementation bindings exposed to other modules.
-     *
-     * @var array<class-string, class-string>
-     */
     public function register(): void
     {
         $this->mergeConfigFrom($this->modulePath().'/config/secrets.php', 'secrets');

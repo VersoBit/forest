@@ -47,7 +47,7 @@ final class AlertRouter
             return $this->record($data, AlertOutcome::NoRoute);
         }
 
-        [$passing, $quiet, $limited] = $this->filter($rules, $data, $now);
+        [$passing, $quiet] = $this->filter($rules, $data, $now);
 
         if ($passing->isEmpty() && $quiet->isEmpty()) {
             $outcome = $data->dedupKey && $this->activeState($data) ? AlertOutcome::Deduplicated : AlertOutcome::RateLimited;
@@ -151,25 +151,24 @@ final class AlertRouter
 
     /**
      * @param  Collection<int, Rule>  $rules
-     * @return array{0: Collection<int, Rule>, 1: Collection<int, Rule>, 2: Collection<int, Rule>} [passing, quiet, rate limited]
+     * @return array{0: Collection<int, Rule>, 1: Collection<int, Rule>} [passing, quiet]
      */
     private function filter(Collection $rules, AlertData $data, Carbon $now): array
     {
         $passing = new Collection;
         $quiet = new Collection;
-        $limited = new Collection;
 
         foreach ($rules as $rule) {
             if ($rule->quietHours()?->suppresses($data->severity, $now)) {
                 $quiet->push($rule);
             } elseif ($rule->rate_limit_per_hour !== null && $this->hitsInLastHour($rule, $now) >= $rule->rate_limit_per_hour) {
-                $limited->push($rule);
+                continue;
             } else {
                 $passing->push($rule);
             }
         }
 
-        return [$passing, $quiet, $limited];
+        return [$passing, $quiet];
     }
 
     private function hitsInLastHour(Rule $rule, Carbon $now): int

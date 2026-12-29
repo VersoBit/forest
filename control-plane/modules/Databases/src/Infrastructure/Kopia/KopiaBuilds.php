@@ -3,6 +3,7 @@
 namespace Forest\Databases\Infrastructure\Kopia;
 
 use Forest\Kernel\Support\BinaryChecksums;
+use Forest\Kernel\Support\CpuArch;
 
 /**
  * Resolves the pinned Kopia binary delivered to agents: prefers the pre-baked binary in binaries_path served at
@@ -36,11 +37,7 @@ final class KopiaBuilds
      */
     public function forArch(?string $arch): array
     {
-        $normalized = match (strtolower((string) $arch)) {
-            'x86_64', 'amd64' => 'amd64',
-            'aarch64', 'arm64' => 'arm64',
-            default => 'amd64',
-        };
+        $normalized = CpuArch::normalize($arch) ?? 'amd64';
 
         $version = (string) config('databases.kopia.version', '0.23.1');
 
