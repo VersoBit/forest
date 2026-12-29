@@ -3,6 +3,7 @@
 namespace Forest\Volumes\Application\Actions;
 
 use Forest\Databases\Contracts\BackupStorage;
+use Forest\Databases\Contracts\DrillMetadata;
 use Forest\Databases\Contracts\DrillStatus;
 use Forest\Databases\Contracts\KopiaStorage;
 use Forest\Identity\Contracts\AuditLog;
@@ -91,9 +92,7 @@ final class StartVolumeDrill
             $drill->save();
             $payload = [
                 'drill' => $drill->id,
-                'kopia' => $connection->payload,
-                'root_id' => $backup->kopia_root_id,
-                ...($backup->uncompressed_bytes !== null ? ['uncompressed_bytes' => $backup->uncompressed_bytes] : []),
+                ...DrillMetadata::kopia($connection->payload, $backup->kopia_root_id, $backup->uncompressed_bytes),
                 'checks' => array_filter([
                     'files' => $backup->files,
                     'tolerance_percent' => (float) config('volumes.drills.tolerance_percent', 10),
@@ -115,14 +114,7 @@ final class StartVolumeDrill
             $drill->save();
             $payload = [
                 'drill' => $drill->id,
-                'source' => ['kind' => 'url', 'url' => $url],
-                'sha256' => $backup->sha256,
-                ...array_filter([
-                    'plaintext_sha256' => $backup->plaintext_sha256,
-                    'archive_bytes' => $backup->size_bytes,
-                    'uncompressed_bytes' => $backup->uncompressed_bytes,
-                ], fn ($value) => $value !== null),
-                'encryption' => $encryption,
+                ...DrillMetadata::fkb1($encryption, $url, $backup->sha256, $backup->plaintext_sha256, $backup->size_bytes, $backup->uncompressed_bytes),
                 'checks' => array_filter([
                     'files' => $backup->files,
                     'tolerance_percent' => (float) config('volumes.drills.tolerance_percent', 10),

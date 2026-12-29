@@ -3,6 +3,7 @@
 namespace Forest\Volumes\Application\Jobs;
 
 use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Kernel\Support\DueScheduleClaimer;
 use Forest\Volumes\Application\Actions\RunVolumeBackup;
 use Forest\Volumes\Application\Actions\SaveBackupSchedule;
 use Forest\Volumes\Domain\Models\BackupSchedule;
@@ -23,34 +24,25 @@ final class RunDueVolumeBackups implements ShouldQueue
 
     public function handle(RunVolumeBackup $run, CurrentOrganization $organization): void
     {
-        BackupSchedule::query()
-            ->with('volume')
-            ->where('enabled', true)
-            ->whereNotNull('next_run_at')
-            ->where('next_run_at', '<=', now())
-            ->chunkById(200, function ($schedules) use ($run, $organization) {
-                foreach ($schedules as $schedule) {
-                    $claimed = BackupSchedule::query()
-                        ->whereKey($schedule->id)
-                        ->where('next_run_at', $schedule->next_run_at)
-                        ->update(['next_run_at' => SaveBackupSchedule::nextRun($schedule->cron), 'last_run_at' => now()]);
-
-                    if ($claimed !== 1) {
-                        continue;
-                    }
-
-                    try {
-                        $organization->run($schedule->organization_id, fn () => $run(
-                            $schedule->volume,
-                            (string) $schedule->storage_provider_id,
-                            $schedule->consistency,
-                            'scheduled',
-                            $schedule->id,
-                        ));
-                    } catch (Throwable $e) {
-                        Log::error('Scheduled volume backup failed to start.', ['schedule_id' => $schedule->id, 'exception' => $e->getMessage()]);
-                    }
-                }
-            });
+        DueScheduleClaimer::claim(
+            BackupSchedule::query()
+                ->with('volume')
+                ->where('enabled', true)
+                ->whereNotNull('next_run_at')
+                ->where('next_run_at', '<=', now()),
+            'next_run_at',
+            fn (BackupSchedule $schedule): array => [
+                'next_run_at' => SaveBackupSchedule::nextRun($schedule->cron),
+                'last_run_at' => now(),
+            ],
+            fn (BackupSchedule $schedule) => $organization->run($schedule->organization_id, fn () => $run(
+                $schedule->volume,
+                (string) $schedule->storage_provider_id,
+                $schedule->consistency,
+                'scheduled',
+                $schedule->id,
+            )),
+            fn (BackupSchedule $schedule, Throwable $e) => Log::error('Scheduled volume backup failed to start.', ['schedule_id' => $schedule->id, 'exception' => $e->getMessage()]),
+        );
     }
 }
