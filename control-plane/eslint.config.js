@@ -46,6 +46,46 @@ export default [
         },
     },
     {
+        files: ['modules/**/*.{ts,tsx}'],
+        rules: {
+            'no-restricted-syntax': [
+                'error',
+                {
+                    selector: 'Literal[value=/meta\\[name=["\']?csrf-token["\']?\\]/i]',
+                    message: 'Use CSRF helpers from @/lib/http instead of reading meta[name="csrf-token"] directly.',
+                },
+                {
+                    selector: 'TemplateElement[value.raw=/meta\\[name=["\']?csrf-token["\']?\\]/i]',
+                    message: 'Use CSRF helpers from @/lib/http instead of reading meta[name="csrf-token"] directly.',
+                },
+                {
+                    selector: 'Literal[value=/X-CSRF-TOKEN/i]',
+                    message: 'Use CSRF helpers from @/lib/http instead of setting X-CSRF-TOKEN manually.',
+                },
+                {
+                    selector: 'TemplateElement[value.raw=/X-CSRF-TOKEN/i]',
+                    message: 'Use CSRF helpers from @/lib/http instead of setting X-CSRF-TOKEN manually.',
+                },
+                {
+                    selector: 'FunctionDeclaration[id.name="formatBytes"]',
+                    message: 'Import formatBytes from @/lib/utils instead of redeclaring it (use formatIecBytes for intentional IEC formatting).',
+                },
+                {
+                    selector: 'VariableDeclarator[id.name="formatBytes"]',
+                    message: 'Import formatBytes from @/lib/utils instead of redeclaring it (use formatIecBytes for intentional IEC formatting).',
+                },
+                {
+                    selector: 'FunctionDeclaration[id.name=/^(requestJson|apiFetch|csrfHeaders)$/]',
+                    message: 'Import HTTP/CSRF helpers from @/lib/http instead of redeclaring requestJson, apiFetch, or csrfHeaders.',
+                },
+                {
+                    selector: 'VariableDeclarator[id.name=/^(requestJson|apiFetch|csrfHeaders)$/]',
+                    message: 'Import HTTP/CSRF helpers from @/lib/http instead of redeclaring requestJson, apiFetch, or csrfHeaders.',
+                },
+            ],
+        },
+    },
+    {
         ignores: ['vendor', 'node_modules', 'public', 'bootstrap/ssr', 'tailwind.config.js'],
     },
     prettier,
