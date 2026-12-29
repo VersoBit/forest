@@ -12,6 +12,7 @@ import { useForm } from '@inertiajs/react';
 import { Archive, Plus, Trash2 } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 import { type BackupBackend, type DatabaseInstance, type DatabaseRow, type KopiaRepositorySummary, type StorageOption } from '../types';
+import { databaseStatusLabel } from './database-ui';
 
 interface Props {
     instance: DatabaseInstance;
@@ -108,7 +109,11 @@ export function DatabasesCard({ instance, databases, storageProviders, kopia = n
                                     </TableCell>
                                     {mysql && <TableCell className="text-muted-foreground text-xs">{database.collation ?? '—'}</TableCell>}
                                     <TableCell>
-                                        <StatusBadge status={database.status} title={database.status_message} />
+                                        <StatusBadge
+                                            status={database.status}
+                                            label={databaseStatusLabel(database.status)}
+                                            title={database.status_message}
+                                        />
                                         {database.status_message && <p className="mt-1 max-w-xs text-xs text-red-600">{database.status_message}</p>}
                                     </TableCell>
                                     {canManage && (

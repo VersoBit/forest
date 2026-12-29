@@ -290,4 +290,35 @@ describe('server recovery plan and polling regressions (BC-156)', () => {
         expect(screen.getByRole('button', { name: 'Recover onto Server B' })).toBeTruthy();
         expect(screen.queryByRole('button', { name: 'Recover onto Server A' })).toBeNull();
     });
+
+    it('renders pre-populated skipped and manual items on pending steps immediately', () => {
+        const recovery: Recovery = {
+            ...recoveryFor('running', 'rec-pending-items'),
+            current_step: 'databases',
+            steps: [
+                {
+                    key: 'databases',
+                    title: 'Databases',
+                    status: 'running',
+                    message: null,
+                    items: [],
+                },
+                {
+                    key: 'volumes',
+                    title: 'Volumes',
+                    status: 'pending',
+                    message: null,
+                    items: [
+                        { id: 'vol-1', label: 'uploads', state: 'skipped', message: 'No backup: it starts empty.' },
+                        { id: 'vol-2', label: 'media', state: 'manual', message: 'Your turn to restore with your own key.' },
+                    ],
+                },
+            ],
+        };
+
+        render(<ServerRecovery server={server} candidates={candidates} recovery={recovery} />);
+
+        expect(screen.getByText('No backup: it starts empty.')).toBeTruthy();
+        expect(screen.getByText('Your turn to restore with your own key.')).toBeTruthy();
+    });
 });

@@ -12,6 +12,7 @@ import { format } from 'date-fns';
 import { ArrowUpCircle, KeyRound, RotateCw, Settings2, Trash2 } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 import { type DatabaseInstance, type InstanceOptions } from '../types';
+import { databaseStatusLabel } from './database-ui';
 
 interface Props {
     instance: DatabaseInstance;
@@ -106,7 +107,7 @@ export function InstanceCard({ instance, options, canManage }: Props) {
                 <CardTitle className="text-base">Container</CardTitle>
                 <div className="flex items-center gap-2">
                     <ManagedBadge config={instance.managed} />
-                    <StatusBadge status={instance.status} title={instance.status_message} />
+                    <StatusBadge status={instance.status} label={databaseStatusLabel(instance.status)} title={instance.status_message} />
                 </div>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
