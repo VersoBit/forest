@@ -1405,8 +1405,8 @@ Upgrade notes
   `config.destroy` (Admin); the Owner has all. Existing roles get them when the update migrates (the permission sync
   runs after migrations); nothing to do. **API tokens** created with a list of abilities don't have them: create a token
   with the `config.*` abilities the CLI needs (tokens with every ability are fine).
-- **Settings** (optional, `.env`): `FOREST_CONFIG_APPROVAL_DAYS` (7), `FOREST_CONFIG_DRIFT_MINUTES` (30).
-  The image ships the schema and risky-change rules in `/opt/forest/contracts/config`
+- **Settings** (optional, `.env`): `FOREST_CONFIG_APPROVAL_DAYS` (7), `FOREST_CONFIG_DRIFT_MINUTES` (30),
+  `FOREST_CONFIG_KEEP_RUNS` (200). The image ships the schema and risky-change rules in `/opt/forest/contracts/config`
   (`FOREST_CONFIG_CONTRACTS_PATH`).
 - Nothing changes for a project until an admin or developer enables its config source (Project settings → Config as
   code). The CLI needs v0.11.0 for the new commands; older CLIs keep working for everything else.
