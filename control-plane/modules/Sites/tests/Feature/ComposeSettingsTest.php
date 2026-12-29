@@ -25,7 +25,6 @@ beforeEach(function () {
         'public_services' => [['service' => 'web', 'port' => 80]],
     ])->site;
     SiteTarget::query()->where('site_id', $this->site->id)->update(['status' => 'ready']);
-    $this->json = ['Accept' => 'application/json'];
 });
 
 it('shows compose settings with the parsed summary, history and policy', function () {
@@ -102,9 +101,9 @@ it('refreshes service state with docker.compose.ps and restarts services', funct
 
     // A second poll inside the refresh window does not dispatch again.
     $this->getJson("/sites/{$this->site->id}/compose/services")->assertOk();
-    expect($this->agents->ofType('docker.compose.ps'))->toHaveCount(1);
+    expect($this->agents->dispatched('docker.compose.ps'))->toHaveCount(1);
 
-    CommandFinished::dispatch($ps['id'], $this->organization->id, $this->server->id, 'docker.compose.ps', 'k', 0, ['services' => [
+    CommandFinished::dispatch($ps['handle']->id, $this->organization->id, $this->server->id, 'docker.compose.ps', 'k', 0, ['services' => [
         ['service' => 'web', 'container_id' => 'c1', 'container_name' => 'stack-web-1', 'state' => 'running', 'health' => 'healthy', 'image' => 'nginx:1.27', 'image_digest' => 'sha256:'.str_repeat('a', 64), 'restarts' => 1, 'cpu_percent' => 2.5, 'memory_bytes' => 1048576,
             'ports' => [['host_ip' => '127.0.0.1', 'host_port' => 3000, 'container_port' => 80, 'protocol' => 'tcp']]],
     ]]);

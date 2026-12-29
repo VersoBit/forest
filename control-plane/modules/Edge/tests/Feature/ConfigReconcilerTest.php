@@ -20,6 +20,7 @@ use Forest\Projects\Domain\Models\Project;
 use Illuminate\Support\Str;
 
 require_once __DIR__.'/../Support/helpers.php';
+require_once __DIR__.'/../../../Sites/tests/Support/config.php';
 
 // forest.yaml's domains, redirects and headers (Edge's Reconcilable): current → desired → ChangeSet tables, apply,
 // ownership, and the dashboard's read-only signal.
@@ -46,19 +47,6 @@ beforeEach(function () {
     $this->ctx = new ApplyContext($run->id, ApplyPhase::WithRelease, str_repeat('b', 40), unit: 'web');
     app(ManagedResources::class)->record($this->scope, $this->ctx, 'web', 'site', $this->site->id, ['/type'], merge: true); // the unit is the file's
 });
-
-/**
- * @param  array<string, mixed>  $web
- * @return list<array{0: string, 1: string}>
- */
-function edge_config_apply(array $web): array
-{
-    $r = test()->reconciler;
-    $changes = $r->diff(test()->scope, ['units' => ['web' => ['type' => 'app', ...$web]]], $r->current(test()->scope));
-    $r->apply(test()->scope, $changes, test()->ctx);
-
-    return array_map(fn (Change $c) => [$c->op->value, $c->path], $changes->actionable());
-}
 
 function edge_config_domain(string $name, array $attributes = []): Domain
 {
@@ -106,7 +94,7 @@ it('applies routes, records ownership, deletes what it created and detaches what
     $adopted = edge_config_domain('shop.example.com', ['is_primary' => true]);
     DnsCredential::query()->create(['organization_id' => $this->org, 'provider' => 'cloudflare', 'name' => 'cf', 'api_token' => 't']);
 
-    edge_config_apply([
+    config_apply($this->reconciler, $this->scope, $this->ctx, [
         'domains' => ['shop.example.com', ['name' => 'api.example.com', 'primary' => true, 'tls' => 'dns', 'dns_credential' => 'cf']],
         'redirects' => [['from' => '/a', 'to' => '/b'], ['from' => '/c', 'to' => 'https://example.com', 'status' => 308]],
         'headers' => ['X-Frame-Options' => 'DENY'],
@@ -125,13 +113,13 @@ it('applies routes, records ownership, deletes what it created and detaches what
         ->and($managed->managed('redirect', Redirect::query()->where('from', '/a')->value('id'))->paths)->toBe(['/redirects/~1a']);
 
     // The same file again: nothing to do.
-    expect(edge_config_apply([
+    expect(config_apply($this->reconciler, $this->scope, $this->ctx, [
         'domains' => ['shop.example.com', ['name' => 'api.example.com', 'primary' => true, 'tls' => 'dns', 'dns_credential' => 'cf']],
         'redirects' => [['from' => '/a', 'to' => '/b'], ['from' => '/c', 'to' => 'https://example.com', 'status' => 308]],
         'headers' => ['X-Frame-Options' => 'DENY'],
     ]))->toBe([]);
 
-    expect(edge_config_apply([]))->toEqualCanonicalizing([
+    expect(config_apply($this->reconciler, $this->scope, $this->ctx, []))->toEqualCanonicalizing([
         ['detach', '/units/web/domains/shop.example.com'],
         ['delete', '/units/web/domains/api.example.com'],
         ['delete', '/units/web/redirects/~1a'],
@@ -209,7 +197,7 @@ it('says nothing about domains of other organizations', function () {
 });
 
 it('shows managed routes read-only and refuses edits of them', function () {
-    edge_config_apply(['domains' => ['shop.example.com'], 'redirects' => [['from' => '/a', 'to' => '/b']], 'headers' => ['X-Frame-Options' => 'DENY']]);
+    config_apply($this->reconciler, $this->scope, $this->ctx, ['domains' => ['shop.example.com'], 'redirects' => [['from' => '/a', 'to' => '/b']], 'headers' => ['X-Frame-Options' => 'DENY']]);
     $free = edge_config_domain('manual.example.com');
     $domain = Domain::query()->where('name', 'shop.example.com')->sole();
     $base = "/sites/{$this->site->id}";

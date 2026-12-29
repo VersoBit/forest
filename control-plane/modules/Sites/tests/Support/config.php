@@ -3,6 +3,8 @@
 use Forest\Config\Application\ScopeFactory;
 use Forest\Config\Contracts\ApplyContext;
 use Forest\Config\Contracts\ApplyPhase;
+use Forest\Config\Contracts\Change;
+use Forest\Config\Contracts\ChangeSet;
 use Forest\Config\Contracts\ConfigScope;
 use Forest\Config\Domain\Models\ConfigRun;
 use Forest\Config\Domain\Models\ConfigSource;
@@ -70,4 +72,32 @@ function config_ctx(Environment $environment, ApplyPhase $phase = ApplyPhase::Be
 function config_doc(string $environment, array $units, array $env = []): array
 {
     return ['version' => 1, 'units' => $units, 'environments' => [$environment => $env]];
+}
+
+/**
+ * @return array<string, array{0: string, 1: mixed, 2: mixed}> path => [op, before, after]
+ */
+function config_changes(ChangeSet $set): array
+{
+    $out = [];
+
+    foreach ($set->changes as $change) {
+        $out[$change->path] = [$change->op->value, $change->before, $change->after];
+    }
+
+    return $out;
+}
+
+/**
+ * Plan (diff against today) then apply, as Config's phase B does.
+ *
+ * @param  array<string, mixed>  $web  the unit's sections
+ * @return list<array{0: string, 1: string}> [op, path] of the actionable changes
+ */
+function config_apply(object $reconciler, ConfigScope $scope, ApplyContext $ctx, array $web = []): array
+{
+    $changes = $reconciler->diff($scope, ['units' => ['web' => ['type' => 'app', ...$web]]], $reconciler->current($scope));
+    $reconciler->apply($scope, $changes, $ctx);
+
+    return array_map(fn (Change $c) => [$c->op->value, $c->path], $changes->actionable());
 }

@@ -310,7 +310,7 @@ it('routes a server through a Cloudflare Tunnel and back', function () {
     $tunnel = app(CloudflareTunnels::class)->enable($this->web1->id, $credential);
 
     // cloudflared: the arm64 build of the pinned release, checksum and token passed to the agent (schema-validated).
-    $install = $agents->ofType('net.tunnel.apply', $this->web1->id)[0]['payload'];
+    $install = $agents->dispatched('net.tunnel.apply', $this->web1->id)[0]['payload'];
     expect($install)->toMatchArray(['state' => 'present', 'version' => config('edge.cloudflared.version'), 'sha256' => config('edge.cloudflared.sha256.arm64'), 'token' => "token-for-{$tunnel->tunnel_id}"])
         ->and($install['url'])->toEndWith('/cloudflared-linux-arm64');
 
@@ -335,7 +335,7 @@ it('routes a server through a Cloudflare Tunnel and back', function () {
 
     app(CloudflareTunnels::class)->disable($tunnel);
 
-    expect(collect($agents->ofType('net.tunnel.apply', $this->web1->id))->last()['payload'])->toBe(['state' => 'absent'])
+    expect(collect($agents->dispatched('net.tunnel.apply', $this->web1->id))->last()['payload'])->toBe(['state' => 'absent'])
         ->and($this->cf->tunnels)->toBe([])
         ->and(collect($this->cf->recordsOf($this->zoneId))->pluck('type')->sort()->values()->all())->toBe(['A', 'AAAA'])
         ->and(edge_compile($this->web1->id)['trusted_proxies'])->not->toContain('127.0.0.1/32');

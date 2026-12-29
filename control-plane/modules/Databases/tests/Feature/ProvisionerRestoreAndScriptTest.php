@@ -80,6 +80,7 @@ it('runs a SQL script in the database container without putting the password on 
 
     // Settled: the password is dropped from the stored payload.
     $this->agents->succeed($command['handle'], ['exit_code' => 0, 'duration_ms' => 5]);
+    expect($this->agents->commands[$commandId]['payload']['env']['DB_PASSWORD'])->toBe('[forgotten]');
 })->with(['postgresql', 'mysql']);
 
 it('refuses scripts for Redis, empty scripts and databases that are not active', function () {

@@ -1,8 +1,5 @@
 <?php
 
-use Forest\Deployments\Application\Actions\TriggerDeployment;
-use Forest\Deployments\Domain\Enums\Trigger;
-use Forest\Deployments\Domain\Models\Deployment;
 use Forest\Identity\Domain\Models\Organization;
 use Forest\Kernel\Network\EndpointGuard;
 use Forest\Projects\Application\Actions\LinkService;
@@ -13,7 +10,6 @@ use Forest\Secrets\Contracts\SecretScope;
 use Forest\Secrets\Domain\Enums\ProviderType;
 use Forest\Secrets\Domain\Models\Secret;
 use Forest\Secrets\Domain\Models\SecretProvider;
-use Forest\Sites\Contracts\SiteDirectory;
 use Forest\Sites\Domain\Models\EnvironmentVersion;
 use Forest\Sites\Domain\Models\Site;
 
@@ -56,15 +52,6 @@ function secrets_deploy_world(array $variables): DeployWorld
     ]);
 
     return $world;
-}
-
-function secret_store_deploy(DeployWorld $world): Deployment
-{
-    $deployment = app(TriggerDeployment::class)(app(SiteDirectory::class)->find($world->site->id), Trigger::Manual);
-    $world->builds->succeed();
-    deploy_run_all($world->agents);
-
-    return $deployment->refresh();
 }
 
 /**

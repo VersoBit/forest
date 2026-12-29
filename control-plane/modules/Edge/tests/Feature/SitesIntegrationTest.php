@@ -42,8 +42,8 @@ it('routes a php-fpm site on two servers and applies the edge on creation', func
     $this->post('/sites', sites_input([$a->id, $b->id], ['runtime' => 'php-fpm']))->assertSessionHasNoErrors();
     $site = Site::query()->firstOrFail();
 
-    $applies = $this->agents->ofType('edge.caddy.apply');
-    expect(collect($applies)->pluck('server_id')->sort()->values()->all())->toBe(collect([$a->id, $b->id])->sort()->values()->all());
+    $applies = $this->agents->dispatched('edge.caddy.apply');
+    expect(collect($applies)->map(fn ($c) => $c['handle']->serverId)->sort()->values()->all())->toBe(collect([$a->id, $b->id])->sort()->values()->all());
 
     $this->post("/sites/{$site->id}/domains", ['name' => 'Shop.Example.com', 'www_redirect' => 'to_www'])->assertSessionHasNoErrors();
 
@@ -72,15 +72,15 @@ it('re-applies after a PHP version change and not for unrelated changes', functi
     $server = sites_server($this->organization->id, [], ['8.3', '8.4'], 'fpm');
     $this->post('/sites', sites_input([$server->id], ['runtime' => 'php-fpm']));
     $site = Site::query()->firstOrFail();
-    $before = count($this->agents->ofType('edge.caddy.apply'));
+    $before = count($this->agents->dispatched('edge.caddy.apply'));
 
     $this->put("/sites/{$site->id}/deploy-script", ['script' => 'echo hi']);
-    expect($this->agents->ofType('edge.caddy.apply'))->toHaveCount($before);
+    expect($this->agents->dispatched('edge.caddy.apply'))->toHaveCount($before);
 
     $this->patch("/sites/{$site->id}", ['php_version' => '8.3'])->assertSessionHasNoErrors();
 
     $apply = $this->agents->last('edge.caddy.apply');
-    expect($this->agents->ofType('edge.caddy.apply'))->toHaveCount($before + 1)
+    expect($this->agents->dispatched('edge.caddy.apply'))->toHaveCount($before + 1)
         ->and($apply['payload']['sites'][0]['php_fpm_socket'])->toBe('/run/php/forest-shop-8.3.sock');
 });
 
@@ -139,7 +139,7 @@ it('load-balances a multi-server site through an lb server', function () {
     $backend = collect(integration_compile_valid($a->id)['sites'])->first();
     expect($backend['kind'])->toBe('frankenphp')->and($backend['tls'])->toBe(['mode' => 'off']);
 
-    expect(collect($this->agents->ofType('edge.caddy.apply'))->pluck('server_id')->unique()->sort()->values()->all())
+    expect(collect($this->agents->dispatched('edge.caddy.apply'))->map(fn ($c) => $c['handle']->serverId)->unique()->sort()->values()->all())
         ->toBe(collect([$a->id, $b->id, $lb->id])->sort()->values()->all());
 
     // Removing a target drops it from the LB rotation.

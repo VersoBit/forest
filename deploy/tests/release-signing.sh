@@ -6,11 +6,11 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
+work=""
 if ! openssl_help="$(openssl pkeyutl -help 2>&1)" || ! grep -q rawin <<<"$openssl_help"; then echo "skip - no OpenSSL 3"; exit 0; fi
-work="$(mktemp -d "${TMPDIR:-/tmp}/forest-release-signing.XXXXXX")"
-trap 'rm -rf "$work"' EXIT
+init_workdir forest-release-signing
 
 # One definition each: deploy/install.sh and deploy/forest-ctl carry the same helpers.
 for fn in verify_sums_sig verify_image_digests; do
@@ -34,8 +34,8 @@ pass "install.sh and forest-ctl share verify_sums_sig and verify_image_digests; 
 export FOREST_DIR="$work/forest" FOREST_CTL_SOURCED=1
 mkdir -p "$FOREST_DIR"
 printf 'FOREST_IMAGE_PREFIX=ghcr.io/acme\nFOREST_VERSION=v0.9.0\n' > "$FOREST_DIR/.env"
-# shellcheck source=/dev/null
-. "$here/../forest-ctl"
+load_forest_ctl
+trap_workdir cleanup
 
 openssl genpkey -algorithm ed25519 -out "$work/key.pem" 2>/dev/null
 rel="$work/rel"; mkdir -p "$rel/v1" "$rel/v2" "$rel/v3"
