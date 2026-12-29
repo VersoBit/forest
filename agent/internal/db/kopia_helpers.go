@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/countio"
 	"github.com/VersoBit/forest/agent/internal/docker"
 )
 
@@ -59,7 +60,7 @@ func (db *DB) DumpLogical(ctx context.Context, instance, engine, database string
 		if useUncompressed && engine == "postgres" {
 			args = append(args, "--uncompressed")
 		}
-		cw := &countingWriter{w: w}
+		cw := &countio.Writer{W: w}
 		var head headWriter
 		var out io.Writer = cw
 		if isKeyValue(engine) {
@@ -67,15 +68,15 @@ func (db *DB) DumpLogical(ctx context.Context, instance, engine, database string
 		}
 		_, stderr, err := db.exec(ctx, instance, nil, out, nil, args...)
 		if err != nil {
-			return "", stderr, cw.n, err
+			return "", stderr, cw.N, err
 		}
 		var r struct {
 			Format string `json:"format"`
 		}
 		if err := streamResult(stderr, &r); err != nil {
-			return "", stderr, cw.n, err
+			return "", stderr, cw.N, err
 		}
-		return r.Format, head.rdb(), cw.n, nil
+		return r.Format, head.rdb(), cw.N, nil
 	}
 
 	if isKeyValue(engine) {
@@ -83,31 +84,19 @@ func (db *DB) DumpLogical(ctx context.Context, instance, engine, database string
 		return format, rdb, err
 	}
 	useUncompressed := uncompressed && engine == "postgres"
-	var firstStderr string
 	var wrote int64
 	format, _, wrote, err = run(useUncompressed)
-	if err != nil {
-		firstStderr = err.Error()
-	}
-	if err != nil && useUncompressed && isUnknownUncompressedFlag(err, firstStderr) && wrote == 0 {
+	if err != nil && useUncompressed && wrote == 0 && strings.Contains(err.Error(), "exit 2:") && strings.Contains(err.Error(), "uncompressed") {
 		// Older DB images reject --uncompressed before writing any bytes to stdout.
-		var retryStderr string
 		format, _, _, err = run(false)
-		if err != nil {
-			retryStderr = err.Error()
-			return "", "", fmt.Errorf("dump %s: %w (%s)", database, err, lastLines(retryStderr, 3))
+		if err == nil {
+			return format, "", nil
 		}
-		return format, "", nil
 	}
 	if err != nil {
 		return "", "", fmt.Errorf("dump %s: %w", database, err)
 	}
 	return format, "", nil
-}
-
-func isUnknownUncompressedFlag(err error, stderr string) bool {
-	msg := err.Error() + "\n" + stderr
-	return strings.Contains(msg, "exit 2:") && strings.Contains(msg, "uncompressed")
 }
 
 // RestoreLogicalStream loads a plaintext dump stream from r directly into container (or the instance's container when
@@ -123,37 +112,16 @@ func (db *DB) RestoreLogicalStream(ctx context.Context, instance, engine, databa
 }
 
 func (db *DB) restoreStreamInto(ctx context.Context, container, engine, database, owner string, swap bool, r io.Reader, st commands.Stream) (int64, error) {
-	cw := &countingWriter{w: nil}
-	tr := io.TeeReader(r, countOnlyWriter{cw})
+	cw := &countio.Writer{W: io.Discard}
+	tr := io.TeeReader(r, cw)
 	if isKeyValue(engine) {
 		err := db.restoreKeyValue(ctx, container, tr, st)
-		return cw.n, err
+		return cw.N, err
 	}
-	args := []string{"restore", "logical", "--database", database, "--in", "-"}
-	if engine == "postgres" {
-		if swap {
-			args = append(args, "--swap")
-		}
-		if owner != "" {
-			args = append(args, "--owner", owner)
-		}
+	if err := db.restoreSQL(ctx, container, engine, database, owner, swap, tr, st); err != nil {
+		return cw.N, fmt.Errorf("restore into %s: %w", database, err)
 	}
-	if engine != "postgres" || !swap {
-		if _, _, err := db.execIn(ctx, container, nil, nil, nil, "database", "create", "--name", database); err != nil {
-			return cw.n, err
-		}
-	}
-	if _, _, err := db.execIn(ctx, container, tr, st.Stdout(), nil, args...); err != nil {
-		return cw.n, fmt.Errorf("restore into %s: %w", database, err)
-	}
-	return cw.n, nil
-}
-
-type countOnlyWriter struct{ c *countingWriter }
-
-func (w countOnlyWriter) Write(p []byte) (int, error) {
-	w.c.n += int64(len(p))
-	return len(p), nil
+	return cw.N, nil
 }
 
 // DrillSpec describes a throwaway restore drill container and its checks without assuming an FKB1 source.

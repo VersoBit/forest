@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -291,15 +292,7 @@ func UserCanEnter(dir string, uid, gid uint32, groups []uint32) error {
 		return nil
 	}
 	inGroup := func(g uint32) bool {
-		if g == gid {
-			return true
-		}
-		for _, x := range groups {
-			if x == g {
-				return true
-			}
-		}
-		return false
+		return g == gid || slices.Contains(groups, g)
 	}
 	path := "/"
 	for _, part := range append([]string{""}, strings.Split(strings.Trim(filepath.Clean(dir), "/"), "/")...) {

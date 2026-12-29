@@ -2,6 +2,7 @@ package builder
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/VersoBit/forest/agent/internal/dockerutil"
 	"github.com/VersoBit/forest/agent/internal/runner"
 	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
@@ -250,7 +252,7 @@ func TestGenerateDockerfilesOlderPHPVersionsKeepExistingExtensionInstaller(t *te
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantFrom := "FROM dunglas/frankenphp:1-php" + firstNonEmpty(version, "8.4")
+		wantFrom := "FROM dunglas/frankenphp:1-php" + cmp.Or(version, "8.4")
 		if !strings.Contains(df, wantFrom) ||
 			!strings.Contains(df, "RUN install-php-extensions pdo_mysql pdo_pgsql redis intl mbstring zip bcmath pcntl opcache") {
 			t.Errorf("PHP %q changed:\n%s", version, df)
@@ -287,8 +289,8 @@ func TestGenerateDockerfiles(t *testing.T) {
 
 func TestImageRefHelpers(t *testing.T) {
 	for in, want := range map[string]string{"r.test:5000/a/b:1": "r.test:5000/a/b", "a/b": "a/b", "nginx:1.27": "nginx", "r.test/a@sha256:x": "r.test/a"} {
-		if got := imageRepo(in); got != want {
-			t.Errorf("imageRepo(%q) = %q", in, got)
+		if got := dockerutil.ImageRepo(in); got != want {
+			t.Errorf("dockerutil.ImageRepo(%q) = %q", in, got)
 		}
 	}
 	for in, want := range map[string]string{"ghcr.io/a/b": "ghcr.io", "localhost/a": "localhost", "acme/web": "docker.io", "nginx": "docker.io"} {

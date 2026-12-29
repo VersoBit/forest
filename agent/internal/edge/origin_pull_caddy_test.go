@@ -1,18 +1,13 @@
 package edge
 
 import (
-	"bufio"
-	"crypto/tls"
-	"fmt"
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/VersoBit/forest/agent/internal/localedge"
 )
@@ -123,80 +118,35 @@ func TestOriginPullWithLocalCaddy(t *testing.T) {
 	cfg["admin"] = obj{"disabled": true}
 	cfg["storage"] = obj{"module": "file_system", "root": t.TempDir()}
 	cfg["apps"].(obj)["pki"] = obj{"certificate_authorities": obj{"local": obj{"install_trust": false}}}
-	b, err := canonical(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	configFile := filepath.Join(t.TempDir(), "caddy.json")
-	if err := os.WriteFile(configFile, b, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if out, err := exec.Command(bin, "validate", "--config", configFile).CombinedOutput(); err != nil {
-		t.Fatalf("caddy validate: %v\n%s", err, out)
-	}
-
-	cmd := exec.Command(bin, "run", "--config", configFile)
-	cmd.Env = append(os.Environ(), "HOME="+t.TempDir(), "XDG_DATA_HOME="+t.TempDir())
-	out := &syncBuffer{}
-	cmd.Stdout, cmd.Stderr = out, out
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
-
-	get := func(serverName, host string, cert *tls.Certificate) (*http.Response, error) {
-		var conn net.Conn
-		var err error
-		for i := 0; i < 60; i++ {
-			if conn, err = net.Dial("tcp", local.HTTPSListen()); err == nil {
-				break
-			}
-			time.Sleep(100 * time.Millisecond)
-		}
-		if err != nil {
-			return nil, fmt.Errorf("%w\n%s", err, out.String())
-		}
-		defer conn.Close()
-		conn.SetDeadline(time.Now().Add(5 * time.Second))
-		fmt.Fprint(conn, "PROXY TCP4 203.0.113.7 127.0.0.1 50000 443\r\n")
-		tcfg := &tls.Config{ServerName: serverName, InsecureSkipVerify: true}
-		if cert != nil {
-			tcfg.Certificates = []tls.Certificate{*cert}
-		}
-		tconn := tls.Client(conn, tcfg)
-		if err := tconn.Handshake(); err != nil {
-			return nil, err
-		}
-		fmt.Fprintf(tconn, "GET / HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n", host)
-		return http.ReadResponse(bufio.NewReader(tconn), nil)
-	}
+	configFile := writeCaddyConfig(t, bin, cfg)
+	out := startCaddy(t, bin, configFile)
 
 	// A protected exact host requires a client certificate signed by the configured CA.
-	if _, err := get("protected.example.test", "protected.example.test", nil); err == nil {
+	if _, _, err := proxyGet(local, "protected.example.test", "protected.example.test", nil, out); err == nil {
 		t.Fatal("protected host accepted a client without a certificate")
 	}
-	if _, err := get("protected.example.test", "protected.example.test", &untrusted); err == nil {
+	if _, _, err := proxyGet(local, "protected.example.test", "protected.example.test", &untrusted, out); err == nil {
 		t.Fatal("protected host accepted an untrusted client certificate")
 	}
-	if r, err := get("protected.example.test", "protected.example.test", &client); err != nil || r.StatusCode != http.StatusOK {
-		t.Fatalf("protected host with trusted client: %v %v", r, err)
+	if status, _, err := proxyGet(local, "protected.example.test", "protected.example.test", &client, out); err != nil || status != http.StatusOK {
+		t.Fatalf("protected host with trusted client: %v %v", status, err)
 	}
 
 	// The wildcard protected host requires the certificate too.
-	if _, err := get("tenant.wild.example.test", "tenant.wild.example.test", nil); err == nil {
+	if _, _, err := proxyGet(local, "tenant.wild.example.test", "tenant.wild.example.test", nil, out); err == nil {
 		t.Fatal("wildcard host accepted a client without a certificate")
 	}
-	if r, err := get("tenant.wild.example.test", "tenant.wild.example.test", &client); err != nil || r.StatusCode != http.StatusOK {
-		t.Fatalf("wildcard host with trusted client: %v %v", r, err)
+	if status, _, err := proxyGet(local, "tenant.wild.example.test", "tenant.wild.example.test", &client, out); err != nil || status != http.StatusOK {
+		t.Fatalf("wildcard host with trusted client: %v %v", status, err)
 	}
 
 	// The explicitly unprotected exact host under the wildcard stays on ordinary TLS.
-	if r, err := get("api.wild.example.test", "api.wild.example.test", nil); err != nil || r.StatusCode != http.StatusOK {
-		t.Fatalf("unprotected exact host: %v %v\n%s", r, err, out.String())
+	if status, _, err := proxyGet(local, "api.wild.example.test", "api.wild.example.test", nil, out); err != nil || status != http.StatusOK {
+		t.Fatalf("unprotected exact host: %v %v\n%s", status, err, out.String())
 	}
 
 	// Cross-host dispatch with a different Host header is refused (strict_sni_host).
-	if r, err := get("protected.example.test", "api.wild.example.test", &client); err == nil && r.StatusCode == http.StatusOK {
-		t.Fatalf("cross-host dispatch accepted: %v", r)
+	if status, _, err := proxyGet(local, "protected.example.test", "api.wild.example.test", &client, out); err == nil && status == http.StatusOK {
+		t.Fatalf("cross-host dispatch accepted: %v", status)
 	}
 }

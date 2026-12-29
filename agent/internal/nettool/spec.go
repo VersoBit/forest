@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -110,7 +111,7 @@ func (s *Spec) Validate() error {
 	if err := s.Container.validate(); err != nil {
 		return err
 	}
-	allowed := map[string]bool{}
+	var allowed map[string]bool
 	switch s.Tool {
 	case ToolPing:
 		allowed = fields("target", "count")
@@ -134,7 +135,7 @@ func (s *Spec) Validate() error {
 			s.RecordType = "A"
 		}
 		s.RecordType = strings.ToUpper(s.RecordType)
-		if !contains(RecordTypes, s.RecordType) {
+		if !slices.Contains(RecordTypes, s.RecordType) {
 			return fmt.Errorf("record_type must be one of %s", strings.Join(RecordTypes, ", "))
 		}
 		if s.Nameserver != "" {
@@ -258,13 +259,4 @@ func fields(names ...string) map[string]bool {
 		m[n] = true
 	}
 	return m
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }

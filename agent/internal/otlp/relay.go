@@ -59,10 +59,7 @@ type Relay struct {
 	client *http.Client
 	log    *slog.Logger
 
-	dropped   atomic.Uint64
-	exported  atomic.Uint64
 	replayNow chan struct{}
-	started   sync.Once
 }
 
 // NewRelay creates a relay; call Run to start processing.
@@ -125,15 +122,11 @@ func (r *Relay) Config() Config { return *r.cfg.Load() }
 // Buffer exposes the disk buffer (stats/tests).
 func (r *Relay) Buffer() *DiskBuffer { return r.buf }
 
-// Stats returns dropped (queue overflow) and exported request counts.
-func (r *Relay) Stats() (dropped, exported uint64) { return r.dropped.Load(), r.exported.Load() }
-
 func (r *Relay) submit(it item) bool {
 	select {
 	case r.in <- it:
 		return true
 	default:
-		r.dropped.Add(1)
 		return false
 	}
 }
@@ -418,12 +411,6 @@ func (r *Relay) replayLoop(ctx context.Context) {
 				delay = r.opts.ReplayMax
 			}
 		}
-		if !timer.Stop() {
-			select {
-			case <-timer.C:
-			default:
-			}
-		}
 		timer.Reset(delay)
 	}
 }
@@ -452,9 +439,6 @@ type permanentError struct{ err error }
 
 func (p *permanentError) Error() string { return p.err.Error() }
 
-// ReplayNow synchronously replays the disk buffer (tests / after reconfigure).
-func (r *Relay) ReplayNow(ctx context.Context) bool { return r.replayOnce(ctx) }
-
 func (r *Relay) export(ctx context.Context, sig Signal, body []byte) error {
 	cfg := r.cfg.Load()
 	if cfg.Endpoint == "" {
@@ -481,7 +465,6 @@ func (r *Relay) export(ctx context.Context, sig Signal, body []byte) error {
 	resp.Body.Close()
 	switch {
 	case resp.StatusCode >= 200 && resp.StatusCode < 300:
-		r.exported.Add(1)
 		return nil
 	case resp.StatusCode == 429 || resp.StatusCode == 502 || resp.StatusCode == 503 || resp.StatusCode == 504 || resp.StatusCode >= 500:
 		return fmt.Errorf("otlp export: HTTP %d", resp.StatusCode)

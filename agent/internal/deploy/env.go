@@ -169,8 +169,8 @@ func (d *Deployer) linkInSite(st site, rel, target string, owner *Owner) (bool, 
 	return true, nil
 }
 
-// envSecrets returns the values of keys in the site's env file (nothing when it is missing).
-func (d *Deployer) envSecrets(site string, keys []string) []string {
+// SiteSecrets returns the values of keys in a site's env file (system.exec masks them: site commands read .env).
+func (d *Deployer) SiteSecrets(site string, keys []string) []string {
 	if len(keys) == 0 || !slugRE.MatchString(site) {
 		return nil
 	}
@@ -180,9 +180,6 @@ func (d *Deployer) envSecrets(site string, keys []string) []string {
 	}
 	return redact.FromDotenv(string(b), keys)
 }
-
-// SiteSecrets returns the values of keys in a site's env file (system.exec masks them: site commands read .env).
-func (d *Deployer) SiteSecrets(site string, keys []string) []string { return d.envSecrets(site, keys) }
 
 // MissingEnv lists the sites whose env link dangles (the tmpfs was emptied by a reboot): the links recorded when
 // they were written (any sites root, compose releases), plus a scan of the default sites root.

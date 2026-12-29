@@ -35,25 +35,7 @@ func mk(t *testing.T, root, p string) {
 
 func TestPHPInstall(t *testing.T) {
 	installed := map[string]bool{}
-	f := &runnertest.Fake{}
-	f.OnFunc("dpkg-query", func(c runnertest.Call) (runner.Result, error) {
-		var b strings.Builder
-		for _, a := range c.Args[2:] {
-			if installed[a] {
-				b.WriteString(a + "\tinstalled\t1\n")
-			}
-		}
-		return runner.Result{ExitCode: 1, Stdout: []byte(b.String())}, nil
-	})
-	f.OnFunc("apt-get install", func(c runnertest.Call) (runner.Result, error) {
-		for _, a := range c.Args {
-			if strings.HasPrefix(a, "-") || a == "install" {
-				continue
-			}
-			installed[a] = true
-		}
-		return runner.Result{}, nil
-	})
+	f := phpAptFake(installed, nil)
 	active := false
 	f.OnFunc("systemctl is-active", func(runnertest.Call) (runner.Result, error) {
 		if active {
@@ -100,9 +82,9 @@ func TestPHPInstall(t *testing.T) {
 	}
 }
 
-// phpFake installs whatever apt-get install is given and offers the PHP versions in archive.
-func phpFake(archive ...string) (*runnertest.Fake, map[string]bool) {
-	installed := map[string]bool{}
+// phpAptFake registers the dpkg-query and apt-get install handlers used by the PHP install tests; onInstall, when
+// set, is called for every package installed.
+func phpAptFake(installed map[string]bool, onInstall func(pkg string)) *runnertest.Fake {
 	f := &runnertest.Fake{}
 	f.OnFunc("dpkg-query", func(c runnertest.Call) (runner.Result, error) {
 		var b strings.Builder
@@ -119,9 +101,19 @@ func phpFake(archive ...string) (*runnertest.Fake, map[string]bool) {
 				continue
 			}
 			installed[a] = true
+			if onInstall != nil {
+				onInstall(a)
+			}
 		}
 		return runner.Result{}, nil
 	})
+	return f
+}
+
+// phpFake installs whatever apt-get install is given and offers the PHP versions in archive.
+func phpFake(archive ...string) (*runnertest.Fake, map[string]bool) {
+	installed := map[string]bool{}
+	f := phpAptFake(installed, nil)
 	f.OnFunc("apt-cache policy", func(c runnertest.Call) (runner.Result, error) {
 		pkg := c.Args[1]
 		cand := "(none)"
@@ -603,9 +595,6 @@ func TestFPMPoolSlowlog(t *testing.T) {
 		t.Fatalf("an unchanged pool was rewritten: %v %v %v", r, err, f.Lines())
 	}
 	if read("etc/php/8.4/fpm/pool.d/forest-shop.conf") != old || strings.Contains(old, "slowlog") {
-		t.Fatal("slow log without slowlog_timeout")
-	}
-	if strings.Contains(read("etc/php/8.4/fpm/pool.d/forest-shop.conf"), "slowlog") {
 		t.Fatal("slow log without slowlog_timeout")
 	}
 	if !strings.Contains(read("etc/logrotate.d/forest-php-fpm"), "/var/log/forest/fpm-*.log /var/log/forest/php-fpm-slow/*.log {") {

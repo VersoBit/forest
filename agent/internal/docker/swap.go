@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -358,7 +359,7 @@ func (s *Service) reportContainer(ctx context.Context, id string, st commands.St
 func containerState(c *Container) string {
 	state := "running"
 	if !c.State.Running {
-		state = fmt.Sprintf("%s with code %d", firstNonEmpty(c.State.Status, "exited"), c.State.ExitCode)
+		state = fmt.Sprintf("%s with code %d", cmp.Or(c.State.Status, "exited"), c.State.ExitCode)
 	}
 	if c.State.OOMKilled {
 		state += ", killed: out of memory"
@@ -367,13 +368,6 @@ func containerState(c *Container) string {
 		state += fmt.Sprintf(", restarted %d times", c.RestartCount)
 	}
 	return state
-}
-
-func firstNonEmpty(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
 }
 
 // limitedBuffer keeps the last max bytes written to it; cut says the front was dropped.

@@ -210,10 +210,6 @@ func randHex(n int) string {
 	return hex.EncodeToString(b)
 }
 
-func relLink(from, to string) (string, error) {
-	return filepath.Rel(filepath.Dir(from), to)
-}
-
 // cleanRel validates a relative path inside a release.
 func cleanRel(p string) (string, error) {
 	c := filepath.Clean(p)

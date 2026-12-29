@@ -16,11 +16,6 @@ import (
 func browserCP(t *testing.T, pending int, final string) (*httptest.Server, *[]string) {
 	var mu sync.Mutex
 	var calls []string
-	reply := func(w http.ResponseWriter, code int, v any) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(code)
-		_ = json.NewEncoder(w).Encode(v)
-	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -30,33 +25,33 @@ func browserCP(t *testing.T, pending int, final string) (*httptest.Server, *[]st
 		switch {
 		case r.URL.Path == api.PathCliLogin:
 			if r.Header.Get("Authorization") != "" || body["client_name"] == "" {
-				reply(w, 422, map[string]string{"message": "bad start"})
+				writeJSON(w, 422, map[string]string{"message": "bad start"})
 				return
 			}
-			reply(w, 201, map[string]any{"data": api.CliLoginStart{DeviceCode: "dev-secret", UserCode: "WDJB-MJHT",
+			writeJSON(w, 201, map[string]any{"data": api.CliLoginStart{DeviceCode: "dev-secret", UserCode: "WDJB-MJHT",
 				VerificationURIComplete: "https://panel.test/cli/authorize/WDJB-MJHT", ExpiresIn: 600}})
 		case r.URL.Path == api.PathCliLoginToken:
 			if body["device_code"] != "dev-secret" {
-				reply(w, 400, map[string]string{"error": "expired_token"})
+				writeJSON(w, 400, map[string]string{"error": "expired_token"})
 			} else if pending > 0 {
 				pending--
-				reply(w, 400, map[string]string{"error": "authorization_pending"})
+				writeJSON(w, 400, map[string]string{"error": "authorization_pending"})
 			} else if strings.HasPrefix(final, "tok:") {
-				reply(w, 200, map[string]any{"data": map[string]string{"token": strings.TrimPrefix(final, "tok:")}})
+				writeJSON(w, 200, map[string]any{"data": map[string]string{"token": strings.TrimPrefix(final, "tok:")}})
 			} else {
-				reply(w, 400, map[string]string{"error": final})
+				writeJSON(w, 400, map[string]string{"error": final})
 			}
 		case r.URL.Path == api.PathMe:
 			if r.Header.Get("Authorization") != "Bearer browser-token" {
-				reply(w, 401, map[string]string{"message": "Unauthenticated."})
+				writeJSON(w, 401, map[string]string{"message": "Unauthenticated."})
 				return
 			}
-			reply(w, 200, map[string]any{"data": map[string]any{"user": map[string]string{"email": "ada@acme.test"},
+			writeJSON(w, 200, map[string]any{"data": map[string]any{"user": map[string]string{"email": "ada@acme.test"},
 				"organization": map[string]string{"name": "Acme"}, "token": map[string]any{"name": "CLI — ada-laptop", "abilities": []string{"*"}}}})
 		case r.URL.Path == api.PathMeToken && r.Method == http.MethodDelete:
 			w.WriteHeader(204)
 		default:
-			reply(w, 404, map[string]string{"message": "Not Found"})
+			writeJSON(w, 404, map[string]string{"message": "Not Found"})
 		}
 	}))
 	t.Cleanup(srv.Close)
