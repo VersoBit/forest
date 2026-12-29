@@ -2,7 +2,7 @@
 
 namespace Forest\Databases\Domain\Policies;
 
-use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\ChecksOrganizationAccess;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class DatabasesPolicy
 {
+    use ChecksOrganizationAccess;
+
     public const VIEW = 'databases.view';
 
     public const MANAGE = 'databases.manage';
@@ -23,41 +25,28 @@ final class DatabasesPolicy
 
     public const STORAGE = 'databases.storage.manage';
 
-    public function __construct(private readonly OrganizationAccess $access) {}
-
     public function view(Authenticatable $user, Model $model): Response
     {
-        return $this->check($user, $model, self::VIEW);
+        return $this->checkOrganizationAccess($user, $model, self::VIEW, self::VIEW);
     }
 
     public function manage(Authenticatable $user, Model $model): Response
     {
-        return $this->check($user, $model, self::MANAGE);
+        return $this->checkOrganizationAccess($user, $model, self::MANAGE, self::VIEW);
     }
 
     public function reveal(Authenticatable $user, Model $model): Response
     {
-        return $this->check($user, $model, self::REVEAL);
+        return $this->checkOrganizationAccess($user, $model, self::REVEAL, self::VIEW);
     }
 
     public function restore(Authenticatable $user, Model $model): Response
     {
-        return $this->check($user, $model, self::RESTORE);
+        return $this->checkOrganizationAccess($user, $model, self::RESTORE, self::VIEW);
     }
 
     public function manageStorage(Authenticatable $user, Model $model): Response
     {
-        return $this->check($user, $model, self::STORAGE);
-    }
-
-    private function check(Authenticatable $user, Model $model, string $permission): Response
-    {
-        $organizationId = (string) $model->getAttribute('organization_id');
-
-        if (! $this->access->can($user, $organizationId, self::VIEW)) {
-            return Response::denyAsNotFound();
-        }
-
-        return $this->access->can($user, $organizationId, $permission) ? Response::allow() : Response::deny();
+        return $this->checkOrganizationAccess($user, $model, self::STORAGE, self::VIEW);
     }
 }
