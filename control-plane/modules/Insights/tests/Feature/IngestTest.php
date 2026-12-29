@@ -1,7 +1,6 @@
 <?php
 
 use Forest\Identity\Contracts\Role;
-use Forest\Insights\Contracts\IssueDirectory;
 use Forest\Insights\Contracts\IssueKind;
 use Forest\Insights\Contracts\IssueStatus;
 use Forest\Insights\Domain\Models\ExceptionOccurrence;
@@ -108,7 +107,7 @@ it('keeps each organization and reporting server separate', function () {
     expect(Issue::query()->count())->toBe(2)
         ->and(Issue::query()->where('organization_id', $other->id)->sole()->occurrences)->toBe(1)
         ->and(DB::table('insights_aggregates')->where('organization_id', $this->organization->id)->count())->toBe(2)
-        ->and(app(IssueDirectory::class)->open($this->organization->id))->toHaveCount(1);
+        ->and(Issue::query()->where('organization_id', $this->organization->id)->where('status', IssueStatus::Open)->count())->toBe(1);
 });
 
 it('skips malformed lines without failing the batch', function () {

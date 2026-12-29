@@ -10,7 +10,6 @@ use Forest\Templates\Application\Catalog\Catalog;
 use Forest\Templates\Application\Catalog\CatalogLocation;
 use Forest\Templates\Application\Catalog\TemplateParser;
 use Forest\Templates\Application\Compose\ComposeAnalyzer;
-use Forest\Templates\Application\Compose\SiteCompose;
 use Forest\Templates\Application\Console\RenderTemplateCommand;
 use Forest\Templates\Application\Console\SyncTemplatesCommand;
 use Forest\Templates\Application\Import\HostResolver;
@@ -19,7 +18,6 @@ use Forest\Templates\Infrastructure\DnsHostResolver;
 use Forest\Templates\Infrastructure\FilesystemCatalog;
 use Forest\Templates\Infrastructure\GuardedHttpFetcher;
 use Forest\Templates\Infrastructure\InspectorComposeAnalyzer;
-use Forest\Templates\Infrastructure\SiteDataCompose;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Foundation\Application;
@@ -40,7 +38,6 @@ class TemplatesServiceProvider extends ModuleServiceProvider
      */
     public array $bindings = [
         HostResolver::class => DnsHostResolver::class,
-        SiteCompose::class => SiteDataCompose::class,
     ];
 
     public function register(): void

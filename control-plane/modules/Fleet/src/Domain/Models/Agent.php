@@ -114,7 +114,6 @@ class Agent extends Model
             enrolledAt: $this->enrolled_at->toDateTimeImmutable(),
             lastHeartbeatAt: $this->last_heartbeat_at?->toDateTimeImmutable(),
             certificateExpiresAt: $expires instanceof Carbon ? $expires->toDateTimeImmutable() : null,
-            runningCommands: array_values(array_map('strval', (array) ($metrics['running_commands'] ?? []))),
             certificateFingerprint: $current !== null ? strtolower($current->fingerprint) : null,
         );
     }

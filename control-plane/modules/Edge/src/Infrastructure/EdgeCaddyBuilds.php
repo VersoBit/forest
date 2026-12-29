@@ -3,6 +3,7 @@
 namespace Forest\Edge\Infrastructure;
 
 use Forest\Kernel\Support\BinaryChecksums;
+use Forest\Kernel\Support\CpuArch;
 
 /**
  * Forest's Caddy builds for servers' edges (Caddy + caddy-ratelimit + caddy-dns/cloudflare), baked into the control
@@ -39,11 +40,7 @@ final class EdgeCaddyBuilds
      */
     public function forArch(?string $arch): ?array
     {
-        $arch = match ($arch) {
-            'x86_64', 'amd64' => 'amd64',
-            'aarch64', 'arm64' => 'arm64',
-            default => null,
-        };
+        $arch = CpuArch::normalize($arch);
 
         if ($arch === null || ($sum = $this->checksum($arch)) === null) {
             return null;

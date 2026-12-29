@@ -34,9 +34,6 @@ final class RelocateInstance
     ) {}
 
     /**
-     * @throws ValidationException
-     */
-    /**
      * @param  bool  $suspendPitr  turn PITR shipping off on the new, empty container: its fresh log must never join the
      *                             instance's recovery history (a PITR restore to the latest point follows, then PITR is
      *                             turned on again for the restored instance)

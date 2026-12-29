@@ -48,12 +48,4 @@ final class Pointer
 
         return self::of(array_slice($tokens, 2));
     }
-
-    /** The unit key of a pointer into the file (/units/<unit>/…), or null. */
-    public static function unit(string $pointer): ?string
-    {
-        $tokens = self::tokens($pointer);
-
-        return count($tokens) >= 2 && $tokens[0] === 'units' ? $tokens[1] : null;
-    }
 }

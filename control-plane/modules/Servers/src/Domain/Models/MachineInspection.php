@@ -64,11 +64,6 @@ class MachineInspection extends Model
         return $this->belongsTo(Server::class);
     }
 
-    public function isRunning(): bool
-    {
-        return $this->status === self::RUNNING;
-    }
-
     public function check(): ?MachineCheck
     {
         return $this->decisions !== null ? MachineCheck::fromArray($this->decisions) : null;
