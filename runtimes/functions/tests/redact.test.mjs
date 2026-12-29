@@ -17,3 +17,13 @@ test("urls keep scheme, host and path only", () => {
 test("urls quoted in error messages are made safe", () => {
   for (const [input, want] of cases.texts) assert.equal(redactText(input), want, input);
 });
+
+test("safeUrl is idempotent and keeps the placeholder readable", () => {
+  const once = safeUrl(new URL("https://user:pw@api.telegram.org/bot123456:FAKEtokenFAKEtokenFAKEtoken12/getMe?token=s3cret"));
+  assert.equal(once, "https://api.telegram.org/bot{redacted}/getMe");
+  assert.equal(safeUrl(new URL(once)), once);
+  assert.equal(
+    redactText("err https://api.telegram.org/bot{redacted}/sendMessage"),
+    "err https://api.telegram.org/bot{redacted}/sendMessage",
+  );
+});

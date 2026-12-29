@@ -18,12 +18,13 @@ import (
 const redacted = "{redacted}"
 
 var (
-	telegramSeg   = regexp.MustCompile(`^bot\d+:[A-Za-z0-9_-]+$`)
-	colonTokenSeg = regexp.MustCompile(`^[A-Za-z0-9_-]+:[A-Za-z0-9_-]{16,}$`)
-	longSeg       = regexp.MustCompile(`^[A-Za-z0-9_:-]{32,}$`)
-	mixedSeg      = regexp.MustCompile(`^[A-Za-z0-9_-]{20,}$`)
-	escape        = regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
-	absolute      = regexp.MustCompile(`^([a-zA-Z][a-zA-Z0-9+.-]*)://([^?#]*)`)
+	telegramSeg     = regexp.MustCompile(`^bot\d+:[A-Za-z0-9_-]+$`)
+	colonTokenSeg   = regexp.MustCompile(`^[A-Za-z0-9_-]+:[A-Za-z0-9_-]{16,}$`)
+	longSeg         = regexp.MustCompile(`^[A-Za-z0-9_:-]{32,}$`)
+	mixedSeg        = regexp.MustCompile(`^[A-Za-z0-9_-]{20,}$`)
+	escape          = regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
+	escapedRedacted = regexp.MustCompile(`(?i)%7Bredacted%7D`)
+	absolute        = regexp.MustCompile(`^([a-zA-Z][a-zA-Z0-9+.-]*)://([^?#]*)`)
 	// URLs inside free text (exception messages: `Post "https://…?token=…": dial tcp …`).
 	urlInText = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"'<>` + "`" + `]+`)
 )
@@ -93,7 +94,7 @@ func SafeURL(raw string) string {
 		return safeRawURL(raw)
 	}
 	// EscapedPath encodes the braces of a placeholder an earlier pass (the runtime) wrote: keep it readable.
-	p := strings.ReplaceAll(u.EscapedPath(), "%7Bredacted%7D", redacted)
+	p := escapedRedacted.ReplaceAllLiteralString(u.EscapedPath(), redacted)
 	if p == "" {
 		p = "/"
 	}
@@ -119,12 +120,54 @@ func safeRawURL(raw string) string {
 	return m[1] + "://" + host + RedactPath("/"+path)
 }
 
+// splitTrailingPunctuation peels sentence/wrapper punctuation off a URL match from free text, keeping brackets that
+// pair with one inside the URL (Wikipedia-style titles stay intact). The stripped suffix is returned verbatim.
+func splitTrailingPunctuation(raw string) (string, string) {
+	end := len(raw)
+	for end > 0 {
+		ch := raw[end-1]
+		if strings.IndexByte(".,;:!?", ch) >= 0 {
+			end--
+			continue
+		}
+		var open byte
+		switch ch {
+		case ')':
+			open = '('
+		case ']':
+			open = '['
+		case '}':
+			open = '{'
+		}
+		if open != 0 {
+			opens, closes := 0, 0
+			for i := 0; i < end; i++ {
+				switch raw[i] {
+				case open:
+					opens++
+				case ch:
+					closes++
+				}
+			}
+			if closes > opens {
+				end--
+				continue
+			}
+		}
+		break
+	}
+	return raw[:end], raw[end:]
+}
+
 // redactText rewrites the URLs a free-form string quotes.
 func redactText(s string) string {
 	if !strings.Contains(s, "://") {
 		return s
 	}
-	return urlInText.ReplaceAllStringFunc(s, SafeURL)
+	return urlInText.ReplaceAllStringFunc(s, func(raw string) string {
+		raw, suffix := splitTrailingPunctuation(raw)
+		return SafeURL(raw) + suffix
+	})
 }
 
 // urlAttrs hold a URL, a path or a route (stable and older semantic conventions; a route is a path when a framework
