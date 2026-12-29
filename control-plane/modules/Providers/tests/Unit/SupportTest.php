@@ -1,17 +1,17 @@
 <?php
 
+use Forest\Kernel\Support\Aws\SigV4Signer;
 use Forest\Providers\Contracts\Exceptions\ProviderException;
 use Forest\Providers\Infrastructure\Adapters\SshKey;
-use Forest\Providers\Infrastructure\Aws\SigV4Signer;
 
 require_once __DIR__.'/../fixtures.php';
 
 it('signs requests exactly like the AWS SigV4 test suite (get-vanilla)', function () {
-    $signer = new SigV4Signer('AKIDEXAMPLE', 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY', 'us-east-1', 'service');
+    $signer = new SigV4Signer('AKIDEXAMPLE', 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY', 'us-east-1', 'service', s3: false);
 
-    $headers = $signer->sign('GET', 'https://example.amazonaws.com/', [], '', new DateTimeImmutable('2015-08-30T12:36:00Z'));
+    $headers = $signer->signHeaders('GET', 'https://example.amazonaws.com/', [], null, new DateTimeImmutable('2015-08-30T12:36:00Z'));
 
-    expect($headers['X-Amz-Date'])->toBe('20150830T123600Z')
+    expect($headers['x-amz-date'])->toBe('20150830T123600Z')
         ->and($headers['Authorization'])->toBe(
             'AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, SignedHeaders=host;x-amz-date, '
             .'Signature=5fa00fa31553b73ebf1942676e86291e8372ff2a2260956d9b8aae1d763fbf31'
@@ -19,13 +19,13 @@ it('signs requests exactly like the AWS SigV4 test suite (get-vanilla)', functio
 });
 
 it('signs the documented IAM ListUsers example with query string and content type', function () {
-    $signer = new SigV4Signer('AKIDEXAMPLE', 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY', 'us-east-1', 'iam');
+    $signer = new SigV4Signer('AKIDEXAMPLE', 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY', 'us-east-1', 'iam', s3: false);
 
-    $headers = $signer->sign(
+    $headers = $signer->signHeaders(
         'GET',
         'https://iam.amazonaws.com/?Version=2010-05-08&Action=ListUsers',
         ['Content-Type' => 'application/x-www-form-urlencoded; charset=utf-8'],
-        '',
+        null,
         new DateTimeImmutable('2015-08-30T12:36:00Z'),
     );
 
