@@ -1,39 +1,12 @@
 <?php
 
-use Forest\Fleet\Contracts\AgentDirectory;
-use Forest\Fleet\Contracts\AgentStatus;
-use Forest\Fleet\Contracts\Data\AgentInfo;
 use Forest\Identity\Contracts\Role;
 use Forest\Sites\Contracts\TargetStatus;
 use Forest\Sites\Domain\Models\Site;
 use Forest\Sites\Infrastructure\Config\SitesReconciler;
+use Tests\Support\FakeAgentDirectory;
 
 require_once __DIR__.'/../../Support/config.php';
-
-function node26_config_agent_directory(array $features = ['runtime.node26']): void
-{
-    app()->instance(AgentDirectory::class, new class($features) implements AgentDirectory
-    {
-        public function __construct(private array $features) {}
-
-        public function forServer(string $serverId): ?AgentInfo
-        {
-            return new AgentInfo('agent', $serverId, AgentStatus::Online, '1.0.0', 'web-1', 'amd64', [
-                'features' => $this->features, 'arch' => 'amd64', 'memory_bytes' => 8 * 1024 ** 3,
-            ], [], new DateTimeImmutable, null, null);
-        }
-
-        public function forServers(array $serverIds): array
-        {
-            return array_filter(array_combine($serverIds, array_map(fn ($id) => $this->forServer($id), $serverIds)));
-        }
-
-        public function metrics(string $serverId, DateTimeInterface $since): array
-        {
-            return [];
-        }
-    });
-}
 
 beforeEach(function () {
     [$this->user, $this->organization] = actingAsMember(Role::Owner);
@@ -51,7 +24,7 @@ beforeEach(function () {
 });
 
 it('validates Node 26 against the agent feature before applying', function () {
-    node26_config_agent_directory([]);
+    FakeAgentDirectory::install(['*' => ['features' => [], 'arch' => 'amd64', 'memory_bytes' => 8 * 1024 ** 3]], '1.0.0', 'web-1');
     $scope = config_scope($this->env, $this->source, $this->resolved);
 
     $issues = $this->reconciler->validate($scope, ['units' => ['api26' => ['type' => 'app', 'runtime' => 'node', 'node' => '26']]]);
@@ -66,7 +39,7 @@ it('validates Node 26 against the agent feature before applying', function () {
 });
 
 it('creates a Node 26 unit and provisions its isolated toolchain', function () {
-    node26_config_agent_directory();
+    FakeAgentDirectory::install(['*' => ['features' => ['runtime.node26'], 'arch' => 'amd64', 'memory_bytes' => 8 * 1024 ** 3]], '1.0.0', 'web-1');
     $desired = ['units' => ['api26' => ['type' => 'app', 'runtime' => 'node', 'node' => '26', 'root' => 'apps/api']]];
     $scope = config_scope($this->env, $this->source, $this->resolved);
     $plan = $this->reconciler->diff($scope, $desired, $this->reconciler->current($scope));

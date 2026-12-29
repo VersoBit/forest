@@ -1,6 +1,5 @@
 <?php
 
-use Forest\Config\Contracts\ChangeSet;
 use Forest\Config\Contracts\ConfigScope;
 use Forest\Config\Contracts\ManagedResources;
 use Forest\Config\Domain\Models\ConfigDetached;
@@ -36,20 +35,6 @@ beforeEach(function () {
     $this->schedules = app(FunctionSchedulesReconciler::class);
 });
 
-/**
- * @return array<string, array{0: string, 1: mixed, 2: mixed}>
- */
-function fn_changes(ChangeSet $set): array
-{
-    $out = [];
-
-    foreach ($set->changes as $change) {
-        $out[$change->path] = [$change->op->value, $change->before, $change->after];
-    }
-
-    return $out;
-}
-
 it('reads a function in the file\'s shape and plans its settings and code', function () {
     $current = $this->functions->current($this->scope);
 
@@ -57,7 +42,7 @@ it('reads a function in the file\'s shape and plans its settings and code', func
         'scaling' => ['min_instances' => 0, 'max_instances' => 5, 'concurrency' => 50, 'idle_timeout' => '5m'], 'memory' => '256m', 'cpus' => 0.5, 'timeout' => '30s']);
 
     $desired = ['units' => ['api' => ['type' => 'function', 'runtime' => 'python', 'root' => 'fn', 'scaling' => ['idle_timeout' => '300s', 'max_instances' => 2], 'memory' => '1024MiB']]];
-    $changes = fn_changes($this->functions->diff($this->scope, $desired, $current));
+    $changes = config_changes($this->functions->diff($this->scope, $desired, $current));
     $head = substr($this->function->head()->hash, 0, 12);
 
     expect($changes['/units/api/runtime'][0])->toBe('noop')
@@ -103,7 +88,7 @@ it('creates, updates and removes the schedules the file sets; adopted ones are o
         $plan = $this->schedules->diff($this->scope, $desired, $this->schedules->current($this->scope));
         $this->schedules->apply($this->scope, $plan, $ctx);
 
-        return fn_changes($plan);
+        return config_changes($plan);
     };
 
     $changes = $apply(['nightly' => ['cron' => '0  3 * * *', 'timeout' => '600s'], 'manual' => ['cron' => '@daily']]);
@@ -196,7 +181,7 @@ it('drift compares a function\'s settings, never its code: no repository reads',
     $desired = ['units' => ['api' => ['type' => 'function', 'runtime' => 'python', 'root' => 'fn', 'memory' => '1g']]];
     $this->git->fileReads = [];
 
-    $changes = fn_changes($this->functions->diff($drift, $desired, $this->functions->current($drift)));
+    $changes = config_changes($this->functions->diff($drift, $desired, $this->functions->current($drift)));
 
     expect($changes)->not->toHaveKey('/units/api/code')
         ->and($changes['/units/api/memory'][0])->toBe('update')

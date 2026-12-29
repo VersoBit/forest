@@ -1,52 +1,11 @@
-import { expect, test, type Browser, type Page, type Request, type Response } from '@playwright/test';
-import { existsSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { storageStatePath } from './global-setup';
-import { globalAllowedConsole } from './routes';
+import { expect, test, type Page, type Request, type Response } from '@playwright/test';
+import { canvas, open, shot } from './helpers';
 
 /**
  * Panel stack, canvas groups and the projects dashboard (docs/UI_DESIGN.md §3.1, §4.3, §5.5), in both themes:
  * panel open animation (end state), stacked deployment panel (Esc / back / deep link), compose + user groups on the
  * canvas, and the dashboard grid / list. Needs the UiDemoSeeder data.
  */
-const SCREENSHOTS = join(import.meta.dirname, 'screenshots');
-
-async function open(browser: Browser, baseURL: string | undefined, theme: 'dark' | 'light', options: { motion?: boolean; mobile?: boolean } = {}) {
-    const origin = new URL(baseURL ?? '').origin;
-    const context = await browser.newContext({
-        baseURL,
-        ignoreHTTPSErrors: true,
-        viewport: options.mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
-        storageState: existsSync(storageStatePath) ? storageStatePath : undefined,
-        colorScheme: theme,
-        reducedMotion: options.motion ? 'no-preference' : 'reduce',
-    });
-    await context.addCookies([{ name: 'appearance', value: theme, url: origin }]);
-    const page = await context.newPage();
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(`Uncaught: ${error.message}`));
-    page.on('console', (message) => {
-        const text = message.text();
-        if (message.type() === 'error' && !/Failed to load resource/.test(text) && !globalAllowedConsole.some((pattern) => pattern.test(text))) {
-            errors.push(text);
-        }
-    });
-
-    return { context, page, errors };
-}
-
-async function shot(page: Page, theme: string, name: string) {
-    mkdirSync(join(SCREENSHOTS, theme), { recursive: true });
-    await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path: join(SCREENSHOTS, theme, `${name}.png`) });
-}
-
-async function canvas(page: Page, project = 'Default') {
-    await page.goto('/projects', { waitUntil: 'networkidle' });
-    await page.getByRole('link', { name: project, exact: true }).click();
-    await page.waitForURL(/\/production$/);
-    await page.waitForLoadState('networkidle');
-}
 
 /** Wait until no animation runs on the panel layers (enter / recede / exit). */
 async function settled(page: Page) {
@@ -65,7 +24,7 @@ async function layerStyle(page: Page, depth: number) {
 
 for (const theme of ['dark', 'light'] as const) {
     test(`panel motion and stacked deployment panel (${theme})`, async ({ browser, baseURL }) => {
-        const { context, page, errors } = await open(browser, baseURL, theme, { motion: true });
+        const { context, page, errors } = await open(browser, baseURL, { theme, motion: true });
         await canvas(page);
 
         // Opening animates (slide + fade + scale) and ends at rest. Listen for this panel's entry animation before the
@@ -187,7 +146,7 @@ for (const theme of ['dark', 'light'] as const) {
     });
 
     test(`canvas groups (${theme})`, async ({ browser, baseURL }) => {
-        const { context, page, errors } = await open(browser, baseURL, theme);
+        const { context, page, errors } = await open(browser, baseURL, { theme });
         await canvas(page);
 
         // Compose stack as a group of its compose services, a user group around Storefront + its database.
@@ -245,7 +204,7 @@ for (const theme of ['dark', 'light'] as const) {
     });
 
     test(`projects dashboard (${theme})`, async ({ browser, baseURL }) => {
-        const { context, page, errors } = await open(browser, baseURL, theme);
+        const { context, page, errors } = await open(browser, baseURL, { theme });
         await page.goto('/projects', { waitUntil: 'networkidle' });
 
         const cards = page.getByTestId('project-card');
@@ -272,7 +231,7 @@ for (const theme of ['dark', 'light'] as const) {
     });
 
     test(`stacked panels on a phone (${theme})`, async ({ browser, baseURL }) => {
-        const { context, page, errors } = await open(browser, baseURL, theme, { mobile: true });
+        const { context, page, errors } = await open(browser, baseURL, { theme, mobile: true });
         await canvas(page);
         await page.getByRole('group', { name: /^Marketing:/ }).click();
         await expect(page.getByTestId('service-panel')).toBeVisible();

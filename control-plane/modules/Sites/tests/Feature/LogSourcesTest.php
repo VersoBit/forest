@@ -158,9 +158,9 @@ it('gives PHP-FPM sites their error and slow logs, and re-sends the pool when th
         ['path' => '/var/log/forest/php-fpm-slow/shop.log', 'kind' => 'app', 'origin' => 'php_fpm_slow', 'multiline_pattern' => SiteLogSources::FPM_SLOWLOG_PATTERN],
     ]);
 
-    $before = count($this->agents->ofType('runtime.fpm.pool'));
+    $before = count($this->agents->dispatched('runtime.fpm.pool'));
     $this->putJson($url, ['slowlog_timeout' => 10])->assertOk()->assertJsonPath('data.slowlog_timeout', 10)->assertJsonPath('data.changed', ['fpm_slowlog_timeout']);
-    expect($this->agents->ofType('runtime.fpm.pool'))->toHaveCount($before + 1)
+    expect($this->agents->dispatched('runtime.fpm.pool'))->toHaveCount($before + 1)
         ->and($this->agents->last('runtime.fpm.pool')['payload']['slowlog_timeout'])->toBe(10);
 
     // Off: the pool loses its slow log, the site its slow log source.
@@ -169,9 +169,9 @@ it('gives PHP-FPM sites their error and slow logs, and re-sends the pool when th
         ->and(collect($sources())->pluck('origin')->filter()->values()->all())->toBe(['php_fpm']);
 
     // Null is off as well: the pool is not re-sent for the same effective threshold.
-    $count = count($this->agents->ofType('runtime.fpm.pool'));
+    $count = count($this->agents->dispatched('runtime.fpm.pool'));
     $this->putJson($url, ['slowlog_timeout' => null])->assertOk()->assertJsonPath('data.slowlog_timeout', 0);
-    expect($this->agents->ofType('runtime.fpm.pool'))->toHaveCount($count);
+    expect($this->agents->dispatched('runtime.fpm.pool'))->toHaveCount($count);
 
     $this->putJson($url, ['slowlog_timeout' => 601])->assertUnprocessable()->assertJsonValidationErrors('slowlog_timeout');
     $this->putJson("/sites/{$this->stack->id}/log-sources", ['slowlog_timeout' => 5])->assertUnprocessable()->assertJsonValidationErrors('slowlog_timeout');
@@ -180,14 +180,14 @@ it('gives PHP-FPM sites their error and slow logs, and re-sends the pool when th
 it('re-sends the pools whose slow log is on to an agent that understands it', function () {
     $site = log_fpm_site($this);
     expect($site->isolated)->toBeFalse()->and($site->fpm_slowlog_timeout)->toBe(SiteLogSources::DEFAULT_SLOWLOG_TIMEOUT);
-    $count = count($this->agents->ofType('runtime.fpm.pool'));
+    $count = count($this->agents->dispatched('runtime.fpm.pool'));
 
     // An upgrade without the feature re-sends isolated pools only (none here).
     event(new AgentVersionChanged('agent', $this->organization->id, $this->server->id, '0.14.1', '0.14.2', []));
-    expect($this->agents->ofType('runtime.fpm.pool'))->toHaveCount($count);
+    expect($this->agents->dispatched('runtime.fpm.pool'))->toHaveCount($count);
 
     event(new AgentVersionChanged('agent', $this->organization->id, $this->server->id, '0.14.2', '0.15.0', ['runtime.fpm.slowlog']));
-    expect($this->agents->ofType('runtime.fpm.pool'))->toHaveCount($count + 1)
+    expect($this->agents->dispatched('runtime.fpm.pool'))->toHaveCount($count + 1)
         ->and($this->agents->last('runtime.fpm.pool')['payload']['slowlog_timeout'])->toBe(5);
 });
 
@@ -198,13 +198,13 @@ it('leaves the pools of sites that predate the slow log unchanged on the agent u
     }
     Site::query()->where('runtime', 'php-fpm')->update(['fpm_slowlog_timeout' => null]);
     SiteTarget::query()->update(['status' => 'ready']);
-    $count = count($this->agents->ofType('runtime.fpm.pool'));
+    $count = count($this->agents->dispatched('runtime.fpm.pool'));
 
     event(new AgentVersionChanged('agent', $this->organization->id, $this->server->id, '0.14.2', '0.15.0', ['runtime.fpm.slowlog']));
 
     // Only the isolated pool is re-sent (as before the slow log, for its open_basedir), and exactly as an older control
     // plane built it: no slow log, so the agent writes the same pool file and reloads nothing.
-    $sent = array_slice($this->agents->ofType('runtime.fpm.pool'), $count);
+    $sent = array_slice($this->agents->dispatched('runtime.fpm.pool'), $count);
     expect($sent)->toHaveCount(1)
         ->and($sent[0]['payload']['pool'])->toBe('iso')
         ->and($sent[0]['payload'])->not->toHaveKey('slowlog_timeout')

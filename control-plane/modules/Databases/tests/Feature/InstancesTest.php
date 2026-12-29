@@ -38,12 +38,6 @@ function instances_create(object $test, array $data = []): DatabaseInstance
     return DatabaseInstance::query()->latest()->orderByDesc('id')->firstOrFail();
 }
 
-/** The token-server grant of a scoped registry credential. */
-function instances_registry_grant(array $auth): array
-{
-    return app(Registry::class)->grant($auth['username'], $auth['password']);
-}
-
 it('creates a PostgreSQL container on a new sized volume with a sealed password, TLS and a loopback port', function () {
     $instance = instances_create($this, ['memory_mb' => 1024, 'disk_gb' => 20, 'settings' => ['max_connections' => 200]]);
     $create = $this->agents->last('db.instance.create');
@@ -98,7 +92,7 @@ it('pulls an overridden PostgreSQL 18 image with a repository-scoped pull creden
     $instance = instances_create($this, ['version' => '18']);
     $create = $this->agents->last('db.instance.create');
     $auth = $create['payload']['registry_auth'];
-    $grant = instances_registry_grant($auth);
+    $grant = app(Registry::class)->grant($auth['username'], $auth['password']);
 
     expect($instance->image)->toBe('registry.example.com/forest-postgres:18')
         ->and($auth)->toMatchArray(['server' => 'registry.example.com', 'username' => 'forest-scoped'])

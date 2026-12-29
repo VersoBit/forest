@@ -1,7 +1,6 @@
 <?php
 
 use Forest\Config\Application\Validation\FileCheck;
-use Forest\Config\Contracts\ChangeSet;
 use Forest\Config\Domain\Models\ConfigOwnership;
 use Forest\Edge\Domain\Models\Domain;
 use Forest\Edge\Infrastructure\Config\EdgeReconciler;
@@ -54,20 +53,6 @@ beforeEach(function () {
     };
 });
 
-/**
- * @return array<string, array{0: string, 1: mixed, 2: mixed}>
- */
-function compose_changes(ChangeSet $set): array
-{
-    $out = [];
-
-    foreach ($set->changes as $change) {
-        $out[$change->path] = [$change->op->value, $change->before, $change->after];
-    }
-
-    return $out;
-}
-
 /** The compose unit of the tests, pruned to the Sites sections. */
 function compose_unit(array $services = ['web' => ['port' => 80, 'health_path' => '/up']], array $extra = []): array
 {
@@ -78,7 +63,7 @@ it('creates a compose unit from the repository, then reads it back unchanged', f
     $desired = ['units' => ['shop' => compose_unit(extra: ['env' => ['APP_ENV' => 'production']])]];
     $plan = ($this->apply)($this->sites, $desired);
 
-    expect(compose_changes($plan)['/units/shop'][0])->toBe('create');
+    expect(config_changes($plan)['/units/shop'][0])->toBe('create');
 
     $site = Site::query()->where('name', 'shop')->sole();
 
@@ -106,7 +91,7 @@ it('plans and applies service changes: ports, health paths, new public services 
 
     $desired = ['units' => ['shop' => compose_unit(['api' => ['port' => 8080, 'health_path' => '/health'], 'web' => ['port' => 8000]])]];
     $scope = ($this->scope)();
-    $changes = compose_changes($this->sites->diff($scope, $desired, $this->sites->current($scope)));
+    $changes = config_changes($this->sites->diff($scope, $desired, $this->sites->current($scope)));
 
     expect($changes)->toMatchArray([
         '/units/shop/services/web/port' => ['update', 80, 8000],
@@ -202,7 +187,7 @@ it('sets the limits of compose services, keeping what the file doesn\'t set', fu
     expect($limits->current($scope)['units']['shop']['services'])->toBe(['web' => ['limits' => ['memory' => '512m', 'oom' => 'protect']]]);
 
     $desired = ['units' => ['shop' => ['type' => 'compose', 'services' => ['web' => ['limits' => ['memory' => '1g']], 'api' => ['limits' => ['cpus' => 0.5]]]]]];
-    expect(compose_changes($limits->diff($scope, $desired, $limits->current($scope))))->toBe([
+    expect(config_changes($limits->diff($scope, $desired, $limits->current($scope))))->toBe([
         '/units/shop/services/web/limits/memory' => ['update', '512m', '1g'],
         '/units/shop/services/api/limits/cpus' => ['create', null, 0.5],
     ]);
