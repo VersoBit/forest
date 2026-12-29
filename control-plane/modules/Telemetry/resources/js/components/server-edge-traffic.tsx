@@ -1,13 +1,10 @@
-import { MetricChart, Segmented, type MetricSeries } from '@/components/forest';
+import { MetricChart, Segmented, chartTimeFormat, type MetricSeries } from '@/components/forest';
+import { RANGES, type Range } from '@/components/range-toolbar';
 import { useJson } from '@/hooks/use-json';
 import { type ServerSectionProps } from '@/lib/registry';
-import { format } from 'date-fns';
 import { useMemo, useState } from 'react';
 import { STATUS_CLASSES, statusPoints } from '../http-traffic';
 import { type MetricSeriesDto } from '../types';
-
-const RANGES = ['1h', '6h', '24h', '7d'] as const;
-type Range = (typeof RANGES)[number];
 
 /** Server page → Edge traffic: requests by status class over every site this server's edge serves, and per site. */
 export default function ServerEdgeTraffic({ serverId }: ServerSectionProps) {
@@ -44,7 +41,7 @@ export default function ServerEdgeTraffic({ serverId }: ServerSectionProps) {
                     series={series}
                     loading={data === null}
                     format={(v) => v.toFixed(v >= 10 ? 0 : 2)}
-                    timeFormat={(v) => format(new Date(typeof v === 'number' ? v * 1000 : v), range === '7d' ? 'MMM d' : 'HH:mm')}
+                    timeFormat={chartTimeFormat(range)}
                 />
                 <figure className="border-border bg-surface-1 grid content-start gap-1 rounded-lg border p-4 text-xs">
                     <figcaption className="text-fg-muted font-medium">Requests / s per site (now)</figcaption>

@@ -2,7 +2,7 @@ import { Button } from '@/components/forest/button';
 import { DataTable, type DataTableColumn } from '@/components/forest/data-table';
 import { EmptyState } from '@/components/forest/empty-state';
 import { Menu } from '@/components/forest/menu';
-import { MetricChart, type MetricPoint } from '@/components/forest/metric-chart';
+import { MetricChart, chartTimeFormat, type MetricPoint } from '@/components/forest/metric-chart';
 import { RelativeTime } from '@/components/forest/relative-time';
 import { Segmented } from '@/components/forest/segmented';
 import { Select } from '@/components/forest/select';
@@ -12,7 +12,7 @@ import { Link, router } from '@inertiajs/react';
 import { Activity, ExternalLink, Gauge, ScrollText, Timer } from 'lucide-react';
 import { useMemo } from 'react';
 import { formatCount, formatMs, formatMsShort, formatPercent } from '../components/insights-ui';
-import { Block, IssueList, TopList, timeFormatFor } from '../components/overview-parts';
+import { Block, IssueList, TopList } from '../components/overview-parts';
 import { type OverviewData } from '../types';
 
 interface SiteRow {
@@ -53,7 +53,7 @@ export default function Overview({ filters, ranges, projects, sites, overview, s
         );
     };
 
-    const timeFormat = useMemo(() => timeFormatFor(filters.range), [filters.range]);
+    const timeFormat = useMemo(() => chartTimeFormat(filters.range), [filters.range]);
     const errorRate = totals.requests > 0 ? totals.request_errors / totals.requests : null;
     const exceptions = totals.exceptions_handled + totals.exceptions_unhandled;
     const hasData = totals.requests + totals.jobs + exceptions + totals.queries > 0 || sites.length > 0;

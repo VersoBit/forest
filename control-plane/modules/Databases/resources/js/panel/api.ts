@@ -74,19 +74,6 @@ export async function mutate(
     }
 }
 
-export function formatBytes(bytes: number | null | undefined): string {
-    if (bytes === null || bytes === undefined) return '—';
-    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-    let value = bytes;
-    let unit = 0;
-    while (value >= 1024 && unit < units.length - 1) {
-        value /= 1024;
-        unit++;
-    }
-
-    return `${value.toFixed(value < 10 && unit > 0 ? 1 : 0)} ${units[unit]}`;
-}
-
 /** Status words of the Databases module in the Forest status language. */
 export function resourceStatus(status: string): string {
     return status === 'pending' ? 'provisioning' : status === 'deleting' ? 'removed' : status;

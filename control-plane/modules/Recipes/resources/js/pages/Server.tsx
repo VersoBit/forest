@@ -2,6 +2,7 @@ import { Button } from '@/components/forest/button';
 import { DataTable } from '@/components/forest/data-table';
 import { EmptyState } from '@/components/forest/empty-state';
 import { Input } from '@/components/forest/input';
+import { formatDuration } from '@/components/forest/phase-timeline';
 import { RelativeTime } from '@/components/forest/relative-time';
 import { Section } from '@/components/forest/section';
 import { Tag } from '@/components/forest/tag';
@@ -9,7 +10,7 @@ import ServerLayout, { type ServerHeader } from '@/layouts/server-layout';
 import { Link, router, usePoll } from '@inertiajs/react';
 import { History, Play, ScrollText, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { formatDuration, RunStatusBadge } from '../components/run-ui';
+import { RunStatusBadge } from '../components/run-ui';
 import { type BuiltinRecipeRow, type RecipeRow, type RunSummary, type RunTargetRow } from '../types';
 
 interface Props {
@@ -184,7 +185,7 @@ export default function Server({ server, recipes, builtins, runs, can }: Props) 
                             id: 'duration',
                             header: 'Duration',
                             align: 'right',
-                            cell: (run) => formatDuration(run.target?.duration_ms ?? null),
+                            cell: (run) => formatDuration(run.target?.duration_ms ?? null) || '—',
                         },
                         {
                             id: 'when',

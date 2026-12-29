@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'react';
-
 export type SandboxStatus = 'creating' | 'running' | 'paused' | 'failed' | 'killed';
 
 /** The API resource (docs/plans/SANDBOXES.md "HTTP API"). */
@@ -47,6 +45,8 @@ export interface Snapshot {
     created_by: { type: 'user' | 'token'; name: string | null };
     can_operate?: boolean;
 }
+
+export const TTLS = [1800, 3600, 7200, 14400, 28800, 86400];
 
 /** Idle pause choices of the create and fork dialogs (seconds; 0 = never). */
 export const IDLE_PAUSES = [
@@ -125,25 +125,8 @@ export function formatTimeLeft(seconds: number): string {
     return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(s).padStart(2, '0')}s`;
 }
 
-/** The current time, ticking every second (countdowns). */
-export function useNow(): number {
-    const [now, setNow] = useState(() => Date.now());
-
-    useEffect(() => {
-        const timer = window.setInterval(() => setNow(Date.now()), 1000);
-
-        return () => window.clearInterval(timer);
-    }, []);
-
-    return now;
-}
-
 export function secondsLeft(sandbox: Pick<Sandbox, 'expires_at'>, now: number): number {
     return Math.floor((new Date(sandbox.expires_at).getTime() - now) / 1000);
-}
-
-export function formatMemory(mb: number): string {
-    return mb >= 1024 && mb % 1024 === 0 ? `${mb / 1024} GB` : `${mb} MB`;
 }
 
 export function ttlLabel(seconds: number): string {

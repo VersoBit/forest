@@ -85,7 +85,7 @@ export interface YamlEditorProps {
     value: string;
     onChange: (value: string) => void;
     readOnly?: boolean;
-    /** 1-based lines to mark (validation errors). */
+    /** Accessible name of the editor. */
     label?: string;
     onSave?: () => void;
     minRows?: number;

@@ -7,7 +7,7 @@ import { referenceFor, type ReferenceTarget } from './api';
 
 interface ReferencePickerProps {
     targets: ReferenceTarget[] | null;
-    /** This site's service (listed last: a site may reference its own keys). */
+    /** This site's own service handle (its own service is filtered out of the list). */
     selfHandle: string;
     onPick: (reference: string) => void;
     disabled?: boolean;
