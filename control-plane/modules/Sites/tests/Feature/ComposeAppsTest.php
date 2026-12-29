@@ -321,7 +321,6 @@ it('saves compose project settings and reports services that are no longer publi
 
 it('lets viewers see the saved project only: no overrides, no YAML, no env-file values', function () {
     $this->git->files['docker/app.env'] = "SECRET_TOKEN=hunter2\n";
-    $this->git->files['docker/compose.yml'] = SHOP_COMPOSE."\n";
     $this->git->files['docker/compose.yml'] = str_replace('env_file: .env', 'env_file: app.env', SHOP_COMPOSE);
     $site = app(SiteFactory::class)->create($this->organization->id, $this->user->id, compose_app_input($this))->site;
 

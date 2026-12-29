@@ -1,7 +1,6 @@
 <?php
 
 use Forest\Identity\Contracts\AuditLog;
-use Forest\Identity\Contracts\CurrentOrganization;
 use Forest\Identity\Contracts\Role;
 use Forest\Identity\Domain\Models\AuditEntry;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -68,7 +67,6 @@ it('records the actor, request metadata and redacts sensitive context', function
 
 it('records system actors outside a request user and honours explicit organizations', function () {
     [, $organization] = memberOf();
-    app(CurrentOrganization::class);
 
     app(AuditLog::class)->record('fleet.agent.offline', 'agent', 'a1', organizationId: $organization->id);
 

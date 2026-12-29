@@ -1,7 +1,6 @@
 <?php
 
 use Forest\Config\Application\Planning\RiskRules;
-use Forest\Config\Contracts\ChangeSet;
 use Forest\Config\Domain\Models\ConfigOwnership;
 use Forest\Identity\Contracts\Role;
 use Forest\Previews\Domain\Models\PreviewSettings;
@@ -26,20 +25,6 @@ beforeEach(function () {
     $this->scope = fn ($environment) => config_scope($environment, $this->source, config_doc($environment->slug, [], ['branch' => 'develop']));
 });
 
-/**
- * @return array<string, array{0: string, 1: mixed, 2: mixed}>
- */
-function preview_changes(ChangeSet $set): array
-{
-    $out = [];
-
-    foreach ($set->changes as $change) {
-        $out[$change->path] = [$change->op->value, $change->before, $change->after];
-    }
-
-    return $out;
-}
-
 it('stores the file\'s previews block as the project\'s settings, in the run of its base environment only', function () {
     $desired = ['previews' => ['base' => 'staging', 'units' => ['db' => ['strategy' => 'empty'], 'docs' => 'omit'], 'server' => 'web-1',
         'domain_pattern' => 'pr-{number}-{service}-{project}', 'idle_ttl' => '48h', 'max_concurrent' => 3, 'access' => 'public', 'variables' => ['APP_NAME']]];
@@ -47,7 +32,7 @@ it('stores the file\'s previews block as the project\'s settings, in the run of 
 
     expect($this->reconciler->diff(($this->scope)($this->production), $desired, $this->reconciler->current(($this->scope)($this->production)))->changes)->toBe([]);
 
-    $changes = preview_changes($this->reconciler->diff($staging, $desired, $this->reconciler->current($staging)));
+    $changes = config_changes($this->reconciler->diff($staging, $desired, $this->reconciler->current($staging)));
     expect($changes)->toMatchArray([
         '/previews/enabled' => ['create', null, true],
         '/previews/base' => ['create', null, 'staging'],
@@ -70,7 +55,7 @@ it('stores the file\'s previews block as the project\'s settings, in the run of 
     expect(collect($this->reconciler->diff($staging, $current, $this->reconciler->current($staging))->actionable())->all())->toBe([]);
 
     $removed = $this->reconciler->diff($staging, [], $current);
-    expect(preview_changes($removed)['/previews'][0])->toBe('detach');
+    expect(config_changes($removed)['/previews'][0])->toBe('detach');
     $this->reconciler->apply($staging, $removed, config_ctx($this->staging));
 
     expect(PreviewSettings::query()->sole()->enabled)->toBeTrue()

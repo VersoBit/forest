@@ -7,13 +7,11 @@ use Forest\Edge\Domain\Models\Domain;
 use Forest\Edge\Domain\Models\PathRateLimit;
 use Forest\Edge\Infrastructure\RouteCompiler;
 use Forest\Fleet\Application\PayloadCompatibility;
-use Forest\Fleet\Contracts\AgentDirectory;
-use Forest\Fleet\Contracts\AgentStatus;
-use Forest\Fleet\Contracts\Data\AgentInfo;
 use Forest\Fleet\Events\CommandFinished;
 use Forest\Identity\Contracts\Role;
 use Forest\Identity\Domain\Models\AuditEntry;
 use Forest\Identity\Domain\Models\Organization;
+use Tests\Support\FakeAgentDirectory;
 
 /*
  * Path rate limits at the edge (docs/plans/network/protection.md): rendered only for sites with rules (every other
@@ -24,27 +22,11 @@ require_once __DIR__.'/../Support/helpers.php';
 
 function rl_agents(array $features): void
 {
-    app()->instance(AgentDirectory::class, new class($features) implements AgentDirectory
-    {
-        /** @param array<string, list<string>> $features server id => features */
-        public function __construct(private array $features) {}
-
-        public function forServer(string $serverId): ?AgentInfo
-        {
-            return isset($this->features[$serverId]) ? new AgentInfo('a-'.$serverId, $serverId, AgentStatus::Online, 'v0.17.0', 'h', 'amd64',
-                ['features' => $this->features[$serverId]], [], new DateTimeImmutable, null, null) : null;
-        }
-
-        public function forServers(array $serverIds): array
-        {
-            return array_filter(array_combine($serverIds, array_map(fn ($id) => $this->forServer($id), $serverIds)));
-        }
-
-        public function metrics(string $serverId, DateTimeInterface $since): array
-        {
-            return [];
-        }
-    });
+    FakeAgentDirectory::install(
+        array_map(fn (array $list) => ['features' => $list], $features),
+        'v0.17.0',
+        'h',
+    );
 }
 
 beforeEach(function () {
@@ -164,7 +146,7 @@ it('never sends rate limits to a FrankenPHP edge', function () {
 
 it('shows the servers whose edge applied its config without the rate limits', function () {
     $this->post('/network/rate-limits', ['site_id' => $this->shop->id, 'path' => '/login', 'events' => 10, 'window_s' => 60])->assertSessionHasNoErrors();
-    $command = collect($this->agents->ofType('edge.caddy.apply'))->last();
+    $command = collect($this->agents->dispatched('edge.caddy.apply'))->last();
     event(new CommandFinished($command['handle']->id, $this->organization->id, $this->web->id, 'edge.caddy.apply', 'key', 0,
         ['changed' => true, 'config_sha256' => str_repeat('d', 64), 'routes' => 2, 'rate_limits_refused' => 'Forest\'s Caddy build lacks modules the edge needs: dns.providers.route53']));
 

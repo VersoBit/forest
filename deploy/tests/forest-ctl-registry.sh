@@ -6,17 +6,17 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-work="$(mktemp -d "${TMPDIR:-/tmp}/forest-ctl-registry.XXXXXX")"
-trap 'rm -rf "$work"' EXIT
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
+work=""
+init_workdir forest-ctl-registry
 
 export FOREST_DIR="$work/forest" FOREST_CTL_SOURCED=1 FOREST_CRON_DIR="$work/cron.d"
 mkdir -p "$FOREST_DIR" "$FOREST_CRON_DIR"
 printf 'FOREST_DOMAIN=forest.example.com\nFOREST_AGENT_API_HOST=agents.forest.example.com\n' > "$FOREST_DIR/.env"
 
-# shellcheck source=/dev/null
-. "$here/../forest-ctl"
+load_forest_ctl
+trap_workdir cleanup
 
 ensure_registry_env >/dev/null
 [ "$(env_get FOREST_REGISTRY_HOST)" = registry.forest.example.com ] || fail "host: $(env_get FOREST_REGISTRY_HOST)"
@@ -24,12 +24,12 @@ ensure_registry_env >/dev/null
 [ "$(env_get FOREST_REGISTRY_USERNAME)" = forest ] || fail "username: $(env_get FOREST_REGISTRY_USERNAME)"
 password="$(env_get FOREST_REGISTRY_PASSWORD)"
 [ "${#password}" = 48 ] || fail "password length ${#password}"
-[ "$(stat -c %a "$FOREST_DIR/.env" 2>/dev/null || stat -f %Lp "$FOREST_DIR/.env")" = 600 ] || fail ".env is not mode 600"
+[ "$(file_mode "$FOREST_DIR/.env")" = 600 ] || fail ".env is not mode 600"
 pass "an install without a registry gets host, URL and credentials"
 
 key="$FOREST_DIR/secrets/registry-token.key" crt="$FOREST_DIR/secrets/registry-token.crt"
-[ "$(stat -c %a "$key" 2>/dev/null || stat -f %Lp "$key")" = 400 ] || fail "token key is not mode 400"
-[ "$(stat -c %a "$crt" 2>/dev/null || stat -f %Lp "$crt")" = 644 ] || fail "token certificate is not mode 644"
+[ "$(file_mode "$key")" = 400 ] || fail "token key is not mode 400"
+[ "$(file_mode "$crt")" = 644 ] || fail "token certificate is not mode 644"
 [ "$(openssl x509 -in "$crt" -noout -pubkey)" = "$(openssl pkey -in "$key" -pubout)" ] || fail "certificate does not match the key"
 key_sum="$(sha256_hex < "$crt")"
 pass "the registry token signing key and its certificate are created"

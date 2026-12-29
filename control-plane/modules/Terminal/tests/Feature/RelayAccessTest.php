@@ -11,7 +11,6 @@ use Forest\Terminal\Application\Actions\CloseSession;
 use Forest\Terminal\Application\Jobs\SweepTerminalSessions;
 use Forest\Terminal\Domain\Enums\SessionStatus;
 use Forest\Terminal\Domain\Models\TerminalSession;
-use Forest\Terminal\Infrastructure\RelayTokens;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -29,15 +28,6 @@ beforeEach(function () {
     config(['app.key' => 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', 'terminal.relay.enabled' => true, 'terminal.relay.internal_url' => 'http://relay:8080']);
     Http::fake(['relay:8080/*' => Http::response(null, 204)]);
 });
-
-/** Verified claims of a relay token. */
-function relay_claims(string $token): array
-{
-    [$body, $signature] = explode('.', $token);
-    expect($signature)->toBe(rtrim(strtr(base64_encode(hash_hmac('sha256', $body, app(RelayTokens::class)->key(), true)), '+/', '-_'), '='));
-
-    return json_decode(base64_decode(strtr($body, '-_', '+/')), true);
-}
 
 /**
  * The kicks sent to the relay, as [session id, claims].

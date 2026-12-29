@@ -27,20 +27,6 @@ use Tests\Support\FakeAgentGateway;
 require_once __DIR__.'/../Support/helpers.php';
 require_once __DIR__.'/../../../Volumes/tests/Support/helpers.php';
 
-/** Deploys the recovery triggers: a queued deployment row, settled by the test. */
-final class RecoveryFakeDeploys implements DeploymentTrigger
-{
-    /** @var list<string> */
-    public array $sites = [];
-
-    public function deploy(string $siteId, ?string $requestedBy = null, ?string $commit = null, ?string $message = null, ?string $author = null): string
-    {
-        $this->sites[] = $siteId;
-
-        return projects_deployment(Site::query()->findOrFail($siteId), 'queued', ['commit_message' => $message])->id;
-    }
-}
-
 beforeEach(function () {
     databases_fake_dns();
     Carbon::setTestNow('2026-10-10 12:00:00');
