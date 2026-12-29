@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -98,6 +99,73 @@ func TestPresignedURLRedactNeverLeaksSignatureOnMalformedURLs(t *testing.T) {
 				t.Fatalf("redact leaked signature: %v", redacted)
 			}
 		})
+	}
+}
+
+type hookStream struct {
+	buf    strings.Builder
+	onLine func(string)
+}
+
+func (s *hookStream) Stdout() io.Writer   { return hookWriter{s} }
+func (s *hookStream) Stderr() io.Writer   { return io.Discard }
+func (s *hookStream) Progress(float64)    {}
+func (s *hookStream) Emit(string, string) {}
+
+type hookWriter struct{ s *hookStream }
+
+func (w hookWriter) Write(p []byte) (int, error) {
+	w.s.buf.Write(p)
+	if w.s.onLine != nil {
+		w.s.onLine(string(p))
+	}
+	return len(p), nil
+}
+
+type exitZeroRunner struct {
+	base   runner.Runner
+	called bool
+}
+
+func (r *exitZeroRunner) Run(ctx context.Context, c runner.Cmd) (runner.Result, error) {
+	if c.Stdin != nil {
+		r.called = true
+		_, _ = io.ReadAll(c.Stdin)
+		return runner.Result{ExitCode: 0}, nil
+	}
+	return r.base.Run(ctx, c)
+}
+
+func TestRestoreSQLChecksStreamErrorEvenWhenExecSucceeds(t *testing.T) {
+	h := newHarness(t)
+	file, _ := sealedFile(t, h, "SELECT 1;\n-- trailing payload to corrupt\n")
+	realFile := h.path(file)
+	raw, err := os.ReadFile(realFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	corrupted := false
+	st := &hookStream{onLine: func(line string) {
+		if !corrupted && strings.Contains(line, "backup verified") {
+			corrupted = true
+			// Corrupt the authenticated ciphertext after verifyDump passes, simulating a TOCTOU / disk error.
+			tampered := append([]byte(nil), raw...)
+			tampered[len(tampered)-1] ^= 0xff
+			_ = os.WriteFile(realFile, tampered, 0o600)
+		}
+	}}
+	// Simulate forest-db draining stdin and exiting 0 before cancel propagates.
+	zr := &exitZeroRunner{base: h.run}
+	h.db.d.Runner = zr
+	_, err = h.db.restoreInto(context.Background(), "forest-db-"+instID, "mysql", "shop", "", false, realFile, testEnc, "", st)
+	if !corrupted {
+		t.Fatalf("test did not corrupt file after verifyDump (restoreInto err = %v)", err)
+	}
+	if !zr.called {
+		t.Fatalf("restoreSQL did not execute docker exec (restoreInto err = %v)", err)
+	}
+	if err == nil {
+		t.Fatal("restoreInto returned nil despite dumpReader authentication error")
 	}
 }
 

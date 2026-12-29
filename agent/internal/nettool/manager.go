@@ -329,6 +329,7 @@ func (m *Manager) exec(ctx context.Context, h *helper, timeout time.Duration, w 
 	if err != nil {
 		return 0, "", fmt.Errorf("start the tool: %w", err)
 	}
+	f = pollablePTY(f)
 	defer f.Close()
 
 	// Signals go to the helper's process group only while it can't have been reaped: the waiter first waits for
@@ -346,10 +347,12 @@ func (m *Manager) exec(ctx context.Context, h *helper, timeout time.Duration, w 
 		once.Do(func() {
 			mu.Lock()
 			defer mu.Unlock()
+			if why != "" && reason == "" {
+				reason = why
+			}
 			if gone {
 				return
 			}
-			reason = why
 			_ = signalGroup(pid, syscall.SIGKILL)
 			_ = cmd.Process.Kill()
 		})
@@ -396,7 +399,6 @@ func (m *Manager) exec(ctx context.Context, h *helper, timeout time.Duration, w 
 	select {
 	case <-readDone:
 	case <-time.After(time.Second):
-		kill("")
 		f.Close()
 		<-readDone
 	}

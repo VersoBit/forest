@@ -13,7 +13,7 @@ const STATUS: Record<RunStatus | TargetStatus, { status: string; label: string; 
 };
 
 export function RunStatusBadge({ status, className }: { status: RunStatus | TargetStatus; className?: string }) {
-    const spec = STATUS[status];
+    const spec = STATUS[status] ?? { status, label: status };
 
     return <StatusBadge status={spec.status} label={spec.label} tone={spec.tone} className={className} />;
 }
