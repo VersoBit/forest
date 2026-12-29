@@ -1,5 +1,6 @@
 import {
     Callout,
+    chartTimeFormat,
     CodeBlock,
     DataTable,
     IconButton,
@@ -11,6 +12,7 @@ import {
     type DataTableColumn,
     type MetricSeries,
 } from '@/components/forest';
+import { RANGES, type Range } from '@/components/range-toolbar';
 import { useJson } from '@/hooks/use-json';
 import { ipActionsFor, shellContext, type IpActionProps } from '@/lib/registry';
 import { formatBytes } from '@/lib/utils';
@@ -37,9 +39,6 @@ import {
 } from '../connections';
 import { EbpfView } from './ebpf-view';
 
-const RANGES = ['1h', '6h', '24h', '7d'] as const;
-type Range = (typeof RANGES)[number];
-
 export interface ConnectionsViewProps {
     /** Endpoint without the query string, e.g. /network/servers/{id}/connections. */
     url: string;
@@ -61,7 +60,7 @@ export function ConnectionsView({ url, scope, serverId = null, siteId = null }: 
     const query = new URLSearchParams({ range, ...(service ? { service } : {}) }).toString();
     const { data, error, loading, reload } = useJson<ConnectionsResponse>(`${url}?${query}`, { interval: 30_000, unwrap: false });
     const charts = useMemo(() => data?.charts ?? {}, [data]);
-    const timeFormat = (value: number | string) => format(new Date(Number(value) * 1000), range === '7d' ? 'MMM d HH:mm' : 'HH:mm');
+    const timeFormat = chartTimeFormat(range);
     const view = useMemo(
         () => ({
             states: pointsBy(charts.states, 'forest_net_state'),

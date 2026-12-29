@@ -22,24 +22,15 @@ import {
     TabsTrigger,
     toast,
 } from '@/components/forest';
+import { memoryLabel } from '@/components/limits-fields';
+import { useNow } from '@/hooks/use-now';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { formatBytes } from '@/lib/utils';
 import { Head, router, usePoll } from '@inertiajs/react';
 import { Box, Camera, ChevronUp, Clock, Database, File, Folder, Pause, Play, Skull, SquareTerminal } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEventHandler } from 'react';
 import { SnapshotsTable } from '../snapshots';
-import {
-    formatMemory,
-    formatTimeLeft,
-    isLive,
-    sandboxBadge,
-    secondsLeft,
-    useNow,
-    type FileEntry,
-    type Sandbox,
-    type SandboxExec,
-    type Snapshot,
-} from '../types';
+import { formatTimeLeft, isLive, sandboxBadge, secondsLeft, type FileEntry, type Sandbox, type SandboxExec, type Snapshot } from '../types';
 
 interface DatabaseChoice {
     instance: string;
@@ -206,7 +197,7 @@ export default function Show({ sandbox, execs, snapshots, databases, limits, can
                             { label: 'Sandbox ID', value: sandbox.id, mono: true, copy: sandbox.id },
                             {
                                 label: 'Resources',
-                                value: `${sandbox.cpus} CPU · ${formatMemory(sandbox.memory_mb)} · ${formatMemory(sandbox.disk_mb)} disk`,
+                                value: `${sandbox.cpus} CPU · ${memoryLabel(sandbox.memory_mb)} · ${memoryLabel(sandbox.disk_mb)} disk`,
                             },
                             {
                                 label: 'Network',

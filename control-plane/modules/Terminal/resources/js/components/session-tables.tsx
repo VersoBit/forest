@@ -2,10 +2,11 @@ import { DataTable, type DataTableColumn } from '@/components/forest/data-table'
 import { type EmptyStateProps } from '@/components/forest/empty-state';
 import { RelativeTime } from '@/components/forest/relative-time';
 import { Tag } from '@/components/forest/tag';
+import { formatBytes } from '@/lib/utils';
 import { type SharedData } from '@/types';
 import { Link, router, usePage } from '@inertiajs/react';
 import { Box, Database, Download, Film, Share2, SquareTerminal } from 'lucide-react';
-import { formatBytes, formatDuration, REASON_LABELS, targetLabel } from '../lib';
+import { formatDuration, REASON_LABELS, targetLabel } from '../lib';
 import { type TerminalSessionData } from '../types';
 import { SessionStatusBadge } from './session-status';
 

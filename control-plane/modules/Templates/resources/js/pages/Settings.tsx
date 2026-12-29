@@ -19,11 +19,10 @@ import { Download, LayoutTemplate, Pencil, Plus, Rocket, Trash2, Upload } from '
 import { useEffect, useState } from 'react';
 import { TemplateEditor, problemsOf, type TemplateFiles } from '../components/template-editor';
 import { TemplateIconTile } from '../components/template-icon';
-import { type Category, type CustomTemplateDetail, type CustomTemplateRow } from '../types';
+import { type CustomTemplateDetail, type CustomTemplateRow } from '../types';
 
 interface Props {
     templates: CustomTemplateRow[];
-    categories: Category[];
     limits: { max_kb: number };
     can: { manage: boolean };
     /** The curated catalog this panel serves: synced from VersoBit/forest-templates, or the copy baked into the image. */

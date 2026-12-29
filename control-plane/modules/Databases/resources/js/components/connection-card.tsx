@@ -1,3 +1,4 @@
+import { CopyButton } from '@/components/forest/copy-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -5,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Eye, EyeOff } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { type Connection, type DatabaseRow, type DatabaseUserRow } from '../types';
-import { CopyButton, postJson } from './database-ui';
+import { postJson } from './database-ui';
 
 interface Props {
     connection: Connection;

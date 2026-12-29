@@ -14,24 +14,14 @@ import {
     Textarea,
     toast,
 } from '@/components/forest';
+import { memoryLabel } from '@/components/limits-fields';
+import { useNow } from '@/hooks/use-now';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { Head, Link, router, usePoll } from '@inertiajs/react';
 import { Box, Plus, Skull } from 'lucide-react';
 import { useState, type FormEventHandler } from 'react';
 import { SnapshotsTable } from '../snapshots';
-import {
-    IDLE_PAUSES,
-    formatMemory,
-    formatTimeLeft,
-    isLive,
-    sandboxBadge,
-    secondsLeft,
-    snapshotLabel,
-    ttlLabel,
-    useNow,
-    type Sandbox,
-    type Snapshot,
-} from '../types';
+import { IDLE_PAUSES, TTLS, formatTimeLeft, isLive, sandboxBadge, secondsLeft, snapshotLabel, ttlLabel, type Sandbox, type Snapshot } from '../types';
 
 interface Limits {
     max_running: number;
@@ -60,8 +50,6 @@ const SIZES = {
 } as const;
 
 type Size = keyof typeof SIZES;
-
-const TTLS = [1800, 3600, 7200, 14400, 28800, 86400];
 
 /** /sandboxes: the organization's sandboxes (live ones and those killed in the last day). */
 export default function Index({ sandboxes, snapshots, servers, limits, can }: Props) {
@@ -168,7 +156,7 @@ export default function Index({ sandboxes, snapshots, servers, limits, can }: Pr
                             hideOnMobile: true,
                             cell: (sandbox) => (
                                 <span className="text-fg-muted tabular-nums">
-                                    {sandbox.cpus} · {formatMemory(sandbox.memory_mb)}
+                                    {sandbox.cpus} · {memoryLabel(sandbox.memory_mb)}
                                 </span>
                             ),
                         },
@@ -330,7 +318,7 @@ function CreateSandboxDialog({
                             options={snapshots.map((s) => ({
                                 value: s.id,
                                 label: snapshotLabel(s),
-                                description: `${s.image} · ${s.cpus} CPU · ${formatMemory(s.memory_mb)} · ${s.server.name ?? ''}`,
+                                description: `${s.image} · ${s.cpus} CPU · ${memoryLabel(s.memory_mb)} · ${s.server.name ?? ''}`,
                             }))}
                         />
                     </Field>
@@ -351,7 +339,7 @@ function CreateSandboxDialog({
                         <Field
                             label="Size"
                             error={errors.cpus ?? errors.memory_mb ?? errors.disk_mb}
-                            hint={`${SIZES[size].cpus} CPU · ${formatMemory(SIZES[size].memory_mb)} RAM · ${formatMemory(SIZES[size].disk_mb)} disk`}
+                            hint={`${SIZES[size].cpus} CPU · ${memoryLabel(SIZES[size].memory_mb)} RAM · ${memoryLabel(SIZES[size].disk_mb)} disk`}
                         >
                             <Segmented
                                 label="Size"

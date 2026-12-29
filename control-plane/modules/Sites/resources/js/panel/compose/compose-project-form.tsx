@@ -20,7 +20,10 @@ export function ComposeProjectForm({
     errors,
     onReadyChange,
 }: ComposeProjectProps) {
-    const candidates = useCandidates(connectionId, repository, branch);
+    const candidates = useCandidates(
+        '/sites/compose/candidates',
+        connectionId && repository && branch ? { source_connection_id: connectionId, repository, branch } : null,
+    );
     const files = value.files.filter((file) => file !== '');
     // useInspection compares bodies by their JSON, so a new object per render doesn't refetch.
     const body =

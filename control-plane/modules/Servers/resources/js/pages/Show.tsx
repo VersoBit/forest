@@ -15,12 +15,13 @@ import { Tag } from '@/components/forest/tag';
 import { toast } from '@/components/forest/toast';
 import ServerLayout from '@/layouts/server-layout';
 import { serverSectionsFor, shellContext } from '@/lib/registry';
+import { formatBytes } from '@/lib/utils';
 import { type SharedData } from '@/types';
 import { Link, router, usePage, usePoll } from '@inertiajs/react';
 import { ArrowUpCircle, ChevronRight, Copy, Globe, RefreshCw, RotateCw, Settings, SquareTerminal, Trash2 } from 'lucide-react';
 import { Suspense, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MachineCheckPanel } from '../components/machine-check';
-import { AgentVersion, formatBytes, formatUptime, Sparkline } from '../components/server-ui';
+import { AgentVersion, formatUptime, Sparkline } from '../components/server-ui';
 import { type AgentDetails, type MachineCheck, type MetricSample, type ServerDetails, type ServerService } from '../types';
 
 interface Props {
@@ -293,14 +294,7 @@ export default function Show({ server, agent, metrics, services, machineCheck, c
                 </Callout>
             )}
             {server.status_message && !['active', 'error', 'needs_attention'].includes(server.status) && (
-                <div
-                    role={server.status === 'error' ? 'alert' : 'status'}
-                    className={
-                        server.status === 'error'
-                            ? 'border-danger/40 bg-danger-soft text-danger rounded-lg border px-4 py-3 text-sm'
-                            : 'border-border bg-surface-1 text-fg-muted rounded-lg border px-4 py-3 text-sm'
-                    }
-                >
+                <div role="status" className="border-border bg-surface-1 text-fg-muted rounded-lg border px-4 py-3 text-sm">
                     {server.status_message}
                 </div>
             )}

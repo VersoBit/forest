@@ -1,10 +1,8 @@
-import { type MetricPoint } from '@/components/forest/metric-chart';
+import { type MetricSeriesDto } from '@/lib/metrics';
 
-/** A query result of the Network tabs' charts. */
-export interface MetricSeriesDto {
-    labels: Record<string, string>;
-    points: [number, number | null][];
-}
+export { latest, pointsBy } from '@/lib/metrics';
+export { formatMs } from '@/lib/utils';
+export type { MetricSeriesDto };
 
 export interface PeerRef {
     label: string;
@@ -111,38 +109,6 @@ export const STATES: Record<string, string> = {
 };
 
 /**
- * Chart points: one key per value of `label` (each key's series summed), ordered by time. A missing label is `value`.
- */
-export function pointsBy(series: MetricSeriesDto[] | undefined, label?: string): { points: MetricPoint[]; keys: string[] } {
-    const byTime = new Map<number, MetricPoint>();
-    const keys = new Set<string>();
-
-    (series ?? []).forEach((item) => {
-        const key = (label ? item.labels[label] : undefined) ?? 'value';
-        keys.add(key);
-        item.points.forEach(([t, value]) => {
-            const point = byTime.get(t) ?? { t };
-            byTime.set(t, point);
-            if (value === null) return;
-            const current = point[key];
-            point[key] = typeof current === 'number' ? current + value : value;
-        });
-    });
-
-    return { points: [...byTime.values()].sort((a, b) => Number(a.t) - Number(b.t)), keys: [...keys].sort() };
-}
-
-/** The last value of a key (null when it has none). */
-export function latest(points: MetricPoint[], key = 'value'): number | null {
-    for (let index = points.length - 1; index >= 0; index--) {
-        const value = points[index][key];
-        if (typeof value === 'number') return value;
-    }
-
-    return null;
-}
-
-/**
  * How a peer is shown: its Forest name, else its reverse DNS name, else its address; `host:port` for outbound peers
  * (the port says what it is), the folded rest as "N other peers".
  */
@@ -222,10 +188,4 @@ export function formatAge(seconds: number | null | undefined): string {
     if (seconds < 7200) return `${Math.round(seconds / 60)} min`;
 
     return `${Math.round(seconds / 3600)} h`;
-}
-
-export function formatMs(ms: number | null | undefined): string {
-    if (ms === null || ms === undefined) return '—';
-
-    return ms >= 100 ? `${ms.toFixed(0)} ms` : `${ms.toFixed(1)} ms`;
 }

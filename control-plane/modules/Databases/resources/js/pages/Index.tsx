@@ -1,15 +1,16 @@
+import { StatusBadge } from '@/components/forest/status';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
+import { formatBytes } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/react';
 import { formatDistanceToNow } from 'date-fns';
 import { Archive, Database, HardDrive, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { CreateInstanceDialog } from '../components/create-instance-dialog';
-import { StatusBadge, formatBytes } from '../components/database-ui';
 import { type BackupRow, type CreateOptions, type DatabaseInstance } from '../types';
 
 interface Props {
