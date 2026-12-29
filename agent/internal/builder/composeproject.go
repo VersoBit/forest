@@ -152,7 +152,7 @@ func (l *composeLoader) file(rel, base string, depth int) (map[string]any, error
 	rebaseDoc(doc, base)
 	services, _ := doc["services"].(map[string]any)
 	for name := range services {
-		svc, err := l.extend(rel, base, doc, name, depth, map[string]bool{})
+		svc, err := l.extend(rel, doc, name, depth, map[string]bool{})
 		if err != nil {
 			return nil, err
 		}
@@ -162,7 +162,7 @@ func (l *composeLoader) file(rel, base string, depth int) (map[string]any, error
 }
 
 // extend resolves `extends` of one (already rebased) service of doc, read from rel.
-func (l *composeLoader) extend(rel, base string, doc map[string]any, name string, depth int, seen map[string]bool) (map[string]any, error) {
+func (l *composeLoader) extend(rel string, doc map[string]any, name string, depth int, seen map[string]bool) (map[string]any, error) {
 	services, _ := doc["services"].(map[string]any)
 	svc, _ := deepCopy(services[name]).(map[string]any)
 	if svc == nil {
@@ -191,7 +191,7 @@ func (l *composeLoader) extend(rel, base string, doc map[string]any, name string
 	}
 	var parent map[string]any
 	if file == "" {
-		p, err := l.extend(rel, base, doc, target, depth, seen)
+		p, err := l.extend(rel, doc, target, depth, seen)
 		if err != nil {
 			return nil, err
 		}
@@ -218,7 +218,7 @@ func (l *composeLoader) extend(rel, base string, doc map[string]any, name string
 		if _, ok := osvc[target]; !ok {
 			return nil, fmt.Errorf("compose service %s: extends unknown service %s in %s", name, target, extRel)
 		}
-		p, err := l.extend(extRel, path.Dir(extRel), other, target, depth+1, seen)
+		p, err := l.extend(extRel, other, target, depth+1, seen)
 		if err != nil {
 			return nil, err
 		}

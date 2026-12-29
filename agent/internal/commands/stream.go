@@ -15,6 +15,17 @@ const maxChunk = 32 << 10
 // flushEvery bounds latency of buffered output.
 const flushEvery = 200 * time.Millisecond
 
+// discardStream drops all output and progress (for work no command is waiting for).
+type discardStream struct{}
+
+func (discardStream) Stdout() io.Writer   { return io.Discard }
+func (discardStream) Stderr() io.Writer   { return io.Discard }
+func (discardStream) Progress(float64)    {}
+func (discardStream) Emit(string, string) {}
+
+// DiscardStream returns a Stream that discards all output and events.
+func DiscardStream() Stream { return discardStream{} }
+
 // stream assigns per-command seq numbers and coalesces output writes into chunked events.
 type stream struct {
 	id   string

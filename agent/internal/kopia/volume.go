@@ -70,7 +70,7 @@ type VolumeBackupResult struct {
 func (s *Service) VolumeBackup(ctx context.Context, p VolumeBackupPayload, st commands.Stream) (any, error) {
 	start := time.Now()
 	if !volSrcPathRe.MatchString(p.SourcePath) {
-		return nil, payloadErr("invalid source_path %q", p.SourcePath)
+		return nil, commands.PayloadErrorf("invalid source_path %q", p.SourcePath)
 	}
 	if err := s.d.Volumes.Check(p.Volume); err != nil {
 		return nil, err
@@ -147,7 +147,7 @@ type VolumeRestoreResult struct {
 func (s *Service) VolumeRestore(ctx context.Context, p VolumeRestorePayload, st commands.Stream) (any, error) {
 	start := time.Now()
 	if !kopiaRootIDRe.MatchString(p.RootID) {
-		return nil, payloadErr("invalid root_id %q", p.RootID)
+		return nil, commands.PayloadErrorf("invalid root_id %q", p.RootID)
 	}
 	if err := s.d.Volumes.Check(p.Volume); err != nil {
 		return nil, err
@@ -182,13 +182,13 @@ func (s *Service) VolumeRestore(ctx context.Context, p VolumeRestorePayload, st 
 
 	case "paths":
 		if len(p.Paths) == 0 || len(p.Paths) > 200 {
-			return nil, payloadErr("paths must contain 1..200 relative entries")
+			return nil, commands.PayloadErrorf("paths must contain 1..200 relative entries")
 		}
 		cleanPaths := make([]string, 0, len(p.Paths))
 		for _, raw := range p.Paths {
 			rel, err := cleanRelPath(raw)
 			if err != nil {
-				return nil, payloadErr("invalid path %q: %v", raw, err)
+				return nil, commands.PayloadErrorf("invalid path %q: %v", raw, err)
 			}
 			cleanPaths = append(cleanPaths, rel)
 		}
@@ -196,7 +196,7 @@ func (s *Service) VolumeRestore(ctx context.Context, p VolumeRestorePayload, st 
 		if strings.TrimSpace(p.TargetSubpath) != "" {
 			var err error
 			if targetSub, err = cleanRelPath(p.TargetSubpath); err != nil {
-				return nil, payloadErr("invalid target_subpath %q: %v", p.TargetSubpath, err)
+				return nil, commands.PayloadErrorf("invalid target_subpath %q: %v", p.TargetSubpath, err)
 			}
 		}
 
@@ -250,7 +250,7 @@ func (s *Service) VolumeRestore(ctx context.Context, p VolumeRestorePayload, st 
 		}, nil
 
 	default:
-		return nil, payloadErr("mode must be volume or paths")
+		return nil, commands.PayloadErrorf("mode must be volume or paths")
 	}
 }
 
@@ -270,13 +270,13 @@ func (p VolumeDrillPayload) Secrets() []string { return p.Kopia.Secrets() }
 func (s *Service) VolumeDrill(ctx context.Context, p VolumeDrillPayload, st commands.Stream) (any, error) {
 	start := time.Now()
 	if !idRe.MatchString(p.Drill) {
-		return nil, payloadErr("invalid drill id %q", p.Drill)
+		return nil, commands.PayloadErrorf("invalid drill id %q", p.Drill)
 	}
 	if !kopiaRootIDRe.MatchString(p.RootID) {
-		return nil, payloadErr("invalid root_id %q", p.RootID)
+		return nil, commands.PayloadErrorf("invalid root_id %q", p.RootID)
 	}
 	if p.UncompressedBytes < 0 || p.Checks.TolerancePercent < 0 || p.Checks.TolerancePercent > 100 {
-		return nil, payloadErr("sizes and the tolerance must be positive (tolerance at most 100)")
+		return nil, commands.PayloadErrorf("sizes and the tolerance must be positive (tolerance at most 100)")
 	}
 	res := volumes.DrillResult{Status: "passed", Checks: []volumes.DrillCheck{}}
 	done := func() (any, error) {

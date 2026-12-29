@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/VersoBit/forest/agent/internal/cgroup"
@@ -59,9 +58,7 @@ type WorkloadCollector struct {
 	out       Emitter
 	now       func() time.Time
 
-	enabled  atomic.Bool
-	interval atomic.Int64
-	wake     chan struct{}
+	*Scheduler
 
 	mu      sync.Mutex
 	sites   []otlp.Site
@@ -120,24 +117,8 @@ type containerInfo struct {
 
 // NewWorkloadCollector creates an enabled collector with a 15 s interval. engine may be nil (no Docker).
 func NewWorkloadCollector(fs hostfs.FS, engine ContainerEngine, out Emitter) *WorkloadCollector {
-	c := &WorkloadCollector{fs: fs, engine: engine, out: out, now: time.Now, wake: make(chan struct{}, 1),
+	return &WorkloadCollector{fs: fs, engine: engine, out: out, now: time.Now, Scheduler: NewScheduler(),
 		cts: map[string]*containerInfo{}, users: map[string]*userCounter{}, origins: map[int]procOrigin{}}
-	c.enabled.Store(true)
-	c.interval.Store(int64(15 * time.Second))
-	return c
-}
-
-// Configure hot-reloads enablement and interval (shared with host metrics).
-func (c *WorkloadCollector) Configure(enabled bool, interval time.Duration) {
-	if interval < time.Second {
-		interval = 15 * time.Second
-	}
-	c.enabled.Store(enabled)
-	c.interval.Store(int64(interval))
-	select {
-	case c.wake <- struct{}{}:
-	default:
-	}
 }
 
 // SetSites hot-reloads the server's sites (telemetry.configure): they map site_<slug> slices back to slugs and name
@@ -157,23 +138,11 @@ func (c *WorkloadCollector) Sites() []otlp.Site {
 
 // Run emits workload metrics every interval until ctx is done.
 func (c *WorkloadCollector) Run(ctx context.Context) {
-	for {
-		t := time.NewTimer(time.Duration(c.interval.Load()))
-		select {
-		case <-ctx.Done():
-			t.Stop()
-			return
-		case <-c.wake:
-			t.Stop()
-			continue
-		case <-t.C:
+	c.Scheduler.Run(ctx, func() {
+		for _, rm := range c.Collect(ctx) {
+			c.out.EmitMetrics(rm)
 		}
-		if c.enabled.Load() {
-			for _, rm := range c.Collect(ctx) {
-				c.out.EmitMetrics(rm)
-			}
-		}
-	}
+	})
 }
 
 // Value presence flags of a usage.
@@ -250,10 +219,6 @@ func (o owners) add(key string, res []*commonpb.KeyValue, p point) {
 		o[key] = &owner{res: res}
 	}
 	o[key].points = append(o[key].points, p)
-}
-
-func workloadAttrs(kind, name string, extra ...*commonpb.KeyValue) []*commonpb.KeyValue {
-	return append([]*commonpb.KeyValue{str("forest.workload.kind", kind), str("forest.workload.name", name)}, extra...)
 }
 
 // Collect samples every workload once.
@@ -367,7 +332,7 @@ func (c *WorkloadCollector) collectContainers(ctx context.Context, out owners, s
 		if len(ct.Names) > 0 {
 			name = strings.TrimPrefix(ct.Names[0], "/")
 		}
-		attrs := workloadAttrs("container", name, str("container.id", ct.ID))
+		attrs := otlp.WorkloadAttrs("container", name, otlp.Str("container.id", ct.ID))
 		service := ct.Labels[labelService]
 		if service == "" {
 			service = ct.Labels[docker.LabelComposeService]
@@ -379,15 +344,15 @@ func (c *WorkloadCollector) collectContainers(ctx context.Context, out owners, s
 		}
 		c.mu.Unlock()
 		if service != "" {
-			attrs = append(attrs, str("forest.compose.service", service))
+			attrs = append(attrs, otlp.Str("forest.compose.service", service))
 		}
 		p := point{attrs: attrs, u: u}
 		if inst != "" {
-			out.add("db/"+inst, []*commonpb.KeyValue{str("service.name", dbService), str("forest.db.instance.id", inst)}, p)
+			out.add("db/"+inst, []*commonpb.KeyValue{otlp.Str("service.name", dbService), otlp.Str("forest.db.instance.id", inst)}, p)
 			continue
 		}
 		slugs[site] = true
-		out.add("site/"+site, []*commonpb.KeyValue{str("service.name", site)}, p)
+		out.add("site/"+site, []*commonpb.KeyValue{otlp.Str("service.name", site)}, p)
 	}
 	c.mu.Lock()
 	for id := range c.cts {
@@ -581,9 +546,9 @@ func (c *WorkloadCollector) collectSlices(sites []otlp.Site, own map[string]stri
 			if slug, ok = byKey[strings.TrimPrefix(key, "site_")]; !ok {
 				continue
 			}
-			ownerKey, res = "site/"+slug, []*commonpb.KeyValue{str("service.name", slug)}
+			ownerKey, res = "site/"+slug, []*commonpb.KeyValue{otlp.Str("service.name", slug)}
 		case strings.HasPrefix(key, "worker_"), strings.HasPrefix(key, "daemon_"):
-			ownerKey, res = "slice/"+key, []*commonpb.KeyValue{str("service.name", otlp.AgentService), str("forest.slice", key)}
+			ownerKey, res = "slice/"+key, []*commonpb.KeyValue{otlp.Str("service.name", otlp.AgentService), otlp.Str("forest.slice", key)}
 		default:
 			continue
 		}
@@ -605,11 +570,11 @@ func (c *WorkloadCollector) collectSlices(sites []otlp.Site, own map[string]stri
 			if withContainers[slug] {
 				// The site's containers are measured already; a slice holding them (a custom cgroup parent) would count
 				// them twice. Only its limits are reported.
-				out.add(ownerKey, res, point{attrs: workloadAttrs("slice", key), u: usage{cpuLimit: s.CPULimit, memLimit: s.MemLimit, pidsLimit: s.PidsLimit}})
+				out.add(ownerKey, res, point{attrs: otlp.WorkloadAttrs("slice", key), u: usage{cpuLimit: s.CPULimit, memLimit: s.MemLimit, pidsLimit: s.PidsLimit}})
 				continue
 			}
 		}
-		out.add(ownerKey, res, point{attrs: workloadAttrs("slice", key), u: fromCgroup(s)})
+		out.add(ownerKey, res, point{attrs: otlp.WorkloadAttrs("slice", key), u: fromCgroup(s)})
 	}
 	return withSlice
 }
@@ -715,13 +680,10 @@ func (c *WorkloadCollector) collectUsers(own map[string]string, shared map[strin
 		}
 	}
 	emit := func(w want, key, kind, name string) {
-		if !wanted[key] {
-			return
-		}
 		t := totals[key]
 		u := usage{has: hasCPU | hasMem | hasIO | hasPids, cpuSec: float64(t.cpuTicks) / userHZ, memUsed: t.rss,
 			read: int64(t.read), write: int64(t.write), pids: t.pids}
-		out.add("site/"+w.slug, []*commonpb.KeyValue{str("service.name", w.slug)}, point{attrs: workloadAttrs(kind, name), u: u})
+		out.add("site/"+w.slug, []*commonpb.KeyValue{otlp.Str("service.name", w.slug)}, point{attrs: otlp.WorkloadAttrs(kind, name), u: u})
 	}
 	for _, w := range wantOwn {
 		if uid, ok := uidOf(w.user); ok {
@@ -733,10 +695,6 @@ func (c *WorkloadCollector) collectUsers(own map[string]string, shared map[strin
 			emit(w, siteKey(w.slug), "processes", w.slug)
 		}
 	}
-}
-
-func with(attrs []*commonpb.KeyValue, kv ...*commonpb.KeyValue) []*commonpb.KeyValue {
-	return append(append(make([]*commonpb.KeyValue, 0, len(attrs)+len(kv)), attrs...), kv...)
 }
 
 // encode turns the owners into ResourceMetrics, sorted by owner for stable output.
@@ -771,10 +729,10 @@ func (c *WorkloadCollector) encode(all owners) []*metricspb.ResourceMetrics {
 				per = append(per, in(u.periods, a))
 			}
 			if u.has&hasMem != 0 {
-				mem = append(mem, in(u.memUsed, with(a, str("forest.memory.type", "used"))))
+				mem = append(mem, in(u.memUsed, otlp.With(a, otlp.Str("forest.memory.type", "used"))))
 			}
 			if u.has&hasCache != 0 {
-				mem = append(mem, in(u.memCache, with(a, str("forest.memory.type", "cache"))))
+				mem = append(mem, in(u.memCache, otlp.With(a, otlp.Str("forest.memory.type", "cache"))))
 			}
 			if u.memLimit > 0 {
 				memLim = append(memLim, in(u.memLimit, a))
@@ -783,10 +741,10 @@ func (c *WorkloadCollector) encode(all owners) []*metricspb.ResourceMetrics {
 				oom = append(oom, in(u.oomKills, a))
 			}
 			if u.has&hasIO != 0 {
-				disk = append(disk, in(u.read, with(a, str("disk.io.direction", "read"))), in(u.write, with(a, str("disk.io.direction", "write"))))
+				disk = append(disk, in(u.read, otlp.With(a, otlp.Str("disk.io.direction", "read"))), in(u.write, otlp.With(a, otlp.Str("disk.io.direction", "write"))))
 			}
 			if u.has&hasNet != 0 {
-				netio = append(netio, in(u.rx, with(a, str("network.io.direction", "receive"))), in(u.tx, with(a, str("network.io.direction", "transmit"))))
+				netio = append(netio, in(u.rx, otlp.With(a, otlp.Str("network.io.direction", "receive"))), in(u.tx, otlp.With(a, otlp.Str("network.io.direction", "transmit"))))
 			}
 			if u.has&hasPids != 0 {
 				pids = append(pids, in(u.pids, a))
@@ -801,18 +759,18 @@ func (c *WorkloadCollector) encode(all owners) []*metricspb.ResourceMetrics {
 				ms = append(ms, m)
 			}
 		}
-		addM(counter("forest.workload.cpu.time", "s", cpu...), len(cpu))
-		addM(gauge("forest.workload.cpu.limit", "{cpu}", cpuLim...), len(cpuLim))
-		addM(counter("forest.workload.cpu.throttled.time", "s", thrT...), len(thrT))
-		addM(counter("forest.workload.cpu.throttled.periods", "{period}", thrP...), len(thrP))
-		addM(counter("forest.workload.cpu.periods", "{period}", per...), len(per))
-		addM(gauge("forest.workload.memory.usage", "By", mem...), len(mem))
-		addM(gauge("forest.workload.memory.limit", "By", memLim...), len(memLim))
-		addM(counter("forest.workload.memory.oom_kills", "{kill}", oom...), len(oom))
-		addM(counter("forest.workload.disk.io", "By", disk...), len(disk))
-		addM(counter("forest.workload.network.io", "By", netio...), len(netio))
-		addM(gauge("forest.workload.pids", "{process}", pids...), len(pids))
-		addM(gauge("forest.workload.pids.limit", "{process}", pidsLim...), len(pidsLim))
+		addM(otlp.Counter("forest.workload.cpu.time", "s", cpu...), len(cpu))
+		addM(otlp.Gauge("forest.workload.cpu.limit", "{cpu}", cpuLim...), len(cpuLim))
+		addM(otlp.Counter("forest.workload.cpu.throttled.time", "s", thrT...), len(thrT))
+		addM(otlp.Counter("forest.workload.cpu.throttled.periods", "{period}", thrP...), len(thrP))
+		addM(otlp.Counter("forest.workload.cpu.periods", "{period}", per...), len(per))
+		addM(otlp.Gauge("forest.workload.memory.usage", "By", mem...), len(mem))
+		addM(otlp.Gauge("forest.workload.memory.limit", "By", memLim...), len(memLim))
+		addM(otlp.Counter("forest.workload.memory.oom_kills", "{kill}", oom...), len(oom))
+		addM(otlp.Counter("forest.workload.disk.io", "By", disk...), len(disk))
+		addM(otlp.Counter("forest.workload.network.io", "By", netio...), len(netio))
+		addM(otlp.Gauge("forest.workload.pids", "{process}", pids...), len(pids))
+		addM(otlp.Gauge("forest.workload.pids.limit", "{process}", pidsLim...), len(pidsLim))
 		if len(ms) == 0 {
 			continue
 		}

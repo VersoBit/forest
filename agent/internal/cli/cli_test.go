@@ -45,7 +45,7 @@ func newFakeCP(t *testing.T) *fakeCP {
 	return f
 }
 
-func (f *fakeCP) json(w http.ResponseWriter, code int, v any) {
+func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(v)
@@ -64,7 +64,7 @@ func (f *fakeCP) serve(w http.ResponseWriter, r *http.Request) {
 	defer f.mu.Unlock()
 	f.requests = append(f.requests, r.Method+" "+r.URL.Path)
 	if r.Header.Get("Authorization") != "Bearer "+token {
-		f.json(w, 401, map[string]string{"message": "Unauthenticated."})
+		writeJSON(w, 401, map[string]string{"message": "Unauthenticated."})
 		return
 	}
 	if r.Header.Get("Accept") != "application/json" {
@@ -84,47 +84,47 @@ func (f *fakeCP) serve(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Path
 	switch {
 	case p == api.PathMe:
-		f.json(w, 200, map[string]any{"data": map[string]any{
+		writeJSON(w, 200, map[string]any{"data": map[string]any{
 			"user":         map[string]any{"id": "u1", "name": "Ada", "email": "ada@acme.test"},
 			"organization": map[string]any{"id": "o1", "name": "Acme", "role": "owner"},
 			"token":        map[string]any{"name": "cli", "abilities": []string{"*"}},
 		}})
 	case p == api.PathOrganizations:
 		if f.orgsMissing {
-			f.json(w, 404, map[string]string{"message": "Not Found"})
+			writeJSON(w, 404, map[string]string{"message": "Not Found"})
 			return
 		}
-		f.json(w, 200, map[string]any{"data": []api.Organization{{ID: "o1", Name: "Acme", Role: "owner"}, {ID: "o2", Name: "Beta"}}})
+		writeJSON(w, 200, map[string]any{"data": []api.Organization{{ID: "o1", Name: "Acme", Role: "owner"}, {ID: "o2", Name: "Beta"}}})
 	case p == api.PathServers:
-		f.json(w, 200, map[string]any{"data": servers})
+		writeJSON(w, 200, map[string]any{"data": servers})
 	case r.Method == http.MethodPost && strings.HasSuffix(p, "/stack"):
 		php, _ := f.lastBody["php"].(map[string]any)
 		stack := map[string]any{"php": nil, "node": f.lastBody["node"]}
 		if php != nil {
 			stack["php"] = map[string]any{"runtime": php["runtime"], "versions": []string{"8.4"}, "default": "8.4"}
 		}
-		f.json(w, 202, map[string]any{"data": map[string]any{"stack": stack, "status": "provisioning", "command_id": "c1"}})
+		writeJSON(w, 202, map[string]any{"data": map[string]any{"stack": stack, "status": "provisioning", "command_id": "c1"}})
 	case strings.HasPrefix(p, "/api/v1/servers/"):
 		id := strings.TrimPrefix(p, "/api/v1/servers/")
 		for _, s := range servers {
 			if s.ID == id {
-				f.json(w, 200, map[string]any{"data": s})
+				writeJSON(w, 200, map[string]any{"data": s})
 				return
 			}
 		}
-		f.json(w, 404, map[string]string{"message": "Server not found."})
+		writeJSON(w, 404, map[string]string{"message": "Server not found."})
 	case p == api.PathSites:
-		f.json(w, 200, map[string]any{"data": []api.Site{site}})
+		writeJSON(w, 200, map[string]any{"data": []api.Site{site}})
 	case p == api.Path(api.PathSite, "site", "acme"):
-		f.json(w, 200, map[string]any{"data": site})
+		writeJSON(w, 200, map[string]any{"data": site})
 	case p == api.Path(api.PathSiteDeployments, "site", "acme") && r.Method == http.MethodPost:
 		if f.waiting != "" {
-			f.json(w, 201, map[string]any{"data": api.Deployment{ID: "01JDEP", Status: "waiting", WaitingReason: f.waiting}})
+			writeJSON(w, 201, map[string]any{"data": api.Deployment{ID: "01JDEP", Status: "waiting", WaitingReason: f.waiting}})
 			return
 		}
-		f.json(w, 201, map[string]any{"data": api.Deployment{ID: "01JDEP", Status: "queued", URL: f.srv.URL + "/deployments/01JDEP"}})
+		writeJSON(w, 201, map[string]any{"data": api.Deployment{ID: "01JDEP", Status: "queued", URL: f.srv.URL + "/deployments/01JDEP"}})
 	case p == api.Path(api.PathSiteRollback, "site", "acme") && r.Method == http.MethodPost:
-		f.json(w, 201, map[string]any{"data": api.Deployment{ID: "01JDEP", Status: "queued", Trigger: "rollback"}})
+		writeJSON(w, 201, map[string]any{"data": api.Deployment{ID: "01JDEP", Status: "queued", Trigger: "rollback"}})
 	case p == api.Path(api.PathDeployment, "deployment", "01JDEP"):
 		st := f.deployStatus[min(f.deployPolls, len(f.deployStatus)-1)]
 		f.deployPolls++
@@ -132,7 +132,7 @@ func (f *fakeCP) serve(w http.ResponseWriter, r *http.Request) {
 		if st == "failed" {
 			d.Error = "healthcheck failed on web-1"
 		}
-		f.json(w, 200, map[string]any{"data": d})
+		writeJSON(w, 200, map[string]any{"data": d})
 	case p == api.Path(api.PathDeploymentOutput, "deployment", "01JDEP"):
 		after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
 		// Reveal one more line per poll.
@@ -142,24 +142,24 @@ func (f *fakeCP) serve(w http.ResponseWriter, r *http.Request) {
 				out = append(out, l)
 			}
 		}
-		f.json(w, 200, map[string]any{"data": out})
+		writeJSON(w, 200, map[string]any{"data": out})
 	case p == api.Path(api.PathSiteReleases, "site", "acme"):
-		f.json(w, 200, map[string]any{"data": []api.Release{{ID: "01JREL2", Commit: "abcdef1234567", Active: true}, {ID: "01JREL1", Commit: "1234567abcdef"}}})
+		writeJSON(w, 200, map[string]any{"data": []api.Release{{ID: "01JREL2", Commit: "abcdef1234567", Active: true}, {ID: "01JREL1", Commit: "1234567abcdef"}}})
 	case p == api.Path(api.PathSiteEnv, "site", "acme"):
 		if r.Method == http.MethodPut {
 			f.env, _ = f.lastBody["content"].(string)
 			w.WriteHeader(204)
 			return
 		}
-		f.json(w, 200, map[string]any{"data": map[string]string{"content": f.env}})
+		writeJSON(w, 200, map[string]any{"data": map[string]string{"content": f.env}})
 	case p == api.Path(api.PathSiteLogs, "site", "acme"):
 		f.logPolls++
 		n := strconv.Itoa(f.logPolls)
-		f.json(w, 200, map[string]any{"data": []api.LogEntry{{At: "2026-09-26T10:00:0" + n + "Z", Level: "error", Source: "laravel", Server: "web-1", Message: "boom " + n}}, "meta": map[string]string{"cursor": "c" + n}})
+		writeJSON(w, 200, map[string]any{"data": []api.LogEntry{{At: "2026-09-26T10:00:0" + n + "Z", Level: "error", Source: "laravel", Server: "web-1", Message: "boom " + n}}, "meta": map[string]string{"cursor": "c" + n}})
 	case p == api.Path(api.PathSite, "site", "invalid"):
-		f.json(w, 422, map[string]any{"message": "The given data was invalid.", "errors": map[string][]string{"branch": {"The branch does not exist."}}})
+		writeJSON(w, 422, map[string]any{"message": "The given data was invalid.", "errors": map[string][]string{"branch": {"The branch does not exist."}}})
 	default:
-		f.json(w, 404, map[string]string{"message": "Not Found"})
+		writeJSON(w, 404, map[string]string{"message": "Not Found"})
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -80,10 +81,10 @@ func (s Settings) validate(e Engine) error {
 	if s.RequireTLS && !s.tls() {
 		return usageErr("settings: require_tls needs tls")
 	}
-	if s.Eviction != "" && !contains(evictionPolicies, s.Eviction) {
+	if s.Eviction != "" && !slices.Contains(evictionPolicies, s.Eviction) {
 		return usageErr("settings: unknown eviction policy %q", s.Eviction)
 	}
-	if s.Persistence != "" && !contains([]string{"rdb", "aof", "none"}, s.Persistence) {
+	if s.Persistence != "" && !slices.Contains([]string{"rdb", "aof", "none"}, s.Persistence) {
 		return usageErr("settings: persistence must be rdb, aof or none")
 	}
 	for _, b := range s.Bind {
@@ -107,15 +108,6 @@ func (s Settings) validate(e Engine) error {
 		return usageErr("settings: max_connections is not used by %s", e)
 	}
 	return nil
-}
-
-func contains(list []string, s string) bool {
-	for _, v := range list {
-		if v == s {
-			return true
-		}
-	}
-	return false
 }
 
 // RenderInput is everything a config depends on. Render is a pure function of it.

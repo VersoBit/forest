@@ -2,8 +2,9 @@ package configspec
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -39,7 +40,7 @@ func Resolve(doc any, env string) (resolved map[string]any, errs, warnings []Iss
 		units = map[string]any{}
 	}
 	overrides, _ := e["units"].(map[string]any)
-	for _, key := range sortedKeys(overrides) {
+	for _, key := range slices.Sorted(maps.Keys(overrides)) {
 		ov := overrides[key]
 		if ov == nil {
 			delete(units, key)
@@ -124,15 +125,6 @@ func clone(v any) any {
 	return v
 }
 
-func sortedKeys(m map[string]any) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
 // sources maps a pointer of the resolved document to the value's place in the file: the environment's override
 // when it set that value (or a list or scalar containing it), else the unit.
 type sources struct {
@@ -184,7 +176,7 @@ func checkReferences(resolved map[string]any, src sources) (errs, warnings []Iss
 	walk = func(v any, tokens []string) {
 		switch t := v.(type) {
 		case map[string]any:
-			for _, k := range sortedKeys(t) {
+			for _, k := range slices.Sorted(maps.Keys(t)) {
 				walk(t[k], append(append([]string{}, tokens...), k))
 			}
 		case []any:
@@ -241,22 +233,13 @@ func checkReferences(resolved map[string]any, src sources) (errs, warnings []Iss
 func exposes(unit map[string]any, key string) bool {
 	switch unit["type"] {
 	case "database":
-		return contains(DatabaseKeys, key)
+		return slices.Contains(DatabaseKeys, key)
 	case "redis":
-		return contains(RedisKeys, key)
+		return slices.Contains(RedisKeys, key)
 	}
 	env, _ := unit["env"].(map[string]any)
 	_, ok := env[key]
 	return ok
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 func dedupe(issues []Issue) []Issue {

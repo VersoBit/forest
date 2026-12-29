@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/countio"
 	"github.com/VersoBit/forest/agent/internal/docker"
 )
 
@@ -72,7 +73,7 @@ func (db *DB) apply(ctx context.Context, p InstancePayload, st commands.Stream) 
 		return nil, err
 	}
 	if p.Password == "" {
-		return nil, payloadErr("password is required")
+		return nil, commands.PayloadErrorf("password is required")
 	}
 	defer db.lock(s.ID)()
 	name := Container(s.ID)
@@ -409,8 +410,6 @@ func (db *DB) logTail(ctx context.Context, name string) string {
 
 // ---- restart / stop / delete ----
 
-// ---- restart / stop / delete ----
-
 // IDPayload names an instance.
 type IDPayload struct {
 	ID string `json:"id"`
@@ -508,16 +507,16 @@ func (p PasswordPayload) validate() error {
 		return err
 	}
 	if p.Password == "" && p.Mode != "retire" {
-		return payloadErr("password is required")
+		return commands.PayloadErrorf("password is required")
 	}
 	switch p.Mode {
 	case "", "replace", "retire":
 	case "add":
 		if !isKeyValue(p.Engine) {
-			return payloadErr("mode add is for redis / valkey")
+			return commands.PayloadErrorf("mode add is for redis / valkey")
 		}
 	default:
-		return payloadErr("unknown mode %q", p.Mode)
+		return commands.PayloadErrorf("unknown mode %q", p.Mode)
 	}
 	return nil
 }
@@ -680,7 +679,7 @@ type CopiedDatabase struct {
 func (db *DB) InstanceUpgrade(ctx context.Context, p UpgradePayload, st commands.Stream) (any, error) {
 	start := time.Now()
 	if p.Mode != "major" {
-		return nil, payloadErr("unknown mode %q", p.Mode)
+		return nil, commands.PayloadErrorf("unknown mode %q", p.Mode)
 	}
 	for _, e := range []UpgradeEnd{p.Source, p.Target} {
 		if err := checkID("id", e.ID); err != nil {
@@ -691,13 +690,13 @@ func (db *DB) InstanceUpgrade(ctx context.Context, p UpgradePayload, st commands
 		}
 	}
 	if p.Source.ID == p.Target.ID || isKeyValue(p.Source.Engine) || p.Source.Engine != p.Target.Engine {
-		return nil, payloadErr("a major upgrade copies between two instances of one SQL engine")
+		return nil, commands.PayloadErrorf("a major upgrade copies between two instances of one SQL engine")
 	}
 	if p.Network != "" && !envNetRe.MatchString(p.Network) {
-		return nil, payloadErr("invalid network %q", p.Network)
+		return nil, commands.PayloadErrorf("invalid network %q", p.Network)
 	}
 	if !aliasRe.MatchString(p.Alias) {
-		return nil, payloadErr("invalid alias %q", p.Alias)
+		return nil, commands.PayloadErrorf("invalid alias %q", p.Alias)
 	}
 	for _, d := range p.Databases {
 		if err := checkIdent("database", d.Name); err != nil {
@@ -821,7 +820,7 @@ func (db *DB) compareCounts(ctx context.Context, source, target, database string
 // copyDatabase pipes a logical backup of the source into a restore on the target and returns the bytes moved.
 func (db *DB) copyDatabase(ctx context.Context, source, target string, d UpgradeDatabase, engine string) (int64, error) {
 	pr, pw := io.Pipe()
-	cw := &countingWriter{w: pw}
+	cw := &countio.Writer{W: pw}
 	errSrc := make(chan error, 1)
 	go func() {
 		_, _, err := db.exec(ctx, source, nil, cw, nil, "backup", "logical", "--database", d.Name, "--out", "-")
@@ -841,5 +840,5 @@ func (db *DB) copyDatabase(ctx context.Context, source, target string, d Upgrade
 	if errDst != nil {
 		return 0, fmt.Errorf("restore %s: %w", d.Name, errDst)
 	}
-	return cw.n, nil
+	return cw.N, nil
 }

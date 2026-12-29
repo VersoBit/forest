@@ -4,18 +4,21 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"net"
 	"net/netip"
+	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/VersoBit/forest/agent/internal/hostfs"
 	"github.com/VersoBit/forest/agent/internal/metrics"
 	"github.com/VersoBit/forest/agent/internal/netcfg"
+	"github.com/VersoBit/forest/agent/internal/otlp"
 	"github.com/VersoBit/forest/agent/internal/runner"
 	"github.com/VersoBit/forest/agent/internal/transport"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
@@ -86,9 +89,7 @@ type Collector struct {
 	conntrack func(limit int) ([]Flow, bool, error)
 	wireguard func(ctx context.Context) ([]netcfg.PeerStats, error)
 
-	enabled  atomic.Bool
-	interval atomic.Int64
-	wake     chan struct{}
+	*metrics.Scheduler
 
 	mu            sync.Mutex
 	cfg           Config
@@ -133,30 +134,15 @@ func New(opts Options) *Collector {
 	}
 	d := &net.Dialer{}
 	c := &Collector{opts: opts, log: opts.Logger, now: time.Now, dial: d.DialContext, conntrack: dumpConntrack,
-		wake: make(chan struct{}, 1), seen: map[string]map[string]time.Time{}, owners: map[uint64]procOwner{},
+		Scheduler: metrics.NewScheduler(), seen: map[string]map[string]time.Time{}, owners: map[uint64]procOwner{},
 		peerIO: map[string]*peerCounter{}}
 	if opts.Runner != nil {
 		c.wireguard = func(ctx context.Context) ([]netcfg.PeerStats, error) { return netcfg.WireGuardStats(ctx, opts.Runner) }
 	}
-	c.enabled.Store(true)
-	c.interval.Store(int64(15 * time.Second))
 	if opts.EtcDir != "" {
 		c.loadConfig()
 	}
 	return c
-}
-
-// Configure hot-reloads enablement and interval (telemetry.configure metrics).
-func (c *Collector) Configure(enabled bool, interval time.Duration) {
-	if interval < time.Second {
-		interval = 15 * time.Second
-	}
-	c.enabled.Store(enabled)
-	c.interval.Store(int64(interval))
-	select {
-	case c.wake <- struct{}{}:
-	default:
-	}
 }
 
 // SetConfig replaces the control plane's configuration (probes, names).
@@ -168,20 +154,7 @@ func (c *Collector) SetConfig(cfg Config) {
 
 // Run collects every interval until ctx is done.
 func (c *Collector) Run(ctx context.Context) {
-	for {
-		t := time.NewTimer(time.Duration(c.interval.Load()))
-		select {
-		case <-ctx.Done():
-			t.Stop()
-			return
-		case <-c.wake:
-			t.Stop()
-			continue
-		case <-t.C:
-		}
-		if !c.enabled.Load() {
-			continue
-		}
+	c.Scheduler.Run(ctx, func() {
 		rms, report := c.Collect(ctx)
 		for _, rm := range rms {
 			c.opts.Out.EmitMetrics(rm)
@@ -189,7 +162,7 @@ func (c *Collector) Run(ctx context.Context) {
 		if report != nil {
 			c.send(ctx, report)
 		}
-	}
+	})
 }
 
 func (c *Collector) send(ctx context.Context, r *Report) {
@@ -236,7 +209,7 @@ func (c *Collector) Collect(ctx context.Context) ([]*metricspb.ResourceMetrics, 
 	now := c.now()
 	c.mu.Lock()
 	cfg := c.cfg
-	full := c.lastFull.IsZero() || now.Sub(c.lastFull) >= fullEvery-time.Duration(c.interval.Load())/2
+	full := c.lastFull.IsZero() || now.Sub(c.lastFull) >= fullEvery-time.Duration(c.Interval.Load())/2
 	window := 0
 	if full && !c.lastFull.IsZero() {
 		window = int(now.Sub(c.lastFull).Round(time.Second) / time.Second)
@@ -274,15 +247,15 @@ func (c *Collector) Collect(ctx context.Context) ([]*metricspb.ResourceMetrics, 
 	hostSocks, tr, ok := readSockets(fs, "/proc/1", maxSocketsPerNS)
 	truncated = truncated || tr
 	hostListening := listeningOf(hostSocks)
-	host := &workload{key: "host", owner: "host", res: []*commonpb.KeyValue{str("service.name", hostService)},
-		attrs: workloadAttrs("host", "host"), ns: "host", inHost: true, listening: hostListening,
+	host := &workload{key: "host", owner: "host", res: []*commonpb.KeyValue{otlp.Str("service.name", hostService)},
+		attrs: otlp.WorkloadAttrs("host", "host"), ns: "host", inHost: true, listening: hostListening,
 		rep: ReportWorkload{Kind: "host", Name: "host"}}
 	natives := map[string]*workload{}
 	native := func(slug string) *workload {
 		w := natives[slug]
 		if w == nil {
-			w = &workload{key: "native/" + slug, owner: "site/" + slug, res: []*commonpb.KeyValue{str("service.name", slug)},
-				attrs: workloadAttrs("processes", slug), ns: "host", inHost: true, listening: hostListening,
+			w = &workload{key: "native/" + slug, owner: "site/" + slug, res: []*commonpb.KeyValue{otlp.Str("service.name", slug)},
+				attrs: otlp.WorkloadAttrs("processes", slug), ns: "host", inHost: true, listening: hostListening,
 				rep: ReportWorkload{Kind: "processes", Name: slug, Site: slug}}
 			natives[slug] = w
 		}
@@ -315,7 +288,7 @@ func (c *Collector) Collect(ctx context.Context) ([]*metricspb.ResourceMetrics, 
 			}
 		}
 		wls = append(wls, host)
-		for _, slug := range sortedKeys(natives) {
+		for _, slug := range slices.Sorted(maps.Keys(natives)) {
 			if len(wls) >= maxWorkloads {
 				// Past the cap a site's sockets count for the host (the report's schema holds maxWorkloads).
 				host.socks = append(host.socks, natives[slug].socks...)
@@ -351,17 +324,17 @@ func (c *Collector) Collect(ctx context.Context) ([]*metricspb.ResourceMetrics, 
 		if !ok {
 			continue
 		}
-		attrs := workloadAttrs("container", ct.Name, str("container.id", ct.ID))
+		attrs := otlp.WorkloadAttrs("container", ct.Name, otlp.Str("container.id", ct.ID))
 		if ct.Service != "" {
-			attrs = append(attrs, str("forest.compose.service", ct.Service))
+			attrs = append(attrs, otlp.Str("forest.compose.service", ct.Service))
 		}
 		w := &workload{key: "ct/" + ct.ID, ns: ns, socks: socks, listening: listeningOf(socks), attrs: attrs,
 			rep: ReportWorkload{Kind: "container", Name: ct.Name, ContainerID: ct.ID, ComposeService: ct.Service}}
 		if ct.DBInstance != "" {
-			w.owner, w.res = "db/"+ct.DBInstance, []*commonpb.KeyValue{str("service.name", dbService), str("forest.db.instance.id", ct.DBInstance)}
+			w.owner, w.res = "db/"+ct.DBInstance, []*commonpb.KeyValue{otlp.Str("service.name", dbService), otlp.Str("forest.db.instance.id", ct.DBInstance)}
 			w.rep.DBInstance = ct.DBInstance
 		} else {
-			w.owner, w.res = "site/"+ct.Site, []*commonpb.KeyValue{str("service.name", ct.Site)}
+			w.owner, w.res = "site/"+ct.Site, []*commonpb.KeyValue{otlp.Str("service.name", ct.Site)}
 			w.rep.Site = ct.Site
 		}
 		wls = append(wls, w)
@@ -393,15 +366,6 @@ func (c *Collector) Collect(ctx context.Context) ([]*metricspb.ResourceMetrics, 
 		}
 	}
 	return c.encode(wls, usage, haveCT, report, now), report
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }
 
 // containerLabel is a container's peer name: db:<instance id>, site:<slug> or site:<slug>/<compose service>.
@@ -620,9 +584,11 @@ func (c *Collector) resolveOwners(host *workload, inodeSite map[uint64]string, _
 	unknown := map[uint64]bool{}
 	for inode := range listening {
 		o, ok := c.owners[inode]
-		if ok && procStart(c.opts.FS, o.pid) != o.start {
-			delete(c.owners, inode)
-			ok = false
+		if ok {
+			if start, _ := hostfs.ProcStart(c.opts.FS, o.pid); start != o.start {
+				delete(c.owners, inode)
+				ok = false
+			}
 		}
 		if !ok {
 			unknown[inode] = true
@@ -859,7 +825,7 @@ func (c *Collector) peerCounter(w *workload, label, dir string) *peerCounter {
 	k := w.key + "|" + label + "|" + dir
 	pc := c.peerIO[k]
 	if pc == nil {
-		pc = &peerCounter{owner: w.owner, workload: w.key, attrs: with(w.attrs, str("forest.net.peer", label), str("forest.net.direction", dir))}
+		pc = &peerCounter{owner: w.owner, workload: w.key, attrs: otlp.With(w.attrs, otlp.Str("forest.net.peer", label), otlp.Str("forest.net.direction", dir))}
 		c.peerIO[k] = pc
 	}
 	return pc
@@ -871,7 +837,7 @@ func (c *Collector) wireGuard(ctx context.Context, cfg Config, now time.Time) []
 	if c.wireguard == nil {
 		return out
 	}
-	if confs, _ := filepathGlob(c.opts.FS, "/etc/wireguard/*.conf"); len(confs) == 0 {
+	if confs, _ := filepath.Glob(c.opts.FS.P("/etc/wireguard/*.conf")); len(confs) == 0 {
 		return out
 	}
 	wctx, cancel := context.WithTimeout(ctx, 10*time.Second)

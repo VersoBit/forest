@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/otlp"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
@@ -67,15 +68,60 @@ type Emitter interface {
 	EmitMetrics(*metricspb.ResourceMetrics)
 }
 
+// Scheduler is the shared enable/disable, interval and wake state of a metrics collector.
+type Scheduler struct {
+	Enabled  atomic.Bool
+	Interval atomic.Int64
+	Wake     chan struct{}
+}
+
+// NewScheduler returns an enabled scheduler with a 15 s interval.
+func NewScheduler() *Scheduler {
+	s := &Scheduler{Wake: make(chan struct{}, 1)}
+	s.Enabled.Store(true)
+	s.Interval.Store(int64(15 * time.Second))
+	return s
+}
+
+// Configure hot-reloads enablement and interval (telemetry.configure metrics).
+func (s *Scheduler) Configure(enabled bool, interval time.Duration) {
+	if interval < time.Second {
+		interval = 15 * time.Second
+	}
+	s.Enabled.Store(enabled)
+	s.Interval.Store(int64(interval))
+	select {
+	case s.Wake <- struct{}{}:
+	default:
+	}
+}
+
+// Run calls pass on every interval until ctx is done.
+func (s *Scheduler) Run(ctx context.Context, pass func()) {
+	for {
+		t := time.NewTimer(time.Duration(s.Interval.Load()))
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return
+		case <-s.Wake:
+			t.Stop()
+			continue
+		case <-t.C:
+		}
+		if s.Enabled.Load() {
+			pass()
+		}
+	}
+}
+
 // Collector periodically converts /proc samples into OTLP metrics.
 type Collector struct {
 	s   *Sampler
 	out Emitter
 	now func() time.Time
 
-	enabled  atomic.Bool
-	interval atomic.Int64
-	wake     chan struct{}
+	*Scheduler
 
 	mu      sync.Mutex
 	prevCPU *CPUTimes
@@ -83,57 +129,16 @@ type Collector struct {
 
 // NewCollector creates an enabled collector with a 15 s interval.
 func NewCollector(s *Sampler, out Emitter) *Collector {
-	c := &Collector{s: s, out: out, now: time.Now, wake: make(chan struct{}, 1)}
-	c.enabled.Store(true)
-	c.interval.Store(int64(15 * time.Second))
-	return c
-}
-
-// Configure hot-reloads enablement and interval.
-func (c *Collector) Configure(enabled bool, interval time.Duration) {
-	if interval < time.Second {
-		interval = 15 * time.Second
-	}
-	c.enabled.Store(enabled)
-	c.interval.Store(int64(interval))
-	select {
-	case c.wake <- struct{}{}:
-	default:
-	}
+	return &Collector{s: s, out: out, now: time.Now, Scheduler: NewScheduler()}
 }
 
 // Run emits metrics every interval until ctx is done.
 func (c *Collector) Run(ctx context.Context) {
-	for {
-		t := time.NewTimer(time.Duration(c.interval.Load()))
-		select {
-		case <-ctx.Done():
-			t.Stop()
-			return
-		case <-c.wake:
-			t.Stop()
-			continue
-		case <-t.C:
+	c.Scheduler.Run(ctx, func() {
+		if rm := c.Collect(); rm != nil {
+			c.out.EmitMetrics(rm)
 		}
-		if c.enabled.Load() {
-			if rm := c.Collect(); rm != nil {
-				c.out.EmitMetrics(rm)
-			}
-		}
-	}
-}
-
-func gauge(name, unit string, pts ...*metricspb.NumberDataPoint) *metricspb.Metric {
-	return &metricspb.Metric{Name: name, Unit: unit, Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: pts}}}
-}
-
-func counter(name, unit string, pts ...*metricspb.NumberDataPoint) *metricspb.Metric {
-	return &metricspb.Metric{Name: name, Unit: unit, Data: &metricspb.Metric_Sum{Sum: &metricspb.Sum{
-		DataPoints: pts, IsMonotonic: true, AggregationTemporality: metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_CUMULATIVE}}}
-}
-
-func str(k, v string) *commonpb.KeyValue {
-	return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: v}}}
+	})
 }
 
 // Collect samples all sources once and returns an OTLP ResourceMetrics (nil if nothing readable).
@@ -150,7 +155,7 @@ func (c *Collector) Collect() *metricspb.ResourceMetrics {
 	}
 	if up, err := ReadUptime(fs); err == nil {
 		start = now - uint64(up*1e9)
-		ms = append(ms, gauge("system.uptime", "s", dbl(up)))
+		ms = append(ms, otlp.Gauge("system.uptime", "s", dbl(up)))
 	}
 	if cur, err := ReadCPU(fs); err == nil {
 		c.mu.Lock()
@@ -160,63 +165,63 @@ func (c *Collector) Collect() *metricspb.ResourceMetrics {
 		}
 		c.prevCPU = &cur
 		c.mu.Unlock()
-		ms = append(ms, gauge("system.cpu.utilization", "1", dbl(Utilization(prev, cur))))
+		ms = append(ms, otlp.Gauge("system.cpu.utilization", "1", dbl(Utilization(prev, cur))))
 		const hz = 100.0 // USER_HZ
 		st := func(state string, j uint64) *metricspb.NumberDataPoint {
-			return dbl(float64(j)/hz, str("cpu.mode", state))
+			return dbl(float64(j)/hz, otlp.Str("cpu.mode", state))
 		}
-		ms = append(ms, counter("system.cpu.time", "s", st("user", cur.User), st("nice", cur.Nice), st("system", cur.System),
+		ms = append(ms, otlp.Counter("system.cpu.time", "s", st("user", cur.User), st("nice", cur.Nice), st("system", cur.System),
 			st("idle", cur.Idle), st("iowait", cur.IOWait), st("interrupt", cur.IRQ+cur.SoftIRQ), st("steal", cur.Steal)))
 	}
 	if n, err := ReadLogicalCPUs(fs); err == nil {
-		ms = append(ms, gauge("system.cpu.logical.count", "{cpu}", in(int64(n))))
+		ms = append(ms, otlp.Gauge("system.cpu.logical.count", "{cpu}", in(int64(n))))
 	}
 	if l, err := ReadLoad(fs); err == nil {
-		ms = append(ms, gauge("system.cpu.load_average.1m", "{thread}", dbl(l[0])),
-			gauge("system.cpu.load_average.5m", "{thread}", dbl(l[1])),
-			gauge("system.cpu.load_average.15m", "{thread}", dbl(l[2])))
+		ms = append(ms, otlp.Gauge("system.cpu.load_average.1m", "{thread}", dbl(l[0])),
+			otlp.Gauge("system.cpu.load_average.5m", "{thread}", dbl(l[1])),
+			otlp.Gauge("system.cpu.load_average.15m", "{thread}", dbl(l[2])))
 	}
 	if m, err := ReadMem(fs); err == nil {
-		ms = append(ms, gauge("system.memory.usage", "By",
-			in(m.Used(), str("system.memory.state", "used")), in(m.Free, str("system.memory.state", "free")),
-			in(m.Cached, str("system.memory.state", "cached")), in(m.Buffers, str("system.memory.state", "buffers"))),
-			gauge("system.memory.limit", "By", in(m.Total)),
-			gauge("system.memory.utilization", "1", dbl(safeDiv(m.Used(), m.Total))))
+		ms = append(ms, otlp.Gauge("system.memory.usage", "By",
+			in(m.Used(), otlp.Str("system.memory.state", "used")), in(m.Free, otlp.Str("system.memory.state", "free")),
+			in(m.Cached, otlp.Str("system.memory.state", "cached")), in(m.Buffers, otlp.Str("system.memory.state", "buffers"))),
+			otlp.Gauge("system.memory.limit", "By", in(m.Total)),
+			otlp.Gauge("system.memory.utilization", "1", dbl(safeDiv(m.Used(), m.Total))))
 		if m.SwapTotal > 0 {
-			ms = append(ms, gauge("system.paging.usage", "By", in(m.SwapTotal-m.SwapFree, str("system.paging.state", "used")), in(m.SwapFree, str("system.paging.state", "free"))))
+			ms = append(ms, otlp.Gauge("system.paging.usage", "By", in(m.SwapTotal-m.SwapFree, otlp.Str("system.paging.state", "used")), in(m.SwapFree, otlp.Str("system.paging.state", "free"))))
 		}
 	}
 	if u, err := ReadFS(fs, "/"); err == nil {
-		mp := str("system.filesystem.mountpoint", "/")
-		ms = append(ms, gauge("system.filesystem.usage", "By", in(u.Used, mp, str("system.filesystem.state", "used")), in(u.Free, mp, str("system.filesystem.state", "free"))),
-			gauge("system.filesystem.utilization", "1", dbl(safeDiv(u.Used, u.Total), mp)))
+		mp := otlp.Str("system.filesystem.mountpoint", "/")
+		ms = append(ms, otlp.Gauge("system.filesystem.usage", "By", in(u.Used, mp, otlp.Str("system.filesystem.state", "used")), in(u.Free, mp, otlp.Str("system.filesystem.state", "free"))),
+			otlp.Gauge("system.filesystem.utilization", "1", dbl(safeDiv(u.Used, u.Total), mp)))
 	}
 	if devs, err := ReadNetDev(fs); err == nil && len(devs) > 0 {
 		var io, pk, er []*metricspb.NumberDataPoint
 		for _, d := range devs {
-			dev := str("network.interface.name", d.Name)
-			rx, tx := str("network.io.direction", "receive"), str("network.io.direction", "transmit")
+			dev := otlp.Str("network.interface.name", d.Name)
+			rx, tx := otlp.Str("network.io.direction", "receive"), otlp.Str("network.io.direction", "transmit")
 			io = append(io, in(int64(d.RxBytes), dev, rx), in(int64(d.TxBytes), dev, tx))
 			pk = append(pk, in(int64(d.RxPkts), dev, rx), in(int64(d.TxPkts), dev, tx))
 			er = append(er, in(int64(d.RxErrs), dev, rx), in(int64(d.TxErrs), dev, tx))
 		}
-		ms = append(ms, counter("system.network.io", "By", io...), counter("system.network.packets", "{packet}", pk...), counter("system.network.errors", "{error}", er...))
+		ms = append(ms, otlp.Counter("system.network.io", "By", io...), otlp.Counter("system.network.packets", "{packet}", pk...), otlp.Counter("system.network.errors", "{error}", er...))
 	}
 	if disks, err := ReadDiskStats(fs); err == nil && len(disks) > 0 {
 		var io, ops []*metricspb.NumberDataPoint
 		for _, d := range disks {
-			dev := str("system.device", d.Name)
-			r, w := str("disk.io.direction", "read"), str("disk.io.direction", "write")
+			dev := otlp.Str("system.device", d.Name)
+			r, w := otlp.Str("disk.io.direction", "read"), otlp.Str("disk.io.direction", "write")
 			io = append(io, in(int64(d.ReadBytes), dev, r), in(int64(d.WriteBytes), dev, w))
 			ops = append(ops, in(int64(d.ReadOps), dev, r), in(int64(d.WriteOps), dev, w))
 		}
-		ms = append(ms, counter("system.disk.io", "By", io...), counter("system.disk.operations", "{operation}", ops...))
+		ms = append(ms, otlp.Counter("system.disk.io", "By", io...), otlp.Counter("system.disk.operations", "{operation}", ops...))
 	}
 	if len(ms) == 0 {
 		return nil
 	}
 	return &metricspb.ResourceMetrics{
-		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{str("service.name", "forest-host")}},
+		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{otlp.Str("service.name", "forest-host")}},
 		ScopeMetrics: []*metricspb.ScopeMetrics{{
 			Scope:   &commonpb.InstrumentationScope{Name: "forest-agent/metrics"},
 			Metrics: ms,
