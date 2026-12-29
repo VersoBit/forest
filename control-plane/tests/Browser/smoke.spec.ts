@@ -1,7 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { existsSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { storageStatePath } from './global-setup';
+import { open, shot } from './helpers';
 import { globalAllowedConsole, globalAllowedFailures, params, routes, slugFor, type BrowserRoute } from './routes';
 
 const THEMES = ['dark', 'light'] as const;
@@ -9,7 +8,6 @@ const WIDTHS = [
     { name: 'desktop', width: 1440, height: 900 },
     { name: 'mobile', width: 390, height: 844 },
 ] as const;
-const SCREENSHOTS = join(import.meta.dirname, 'screenshots');
 
 /** Resolve `:param` placeholders once per worker by scraping the listing pages. */
 const resolved = new Map<string, string | null>();
@@ -101,16 +99,7 @@ for (const theme of THEMES) {
                 test.skip(path === null, `no data to resolve ${route.path}`);
 
                 for (const viewport of WIDTHS) {
-                    const context = await browser.newContext({
-                        baseURL: base,
-                        ignoreHTTPSErrors: true,
-                        viewport: { width: viewport.width, height: viewport.height },
-                        storageState: route.guest || !existsSync(storageStatePath) ? undefined : storageStatePath,
-                        colorScheme: theme,
-                        reducedMotion: 'reduce',
-                    });
-                    await context.addCookies([{ name: 'appearance', value: theme, url: origin }]);
-                    const page = await context.newPage();
+                    const { context, page } = await open(browser, base, { theme, guest: route.guest, errors: 'none', viewport });
                     const problems = watch(page, route, origin);
 
                     const response = await page.goto(path!, { waitUntil: 'networkidle' });
@@ -138,9 +127,8 @@ for (const theme of THEMES) {
                         return { scrollWidth: root.scrollWidth, clientWidth: root.clientWidth, offenders };
                     });
 
-                    mkdirSync(join(SCREENSHOTS, theme), { recursive: true });
                     const suffix = viewport.name === 'desktop' ? '' : `.${viewport.name}`;
-                    await page.screenshot({ path: join(SCREENSHOTS, theme, `${slugFor(route.path)}${suffix}.png`), fullPage: true });
+                    await shot(page, theme, `${slugFor(route.path)}${suffix}`, { fullPage: true, settleMs: 0 });
 
                     expect.soft(problems.console, `console errors on ${path} @${viewport.width}`).toEqual([]);
                     expect.soft(problems.requests, `failed requests on ${path} @${viewport.width}`).toEqual([]);

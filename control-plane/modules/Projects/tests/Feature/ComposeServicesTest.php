@@ -4,7 +4,6 @@ use Forest\Databases\Contracts\Data\DatabaseData;
 use Forest\Databases\Contracts\DatabaseProvisioner;
 use Forest\Identity\Contracts\Role;
 use Forest\Projects\Contracts\VariableReferences;
-use Forest\Servers\Domain\Models\Server;
 use Forest\Sites\Application\ComposeSettings;
 use Forest\Sites\Contracts\ComposeServiceExtraction;
 use Forest\Sites\Contracts\ComposeSites;

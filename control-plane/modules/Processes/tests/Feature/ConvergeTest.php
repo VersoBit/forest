@@ -17,12 +17,13 @@ use Forest\Sites\Events\SiteDeleted;
 use Forest\Sites\Events\SiteTargetReady;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
+use Tests\Support\FakeAgentGateway;
 
 require_once __DIR__.'/../Support/helpers.php';
 
 beforeEach(function () {
     [$this->user, $this->organization] = actingAsMember(Role::Developer);
-    $this->agents = processes_fake_agents();
+    $this->agents = FakeAgentGateway::install();
     $this->web1 = processes_server($this->organization->id, 'web1');
     $this->web2 = processes_server($this->organization->id, 'web2');
     $this->converger = app(ServerConverger::class);
@@ -269,6 +270,5 @@ it('restarts a site: horizon:terminate for Horizon, proc.restart for the rest', 
 
     // One server only; other sites are untouched.
     expect($control->restartForSite($site->id, $this->web2->id))->toHaveCount(2)
-        ->and(collect($this->agents->dispatched('proc.restart'))->pluck('payload.site')->unique()->all())->toBe(['shop'])
-        ->and($other->id)->not->toBeEmpty();
+        ->and(collect($this->agents->dispatched('proc.restart'))->pluck('payload.site')->unique()->all())->toBe(['shop']);
 });

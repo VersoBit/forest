@@ -15,14 +15,14 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
+work=""
 repo="$(cd "$here/../.." && pwd)"
-work="$(mktemp -d "${TMPDIR:-/tmp}/smoke-stack-test.XXXXXX")"
-trap 'rm -rf "$work"' EXIT
+init_workdir smoke-stack-test
+trap_workdir
 REAL_OD="$(command -v od)"
 REAL_MKTEMP="$(command -v mktemp)"
-
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
 
 mkdir -p "$work/bin" "$work/tmp"
 cat > "$work/bin/docker" <<'STUB'

@@ -2,7 +2,6 @@
 
 use Forest\Config\Application\Planning\RiskRules;
 use Forest\Config\Contracts\ApplyPhase;
-use Forest\Config\Contracts\ChangeSet;
 use Forest\Config\Contracts\ConfigScope;
 use Forest\Config\Domain\Models\ConfigDetached;
 use Forest\Config\Domain\Models\ConfigOwnership;
@@ -32,20 +31,6 @@ beforeEach(function () {
     $this->scope = fn (array $resolved = []) => config_scope($this->env, $this->source, $resolved);
 });
 
-/**
- * @return array<string, array{0: string, 1: mixed, 2: mixed}> path => [op, before, after]
- */
-function sites_changes(ChangeSet $set): array
-{
-    $out = [];
-
-    foreach ($set->changes as $change) {
-        $out[$change->path] = [$change->op->value, $change->before, $change->after];
-    }
-
-    return $out;
-}
-
 it('reads a site in the file\'s shape, never with secret values', function () {
     $unit = $this->reconciler->current(($this->scope)())['units']['web'];
 
@@ -73,7 +58,7 @@ it('plans field by field: updates, noops, creates; never a secret in before', fu
         'deploy' => ['hooks' => ['before_activate' => '$FOREST_PHP artisan optimize', 'after_activate' => 'php artisan queue:restart']],
     ]]];
     $scope = ($this->scope)();
-    $changes = sites_changes($this->reconciler->diff($scope, $desired, $this->reconciler->current($scope)));
+    $changes = config_changes($this->reconciler->diff($scope, $desired, $this->reconciler->current($scope)));
 
     expect($changes)->toMatchArray([
         '/units/web/type' => ['noop', 'app', 'app'],
@@ -139,7 +124,7 @@ it('creates a unit the file adds, then deletes it once removed; a unit it didn\'
     $scope = ($this->scope)($resolved);
     $plan = $this->reconciler->diff($scope, $desired, $this->reconciler->current($scope));
 
-    expect(sites_changes($plan)['/units/api'][0])->toBe('create');
+    expect(config_changes($plan)['/units/api'][0])->toBe('create');
 
     $this->reconciler->apply($scope, $plan, config_ctx($this->env));
 
@@ -157,7 +142,7 @@ it('creates a unit the file adds, then deletes it once removed; a unit it didn\'
 
     // Both units leave the file. Without allow_destroy nothing is deleted: both are detached (sites kept).
     $scope = ($this->scope)($resolved);
-    $removal = sites_changes($this->reconciler->diff($scope, ['units' => []], $this->reconciler->current($scope)));
+    $removal = config_changes($this->reconciler->diff($scope, ['units' => []], $this->reconciler->current($scope)));
 
     expect($removal['/units/api'][0])->toBe('detach')
         ->and($removal['/units/web'][0])->toBe('detach');
@@ -190,7 +175,7 @@ it('without allow_destroy a removed unit the file created is detached: the site 
     // Even a delete change (a stale plan) applied without allow_destroy only detaches.
     $scope = config_scope($this->env, $this->source, $resolved, allowDestroy: true);
     $plan = $this->reconciler->diff($scope, ['units' => []], $this->reconciler->current($scope));
-    expect(sites_changes($plan)['/units/api'][0])->toBe('delete');
+    expect(config_changes($plan)['/units/api'][0])->toBe('delete');
 
     $this->reconciler->apply($scope, $plan, config_ctx($this->env));
 
@@ -282,7 +267,7 @@ it('laravel settings change with the release (phase B), not before the build', f
 
     // Phase B (with the release) applies it and records ownership on the same paths.
     $planB = $laravel->diff($scope, $desired, $laravel->current($scope));
-    expect(sites_changes($planB))->toBe([
+    expect(config_changes($planB))->toBe([
         '/units/web/laravel/horizon' => ['update', false, true],
         '/units/web/laravel/scheduler' => ['update', true, false],
     ]);

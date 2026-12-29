@@ -13,14 +13,16 @@
 #   deploy/tests/registry-smoke.sh
 set -euo pipefail
 
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
+here="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
+work=""
 if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then echo "skip - no docker"; exit 0; fi
 for tool in curl openssl python3; do
   command -v "$tool" >/dev/null 2>&1 || { echo "skip - no $tool"; exit 0; }
 done
 
-work="$(mktemp -d "${TMPDIR:-/tmp}/forest-registry-smoke.XXXXXX")"
+init_workdir forest-registry-smoke
 suffix="$$$RANDOM"
 name="forest-registry-smoke-$suffix"
 vol="forest-registry-smoke-$suffix-data"
@@ -46,9 +48,8 @@ cleanup() {
   docker rm -f "$name" >/dev/null 2>&1 || true
   if [ -n "$local_image_id" ]; then docker image rm -f "$local_image_id" >/dev/null 2>&1 || true; fi
   docker volume rm "$vol" >/dev/null 2>&1 || true
-  rm -rf "$work"
 }
-trap cleanup EXIT
+trap_workdir cleanup
 for cfg in "$op_cfg" "$pull_cfg" "$push_cfg"; do mkdir -p "$cfg"; done
 
 openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 1 -subj /CN=forest-registry-token \

@@ -1,7 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { existsSync } from 'node:fs';
-import { storageStatePath } from './global-setup';
-import { globalAllowedConsole } from './routes';
+import { canvas, gotoSiteSettings, open } from './helpers';
 
 /**
  * Config as code: UiDemoSeeder makes the Default project follow acme/storefront's forest.yaml, which manages
@@ -9,33 +7,11 @@ import { globalAllowedConsole } from './routes';
  * "Managed by forest.yaml @ 4be09d2" badge; fields the file doesn't set (releases to keep) stay editable. Changes nothing.
  */
 test('fields forest.yaml manages are read-only, the others editable', async ({ browser, baseURL }) => {
-    const context = await browser.newContext({
-        baseURL,
-        ignoreHTTPSErrors: true,
-        viewport: { width: 1440, height: 900 },
-        storageState: existsSync(storageStatePath) ? storageStatePath : undefined,
-        reducedMotion: 'reduce',
-    });
-    const page = await context.newPage();
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(`Uncaught: ${error.message}`));
-    page.on('console', (message) => {
-        if (
-            message.type() === 'error' &&
-            !/Failed to load resource/.test(message.text()) &&
-            !globalAllowedConsole.some((pattern) => pattern.test(message.text()))
-        ) {
-            errors.push(message.text());
-        }
-    });
-
-    await page.goto('/projects', { waitUntil: 'networkidle' });
-    const project = await page.getByRole('link', { name: 'Default', exact: true }).getAttribute('href');
-    expect(project).toBeTruthy();
-    await page.goto(project!, { waitUntil: 'networkidle' });
+    const { context, page, errors } = await open(browser, baseURL);
+    const project = await canvas(page);
     await page.getByText('Storefront', { exact: true }).first().click();
     await page.waitForURL(/\/service\/site\//);
-    await page.goto(page.url().replace(/\/service\/site\/([^/]+).*$/, '/service/site/$1/settings/deploy'), { waitUntil: 'networkidle' });
+    await gotoSiteSettings(page, 'deploy');
 
     const form = page.locator('form#deploy-strategy');
     await form.scrollIntoViewIfNeeded();
@@ -44,7 +20,7 @@ test('fields forest.yaml manages are read-only, the others editable', async ({ b
     await expect(form.getByLabel('Releases to keep')).toBeEnabled();
 
     // Project settings: the Config as code section with the applied run.
-    await page.goto(`${project!.replace(/\/[^/]+$/, '')}/settings`, { waitUntil: 'networkidle' });
+    await page.goto(`${project.replace(/\/[^/]+$/, '')}/settings`, { waitUntil: 'networkidle' });
     await expect(page.locator('#config')).toContainText('Config as code');
     await expect(page.getByTestId('config-runs')).toContainText('4be09d2');
 

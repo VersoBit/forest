@@ -114,21 +114,15 @@ it('never attaches a preview environment\'s servers to the production scope; dri
         ->and(app(ScopeFactory::class)->attachedServers($this->world->environment->project_id, true))->toHaveKey('fork-box');
 
     [, , $instance] = databases_service($this->organization, 'postgresql', 'app', $this->server, ['environment_id' => $this->world->environment->id, 'name' => 'db']);
-    data_existing_link($instance);
+    app(LinkService::class)($this->world->environment, ServiceKind::Database, $instance->databases()->first()->id, 'db');
     $provider = databases_provider($this->organization, ['name' => 'offsite']);
     $this->world->source->forceFill(['allowed_credentials' => ['offsite']])->save();
-    $plan = data_plan($this->world, ['db' => ['type' => 'database', 'backups' => ['cron' => '0 3 * * *', 'storage' => 'offsite']]]);
     data_apply($this->world, ['db' => ['type' => 'database', 'backups' => ['cron' => '0 3 * * *', 'storage' => 'offsite']]]);
     sites_server($this->organization->id, ['name' => 'web-2'], docker: true);
 
     $plan = data_plan($this->world, ['db' => ['type' => 'database', 'backups' => ['cron' => '0 3 * * *', 'storage' => 'offsite', 'drill_server' => 'web-1']]]);
     expect(data_rule($plan, '/units/db/backups/drill_server'))->toBe('production.drill_server');
 });
-
-function data_existing_link(DatabaseInstance $instance): void
-{
-    app(LinkService::class)(test()->world->environment, ServiceKind::Database, $instance->databases()->first()->id, 'db');
-}
 
 it('flags shorter retention and databases dropped from the schedule', function (array $before, array $after, string $path, string $rule) {
     $this->world->source->forceFill(['allowed_credentials' => ['offsite']])->save();

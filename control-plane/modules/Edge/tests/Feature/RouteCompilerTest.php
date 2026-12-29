@@ -9,7 +9,6 @@ use Forest\Edge\Domain\Enums\WwwRedirect;
 use Forest\Edge\Domain\Models\Certificate;
 use Forest\Edge\Domain\Models\CertificateInstall;
 use Forest\Edge\Domain\Models\DnsCredential;
-use Forest\Edge\Domain\Models\Domain;
 use Forest\Edge\Domain\Models\Header;
 use Forest\Edge\Domain\Models\LoadBalancer;
 use Forest\Edge\Domain\Models\Mount;

@@ -5,13 +5,8 @@ use Forest\Identity\Domain\Models\AuditEntry;
 use Forest\Kernel\Security\DecryptionFailed;
 use Forest\Servers\Domain\Models\Server;
 use Forest\Sites\Contracts\BuildMode;
-use Forest\Sites\Contracts\Data\LaravelSettings;
 use Forest\Sites\Contracts\Framework;
 use Forest\Sites\Contracts\SiteRuntime;
-use Forest\Sites\Contracts\TargetRole;
-use Forest\Sites\Contracts\TargetStatus;
-use Forest\Sites\Domain\Models\Site;
-use Forest\Sites\Domain\Models\SiteTarget;
 use Forest\Terminal\Application\Actions\StartNetCapture;
 use Forest\Terminal\Application\Jobs\SweepTerminalSessions;
 use Forest\Terminal\Domain\Data\NetCaptureSpec;
@@ -100,17 +95,6 @@ function capture_progress(NetCapture $capture, int $bytes, int $packets, ?array 
     return test()->postJson('/agent/v1/requests/net.capture.progress', ['capture_id' => $capture->id, 'bytes' => $bytes, 'packets' => $packets], $mtls ?? test()->mtls);
 }
 
-function capture_site(Server $server, array $attributes = []): Site
-{
-    $site = Site::query()->create([
-        'organization_id' => $server->organization_id, 'name' => 'API', 'slug' => 'api', 'runtime' => SiteRuntime::Docker, 'build_mode' => BuildMode::Docker,
-        'framework' => Framework::Docker, 'unix_user' => 'api', 'isolated' => true, 'deploy_script' => '$FOREST_FETCH', 'laravel' => new LaravelSettings, ...$attributes,
-    ]);
-    SiteTarget::query()->create(['site_id' => $site->id, 'server_id' => $server->id, 'role' => TargetRole::Leader, 'status' => TargetStatus::Ready]);
-
-    return $site->load('targets');
-}
-
 // ---- starting -----------------------------------------------------------------------------------------------
 
 it('starts a capture on a server: payload, row, audit entry', function () {
@@ -133,7 +117,7 @@ it('starts a capture on a server: payload, row, audit entry', function () {
 });
 
 it('captures in a container for docker sites and databases, never with an interface', function () {
-    $site = capture_site($this->server);
+    $site = terminal_site($this->server->organization_id, [$this->server], ['name' => 'API', 'slug' => 'api', 'runtime' => SiteRuntime::Docker, 'build_mode' => BuildMode::Docker, 'framework' => Framework::Docker, 'unix_user' => 'api']);
     $this->postJson("/sites/{$site->id}/net-captures", ['acknowledged' => true, 'full_packets' => true])->assertCreated();
     expect($this->agents->last('net.capture')['payload'])->toMatchArray(['container' => ['labels' => ['forest.site' => 'api']], 'snaplen' => 262144])
         ->and($this->agents->last('net.capture')['payload'])->not->toHaveKey('interface');
@@ -144,7 +128,7 @@ it('captures in a container for docker sites and databases, never with an interf
     $this->postJson("/api/v1/databases/instances/{$instance->id}/net-captures", ['acknowledged' => true])->assertCreated();
     expect($this->agents->last('net.capture')['payload']['container'])->toBe(['name' => "forest-db-{$instance->id}"]);
 
-    $fn = capture_site($this->server, ['slug' => 'hello', 'name' => 'Hello', 'runtime' => SiteRuntime::Function]);
+    $fn = terminal_site($this->server->organization_id, [$this->server], ['slug' => 'hello', 'name' => 'Hello', 'runtime' => SiteRuntime::Function, 'build_mode' => BuildMode::Docker, 'framework' => Framework::Docker, 'unix_user' => 'api']);
     $this->postJson("/sites/{$fn->id}/net-captures", ['acknowledged' => true])->assertJsonValidationErrors(['site' => 'Functions run on demand']);
 });
 

@@ -1,7 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { existsSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { storageStatePath } from './global-setup';
+import { open, shot } from './helpers';
 
 /**
  * The service panel's observability tabs (Telemetry's Metrics / Logs, Insights' Observability) on the demo Storefront.
@@ -9,18 +7,7 @@ import { storageStatePath } from './global-setup';
  */
 for (const theme of ['dark', 'light'] as const) {
     test(`${theme} · service panel observability tabs`, async ({ browser, baseURL }) => {
-        const context = await browser.newContext({
-            baseURL,
-            ignoreHTTPSErrors: true,
-            viewport: { width: 1440, height: 900 },
-            storageState: existsSync(storageStatePath) ? storageStatePath : undefined,
-            colorScheme: theme,
-            reducedMotion: 'reduce',
-        });
-        await context.addCookies([{ name: 'appearance', value: theme, url: new URL(baseURL ?? '').origin }]);
-        const page = await context.newPage();
-        const errors: string[] = [];
-        page.on('pageerror', (error) => errors.push(error.message));
+        const { context, page, errors } = await open(browser, baseURL, { theme, errors: 'pageerror' });
 
         await page.goto('/projects', { waitUntil: 'networkidle' });
         await page.getByRole('link', { name: 'Default', exact: true }).click();
@@ -36,7 +23,6 @@ for (const theme of ['dark', 'light'] as const) {
         await storefront.click();
         await page.waitForURL(/\/service\/site\//);
 
-        mkdirSync(join(import.meta.dirname, 'screenshots', theme), { recursive: true });
         for (const name of ['Metrics', 'Logs', 'Observability']) {
             await page.getByRole('tab', { name, exact: true }).click();
             await page.waitForURL(new RegExp(`/${name.toLowerCase()}$`));
@@ -45,7 +31,7 @@ for (const theme of ['dark', 'light'] as const) {
             const panel = page.getByRole('tabpanel');
             await expect(panel.locator('.animate-pulse')).toHaveCount(0, { timeout: 15_000 });
             await expect(panel.locator('[aria-busy="true"]')).toHaveCount(0);
-            await page.screenshot({ path: join(import.meta.dirname, 'screenshots', theme, `panel-${name.toLowerCase()}.png`) });
+            await shot(page, theme, `panel-${name.toLowerCase()}`);
         }
         expect(errors).toEqual([]);
         await context.close();
@@ -54,16 +40,7 @@ for (const theme of ['dark', 'light'] as const) {
 
 for (const theme of ['dark', 'light'] as const) {
     test(`${theme} · notification bell popover`, async ({ browser, baseURL }) => {
-        const context = await browser.newContext({
-            baseURL,
-            ignoreHTTPSErrors: true,
-            viewport: { width: 1440, height: 900 },
-            storageState: existsSync(storageStatePath) ? storageStatePath : undefined,
-            colorScheme: theme,
-            reducedMotion: 'reduce',
-        });
-        await context.addCookies([{ name: 'appearance', value: theme, url: new URL(baseURL ?? '').origin }]);
-        const page = await context.newPage();
+        const { context, page } = await open(browser, baseURL, { theme, errors: 'none' });
         await page.goto('/observability/alerts', { waitUntil: 'networkidle' });
 
         const bell = page.getByRole('button', { name: /^Notifications/ });
@@ -71,8 +48,7 @@ for (const theme of ['dark', 'light'] as const) {
         await expect(page.getByRole('menu')).toBeVisible();
         await expect(page.getByRole('menuitem', { name: 'View all notifications' })).toBeVisible();
 
-        mkdirSync(join(import.meta.dirname, 'screenshots', theme), { recursive: true });
-        await page.screenshot({ path: join(import.meta.dirname, 'screenshots', theme, 'notification-bell.png') });
+        await shot(page, theme, 'notification-bell');
         await context.close();
     });
 }
