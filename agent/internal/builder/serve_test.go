@@ -181,7 +181,7 @@ func TestHeartbeatGoneAbortsTheBuild(t *testing.T) {
 	}))
 	defer srv.Close()
 	s := &Server{URL: srv.URL, Token: "t", HTTP: srv.Client(), HeartbeatInterval: 5 * time.Millisecond}
-	s.Log = slogDiscard()
+	s.Log = slog.New(slog.NewTextHandler(io.Discard, nil))
 	aborted := make(chan struct{})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -197,12 +197,7 @@ func TestHeartbeatGoneAbortsTheBuild(t *testing.T) {
 }
 
 func TestHTTPSinkGoneCancelsBuild(t *testing.T) {
-	var posts int
-	var mu sync.Mutex
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		posts++
-		mu.Unlock()
 		w.WriteHeader(http.StatusGone)
 	}))
 	defer srv.Close()
@@ -228,8 +223,6 @@ func TestHTTPSinkGoneCancelsBuild(t *testing.T) {
 		t.Fatalf("OnGone calls = %d", calls)
 	}
 }
-
-func slogDiscard() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
 func commandsEvent(id string, seq int64) commands.Event {
 	return commands.Event{CommandID: id, Seq: seq, Kind: commands.KindOutput, At: time.Now(), Stream: "stdout", Data: "x\n"}

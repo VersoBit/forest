@@ -12,7 +12,6 @@ import (
 	"github.com/VersoBit/forest/agent/internal/commands"
 	"github.com/VersoBit/forest/agent/internal/db"
 	"github.com/VersoBit/forest/agent/internal/docker"
-	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
 // DBBackupPayload is kopia.db.backup.
@@ -65,7 +64,7 @@ func (s *Service) DBBackup(ctx context.Context, p DBBackupPayload, st commands.S
 		return nil, err
 	}
 	if !dbSrcPathRe.MatchString(p.SourcePath) {
-		return nil, payloadErr("invalid source_path %q", p.SourcePath)
+		return nil, commands.PayloadErrorf("invalid source_path %q", p.SourcePath)
 	}
 	uncompressed := true
 	if p.Uncompressed != nil {
@@ -191,10 +190,10 @@ func (s *Service) DBRestore(ctx context.Context, p DBRestorePayload, st commands
 		return nil, err
 	}
 	if !kopiaRootIDRe.MatchString(p.RootID) {
-		return nil, payloadErr("invalid root_id %q", p.RootID)
+		return nil, commands.PayloadErrorf("invalid root_id %q", p.RootID)
 	}
 	if p.PlaintextSHA256 != "" && !sha256Re.MatchString(strings.ToLower(p.PlaintextSHA256)) {
-		return nil, payloadErr("invalid plaintext_sha256")
+		return nil, commands.PayloadErrorf("invalid plaintext_sha256")
 	}
 	target, err := dbShowTarget(p.RootID, p.Filename, p.Engine)
 	if err != nil {
@@ -256,10 +255,10 @@ func (p DBDrillPayload) Secrets() []string {
 // DBDrill runs a throwaway restore drill of a Kopia database or keystore snapshot.
 func (s *Service) DBDrill(ctx context.Context, p DBDrillPayload, st commands.Stream) (any, error) {
 	if !kopiaRootIDRe.MatchString(p.RootID) {
-		return nil, payloadErr("invalid root_id %q", p.RootID)
+		return nil, commands.PayloadErrorf("invalid root_id %q", p.RootID)
 	}
 	if p.PlaintextSHA256 != "" && !sha256Re.MatchString(strings.ToLower(p.PlaintextSHA256)) {
-		return nil, payloadErr("invalid plaintext_sha256")
+		return nil, commands.PayloadErrorf("invalid plaintext_sha256")
 	}
 	target, err := dbShowTarget(p.RootID, p.Filename, p.Instance.Engine)
 	if err != nil {
@@ -301,7 +300,7 @@ func dbShowTarget(rootID, filename, engine string) (string, error) {
 	}
 	rel, err := cleanRelPath(name)
 	if err != nil || strings.Contains(rel, "/") {
-		return "", payloadErr("invalid filename %q", filename)
+		return "", commands.PayloadErrorf("invalid filename %q", filename)
 	}
 	return rootID + "/" + rel, nil
 }
@@ -346,5 +345,3 @@ func (sess *session) openShow(ctx context.Context, target string) (io.ReadCloser
 	}
 	return pr, wait, nil
 }
-
-var _ = runner.Cmd{}

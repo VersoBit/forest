@@ -15,36 +15,31 @@ const dbID = "01jdb000000000000000000000"
 // dbHarness serves the /api/v1/databases/instances endpoints and records delete bodies.
 func dbHarness(t *testing.T) (*harness, *[]map[string]any) {
 	var deletes []map[string]any
-	reply := func(w http.ResponseWriter, code int, v any) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(code)
-		_ = json.NewEncoder(w).Encode(v)
-	}
 	two := 2
 	shop := api.DatabaseInstance{ID: dbID, Name: "shop", Engine: "postgresql", Version: "17", Status: "active", ServerName: "db-1", MemoryMB: 512, DatabasesCount: &two}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer "+token {
-			reply(w, 401, map[string]string{"message": "Unauthenticated."})
+			writeJSON(w, 401, map[string]string{"message": "Unauthenticated."})
 			return
 		}
 		switch {
 		case r.URL.Path == api.PathDatabaseInstances && r.Method == http.MethodGet:
-			reply(w, 200, map[string]any{"data": []api.DatabaseInstance{shop}})
+			writeJSON(w, 200, map[string]any{"data": []api.DatabaseInstance{shop}})
 		case r.URL.Path == api.Path(api.PathDatabaseInstance, "instance", dbID) && r.Method == http.MethodGet:
-			reply(w, 200, map[string]any{"data": shop})
+			writeJSON(w, 200, map[string]any{"data": shop})
 		case r.URL.Path == api.Path(api.PathDatabaseInstance, "instance", dbID) && r.Method == http.MethodDelete:
 			var body map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			deletes = append(deletes, body)
 			if body["confirm"] != "shop" {
-				reply(w, 422, map[string]any{"message": "Type the database server name to confirm.", "errors": map[string][]string{"confirm": {"Type the database server name to confirm."}}})
+				writeJSON(w, 422, map[string]any{"message": "Type the database server name to confirm.", "errors": map[string][]string{"confirm": {"Type the database server name to confirm."}}})
 				return
 			}
 			deleting := shop
 			deleting.Status = "deleting"
-			reply(w, 202, map[string]any{"data": deleting})
+			writeJSON(w, 202, map[string]any{"data": deleting})
 		default:
-			reply(w, 404, map[string]string{"message": "Not Found"})
+			writeJSON(w, 404, map[string]string{"message": "Not Found"})
 		}
 	}))
 	t.Cleanup(srv.Close)

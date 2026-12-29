@@ -365,10 +365,7 @@ func (s *Scheduler) loop(ctx context.Context) {
 		s.mu.Unlock()
 		wait := time.Hour
 		if !earliest.IsZero() {
-			wait = earliest.Sub(now)
-			if wait < 0 {
-				wait = 0
-			}
+			wait = max(earliest.Sub(now), 0)
 		}
 		select {
 		case <-ctx.Done():

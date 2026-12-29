@@ -277,15 +277,6 @@ func metricsSettings(p Payload) (bool, time.Duration) {
 // Summary returns the heartbeat metrics summary.
 func (s *Service) Summary() metrics.Summary { return s.sampler.Summary() }
 
-// SetEndpoint updates the enrollment endpoint (used when telemetry.configure has none).
-func (s *Service) SetEndpoint(ep string) {
-	s.mu.Lock()
-	s.opts.Endpoint = ep
-	p := s.cur
-	s.mu.Unlock()
-	s.apply(p)
-}
-
 // SetHostName updates host.name on every signal (the hostname changed, e.g. a cloud instance renamed after
 // the agent started). Called with each facts collection; a no-op when unchanged.
 func (s *Service) SetHostName(h string) {

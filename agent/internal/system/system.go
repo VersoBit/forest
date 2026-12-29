@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -137,7 +138,7 @@ func EnvList(m map[string]string) []string {
 	for k := range m {
 		keys = append(keys, k)
 	}
-	sortStrings(keys)
+	slices.Sort(keys)
 	out := make([]string, 0, len(m))
 	for _, k := range keys {
 		out = append(out, k+"="+m[k])
@@ -157,11 +158,6 @@ type WriteFilePayload struct {
 	Group      string `json:"group"`
 	CreateDirs *bool  `json:"create_dirs"`
 	State      string `json:"state"`
-}
-
-// ChangedResult is the common {changed} result.
-type ChangedResult struct {
-	Changed bool `json:"changed"`
 }
 
 // WriteFileResult is its result.
@@ -214,12 +210,4 @@ func dirOf(p string) string {
 		return "/"
 	}
 	return p[:i]
-}
-
-func sortStrings(s []string) {
-	for i := 1; i < len(s); i++ {
-		for j := i; j > 0 && s[j] < s[j-1]; j-- {
-			s[j], s[j-1] = s[j-1], s[j]
-		}
-	}
 }
