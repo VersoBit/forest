@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	"crypto/sha256"
 	"encoding/hex"
 	"io/fs"
 	"net/http"
@@ -58,8 +57,6 @@ func mkTarGz(t *testing.T, entries []entry) []byte {
 	return buf.Bytes()
 }
 
-func sum(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
-
 type procs struct{ names [][]string }
 
 func (p *procs) Restart(_ context.Context, n []string) error {
@@ -111,7 +108,7 @@ func fetch(t *testing.T, d *Deployer, srv *httptest.Server, arts map[string][]by
 	b := appTar(t, version)
 	arts["/a/"+id+".tar.gz"] = b
 	r, err := d.Fetch(context.Background(), FetchPayload{Site: "shop", ReleaseID: id,
-		Artifact: Artifact{URL: srv.URL + "/a/" + id + ".tar.gz", SHA256: sum(b), SizeBytes: int64(len(b)), Headers: map[string]string{"Authorization": "Bearer art"}}}, st())
+		Artifact: Artifact{URL: srv.URL + "/a/" + id + ".tar.gz", SHA256: hostfs.SHA256(b), SizeBytes: int64(len(b)), Headers: map[string]string{"Authorization": "Bearer art"}}}, st())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,9 +169,8 @@ func TestReleaseLifecycle(t *testing.T) {
 
 	// Hook gets FOREST_* env and runs in the release dir.
 	fake.On("/bin/bash", runner.Result{ExitCode: 0, Stdout: []byte("migrated\n")})
-	c := &commands.Collector{}
 	if _, err := d.Hook(context.Background(), HookPayload{Site: "shop", ReleaseID: r1, Name: "migrate", Script: "$FOREST_PHP_BINARY artisan migrate --force", User: "shop",
-		Env: map[string]string{"APP_ENV": "production"}, Context: &Context{DeploymentID: "D1", Commit: "abc", PHPBinary: "/usr/bin/php8.4"}}, commands.NewTestStream("h", c)); err != nil {
+		Env: map[string]string{"APP_ENV": "production"}, Context: &Context{DeploymentID: "D1", Commit: "abc", PHPBinary: "/usr/bin/php8.4"}}, st()); err != nil {
 		t.Fatal(err)
 	}
 	call := fake.Calls()[0]
@@ -267,9 +263,9 @@ func TestFetchRejectsBadArtifacts(t *testing.T) {
 	arts["/good.tar.gz"] = good
 	cases := map[string]FetchPayload{
 		"sha mismatch": {Site: "shop", ReleaseID: r1, Artifact: Artifact{URL: srv.URL + "/good.tar.gz", SHA256: strings.Repeat("0", 64), Headers: map[string]string{"Authorization": "Bearer art"}}},
-		"plain http":   {Site: "shop", ReleaseID: r1, Artifact: Artifact{URL: "http://example.com/a.tgz", SHA256: sum(good)}},
-		"bad slug":     {Site: "../etc", ReleaseID: r1, Artifact: Artifact{URL: srv.URL + "/good.tar.gz", SHA256: sum(good)}},
-		"404":          {Site: "shop", ReleaseID: r1, Artifact: Artifact{URL: srv.URL + "/missing", SHA256: sum(good), Headers: map[string]string{"Authorization": "Bearer art"}}},
+		"plain http":   {Site: "shop", ReleaseID: r1, Artifact: Artifact{URL: "http://example.com/a.tgz", SHA256: hostfs.SHA256(good)}},
+		"bad slug":     {Site: "../etc", ReleaseID: r1, Artifact: Artifact{URL: srv.URL + "/good.tar.gz", SHA256: hostfs.SHA256(good)}},
+		"404":          {Site: "shop", ReleaseID: r1, Artifact: Artifact{URL: srv.URL + "/missing", SHA256: hostfs.SHA256(good), Headers: map[string]string{"Authorization": "Bearer art"}}},
 	}
 	for name, p := range cases {
 		if _, err := d.Fetch(context.Background(), p, st()); err == nil {

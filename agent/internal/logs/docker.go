@@ -2,6 +2,7 @@ package logs
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/binary"
 	"encoding/json"
@@ -142,18 +143,6 @@ func (d *Docker) Sync(ctx context.Context) {
 			delete(d.since, id)
 		}
 	}
-}
-
-// Active returns followed container ids.
-func (d *Docker) Active() []string {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	var out []string
-	for id := range d.active {
-		out = append(out, id)
-	}
-	sort.Strings(out)
-	return out
 }
 
 func (d *Docker) list(ctx context.Context, labels map[string]string) ([]containerSummary, error) {
@@ -327,7 +316,7 @@ func Demux(r io.Reader, fn func(stream string, line []byte)) error {
 		}
 		data := append(partial[stream], payload...)
 		for {
-			i := indexByte(data, '\n')
+			i := bytes.IndexByte(data, '\n')
 			if i < 0 {
 				break
 			}
@@ -340,15 +329,6 @@ func Demux(r io.Reader, fn func(stream string, line []byte)) error {
 		}
 		partial[stream] = append([]byte(nil), data...)
 	}
-}
-
-func indexByte(b []byte, c byte) int {
-	for i, x := range b {
-		if x == c {
-			return i
-		}
-	}
-	return -1
 }
 
 func scanLines(r io.Reader, fn func([]byte)) error {

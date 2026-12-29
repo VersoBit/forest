@@ -34,8 +34,6 @@ type fakeEngine struct {
 	pulls      []string
 	pullAuth   []string
 	prunes     []string
-	calls      []string
-	failStart  bool
 	restarts   []string
 	// image id → RepoDigests
 	repoDigests map[string][]string
@@ -90,7 +88,6 @@ func (e *fakeEngine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	p := r.URL.Path
-	e.calls = append(e.calls, r.Method+" "+p)
 	if p == "/version" {
 		jsonOut(w, 200, VersionInfo{Version: "27.1.1", APIVersion: "1.46"})
 		return
@@ -208,10 +205,6 @@ func (e *fakeEngine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			ct.Config.Labels = c.body.Labels
 			jsonOut(w, 200, ct)
 		case r.Method == "POST" && action == "start":
-			if e.failStart {
-				jsonOut(w, 500, map[string]string{"message": "port is already allocated"})
-				return
-			}
 			if c.running {
 				w.WriteHeader(304)
 				return

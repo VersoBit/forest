@@ -131,29 +131,34 @@ func (n *Net) TunnelApply(ctx context.Context, p TunnelPayload, st commands.Stre
 	if err != nil {
 		return nil, err
 	}
-	unitChanged, err := n.d.FS.WriteFile(TunnelUnitPath, []byte(RenderTunnelUnit()), 0o644)
+	changed = changed || tokenChanged
+	changed, err = n.convergeUnit(run, TunnelUnitPath, tunnelUnit, RenderTunnelUnit(), changed)
 	if err != nil {
-		return nil, err
-	}
-	changed = changed || tokenChanged || unitChanged
-
-	if unitChanged {
-		if err := run("daemon-reload"); err != nil {
-			return nil, err
-		}
-	}
-	if err := run("enable", tunnelUnit); err != nil {
-		return nil, err
-	}
-	if changed {
-		if err := run("restart", tunnelUnit); err != nil {
-			return nil, err
-		}
-	} else if err := run("start", tunnelUnit); err != nil {
 		return nil, err
 	}
 	res, _ := n.d.Runner.Run(ctx, runner.Cmd{Name: "systemctl", Args: []string{"is-active", "--quiet", tunnelUnit}})
 	fmt.Fprintf(st.Stdout(), "cloudflared %s running the tunnel\n", p.Version)
 
 	return TunnelResult{Changed: changed, Active: res.ExitCode == 0, Version: p.Version}, nil
+}
+
+// convergeUnit writes a unit file, reloads systemd when it changed, enables it and starts or restarts it.
+func (n *Net) convergeUnit(run func(args ...string) error, path, unit, content string, changed bool) (bool, error) {
+	unitChanged, err := n.d.FS.WriteFile(path, []byte(content), 0o644)
+	if err != nil {
+		return changed, err
+	}
+	changed = changed || unitChanged
+	if unitChanged {
+		if err := run("daemon-reload"); err != nil {
+			return changed, err
+		}
+	}
+	if err := run("enable", unit); err != nil {
+		return changed, err
+	}
+	if changed {
+		return changed, run("restart", unit)
+	}
+	return changed, run("start", unit)
 }

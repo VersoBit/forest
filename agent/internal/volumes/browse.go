@@ -53,11 +53,11 @@ func relPath(p string) (string, error) {
 		return ".", nil
 	}
 	if strings.HasPrefix(p, "/") || strings.ContainsRune(p, 0) || len(p) > 4096 {
-		return "", payloadErr("path must be relative to the volume")
+		return "", commands.PayloadErrorf("path must be relative to the volume")
 	}
 	for _, seg := range strings.Split(p, "/") {
 		if seg == "" || seg == "." || seg == ".." {
-			return "", payloadErr("path %q has an empty, . or .. segment", p)
+			return "", commands.PayloadErrorf("path %q has an empty, . or .. segment", p)
 		}
 	}
 	return p, nil
@@ -111,7 +111,7 @@ func (s *Service) Browse(ctx context.Context, p BrowsePayload, _ commands.Stream
 		return nil, err
 	}
 	if p.Offset < 0 || p.Limit < 0 || p.Limit > 1000 || len(p.Search) > 128 {
-		return nil, payloadErr("offset / limit / search out of range")
+		return nil, commands.PayloadErrorf("offset / limit / search out of range")
 	}
 	limit := p.Limit
 	if limit == 0 {
@@ -234,7 +234,7 @@ func (s *Service) Download(ctx context.Context, p DownloadPayload, st commands.S
 		return nil, err
 	}
 	if p.MaxBytes <= 0 {
-		return nil, payloadErr("max_bytes is required")
+		return nil, commands.PayloadErrorf("max_bytes is required")
 	}
 	rel, err := relPath(p.Path)
 	if err != nil {
@@ -300,7 +300,7 @@ func (s *Service) Download(ctx context.Context, p DownloadPayload, st commands.S
 	if err != nil {
 		return nil, err
 	}
-	file, sum, size, stats, err := s.plainStage(dir, func(w io.Writer) (tarStats, error) { return writeTar(ctx, root, rel, w) })
+	file, sum, size, stats, err := s.stage(dir, nil, func(w io.Writer) (tarStats, error) { return writeTar(ctx, root, rel, w) })
 	if err != nil {
 		return nil, err
 	}
@@ -312,11 +312,6 @@ func (s *Service) Download(ctx context.Context, p DownloadPayload, st commands.S
 	fmt.Fprintf(st.Stdout(), "uploaded %s as tar.zst (%d files, %d bytes)\n", rel, stats.files, size)
 	return DownloadResult{SizeBytes: size, SHA256: sum, Location: loc, Format: "tar.zst", Name: name + ".tar.zst", Files: stats.files,
 		DurationMS: time.Since(start).Milliseconds()}, nil
-}
-
-// plainStage is stage without the backup cipher (plain tar.zst): downloads are for the user to open.
-func (s *Service) plainStage(dir string, write func(io.Writer) (tarStats, error)) (string, string, int64, tarStats, error) {
-	return s.stage(dir, nil, write)
 }
 
 // copyFile copies one file of a volume (at most limit bytes) into the staging directory dir, hashing it.

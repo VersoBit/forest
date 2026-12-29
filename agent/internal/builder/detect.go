@@ -288,9 +288,6 @@ func pruneStep(pm string, ex func(string) bool) []Step {
 }
 
 func runScript(pm, script string) []string {
-	if pm == "npm" {
-		return []string{"npm", "run", script}
-	}
 	return []string{pm, "run", script}
 }
 

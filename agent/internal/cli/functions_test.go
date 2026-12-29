@@ -58,12 +58,6 @@ func (f *fakeFunctions) function() map[string]any {
 	}
 }
 
-func (f *fakeFunctions) json(w http.ResponseWriter, code int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(v)
-}
-
 func (f *fakeFunctions) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -82,29 +76,29 @@ func (f *fakeFunctions) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Header.Get("Authorization") != "Bearer "+token {
-		f.json(w, 401, map[string]string{"message": "Unauthenticated."})
+		writeJSON(w, 401, map[string]string{"message": "Unauthenticated."})
 		return
 	}
 	switch {
 	case p == api.PathFunctions:
-		f.json(w, 200, map[string]any{"data": []api.FunctionSummary{{ID: fnID, Name: "Hooks", Slug: "hooks", Runtime: "bun", Entrypoint: "index.ts",
+		writeJSON(w, 200, map[string]any{"data": []api.FunctionSummary{{ID: fnID, Name: "Hooks", Slug: "hooks", Runtime: "bun", Entrypoint: "index.ts",
 			Live: &api.FunctionRef{Number: 1, ShortHash: "aaaaaaa"}, URL: "https://hooks.example.com"}}})
 	case p == api.Path(api.PathFunction, "site", "hooks"):
-		f.json(w, 200, map[string]any{"data": f.function()})
+		writeJSON(w, 200, map[string]any{"data": f.function()})
 	case p == api.Path(api.PathFunctionDeploy, "site", "hooks"):
 		var req api.FunctionDeployRequest
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		f.deploys = append(f.deploys, req)
 		head := f.head()
 		if req.BaseVersionID != "" && req.BaseVersionID != head.ID && !req.Force {
-			f.json(w, 409, map[string]any{"message": "stale", "head": head})
+			writeJSON(w, 409, map[string]any{"message": "stale", "head": head})
 			return
 		}
 		n := len(f.versions) + 1
 		v := api.FunctionVersion{ID: "01JV" + strings.Repeat("0", 21) + string(rune('0'+n)), Number: n, ShortHash: "bbbbbbb", Message: req.Message, Files: req.Files}
 		f.versions = append(f.versions, v)
 		v.Files = nil
-		f.json(w, 201, map[string]any{"data": map[string]any{"version": v, "created": true, "deployment_id": "01JDEP"}})
+		writeJSON(w, 201, map[string]any{"data": map[string]any{"version": v, "created": true, "deployment_id": "01JDEP"}})
 	case p == api.Path(api.PathFunctionVersions, "site", "hooks"):
 		out := []api.FunctionVersion{}
 		for i := len(f.versions) - 1; i >= 0; i-- {
@@ -112,14 +106,14 @@ func (f *fakeFunctions) serve(w http.ResponseWriter, r *http.Request) {
 			v.Files = nil
 			out = append(out, v)
 		}
-		f.json(w, 200, map[string]any{"data": out})
+		writeJSON(w, 200, map[string]any{"data": out})
 	case p == api.Path(api.PathFunctionVersionDeploy, "site", "hooks", "number", "1"):
 		f.live = 1
-		f.json(w, 201, map[string]any{"data": map[string]string{"deployment_id": "01JDEP"}})
+		writeJSON(w, 201, map[string]any{"data": map[string]string{"deployment_id": "01JDEP"}})
 	case p == api.Path(api.PathFunctionScheduleRun, "site", "hooks", "schedule", "Nightly"):
-		f.json(w, 202, map[string]any{"data": map[string]string{"run_id": "01JRUN"}})
+		writeJSON(w, 202, map[string]any{"data": map[string]string{"run_id": "01JRUN"}})
 	case p == api.Path(api.PathFunctionScheduleRun, "site", "hooks", "schedule", "broken"):
-		f.json(w, 202, map[string]any{"data": map[string]string{"run_id": "01JRUNBAD"}})
+		writeJSON(w, 202, map[string]any{"data": map[string]string{"run_id": "01JRUNBAD"}})
 	case p == api.Path(api.PathFunctionRun, "site", "hooks", "run", "01JRUN"):
 		f.runPolls++
 		out := map[int]string{1: "forest: running Nightly (manual)\n", 2: "forest: running Nightly (manual)\ncleaned 3 rows\n"}[min(f.runPolls, 2)]
@@ -128,16 +122,16 @@ func (f *fakeFunctions) serve(w http.ResponseWriter, r *http.Request) {
 			code := 0
 			run = api.FunctionRun{Status: "succeeded", Finished: true, ExitCode: &code, Output: out + "forest: Nightly finished in 12ms\n"}
 		}
-		f.json(w, 200, map[string]any{"data": run})
+		writeJSON(w, 200, map[string]any{"data": run})
 	case p == api.Path(api.PathFunctionRun, "site", "hooks", "run", "01JRUNBAD"):
 		code := 1
-		f.json(w, 200, map[string]any{"data": api.FunctionRun{Status: "failed", Finished: true, ExitCode: &code, Output: "Error: nope\n", Error: "the run exited with code 1"}})
+		writeJSON(w, 200, map[string]any{"data": api.FunctionRun{Status: "failed", Finished: true, ExitCode: &code, Output: "Error: nope\n", Error: "the run exited with code 1"}})
 	case p == api.Path(api.PathDeployment, "deployment", "01JDEP"):
-		f.json(w, 200, map[string]any{"data": api.Deployment{ID: "01JDEP", Status: "succeeded"}})
+		writeJSON(w, 200, map[string]any{"data": api.Deployment{ID: "01JDEP", Status: "succeeded"}})
 	case p == api.Path(api.PathDeploymentOutput, "deployment", "01JDEP"):
-		f.json(w, 200, map[string]any{"data": []api.OutputLine{{Seq: 1, Data: "release is live (booted in 210ms)"}}})
+		writeJSON(w, 200, map[string]any{"data": []api.OutputLine{{Seq: 1, Data: "release is live (booted in 210ms)"}}})
 	default:
-		f.json(w, 404, map[string]string{"message": "Not Found"})
+		writeJSON(w, 404, map[string]string{"message": "Not Found"})
 	}
 }
 

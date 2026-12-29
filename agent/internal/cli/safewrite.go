@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // writeInRepo writes rel under root without following symlinks: every directory on the way must resolve inside the
@@ -71,7 +72,7 @@ func mkdirInRepo(realRoot, root, dir string) error {
 	}
 	cur := root
 	if rel != "." {
-		for _, part := range splitPath(rel) {
+		for _, part := range strings.Split(rel, string(filepath.Separator)) {
 			cur = filepath.Join(cur, part)
 			st, err := os.Lstat(cur)
 			switch {
@@ -93,17 +94,4 @@ func mkdirInRepo(realRoot, root, dir string) error {
 		return fmt.Errorf("%s leads out of the repository", dir)
 	}
 	return nil
-}
-
-func splitPath(p string) []string {
-	var parts []string
-	for p != "." && p != "" && p != string(filepath.Separator) {
-		dir, file := filepath.Split(p)
-		parts = append([]string{file}, parts...)
-		p = filepath.Clean(dir)
-		if dir == "" {
-			break
-		}
-	}
-	return parts
 }

@@ -409,7 +409,7 @@ type PackageResult struct {
 // PackageInstall converges package state.
 func (s *System) PackageInstall(ctx context.Context, p PackagePayload, st commands.Stream) (any, error) {
 	if len(p.Packages) == 0 {
-		return nil, &commands.PayloadError{Err: errFmt("packages must not be empty")}
+		return nil, &commands.PayloadError{Err: errors.New("packages must not be empty")}
 	}
 	a := AptFor(s.d.Runner, s.d.FS, st)
 	update := p.UpdateCache == nil || *p.UpdateCache
@@ -447,6 +447,6 @@ func (s *System) PackageInstall(ctx context.Context, p PackagePayload, st comman
 		res.Changed = len(inst) > 0
 		return res, err
 	default:
-		return nil, &commands.PayloadError{Err: errFmt("unknown state " + p.State)}
+		return nil, &commands.PayloadError{Err: errors.New("unknown state " + p.State)}
 	}
 }
