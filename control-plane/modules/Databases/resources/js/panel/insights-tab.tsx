@@ -1,8 +1,20 @@
-import { Button, Callout, DataTable, Dialog, Section, Segmented, SkeletonRows, Tag, type DataTableColumn } from '@/components/forest';
+import {
+    Button,
+    Callout,
+    DataTable,
+    Dialog,
+    RelativeTime,
+    Section,
+    Segmented,
+    SkeletonRows,
+    Tag,
+    formatRelative,
+    type DataTableColumn,
+} from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { type ServiceTabProps } from '@/lib/registry';
+import { formatBytes } from '@/lib/utils';
 import { Link } from '@inertiajs/react';
-import { formatDistanceToNowStrict } from 'date-fns';
 import { Gauge } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -17,12 +29,10 @@ import {
     type DatabaseIssueRow,
     type TopQuery,
 } from '../observability';
-import { formatBytes, mutate, useDatabasePanel } from './api';
+import { mutate, useDatabasePanel } from './api';
 
 const RANGES = ['24h', '7d', '30d'] as const;
 type Range = (typeof RANGES)[number];
-
-const ago = (iso: string) => `${formatDistanceToNowStrict(new Date(iso))} ago`;
 
 const QUERY_COLUMNS: DataTableColumn<TopQuery>[] = [
     {
@@ -62,7 +72,7 @@ const ISSUE_COLUMNS: DataTableColumn<DatabaseIssueRow>[] = [
         id: 'last',
         header: 'Last seen',
         align: 'right',
-        cell: (row) => ago(row.last_seen_at),
+        cell: (row) => <RelativeTime value={row.last_seen_at} />,
         sortValue: (row) => row.last_seen_at,
         hideOnMobile: true,
     },
@@ -114,7 +124,7 @@ export function DatabaseInsightsTab({ ctx }: ServiceTabProps) {
 
             <Section
                 title="Query insights"
-                description={`Slow query threshold: ${formatMs(data.slow_query_ms)}${data.observed_at ? ` · last report ${ago(data.observed_at)}` : ''}`}
+                description={`Slow query threshold: ${formatMs(data.slow_query_ms)}${data.observed_at ? ` · last report ${formatRelative(new Date(data.observed_at))}` : ''}`}
                 aside={
                     panel.data.can.manage &&
                     data.query_insights.can_enable && (

@@ -32,3 +32,40 @@ export function formatBytes(bytes: number | null | undefined): string {
 
     return `${value.toFixed(value >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`;
 }
+
+/** Duration in milliseconds: 0.5 → "0.5 ms", 2500 → "2.50 s", 90000 → "1.5 min", null → "—". */
+export function formatMs(ms: number | null | undefined): string {
+    if (ms === null || ms === undefined || Number.isNaN(ms)) return '—';
+    if (ms >= 60_000) return `${(ms / 60_000).toFixed(1)} min`;
+    if (ms >= 1000) return `${(ms / 1000).toFixed(ms >= 10_000 ? 0 : 2)} s`;
+
+    return `${ms.toFixed(ms >= 100 ? 0 : 1)} ms`;
+}
+
+/** Rate value: 4200 → "4.2k" (compact) or "4200.0" (plain, e.g. when the chart axis compacts itself). */
+export function formatRate(value: number, compact = true): string {
+    if (compact && value >= 1000) return `${(value / 1000).toFixed(1)}k`;
+
+    return value >= 100 ? value.toFixed(0) : value >= 1 ? value.toFixed(1) : value.toFixed(2);
+}
+
+const COMPACT_COUNT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+const STANDARD_COUNT = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
+
+/** Count: "1234" or "1.2K" from `compactAt` up. */
+export function formatCount(value: number, compactAt = 10_000): string {
+    return (value >= compactAt ? COMPACT_COUNT : STANDARD_COUNT).format(value);
+}
+
+/** The Forest slug a name becomes (accent-stripped, dash-separated, length-capped, fallback when empty). */
+export function slugify(value: string, { maxLength = 64, fallback = '' }: { maxLength?: number; fallback?: string } = {}): string {
+    return (
+        value
+            .toLowerCase()
+            .normalize('NFKD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '')
+            .slice(0, maxLength) || fallback
+    );
+}

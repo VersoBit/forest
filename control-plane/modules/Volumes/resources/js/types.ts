@@ -24,21 +24,6 @@ export interface KopiaRepositorySummary {
     ready: boolean;
 }
 
-export interface SnapshotBrowseEntry {
-    name: string;
-    path: string;
-    type: 'file' | 'dir' | 'symlink' | 'other';
-    size: number;
-    mtime: string;
-}
-
-export interface SnapshotBrowseResult {
-    path: string;
-    entries: SnapshotBrowseEntry[];
-    total: number;
-    truncated: boolean;
-}
-
 export interface VolumeAttachment {
     id: string;
     type: 'site' | 'compose_service' | 'database';

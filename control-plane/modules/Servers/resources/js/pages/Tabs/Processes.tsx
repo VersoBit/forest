@@ -6,10 +6,10 @@ import { ServiceIcon } from '@/components/forest/service-icon';
 import { StatusBadge } from '@/components/forest/status';
 import { toast } from '@/components/forest/toast';
 import ServerLayout, { type ServerHeader } from '@/layouts/server-layout';
+import { requestJson } from '@/lib/http';
 import { Link, router } from '@inertiajs/react';
 import { Cpu, Lock, RefreshCw, RotateCw, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { requestJson } from '../../components/server-ui';
 
 interface SiteRef {
     id: string;
@@ -33,7 +33,6 @@ interface ProcessRow {
     pid: number | null;
     restarts: number | null;
     started_at: string | null;
-    last_exit_code: number | null;
 }
 
 interface StatusResult {
@@ -85,9 +84,7 @@ export default function Processes({ server, sites, can }: Props) {
         try {
             const requested = await Promise.all(
                 sites.map(async (site) => {
-                    const body = await requestJson<{ commands: { id: string; server_id: string }[] }>(`/sites/${site.id}/processes/status`, {
-                        method: 'POST',
-                    });
+                    const body = await requestJson<{ commands: { id: string; server_id: string }[] }>(`/sites/${site.id}/processes/status`, 'POST');
 
                     return { site, ids: body.commands.filter((command) => command.server_id === server.id).map((command) => command.id) };
                 }),
@@ -125,7 +122,6 @@ export default function Processes({ server, sites, can }: Props) {
                                     pid: process.pid,
                                     restarts: process.restarts,
                                     started_at: process.started_at,
-                                    last_exit_code: process.last_exit_code,
                                 })),
                             ),
                         ),
