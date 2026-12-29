@@ -228,7 +228,9 @@ func (s *Service) Snapshot(ctx context.Context, p SnapshotPayload, _ commands.St
 	}
 	ok = true
 	if !leave {
-		s.teardown(ctx, st)
+		tctx, cancel := teardownContext(ctx)
+		s.teardown(tctx, st)
+		cancel()
 		if err := os.RemoveAll(s.dir(p.ID)); err != nil {
 			return nil, err
 		}
