@@ -268,7 +268,7 @@ func (s *Service) HostOverrideFile(project string) string {
 // config: include, extends, profiles, interpolation), refuses what would reach the host or the control plane's own
 // stack (checkResolved), and puts every service under the workload slice with an override file. Any failure fails the
 // deploy: a service must never run outside the slice there.
-func (s *Service) localCompose(ctx context.Context, project, dir string, env map[string]string, args []string, st commands.Stream) ([]string, error) {
+func (s *Service) localCompose(ctx context.Context, project, dir string, env map[string]string, args []string, joinNetworks []string, st commands.Stream) ([]string, error) {
 	// Stdout is not streamed: the resolved config holds the interpolated secrets.
 	cmd := runner.Cmd{Name: "docker", Args: append(append([]string(nil), args...), "config", "--format", "json"), Dir: s.opts.FS.P(dir),
 		Env: composeEnv(env), Stderr: st.Stderr()}
@@ -283,7 +283,7 @@ func (s *Service) localCompose(ctx context.Context, project, dir string, env map
 	if err := json.Unmarshal(res.Stdout, &cfg); err != nil {
 		return nil, fmt.Errorf("docker compose config of %s: %w", project, err)
 	}
-	if err := s.checkResolved(ctx, project, cfg); err != nil {
+	if err := s.checkResolved(ctx, project, cfg, joinNetworks); err != nil {
 		return nil, err
 	}
 	names := make([]string, 0, len(cfg.Services))
@@ -430,7 +430,7 @@ func (s *Service) composeUp(ctx context.Context, p ComposeUpPayload, st commands
 		return nil, err
 	}
 	if Local.Enabled {
-		if args, err = s.localCompose(ctx, p.Project, p.Directory, p.Env, args, st); err != nil {
+		if args, err = s.localCompose(ctx, p.Project, p.Directory, p.Env, args, p.JoinNetworks, st); err != nil {
 			return nil, err
 		}
 	}
