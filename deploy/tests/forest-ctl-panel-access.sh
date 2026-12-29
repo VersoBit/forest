@@ -7,17 +7,17 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-work="$(mktemp -d "${TMPDIR:-/tmp}/forest-ctl-panel-access.XXXXXX")"
-trap 'rm -rf "$work"' EXIT
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
+work=""
+init_workdir forest-ctl-panel-access
 
 export FOREST_DIR="$work/forest" FOREST_CTL_SOURCED=1
 mkdir -p "$FOREST_DIR"
 printf 'FOREST_DOMAIN=forest.example.com\n' > "$FOREST_DIR/.env"
 
-# shellcheck source=/dev/null
-. "$here/../forest-ctl"
+load_forest_ctl
+trap_workdir cleanup
 
 require_install() { :; }
 calls="$work/calls"
@@ -52,7 +52,7 @@ tailscale_routes='
 run tailnet || fail "tailnet: $(cat "$work/out")"
 [ "$(env_get FOREST_PANEL_ALLOW)" = "100.64.0.0/10 fd7a:115c:a1e0::/48" ] || fail "FOREST_PANEL_ALLOW: $(env_get FOREST_PANEL_ALLOW)"
 [ "$(cat "$calls")" = "up -d --wait --wait-timeout 120 --no-deps edge" ] || fail "compose: $(cat "$calls")"
-[ "$(stat -c %a "$FOREST_DIR/.env" 2>/dev/null || stat -f %Lp "$FOREST_DIR/.env")" = 600 ] || fail ".env is not mode 600"
+[ "$(file_mode "$FOREST_DIR/.env")" = 600 ] || fail ".env is not mode 600"
 if ! { run status && grep -q 'panel access: tailnet' "$work/out" && grep -q '100.101.102.103' "$work/out"; }; then fail "status: $(cat "$work/out")"; fi
 pass "tailnet sets the tailnet ranges and recreates the edge; status says tailnet"
 

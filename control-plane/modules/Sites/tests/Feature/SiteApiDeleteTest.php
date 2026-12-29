@@ -34,9 +34,9 @@ it('deletes a site by slug and stops its containers on the servers (202, async l
     $this->withToken($token)->deleteJson('/api/v1/sites/api')->assertStatus(202)->assertNoContent(202);
 
     expect(Site::query()->find($this->site->id))->toBeNull();
-    $stops = $this->agents->ofType('docker.stop');
+    $stops = $this->agents->dispatched('docker.stop');
     expect(array_column(array_column($stops, 'payload'), 'name'))->toBe(['forest-api-blue', 'forest-api-green'])
-        ->and(array_unique(array_column($stops, 'server_id')))->toBe([$this->server->id]);
+        ->and(array_unique(array_map(fn ($c) => $c['handle']->serverId, $stops)))->toBe([$this->server->id]);
     Event::assertDispatched(SiteDeleted::class, fn (SiteDeleted $event) => $event->siteId === $this->site->id);
 });
 
@@ -64,7 +64,7 @@ it('requires the sites.delete ability on the token', function () {
 
     $this->withToken($token)->deleteJson('/api/v1/sites/api')->assertForbidden()->assertJsonStructure(['message']);
 
-    expect(Site::query()->count())->toBe(1)->and($this->agents->ofType('docker.stop'))->toBe([]);
+    expect(Site::query()->count())->toBe(1)->and($this->agents->dispatched('docker.stop'))->toBe([]);
 });
 
 it('requires a role that may delete sites', function () {

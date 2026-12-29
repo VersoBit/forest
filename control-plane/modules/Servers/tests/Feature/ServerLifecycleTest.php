@@ -11,7 +11,6 @@ use Forest\Identity\Domain\Models\AuditEntry;
 use Forest\Identity\Events\OrganizationDeleted;
 use Forest\Providers\Contracts\Exceptions\ProviderException;
 use Forest\Providers\Contracts\ProviderGateway;
-use Forest\Providers\Contracts\ProviderType;
 use Forest\Servers\Contracts\ServerDirectory;
 use Forest\Servers\Contracts\ServerStatus;
 use Forest\Servers\Contracts\ServerType;
@@ -276,8 +275,4 @@ it('command output is visible for the provisioning log', function () {
     $this->getJson("/fleet/commands/{$server->provision_command_id}")->assertOk()
         ->assertJsonPath('data.status', CommandStatus::Succeeded->value)
         ->assertJsonPath('data.lines.0.data', "ok\n");
-});
-
-it('uses the provider type enum values for the fake credential', function () {
-    expect($this->providers->addCredential($this->organization->id, ProviderType::DigitalOcean)->provider)->toBe(ProviderType::DigitalOcean);
 });

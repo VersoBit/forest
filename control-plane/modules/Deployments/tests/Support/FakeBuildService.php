@@ -17,15 +17,12 @@ use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Support\Str;
 
 /**
- * In-memory BuildService: builds stay queued until the test succeeds / fails them (firing the real
- * Builds events), unless `$autoSucceed` is set.
+ * In-memory BuildService: builds stay queued until the test succeeds / fails them (firing the real Builds events).
  */
 final class FakeBuildService implements BuildService
 {
     /** @var array<string, array{request: BuildRequest, status: BuildStatus, commit: ?string, error: ?string, org: string}> */
     public array $builds = [];
-
-    public bool $autoSucceed = false;
 
     /** When set, request() refuses every build with this message (as BuildConfiguration does for a leaking secret). */
     public ?string $refuse = null;
@@ -59,7 +56,7 @@ final class FakeBuildService implements BuildService
         $site = app(SiteDirectory::class)->find($request->siteId);
         $this->builds[$id] = [
             'request' => $request,
-            'status' => $this->autoSucceed ? BuildStatus::Succeeded : BuildStatus::Queued,
+            'status' => BuildStatus::Queued,
             'commit' => $request->commit ?? str_repeat('c', 40),
             'error' => null,
             'org' => (string) $site?->organizationId,

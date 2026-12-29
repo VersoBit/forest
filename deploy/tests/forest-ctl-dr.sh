@@ -11,10 +11,10 @@ set -euo pipefail
 export LC_ALL=C   # sed over the binary test fixtures
 
 here="$(cd "$(dirname "$0")" && pwd)"
-work="$(mktemp -d "${TMPDIR:-/tmp}/forest-ctl-dr.XXXXXX")"
-trap 'chmod -R u+w "$work" 2>/dev/null; rm -rf "$work"' EXIT
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
+work=""
+init_workdir forest-ctl-dr
 
 export FOREST_DIR="$work/forest" FOREST_CTL_SOURCED=1 FOREST_SYSTEMD_DIR="$work/systemd"
 mkdir -p "$FOREST_DIR/deploy" "$FOREST_DIR/observability"
@@ -22,8 +22,8 @@ printf 'services:\n  postgres:\n    restart: unless-stopped\n' > "$FOREST_DIR/de
 printf 'FOREST_DOMAIN=forest.example.com\nFOREST_VERSION=v0.10.0\nFOREST_IMAGE_PREFIX=ghcr.io/x\nFOREST_EDGE_SUBNET=10.213.77.0/24\nDB_PASSWORD=db\n' > "$FOREST_DIR/.env"
 unset FOREST_BACKUP_PASSPHRASE FOREST_BACKUP_S3_ENDPOINT FOREST_BACKUP_S3_BUCKET FOREST_BACKUP_S3_SECRET_KEY FOREST_BACKUP_S3_ACCESS_KEY
 
-# shellcheck source=/dev/null
-. "$here/../forest-ctl"
+load_forest_ctl
+trap_workdir cleanup
 is_running() { return 1; }
 systemctl_log="$work/systemctl.log"; : > "$systemctl_log"
 systemctl() { printf '%s\n' "$*" >> "$systemctl_log"; }
@@ -195,23 +195,17 @@ grep -q 'the MAC salt is the ciphertext' "$here/../forest-ctl" || fail "no check
 FOREST_DR_PASS="$P" dr_seal "$work/plain.bin" "$work/swap.fdr" forest-backup-x 20261010T000000Z
 printf 'evil archive' > "$work/evil.bin"
 FOREST_DR_PASS='an attacker passphrase' dr_seal "$work/evil.bin" "$work/evil.fdr" forest-backup-x 20261010T000000Z
-hmac_sha256() { local out; out="$(command_hmac "$@")"; cp "$work/evil.fdr" "$work/swap.fdr"; printf '%s' "$out"; }
-command_hmac() { # the real HMAC, from a copy of its definition
-  local key="$1" ipad="" opad="" i b x inner
-  for ((i = 0; i < 64; i++)); do b=0; if [ $((i * 2)) -lt ${#key} ]; then b=$((16#${key:i*2:2})); fi
-    printf -v x '\\x%02x' $((b ^ 0x36)); ipad+="$x"; printf -v x '\\x%02x' $((b ^ 0x5c)); opad+="$x"; done
-  # shellcheck disable=SC2059
-  inner="$({ printf "$ipad"; cat; } | openssl dgst -sha256 -binary | hex_of)"
-  # shellcheck disable=SC2059
-  { printf "$opad"; printf "$(printf '%s' "$inner" | sed 's/../\\x&/g')"; } | openssl dgst -sha256 -binary | hex_of
-}
+# Clone the real hmac_sha256 before overriding it to swap the local file mid-check.
+eval "$(declare -f hmac_sha256 | sed '1s/hmac_sha256/saved_hmac_sha256/')"
+hmac_sha256() { local out; out="$(saved_hmac_sha256 "$@")"; cp "$work/evil.fdr" "$work/swap.fdr"; printf '%s' "$out"; }
 rm -f "$work/swap.out"
 (FOREST_DR_PASS="$P" dr_open "$work/swap.fdr" "$work/swap.out" >/dev/null 2>&1) || fail "the copy was not what got opened"
 cmp -s "$work/plain.bin" "$work/swap.out" || fail "a file swapped during the check was decrypted"
 cmp -s "$work/swap.fdr" "$work/evil.fdr" || fail "the swap did not happen (test broken)"
-unset -f hmac_sha256 command_hmac
-# shellcheck source=/dev/null
-. <(sed -n '/^hmac_sha256() {/,/^}/p' "$here/../forest-ctl")
+restore_hmac="$(declare -f saved_hmac_sha256 | sed '1s/saved_hmac_sha256/hmac_sha256/')"
+unset -f hmac_sha256 saved_hmac_sha256
+eval "$restore_hmac"
+unset restore_hmac
 pass "the header is parsed by position; every line, truncations and insertions are caught; the MAC key is labelled; a swapped local file can't bypass the MAC (copy first)"
 
 # --- s3://latest and s3://NAME ----------------------------------------------------------------------------------

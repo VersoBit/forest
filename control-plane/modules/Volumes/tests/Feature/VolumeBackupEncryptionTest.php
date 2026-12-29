@@ -20,12 +20,13 @@ use Tests\Support\FakeAgentGateway;
 require_once __DIR__.'/../Support/helpers.php';
 
 beforeEach(function () {
+    databases_fake_dns();
     Carbon::setTestNow('2026-10-07 02:59:30');
     Http::fake();
     $this->agents = FakeAgentGateway::install();
     [$this->user, $this->organization] = actingAsMember(Role::Admin);
     $this->server = volumes_server($this->organization->id);
-    $this->provider = volumes_provider($this->organization->id);
+    $this->provider = databases_provider($this->organization);
     $this->volume = volumes_volume($this->organization->id, $this->server);
 });
 
@@ -39,7 +40,7 @@ function venc_archive(object $test, BackupSchedule $schedule): array
     // Scheduled runs carry the schedule's key mode: run one the way the job does.
     app(RunVolumeBackup::class)($test->volume, $test->provider->id, $schedule->consistency, 'scheduled', $schedule->id);
     $command = $test->agents->last('volume.archive');
-    expect(volumes_schema_errors($command))->toBe([]);
+    expect(databases_schema_errors($command))->toBe([]);
     $key = $command['payload']['encryption']['key'] ?? null;
     $test->agents->succeed($command['handle'], ['size_bytes' => 4096, 'sha256' => str_repeat('a', 64), 'location' => 'x', 'uncompressed_bytes' => 10240, 'files' => 12,
         'plaintext_sha256' => str_repeat('b', 64), 'encryption' => $command['payload']['encryption']['mode'], 'key_id' => $command['payload']['encryption']['key_id'],
@@ -70,7 +71,7 @@ it('encrypts archives with a per-backup key sealed for the organization, forgott
     $restore = $this->agents->last('volume.restore');
     expect($restore['payload']['encryption'])->toBe(['mode' => 'cp', 'key_id' => $backup->id, 'key' => $key])
         ->and($restore['payload']['plaintext_sha256'])->toBe(str_repeat('b', 64))
-        ->and(volumes_schema_errors($restore))->toBe([]);
+        ->and(databases_schema_errors($restore))->toBe([]);
 });
 
 it('uses the customer recipient and needs the identity to restore', function () {
@@ -118,7 +119,7 @@ it('drills volume schedules and alerts on failure', function () {
 
     expect($this->agents->dispatched('volume.drill'))->toHaveCount(1);
     $command = $this->agents->last('volume.drill');
-    expect(volumes_schema_errors($command))->toBe([])
+    expect(databases_schema_errors($command))->toBe([])
         ->and($command['payload'])->toMatchArray(['sha256' => $backup->sha256, 'plaintext_sha256' => $backup->plaintext_sha256])
         ->and($command['payload']['checks'])->toEqual(['files' => 12, 'tolerance_percent' => 10]);
 

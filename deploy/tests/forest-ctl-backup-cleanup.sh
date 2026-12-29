@@ -8,11 +8,10 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-work="$(mktemp -d "${TMPDIR:-/tmp}/forest-ctl-backup-cleanup.XXXXXX")"
-work="$(cd "$work" && pwd -P)"
-trap 'rm -rf -- "$work"' EXIT
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
+work=""
+init_workdir forest-ctl-backup-cleanup
 
 export FOREST_DIR="$work/forest" FOREST_CTL_SOURCED=1 FOREST_SYSTEMD_DIR="$work/systemd"
 export TMPDIR="$work/tmp"
@@ -22,9 +21,8 @@ printf 'FOREST_DOMAIN=forest.example.com\nFOREST_VERSION=v0.22.0\n' > "$FOREST_D
 printf 'FOREST_BACKUP_PASSPHRASE=correct horse battery staple\nFOREST_BACKUP_KEEP=14\n' > "$FOREST_DIR/dr/dr.env"
 chmod 600 "$FOREST_DIR/dr/dr.env"
 
-# shellcheck source=/dev/null
-. "$here/../forest-ctl"
-trap 'cleanup; rm -rf -- "$work"' EXIT
+load_forest_ctl
+trap_workdir cleanup
 
 compose_log="$work/compose.log"; : > "$compose_log"
 compose() {

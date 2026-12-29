@@ -30,13 +30,13 @@ it('runs a command on the leader by default as the site user and records the out
     $this->post("/sites/{$this->site->id}/commands", ['command' => 'php8.4 artisan migrate:status'])->assertSessionHasNoErrors();
 
     $exec = $this->agents->last('system.exec');
-    expect($exec['server_id'])->toBe($this->a->id)
+    expect($exec['handle']->serverId)->toBe($this->a->id)
         ->and($exec['payload']['user'])->toBe('shop')
         ->and($exec['payload']['script'])->toContain('php8.4 artisan migrate:status')
         ->and($exec['payload']['env'])->toMatchArray(['FOREST_SITE' => 'shop', 'FOREST_ROLE' => 'leader', 'FOREST_PHP' => 'php8.4']);
 
     $command = SiteCommand::query()->firstOrFail();
-    expect($command->status)->toBe('queued')->and($command->command_id)->toBe($exec['id']);
+    expect($command->status)->toBe('queued')->and($command->command_id)->toBe($exec['handle']->id);
 
     sites_finish($exec, success: false, error: 'exit status 1', exitCode: 1);
 

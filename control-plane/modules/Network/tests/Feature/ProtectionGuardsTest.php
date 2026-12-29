@@ -239,7 +239,8 @@ it('refuses to send protection when the protected addresses do not fit, and says
     $this->get('/network/blocked')->assertInertia(fn ($page) => $page->where('servers', fn ($servers) => str_contains((string) collect($servers)->firstWhere('id', $this->server->id)['error'], 'agent accepts 2')));
 
     config(['network.protection.never_block_max' => 5000]);
-    expect(count(app(ProtectionGuards::class)->neverBlock($this->organization->id)))->toBeLessThanOrEqual(5000);
+    expect(app(ProtectionGuards::class)->overflow($this->organization->id))->toBeNull()
+        ->and(app(ProtectionGuards::class)->neverBlock($this->organization->id))->toBe(['10.0.0.2', '192.0.2.10', '192.0.2.11', '198.51.100.200']);
 });
 
 it('never brings back a released auto-ban from a report built before the release', function () {

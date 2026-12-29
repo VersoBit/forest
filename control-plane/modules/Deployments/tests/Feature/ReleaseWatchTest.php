@@ -70,15 +70,6 @@ function watch_settings(DeployWorld $world, array $attributes = []): void
     SiteSettings::for(app(SiteDirectory::class)->find($world->site->id))->forceFill(['watch_enabled' => true, ...$attributes])->save();
 }
 
-function watch_deploy(DeployWorld $world, Trigger $trigger = Trigger::Manual, ?string $releaseId = null): Deployment
-{
-    $deployment = app(TriggerDeployment::class)(app(SiteDirectory::class)->find($world->site->id), $trigger, releaseId: $releaseId);
-    $world->builds->succeed();
-    deploy_run_all($world->agents);
-
-    return $deployment->refresh();
-}
-
 /** One evaluation round of every open window, 30 s after the last one (the schedule). */
 function watch_round(): void
 {
@@ -99,27 +90,27 @@ function watch_oom(DeployWorld $world, ?string $siteId = null, ?string $organiza
 
 it('opens no window when the site does not watch releases, for a first deployment, or for a rollback', function () {
     $world = deploy_world();
-    $first = watch_deploy($world);
-    $second = watch_deploy($world);
+    $first = deploy_ok($world);
+    $second = deploy_ok($world);
 
     expect(watch_of($second))->toBeNull(); // off by default
 
     watch_settings($world);
-    $rollback = watch_deploy($world, Trigger::Rollback, $first->release_id);
+    $rollback = deploy_ok($world, Trigger::Rollback, $first->release_id);
     expect($rollback->status)->toBe(DeploymentStatus::Succeeded)
         ->and(watch_of($rollback))->toBeNull();
 
     $fresh = deploy_world();
     watch_settings($fresh);
 
-    expect(watch_of(watch_deploy($fresh)))->toBeNull(); // first deployment: nothing to go back to
+    expect(watch_of(deploy_ok($fresh)))->toBeNull(); // first deployment: nothing to go back to
 });
 
 it('opens a window after a successful deployment and closes it when the time is up', function () {
     $world = deploy_world();
     watch_settings($world, ['watch_minutes' => 10]);
-    $first = watch_deploy($world);
-    $second = watch_deploy($world);
+    $first = deploy_ok($world);
+    $second = deploy_ok($world);
 
     $watch = watch_of($second);
     expect($watch->status)->toBe(WatchStatus::Watching)
@@ -147,8 +138,8 @@ it('rolls back when the health check fails N times in a row, and says why', func
     Event::fake([DeploymentRolledBack::class]);
     $world = deploy_world();
     watch_settings($world);
-    $first = watch_deploy($world);
-    $second = watch_deploy($world);
+    $first = deploy_ok($world);
+    $second = deploy_ok($world);
 
     deploy_http(['http://203.0.113.1' => 500]);
     watch_round();
@@ -195,9 +186,9 @@ it('rolls back when the 5xx rate is above three times the previous release\'s', 
     $counts = FakeAccessLogCounts::install();
     $world = deploy_world();
     watch_settings($world, ['watch_health' => false]);
-    $first = watch_deploy($world);
+    $first = deploy_ok($world);
     $counts->byRelease[$first->release_id] = new RequestCounts(...$baseline);
-    $second = watch_deploy($world);
+    $second = deploy_ok($world);
     $counts->byRelease[$second->release_id] = new RequestCounts(...$now);
 
     watch_round();
@@ -223,25 +214,25 @@ it('records the baseline it compares against', function () {
     $counts = FakeAccessLogCounts::install();
     $world = deploy_world();
     watch_settings($world);
-    $first = watch_deploy($world);
+    $first = deploy_ok($world);
     $counts->byRelease[$first->release_id] = new RequestCounts(400, 8);
 
-    expect(watch_of(watch_deploy($world))->baseline)->toBe(['total' => 400, 'errors' => 8, 'rate' => 0.02]);
+    expect(watch_of(deploy_ok($world))->baseline)->toBe(['total' => 400, 'errors' => 8, 'rate' => 0.02]);
 
     // Without access log data (Loki down), the 5% absolute rule applies.
     $counts->unavailable = true;
-    expect(watch_of(watch_deploy($world))->baseline)->toBeNull();
+    expect(watch_of(deploy_ok($world))->baseline)->toBeNull();
 });
 
 it('rolls back on an OOM kill or a restart loop of the site, not of another site or organization', function () {
     $world = deploy_world();
     watch_settings($world);
-    watch_deploy($world);
-    $second = watch_deploy($world);
+    deploy_ok($world);
+    $second = deploy_ok($world);
     $other = deploy_world();
     watch_settings($other);
-    watch_deploy($other);
-    $otherSecond = watch_deploy($other);
+    deploy_ok($other);
+    $otherSecond = deploy_ok($other);
 
     // Another organization's event naming this site id, and another site's event: nothing happens here.
     watch_oom($world, organizationId: $other->organization->id);
@@ -260,8 +251,8 @@ it('rolls back on an OOM kill or a restart loop of the site, not of another site
 it('ignores crashes when that trigger is off', function () {
     $world = deploy_world();
     watch_settings($world, ['watch_crashes' => false]);
-    watch_deploy($world);
-    $second = watch_deploy($world);
+    deploy_ok($world);
+    $second = deploy_ok($world);
 
     watch_oom($world);
 
@@ -271,15 +262,15 @@ it('ignores crashes when that trigger is off', function () {
 it('rolls back on a new error in Insights only when that trigger is on', function () {
     $world = deploy_world();
     watch_settings($world);
-    watch_deploy($world);
-    $second = watch_deploy($world);
+    deploy_ok($world);
+    $second = deploy_ok($world);
     $issue = fn (string $kind) => IssueOpened::dispatch((string) Str::ulid(), $world->organization->id, $world->site->id, null, $kind, 'RuntimeException: boom', 'App\\Http\\Cart', 'high', '/insights/x');
 
     $issue('exception');
     expect(watch_of($second)->status)->toBe(WatchStatus::Watching); // off by default
 
     SiteSettings::query()->whereKey($world->site->id)->update(['watch_issues' => true]);
-    $third = watch_deploy($world);
+    $third = deploy_ok($world);
     expect(watch_of($second)->status)->toBe(WatchStatus::Stopped); // superseded by the newer release
 
     $issue('performance');
@@ -295,8 +286,8 @@ it('only alerts in alert-only mode, and says the migrations stay', function () {
     Event::fake([ReleaseWatchTriggered::class, DeploymentRolledBack::class]);
     $world = deploy_world();
     watch_settings($world, ['watch_on_trigger' => 'alert_only']);
-    watch_deploy($world);
-    $second = watch_deploy($world);
+    deploy_ok($world);
+    $second = deploy_ok($world);
 
     expect(watch_of($second)->migrations)->toBeTrue(); // `artisan migrate` in the deploy script
 
@@ -317,9 +308,9 @@ it('never rolls back to a release that was itself rolled back automatically', fu
     Event::fake([ReleaseWatchTriggered::class]);
     $world = deploy_world();
     watch_settings($world);
-    $first = watch_deploy($world);
+    $first = deploy_ok($world);
     Release::query()->whereKey($first->release_id)->update(['auto_rolled_back_at' => now()->subDay()]);
-    $second = watch_deploy($world);
+    $second = deploy_ok($world);
 
     watch_oom($world);
 
@@ -332,13 +323,13 @@ it('rolls a site back automatically at most once an hour', function () {
     Event::fake([ReleaseWatchTriggered::class]);
     $world = deploy_world();
     watch_settings($world);
-    watch_deploy($world);
-    $second = watch_deploy($world);
+    deploy_ok($world);
+    $second = deploy_ok($world);
     watch_oom($world);
     deploy_run_all($world->agents);
     expect(watch_of($second)->status)->toBe(WatchStatus::RolledBack);
 
-    $third = watch_deploy($world);
+    $third = deploy_ok($world);
     expect(watch_of($third)->status)->toBe(WatchStatus::Watching);
     watch_oom($world);
 
@@ -348,7 +339,7 @@ it('rolls a site back automatically at most once an hour', function () {
 
     // An hour later it may again.
     $this->travel(61)->minutes();
-    $fourth = watch_deploy($world);
+    $fourth = deploy_ok($world);
     watch_oom($world);
     expect(watch_of($fourth)->status)->toBe(WatchStatus::RolledBack);
 });
@@ -357,8 +348,8 @@ it('never rolls back while another deployment of the site is in progress, and a 
     Event::fake([ReleaseWatchTriggered::class]);
     $world = deploy_world();
     watch_settings($world);
-    watch_deploy($world);
-    $second = watch_deploy($world);
+    deploy_ok($world);
+    $second = deploy_ok($world);
 
     // Queued behind nothing: it starts (building) and ends the window of the live release.
     $building = app(TriggerDeployment::class)(app(SiteDirectory::class)->find($world->site->id), Trigger::Manual);
@@ -423,8 +414,8 @@ it('reads and updates the watch through the API, and shows it on sites and deplo
     $this->withToken($token)->putJson("/api/v1/sites/{$world->site->slug}/release-watch", ['enabled' => true, 'minutes' => 3])->assertOk()
         ->assertJsonPath('data.enabled', true)->assertJsonPath('data.minutes', 3)->assertJsonPath('data.health', true);
 
-    watch_deploy($world);
-    $second = watch_deploy($world);
+    deploy_ok($world);
+    $second = deploy_ok($world);
 
     $this->withToken($token)->getJson("/api/v1/sites/{$world->site->slug}")->assertOk()
         ->assertJsonPath('data.release_watch.enabled', true)->assertJsonPath('data.release_watch.minutes', 3);
@@ -453,8 +444,8 @@ it('reads and updates the watch through the API, and shows it on sites and deplo
 it('badges the canvas card while watching', function () {
     $world = deploy_world();
     watch_settings($world);
-    watch_deploy($world);
-    watch_deploy($world);
+    deploy_ok($world);
+    deploy_ok($world);
 
     expect(app(DeploymentBadges::class)->forSites([$world->site->id]))->toBe([$world->site->id => ['Watching']]);
 });
@@ -463,8 +454,8 @@ it('skips the health trigger when the site\'s health check is off', function () 
     $world = deploy_world();
     watch_settings($world);
     SiteSettings::query()->whereKey($world->site->id)->update(['health_enabled' => false]);
-    watch_deploy($world);
-    $second = watch_deploy($world);
+    deploy_ok($world);
+    $second = deploy_ok($world);
 
     // A login wall answering 302 (or anything) never rolls the release back.
     deploy_http(['http://203.0.113.1' => 302]);
@@ -482,8 +473,8 @@ it('skips the health trigger when the site\'s health check is off', function () 
 it('counts a health failure once per probe interval, and queues one round per window', function () {
     $world = deploy_world();
     watch_settings($world);
-    watch_deploy($world);
-    $second = watch_deploy($world);
+    deploy_ok($world);
+    $second = deploy_ok($world);
     deploy_http(['http://203.0.113.1' => 500]);
 
     // Overlapping rounds (a slow one meets the next): the second is skipped.
@@ -502,8 +493,8 @@ it('counts a health failure once per probe interval, and queues one round per wi
 it('skips a server without an address instead of counting it as a failure', function () {
     $world = deploy_world(servers: 2);
     watch_settings($world);
-    watch_deploy($world);
-    $second = watch_deploy($world);
+    deploy_ok($world);
+    $second = deploy_ok($world);
     $world->servers[1]->forceFill(['ipv4' => null, 'private_ipv4' => null])->save();
 
     watch_round();
@@ -518,8 +509,8 @@ it('skips a server without an address instead of counting it as a failure', func
 it('ignores crashes from before the release went live', function () {
     $world = deploy_world();
     watch_settings($world);
-    watch_deploy($world);
-    $second = watch_deploy($world);
+    deploy_ok($world);
+    $second = deploy_ok($world);
     $before = now()->subMinutes(2)->toIso8601String();
 
     ServiceOomKilled::dispatch($world->organization->id, $world->servers[0]->id, 'web-1', 'site', $world->site->id, $world->site->id, 'shop', 1, 512, '/x', $before);
@@ -535,8 +526,8 @@ it('ignores crashes from before the release went live', function () {
 it('opens no window for a release that is no longer live or with a deployment queued behind it, and never reopens one', function () {
     $world = deploy_world();
     watch_settings($world);
-    watch_deploy($world);
-    $second = watch_deploy($world);
+    deploy_ok($world);
+    $second = deploy_ok($world);
     $watcher = app(ReleaseWatcher::class);
 
     watch_oom($world);
@@ -547,14 +538,14 @@ it('opens no window for a release that is no longer live or with a deployment qu
     expect($watcher->start($second->id)->status)->toBe(WatchStatus::RolledBack);
 
     $this->travel(61)->minutes();
-    $third = watch_deploy($world);
+    $third = deploy_ok($world);
     ReleaseWatch::query()->whereKey($third->id)->delete();
     Deployment::query()->forceCreate(['organization_id' => $world->organization->id, 'site_id' => $world->site->id, 'site_slug' => $world->site->slug,
         'number' => 99, 'trigger' => Trigger::Push, 'status' => DeploymentStatus::Queued]);
     expect($watcher->start($third->id))->toBeNull();
 
     Deployment::query()->where('number', 99)->delete();
-    $fourth = watch_deploy($world);
+    $fourth = deploy_ok($world);
     ReleaseWatch::query()->whereKey($third->id)->delete();
     expect($watcher->start($third->id))->toBeNull() // no longer the live release
         ->and(watch_of($fourth)->status)->toBe(WatchStatus::Watching);
@@ -563,8 +554,8 @@ it('opens no window for a release that is no longer live or with a deployment qu
 it('refuses an automatic rollback when the site moved on: under the trigger lock and when it starts', function () {
     $world = deploy_world();
     watch_settings($world);
-    $first = watch_deploy($world);
-    $second = watch_deploy($world);
+    $first = deploy_ok($world);
+    $second = deploy_ok($world);
     $site = app(SiteDirectory::class)->find($world->site->id);
 
     // The guard runs under the site's trigger lock: a reason refuses the rollback.
@@ -573,7 +564,7 @@ it('refuses an automatic rollback when the site moved on: under the trigger lock
     expect(Deployment::query()->where('trigger', Trigger::Rollback)->exists())->toBeFalse();
 
     // A rollback queued for $second that only starts once $third is live is cancelled with the reason.
-    $third = watch_deploy($world);
+    $third = deploy_ok($world);
     Release::query()->whereKey($second->release_id)->update(['auto_rolled_back_at' => now()]);
     $second->forceFill(['rolled_back' => true, 'rolled_back_at' => now()])->save();
     $rollback = app(TriggerDeployment::class)($site, Trigger::Rollback, releaseId: $first->release_id, rollbackOf: $second->id);
@@ -590,7 +581,7 @@ it('loads the watches of a deployment list in one query', function () {
     $world = deploy_world();
     watch_settings($world);
     foreach (range(1, 4) as $i) {
-        watch_deploy($world);
+        deploy_ok($world);
     }
 
     DB::enableQueryLog();
