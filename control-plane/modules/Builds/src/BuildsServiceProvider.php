@@ -20,12 +20,12 @@ use Forest\Builds\Domain\Policies\BuildPolicy;
 use Forest\Builds\Http\Channels\BuildChannel;
 use Forest\Builds\Infrastructure\Artifacts\LocalArtifactStorage;
 use Forest\Builds\Infrastructure\Artifacts\S3ArtifactStorage;
-use Forest\Builds\Infrastructure\Artifacts\SigV4Presigner;
 use Forest\Builds\Infrastructure\EloquentBuildService;
 use Forest\Fleet\Events\AgentFactsReported;
 use Forest\Identity\Contracts\PermissionRegistry;
 use Forest\Identity\Contracts\Role;
 use Forest\Identity\Events\OrganizationDeleted;
+use Forest\Kernel\Support\Aws\SigV4Signer;
 use Forest\Kernel\Support\ModuleServiceProvider;
 use Forest\Servers\Events\ServerDeleted;
 use Forest\Servers\Events\ServerProvisioned;
@@ -59,7 +59,7 @@ class BuildsServiceProvider extends ModuleServiceProvider
                 $s3 = (array) $config['s3'];
 
                 return new S3ArtifactStorage(
-                    new SigV4Presigner((string) $s3['key'], (string) $s3['secret'], (string) ($s3['region'] ?: 'us-east-1')),
+                    new SigV4Signer((string) $s3['key'], (string) $s3['secret'], (string) ($s3['region'] ?: 'us-east-1')),
                     $app->make(HttpFactory::class),
                     (string) ($s3['endpoint'] ?: 'https://s3.'.($s3['region'] ?: 'us-east-1').'.amazonaws.com'),
                     (string) $s3['bucket'],
