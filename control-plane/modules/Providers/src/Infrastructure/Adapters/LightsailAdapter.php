@@ -2,6 +2,7 @@
 
 namespace Forest\Providers\Infrastructure\Adapters;
 
+use Forest\Kernel\Support\Aws\SigV4Signer;
 use Forest\Providers\Contracts\Data\Image;
 use Forest\Providers\Contracts\Data\Machine;
 use Forest\Providers\Contracts\Data\MachineSpec;
@@ -9,7 +10,6 @@ use Forest\Providers\Contracts\Data\Region;
 use Forest\Providers\Contracts\Data\Size;
 use Forest\Providers\Contracts\Exceptions\ProviderException;
 use Forest\Providers\Contracts\ProviderType;
-use Forest\Providers\Infrastructure\Aws\SigV4Signer;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -214,10 +214,10 @@ final class LightsailAdapter extends HttpProviderAdapter
         $body = json_encode($payload === [] ? new stdClass : $payload, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         $idempotent = str_starts_with($operation, 'Get') || str_starts_with($operation, 'Delete');
 
-        $headers = (new SigV4Signer($this->accessKeyId, $this->secretAccessKey, $region, 'lightsail'))->sign('POST', $url, [
+        $headers = (new SigV4Signer($this->accessKeyId, $this->secretAccessKey, $region, 'lightsail', s3: false))->signHeaders('POST', $url, [
             'Content-Type' => 'application/x-amz-json-1.1',
             'X-Amz-Target' => self::TARGET_PREFIX.$operation,
-        ], $body, Carbon::now());
+        ], hash('sha256', $body), Carbon::now());
 
         try {
             $response = $this->prepare(Http::withHeaders($headers), $idempotent)
