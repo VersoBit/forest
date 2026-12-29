@@ -45,7 +45,6 @@ final class CustomTemplateController extends Controller
 
         return Inertia::render('Templates/Settings', [
             'templates' => $rows->map(fn (CustomTemplate $row) => $this->row($row))->values(),
-            'categories' => $this->categories(),
             'catalog' => Arr::except($this->location->current(), 'path'),
             'limits' => ['max_kb' => intdiv((int) config('templates.max_bytes', 262144), 1024)],
             'can' => ['manage' => $this->access->can($request->user(), $organizationId, TemplatesServiceProvider::MANAGE)],

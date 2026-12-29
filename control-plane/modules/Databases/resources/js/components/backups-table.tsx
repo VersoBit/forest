@@ -14,6 +14,7 @@ import { format } from 'date-fns';
 import { Download, KeyRound, RotateCcw, Trash2 } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 import { AGE_IDENTITY, isKeyValue, needsIdentity, retargetRestore, type BackupRow, type RestoreTarget } from '../types';
+import { databaseStatusLabel } from './database-ui';
 
 interface Props {
     backups: BackupRow[];
@@ -116,7 +117,11 @@ export function BackupsTable({ backups, showServer = false, canManage, canRestor
                                 {backup.sha256 ? `${backup.sha256.slice(0, 12)}…` : '—'}
                             </TableCell>
                             <TableCell>
-                                <StatusBadge status={backup.status} title={backup.error ?? backup.prune_error} />
+                                <StatusBadge
+                                    status={backup.status}
+                                    label={databaseStatusLabel(backup.status)}
+                                    title={backup.error ?? backup.prune_error}
+                                />
                                 {backup.error && <p className="mt-1 max-w-xs text-xs text-red-600">{backup.error}</p>}
                                 {backup.prune_error && <p className="mt-1 max-w-xs text-xs text-amber-600">Prune: {backup.prune_error}</p>}
                             </TableCell>
