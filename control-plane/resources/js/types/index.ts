@@ -60,7 +60,6 @@ export interface SharedData {
     name: string;
     forest?: ForestShared | null;
     flash?: FlashMessages;
-    quote: { message: string; author: string };
     /** Optional icon server base URL (FOREST_ICONS_URL); empty/null: server off, bundled icons only. */
     icons_url?: string | null;
     auth: Auth;

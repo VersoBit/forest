@@ -77,7 +77,15 @@ export function useDryRunPlan<T>({ url, payload, errorTitle }: { url: string | n
 }
 
 /** Shared step/item progress list: retry a failed step, show each item's state and message. */
-export function RecoverySteps({ steps, onRetry }: { steps: RecoveryStep[]; onRetry: (step: string) => void }) {
+export function RecoverySteps({
+    steps,
+    onRetry,
+    showPendingItems = false,
+}: {
+    steps: RecoveryStep[];
+    onRetry: (step: string) => void;
+    showPendingItems?: boolean;
+}) {
     return (
         <ol className="grid gap-3">
             {steps.map((step) => (
@@ -91,7 +99,7 @@ export function RecoverySteps({ steps, onRetry }: { steps: RecoveryStep[]; onRet
                             </Button>
                         )}
                     </div>
-                    {step.items.length > 0 && step.status !== 'pending' && (
+                    {step.items.length > 0 && (showPendingItems || step.status !== 'pending') && (
                         <ul className="border-border ml-2 grid gap-1 border-l pl-4 text-sm">
                             {step.items.map((item) => (
                                 <li key={item.id} className="flex flex-wrap items-baseline gap-2">
