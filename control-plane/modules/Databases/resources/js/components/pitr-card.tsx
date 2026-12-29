@@ -27,6 +27,7 @@ import {
     type PitrState,
     type StorageOption,
 } from '../types';
+import { databaseStatusLabel } from './database-ui';
 
 interface Props {
     instance: DatabaseInstance;
@@ -276,7 +277,7 @@ function AwaitingDecision({ restore, canRestore }: { restore: PitrRestoreRow; ca
                     {restore.to_latest ? 'Restored to the latest point' : 'Restored to'} {restore.target_time ? utc(restore.target_time) : '—'}{' '}
                     <span className="text-muted-foreground">(read-only)</span>
                 </h3>
-                <StatusBadge status={restore.status} />
+                <StatusBadge status={restore.status} label={databaseStatusLabel(restore.status)} />
             </div>
             {copy && (
                 <div className="text-sm">
@@ -406,7 +407,7 @@ function RestoreHistory({ restores }: { restores: PitrRestoreRow[] }) {
                         <span className="text-muted-foreground tabular-nums">
                             {restore.segments ?? 0} segments · {formatDuration(restore.duration_ms) || '—'}
                         </span>
-                        <StatusBadge status={restore.status} title={restore.error} />
+                        <StatusBadge status={restore.status} label={databaseStatusLabel(restore.status)} title={restore.error} />
                     </span>
                     {restore.error && <p className="w-full text-xs text-red-600">{restore.error}</p>}
                 </li>

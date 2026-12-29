@@ -54,4 +54,6 @@ interface ProviderAdapter
      * @return string provider-side key id
      */
     public function uploadSshKey(string $name, string $publicKey): string;
+
+    public function deleteSshKey(string $id): void;
 }
