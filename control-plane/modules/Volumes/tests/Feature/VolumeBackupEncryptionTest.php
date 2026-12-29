@@ -134,6 +134,22 @@ it('drills volume schedules and alerts on failure', function () {
         ->and(VolumeDrill::query()->latest('id')->first()->rto_estimate_seconds)->toBe(2);
 });
 
+it('records "A check failed." when a failed volume drill reports no failing check', function () {
+    $schedule = venc_schedule($this, ['drill' => 'weekly']);
+    venc_archive($this, $schedule);
+
+    $this->post("/volumes/schedules/{$schedule->id}/drill")->assertSessionHasNoErrors();
+    $this->agents->succeed($this->agents->last('volume.drill')['handle'], [
+        'status' => 'failed',
+        'checks' => [['name' => 'files', 'passed' => true]],
+        'download_ms' => 1,
+        'restore_ms' => 1,
+        'duration_ms' => 3,
+    ]);
+
+    expect(VolumeDrill::query()->sole())->status->toBe(DrillStatus::Failed)->error->toBe('A check failed.');
+});
+
 it('fails a customer-held archive whose recipient is gone instead of falling back to Forest-held keys', function () {
     $schedule = venc_schedule($this, ['encryption_mode' => 'customer', 'age_recipient' => 'age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p']);
     $schedule->forceFill(['age_recipient' => null])->save();
