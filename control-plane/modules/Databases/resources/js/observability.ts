@@ -1,12 +1,12 @@
 import { type MetricPoint } from '@/components/forest/metric-chart';
+import { combine, hasValues, latest, type MetricSeriesDto } from '@/lib/metrics';
+import { formatCount, formatMs, formatRate } from '@/lib/utils';
 import { type EngineName } from './types';
 
 /** Observability of a database instance (docs/plans/OBSERVABILITY.md phase 3): the Metrics, Logs and Insights tabs. */
 
-export interface MetricSeriesDto {
-    labels: Record<string, string>;
-    points: [number, number | null][];
-}
+export { combine, formatCount, formatMs, formatRate, hasValues, latest };
+export type { MetricSeriesDto };
 
 /** GET /databases/instances/{id}/metrics/data */
 export interface DatabaseMetricsResponse {
@@ -93,30 +93,6 @@ export interface DatabaseInsightsResponse {
     recommendations: Recommendation[];
 }
 
-/**
- * Merges query results into chart points by timestamp: each entry of `sources` becomes one key, its series summed
- * (`max` per key on request). A timestamp where a source has no value leaves that key unset.
- */
-export function combine(sources: Record<string, MetricSeriesDto[] | undefined>, reduce: Partial<Record<string, 'sum' | 'max'>> = {}): MetricPoint[] {
-    const byTime = new Map<number, MetricPoint>();
-
-    Object.entries(sources).forEach(([key, series]) => {
-        const fold = reduce[key] ?? 'sum';
-
-        (series ?? []).forEach((item) => {
-            item.points.forEach(([t, value]) => {
-                const point = byTime.get(t) ?? { t };
-                byTime.set(t, point);
-                if (value === null) return;
-                const current = point[key];
-                point[key] = typeof current !== 'number' ? value : fold === 'max' ? Math.max(current, value) : current + value;
-            });
-        });
-    });
-
-    return [...byTime.values()].sort((a, b) => Number(a.t) - Number(b.t));
-}
-
 /** One key per value of `label` (connections by state, sizes by database), at most `limit` keys (the largest last values). */
 export function splitBy(series: MetricSeriesDto[] | undefined, label: string, limit = 5): { points: MetricPoint[]; keys: string[] } {
     const groups = new Map<string, MetricSeriesDto[]>();
@@ -164,37 +140,6 @@ export function mergePoints(...lists: MetricPoint[][]): MetricPoint[] {
     lists.flat().forEach((point) => byTime.set(String(point.t), { ...byTime.get(String(point.t)), ...point }));
 
     return [...byTime.values()].sort((a, b) => Number(a.t) - Number(b.t));
-}
-
-export function hasValues(series: MetricSeriesDto[] | undefined): boolean {
-    return (series ?? []).some((item) => item.points.some(([, value]) => value !== null));
-}
-
-export function latest(points: MetricPoint[], key = 'value'): number | null {
-    for (let index = points.length - 1; index >= 0; index--) {
-        const value = points[index][key];
-        if (typeof value === 'number') return value;
-    }
-
-    return null;
-}
-
-export function formatMs(ms: number | null | undefined): string {
-    if (ms === null || ms === undefined || Number.isNaN(ms)) return '—';
-    if (ms >= 60_000) return `${(ms / 60_000).toFixed(1)} min`;
-    if (ms >= 1000) return `${(ms / 1000).toFixed(ms >= 10_000 ? 0 : 2)} s`;
-
-    return `${ms.toFixed(ms >= 100 ? 0 : 1)} ms`;
-}
-
-export function formatRate(value: number): string {
-    if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
-
-    return value >= 100 ? value.toFixed(0) : value >= 1 ? value.toFixed(1) : value.toFixed(2);
-}
-
-export function formatCount(value: number): string {
-    return new Intl.NumberFormat('en', { notation: value >= 10_000 ? 'compact' : 'standard', maximumFractionDigits: 1 }).format(value);
 }
 
 /** Labels of the engine's charts. */

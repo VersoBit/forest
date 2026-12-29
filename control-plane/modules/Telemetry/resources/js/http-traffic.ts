@@ -1,6 +1,5 @@
 import { type MetricPoint } from '@/components/forest/metric-chart';
-import { combine } from './site-metrics';
-import { type MetricSeriesDto } from './types';
+import { combine, type MetricSeriesDto } from '@/lib/metrics';
 
 /** Status classes in chart order, with their colors (success → error). */
 export const STATUS_CLASSES = [

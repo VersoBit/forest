@@ -8,7 +8,6 @@ import { Kbd } from './kbd';
 
 export const MenuRoot = DropdownMenu.Root;
 export const MenuTrigger = DropdownMenu.Trigger;
-export const MenuGroup = DropdownMenu.Group;
 
 export const MenuContent = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<typeof DropdownMenu.Content>>(
     ({ className, sideOffset = 6, align = 'end', ...props }, ref) => (

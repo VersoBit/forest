@@ -72,7 +72,8 @@ function MetaRow({ ctx }: { ctx: ServicePanelContext }) {
     );
 }
 
-function DeploymentList({ ctx }: { ctx: ServicePanelContext }) {
+/** §5.1 Deployments tab: meta row, featured deployment cards, queued and history; "View logs" stacks the §5.5 deployment panel. */
+export function DeploymentsTab({ ctx }: ServiceTabProps) {
     const siteId = ctx.service.ref_id;
     const [interval, setIntervalMs] = useState(15000);
     const { data, error, reload } = useJson<DeploymentsOverview>(deploymentsUrl(siteId), { interval });
@@ -216,9 +217,4 @@ function DeploymentList({ ctx }: { ctx: ServicePanelContext }) {
             )}
         </div>
     );
-}
-
-/** §5.1 Deployments tab: meta row, featured deployment cards, queued and history; "View logs" stacks the §5.5 deployment panel. */
-export function DeploymentsTab({ ctx }: ServiceTabProps) {
-    return <DeploymentList ctx={ctx} />;
 }

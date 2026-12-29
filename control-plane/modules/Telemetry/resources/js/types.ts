@@ -47,7 +47,4 @@ export interface LogLineDto {
     trace_id: string | null;
 }
 
-export interface MetricSeriesDto {
-    labels: Record<string, string>;
-    points: [number, number | null][];
-}
+export type { MetricSeriesDto } from '@/lib/metrics';

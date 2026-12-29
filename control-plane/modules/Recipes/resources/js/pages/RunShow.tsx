@@ -1,6 +1,7 @@
 import { CommandLog } from '@/components/command-log';
 import { AppShell } from '@/components/forest/app-shell';
 import { Button } from '@/components/forest/button';
+import { formatDuration } from '@/components/forest/phase-timeline';
 import { RelativeTime } from '@/components/forest/relative-time';
 import { PageHeader, Section } from '@/components/forest/section';
 import { Tag } from '@/components/forest/tag';
@@ -10,7 +11,7 @@ import { type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/react';
 import { ChevronDown, ChevronRight, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { formatDuration, RunStatusBadge, ScriptBlock } from '../components/run-ui';
+import { RunStatusBadge, ScriptBlock } from '../components/run-ui';
 import { type RunStatus, type RunSummary, type RunTargetRow } from '../types';
 
 interface RunDetails extends RunSummary {
@@ -176,7 +177,7 @@ export default function RunShow({ run, targets: initialTargets, can }: Props) {
                                     <span className="text-fg-faint hidden w-16 text-right font-mono text-xs sm:inline">
                                         {target.exit_code !== null ? `exit ${target.exit_code}` : ''}
                                     </span>
-                                    <span className="text-fg-muted tabular w-16 text-right text-xs">{formatDuration(target.duration_ms)}</span>
+                                    <span className="text-fg-muted tabular w-16 text-right text-xs">{formatDuration(target.duration_ms) || '—'}</span>
                                 </button>
                                 {open && (
                                     <div className={cn('grid gap-2 px-3 pb-3')}>
