@@ -15,6 +15,7 @@ use Tests\Support\FakeAgentGateway;
 require_once __DIR__.'/../Support/helpers.php';
 
 beforeEach(function () {
+    databases_fake_dns();
     $this->agents = FakeAgentGateway::install();
     [$this->user, $this->organization] = actingAsMember(Role::Admin);
     $this->server = volumes_server($this->organization->id);
@@ -44,7 +45,7 @@ it('alerts on a failed volume backup once and resolves on the next success', fun
     Carbon::setTestNow('2026-10-07 03:00:30');
     Http::fake();
     $volume = volumes_volume($this->organization->id, $this->server);
-    $this->post("/volumes/{$volume->id}/schedules", ['storage_provider_id' => volumes_provider($this->organization->id)->id, 'cron' => '0 3 * * *'])->assertSessionHasNoErrors();
+    $this->post("/volumes/{$volume->id}/schedules", ['storage_provider_id' => databases_provider($this->organization)->id, 'cron' => '0 3 * * *'])->assertSessionHasNoErrors();
     $schedule = BackupSchedule::query()->sole();
 
     volume_backup_run($this, $schedule, true);
@@ -68,7 +69,7 @@ it('alerts on a failed volume backup once and resolves on the next success', fun
 it('alerts when a volume schedule missed its last two runs', function () {
     Carbon::setTestNow('2026-10-07 12:00:00');
     $volume = volumes_volume($this->organization->id, $this->server);
-    $schedule = BackupSchedule::query()->create(['organization_id' => $this->organization->id, 'volume_id' => $volume->id, 'storage_provider_id' => volumes_provider($this->organization->id)->id,
+    $schedule = BackupSchedule::query()->create(['organization_id' => $this->organization->id, 'volume_id' => $volume->id, 'storage_provider_id' => databases_provider($this->organization)->id,
         'cron' => '0 3 * * *', 'enabled' => true]);
     $schedule->forceFill(['created_at' => now()->subHours(30)])->save(); // before today's 03:00 run only
 
@@ -103,7 +104,7 @@ it('keeps the raw error of a failed volume backup in-app', function () {
     Carbon::setTestNow('2026-10-07 03:00:30');
     Http::fake();
     $volume = volumes_volume($this->organization->id, $this->server);
-    $this->post("/volumes/{$volume->id}/schedules", ['storage_provider_id' => volumes_provider($this->organization->id)->id, 'cron' => '0 3 * * *'])->assertSessionHasNoErrors();
+    $this->post("/volumes/{$volume->id}/schedules", ['storage_provider_id' => databases_provider($this->organization)->id, 'cron' => '0 3 * * *'])->assertSessionHasNoErrors();
     volume_backup_run($this, BackupSchedule::query()->sole(), false);
 
     $alert = volume_alerts('volumes.backup_failed')->sole();

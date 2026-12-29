@@ -5,11 +5,12 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
+work=""
 root="$(cd "$here/../.." && pwd)"
-work="$(mktemp -d "${TMPDIR:-/tmp}/forest-fetch-templates.XXXXXX")"
-trap 'rm -rf -- "$work"' EXIT
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
+init_workdir forest-fetch-templates
+trap_workdir
 
 sha256_of() {
     if command -v sha256sum >/dev/null 2>&1; then

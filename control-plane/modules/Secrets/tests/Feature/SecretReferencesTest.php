@@ -60,7 +60,7 @@ it('renders secrets into the release at deploy time and logs the read as the dep
     $world = secrets_deploy_world(['APP_KEY' => 'base64:k', 'STRIPE_SECRET' => '${{ secrets.STRIPE_SECRET }}']);
     secrets_create($world->organization, 'STRIPE_SECRET', 'sk_live_abc', SecretScope::Environment, projects_default_env($world->organization)->id);
 
-    $deployment = secret_store_deploy($world);
+    $deployment = deploy_ok($world);
 
     expect($deployment->status)->toBe(DeploymentStatus::Succeeded)
         ->and($world->agents->last('deploy.prepare')['payload']['env_file']['content'])->toContain('STRIPE_SECRET=sk_live_abc');
@@ -75,7 +75,7 @@ it('masks a secret store value in deploy output whatever the variable is called'
     $world = secrets_deploy_world(['APP_KEY' => 'base64:k', 'BILLING' => '${{ secrets.STRIPE_SECRET }}']);
     secrets_create($world->organization, 'STRIPE_SECRET', 'sk_live_abc', SecretScope::Environment, projects_default_env($world->organization)->id);
 
-    secret_store_deploy($world);
+    deploy_ok($world);
 
     expect($world->agents->last('deploy.prepare')['payload']['mask'])->toContain('BILLING');
 });
@@ -83,7 +83,7 @@ it('masks a secret store value in deploy output whatever the variable is called'
 it('fails the deployment with a clear error when a secret is missing', function () {
     $world = secrets_deploy_world(['APP_KEY' => 'base64:k', 'STRIPE_SECRET' => '${{ secrets.STRIPE_SECRET }}']);
 
-    $deployment = secret_store_deploy($world);
+    $deployment = deploy_ok($world);
 
     expect($deployment->status)->toBe(DeploymentStatus::Failed)
         ->and($deployment->error)->toContain('Unresolved variable references: STRIPE_SECRET: secret STRIPE_SECRET is not defined for this service')

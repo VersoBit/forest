@@ -43,11 +43,6 @@ services:
     image: bitnami/redis:7.2
 YAML;
 
-function compose_redis_server(object $test): Server
-{
-    return databases_server($test->organization);
-}
-
 function compose_redis_stack(object $test, Server $server, string $name = 'Shop'): Site
 {
     return projects_site($test->organization, $name, [], $test->environment, [$server], [
@@ -76,7 +71,7 @@ beforeEach(function () {
 });
 
 it('replaces an official redis service with a Forest Redis container on the stack server, its flags kept and its references rewritten', function () {
-    $server = compose_redis_server($this);
+    $server = databases_server($this->organization);
     $stack = compose_redis_stack($this, $server);
 
     $database = $this->extraction->toDatabase($stack->id, 'cache', null, 'redis', CACHE_STACK);
@@ -127,7 +122,7 @@ it('replaces an official redis service with a Forest Redis container on the stac
 });
 
 it('creates a Forest Valkey container from valkey/valkey on any server', function () {
-    $server = compose_redis_server($this);
+    $server = databases_server($this->organization);
     $stack = compose_redis_stack($this, $server);
 
     $database = $this->extraction->toDatabase($stack->id, 'sessions', null, 'valkey', CACHE_STACK);
@@ -137,7 +132,7 @@ it('creates a Forest Valkey container from valkey/valkey on any server', functio
 });
 
 it('keeps redis-stack, bitnami/redis and engine mismatches in the stack with a reason', function () {
-    $server = compose_redis_server($this);
+    $server = databases_server($this->organization);
     $stack = compose_redis_stack($this, $server);
 
     expect(compose_redis_fails(fn () => $this->extraction->toDatabase($stack->id, 'stack', null, 'redis', CACHE_STACK)))->toBe('Service stack runs redis/redis-stack:latest, not the official Redis image.')
@@ -150,7 +145,7 @@ it('keeps redis-stack, bitnami/redis and engine mismatches in the stack with a r
 });
 
 it('names the container apart from one the server has, and keeps defaults when the command sets nothing it understands', function () {
-    $server = compose_redis_server($this);
+    $server = databases_server($this->organization);
     $stack = compose_redis_stack($this, $server);
     $taken = app(DatabaseProvisioner::class)->create($this->organization->id, $server->id, 'redis', "{$stack->slug}-cache");
 
@@ -164,7 +159,7 @@ it('names the container apart from one the server has, and keeps defaults when t
 });
 
 it('takes the redis service of an inline stack out at creation (API users, plain git servers)', function () {
-    $server = compose_redis_server($this);
+    $server = databases_server($this->organization);
     $yaml = <<<'YAML'
 services:
   probe:
@@ -188,7 +183,7 @@ YAML;
 });
 
 it('leaves rediss:// references pointing at the service with a warning: a Forest instance has no TLS', function () {
-    $server = compose_redis_server($this);
+    $server = databases_server($this->organization);
     $yaml = <<<'YAML'
 services:
   app:
@@ -213,7 +208,7 @@ YAML;
 });
 
 it('warns about REDIS_PORT / REDIS_PASSWORD it cannot attribute: next to the extracted service\'s host and another service\'s', function () {
-    $server = compose_redis_server($this);
+    $server = databases_server($this->organization);
     $yaml = <<<'YAML'
 services:
   app:
@@ -240,7 +235,7 @@ YAML;
 });
 
 it('warns about healthchecks that still name the extracted service: commands are not rewritten', function () {
-    $server = compose_redis_server($this);
+    $server = databases_server($this->organization);
     $yaml = <<<'YAML'
 services:
   app:
