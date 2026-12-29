@@ -664,8 +664,16 @@ func (m *Manager) InstallCert(ctx context.Context, p CertPayload, s commands.Str
 }
 
 func normalizeKey(k string) []byte {
-	if blk, _ := pem.Decode([]byte(k)); blk != nil {
-		return pem.EncodeToMemory(blk)
+	rest := []byte(k)
+	for {
+		var blk *pem.Block
+		blk, rest = pem.Decode(rest)
+		if blk == nil {
+			break
+		}
+		if blk.Type == "PRIVATE KEY" || strings.HasSuffix(blk.Type, " PRIVATE KEY") {
+			return pem.EncodeToMemory(blk)
+		}
 	}
 	return []byte(k)
 }
