@@ -7,6 +7,7 @@ use Forest\Databases\Contracts\Exceptions\KopiaUnavailable;
 use Forest\Databases\Contracts\Exceptions\StorageUnavailable;
 use Forest\Databases\Contracts\KopiaStorage;
 use Forest\Identity\Contracts\AuditLog;
+use Forest\Kernel\Support\BackupRetention;
 use Forest\Volumes\Domain\Enums\BackupStatus;
 use Forest\Volumes\Domain\Models\BackupSchedule;
 use Forest\Volumes\Domain\Models\VolumeBackup;
@@ -32,7 +33,6 @@ final class PruneVolumeBackups
             return 0;
         }
 
-        $cutoff = $schedule->retention_days !== null ? now()->subDays($schedule->retention_days) : null;
         $pruned = 0;
 
         $backups = VolumeBackup::query()
@@ -42,15 +42,8 @@ final class PruneVolumeBackups
             ->orderByDesc('id')
             ->get();
 
-        foreach ($backups->values() as $index => $backup) {
-            if ($index === 0) {
-                continue;
-            }
-
-            $overCount = $schedule->retention_count !== null && $index >= $schedule->retention_count;
-            $tooOld = $cutoff !== null && $backup->created_at->lt($cutoff);
-
-            if (($overCount || $tooOld) && $this->prune($backup)) {
+        foreach (BackupRetention::select($backups, $schedule->retention_count, $schedule->retention_days, now()) as $backup) {
+            if ($this->prune($backup)) {
                 $pruned++;
             }
         }
