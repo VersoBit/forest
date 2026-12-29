@@ -575,7 +575,9 @@ func (s *Service) Create(ctx context.Context, p CreatePayload, st commands.Strea
 		if old.Reaped == "" && (status == "running" || status == "paused") {
 			return CreateResult{Status: "running", IP: old.IP, ImageDigest: old.ImageDigest, StartedAt: old.StartedAt}, nil
 		}
-		s.teardown(ctx, old)
+		tctx, cancel := teardownContext(ctx)
+		s.teardown(tctx, old)
+		cancel()
 		_ = os.RemoveAll(s.dir(p.ID))
 	}
 	if _, err := s.prepare(ctx, st); err != nil {
@@ -594,7 +596,9 @@ func (s *Service) Create(ctx context.Context, p CreatePayload, st commands.Strea
 		if old == nil {
 			old = &state{ID: p.ID}
 		}
-		s.teardown(ctx, old)
+		tctx, cancel := teardownContext(ctx)
+		s.teardown(tctx, old)
+		cancel()
 		_ = os.RemoveAll(s.dir(p.ID))
 		return nil, err
 	}
@@ -1059,11 +1063,22 @@ func (s *Service) Kill(ctx context.Context, p KillPayload, _ commands.Stream) (a
 	if st == nil {
 		st = &state{ID: p.ID}
 	}
-	s.teardown(ctx, st)
+	tctx, cancel := teardownContext(ctx)
+	s.teardown(tctx, st)
+	cancel()
 	if err := os.RemoveAll(s.dir(p.ID)); err != nil {
 		return nil, err
 	}
 	return struct{}{}, nil
+}
+
+// teardownTimeout bounds cleanup whose caller's context may already be cancelled.
+const teardownTimeout = 30 * time.Second
+
+// teardownContext detaches teardown from a cancelled command context: runsc delete, netns cleanup and the
+// rules update must still run when a command was cancelled or timed out.
+func teardownContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), teardownTimeout)
 }
 
 // teardown stops the sandbox and releases what it held on the host; the state directory stays (callers remove it).

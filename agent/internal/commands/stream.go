@@ -21,12 +21,16 @@ type stream struct {
 	sink EventSink
 	now  func() time.Time
 
-	mu    sync.Mutex
-	seq   int64
-	bufs  map[string][]byte
-	timer *time.Timer
-	out   io.Writer
-	err   io.Writer
+	// emitMu serializes seq assignment and sink delivery, and covers a flush's drain+emit, so events reach the
+	// sink in strictly increasing seq order and a flush never delivers output after a later progress/finished.
+	// Lock order: emitMu before mu, never the reverse.
+	emitMu sync.Mutex
+	mu     sync.Mutex
+	seq    int64
+	bufs   map[string][]byte
+	timer  *time.Timer
+	out    io.Writer
+	err    io.Writer
 }
 
 func newStream(id string, sink EventSink, now func() time.Time) *stream {
@@ -69,6 +73,13 @@ func (s *stream) Emit(streamName, data string) {
 
 // emit assigns the next seq and forwards; returns the event as sent.
 func (s *stream) emit(ev Event) Event {
+	s.emitMu.Lock()
+	defer s.emitMu.Unlock()
+	return s.emitLocked(ev)
+}
+
+// emitLocked assigns the next seq and forwards; the caller holds emitMu.
+func (s *stream) emitLocked(ev Event) Event {
 	s.mu.Lock()
 	ev.CommandID = s.id
 	ev.Seq = s.seq
@@ -97,8 +108,12 @@ func (s *stream) flush() { s.flushMode(true) }
 func (s *stream) timedFlush() { s.flushMode(false) }
 
 // flushMode emits buffered output in chunks ≤ maxChunk. Unless final, an incomplete trailing UTF-8
-// sequence is kept buffered so `data` stays valid text across chunk boundaries.
+// sequence is kept buffered so `data` stays valid text across chunk boundaries. Holding emitMu across
+// the drain and delivery both waits for any in-flight flush and keeps the flushed chunks before any
+// caller's progress/finished event.
 func (s *stream) flushMode(final bool) {
+	s.emitMu.Lock()
+	defer s.emitMu.Unlock()
 	s.mu.Lock()
 	if s.timer != nil {
 		s.timer.Stop()
@@ -133,7 +148,7 @@ func (s *stream) flushMode(final bool) {
 	}
 	s.mu.Unlock()
 	for _, c := range chunks {
-		s.emit(Event{Kind: KindOutput, At: s.now(), Stream: c.name, Data: c.data})
+		s.emitLocked(Event{Kind: KindOutput, At: s.now(), Stream: c.name, Data: c.data})
 	}
 }
 

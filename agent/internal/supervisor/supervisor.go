@@ -110,6 +110,10 @@ func (s *Supervisor) Register(reg *commands.Registry) {
 		if err != nil {
 			return nil, err
 		}
+		if (p.Site != "" || len(p.Names) > 0) && len(names) == 0 {
+			// A selector matching no program must not fall through to Restart's "empty = all".
+			return RestartResult{Restarted: []string{}}, nil
+		}
 		if err := s.Restart(ctx, names); err != nil {
 			return nil, err
 		}

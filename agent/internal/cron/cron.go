@@ -156,6 +156,10 @@ type Scheduler struct {
 	wake    chan struct{}
 	wg      sync.WaitGroup
 	runs    atomic.Uint64 // names the runs' scopes (runs of one job may overlap)
+
+	// persistMu serializes state updates with their disk writes so concurrent applies cannot write an older
+	// snapshot after a newer one. Lock order: persistMu before mu, never the reverse.
+	persistMu sync.Mutex
 }
 
 // inSlice wraps a run in a transient scope of Options.Slice (cgroup.ScopeCommand): systemd-run starts it as root, so
@@ -305,6 +309,7 @@ func (s *Scheduler) apply(jobs []Job, waiting map[string]waitingJob) (ApplyResul
 	sum := sha256.Sum256(raw)
 	h := hex.EncodeToString(sum[:])
 
+	s.persistMu.Lock()
 	s.mu.Lock()
 	changed := h != s.hash
 	persist := changed || len(waiting) > 0 || len(s.waiting) > 0
@@ -325,10 +330,13 @@ func (s *Scheduler) apply(jobs []Job, waiting map[string]waitingJob) (ApplyResul
 	}
 	s.mu.Unlock()
 
+	var perr error
 	if persist && s.opts.StateDir != "" {
-		if err := s.persist(sorted, waiting); err != nil {
-			return res, err
-		}
+		perr = s.persist()
+	}
+	s.persistMu.Unlock()
+	if perr != nil {
+		return res, perr
 	}
 	select {
 	case s.wake <- struct{}{}:
@@ -566,8 +574,22 @@ func spanStatus(st string) string {
 	}
 }
 
-// persist writes cron.json without secret variables, which go to the tmpfs first.
-func (s *Scheduler) persist(jobs []Job, waiting map[string]waitingJob) error {
+// persist writes cron.json without secret variables, which go to the tmpfs first. The caller holds persistMu,
+// so the snapshot always matches the state that was updated under the same lock ordering.
+func (s *Scheduler) persist() error {
+	if s.opts.StateDir == "" {
+		return nil
+	}
+	s.mu.Lock()
+	jobs := make([]Job, 0, len(s.entries))
+	for _, e := range s.entries {
+		jobs = append(jobs, e.job)
+	}
+	waiting := make(map[string]waitingJob, len(s.waiting))
+	for name, w := range s.waiting {
+		waiting[name] = w
+	}
+	s.mu.Unlock()
 	st := stateFile{Jobs: []Job{}, SecretKeys: map[string][]string{}}
 	secrets := map[string]map[string]string{}
 	for _, j := range jobs {
@@ -591,12 +613,30 @@ func (s *Scheduler) persist(jobs []Job, waiting map[string]waitingJob) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(s.opts.StateDir, 0o700); err != nil {
+	dir := s.opts.StateDir
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	p := filepath.Join(s.opts.StateDir, "cron.json")
-	if err := os.WriteFile(p+".tmp", raw, 0o600); err != nil {
+	tmp, err := os.CreateTemp(dir, ".cron.json.tmp-*")
+	if err != nil {
 		return err
 	}
-	return os.Rename(p+".tmp", p)
+	name := tmp.Name()
+	defer os.Remove(name)
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if _, err := tmp.Write(raw); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(name, filepath.Join(dir, "cron.json"))
 }
