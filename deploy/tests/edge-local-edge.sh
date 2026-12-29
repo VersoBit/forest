@@ -9,15 +9,17 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
+work=""
 fail() { printf 'FAIL: %s\n' "$*" >&2; dump; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
 if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then echo "skip - no docker"; exit 0; fi
 
 img="forest-edge:local-edge-test"; net="forest-le-test-$$"; p="fle$$"
-work="$(mktemp -d "${TMPDIR:-/tmp}/edge-local-edge.XXXXXX")"
+init_workdir edge-local-edge
 dump() { docker logs "$p-off" 2>&1 | tail -5 >&2 || true; docker logs "$p-front" 2>&1 | tail -20 >&2 || true; }
-cleanup() { docker rm -f "$p-front" "$p-off" "$p-back" "$p-bad" >/dev/null 2>&1 || true; docker network rm "$net" >/dev/null 2>&1 || true; rm -rf "$work"; }
-trap cleanup EXIT
+cleanup() { docker rm -f "$p-front" "$p-off" "$p-back" "$p-bad" >/dev/null 2>&1 || true; docker network rm "$net" >/dev/null 2>&1 || true; }
+trap_workdir cleanup
 
 docker build -q -t "$img" "$here/../edge" >/dev/null
 docker run --rm --entrypoint caddy "$img" list-modules | grep '^layer4.handlers.proxy$' >/dev/null || fail "the image has no caddy-l4"

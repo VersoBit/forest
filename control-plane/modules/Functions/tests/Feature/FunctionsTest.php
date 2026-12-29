@@ -13,6 +13,7 @@ use Forest\Functions\Domain\Models\FunctionDraft;
 use Forest\Functions\Domain\Models\FunctionSchedule;
 use Forest\Functions\Domain\Models\FunctionVersion;
 use Forest\Identity\Contracts\Role;
+use Forest\Processes\Application\ServerConverger;
 use Forest\Processes\Contracts\ScheduleDirectory;
 use Forest\Processes\Infrastructure\StateCompiler;
 use Forest\Sites\Contracts\SiteDirectory;
@@ -367,9 +368,15 @@ it('turns schedules into cron jobs of the leader that run the function through t
         ->and($job['user'])->toBe('root')
         ->and($job['overlap'])->toBe('skip')
         ->and($job['timeout_s'])->toBe(150)
-        ->and($job['command'])->toBe("/usr/local/bin/forest-agent fn-run --site '{$world->site->slug}' --schedule '{$created['key']}' --name 'Nightly '\''cleanup'\''' --cron '0 3 * * *' --timeout 120")
-        // Insights attributes the heartbeats to the function.
-        ->and(app(ScheduleDirectory::class)->forServer($world->servers[0]->id))->toBeArray();
+        ->and($job['command'])->toBe("/usr/local/bin/forest-agent fn-run --site '{$world->site->slug}' --schedule '{$created['key']}' --name 'Nightly '\''cleanup'\''' --cron '0 3 * * *' --timeout 120");
+
+    // Insights attributes the heartbeats to the function.
+    app(ServerConverger::class)->converge($world->servers[0]->id);
+    $scheduled = app(ScheduleDirectory::class)->forServer($world->servers[0]->id);
+    expect($scheduled)->toHaveCount(1)
+        ->and($scheduled[0]->name)->toBe($created['job'])
+        ->and($scheduled[0]->siteId)->toBe($world->site->id)
+        ->and($scheduled[0]->kind)->toBe('function');
 
     // Disable → gone from the server.
     $this->putJson(fn_url($world->site, "/schedules/{$created['id']}"), ['name' => 'Nightly', 'expression' => '0 3 * * *', 'enabled' => false])->assertOk();

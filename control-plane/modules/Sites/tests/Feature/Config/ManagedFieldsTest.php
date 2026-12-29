@@ -23,7 +23,6 @@ beforeEach(function () {
     app(ManagedResources::class)->record(config_scope($this->env, $this->source), config_ctx($this->env), 'web', 'site', $this->site->id, [
         '/php', '/env/APP_ENV', '/deploy/hooks/before_activate', '/deploy/strategy', '/deploy/watch/minutes', '/limits/memory', '/laravel/horizon',
     ]);
-    $this->json = ['Accept' => 'application/json'];
 });
 
 it('tells the panels what the file manages, with the commit and a link', function () {

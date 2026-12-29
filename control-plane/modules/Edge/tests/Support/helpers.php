@@ -6,11 +6,6 @@ use Forest\Edge\Domain\Enums\WwwRedirect;
 use Forest\Edge\Domain\Models\Domain;
 use Forest\Edge\Tests\Support\FakeServerDirectory;
 use Forest\Edge\Tests\Support\FakeSiteDirectory;
-use Forest\Edge\Tests\Support\RecordingAgentGateway;
-use Forest\Fleet\Contracts\AgentDirectory;
-use Forest\Fleet\Contracts\AgentGateway;
-use Forest\Fleet\Contracts\AgentStatus;
-use Forest\Fleet\Contracts\Data\AgentInfo;
 use Forest\Fleet\Infrastructure\ProtocolSchemas;
 use Forest\Servers\Contracts\Data\ServerData;
 use Forest\Servers\Contracts\ServerDirectory;
@@ -27,22 +22,23 @@ use Forest\Sites\Contracts\SiteRuntime;
 use Forest\Sites\Contracts\TargetRole;
 use Forest\Sites\Contracts\TargetStatus;
 use Illuminate\Support\Str;
+use Tests\Support\FakeAgentDirectory;
+use Tests\Support\FakeAgentGateway;
 
 /**
  * Bind in-memory Sites / Servers directories and a schema-validating recording AgentGateway.
  *
- * @return array{sites: FakeSiteDirectory, servers: FakeServerDirectory, agents: RecordingAgentGateway}
+ * @return array{sites: FakeSiteDirectory, servers: FakeServerDirectory, agents: FakeAgentGateway}
  */
 function edge_fakes(): array
 {
     $sites = new FakeSiteDirectory;
     $servers = new FakeServerDirectory;
-    $agents = new RecordingAgentGateway(fn (string $type, array $payload) => edge_schema_errors($type, $payload));
+    $agents = FakeAgentGateway::install();
 
     app()->instance(SiteDirectory::class, $sites);
     app()->instance(SiteHeaders::class, $sites);
     app()->instance(ServerDirectory::class, $servers);
-    app()->instance(AgentGateway::class, $agents);
 
     return ['sites' => $sites, 'servers' => $servers, 'agents' => $agents];
 }
@@ -54,28 +50,11 @@ function edge_fakes(): array
  */
 function edge_agent_features(array $featuresByServer): void
 {
-    app()->instance(AgentDirectory::class, new class($featuresByServer) implements AgentDirectory
-    {
-        /** @param array<string, list<string>> $featuresByServer */
-        public function __construct(private array $featuresByServer) {}
-
-        public function forServer(string $serverId): ?AgentInfo
-        {
-            return isset($this->featuresByServer[$serverId])
-                ? new AgentInfo('a-'.$serverId, $serverId, AgentStatus::Online, 'v0.26.0', 'h', 'amd64', ['features' => $this->featuresByServer[$serverId]], [], new DateTimeImmutable, null, null)
-                : null;
-        }
-
-        public function forServers(array $serverIds): array
-        {
-            return array_filter(array_combine($serverIds, array_map(fn ($id) => $this->forServer($id), $serverIds)));
-        }
-
-        public function metrics(string $serverId, DateTimeInterface $since): array
-        {
-            return [];
-        }
-    });
+    FakeAgentDirectory::install(
+        array_map(fn (array $features) => ['features' => $features], $featuresByServer),
+        'v0.26.0',
+        'h',
+    );
 }
 
 /**

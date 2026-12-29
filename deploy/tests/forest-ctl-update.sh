@@ -15,10 +15,10 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-work="$(mktemp -d "${TMPDIR:-/tmp}/forest-ctl-update.XXXXXX")"
-work="$(cd "$work" && pwd -P)"
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
+work=""
+init_workdir forest-ctl-update
 
 export FOREST_DIR="$work/forest" FOREST_CTL_SOURCED=1 FOREST_PROJECT="forestupdatetest"
 mkdir -p "$FOREST_DIR/deploy" "$FOREST_DIR/observability"
@@ -27,9 +27,8 @@ printf 'old marker\n' > "$FOREST_DIR/observability/marker"
 printf 'FOREST_VERSION=v0.22.0\nFOREST_DOMAIN=forest.example.com\n' > "$FOREST_DIR/.env"
 chmod 600 "$FOREST_DIR/.env"
 
-# shellcheck source=/dev/null
-. "$here/../forest-ctl"
-trap 'cleanup; rm -rf "$work"' EXIT
+load_forest_ctl
+trap_workdir cleanup
 
 CALLS="$work/calls"
 UPDATE_OUT="$work/update.out"
@@ -58,12 +57,6 @@ reset_state() {
 
 require_install() { [ -f "$FOREST_DIR/.env" ] || die "missing test .env"; }
 ensure_host_dir() { mkdir -p "$HOST_DIR"; chmod 1770 "$HOST_DIR"; }
-host_new_file() {
-  local tmp
-  tmp="$(mktemp "$HOST_DIR/.$1.XXXXXX")"
-  chmod 644 "$tmp"
-  printf '%s' "$tmp"
-}
 host_prune_logs() { :; }
 cmd_backup() { printf 'cmd_backup %s\n' "$*" >> "$CALLS"; : > "$LAST_BACKUP"; }
 fetch_bundle() {

@@ -1,14 +1,11 @@
 <?php
 
-use Forest\Deployments\Application\Actions\TriggerDeployment;
 use Forest\Deployments\Contracts\LiveReleases;
 use Forest\Deployments\Domain\Enums\DeploymentStatus;
 use Forest\Deployments\Domain\Enums\Trigger;
-use Forest\Deployments\Domain\Models\Deployment;
 use Forest\Deployments\Domain\Models\Release;
 use Forest\Processes\Contracts\ProcessControl;
 use Forest\Processes\Infrastructure\AgentProcessControl;
-use Forest\Sites\Contracts\SiteDirectory;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -22,22 +19,13 @@ function live_world(int $servers = 1): DeployWorld
     return $world;
 }
 
-function live_deploy(DeployWorld $world, Trigger $trigger = Trigger::Manual, ?string $releaseId = null): Deployment
-{
-    $deployment = app(TriggerDeployment::class)(app(SiteDirectory::class)->find($world->site->id), $trigger, releaseId: $releaseId);
-    $world->builds->succeed();
-    deploy_run_all($world->agents);
-
-    return $deployment->refresh();
-}
-
 it('starts a never-deployed site\'s app on its first activation with the release ids and site variables', function () {
     $world = live_world();
     $server = $world->servers[0]->id;
 
     expect(app(LiveReleases::class)->onServer($server))->toBe([]);
 
-    $deployment = live_deploy($world);
+    $deployment = deploy_ok($world);
     expect($deployment->status)->toBe(DeploymentStatus::Succeeded);
 
     // Restart step: no proc.restart, one proc.apply that starts <slug>.app with the new release's env.
@@ -61,15 +49,15 @@ it('starts a never-deployed site\'s app on its first activation with the release
 
 it('moves the program env with every deploy and back on rollback', function () {
     $world = live_world(servers: 2);
-    $first = live_deploy($world);
-    $second = live_deploy($world);
+    $first = deploy_ok($world);
+    $second = deploy_ok($world);
 
     foreach ($world->servers as $server) {
         $app = collect($world->agents->last('proc.apply', $server->id)['payload']['programs'])->keyBy('name')->get("{$world->site->slug}.app");
         expect($app['env']['FOREST_RELEASE_ID'])->toBe(strtoupper((string) $second->release_id));
     }
 
-    $rollback = live_deploy($world, Trigger::Rollback, $first->release_id);
+    $rollback = deploy_ok($world, Trigger::Rollback, $first->release_id);
     expect($rollback->status)->toBe(DeploymentStatus::Succeeded);
 
     foreach ($world->servers as $server) {
@@ -82,10 +70,10 @@ it('moves the program env with every deploy and back on rollback', function () {
 
 it('reverts the live release when a deployment fails after activation', function () {
     $world = live_world();
-    $first = live_deploy($world);
+    $first = deploy_ok($world);
 
     deploy_http(['http://203.0.113.1' => 500]);
-    $failed = live_deploy($world);
+    $failed = deploy_ok($world);
 
     expect($failed->status)->toBe(DeploymentStatus::Failed)
         ->and($failed->rolled_back)->toBeTrue()

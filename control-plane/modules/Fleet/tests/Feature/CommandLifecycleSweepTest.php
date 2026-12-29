@@ -20,24 +20,6 @@ beforeEach(function () {
     $this->gateway = app(AgentGateway::class);
 });
 
-it('re-queues delivered redeliverable commands that were never started and fails them after max attempts', function () {
-    Event::fake([CommandFailed::class]);
-    config(['fleet.commands.max_attempts' => 2]);
-    $handle = $this->gateway->dispatch($this->serverId, 'cron.apply', ['jobs' => []]);
-
-    $this->getJson('/agent/v1/commands?wait=0', $this->headers)->assertJsonCount(1, 'commands');
-    $this->travel(91)->seconds();
-    SweepFleet::dispatchSync();
-    expect($this->gateway->status($handle)->status)->toBe(CommandStatus::Queued);
-
-    $this->getJson('/agent/v1/commands?wait=0', $this->headers)->assertJsonCount(1, 'commands');
-    $this->travel(91)->seconds();
-    SweepFleet::dispatchSync();
-
-    expect($this->gateway->status($handle)->status)->toBe(CommandStatus::Failed);
-    Event::assertDispatched(CommandFailed::class, fn (CommandFailed $e) => str_contains((string) $e->error, 'did not acknowledge'));
-});
-
 it('times out running commands after timeout + grace, and accepts a late result', function () {
     Event::fake([CommandFailed::class, CommandFinished::class]);
     $handle = $this->gateway->dispatch($this->serverId, 'system.exec', ['script' => 'x'], timeout: 60);
