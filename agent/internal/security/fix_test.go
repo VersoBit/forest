@@ -244,6 +244,64 @@ func TestSSHFixRefusesToLockEveryoneOut(t *testing.T) {
 	}
 }
 
+func TestAuthorizedKeysFilesParsesNoneKeyword(t *testing.T) {
+	defaults := strings.Fields(sshDefaults["authorizedkeysfile"])
+	for _, c := range []struct {
+		in   string
+		want []string
+	}{
+		{"", defaults},
+		{"   ", defaults},
+		{".ssh/authorized_keys", []string{".ssh/authorized_keys"}},
+		{"none", nil},
+		{"None", nil},
+		{"NONE", nil},
+		{" none ", nil},
+		{".ssh/authorized_keys none", nil},
+		{"NONE .ssh/authorized_keys", nil},
+	} {
+		if got := authorizedKeysFiles(c.in); strings.Join(got, "|") != strings.Join(c.want, "|") {
+			t.Errorf("%q: %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+func TestSSHFixRefusesAuthorizedKeysFileNoneInAnyCase(t *testing.T) {
+	for _, value := range []string{"none", "None", "NONE", " none ", ".ssh/authorized_keys None"} {
+		t.Run(value, func(t *testing.T) {
+			s, _, root := sshHostWith(t, func(f *runnertest.Fake) {
+				f.On("sshd -T", ok("passwordauthentication yes\nauthorizedkeysfile "+value+
+					"\npermitrootlogin prohibit-password\npermitemptypasswords no\nkbdinteractiveauthentication no\n"))
+			})
+			before := read(t, root, SSHDDropIn)
+			err := harden(s, FixPayload{})
+			if err == nil || !strings.Contains(err.Error(), "AuthorizedKeysFile") {
+				t.Fatalf("AuthorizedKeysFile %q: err %v", value, err)
+			}
+			if read(t, root, SSHDDropIn) != before {
+				t.Fatal("drop-in changed")
+			}
+		})
+	}
+}
+
+func TestSSHFixRefusesAuthorizedKeysFileNoneFromConfigFiles(t *testing.T) {
+	s, _, root := sshHost(t)
+	put(t, root, SSHDDropIn, "# Managed by Forest\nPort 22\nPermitRootLogin prohibit-password\nPasswordAuthentication yes\nAuthorizedKeysFile None\n", 0o644)
+	if err := harden(s, FixPayload{}); err == nil || !strings.Contains(err.Error(), "AuthorizedKeysFile") {
+		t.Fatalf("err %v", err)
+	}
+}
+
+func TestSSHFixAuthorizedKeysFileEmptyFallsBackToDefault(t *testing.T) {
+	s, _, root := sshHost(t)
+	// An empty AuthorizedKeysFile value means OpenSSH's default keys files.
+	put(t, root, SSHDConfig, "Include /etc/ssh/sshd_config.d/*.conf\nPasswordAuthentication yes\nKbdInteractiveAuthentication no\nUsePAM yes\nAuthorizedKeysFile\n", 0o644)
+	if err := harden(s, FixPayload{}); err != nil {
+		t.Fatalf("empty AuthorizedKeysFile should fall back to the default: %v", err)
+	}
+}
+
 func TestSysctlFixAndUndo(t *testing.T) {
 	s, f, root := newSec(t)
 	sysctls(t, root, map[string]string{"net.ipv4.conf.all.rp_filter": "0", "kernel.dmesg_restrict": "0", "net.ipv6.conf.all.accept_redirects": "-"})
