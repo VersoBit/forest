@@ -9,8 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -20,6 +18,7 @@ import (
 	"github.com/VersoBit/forest/agent/internal/backupcrypt"
 	"github.com/VersoBit/forest/agent/internal/commands"
 	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/presign"
 	"github.com/VersoBit/forest/agent/internal/runner"
 	"github.com/VersoBit/forest/agent/internal/system"
 )
@@ -276,9 +275,7 @@ func (db *DB) ship(ctx context.Context, p BackupPayload, start time.Time, st com
 		if err := db.put(ctx, file, fi.Size(), p.Destination); err != nil {
 			return BackupResult{}, err
 		}
-		u, _ := url.Parse(p.Destination.URL)
-		u.RawQuery = "" // never echo the signature back
-		result.Location = u.String()
+		result.Location = presign.StripQuery(p.Destination.URL) // never echo the signature back
 	}
 	fmt.Fprintf(st.Stdout(), "backup of %s: %d bytes encrypted (%d before compression), sha256 %s\n", p.Database, result.SizeBytes, result.UncompressedBytes, result.SHA256)
 	result.DurationMS = time.Since(start).Milliseconds()
@@ -286,50 +283,13 @@ func (db *DB) ship(ctx context.Context, p BackupPayload, start time.Time, st com
 }
 
 func (db *DB) put(ctx context.Context, file string, size int64, d Location) error {
-	f, err := os.Open(file)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, d.URL, f)
-	if err != nil {
-		return redact(err)
-	}
-	req.ContentLength = size
-	req.Header.Set("Content-Type", "application/octet-stream")
-	for k, v := range d.Headers {
-		req.Header.Set(k, v)
-	}
-	resp, err := db.d.HTTP.Do(req)
-	if err != nil {
-		return fmt.Errorf("upload backup: %w", redact(err))
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode/100 != 2 {
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("upload backup: %s: %s", resp.Status, b)
+	if _, err := presign.Upload(ctx, db.d.HTTP, file, size, d.URL, d.Headers); err != nil {
+		return fmt.Errorf("upload backup: %w", err)
 	}
 	return nil
 }
 
-// redact strips the query string (signature) from url errors; a malformed URL (one that does not parse) is
-// cleared entirely so its query/signature can never leak through the error message.
-func redact(err error) error {
-	var ue *url.Error
-	if errors.As(err, &ue) {
-		raw := ue.URL
-		if u, perr := url.Parse(raw); perr == nil {
-			u.RawQuery = ""
-			ue.URL = u.String()
-		} else {
-			ue.URL = ""
-			if raw != "" && ue.Err != nil && strings.Contains(ue.Err.Error(), raw) {
-				ue.Err = errors.New("invalid URL")
-			}
-		}
-	}
-	return err
-}
+func redact(err error) error { return presign.Redact(err) }
 
 // RestorePayload is db.restore.
 type RestorePayload struct {
