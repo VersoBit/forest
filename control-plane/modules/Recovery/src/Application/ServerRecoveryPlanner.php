@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
  * The dry run of "This server is gone": what was on the lost server, where it comes back from, and how much is lost
  * (time since each database's and volume's latest restorable backup). Nothing is changed.
  */
-final class ServerRecoveryPlanner
+final class ServerRecoveryPlanner extends RecoveryPlanner
 {
     public function __construct(
         private readonly ServerDirectory $servers,
@@ -149,11 +149,5 @@ final class ServerRecoveryPlanner
         }
 
         return max($losses);
-    }
-
-    /** @return array{id: string, name: string, ipv4: ?string, ipv6: ?string, status: string} */
-    private static function server(ServerData $server): array
-    {
-        return ['id' => $server->id, 'name' => $server->name, 'ipv4' => $server->ipv4, 'ipv6' => $server->ipv6, 'status' => $server->status->value];
     }
 }
