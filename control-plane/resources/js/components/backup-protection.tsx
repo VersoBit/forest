@@ -287,7 +287,7 @@ export function ReauthDialog({ open, onClose, onConfirmed }: { open: boolean; on
             await requestJson('/confirm-password', 'POST', { password, code: code || null });
             onConfirmed();
         } catch (e) {
-            setError(e instanceof HttpError ? (Object.values(e.errors)[0] ?? e.message) : errorMessage(e));
+            setError(errorMessage(e));
         } finally {
             setBusy(false);
         }
@@ -361,7 +361,7 @@ export function useKeyExport(onError: (message: string) => void) {
                 setPending(url);
             } else {
                 setPending(null);
-                onError(e instanceof HttpError ? (Object.values(e.errors)[0] ?? e.message) : errorMessage(e));
+                onError(errorMessage(e));
             }
         }
     };

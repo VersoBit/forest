@@ -1,7 +1,6 @@
-import { Button, Callout, DataTable, MetricChart, Section, Switch, toast, type DataTableColumn } from '@/components/forest';
+import { Button, Callout, DataTable, MetricChart, Section, Switch, chartTimeFormat, toast, type DataTableColumn } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { errorMessage } from '@/lib/http';
-import { format } from 'date-fns';
 import { useMemo, useState } from 'react';
 import { bucketLabel, latest, pointsBy } from '../connections';
 import { formatRate, formatSeconds, mergeCharts, serverNotice, setEbpf, type EbpfResponse, type EbpfServer, type EbpfSettings } from '../ebpf';
@@ -30,7 +29,7 @@ export function EbpfView({ url, scope, range, service }: EbpfViewProps) {
     const query = new URLSearchParams({ range, ...(service ? { service } : {}) }).toString();
     const { data, error, loading, reload } = useJson<EbpfResponse>(`${url}?${query}`, { interval: 30_000, unwrap: false });
     const charts = useMemo(() => data?.charts ?? {}, [data]);
-    const timeFormat = (value: number | string) => format(new Date(Number(value) * 1000), range === '7d' ? 'MMM d HH:mm' : 'HH:mm');
+    const timeFormat = chartTimeFormat(range);
     const initial = loading && data === null;
     const empty = (key: string) => (charts[key]?.length ? undefined : (data?.errors[key] ?? data?.errors.metrics ?? 'No data in this range'));
     const view = useMemo(
