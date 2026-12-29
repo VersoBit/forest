@@ -552,24 +552,26 @@ export default function Rules({ rules: allRules, channels, hasChannel, defaultCh
                         {!everything && (
                             <div className="grid gap-2 sm:grid-cols-2">
                                 {groups.map(([group, types]) => {
-                                    const wildcard = `${types[0].type.split('.')[0]}.*`;
-                                    const all = form.data.event_types.includes(wildcard);
+                                    const wildcards = [...new Set(types.map((type) => `${type.type.split('.')[0]}.*`))];
+                                    const all = wildcards.every((wildcard) => form.data.event_types.includes(wildcard));
+                                    const some = wildcards.some((wildcard) => form.data.event_types.includes(wildcard));
 
                                     return (
                                         <div key={group} className="border-border grid content-start gap-2 rounded-md border p-3">
                                             <Field inline label={<span className="capitalize">All {group}</span>}>
                                                 <Checkbox
-                                                    checked={all}
+                                                    checked={all ? true : some ? 'indeterminate' : false}
                                                     onCheckedChange={() =>
                                                         form.setData(
                                                             'event_types',
                                                             all
-                                                                ? form.data.event_types.filter((item) => item !== wildcard)
+                                                                ? form.data.event_types.filter((item) => !wildcards.includes(item))
                                                                 : [
                                                                       ...form.data.event_types.filter(
-                                                                          (item) => !types.some((type) => type.type === item),
+                                                                          (item) =>
+                                                                              !wildcards.includes(item) && !types.some((type) => type.type === item),
                                                                       ),
-                                                                      wildcard,
+                                                                      ...wildcards,
                                                                   ],
                                                         )
                                                     }
@@ -577,16 +579,37 @@ export default function Rules({ rules: allRules, channels, hasChannel, defaultCh
                                             </Field>
                                             {!all && (
                                                 <div className="grid gap-1.5 pl-6">
-                                                    {types.map((type) => (
-                                                        <Field key={type.type} inline label={<span className="font-normal">{type.label}</span>}>
-                                                            <Checkbox
-                                                                checked={form.data.event_types.includes(type.type)}
-                                                                onCheckedChange={() =>
-                                                                    form.setData('event_types', toggle(form.data.event_types, type.type))
-                                                                }
-                                                            />
-                                                        </Field>
-                                                    ))}
+                                                    {types.map((type) => {
+                                                        const wildcard = `${type.type.split('.')[0]}.*`;
+                                                        const prefixTypes = types.filter((item) => `${item.type.split('.')[0]}.*` === wildcard);
+                                                        const checked =
+                                                            form.data.event_types.includes(wildcard) || form.data.event_types.includes(type.type);
+
+                                                        return (
+                                                            <Field key={type.type} inline label={<span className="font-normal">{type.label}</span>}>
+                                                                <Checkbox
+                                                                    checked={checked}
+                                                                    onCheckedChange={() =>
+                                                                        form.setData(
+                                                                            'event_types',
+                                                                            form.data.event_types.includes(wildcard)
+                                                                                ? [
+                                                                                      ...new Set([
+                                                                                          ...form.data.event_types.filter(
+                                                                                              (item) => item !== wildcard && item !== type.type,
+                                                                                          ),
+                                                                                          ...prefixTypes
+                                                                                              .map((item) => item.type)
+                                                                                              .filter((item) => item !== type.type),
+                                                                                      ]),
+                                                                                  ]
+                                                                                : toggle(form.data.event_types, type.type),
+                                                                        )
+                                                                    }
+                                                                />
+                                                            </Field>
+                                                        );
+                                                    })}
                                                 </div>
                                             )}
                                         </div>

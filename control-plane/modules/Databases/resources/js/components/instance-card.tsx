@@ -70,7 +70,7 @@ export function InstanceCard({ instance, options, canManage }: Props) {
             public_access: data.public_access,
             require_tls: data.require_tls || data.public_access,
             allowed_sources: data.allowed_sources
-                .split(/[s,]+/)
+                .split(/[\s,]+/)
                 .map((source) => source.trim())
                 .filter(Boolean),
         }));
