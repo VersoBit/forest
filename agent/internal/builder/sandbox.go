@@ -1,6 +1,7 @@
 package builder
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -29,7 +30,7 @@ var (
 // checkout, HOME, bin dir and cache while the builder's own dirs stay root-only. Runs before any step.
 func (b *Builder) sandbox(j *job) error {
 	orgs := filepath.Join(b.CacheDir, "orgs")
-	j.cache = filepath.Join(orgs, firstNonEmpty(j.OrganizationID, "_"))
+	j.cache = filepath.Join(orgs, cmp.Or(j.OrganizationID, "_"))
 	j.home = filepath.Join(j.ws, "home")
 	if err := os.MkdirAll(j.home, 0o700); err != nil {
 		return err

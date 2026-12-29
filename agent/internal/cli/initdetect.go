@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -508,7 +510,7 @@ func detectApp(repo fsRepo, rel string, opt detectOptions, d *detection) (*detec
 		f.set("runtime", plan.Runtime, why)
 		if (plan.Runtime == "node" || plan.Runtime == "static") && plan.NodeVersion != "" {
 			src := nodeVersionSource(r, pkg)
-			if contains(supportedNode, plan.NodeVersion) {
+			if slices.Contains(supportedNode, plan.NodeVersion) {
 				f.set("node", plan.NodeVersion, "detected: "+src)
 			} else {
 				d.Notes = append(d.Notes, fmt.Sprintf("%s: Node %s (%s) isn't offered; Forest uses its default", key, plan.NodeVersion, src))
@@ -520,7 +522,7 @@ func detectApp(repo fsRepo, rel string, opt detectOptions, d *detection) (*detec
 	default:
 		return nil, fmt.Errorf("%s: unexpected runtime %q", key, plan.Runtime)
 	}
-	u.Reasons = append(u.Reasons, firstNonEmpty(plan.Framework, plan.Provider))
+	u.Reasons = append(u.Reasons, cmp.Or(plan.Framework, plan.Provider))
 	return u, nil
 }
 

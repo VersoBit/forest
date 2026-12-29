@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -97,11 +98,6 @@ func checkStdio(dir, flag string) error {
 		return usageErr("%s must be - (the stream is stdin/stdout)", flag)
 	}
 	return nil
-}
-
-// BackupLogical is `forest-db backup logical --database DB --out -`.
-func (h *Helper) BackupLogical(ctx context.Context, database, out string) error {
-	return h.BackupLogicalUncompressed(ctx, database, out, false)
 }
 
 // BackupLogicalUncompressed runs `forest-db backup logical`, passing `-Z 0` to Postgres `pg_dump -Fc` when uncompressed
@@ -621,7 +617,7 @@ func (h *Helper) pgRecover(o RecoverOptions, target time.Time) error {
 	if action == "" {
 		action = "promote"
 	}
-	if !contains([]string{"pause", "promote", "shutdown"}, action) {
+	if !slices.Contains([]string{"pause", "promote", "shutdown"}, action) {
 		return usageErr("--action must be pause, promote or shutdown")
 	}
 	dir := h.path(dataDir(h.Engine, h.Env))

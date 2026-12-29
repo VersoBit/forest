@@ -6,15 +6,12 @@ package db
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -131,7 +128,7 @@ func New(d Deps) *DB {
 		d.TempDir = d.FS.P(filepath.Join(d.VolumesRoot, ".staging"))
 	}
 	if d.Mounted == nil {
-		d.Mounted = mounted
+		d.Mounted = hostfs.Mounted
 	}
 	if d.DrillRoot == "" {
 		d.DrillRoot = "/var/lib/forest/drills"
@@ -196,16 +193,12 @@ var (
 	digestRe  = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 )
 
-func payloadErr(format string, a ...any) error {
-	return &commands.PayloadError{Err: fmt.Errorf(format, a...)}
-}
-
 // Container is an instance's container name (also its default DNS alias).
 func Container(id string) string { return "forest-db-" + id }
 
 func checkID(field, id string) error {
 	if !idRe.MatchString(id) {
-		return payloadErr("invalid %s %q", field, id)
+		return commands.PayloadErrorf("invalid %s %q", field, id)
 	}
 	return nil
 }
@@ -215,31 +208,16 @@ func checkEngine(engine string) error {
 	case "postgres", "mysql", "mariadb", "redis", "valkey":
 		return nil
 	}
-	return payloadErr("unknown engine %q", engine)
+	return commands.PayloadErrorf("unknown engine %q", engine)
 }
 
 func isKeyValue(engine string) bool { return engine == "redis" || engine == "valkey" }
 
 func checkIdent(kind, s string) error {
 	if !identRe.MatchString(s) {
-		return payloadErr("invalid %s %q", kind, s)
+		return commands.PayloadErrorf("invalid %s %q", kind, s)
 	}
 	return nil
-}
-
-// mounted reports whether path is a mountpoint (/proc/self/mountinfo field 5).
-func mounted(path string) bool {
-	b, err := os.ReadFile("/proc/self/mountinfo")
-	if err != nil {
-		return false
-	}
-	for _, line := range strings.Split(string(b), "\n") {
-		f := strings.Fields(line)
-		if len(f) > 4 && strings.NewReplacer(`\040`, " ", `\011`, "\t", `\012`, "\n", `\134`, `\`).Replace(f[4]) == path {
-			return true
-		}
-	}
-	return false
 }
 
 // sleep waits d or until ctx ends.

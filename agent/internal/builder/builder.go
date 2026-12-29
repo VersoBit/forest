@@ -1,8 +1,8 @@
 package builder
 
 import (
+	"cmp"
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -10,11 +10,13 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -148,7 +150,7 @@ func (b *Builder) Build(ctx context.Context, jb Job, sink commands.EventSink) (r
 		return res, err
 	}
 
-	j.logf("Cloning %s (%s)", redactURL(jb.Repo.URL), firstNonEmpty(jb.Repo.Commit, jb.Repo.Ref, "HEAD"))
+	j.logf("Cloning %s (%s)", redactURL(jb.Repo.URL), cmp.Or(jb.Repo.Commit, jb.Repo.Ref, "HEAD"))
 	if j.checkout, err = b.clone(ctx, jb.Repo, j.src, j.secrets, j.out, j.errw); err != nil {
 		return res, fmt.Errorf("clone: %w", err)
 	}
@@ -262,7 +264,7 @@ func (b *Builder) buildNative(ctx context.Context, j *job) (*ArtifactResult, *Ma
 	if err := b.selectNodeRuntime(j, &plan); err != nil {
 		return nil, nil, err
 	}
-	j.logf("Detected %s (runtime %s, via %s)", firstNonEmpty(plan.Framework, plan.Provider), plan.Runtime, plan.DetectedBy)
+	j.logf("Detected %s (runtime %s, via %s)", cmp.Or(plan.Framework, plan.Provider), plan.Runtime, plan.DetectedBy)
 	for _, n := range plan.Notes {
 		fmt.Fprintf(j.out, "note: %s\n", n)
 	}
@@ -299,7 +301,7 @@ func (b *Builder) buildNative(ctx context.Context, j *job) (*ArtifactResult, *Ma
 	if root, err = filepath.EvalSymlinks(root); err != nil {
 		return nil, nil, err
 	}
-	j.logf("Packaging %s", firstNonEmpty(plan.OutputDir, "app root"))
+	j.logf("Packaging %s", cmp.Or(plan.OutputDir, "app root"))
 	mtime := j.checkout.Time
 	if mtime.IsZero() {
 		mtime = defaultMTime
@@ -489,7 +491,7 @@ func (b *Builder) buildEnv(j *job) []string {
 	if !j.checkout.Time.IsZero() {
 		env = append(env, fmt.Sprintf("SOURCE_DATE_EPOCH=%d", j.checkout.Time.Unix()))
 	}
-	for _, k := range sortedKeys(j.Env) {
+	for _, k := range slices.Sorted(maps.Keys(j.Env)) {
 		if k == "PATH" && j.nodeBin != "" {
 			continue // already prepended above, after the toolchain
 		}
@@ -631,21 +633,6 @@ func insideCheckout(src, app string) error {
 		return errors.New("resolves outside the repository")
 	}
 	return nil
-}
-
-func firstNonEmpty(v ...string) string {
-	for _, s := range v {
-		if s != "" {
-			return s
-		}
-	}
-	return ""
-}
-
-func randHex(n int) string {
-	b := make([]byte, n)
-	_, _ = rand.Read(b)
-	return hex.EncodeToString(b)
 }
 
 func cacheKey(parts ...string) string {

@@ -33,7 +33,7 @@ func (in *Inspector) resolve(name string) (string, error) {
 		return name, nil
 	}
 	for _, dir := range systemDirs {
-		if p := dir + "/" + name; in.exists(p) {
+		if p := dir + "/" + name; in.d.FS.Exists(p) {
 			return p, nil
 		}
 	}

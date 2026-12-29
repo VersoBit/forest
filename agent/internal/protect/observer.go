@@ -10,6 +10,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/VersoBit/forest/agent/internal/otlp"
 	"github.com/VersoBit/forest/agent/internal/transport"
 	"github.com/VersoBit/forest/agent/internal/version"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
@@ -300,7 +301,7 @@ func (o *Observer) emit(now time.Time, fw, prot Listing, protOK bool, authTotal 
 	point := func(v float64, attrs ...[2]string) *metricspb.NumberDataPoint {
 		dp := &metricspb.NumberDataPoint{TimeUnixNano: ts, Value: &metricspb.NumberDataPoint_AsDouble{AsDouble: v}}
 		for _, a := range attrs {
-			dp.Attributes = append(dp.Attributes, kv(a[0], a[1]))
+			dp.Attributes = append(dp.Attributes, otlp.Str(a[0], a[1]))
 		}
 		return dp
 	}
@@ -335,14 +336,10 @@ func (o *Observer) emit(now time.Time, fw, prot Listing, protOK bool, authTotal 
 	}
 	sum("forest.net.auth.failures", "{attempt}", []*metricspb.NumberDataPoint{point(float64(authTotal))})
 	o.metrics.EmitMetrics(&metricspb.ResourceMetrics{
-		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{kv("service.name", "forest-host")}},
+		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{otlp.Str("service.name", "forest-host")}},
 		ScopeMetrics: []*metricspb.ScopeMetrics{{
 			Scope:   &commonpb.InstrumentationScope{Name: "forest-agent/network", Version: version.Version},
 			Metrics: out,
 		}},
 	})
-}
-
-func kv(k, v string) *commonpb.KeyValue {
-	return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: v}}}
 }

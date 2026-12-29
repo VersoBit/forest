@@ -268,7 +268,7 @@ func (m *Manager) Open(ctx context.Context, p OpenPayload, st commands.Stream) (
 
 	var tick <-chan time.Time
 	if idle > 0 {
-		t := time.NewTicker(minDur(idle/4, time.Second))
+		t := time.NewTicker(min(idle/4, time.Second))
 		defer t.Stop()
 		tick = t.C
 	}
@@ -473,11 +473,4 @@ func (m *Manager) CloseAll() {
 	for _, s := range all {
 		<-s.done
 	}
-}
-
-func minDur(a, b time.Duration) time.Duration {
-	if a < b {
-		return a
-	}
-	return b
 }

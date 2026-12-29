@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/url"
 	"os"
 	"path"
@@ -374,7 +373,7 @@ func (m *Manager) ResolvePendingSwap(ctx context.Context) error {
 		return nil
 	}
 	m.o.Logger.Warn("the edge is not answering after a Caddy build switch: rolling back", "build", mk.Target, "previous", mk.Previous.Binary)
-	if err := m.rollback(ctx, mk.Previous, discard{}); err != nil {
+	if err := m.rollback(ctx, mk.Previous, commands.DiscardStream()); err != nil {
 		return fmt.Errorf("rolling back the edge to %s: %w", mk.Previous.Binary, err)
 	}
 	if sha256Hex.MatchString(mk.SHA256) {
@@ -383,13 +382,6 @@ func (m *Manager) ResolvePendingSwap(ctx context.Context) error {
 	_, _ = m.o.FS.Remove(m.swapMarkerPath())
 	return nil
 }
-
-type discard struct{}
-
-func (discard) Stdout() io.Writer   { return io.Discard }
-func (discard) Stderr() io.Writer   { return io.Discard }
-func (discard) Progress(float64)    {}
-func (discard) Emit(string, string) {}
 
 func shortErr(err error) string {
 	s := err.Error()

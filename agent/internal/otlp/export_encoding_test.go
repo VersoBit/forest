@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -122,12 +123,7 @@ func TestMetricsAlwaysExportedAsProtobuf(t *testing.T) {
 	has := func(name string) bool {
 		mu.Lock()
 		defer mu.Unlock()
-		for _, n := range names {
-			if n == name {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(names, name)
 	}
 
 	// 1. JSON in (e.g. @versobit/forest-apm-node) → protobuf out.
