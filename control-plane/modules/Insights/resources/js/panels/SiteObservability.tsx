@@ -4,10 +4,10 @@ import { MetricChart, type MetricPoint } from '@/components/forest/metric-chart'
 import { Segmented } from '@/components/forest/segmented';
 import { Skeleton } from '@/components/forest/skeleton';
 import { Stat } from '@/components/forest/stat';
+import { requestJson } from '@/lib/http';
 import { Link } from '@inertiajs/react';
 import { RotateCw, SlidersHorizontal, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { getJson } from '../../../../Telemetry/resources/js/lib';
 import { monitorState } from '../components/heartbeat-table';
 import { formatCount, formatMs, formatPercent } from '../components/insights-ui';
 import { Block, IssueList, TopList } from '../components/overview-parts';
@@ -54,7 +54,11 @@ export default function SiteObservability({ siteId }: SiteObservabilityProps) {
         async (signal?: AbortSignal) => {
             setLoading(true);
             try {
-                setData(await getJson<SiteSummary>(`/insights/sites/${encodeURIComponent(siteId)}/summary?range=${range}`, signal));
+                setData(
+                    await requestJson<SiteSummary>(`/insights/sites/${encodeURIComponent(siteId)}/summary?range=${range}`, 'GET', undefined, {
+                        signal,
+                    }),
+                );
                 setError(null);
             } catch (caught) {
                 if (!signal?.aborted) setError(caught);

@@ -1,5 +1,6 @@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { HttpError, requestJson } from '@/lib/http';
 import { cn } from '@/lib/utils';
 import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
@@ -87,16 +88,13 @@ export function formatDuration(ms: number | null): string {
 
 /** Request helper for JSON endpoints (session auth + CSRF). */
 export async function postJson<T>(url: string): Promise<T> {
-    const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-    const response = await fetch(url, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': token },
-    });
+    try {
+        return await requestJson<T>(url, 'POST');
+    } catch (error) {
+        if (error instanceof HttpError) {
+            throw new Error(error.status === 403 ? 'You are not allowed to do this.' : `HTTP ${error.status}`, { cause: error });
+        }
 
-    if (!response.ok) {
-        throw new Error(response.status === 403 ? 'You are not allowed to do this.' : `HTTP ${response.status}`);
+        throw error;
     }
-
-    return (await response.json()) as T;
 }
