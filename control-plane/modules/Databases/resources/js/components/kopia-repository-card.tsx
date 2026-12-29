@@ -2,6 +2,7 @@ import { ReauthDialog } from '@/components/backup-protection';
 import { Button } from '@/components/forest/button';
 import { Callout } from '@/components/forest/callout';
 import { ConfirmDestructive } from '@/components/forest/confirm-destructive';
+import { copyText } from '@/components/forest/copy-button';
 import { Dialog } from '@/components/forest/dialog';
 import { Field } from '@/components/forest/field';
 import { Input } from '@/components/forest/input';
@@ -46,7 +47,7 @@ export function KopiaRepositoryCard({ repository, providers, compressions, canMa
     const [reauthOpen, setReauthOpen] = useState(false);
     const [kopiaError, setKopiaError] = useState<string | null>(null);
 
-    const form = useForm({
+    const initialValues = {
         storage_provider_id: repository?.storage_provider_id ?? providers[0]?.id ?? '',
         prefix: repository?.prefix ?? 'kopia',
         compression: repository?.compression ?? 'zstd',
@@ -58,24 +59,14 @@ export function KopiaRepositoryCard({ repository, providers, compressions, canMa
         retention_weekly: String(repository?.retention.weekly ?? 4),
         retention_monthly: String(repository?.retention.monthly ?? 6),
         retention_annual: String(repository?.retention.annual ?? 0),
-    });
+    };
+
+    const form = useForm(initialValues);
 
     const openEdit = () => {
         form.clearErrors();
         setKopiaError(null);
-        form.setData({
-            storage_provider_id: repository?.storage_provider_id ?? providers[0]?.id ?? '',
-            prefix: repository?.prefix ?? 'kopia',
-            compression: repository?.compression ?? 'zstd',
-            object_lock_enabled: repository?.object_lock_enabled ?? false,
-            object_lock_days: String(repository?.object_lock_days ?? 30),
-            default_for_new: repository?.default_for_new ?? false,
-            retention_hourly: String(repository?.retention.hourly ?? 24),
-            retention_daily: String(repository?.retention.daily ?? 14),
-            retention_weekly: String(repository?.retention.weekly ?? 4),
-            retention_monthly: String(repository?.retention.monthly ?? 6),
-            retention_annual: String(repository?.retention.annual ?? 0),
-        });
+        form.setData(initialValues);
         setEditing(true);
     };
 
@@ -186,12 +177,8 @@ export function KopiaRepositoryCard({ repository, providers, compressions, canMa
     };
 
     const copy = async (label: string, text: string) => {
-        try {
-            await navigator.clipboard.writeText(text);
-            toast.success(`${label} copied`);
-        } catch {
-            toast.error('Clipboard unavailable');
-        }
+        if (await copyText(text)) toast.success(`${label} copied`);
+        else toast.error('Clipboard unavailable');
     };
 
     return (

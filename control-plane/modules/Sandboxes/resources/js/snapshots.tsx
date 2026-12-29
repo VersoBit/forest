@@ -4,9 +4,7 @@ import { formatBytes } from '@/lib/utils';
 import { Link, router } from '@inertiajs/react';
 import { Camera, Copy, Trash2 } from 'lucide-react';
 import { useState, type FormEventHandler } from 'react';
-import { IDLE_PAUSES, snapshotBadge, snapshotLabel, ttlLabel, type Sandbox, type Snapshot } from './types';
-
-const TTLS = [1800, 3600, 7200, 14400, 28800, 86400];
+import { IDLE_PAUSES, TTLS, snapshotBadge, snapshotLabel, ttlLabel, type Sandbox, type Snapshot } from './types';
 
 /** Snapshots with fork and delete (the Sandboxes list and a sandbox's Snapshots tab). */
 export function SnapshotsTable({

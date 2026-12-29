@@ -20,12 +20,3 @@ export function ForestMark({ className, size = 20 }: { className?: string; size?
         </svg>
     );
 }
-
-export function ForestLogo({ className }: { className?: string }) {
-    return (
-        <span className={cn('text-fg inline-flex items-center gap-2 text-sm font-semibold tracking-tight', className)}>
-            <ForestMark />
-            Forest
-        </span>
-    );
-}

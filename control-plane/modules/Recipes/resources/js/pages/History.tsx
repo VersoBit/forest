@@ -1,12 +1,13 @@
 import { Button } from '@/components/forest/button';
 import { DataTable } from '@/components/forest/data-table';
+import { formatDuration } from '@/components/forest/phase-timeline';
 import { RelativeTime } from '@/components/forest/relative-time';
 import { Select } from '@/components/forest/select';
 import { Tag } from '@/components/forest/tag';
 import InfrastructureLayout from '@/layouts/infrastructure-layout';
 import { Link, router, usePoll } from '@inertiajs/react';
 import { History as HistoryIcon, ScrollText, X } from 'lucide-react';
-import { formatDuration, RunStatusBadge } from '../components/run-ui';
+import { RunStatusBadge } from '../components/run-ui';
 import { type Option, type RunStatus, type RunSummary } from '../types';
 
 interface Props {
@@ -124,7 +125,7 @@ export default function History({ runs, filters, recipes, servers }: Props) {
                             </span>
                         ),
                     },
-                    { id: 'duration', header: 'Duration', align: 'right', hideOnMobile: true, cell: (run) => formatDuration(duration(run)) },
+                    { id: 'duration', header: 'Duration', align: 'right', hideOnMobile: true, cell: (run) => formatDuration(duration(run)) || '—' },
                     {
                         id: 'started',
                         header: 'Started',

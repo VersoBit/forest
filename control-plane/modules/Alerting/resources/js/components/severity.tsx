@@ -1,12 +1,8 @@
-import { StatusBadge, StatusDot, type StatusTone } from '@/components/forest/status';
+import { StatusDot, type StatusTone } from '@/components/forest/status';
 import { type Severity } from '../types';
 
 export const SEVERITY_TONE: Record<Severity, StatusTone> = { info: 'info', warning: 'warning', critical: 'danger' };
 const LABEL: Record<Severity, string> = { info: 'Info', warning: 'Warning', critical: 'Critical' };
-
-export function SeverityBadge({ severity }: { severity: Severity }) {
-    return <StatusBadge status={severity} tone={SEVERITY_TONE[severity]} label={LABEL[severity]} />;
-}
 
 export function SeverityIndicator({ severity, className }: { severity: Severity; className?: string }) {
     return <StatusDot status={severity} tone={SEVERITY_TONE[severity]} label={`${LABEL[severity]} severity`} className={className} />;

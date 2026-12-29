@@ -1,36 +1,12 @@
 import { type MetricMarker, type MetricPoint, type MetricSeries } from '@/components/forest/metric-chart';
-import { type MetricSeriesDto } from './types';
+import { combine, hasValues, latest, type MetricSeriesDto } from '@/lib/metrics';
 
-/** How the series of one chart key fold into one value per timestamp (several servers, workloads or limits). */
-export type Reduce = 'sum' | 'max';
+export { combine, hasValues, latest };
+export type { MetricSeriesDto };
 
 /** Keeps the series whose `label` equals `value` (e.g. `forest_memory_type="cache"`). */
 export function withLabel(series: MetricSeriesDto[] | undefined, label: string, value: string): MetricSeriesDto[] {
     return (series ?? []).filter((item) => item.labels[label] === value);
-}
-
-/**
- * Merges several query results into chart points by timestamp: each entry of `sources` becomes one key, its series
- * folded with `reduce[key]` (default sum). A timestamp where a source has no value leaves that key unset.
- */
-export function combine(sources: Record<string, MetricSeriesDto[] | undefined>, reduce: Partial<Record<string, Reduce>> = {}): MetricPoint[] {
-    const byTime = new Map<number, MetricPoint>();
-
-    Object.entries(sources).forEach(([key, series]) => {
-        const fold = reduce[key] ?? 'sum';
-
-        (series ?? []).forEach((item) => {
-            item.points.forEach(([t, value]) => {
-                const point = byTime.get(t) ?? { t };
-                byTime.set(t, point);
-                if (value === null) return;
-                const current = point[key];
-                point[key] = typeof current !== 'number' ? value : fold === 'max' ? Math.max(current, value) : current + value;
-            });
-        });
-    });
-
-    return [...byTime.values()].sort((a, b) => Number(a.t) - Number(b.t));
 }
 
 /**
@@ -39,20 +15,6 @@ export function combine(sources: Record<string, MetricSeriesDto[] | undefined>, 
  */
 export function quietAsZero(points: MetricPoint[]): MetricPoint[] {
     return points.map(({ seen, ...point }) => (typeof point.value !== 'number' && typeof seen === 'number' ? { ...point, value: 0 } : point));
-}
-
-/** Whether any series carries a value. */
-export function hasValues(series: MetricSeriesDto[] | undefined): boolean {
-    return (series ?? []).some((item) => item.points.some(([, value]) => value !== null));
-}
-
-export function latest(points: MetricPoint[], key = 'value'): number | null {
-    for (let index = points.length - 1; index >= 0; index--) {
-        const value = points[index][key];
-        if (typeof value === 'number') return value;
-    }
-
-    return null;
 }
 
 export function peak(points: MetricPoint[], key = 'value'): number | null {

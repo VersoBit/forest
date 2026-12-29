@@ -1,6 +1,8 @@
 import { toast, type ManagedConfig } from '@/components/forest';
-import { errorMessage, requestJson, type HttpMethod } from '@/lib/http';
+import { serviceHandle } from '@/lib/forest';
 import { serviceActionsFor, type ServicePanelContext } from '@/lib/registry';
+
+export { serviceHandle };
 
 /** GET /sites/{site}/environment (JSON) — the Variables tab. */
 export interface EnvironmentState {
@@ -44,20 +46,6 @@ export const environmentUrl = (siteId: string) => `/sites/${siteId}/environment`
 
 export const referencesUrl = (ctx: ServicePanelContext) => `/projects/${ctx.project.id}/${ctx.environment.slug}/variables`;
 
-/** Run a mutation with a toast; answers false on failure (field errors are thrown to the caller when `rethrow`). */
-export async function mutate(method: HttpMethod, url: string, body: unknown, success: string, failure = 'Something went wrong'): Promise<boolean> {
-    try {
-        await requestJson(url, method, body);
-        toast.success(success);
-
-        return true;
-    } catch (error) {
-        toast.error(failure, errorMessage(error));
-
-        return false;
-    }
-}
-
 /** The panel's primary Deploy action (registered by Deployments), so Sites never imports Deployments code. */
 export async function deployNow(ctx: ServicePanelContext): Promise<void> {
     const action = serviceActionsFor(ctx).find((item) => item.id === 'deployments.deploy');
@@ -68,16 +56,6 @@ export async function deployNow(ctx: ServicePanelContext): Promise<void> {
 // ─── `${{ service.KEY }}` references (docs/UI_DESIGN.md §5.3) ────────────────────────────────────────────────────
 
 export const REFERENCE = /\$\{\{\s*([A-Za-z0-9][A-Za-z0-9 _.-]*?)\.([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/g;
-
-/** Same normalisation as Projects' Service::handle(): "Shop API", "shop-api" and "shop_api" are one service. */
-export function serviceHandle(name: string): string {
-    return name
-        .trim()
-        .replace(/[_.]/g, '-')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '');
-}
 
 /** How a reference to `target.KEY` is written. */
 export function referenceFor(target: Pick<ReferenceTarget, 'name' | 'handle'>, key: string): string {

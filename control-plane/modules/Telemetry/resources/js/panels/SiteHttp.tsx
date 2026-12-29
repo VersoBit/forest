@@ -1,32 +1,32 @@
 import {
     Button,
     Callout,
+    chartTimeFormat,
     Field,
-    IconButton,
     Input,
     MetricChart,
     RelativeTime,
     Segmented,
-    Select,
     Skeleton,
     Tag,
     toast,
     type MetricSeries,
 } from '@/components/forest';
+import { RANGES, RangeToolbar, type Range } from '@/components/range-toolbar';
 import { useJson } from '@/hooks/use-json';
+import { usePolledJson } from '@/hooks/use-polled-json';
 import { errorMessage, requestJson } from '@/lib/http';
+import { combine, latest } from '@/lib/metrics';
 import { ipActionsFor, type IpAction, type IpActionProps } from '@/lib/registry';
+import { formatBytes, formatRate } from '@/lib/utils';
 import { format } from 'date-fns';
-import { RotateCw, Search } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Search } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { BackendError } from '../components/backend-state';
 import { bytePoints, describeRules, flag, protocolLabel, shares, STATUS_CLASSES, statusPoints, tlsLabel, type Share } from '../http-traffic';
-import { formatBytes, formatDuration, getJson, queryString } from '../lib';
-import { combine, latest } from '../site-metrics';
+import { formatDuration, getJson, queryString } from '../lib';
 import { type LogLineDto, type MetricSeriesDto } from '../types';
 
-const RANGES = ['1h', '6h', '24h', '7d'] as const;
-type Range = (typeof RANGES)[number];
 const ALL = 'all';
 const TABLES = [
     { value: 'paths', label: 'Paths' },
@@ -77,8 +77,6 @@ interface TopData {
     geo: GeoStatus;
 }
 
-const rate = (value: number) => (value >= 100 ? value.toFixed(0) : value >= 1 ? value.toFixed(1) : value.toFixed(2));
-
 /**
  * Service panel → HTTP tab (docs/plans/network/http.md): the edge's traffic of the site — requests by status class,
  * bytes, p95, protocols and TLS versions, open slow-endpoint and scanner Issues, drill-down tables, bandwidth per
@@ -87,37 +85,9 @@ const rate = (value: number) => (value >= 100 ? value.toFixed(0) : value >= 1 ? 
 export default function SiteHttp({ siteId, can }: { siteId: string; can: (permission: string) => boolean }) {
     const [range, setRange] = useState<Range>('1h');
     const [server, setServer] = useState<string>(ALL);
-    const [data, setData] = useState<HttpData | null>(null);
-    const [error, setError] = useState<unknown>(null);
-    const [loading, setLoading] = useState(true);
     const base = `/telemetry/sites/${encodeURIComponent(siteId)}`;
-    const query = queryString({ range, server: server === ALL ? null : server });
-
-    const load = useCallback(
-        async (signal?: AbortSignal) => {
-            setLoading(true);
-            try {
-                setData(await getJson<HttpData>(`${base}/http/data${query}`, signal));
-                setError(null);
-            } catch (caught) {
-                if (!signal?.aborted) setError(caught);
-            } finally {
-                if (!signal?.aborted) setLoading(false);
-            }
-        },
-        [base, query],
-    );
-
-    useEffect(() => {
-        const controller = new AbortController();
-        void load(controller.signal);
-        const timer = window.setInterval(() => void load(), 60_000);
-
-        return () => {
-            controller.abort();
-            window.clearInterval(timer);
-        };
-    }, [load]);
+    const query = useMemo(() => queryString({ range, server: server === ALL ? null : server }), [range, server]);
+    const { data, error, loading, reload } = usePolledJson<HttpData>(`${base}/http/data${query}`, { interval: 60_000 });
 
     const requests = useMemo(() => statusPoints(data?.charts.requests), [data]);
     const bytes = useMemo(() => bytePoints(data?.charts.bytes), [data]);
@@ -125,8 +95,7 @@ export default function SiteHttp({ siteId, can }: { siteId: string; can: (permis
     const protocols = useMemo(() => shares(data?.charts.protocols, 'network_protocol_version'), [data]);
     const tls = useMemo(() => shares(data?.charts.tls, 'tls_protocol_version'), [data]);
     const servers = data?.servers ?? [];
-    const timeFormat = (value: number | string) =>
-        format(new Date(typeof value === 'number' ? value * 1000 : value), range === '7d' ? 'MMM d' : 'HH:mm');
+    const timeFormat = chartTimeFormat(range);
     const initial = loading && data === null;
     const empty = (key: string) => data?.errors[key] ?? 'No requests in this range.';
     const statusSeries: MetricSeries[] = STATUS_CLASSES.filter((c) => requests.some((p) => typeof p[c.key] === 'number')).map((c) => ({
@@ -137,7 +106,7 @@ export default function SiteHttp({ siteId, can }: { siteId: string; can: (permis
         stack: 'status',
     }));
 
-    if (error !== null && data === null) return <BackendError size="sm" backend="metrics backend" error={error} onRetry={() => void load()} />;
+    if (error !== null && data === null) return <BackendError size="sm" backend="metrics backend" error={error} onRetry={() => reload()} />;
 
     return (
         <div className="grid min-w-0 gap-3">
@@ -154,20 +123,20 @@ export default function SiteHttp({ siteId, can }: { siteId: string; can: (permis
                         </Tag>
                     )}
                 </p>
-                <div className="flex flex-wrap items-center gap-1">
-                    {servers.length > 1 && (
-                        <Select
-                            size="sm"
-                            aria-label="Server"
-                            className="w-40"
-                            value={server}
-                            onValueChange={setServer}
-                            options={[{ value: ALL, label: 'All servers' }, ...servers.map((s) => ({ value: s.id.toLowerCase(), label: s.name }))]}
-                        />
-                    )}
-                    <Segmented label="Time range" value={range} onValueChange={setRange} options={RANGES.map((value) => ({ value, label: value }))} />
-                    <IconButton size="sm" label="Refresh" icon={<RotateCw />} onClick={() => void load()} loading={loading && data !== null} />
-                </div>
+                <RangeToolbar<Range>
+                    ranges={RANGES}
+                    range={range}
+                    onRangeChange={setRange}
+                    servers={
+                        servers.length > 1
+                            ? [{ value: ALL, label: 'All servers' }, ...servers.map((s) => ({ value: s.id.toLowerCase(), label: s.name }))]
+                            : undefined
+                    }
+                    server={server}
+                    onServerChange={setServer}
+                    onRefresh={() => reload()}
+                    refreshing={loading && data !== null}
+                />
             </div>
 
             {data && (data.issues.slow.length > 0 || data.issues.security.length > 0) && (
@@ -191,7 +160,7 @@ export default function SiteHttp({ siteId, can }: { siteId: string; can: (permis
                     type="composed"
                     data={requests}
                     series={statusSeries.length > 0 ? statusSeries : [{ key: '2xx', label: '2xx' }]}
-                    format={rate}
+                    format={(value) => formatRate(value, false)}
                     loading={initial}
                     timeFormat={timeFormat}
                     emptyText={empty('requests')}

@@ -1,7 +1,8 @@
 import { Button, Callout, CodeBlock, KeyValue, RelativeTime, Section, StatusBadge } from '@/components/forest';
 import SettingsLayout from '@/layouts/settings/layout';
+import { formatBytes } from '@/lib/utils';
 import { router } from '@inertiajs/react';
-import { bytesLabel, type ControlPlaneStatus } from '../types';
+import { type ControlPlaneStatus } from '../types';
 
 interface Props {
     status: ControlPlaneStatus;
@@ -90,7 +91,7 @@ export default function Settings({ status, dismissed_until, commands }: Props) {
                             label: 'Last backup',
                             value: backup ? (
                                 <span>
-                                    <RelativeTime value={backup.at} /> · {bytesLabel(backup.size_bytes)} ·{' '}
+                                    <RelativeTime value={backup.at} /> · {formatBytes(backup.size_bytes)} ·{' '}
                                     {backup.uploaded ? 'uploaded' : 'on this host only'}
                                     <span className="text-fg-faint block font-mono text-xs">{backup.name}</span>
                                 </span>
