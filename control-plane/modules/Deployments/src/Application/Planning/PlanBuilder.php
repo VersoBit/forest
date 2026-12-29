@@ -67,7 +67,7 @@ final class PlanBuilder
         }
 
         if ($runtime->isContainer()) {
-            $this->activationBatches($deployment, $runtime, $batches, $build, fn () => $build);
+            $this->activationBatches($deployment, $runtime, $batches, fn () => $build);
 
             return $this->steps;
         }
@@ -103,7 +103,7 @@ final class PlanBuilder
 
         $barrier = array_merge(...array_values($ready));
 
-        $this->activationBatches($deployment, $runtime, $batches, [], function (DeploymentTarget $target) use ($strategy, $barrier, $ready, $migrate) {
+        $this->activationBatches($deployment, $runtime, $batches, function (DeploymentTarget $target) use ($strategy, $barrier, $ready, $migrate) {
             if ($strategy === Strategy::InPlace) {
                 return array_values(array_unique(array_filter([...$ready[$target->id], $migrate])));
             }
@@ -116,10 +116,9 @@ final class PlanBuilder
 
     /**
      * @param  list<list<DeploymentTarget>>  $batches
-     * @param  list<string>  $initial
      * @param  callable(DeploymentTarget): list<string>  $depsFor
      */
-    private function activationBatches(Deployment $deployment, SiteRuntime $runtime, array $batches, array $initial, callable $depsFor, ?ScriptSections $sections = null): void
+    private function activationBatches(Deployment $deployment, SiteRuntime $runtime, array $batches, callable $depsFor, ?ScriptSections $sections = null): void
     {
         $previousBatch = [];
 

@@ -2,6 +2,7 @@
 
 namespace Forest\Servers\Infrastructure;
 
+use Forest\Kernel\Support\CpuArch;
 use Forest\Servers\Contracts\FrankenPhpRuntime;
 use Forest\Servers\Contracts\PhpRuntime;
 use Forest\Servers\Contracts\ServerType;
@@ -382,7 +383,7 @@ final class ProvisioningPlanBuilder
             return $explicit;
         }
 
-        $arch = $this->normalizeArch($arch);
+        $arch = CpuArch::normalize($arch);
 
         if ($arch === null) {
             return null;
@@ -393,15 +394,6 @@ final class ProvisioningPlanBuilder
         $sum = $byArch[$arch] ?? null;
 
         return is_string($sum) && $sum !== '' ? strtolower($sum) : null;
-    }
-
-    private function normalizeArch(?string $arch): ?string
-    {
-        return match (strtolower(trim((string) $arch))) {
-            'amd64', 'x86_64', 'x64' => 'amd64',
-            'arm64', 'aarch64', 'armv8', 'armv8l' => 'arm64',
-            default => null,
-        };
     }
 
     private function mirror(string $runtime): ?string

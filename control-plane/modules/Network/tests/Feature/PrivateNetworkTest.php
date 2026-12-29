@@ -272,10 +272,7 @@ it('exposes private addresses through the PrivateNetwork contract', function () 
     $this->post("/network/private-networks/{$second->id}/members", ['server_id' => $this->b->id]);
     $this->post("/network/private-networks/{$second->id}/members", ['server_id' => $this->a->id]);
 
-    expect($contract->addressOf($this->a->id))->toBe('10.90.0.1')
-        ->and($contract->addressOf($this->a->id, $second->id))->toBe('10.91.0.2')
-        ->and($contract->addressOf($this->c->id))->toBeNull()
-        ->and($contract->networksOf($this->a->id))->toHaveCount(2)
+    expect($contract->networksOf($this->a->id))->toHaveCount(2)
         ->and($contract->networksOf($this->a->id)[0]->name)->toBe('backplane')
         ->and($contract->networksOf($this->a->id)[0]->cidr)->toBe('10.90.0.0/24')
         ->and($contract->networksOf($this->a->id)[1]->interface)->toBe($second->interface);

@@ -53,7 +53,6 @@ use Illuminate\Support\Carbon;
  * @property Collection<int, DeploymentTarget> $targets
  * @property Collection<int, DeploymentStep> $steps
  * @property ?ReleaseWatch $watch
- * @property ?ReleaseWatch $watch
  */
 class Deployment extends Model
 {
@@ -124,9 +123,6 @@ class Deployment extends Model
         return $this->hasMany(OutputLine::class)->orderBy('id');
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     public function setting(string $key, mixed $default = null): mixed
     {
         return data_get($this->settings ?? [], $key, $default);

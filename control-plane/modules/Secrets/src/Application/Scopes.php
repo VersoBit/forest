@@ -50,14 +50,6 @@ final class Scopes
         };
     }
 
-    /** The chain a site's variables resolve secrets in (null: the site is in no project environment). */
-    public function chainForSite(string $siteId): ?ScopeChain
-    {
-        $service = $this->projects->projectOf(ServiceKind::Site, $siteId);
-
-        return $service === null ? null : self::chainForService($service);
-    }
-
     public static function chainForService(ServiceData $service): ScopeChain
     {
         return new ScopeChain($service->organizationId, $service->projectId, $service->environmentId, $service->id);

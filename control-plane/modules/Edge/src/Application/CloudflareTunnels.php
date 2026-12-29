@@ -41,7 +41,7 @@ final class CloudflareTunnels
         private readonly AuditLog $audit,
     ) {}
 
-    public function enable(string $serverId, DnsCredential $credential, ?string $userId = null): CloudflareTunnel
+    public function enable(string $serverId, DnsCredential $credential): CloudflareTunnel
     {
         $server = $this->server($serverId, $credential->organization_id);
 
