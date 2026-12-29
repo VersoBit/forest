@@ -198,13 +198,17 @@ type resolvedCompose struct {
 }
 
 // checkResolved refuses a compose project that would reach the host or the control plane's stack.
-func (s *Service) checkResolved(ctx context.Context, project string, cfg resolvedCompose) error {
+func (s *Service) checkResolved(ctx context.Context, project string, cfg resolvedCompose, joinNetworks []string) error {
 	g, err := s.newGuard(ctx)
 	if err != nil {
 		return err
 	}
 	if g.ownName(project) {
 		return notAllowed("project "+project, "name %s (the control plane's project)", project)
+	}
+	allowedEnvNets := make(map[string]bool, len(joinNetworks))
+	for _, n := range joinNetworks {
+		allowedEnvNets[n] = true
 	}
 	names := make([]string, 0, len(cfg.Services))
 	for n := range cfg.Services {
@@ -245,6 +249,9 @@ func (s *Service) checkResolved(ctx context.Context, project string, cfg resolve
 				n = project + "_" + key
 			}
 			if EnvironmentNetworkRe.MatchString(n) {
+				if allowedEnvNets[n] {
+					continue
+				}
 				return notAllowed(what, "network %s (the control plane's)", n)
 			}
 			if err := g.network(what, n); err != nil {
