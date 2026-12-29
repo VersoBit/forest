@@ -4,6 +4,7 @@ namespace Forest\Volumes\Application\Jobs;
 
 use Forest\Databases\Contracts\DrillFrequency;
 use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Kernel\Support\DueScheduleClaimer;
 use Forest\Volumes\Application\Actions\StartVolumeDrill;
 use Forest\Volumes\Domain\Models\BackupSchedule;
 use Illuminate\Bus\Queueable;
@@ -23,27 +24,19 @@ final class RunDueVolumeDrills implements ShouldQueue
 
     public function handle(StartVolumeDrill $start, CurrentOrganization $organization): void
     {
-        BackupSchedule::query()
-            ->where('enabled', true)
-            ->where('drill', '!=', DrillFrequency::Off->value)
-            ->whereNotNull('next_drill_at')
-            ->where('next_drill_at', '<=', now())
-            ->orderBy('next_drill_at')
-            ->each(function (BackupSchedule $schedule) use ($start, $organization) {
-                $claimed = BackupSchedule::query()
-                    ->whereKey($schedule->id)
-                    ->where('next_drill_at', $schedule->next_drill_at)
-                    ->update(['next_drill_at' => $schedule->drill->next(), 'last_drill_at' => now()]);
-
-                if ($claimed !== 1) {
-                    return;
-                }
-
-                try {
-                    $organization->run($schedule->organization_id, fn () => $start($schedule));
-                } catch (Throwable $e) {
-                    Log::error('Scheduled volume restore drill failed to start.', ['schedule_id' => $schedule->id, 'exception' => $e->getMessage()]);
-                }
-            });
+        DueScheduleClaimer::claim(
+            BackupSchedule::query()
+                ->where('enabled', true)
+                ->where('drill', '!=', DrillFrequency::Off->value)
+                ->whereNotNull('next_drill_at')
+                ->where('next_drill_at', '<=', now()),
+            'next_drill_at',
+            fn (BackupSchedule $schedule): array => [
+                'next_drill_at' => $schedule->drill->next(),
+                'last_drill_at' => now(),
+            ],
+            fn (BackupSchedule $schedule) => $organization->run($schedule->organization_id, fn () => $start($schedule)),
+            fn (BackupSchedule $schedule, Throwable $e) => Log::error('Scheduled volume restore drill failed to start.', ['schedule_id' => $schedule->id, 'exception' => $e->getMessage()]),
+        );
     }
 }

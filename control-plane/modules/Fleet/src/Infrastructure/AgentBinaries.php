@@ -2,6 +2,8 @@
 
 namespace Forest\Fleet\Infrastructure;
 
+use Forest\Kernel\Support\BinaryChecksums;
+
 /**
  * forest-agent release binaries served by the control plane (binaries_path/forest-agent-linux-<arch>).
  */
@@ -46,20 +48,6 @@ final class AgentBinaries
     {
         $file = $this->file($arch);
 
-        if ($file === null) {
-            return null;
-        }
-
-        $sidecar = "{$file}.sha256";
-
-        if (is_file($sidecar) && filemtime($sidecar) >= filemtime($file)) {
-            $sum = strtolower(trim(explode(' ', (string) file_get_contents($sidecar))[0]));
-
-            if (preg_match('/^[a-f0-9]{64}$/', $sum)) {
-                return $sum;
-            }
-        }
-
-        return hash_file('sha256', $file) ?: null;
+        return $file === null ? null : BinaryChecksums::forFile($file);
     }
 }

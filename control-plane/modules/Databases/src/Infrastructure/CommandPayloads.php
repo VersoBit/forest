@@ -2,6 +2,7 @@
 
 namespace Forest\Databases\Infrastructure;
 
+use Forest\Databases\Contracts\DrillMetadata;
 use Forest\Databases\Domain\Enums\Engine;
 use Forest\Databases\Domain\Enums\ResourceStatus;
 use Forest\Databases\Domain\Models\Backup;
@@ -215,33 +216,10 @@ final class CommandPayloads
      */
     public static function drill(Drill $drill, DatabaseInstance $instance, Backup $backup, #[\SensitiveParameter] array $encryption, string $downloadUrl, ?string $query, ?array $registryAuth = null): array
     {
-        $memory = min((int) $instance->memory_bytes, (int) config('databases.drills.memory_bytes', 512 * 1024 ** 2));
-        $memory = max($memory, (int) (config('databases.memory.min.'.$instance->engine->value) ?? 256 * 1024 ** 2));
-
         return array_filter([
-            'drill' => $drill->id,
-            'instance' => [
-                'engine' => $instance->engine->protocol(),
-                'version' => $instance->version,
-                'image' => $instance->image,
-                'digest' => $instance->image_digest,
-                'memory_bytes' => $memory,
-                'cpus' => (float) config('databases.drills.cpus', 1),
-            ],
-            'database' => $backup->database_name,
-            'source' => ['kind' => 'url', 'url' => $downloadUrl],
-            'sha256' => $backup->sha256,
-            ...array_filter([
-                'plaintext_sha256' => $backup->plaintext_sha256,
-                'archive_bytes' => $backup->size_bytes,
-                'uncompressed_bytes' => $backup->uncompressed_bytes,
-            ], fn ($value) => $value !== null),
-            'encryption' => $encryption,
-            'checks' => array_filter([
-                'table_counts' => $backup->table_counts ?: null,
-                'tolerance_percent' => (float) config('databases.drills.tolerance_percent', 10),
-                'query' => $instance->engine->isKeyValue() ? null : ($query ?: null),
-            ], fn ($value) => $value !== null),
+            ...self::drillHeader($drill, $instance, $backup),
+            ...DrillMetadata::fkb1($encryption, $downloadUrl, $backup->sha256, $backup->plaintext_sha256, $backup->size_bytes, $backup->uncompressed_bytes),
+            'checks' => self::drillChecks($instance, $backup, $query),
             'registry_auth' => $registryAuth,
         ], fn ($value) => $value !== null);
     }
@@ -296,10 +274,25 @@ final class CommandPayloads
      */
     public static function kopiaDrill(Drill $drill, DatabaseInstance $instance, Backup $backup, #[\SensitiveParameter] array $kopia, ?string $query, ?array $registryAuth = null): array
     {
+        return array_filter([
+            ...self::drillHeader($drill, $instance, $backup),
+            ...DrillMetadata::kopia($kopia, $backup->kopia_root_id, $backup->uncompressed_bytes),
+            'filename' => self::kopiaDumpFilename($backup->engine),
+            'plaintext_sha256' => $backup->plaintext_sha256,
+            'checks' => self::drillChecks($instance, $backup, $query),
+            'registry_auth' => $registryAuth,
+        ], fn ($value) => $value !== null);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function drillHeader(Drill $drill, DatabaseInstance $instance, Backup $backup): array
+    {
         $memory = min((int) $instance->memory_bytes, (int) config('databases.drills.memory_bytes', 512 * 1024 ** 2));
         $memory = max($memory, (int) (config('databases.memory.min.'.$instance->engine->value) ?? 256 * 1024 ** 2));
 
-        return array_filter([
+        return [
             'drill' => $drill->id,
             'instance' => [
                 'engine' => $instance->engine->protocol(),
@@ -310,17 +303,18 @@ final class CommandPayloads
                 'cpus' => (float) config('databases.drills.cpus', 1),
             ],
             'database' => $backup->database_name,
-            'kopia' => $kopia,
-            'root_id' => $backup->kopia_root_id,
-            'filename' => self::kopiaDumpFilename($backup->engine),
-            'plaintext_sha256' => $backup->plaintext_sha256,
-            'uncompressed_bytes' => $backup->uncompressed_bytes,
-            'checks' => array_filter([
-                'table_counts' => $backup->table_counts ?: null,
-                'tolerance_percent' => (float) config('databases.drills.tolerance_percent', 10),
-                'query' => $instance->engine->isKeyValue() ? null : ($query ?: null),
-            ], fn ($value) => $value !== null),
-            'registry_auth' => $registryAuth,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function drillChecks(DatabaseInstance $instance, Backup $backup, ?string $query): array
+    {
+        return array_filter([
+            'table_counts' => $backup->table_counts ?: null,
+            'tolerance_percent' => (float) config('databases.drills.tolerance_percent', 10),
+            'query' => $instance->engine->isKeyValue() ? null : ($query ?: null),
         ], fn ($value) => $value !== null);
     }
 
