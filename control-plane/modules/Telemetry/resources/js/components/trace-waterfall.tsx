@@ -5,11 +5,12 @@ import { EmptyState } from '@/components/forest/empty-state';
 import { SkeletonRows } from '@/components/forest/skeleton';
 import { StatusBadge } from '@/components/forest/status';
 import { Tag } from '@/components/forest/tag';
+import { HttpError } from '@/lib/http';
 import { cn } from '@/lib/utils';
 import { Link } from '@inertiajs/react';
 import { ChevronDown, ChevronRight, SearchX, SquareArrowOutUpRight, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { formatDuration, getJson, HttpError } from '../lib';
+import { formatDuration, getJson } from '../lib';
 import { type AttributeValue, type SpanDto, type TraceDto } from '../types';
 import { BackendError } from './backend-state';
 

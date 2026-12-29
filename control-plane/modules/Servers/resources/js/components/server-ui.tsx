@@ -1,5 +1,6 @@
 import { Tag } from '@/components/forest/tag';
 import { Tooltip } from '@/components/forest/tooltip';
+import { requestJson as httpRequestJson } from '@/lib/http';
 import { cn } from '@/lib/utils';
 import { Server } from 'lucide-react';
 import { siAkamai, siContabo, siDigitalocean, siHetzner, siVultr, type SimpleIcon } from 'simple-icons';
@@ -135,25 +136,9 @@ export function formatUptime(seconds: number | undefined | null): string {
     return days > 0 ? `${days}d ${hours}h` : hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
 }
 
-function csrfToken(): string {
-    return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-}
-
 /** Same-origin JSON request (session auth + CSRF). Throws with the server's message on non-2xx. */
-export async function requestJson<T>(url: string, init: { method?: 'GET' | 'POST'; signal?: AbortSignal } = {}): Promise<T> {
-    const response = await fetch(url, {
-        method: init.method ?? 'GET',
-        credentials: 'same-origin',
-        signal: init.signal,
-        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrfToken() },
-    });
-    const body = (await response.json().catch(() => ({}))) as T & { message?: string };
-
-    if (!response.ok) {
-        throw Object.assign(new Error(body.message ?? `HTTP ${response.status}`), { status: response.status });
-    }
-
-    return body;
+export function requestJson<T>(url: string, init: { method?: 'GET' | 'POST'; signal?: AbortSignal } = {}): Promise<T> {
+    return httpRequestJson<T>(url, init.method ?? 'GET', undefined, { signal: init.signal });
 }
 
 /** "v1.2.0" plus whether the control plane ships a newer build, and the state of an upgrade in progress or failed. */
