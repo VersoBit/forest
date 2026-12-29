@@ -5,8 +5,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -42,11 +40,6 @@ func (f *fakeRunner) Run(_ context.Context, c runner.Cmd) (runner.Result, error)
 		_, _ = io.Copy(io.Discard, c.Stdin)
 	}
 	return runner.Result{ExitCode: 0}, nil
-}
-
-func shaHex(b []byte) string {
-	s := sha256.Sum256(b)
-	return hex.EncodeToString(s[:])
 }
 
 func makeTarGz(t *testing.T, name string, data []byte) []byte {
@@ -102,7 +95,7 @@ func TestBinaryInstallAndSHA256AndTarGzExtraction(t *testing.T) {
 	root := t.TempDir()
 	binData := []byte("#!/bin/sh\necho kopia-fake\n")
 	tarBytes := makeTarGz(t, "kopia-0.23.1-linux-x64/kopia", binData)
-	tarSum := shaHex(tarBytes)
+	tarSum := hostfs.SHA256(tarBytes)
 
 	var requests int
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -119,11 +112,10 @@ func TestBinaryInstallAndSHA256AndTarGzExtraction(t *testing.T) {
 	defer srv.Close()
 
 	svc := New(Deps{
-		Runner:   &fakeRunner{},
-		FS:       hostfs.FS{Root: root},
-		HTTP:     srv.Client(),
-		RunDir:   "/run/forest",
-		StateDir: "/var/lib/forest",
+		Runner: &fakeRunner{},
+		FS:     hostfs.FS{Root: root},
+		HTTP:   srv.Client(),
+		RunDir: "/run/forest",
 	})
 	st := &testStream{}
 
@@ -152,7 +144,7 @@ func TestBinaryInstallAndSHA256AndTarGzExtraction(t *testing.T) {
 	}
 
 	// Valid raw binary replaces cleanly and caches via marker.
-	binSum := shaHex(binData)
+	binSum := hostfs.SHA256(binData)
 	goodBin := BinarySpec{Version: "0.23.1", URL: srv.URL + "/kopia-bin", SHA256: binSum, Format: "binary"}
 	gotPath2, err := svc.ensureBinary(context.Background(), goodBin, st)
 	if err != nil || gotPath2 != gotPath {
@@ -170,10 +162,10 @@ func TestSecretsNeverPassedAsArgsAndMaskedInErrors(t *testing.T) {
 	if err := os.WriteFile(binPath, binData, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	binSum := shaHex(binData)
+	binSum := hostfs.SHA256(binData)
 	markerPath := filepath.Join(root, "etc/forest/kopia.version")
 	_ = os.MkdirAll(filepath.Dir(markerPath), 0o755)
-	_ = os.WriteFile(markerPath, []byte("0.23.1 "+binSum+"\n"), 0o644)
+	_ = os.WriteFile(markerPath, []byte("0.23.1 "+binSum+" "+binSum+"\n"), 0o644)
 
 	repo := newTestRepo("https://cp.example.com/install/kopia/kopia-linux-amd64", binSum, "binary")
 	fr := &fakeRunner{
@@ -184,7 +176,7 @@ func TestSecretsNeverPassedAsArgsAndMaskedInErrors(t *testing.T) {
 			return runner.Result{ExitCode: 1}, nil
 		},
 	}
-	svc := New(Deps{Runner: fr, FS: hostfs.FS{Root: root}, RunDir: "/run/forest", StateDir: "/var/lib/forest"})
+	svc := New(Deps{Runner: fr, FS: hostfs.FS{Root: root}, RunDir: "/run/forest"})
 	_, _, err := svc.openSession(context.Background(), repo, &testStream{})
 	if err == nil {
 		t.Fatal("expected connect error")
@@ -258,9 +250,9 @@ func TestDBBackupUncompressedFallbackOnOlderImage(t *testing.T) {
 	_ = os.MkdirAll(filepath.Dir(binPath), 0o755)
 	binData := []byte("kopia-bin")
 	_ = os.WriteFile(binPath, binData, 0o755)
-	binSum := shaHex(binData)
+	binSum := hostfs.SHA256(binData)
 	_ = os.MkdirAll(filepath.Join(root, "etc/forest"), 0o755)
-	_ = os.WriteFile(filepath.Join(root, "etc/forest/kopia.version"), []byte("0.23.1 "+binSum+"\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(root, "etc/forest/kopia.version"), []byte("0.23.1 "+binSum+" "+binSum+"\n"), 0o644)
 
 	var dockerCalls [][]string
 	fr := &fakeRunner{
@@ -289,7 +281,7 @@ func TestDBBackupUncompressedFallbackOnOlderImage(t *testing.T) {
 	vols := volumes.New(volumes.Deps{Runner: fr, FS: hostfs.FS{Root: root}})
 	svc := New(Deps{
 		Runner: fr, FS: hostfs.FS{Root: root}, DB: dbs, Volumes: vols,
-		RunDir: "/run/forest", StateDir: "/var/lib/forest",
+		RunDir:          "/run/forest",
 		ConnectOverride: func(context.Context, *session, commands.Stream) error { return nil },
 	})
 	repo := newTestRepo("https://cp.example.com/install/kopia/kopia-linux-amd64", binSum, "binary")
@@ -307,7 +299,7 @@ func TestDBBackupUncompressedFallbackOnOlderImage(t *testing.T) {
 	if len(dockerCalls) != 2 || !slices.Contains(dockerCalls[0], "--uncompressed") || slices.Contains(dockerCalls[1], "--uncompressed") {
 		t.Fatalf("expected --uncompressed attempt then fallback retry, got %v", dockerCalls)
 	}
-	if res.SnapshotID != "snap123" || res.RootID != "kroot123" || res.PlaintextSHA256 != shaHex([]byte("PGDMP-fallback")) {
+	if res.SnapshotID != "snap123" || res.RootID != "kroot123" || res.PlaintextSHA256 != hostfs.SHA256([]byte("PGDMP-fallback")) {
 		t.Fatalf("unexpected result %+v", res)
 	}
 }

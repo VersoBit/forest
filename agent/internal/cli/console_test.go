@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -89,17 +88,12 @@ func newConsoleFixture(t *testing.T) *consoleFixture {
 		f.mu.Unlock()
 		script(c)
 	}))
-	reply := func(w http.ResponseWriter, code int, v any) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(code)
-		_ = json.NewEncoder(w).Encode(v)
-	}
 	ctr := "compose:web"
 	f.api = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		if r.Header.Get("Authorization") != "Bearer "+token {
-			reply(w, 401, map[string]string{"message": "Unauthenticated."})
+			writeJSON(w, 401, map[string]string{"message": "Unauthenticated."})
 			return
 		}
 		b, _ := io.ReadAll(r.Body)
@@ -107,34 +101,34 @@ func newConsoleFixture(t *testing.T) *consoleFixture {
 		wsURL := "ws" + strings.TrimPrefix(f.relay.URL, "http") + "/terminal/v1/sessions/01JSESS?ticket=t"
 		switch {
 		case p == api.PathServers:
-			reply(w, 200, map[string]any{"data": servers})
+			writeJSON(w, 200, map[string]any{"data": servers})
 		case strings.HasPrefix(p, "/api/v1/servers/") && r.Method == http.MethodGet:
-			reply(w, 404, map[string]string{"message": "Server not found."})
+			writeJSON(w, 404, map[string]string{"message": "Server not found."})
 		case p == api.PathDatabaseInstances:
-			reply(w, 200, map[string]any{"data": []api.DatabaseInstance{{ID: dbID, Name: "shop"}}})
+			writeJSON(w, 200, map[string]any{"data": []api.DatabaseInstance{{ID: dbID, Name: "shop"}}})
 		case p == api.Path(api.PathDatabaseInstance, "instance", "shop"):
-			reply(w, 404, map[string]string{"message": "Not Found"})
+			writeJSON(w, 404, map[string]string{"message": "Not Found"})
 		case p == api.Path(api.PathSiteConsole, "site", "acme") && r.Method == http.MethodGet:
-			reply(w, 200, map[string]any{"data": api.ConsoleOptions{Servers: []api.ConsoleServer{{ID: "s1", Name: "web-1", Leader: true}}, Services: []string{"web", "worker"}, Runtime: "compose"}})
+			writeJSON(w, 200, map[string]any{"data": api.ConsoleOptions{Servers: []api.ConsoleServer{{ID: "s1", Name: "web-1", Leader: true}}, Services: []string{"web", "worker"}, Runtime: "compose"}})
 		case r.Method == http.MethodPost && strings.HasSuffix(p, "/console"):
 			f.opened = append(f.opened, "POST "+p+" "+strings.TrimSpace(string(b)))
 			if f.status != 0 {
-				reply(w, f.status, f.errBody)
+				writeJSON(w, f.status, f.errBody)
 				return
 			}
 			s := api.ConsoleSession{SessionID: "01JSESS", URL: wsURL, Writable: true, ServerID: servers[0].ID, ServerName: "web-1", TargetType: "site", TargetName: "acme", Container: &ctr}
 			if strings.Contains(p, "/servers/") {
 				s.TargetType, s.TargetName, s.Container = "server", "web-1", nil
 			}
-			reply(w, 201, map[string]any{"data": s})
+			writeJSON(w, 201, map[string]any{"data": s})
 		case p == api.Path(api.PathTerminalSessionTicket, "session", "01JSESS"):
 			f.tickets++
-			reply(w, 200, map[string]any{"data": api.ConsoleTicket{URL: wsURL, Writable: true}})
+			writeJSON(w, 200, map[string]any{"data": api.ConsoleTicket{URL: wsURL, Writable: true}})
 		case p == api.Path(api.PathTerminalSession, "session", "01JSESS") && r.Method == http.MethodDelete:
 			f.closed++
 			w.WriteHeader(204)
 		default:
-			reply(w, 404, map[string]string{"message": "Not Found"})
+			writeJSON(w, 404, map[string]string{"message": "Not Found"})
 		}
 	}))
 	t.Cleanup(func() { f.api.Close(); f.relay.Close() })

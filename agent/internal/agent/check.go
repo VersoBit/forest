@@ -135,10 +135,8 @@ func checkReason(err error, agentID, host string) (string, bool) {
 	if reason, ok := tlsReason(err, host); ok {
 		return reason, true
 	}
-	var dnsErr *net.DNSError
-	var opErr *net.OpError
 	var netErr net.Error
-	if errors.As(err, &dnsErr) || errors.As(err, &opErr) || errors.As(err, &netErr) {
+	if errors.As(err, &netErr) {
 		return fmt.Sprintf("cannot reach the agents host %s: %v (firewall, DNS or the control plane is down)", host, err), false
 	}
 	return fmt.Sprintf("request to the agents host %s failed: %v", host, err), false

@@ -122,6 +122,11 @@ type PayloadError struct{ Err error }
 func (e *PayloadError) Error() string { return "invalid payload: " + e.Err.Error() }
 func (e *PayloadError) Unwrap() error { return e.Err }
 
+// PayloadErrorf returns a PayloadError wrapping fmt.Errorf(format, a...).
+func PayloadErrorf(format string, a ...any) error {
+	return &PayloadError{Err: fmt.Errorf(format, a...)}
+}
+
 // Decode strictly decodes a payload (unknown fields rejected, as in the schemas).
 func Decode[P any](raw json.RawMessage) (P, error) {
 	var p P
@@ -174,9 +179,6 @@ func (r *Registry) Types() []string {
 	sort.Strings(out)
 	return out
 }
-
-// Errorf is a convenience for executors.
-func Errorf(format string, a ...any) error { return fmt.Errorf(format, a...) }
 
 // IsPayloadError reports whether err stems from payload decoding/validation.
 func IsPayloadError(err error) bool {

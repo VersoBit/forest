@@ -63,7 +63,7 @@ func TestRenderOriginPullClientAuthentication(t *testing.T) {
 	}
 	for _, i := range []int{0, 2} {
 		auth, _ := json.Marshal(srv.TLSConnectionPolicy[i]["client_authentication"])
-		if !contains(string(auth), `"mode":"require_and_verify"`) || !contains(string(auth), `"provider":"file"`) {
+		if !strings.Contains(string(auth), `"mode":"require_and_verify"`) || !strings.Contains(string(auth), `"provider":"file"`) {
 			t.Errorf("policy %d client auth = %s", i, auth)
 		}
 	}
@@ -71,11 +71,11 @@ func TestRenderOriginPullClientAuthentication(t *testing.T) {
 		t.Errorf("trailing policy must be empty: %v", srv.TLSConnectionPolicy[3])
 	}
 	m, _ := json.Marshal(srv.TLSConnectionPolicy[0]["client_authentication"])
-	if !contains(string(m), `"pem_files":["/etc/forest/trust/exact.pem"]`) {
+	if !strings.Contains(string(m), `"pem_files":["/etc/forest/trust/exact.pem"]`) {
 		t.Errorf("exact policy CA = %s", m)
 	}
 	m, _ = json.Marshal(srv.TLSConnectionPolicy[2]["client_authentication"])
-	if !contains(string(m), `"pem_files":["/etc/forest/trust/wild.pem"]`) {
+	if !strings.Contains(string(m), `"pem_files":["/etc/forest/trust/wild.pem"]`) {
 		t.Errorf("wildcard policy CA = %s", m)
 	}
 }
@@ -135,18 +135,9 @@ func TestApplyVerifiesClientCAOnHost(t *testing.T) {
 		t.Fatalf("loads = %d", fc.loads)
 	}
 	b, _ := fs.ReadFile("/etc/forest/caddy/bootstrap.json")
-	if !contains(string(b), `"client_authentication"`) || !contains(string(b), `"/etc/forest/trust/origin.pem"`) {
+	if !strings.Contains(string(b), `"client_authentication"`) || !strings.Contains(string(b), `"/etc/forest/trust/origin.pem"`) {
 		t.Fatalf("bootstrap missing client authentication: %s", b)
 	}
-}
-
-func contains(s, sub string) bool {
-	for i := 0; i+len(sub) <= len(s); i++ {
-		if s[i:i+len(sub)] == sub {
-			return true
-		}
-	}
-	return false
 }
 
 type testPKI struct {
@@ -184,33 +175,7 @@ func newTestPKI(t *testing.T) testPKI {
 // issue creates a leaf certificate signed by the test CA (ServerAuth for server certificates, ClientAuth for clients).
 func (p testPKI) issue(t *testing.T, cn string, dnsNames []string, server bool) tls.Certificate {
 	t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ext := x509.ExtKeyUsageClientAuth
-	if server {
-		ext = x509.ExtKeyUsageServerAuth
-	}
-	tpl := &x509.Certificate{
-		SerialNumber: big.NewInt(time.Now().UnixNano()),
-		Subject:      pkix.Name{CommonName: cn},
-		NotBefore:    time.Now().Add(-time.Hour),
-		NotAfter:     time.Now().Add(24 * time.Hour),
-		KeyUsage:     x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
-		ExtKeyUsage:  []x509.ExtKeyUsage{ext},
-		DNSNames:     dnsNames,
-	}
-	der, err := x509.CreateCertificate(rand.Reader, tpl, p.caCert, &key.PublicKey, p.caKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	keyDER, err := x509.MarshalECPrivateKey(key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	certPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
-	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER})
+	certPEM, keyPEM := p.issuePEM(t, cn, dnsNames, server)
 	pair, err := tls.X509KeyPair(certPEM, keyPEM)
 	if err != nil {
 		t.Fatal(err)

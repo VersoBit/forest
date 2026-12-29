@@ -2,9 +2,9 @@ package runtime
 
 import (
 	"context"
-	"io"
 	"strings"
 
+	"github.com/VersoBit/forest/agent/internal/commands"
 	"github.com/VersoBit/forest/agent/internal/hostfs"
 	"github.com/VersoBit/forest/agent/internal/localedge"
 	"github.com/VersoBit/forest/agent/internal/runner"
@@ -50,12 +50,5 @@ func RefreshEdgeUnit(ctx context.Context, r runner.Runner, fs hostfs.FS) (bool, 
 		return false, nil // not a unit we can re-render faithfully
 	}
 	// Groups are merged from the existing unit by EnsureEdgeUnit.
-	return EnsureEdgeUnit(ctx, r, fs, discardStream{}, u, false)
+	return EnsureEdgeUnit(ctx, r, fs, commands.DiscardStream(), u, false)
 }
-
-type discardStream struct{}
-
-func (discardStream) Stdout() io.Writer   { return io.Discard }
-func (discardStream) Stderr() io.Writer   { return io.Discard }
-func (discardStream) Progress(float64)    {}
-func (discardStream) Emit(string, string) {}

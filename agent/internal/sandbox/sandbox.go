@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/netip"
@@ -21,6 +22,7 @@ import (
 	"path/filepath"
 	"regexp"
 	goruntime "runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -171,14 +173,14 @@ const (
 func checkImage(ref string) error {
 	m := imageRe.FindStringSubmatch(ref)
 	if m == nil || len(ref) > 255 {
-		return payloadErr("invalid image %q", ref)
+		return commands.PayloadErrorf("invalid image %q", ref)
 	}
 	host := registryHost(m[1])
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
-		return payloadErr("image %q: a registry on localhost is not allowed", ref)
+		return commands.PayloadErrorf("image %q: a registry on localhost is not allowed", ref)
 	}
 	if a, err := netip.ParseAddr(host); err == nil && (!a.IsGlobalUnicast() || a.IsPrivate() || cgnat.Contains(a)) {
-		return payloadErr("image %q: a registry on a private address is not allowed", ref)
+		return commands.PayloadErrorf("image %q: a registry on a private address is not allowed", ref)
 	}
 	return nil
 }
@@ -201,7 +203,7 @@ func registryHost(registry string) string {
 func (s *Service) checkRegistry(ctx context.Context, ref string) error {
 	m := imageRe.FindStringSubmatch(ref)
 	if m == nil {
-		return payloadErr("invalid image %q", ref)
+		return commands.PayloadErrorf("invalid image %q", ref)
 	}
 	host := registryHost(m[1])
 	if host == "" {
@@ -216,19 +218,15 @@ func (s *Service) checkRegistry(ctx context.Context, ref string) error {
 	}
 	for _, a := range addrs {
 		if !publicAddr(a) {
-			return payloadErr("image %q: registry %s resolves to %s, not a public address: not allowed", ref, host, a.Unmap())
+			return commands.PayloadErrorf("image %q: registry %s resolves to %s, not a public address: not allowed", ref, host, a.Unmap())
 		}
 	}
 	return nil
 }
 
-func payloadErr(format string, a ...any) error {
-	return &commands.PayloadError{Err: fmt.Errorf(format, a...)}
-}
-
 func checkID(id string) error {
 	if !idRe.MatchString(id) {
-		return payloadErr("invalid sandbox id %q", id)
+		return commands.PayloadErrorf("invalid sandbox id %q", id)
 	}
 	return nil
 }
@@ -513,32 +511,32 @@ func (p *CreatePayload) validate() error {
 	case checkImage(p.Image) != nil:
 		return checkImage(p.Image)
 	case p.CPUs < 0.1 || p.CPUs > 64:
-		return payloadErr("cpus must be 0.1–64")
+		return commands.PayloadErrorf("cpus must be 0.1–64")
 	case p.MemoryMB < 64 || p.MemoryMB > 262144:
-		return payloadErr("memory_mb must be 64–262144")
+		return commands.PayloadErrorf("memory_mb must be 64–262144")
 	case p.DiskMB < 256 || p.DiskMB > 1048576:
-		return payloadErr("disk_mb must be 256–1048576")
+		return commands.PayloadErrorf("disk_mb must be 256–1048576")
 	case p.Pids != 0 && (p.Pids < 16 || p.Pids > 65536):
-		return payloadErr("pids must be 16–65536")
+		return commands.PayloadErrorf("pids must be 16–65536")
 	case p.Network != NetNone && p.Network != NetInternet && p.Network != NetAllowlist:
-		return payloadErr("unknown network %q", p.Network)
+		return commands.PayloadErrorf("unknown network %q", p.Network)
 	}
 	for _, h := range p.AllowHosts {
 		if !hostRe.MatchString(h) {
-			return payloadErr("invalid allow_hosts entry %q", h)
+			return commands.PayloadErrorf("invalid allow_hosts entry %q", h)
 		}
 	}
 	for k := range p.Env {
 		if !envKeyRe.MatchString(k) {
-			return payloadErr("invalid env name %q", k)
+			return commands.PayloadErrorf("invalid env name %q", k)
 		}
 	}
 	if r := p.Repo; r != nil {
 		if !repoRe.MatchString(r.URL) || repoName(r.URL) == "" {
-			return payloadErr("invalid repo url")
+			return commands.PayloadErrorf("invalid repo url")
 		}
 		if r.Ref != "" && !refRe.MatchString(r.Ref) {
-			return payloadErr("invalid repo ref %q", r.Ref)
+			return commands.PayloadErrorf("invalid repo ref %q", r.Ref)
 		}
 	}
 	if p.FromSnapshot != "" {
@@ -546,7 +544,7 @@ func (p *CreatePayload) validate() error {
 			return err
 		}
 		if p.Repo != nil {
-			return payloadErr("repo is not allowed with from_snapshot")
+			return commands.PayloadErrorf("repo is not allowed with from_snapshot")
 		}
 	}
 	if p.Pids == 0 {
@@ -610,39 +608,17 @@ func (s *Service) create(ctx context.Context, p CreatePayload, st commands.Strea
 	if err != nil {
 		return CreateResult{}, err
 	}
-	dir := s.dir(p.ID)
-	if err := os.MkdirAll(filepath.Join(dir, "bundle"), 0o700); err != nil {
-		return CreateResult{}, err
-	}
 	sb := &state{ID: p.ID, Image: p.Image, ImageDigest: img.ID, Rootfs: img.Rootfs, CPUs: p.CPUs, MemoryMB: p.MemoryMB,
 		DiskMB: p.DiskMB, Pids: p.Pids, Network: p.Network, AllowHosts: p.AllowHosts, ExpiresAt: p.ExpiresAt}
-	if p.Network != NetNone {
-		s.netMu.Lock()
-		sb.IP, err = s.alloc.Allocate(p.ID)
-		s.netMu.Unlock()
-		if err != nil {
-			return CreateResult{}, err
-		}
-	}
-	// Written first, so whatever happens next can be undone (here, or by the reaper after a crash).
-	if err := s.writeState(sb); err != nil {
-		return CreateResult{}, err
-	}
 	env := append([]string{"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}, img.Env...)
 	env = append(env, "HOME=/root", "HOSTNAME=forest-sbx")
-	for _, k := range sortedKeys(p.Env) {
+	for _, k := range slices.Sorted(maps.Keys(p.Env)) {
 		env = append(env, k+"="+p.Env[k])
 	}
 	if p.Network == NetAllowlist {
 		env = append(env, proxyEnv()...)
 	}
-	if err := s.writeBundle(sb, env); err != nil {
-		return CreateResult{}, err
-	}
-	if err := s.setupNetwork(ctx, sb); err != nil {
-		return CreateResult{}, err
-	}
-	if err := s.start(ctx, p.ID, p.DiskMB, p.Network, "run"); err != nil {
+	if err := s.boot(ctx, sb, env, "run"); err != nil {
 		return CreateResult{}, err
 	}
 	// Init writes forest-bg as it starts: the first exec must find it. An image without mkfifo has none (not an error).
@@ -659,6 +635,34 @@ func (s *Service) create(ctx context.Context, p CreatePayload, st commands.Strea
 		}
 	}
 	return CreateResult{Status: "running", IP: sb.IP, ImageDigest: sb.ImageDigest, StartedAt: sb.StartedAt}, nil
+}
+
+// boot provisions a sandbox's bundle and network, writes its state and starts it.
+func (s *Service) boot(ctx context.Context, sb *state, env []string, verb string, extra ...string) error {
+	dir := s.dir(sb.ID)
+	if err := os.MkdirAll(filepath.Join(dir, "bundle"), 0o700); err != nil {
+		return err
+	}
+	if sb.Network != NetNone {
+		s.netMu.Lock()
+		ip, err := s.alloc.Allocate(sb.ID)
+		s.netMu.Unlock()
+		if err != nil {
+			return err
+		}
+		sb.IP = ip
+	}
+	// Written first, so whatever happens next can be undone (here, or by the reaper after a crash).
+	if err := s.writeState(sb); err != nil {
+		return err
+	}
+	if err := s.writeBundle(sb, env); err != nil {
+		return err
+	}
+	if err := s.setupNetwork(ctx, sb); err != nil {
+		return err
+	}
+	return s.start(ctx, sb.ID, sb.DiskMB, sb.Network, verb, extra...)
 }
 
 // writeBundle writes the sandbox's resolv.conf, hosts and bundle/config.json (its limits, network and env).
@@ -692,15 +696,6 @@ func (s *Service) setupNetwork(ctx context.Context, sb *state) error {
 		return err
 	}
 	return s.syncNetLocked(ctx, "")
-}
-
-func sortedKeys(m map[string]string) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }
 
 func cgroupPath(id string) string { return "/forest-sbx/" + cid(id) }
@@ -779,7 +774,7 @@ func (s *Service) baseImage(ctx context.Context, ref string, diskBytes uint64, s
 		if !local {
 			_ = s.d.Docker.ImageRemove(context.WithoutCancel(ctx), cfg.ID) // best effort: pulled for this sandbox only
 		}
-		return image{}, payloadErr("image %s is %s, over the %s limit for sandbox images", ref, gib(uint64(cfg.Size)), gib(maxImageBytes))
+		return image{}, commands.PayloadErrorf("image %s is %s, over the %s limit for sandbox images", ref, gib(uint64(cfg.Size)), gib(maxImageBytes))
 	}
 	hex := strings.TrimPrefix(cfg.ID, "sha256:")
 	if !hexRe.MatchString(hex) {
@@ -1021,7 +1016,7 @@ func (s *Service) Extend(_ context.Context, p ExtendPayload, _ commands.Stream) 
 		return nil, err
 	}
 	if p.ExpiresAt <= 0 {
-		return nil, payloadErr("expires_at must be a unix time")
+		return nil, commands.PayloadErrorf("expires_at must be a unix time")
 	}
 	mu := s.lock(p.ID)
 	mu.Lock()

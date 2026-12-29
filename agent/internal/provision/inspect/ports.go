@@ -1,12 +1,13 @@
 package inspect
 
 import (
-	"bufio"
 	"context"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/VersoBit/forest/agent/internal/ssparse"
 )
 
 // Units whose state the report includes (when they exist).
@@ -61,9 +62,6 @@ func ParseSystemctlShow(out string) []Service {
 	return svcs
 }
 
-// containerProxies are the processes container runtimes listen with for published ports.
-var containerProxies = map[string]bool{"docker-proxy": true, "rootlessport": true, "rootlesskit": true, "conmon": true, "slirp4netns": true, "pasta": true}
-
 // listeners reports the listening TCP sockets with their process and its systemd unit.
 func (in *Inspector) listeners(ctx context.Context, r *Report) error {
 	out, err := in.output(ctx, "ss", "-H", "-ltnp")
@@ -82,42 +80,11 @@ func (in *Inspector) listeners(ctx context.Context, r *Report) error {
 	return nil
 }
 
-var ssUsers = regexp.MustCompile(`\(\("([^"]+)",pid=(\d+)`)
-
 // ParseSS parses `ss -H -ltnp`: one Listener per address and port (the first process holding it), sorted by port.
 func ParseSS(out string) []Listener {
-	seen := map[string]bool{}
 	ls := []Listener{}
-	sc := bufio.NewScanner(strings.NewReader(out))
-	for sc.Scan() {
-		f := strings.Fields(sc.Text())
-		if len(f) < 5 {
-			continue
-		}
-		local := f[3]
-		i := strings.LastIndex(local, ":")
-		if i < 0 {
-			continue
-		}
-		port, err := strconv.Atoi(local[i+1:])
-		if err != nil {
-			continue
-		}
-		addr := strings.Trim(local[:i], "[]")
-		if j := strings.Index(addr, "%"); j >= 0 {
-			addr = addr[:j]
-		}
-		if seen[addr+"|"+strconv.Itoa(port)] {
-			continue
-		}
-		seen[addr+"|"+strconv.Itoa(port)] = true
-		l := Listener{Port: port, Address: addr}
-		if m := ssUsers.FindStringSubmatch(sc.Text()); m != nil {
-			l.Process = m[1]
-			l.PID, _ = strconv.Atoi(m[2])
-			l.Container = containerProxies[l.Process]
-		}
-		ls = append(ls, l)
+	for _, e := range ssparse.Parse(out) {
+		ls = append(ls, Listener{Port: e.Port, Address: e.Address, Process: e.Process, PID: e.PID, Container: ssparse.ContainerProxies[e.Process]})
 	}
 	sort.SliceStable(ls, func(i, j int) bool { return ls[i].Port < ls[j].Port })
 	return ls

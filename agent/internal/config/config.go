@@ -85,10 +85,8 @@ func (c *Config) Bind(fs *flag.FlagSet) {
 }
 
 // Credential paths.
-func (c Config) KeyPath() string   { return filepath.Join(c.EtcDir, "agent.key") }
-func (c Config) CertPath() string  { return filepath.Join(c.EtcDir, "agent.crt") }
-func (c Config) CAPath() string    { return filepath.Join(c.EtcDir, "ca.crt") }
-func (c Config) StatePath() string { return filepath.Join(c.EtcDir, "agent.json") }
+func (c Config) KeyPath() string  { return filepath.Join(c.EtcDir, "agent.key") }
+func (c Config) CertPath() string { return filepath.Join(c.EtcDir, "agent.crt") }
 
 func envOr(k, def string) string {
 	if v, ok := os.LookupEnv(k); ok {

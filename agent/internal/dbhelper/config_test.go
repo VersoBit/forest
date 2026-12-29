@@ -2,8 +2,10 @@ package dbhelper
 
 import (
 	"flag"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -50,7 +52,7 @@ func TestRenderGolden(t *testing.T) {
 				b.WriteString(f.Content)
 			}
 			b.WriteString("==> tuning\n")
-			for _, k := range sortedKeys(tuning) {
+			for _, k := range slices.Sorted(maps.Keys(tuning)) {
 				b.WriteString(k + " = " + tuning[k] + "\n")
 			}
 			path := filepath.Join("testdata", "golden", c.name+".txt")
@@ -68,21 +70,6 @@ func TestRenderGolden(t *testing.T) {
 			}
 		})
 	}
-}
-
-func sortedKeys(m Tuning) []string {
-	var keys []string
-	for k := range m {
-		keys = append(keys, k)
-	}
-	for i := range keys {
-		for j := i + 1; j < len(keys); j++ {
-			if keys[j] < keys[i] {
-				keys[i], keys[j] = keys[j], keys[i]
-			}
-		}
-	}
-	return keys
 }
 
 func TestRenderTuning(t *testing.T) {
