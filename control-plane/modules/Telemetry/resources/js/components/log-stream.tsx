@@ -40,6 +40,11 @@ const MAX_LINES = 5000;
 
 export type LogStreamState = { status: 'idle' | 'loading' | 'ready' } | { status: 'error'; error: unknown };
 
+/** Lower-cased server ids to names, for a log line's server tag. */
+export function serverNameMap(servers: { id: string; name: string }[]): Record<string, string> {
+    return Object.fromEntries(servers.map((server) => [server.id.toLowerCase(), server.name]));
+}
+
 function key(line: LogLineDto): string {
     return `${line.ts}\u0000${line.line}`;
 }
@@ -153,6 +158,41 @@ export function useLogStream(filters: LogFilters, { enabled = true, follow = tru
 }
 
 /** Log stream rendered in the Forest LogViewer with follow/pause, load older and a line details drawer (→ trace). */
+export function LogStream({
+    stream,
+    following,
+    onFollowChange,
+    toolbar,
+    height = 560,
+    serverNames = {},
+    emptyText,
+}: {
+    stream: ReturnType<typeof useLogStream>;
+    following: boolean;
+    onFollowChange: (follow: boolean) => void;
+    toolbar?: ReactNode;
+    height?: number | string;
+    serverNames?: Record<string, string>;
+    emptyText?: ReactNode;
+}) {
+    return (
+        <LogStreamView
+            lines={stream.lines}
+            live={stream.live}
+            following={following}
+            onFollowChange={onFollowChange}
+            olderCursor={stream.olderCursor}
+            loadingOlder={stream.loadingOlder}
+            onLoadOlder={() => void stream.loadOlder()}
+            loading={stream.state.status === 'loading'}
+            toolbar={toolbar}
+            height={height}
+            serverNames={serverNames}
+            emptyText={emptyText}
+        />
+    );
+}
+
 export function LogStreamView({
     lines,
     live,

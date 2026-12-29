@@ -1,3 +1,4 @@
+import { StatusBadge } from '@/components/forest/status';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,7 +12,6 @@ import { router, useForm } from '@inertiajs/react';
 import { KeyRound, Pencil, Plus, Trash2 } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 import { type DatabaseInstance, type DatabaseRow, type DatabaseUserRow } from '../types';
-import { StatusBadge } from './database-ui';
 
 interface Props {
     instance: DatabaseInstance;

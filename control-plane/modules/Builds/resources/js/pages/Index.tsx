@@ -1,3 +1,4 @@
+import { formatDuration } from '@/components/forest/phase-timeline';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -5,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
 import { Head, Link, router } from '@inertiajs/react';
-import { type Build, ms, statusClass } from '../types';
+import { type Build, statusClass } from '../types';
 
 interface Props {
     builds: { data: Build[]; links: { prev: string | null; next: string | null }; total: number };
@@ -86,7 +87,7 @@ export default function Index({ builds, sites, filters }: Props) {
                                         </TableCell>
                                         <TableCell>{build.mode}</TableCell>
                                         <TableCell>{build.builder ?? '—'}</TableCell>
-                                        <TableCell>{ms(build.duration_ms)}</TableCell>
+                                        <TableCell>{formatDuration(build.duration_ms)}</TableCell>
                                         <TableCell>{new Date(build.created_at).toLocaleString()}</TableCell>
                                     </TableRow>
                                 ))}

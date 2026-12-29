@@ -1,6 +1,5 @@
 import { Tag } from '@/components/forest/tag';
 import { Tooltip } from '@/components/forest/tooltip';
-import { requestJson as httpRequestJson } from '@/lib/http';
 import { cn } from '@/lib/utils';
 import { Server } from 'lucide-react';
 import { siAkamai, siContabo, siDigitalocean, siHetzner, siVultr, type SimpleIcon } from 'simple-icons';
@@ -110,23 +109,6 @@ export function Sparkline({
     );
 }
 
-export function formatBytes(bytes: number | null | undefined): string {
-    if (bytes === null || bytes === undefined) {
-        return '—';
-    }
-
-    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-    let value = bytes;
-    let unit = 0;
-
-    while (value >= 1024 && unit < units.length - 1) {
-        value /= 1024;
-        unit++;
-    }
-
-    return `${value.toFixed(value >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`;
-}
-
 export function formatUptime(seconds: number | undefined | null): string {
     if (seconds === undefined || seconds === null) return '—';
     const days = Math.floor(seconds / 86400);
@@ -134,11 +116,6 @@ export function formatUptime(seconds: number | undefined | null): string {
     const minutes = Math.floor((seconds % 3600) / 60);
 
     return days > 0 ? `${days}d ${hours}h` : hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
-}
-
-/** Same-origin JSON request (session auth + CSRF). Throws with the server's message on non-2xx. */
-export function requestJson<T>(url: string, init: { method?: 'GET' | 'POST'; signal?: AbortSignal } = {}): Promise<T> {
-    return httpRequestJson<T>(url, init.method ?? 'GET', undefined, { signal: init.signal });
 }
 
 /** "v1.2.0" plus whether the control plane ships a newer build, and the state of an upgrade in progress or failed. */

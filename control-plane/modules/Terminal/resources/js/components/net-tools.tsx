@@ -1,9 +1,9 @@
 import { CommandLog } from '@/components/command-log';
-import { Button, Checkbox, Dialog, Field, Input, RelativeTime, Section, Segmented, Select, SkeletonRows } from '@/components/forest';
+import { Button, Checkbox, Field, Input, RelativeTime, Section, Segmented, Select } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { HttpError, requestJson } from '@/lib/http';
 import { type ServerSectionProps, type ServiceActionDialogProps } from '@/lib/registry';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
     EMPTY_FORM,
     NET_TOOLS,
@@ -15,6 +15,7 @@ import {
     type NetToolForm,
     type NetToolRun,
 } from '../net-tools';
+import { SiteNetworkDialog } from './site-network-dialog';
 
 interface NetToolsProps {
     /** POST endpoint that starts a run (…/net-tools). */
@@ -159,71 +160,28 @@ export function ServerNetTools({ serverId }: ServerSectionProps) {
     );
 }
 
-interface SiteOptions {
-    servers: { id: string; name: string; leader: boolean }[];
-    services: string[] | null;
-    runtime: string;
-}
-
 /** Site header `⋯` → Network tools: from where the site runs (its container, or the host for native runtimes). */
 export function SiteNetToolsDialog({ ctx, open, onOpenChange }: ServiceActionDialogProps) {
-    const { data, error } = useJson<SiteOptions>(open ? `/sites/${ctx.service.ref_id}/net-tools` : null);
-    const [server, setServer] = useState<string | undefined>(undefined);
-    const [service, setService] = useState<string | undefined>(undefined);
-
-    useEffect(() => {
-        if (!data) return;
-        setServer((current) => current ?? data.servers.find((s) => s.leader)?.id ?? data.servers[0]?.id);
-        setService((current) => current ?? data.services?.[0]);
-    }, [data]);
-
-    const native = data !== null && !['docker', 'compose'].includes(data.runtime);
-
     return (
-        <Dialog
+        <SiteNetworkDialog
+            siteId={ctx.service.ref_id}
+            path="net-tools"
             open={open}
             onOpenChange={onOpenChange}
-            size="lg"
             title="Network tools"
-            description={
+            description={({ native }) =>
                 native
                     ? 'Runs on the server’s network (native sites use the host network).'
                     : 'Runs in the site’s container network: its DNS, its networks.'
             }
         >
-            {error && <p className="text-danger text-sm">{error}</p>}
-            {!data && !error && <SkeletonRows rows={3} />}
-            {data && (
-                <div className="grid gap-4">
-                    {(data.servers.length > 1 || (data.services?.length ?? 0) > 1) && (
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            {data.servers.length > 1 && (
-                                <Field label="Server">
-                                    <Select
-                                        value={server}
-                                        onValueChange={setServer}
-                                        options={data.servers.map((s) => ({ value: s.id, label: s.leader ? `${s.name} (leader)` : s.name }))}
-                                    />
-                                </Field>
-                            )}
-                            {(data.services?.length ?? 0) > 1 && (
-                                <Field label="Service">
-                                    <Select
-                                        value={service}
-                                        onValueChange={setService}
-                                        options={(data.services ?? []).map((name) => ({ value: name, label: name }))}
-                                    />
-                                </Field>
-                            )}
-                        </div>
-                    )}
-                    <NetTools
-                        endpoint={`/sites/${ctx.service.ref_id}/net-tools`}
-                        target={{ type: 'site', id: ctx.service.ref_id }}
-                        extra={{ server_id: server, service }}
-                    />
-                </div>
+            {({ server, service }) => (
+                <NetTools
+                    endpoint={`/sites/${ctx.service.ref_id}/net-tools`}
+                    target={{ type: 'site', id: ctx.service.ref_id }}
+                    extra={{ server_id: server, service }}
+                />
             )}
-        </Dialog>
+        </SiteNetworkDialog>
     );
 }

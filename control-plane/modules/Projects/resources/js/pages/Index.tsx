@@ -282,7 +282,6 @@ interface SidebarItem {
     href: string;
     icon: LucideIcon;
     permission?: string;
-    external?: boolean;
 }
 
 const SIDEBAR: SidebarItem[] = [

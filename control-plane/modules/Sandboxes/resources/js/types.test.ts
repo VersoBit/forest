@@ -1,5 +1,6 @@
+import { memoryLabel } from '@/components/limits-fields';
 import { describe, expect, it } from 'vitest';
-import { formatMemory, formatTimeLeft, isLive, sandboxBadge, snapshotBadge, snapshotLabel, ttlLabel } from './types';
+import { formatTimeLeft, isLive, sandboxBadge, snapshotBadge, snapshotLabel, ttlLabel } from './types';
 
 describe('sandbox helpers', () => {
     it('formats the time left', () => {
@@ -9,8 +10,8 @@ describe('sandbox helpers', () => {
     });
 
     it('labels sizes, durations and statuses', () => {
-        expect(formatMemory(2048)).toBe('2 GB');
-        expect(formatMemory(1536)).toBe('1536 MB');
+        expect(memoryLabel(2048)).toBe('2 GB');
+        expect(memoryLabel(1536)).toBe('1536 MB');
         expect(ttlLabel(1800)).toBe('30 minutes');
         expect(ttlLabel(3600)).toBe('1 hour');
         expect(ttlLabel(7200)).toBe('2 hours');
