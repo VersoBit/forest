@@ -2,7 +2,7 @@
 
 namespace Forest\Secrets\Domain\Policies;
 
-use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\ChecksOrganizationAccess;
 use Forest\Secrets\Domain\Models\SecretProvider;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -13,24 +13,15 @@ use Illuminate\Contracts\Auth\Authenticatable;
  */
 final class SecretProviderPolicy
 {
-    public function __construct(private readonly OrganizationAccess $access) {}
+    use ChecksOrganizationAccess;
 
     public function view(Authenticatable $user, SecretProvider $provider): Response
     {
-        return $this->check($user, $provider, SecretPolicy::VIEW);
+        return $this->checkOrganizationAccess($user, $provider, SecretPolicy::VIEW, SecretPolicy::VIEW);
     }
 
     public function manage(Authenticatable $user, SecretProvider $provider): Response
     {
-        return $this->check($user, $provider, SecretPolicy::PROVIDERS_MANAGE);
-    }
-
-    private function check(Authenticatable $user, SecretProvider $provider, string $permission): Response
-    {
-        if (! $this->access->can($user, $provider->organization_id, SecretPolicy::VIEW)) {
-            return Response::denyAsNotFound();
-        }
-
-        return $this->access->can($user, $provider->organization_id, $permission) ? Response::allow() : Response::deny();
+        return $this->checkOrganizationAccess($user, $provider, SecretPolicy::PROVIDERS_MANAGE, SecretPolicy::VIEW);
     }
 }
