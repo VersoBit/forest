@@ -10,7 +10,6 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
-	"net/url"
 	"os"
 	"path"
 	"strings"
@@ -20,6 +19,7 @@ import (
 
 	"github.com/VersoBit/forest/agent/internal/backupcrypt"
 	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/presign"
 )
 
 // Location is a presigned destination (volume.archive / volume.download) or a source URL (volume.restore).
@@ -180,48 +180,11 @@ func (s *Service) stage(dir string, enc *backupcrypt.Encryption, write func(io.W
 
 // put uploads a staged file to a presigned URL; the returned location has no query string (the signature).
 func (s *Service) put(ctx context.Context, file string, size int64, d Location) (string, error) {
-	f, err := os.Open(file)
+	loc, err := presign.Upload(ctx, s.d.HTTP, file, size, d.URL, d.Headers)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("upload: %w", err)
 	}
-	defer f.Close()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, d.URL, f)
-	if err != nil {
-		return "", errors.New("invalid destination url")
-	}
-	req.ContentLength = size
-	req.Header.Set("Content-Type", "application/octet-stream")
-	for k, v := range d.Headers {
-		req.Header.Set(k, v)
-	}
-	resp, err := s.d.HTTP.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("upload: %w", redact(err))
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode/100 != 2 {
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return "", fmt.Errorf("upload: %s: %s", resp.Status, b)
-	}
-	return stripQuery(d.URL), nil
-}
-
-func stripQuery(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return ""
-	}
-	u.RawQuery = ""
-	return u.String()
-}
-
-// redact strips the query string (signature) from url errors.
-func redact(err error) error {
-	var ue *url.Error
-	if errors.As(err, &ue) {
-		ue.URL = stripQuery(ue.URL)
-	}
-	return err
+	return loc, nil
 }
 
 type tarStats struct {
@@ -614,7 +577,7 @@ func (s *Service) fetch(ctx context.Context, dir string, src Location, want stri
 	}
 	resp, err := s.d.HTTP.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("download snapshot: %w", redact(err))
+		return "", fmt.Errorf("download snapshot: %w", presign.Redact(err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
@@ -645,7 +608,7 @@ func (s *Service) fetch(ctx context.Context, dir string, src Location, want stri
 	}
 	if err != nil {
 		os.Remove(f.Name())
-		return "", fmt.Errorf("download snapshot: %w", redact(err))
+		return "", fmt.Errorf("download snapshot: %w", presign.Redact(err))
 	}
 	if got := hex.EncodeToString(h.Sum(nil)); got != want {
 		os.Remove(f.Name())

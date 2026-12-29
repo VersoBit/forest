@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
-	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,6 +19,7 @@ import (
 	"github.com/VersoBit/forest/agent/internal/backupcrypt"
 	"github.com/VersoBit/forest/agent/internal/commands"
 	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/drillutil"
 	"github.com/VersoBit/forest/agent/internal/hostfs"
 	"github.com/VersoBit/forest/agent/internal/metrics"
 )
@@ -93,11 +94,7 @@ func (p DrillPayload) Secrets() []string {
 }
 
 // DrillCheck is one check's outcome.
-type DrillCheck struct {
-	Name   string `json:"name"`
-	Passed bool   `json:"passed"`
-	Detail string `json:"detail,omitempty"`
-}
+type DrillCheck = drillutil.Check
 
 // DrillResult is db.drill's result: passed (every check), failed (one did not) or skipped (the server lacks the room;
 // Reason says what).
@@ -113,42 +110,54 @@ type DrillResult struct {
 }
 
 func (r *DrillResult) add(name string, passed bool, format string, a ...any) {
-	r.Checks = append(r.Checks, DrillCheck{Name: name, Passed: passed, Detail: fmt.Sprintf(format, a...)})
-	if !passed {
-		r.Status = "failed"
-	}
+	drillutil.Add(&r.Checks, &r.Status, name, passed, format, a...)
 }
 
 func drillContainer(id string) string { return "forest-db-drill-" + id }
 
-func (p DrillPayload) validate() error {
-	if err := checkID("drill", p.Drill); err != nil {
+// validateDrill validates the target, instance and checks shared by db.drill and kopia.db.drill.
+func validateDrill(drill string, inst DrillInstance, database string, checks DrillChecks) error {
+	if err := checkID("drill", drill); err != nil {
 		return err
 	}
-	if err := checkEngine(p.Instance.Engine); err != nil {
+	if err := checkEngine(inst.Engine); err != nil {
 		return err
 	}
-	if !versionRe.MatchString(p.Instance.Version) {
-		return payloadErr("invalid instance.version %q", p.Instance.Version)
+	if !versionRe.MatchString(inst.Version) {
+		return payloadErr("invalid instance.version %q", inst.Version)
 	}
-	if p.Instance.Image == "" || strings.ContainsAny(p.Instance.Image, " \t\n@") {
-		return payloadErr("invalid instance.image %q", p.Instance.Image)
+	if inst.Image == "" || strings.ContainsAny(inst.Image, " \t\n@") {
+		return payloadErr("invalid instance.image %q", inst.Image)
 	}
-	if !digestRe.MatchString(p.Instance.Digest) {
+	if !digestRe.MatchString(inst.Digest) {
 		return payloadErr("instance.digest: a pinned sha256 digest is required")
 	}
-	if p.Instance.MemoryBytes < 32<<20 {
+	if inst.MemoryBytes < 32<<20 {
 		return payloadErr("instance.memory_bytes must be at least 32 MiB")
 	}
-	if p.Instance.CPUs < 0 || p.Instance.CPUs > 64 {
+	if inst.CPUs < 0 || inst.CPUs > 64 {
 		return payloadErr("instance.cpus must be between 0 and 64")
 	}
-	if !isKeyValue(p.Instance.Engine) {
-		if err := checkIdent("database", p.Database); err != nil {
+	if !isKeyValue(inst.Engine) {
+		if err := checkIdent("database", database); err != nil {
 			return err
 		}
-	} else if p.Checks.Query != "" {
+	} else if checks.Query != "" {
 		return payloadErr("checks.query: Redis / Valkey have no check query")
+	}
+	return nil
+}
+
+func validateDrillSizes(archiveBytes, uncompressedBytes int64, tolerancePercent float64) error {
+	if archiveBytes < 0 || uncompressedBytes < 0 || tolerancePercent < 0 || tolerancePercent > 100 {
+		return payloadErr("sizes and the tolerance must be positive (tolerance at most 100)")
+	}
+	return nil
+}
+
+func (p DrillPayload) validate() error {
+	if err := validateDrill(p.Drill, p.Instance, p.Database, p.Checks); err != nil {
+		return err
 	}
 	if p.Source.Kind != "url" || !strings.HasPrefix(p.Source.URL, "https://") {
 		return payloadErr("source must be an https url")
@@ -156,8 +165,8 @@ func (p DrillPayload) validate() error {
 	if !sha256Re.MatchString(p.SHA256) {
 		return payloadErr("invalid sha256")
 	}
-	if p.ArchiveBytes < 0 || p.UncompressedBytes < 0 || p.Checks.TolerancePercent < 0 || p.Checks.TolerancePercent > 100 {
-		return payloadErr("sizes and the tolerance must be positive (tolerance at most 100)")
+	if err := validateDrillSizes(p.ArchiveBytes, p.UncompressedBytes, p.Checks.TolerancePercent); err != nil {
+		return err
 	}
 	if err := p.Encryption.Check(false); err != nil {
 		return &commands.PayloadError{Err: err}
@@ -165,14 +174,67 @@ func (p DrillPayload) validate() error {
 	return nil
 }
 
+// drillSource supplies a drill's backup: fetch/verify prepare it, open streams the plaintext dump, and restore loads
+// that stream into the drill container (restoreStreamInto when restore is nil).
+type drillSource struct {
+	fetch   func(ctx context.Context) (cleanup func(), err error)
+	verify  func(ctx context.Context) error
+	open    func(ctx context.Context) (io.ReadCloser, func() error, error)
+	restore func(ctx context.Context, container string, r io.Reader) (int64, error)
+}
+
 // Drill runs a restore drill.
 func (db *DB) Drill(ctx context.Context, p DrillPayload, st commands.Stream) (any, error) {
-	start := time.Now()
 	if err := p.validate(); err != nil {
 		return nil, err
 	}
+	spec := DrillSpec{Drill: p.Drill, Instance: p.Instance, Database: p.Database, UncompressedBytes: p.UncompressedBytes, Checks: p.Checks, RegistryAuth: p.RegistryAuth}
+	var file string
+	var in *dumpReader
+	res, err := db.runDrill(ctx, spec, p.ArchiveBytes, drillSource{
+		fetch: func(ctx context.Context) (func(), error) {
+			f, cleanup, err := db.fetchSource(ctx, p.Source, p.SHA256)
+			file = f
+			return cleanup, err
+		},
+		open: func(ctx context.Context) (io.ReadCloser, func() error, error) {
+			if err := verifyDump(file, p.Encryption, p.PlaintextSHA256); err != nil {
+				return nil, nil, err
+			}
+			var err error
+			if in, err = openDump(file, p.Encryption, p.PlaintextSHA256); err != nil {
+				return nil, nil, err
+			}
+			return in, nil, nil
+		},
+		restore: func(ctx context.Context, container string, r io.Reader) (int64, error) {
+			rctx, cancel := context.WithCancel(ctx)
+			defer cancel()
+			in.cancel = cancel
+			n, err := db.restoreStreamInto(rctx, container, p.Instance.Engine, p.Database, "", false, r, st)
+			return n, in.check(err)
+		},
+	}, st)
+	if err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+// runDrill runs the throwaway container restore drill and its checks for a prepared source.
+func (db *DB) runDrill(ctx context.Context, p DrillSpec, archiveBytes int64, src drillSource, st commands.Stream) (DrillResult, error) {
+	start := time.Now()
 	res := DrillResult{Status: "passed", Checks: []DrillCheck{}}
-	if reason := db.drillRoom(p); reason != "" {
+	dp := DrillPayload{
+		Drill:             p.Drill,
+		Instance:          p.Instance,
+		Database:          p.Database,
+		ArchiveBytes:      archiveBytes,
+		UncompressedBytes: p.UncompressedBytes,
+		Checks:            p.Checks,
+		RegistryAuth:      p.RegistryAuth,
+	}
+	if reason := db.drillRoom(dp); reason != "" {
 		res.Status, res.Reason = "skipped", reason
 		fmt.Fprintf(st.Stdout(), "drill skipped: %s\n", reason)
 		return res, nil
@@ -180,7 +242,7 @@ func (db *DB) Drill(ctx context.Context, p DrillPayload, st commands.Stream) (an
 	name := drillContainer(p.Drill)
 	spec := InstanceSpec{ID: p.Drill, Engine: p.Instance.Engine, Version: p.Instance.Version, Image: p.Instance.Image, Digest: p.Instance.Digest}
 	if _, err := db.ensureImage(ctx, spec, p.RegistryAuth, st); err != nil {
-		return nil, err
+		return DrillResult{}, err
 	}
 
 	dir := db.d.FS.P(filepath.Join(db.d.DrillRoot, p.Drill))
@@ -201,33 +263,64 @@ func (db *DB) Drill(ctx context.Context, p DrillPayload, st commands.Stream) (an
 	}()
 	_ = db.d.Docker.ContainerRemove(ctx, name) // a leftover of an interrupted drill
 	if err := db.prepareDrill(dir, secrets, p.Instance.Engine); err != nil {
-		return nil, err
+		return DrillResult{}, err
 	}
-	id, err := db.d.Docker.ContainerCreate(ctx, name, db.drillBody(p, spec, dir, secrets))
+	id, err := db.d.Docker.ContainerCreate(ctx, name, db.drillBody(dp, spec, dir, secrets))
 	if err != nil {
-		return nil, err
+		return DrillResult{}, err
 	}
 	if err := db.d.Docker.ContainerStart(ctx, id); err != nil {
-		return nil, err
+		return DrillResult{}, err
 	}
 	fmt.Fprintf(st.Stdout(), "started %s (%s %s, %d MiB)\n", name, p.Instance.Engine, p.Instance.Version, p.Instance.MemoryBytes>>20)
 	if _, err := db.awaitHealthy(ctx, name); err != nil {
-		return nil, err
+		return DrillResult{}, err
 	}
 
+	if src.fetch != nil {
+		t := time.Now()
+		cleanup, err := src.fetch(ctx)
+		if cleanup != nil {
+			defer cleanup()
+		}
+		res.DownloadMS = time.Since(t).Milliseconds()
+		if err != nil {
+			res.add("download", false, "%v", err)
+			return db.drillDone(res, start, st), nil
+		}
+	}
+	if src.verify != nil {
+		t := time.Now()
+		err := src.verify(ctx)
+		res.DownloadMS += time.Since(t).Milliseconds()
+		if err != nil {
+			res.add("download", false, "%v", err)
+			return db.drillDone(res, start, st), nil
+		}
+	}
 	t := time.Now()
-	file, cleanup, err := db.fetchSource(ctx, p.Source, p.SHA256)
-	res.DownloadMS = time.Since(t).Milliseconds()
+	restore := src.restore
+	if restore == nil {
+		restore = func(ctx context.Context, container string, r io.Reader) (int64, error) {
+			return db.restoreStreamInto(ctx, container, p.Instance.Engine, p.Database, "", false, r, st)
+		}
+	}
+	rc, wait, err := src.open(ctx)
 	if err != nil {
-		res.add("download", false, "%v", err)
+		res.RestoreMS = time.Since(t).Milliseconds()
+		res.add("restore", false, "%v", err)
 		return db.drillDone(res, start, st), nil
 	}
-	defer cleanup()
-	t = time.Now()
-	n, err := db.restoreInto(ctx, name, p.Instance.Engine, p.Database, "", false, file, p.Encryption, p.PlaintextSHA256, st)
+	n, restoreErr := restore(ctx, name, rc)
+	_ = rc.Close()
+	if wait != nil {
+		if werr := wait(); restoreErr == nil {
+			restoreErr = werr
+		}
+	}
 	res.RestoreMS = time.Since(t).Milliseconds()
-	if err != nil {
-		res.add("restore", false, "%v", err)
+	if restoreErr != nil {
+		res.add("restore", false, "%v", restoreErr)
 		return db.drillDone(res, start, st), nil
 	}
 	res.add("restore", true, "%d bytes restored in %s", n, time.Duration(res.RestoreMS)*time.Millisecond)
@@ -247,7 +340,7 @@ func (db *DB) Drill(ctx context.Context, p DrillPayload, st commands.Stream) (an
 		res.add("keys", got > 0, "%d keys", got)
 		if len(p.Checks.TableCounts) > 0 {
 			want := sum(p.Checks.TableCounts)
-			res.add("key_count", within(got, want, tol), "%d keys, %d when backed up (±%g%%)", got, want, tol)
+			res.add("key_count", drillutil.Within(got, want, tol), "%d keys, %d when backed up (±%g%%)", got, want, tol)
 		}
 	} else {
 		res.Tables = int64(len(counts))
@@ -269,15 +362,7 @@ func (db *DB) Drill(ctx context.Context, p DrillPayload, st commands.Stream) (an
 }
 
 func (db *DB) drillDone(res DrillResult, start time.Time, st commands.Stream) DrillResult {
-	res.DurationMS = time.Since(start).Milliseconds()
-	for _, c := range res.Checks {
-		mark := "ok"
-		if !c.Passed {
-			mark = "FAILED"
-		}
-		fmt.Fprintf(st.Stdout(), "%s %s: %s\n", mark, c.Name, c.Detail)
-	}
-	fmt.Fprintf(st.Stdout(), "drill %s in %s\n", res.Status, time.Duration(res.DurationMS)*time.Millisecond)
+	drillutil.Done(res.Status, res.Checks, start, &res.DurationMS, st.Stdout())
 	return res
 }
 
@@ -413,16 +498,6 @@ func sum(m map[string]int64) int64 {
 	return n
 }
 
-// within reports whether got is within tol percent of want (rounded up: a small table may differ by one row).
-func within(got, want int64, tol float64) bool {
-	allowed := int64(math.Ceil(float64(want) * tol / 100))
-	d := got - want
-	if d < 0 {
-		d = -d
-	}
-	return d <= allowed
-}
-
 // compareLargest compares the n largest tables recorded at backup time with the restored counts.
 func compareLargest(got, want map[string]int64, tol float64, n int) (bool, string) {
 	names := make([]string, 0, len(want))
@@ -445,7 +520,7 @@ func compareLargest(got, want map[string]int64, tol float64, n int) (bool, strin
 		switch {
 		case !ok:
 			bad = append(bad, t+": missing")
-		case !within(g, want[t], tol):
+		case !drillutil.Within(g, want[t], tol):
 			bad = append(bad, fmt.Sprintf("%s: %d rows, %d when backed up", t, g, want[t]))
 		}
 	}
