@@ -3,6 +3,8 @@
 use Forest\Terminal\Domain\Models\TerminalSession;
 use Forest\Terminal\Infrastructure\RelayTokens;
 
+require_once __DIR__.'/../Support/helpers.php';
+
 // docs/plans/CONSOLE.md "Tokens": the relay (Go) has the same vector.
 const RELAY_VECTOR_KEY = 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
 const RELAY_VECTOR_PAYLOAD = '{"v":1,"sid":"01JTESTSESSION0000000000000","aud":"client","sub":"01JTESTUSER00000000000000000","w":true,"exp":1900000000,"n":"abc123"}';
@@ -26,21 +28,15 @@ it('issues agent tokens and client tickets with the documented claims', function
     $this->travelTo(now()->setTimestamp(1_800_000_000));
     $session = (new TerminalSession)->forceFill(['id' => '01jtestsession0000000000000', 'server_id' => '01jserver00000000000000000']);
     $tokens = new RelayTokens;
-    $claims = function (string $token) use ($tokens) {
-        [$body, $signature] = explode('.', $token);
-        expect(rtrim(strtr(base64_encode(hash_hmac('sha256', $body, $tokens->key(), true)), '+/', '-_'), '='))->toBe($signature);
-
-        return json_decode(base64_decode(strtr($body, '-_', '+/')), true);
-    };
 
     $fp = str_repeat('a1', 32); // 64-char hex fingerprint
-    $agent = $claims($tokens->agentToken($session, $fp));
-    $client = $claims($tokens->clientTicket($session, '01juser', false));
+    $agent = relay_claims($tokens->agentToken($session, $fp));
+    $client = relay_claims($tokens->clientTicket($session, '01juser', false));
 
     expect($agent)->toMatchArray(['v' => 1, 'sid' => $session->id, 'aud' => 'agent', 'sub' => $session->server_id, 'w' => true, 'exp' => 1_800_000_000 + 3900, 'fp' => $fp])
         ->and($agent['n'])->toBeString()->not->toBeEmpty()
         ->and($client)->toMatchArray(['v' => 1, 'sid' => $session->id, 'aud' => 'client', 'sub' => '01juser', 'w' => false, 'exp' => 1_800_000_060])
-        ->and($client['n'])->not->toBe($claims($tokens->clientTicket($session, '01juser', false))['n']);
+        ->and($client['n'])->not->toBe(relay_claims($tokens->clientTicket($session, '01juser', false))['n']);
 });
 
 it('omits fp when the fingerprint is absent (relay rejects fp-less tokens)', function () {
@@ -49,9 +45,8 @@ it('omits fp when the fingerprint is absent (relay rejects fp-less tokens)', fun
     $tokens = new RelayTokens;
 
     // No certificate yet: fp omitted. The relay rejects the token at connect time; session creation still succeeds.
-    $decode = fn (string $token) => json_decode(base64_decode(strtr(explode('.', $token)[0], '-_', '+/')), true);
-    expect($decode($tokens->agentToken($session, null)))->not->toHaveKey('fp')
-        ->and($decode($tokens->agentToken($session, '')))->not->toHaveKey('fp');
+    expect(relay_claims($tokens->agentToken($session, null)))->not->toHaveKey('fp')
+        ->and(relay_claims($tokens->agentToken($session, '')))->not->toHaveKey('fp');
 });
 
 it('derives the client URL from APP_URL unless one is configured', function () {

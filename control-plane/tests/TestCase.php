@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use Closure;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
@@ -23,26 +24,22 @@ abstract class TestCase extends BaseTestCase
      */
     private static function ensureTestKek(): void
     {
-        $path = (string) (getenv('FOREST_KEK_PATH') ?: '');
-
-        if ($path === '' || is_file($path)) {
-            return;
-        }
-
-        if (! is_dir(dirname($path))) {
-            @mkdir(dirname($path), 0700, true);
-        }
-        $tmp = $path.'.'.getmypid().'.tmp';
-        file_put_contents($tmp, random_bytes(32));
-        chmod($tmp, 0600);
-        @link($tmp, $path);
-        @unlink($tmp);
+        self::ensureKeyFile('FOREST_KEK_PATH', fn () => random_bytes(32));
     }
 
     /** The registry token key (phpunit.xml: FOREST_REGISTRY_TOKEN_KEY), shared the same way. */
     private static function ensureTestRegistryKey(): void
     {
-        $path = (string) (getenv('FOREST_REGISTRY_TOKEN_KEY') ?: '');
+        self::ensureKeyFile('FOREST_REGISTRY_TOKEN_KEY', function (): string {
+            openssl_pkey_export(openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]), $pem);
+
+            return $pem;
+        });
+    }
+
+    private static function ensureKeyFile(string $env, Closure $contents): void
+    {
+        $path = (string) (getenv($env) ?: '');
 
         if ($path === '' || is_file($path)) {
             return;
@@ -52,8 +49,7 @@ abstract class TestCase extends BaseTestCase
             @mkdir(dirname($path), 0700, true);
         }
         $tmp = $path.'.'.getmypid().'.tmp';
-        openssl_pkey_export(openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]), $pem);
-        file_put_contents($tmp, $pem);
+        file_put_contents($tmp, $contents());
         chmod($tmp, 0600);
         @link($tmp, $path);
         @unlink($tmp);

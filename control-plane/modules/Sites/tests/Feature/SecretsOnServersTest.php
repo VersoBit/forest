@@ -35,11 +35,11 @@ it('re-applies isolated PHP-FPM pools when the agent is upgraded, so they may op
     $this->server = $server;
     $this->post('/sites', sites_input([$server->id], ['runtime' => 'php-fpm', 'php_version' => '8.3', 'isolated' => true]))->assertSessionHasNoErrors();
     $site = Site::query()->firstOrFail();
-    $before = count($this->agents->ofType('runtime.fpm.pool'));
+    $before = count($this->agents->dispatched('runtime.fpm.pool'));
 
     event(new AgentVersionChanged('agent', $this->organization->id, $this->server->id, '0.9.0', '0.10.0', []));
 
-    $pools = $this->agents->ofType('runtime.fpm.pool');
+    $pools = $this->agents->dispatched('runtime.fpm.pool');
     expect($pools)->toHaveCount($before + 1)
         ->and(end($pools)['payload']['php_admin_values']['open_basedir'])
         ->toContain(":/run/forest/env/{$site->slug}.env:/run/forest/env/{$site->slug}.d/");
@@ -47,5 +47,5 @@ it('re-applies isolated PHP-FPM pools when the agent is upgraded, so they may op
     // Another server's upgrade leaves this site's pool alone.
     $other = sites_server($this->organization->id, ['name' => 'web-2']);
     event(new AgentVersionChanged('agent', $this->organization->id, $other->id, '0.9.0', '0.10.0', []));
-    expect($this->agents->ofType('runtime.fpm.pool'))->toHaveCount($before + 1);
+    expect($this->agents->dispatched('runtime.fpm.pool'))->toHaveCount($before + 1);
 });

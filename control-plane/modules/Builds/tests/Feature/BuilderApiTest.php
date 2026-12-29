@@ -16,7 +16,6 @@ use Forest\Builds\Domain\Models\Builder;
 use Forest\Builds\Events\BuildCancelled;
 use Forest\Builds\Events\BuildFailed;
 use Forest\Builds\Events\BuildSucceeded;
-use Forest\Builds\Infrastructure\EloquentBuildService;
 use Forest\Deployments\Application\Actions\TriggerDeployment;
 use Forest\Deployments\Domain\Enums\DeploymentStatus;
 use Forest\Deployments\Domain\Enums\Trigger;
@@ -30,41 +29,14 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
-require_once __DIR__.'/../../../Deployments/tests/Support/helpers.php';
+require_once __DIR__.'/../Support/helpers.php';
 
-beforeEach(function () {
-    $this->artifacts = sys_get_temp_dir().'/forest-artifacts-'.Str::random(8);
-    config([
-        'builds.artifacts.driver' => 'local',
-        'builds.artifacts.local.root' => $this->artifacts,
-        'builds.artifacts.local.url' => 'http://forest.test',
-        'builds.local_builder.token' => 'local-builder-token-123',
-        'builds.registry.username' => 'forest',
-        'builds.registry.password' => 'registry-secret',
-    ]);
-    app()->forgetInstance(ArtifactStorage::class);
-});
+beforeEach(fn () => builds_local_artifacts($this));
 
 afterEach(function () {
     Carbon::setTestNow();
     File::deleteDirectory($this->artifacts);
 });
-
-/**
- * A deploy world whose BuildService is the real Builds module.
- */
-function builds_world(array $site = [], int $servers = 1): DeployWorld
-{
-    $world = deploy_world(servers: $servers, site: $site);
-    app()->instance(BuildService::class, app(EloquentBuildService::class));
-
-    return $world;
-}
-
-function request_build(DeployWorld $world, ?string $commit = null): Build
-{
-    return Build::query()->findOrFail(app(BuildService::class)->request(new BuildRequest($world->site->id, $commit ?? str_repeat('a', 40), 'main'))->id);
-}
 
 /**
  * @param  list<array<string, mixed>>  $events
@@ -81,11 +53,6 @@ function post_events(string $buildId, array $events, string $token = 'local-buil
         'CONTENT_TYPE' => 'application/x-ndjson',
         'HTTP_ACCEPT' => 'application/json',
     ], ndjson($events));
-}
-
-function next_job(string $token = 'local-builder-token-123')
-{
-    return test()->withToken($token)->getJson('/api/internal/builds/next?wait=0&builder=cp-1');
 }
 
 it('authenticates builders by token', function () {

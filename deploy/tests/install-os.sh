@@ -6,10 +6,11 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-work="$(mktemp -d "${TMPDIR:-/tmp}/forest-install-os.XXXXXX")"
-trap 'rm -rf "$work"' EXIT
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
+work=""
+init_workdir forest-install-os
+trap_workdir
 
 export FOREST_DIR="$work/forest" FOREST_INSTALL_SOURCED=1 FOREST_DOMAIN=forest.example.com FOREST_EMAIL=ops@example.com
 export FOREST_OS_RELEASE="$work/os-release"
