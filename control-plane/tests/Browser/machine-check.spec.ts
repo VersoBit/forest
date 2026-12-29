@@ -1,8 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { existsSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { storageStatePath } from './global-setup';
-import { globalAllowedConsole } from './routes';
+import { expect, test } from '@playwright/test';
+import { open, shot } from './helpers';
 
 /**
  * Machine check (v0.6.0): the demo "customer-vm" (UiDemoSeeder → InfrastructureDemoSeeder) needs attention — nginx
@@ -10,38 +7,9 @@ import { globalAllowedConsole } from './routes';
  * fleet filter, the badge, the panel (blocks first, decisions, fix hints) and that Provision stays disabled, in both
  * themes. Changes nothing (Re-check is not clicked: there is no real agent behind the demo server).
  */
-const SCREENSHOTS = join(import.meta.dirname, 'screenshots');
-
-async function shot(page: Page, theme: string, name: string) {
-    mkdirSync(join(SCREENSHOTS, theme), { recursive: true });
-    await page.waitForTimeout(250);
-    await page.screenshot({ path: join(SCREENSHOTS, theme, `machine-check-${name}.png`), fullPage: true });
-}
-
 for (const theme of ['dark', 'light'] as const) {
     test(`machine check needs attention (${theme})`, async ({ browser, baseURL }) => {
-        const origin = new URL(baseURL ?? '').origin;
-        const context = await browser.newContext({
-            baseURL,
-            ignoreHTTPSErrors: true,
-            viewport: { width: 1440, height: 900 },
-            storageState: existsSync(storageStatePath) ? storageStatePath : undefined,
-            colorScheme: theme,
-            reducedMotion: 'reduce',
-        });
-        await context.addCookies([{ name: 'appearance', value: theme, url: origin }]);
-        const page = await context.newPage();
-        const errors: string[] = [];
-        page.on('pageerror', (error) => errors.push(`Uncaught: ${error.message}`));
-        page.on('console', (message) => {
-            if (
-                message.type() === 'error' &&
-                !/Failed to load resource/.test(message.text()) &&
-                !globalAllowedConsole.some((pattern) => pattern.test(message.text()))
-            ) {
-                errors.push(message.text());
-            }
-        });
+        const { context, page, errors } = await open(browser, baseURL, { theme });
 
         // Fleet: the server shows "Needs attention" and the status filter finds it.
         await page.goto('/servers?status=needs_attention', { waitUntil: 'networkidle' });
@@ -70,12 +38,12 @@ for (const theme of ['dark', 'light'] as const) {
         // Re-check is offered; Provision is disabled while something blocks.
         await expect(panel.getByRole('button', { name: 'Re-check' })).toBeEnabled();
         await expect(panel.getByRole('button', { name: 'Provision' })).toBeDisabled();
-        await shot(page, theme, 'needs-attention');
+        await shot(page, theme, 'machine-check-needs-attention', { fullPage: true });
 
         // Mobile: the rows stay readable.
         await page.setViewportSize({ width: 390, height: 844 });
         await panel.scrollIntoViewIfNeeded();
-        await shot(page, theme, 'needs-attention-mobile');
+        await shot(page, theme, 'machine-check-needs-attention-mobile', { fullPage: true });
 
         expect(errors, errors.join('\n')).toEqual([]);
         await context.close();
@@ -83,12 +51,7 @@ for (const theme of ['dark', 'light'] as const) {
 }
 
 test('a server without a machine check shows no panel', async ({ browser, baseURL }) => {
-    const context = await browser.newContext({
-        baseURL,
-        ignoreHTTPSErrors: true,
-        storageState: existsSync(storageStatePath) ? storageStatePath : undefined,
-    });
-    const page = await context.newPage();
+    const { context, page } = await open(browser, baseURL);
     await page.goto('/servers', { waitUntil: 'networkidle' });
     await page.getByRole('link', { name: 'app-1' }).first().click();
     await page.waitForLoadState('networkidle');

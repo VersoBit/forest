@@ -8,12 +8,13 @@ use Forest\Processes\Domain\Models\Schedule;
 use Forest\Processes\Domain\Models\Worker;
 use Forest\Sites\Contracts\Framework;
 use Forest\Sites\Contracts\SiteRuntime;
+use Tests\Support\FakeAgentGateway;
 
 require_once __DIR__.'/../Support/helpers.php';
 
 beforeEach(function () {
     [$this->user, $this->organization] = actingAsMember(Role::Developer);
-    $this->agents = processes_fake_agents();
+    $this->agents = FakeAgentGateway::install();
     $this->web1 = processes_server($this->organization->id, 'web1');
     $this->web2 = processes_server($this->organization->id, 'web2');
     $this->converger = app(ServerConverger::class);

@@ -13,12 +13,13 @@ use Forest\Processes\Events\OctaneRoutingChanged;
 use Forest\Sites\Contracts\SiteRuntime;
 use Forest\Sites\Domain\Models\Site;
 use Illuminate\Support\Facades\Event;
+use Tests\Support\FakeAgentGateway;
 
 require_once __DIR__.'/../Support/helpers.php';
 
 beforeEach(function () {
     [$this->user, $this->organization] = actingAsMember(Role::Developer);
-    $this->agents = processes_fake_agents();
+    $this->agents = FakeAgentGateway::install();
     $this->web = processes_server($this->organization->id, 'web1');
     $this->converger = app(ServerConverger::class);
     $this->routing = app(OctaneRouting::class);

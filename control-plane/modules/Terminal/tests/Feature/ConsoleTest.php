@@ -10,17 +10,12 @@ use Forest\Identity\Domain\Models\User;
 use Forest\Servers\Domain\Models\Server;
 use Forest\Sites\Contracts\BuildMode;
 use Forest\Sites\Contracts\ComposeSource;
-use Forest\Sites\Contracts\Data\LaravelSettings;
 use Forest\Sites\Contracts\Framework;
 use Forest\Sites\Contracts\SiteRuntime;
-use Forest\Sites\Contracts\TargetRole;
-use Forest\Sites\Contracts\TargetStatus;
 use Forest\Sites\Domain\Models\Site;
-use Forest\Sites\Domain\Models\SiteTarget;
 use Forest\Terminal\Application\Actions\CloseSession;
 use Forest\Terminal\Domain\Models\TerminalSession;
 use Forest\Terminal\Events\TerminalSessionOpened;
-use Forest\Terminal\Infrastructure\RelayTokens;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Spatie\Permission\PermissionRegistrar;
@@ -38,47 +33,13 @@ beforeEach(function () {
 });
 
 /**
- * @param  list<Server>  $servers  the first is the leader
- * @param  array<string, mixed>  $attributes
- */
-function console_site(Organization $organization, array $servers, array $attributes = []): Site
-{
-    $site = Site::query()->create([
-        'organization_id' => $organization->id,
-        'name' => 'Shop',
-        'slug' => 'shop',
-        'runtime' => SiteRuntime::FrankenPhp,
-        'build_mode' => BuildMode::Native,
-        'framework' => Framework::Laravel,
-        'php_version' => '8.4',
-        'web_directory' => 'public',
-        'unix_user' => 'shop',
-        'isolated' => true,
-        'deploy_script' => '$FOREST_FETCH',
-        'laravel' => new LaravelSettings,
-        ...$attributes,
-    ]);
-
-    foreach (array_values($servers) as $index => $server) {
-        SiteTarget::query()->create([
-            'site_id' => $site->id,
-            'server_id' => $server->id,
-            'role' => $index === 0 ? TargetRole::Leader : TargetRole::Member,
-            'status' => TargetStatus::Ready,
-        ]);
-    }
-
-    return $site->load('targets');
-}
-
-/**
  * @param  list<string>  $services
  */
 function console_compose_site(Organization $organization, Server $server, array $services, array $decisions = []): Site
 {
     $yaml = "services:\n".implode('', array_map(fn (string $s) => "  {$s}:\n    image: nginx:1.27\n", $services));
 
-    return console_site($organization, [$server], [
+    return terminal_site($organization, [$server], [
         'runtime' => SiteRuntime::Compose,
         'build_mode' => BuildMode::Docker,
         'framework' => Framework::Docker,
@@ -108,16 +69,6 @@ function console_payload(FakeAgentGateway $agents): array
     return $agents->last('terminal.open')['payload'];
 }
 
-/** The claims of a relay token, after checking its signature. */
-function console_claims(string $token): array
-{
-    [$body, $signature] = explode('.', $token);
-    $expected = rtrim(strtr(base64_encode(hash_hmac('sha256', $body, app(RelayTokens::class)->key(), true)), '+/', '-_'), '=');
-    expect($signature)->toBe($expected);
-
-    return json_decode(base64_decode(strtr($body, '-_', '+/')), true);
-}
-
 function console_api_token(User $user, string $organizationId, array $abilities = ['*']): string
 {
     $token = $user->createToken('cli', $abilities);
@@ -131,7 +82,7 @@ function console_api_token(User $user, string $organizationId, array $abilities 
 
 it('opens a native site console as the site user in its current release with its variables', function () {
     Event::fake([TerminalSessionOpened::class]);
-    $site = console_site($this->organization, [$this->server]);
+    $site = terminal_site($this->organization, [$this->server]);
 
     $this->post("/sites/{$site->id}/console")->assertRedirect(route('terminal.sessions.show', $session = console_session()));
 
@@ -161,7 +112,7 @@ it('opens a native site console as the site user in its current release with its
 it('opens the console on a chosen site server, by id or name, and refuses others', function () {
     $second = terminal_server($this->organization, ['name' => 'main-2']);
     $stranger = terminal_server($this->organization, ['name' => 'elsewhere']);
-    $site = console_site($this->organization, [$this->server, $second]);
+    $site = terminal_site($this->organization, [$this->server, $second]);
 
     $this->post("/sites/{$site->id}/console", ['server_id' => $second->id])->assertRedirect();
     expect(console_session()->server_id)->toBe($second->id)
@@ -175,7 +126,7 @@ it('opens the console on a chosen site server, by id or name, and refuses others
 
 it('opens a docker site console in its container by the forest.site label', function () {
     console_agent($this->server);
-    $site = console_site($this->organization, [$this->server], ['runtime' => SiteRuntime::Docker, 'build_mode' => BuildMode::Docker, 'framework' => Framework::Docker, 'php_version' => null]);
+    $site = terminal_site($this->organization, [$this->server], ['runtime' => SiteRuntime::Docker, 'build_mode' => BuildMode::Docker, 'framework' => Framework::Docker, 'php_version' => null]);
 
     $this->post("/sites/{$site->id}/console")->assertRedirect();
 
@@ -216,7 +167,7 @@ it('picks the only service of a compose stack', function () {
 
 it('refuses function consoles', function () {
     console_agent($this->server);
-    $site = console_site($this->organization, [$this->server], ['runtime' => SiteRuntime::Function, 'build_mode' => BuildMode::Docker, 'framework' => Framework::Docker, 'php_version' => null]);
+    $site = terminal_site($this->organization, [$this->server], ['runtime' => SiteRuntime::Function, 'build_mode' => BuildMode::Docker, 'framework' => Framework::Docker, 'php_version' => null]);
 
     $this->post("/sites/{$site->id}/console")->assertSessionHasErrors(['site' => 'Functions run on demand; they have no console.']);
     $this->postJson("/sites/{$site->id}/console")->assertUnprocessable();
@@ -242,14 +193,14 @@ it('opens a database console in the instance container on its server', function 
 it('refuses container consoles on agents without terminal.v2 but opens native ones there', function () {
     console_agent($this->server, v2: false);
     config(['terminal.relay.enabled' => true]);
-    $docker = console_site($this->organization, [$this->server], ['runtime' => SiteRuntime::Docker, 'build_mode' => BuildMode::Docker, 'framework' => Framework::Docker, 'php_version' => null]);
+    $docker = terminal_site($this->organization, [$this->server], ['runtime' => SiteRuntime::Docker, 'build_mode' => BuildMode::Docker, 'framework' => Framework::Docker, 'php_version' => null]);
     $instance = databases_instance($this->organization, 'postgresql', $this->server);
 
     $this->post("/sites/{$docker->id}/console")->assertSessionHasErrors(['server' => 'The Forest agent on this server is too old for consoles; update it first.']);
     $this->post("/databases/instances/{$instance->id}/console")->assertSessionHasErrors('server');
     $this->agents->assertNothingDispatched('terminal.open');
 
-    $native = console_site($this->organization, [$this->server], ['slug' => 'blog', 'unix_user' => 'blog', 'name' => 'Blog']);
+    $native = terminal_site($this->organization, [$this->server], ['slug' => 'blog', 'unix_user' => 'blog', 'name' => 'Blog']);
     $this->post("/sites/{$native->id}/console")->assertRedirect();
 
     expect(console_payload($this->agents))->not->toHaveKey('relay_token')
@@ -262,7 +213,7 @@ it('gives terminal.v2 agents a relay token when the relay is on', function () {
 
     $session = terminal_open($this->server);
 
-    $claims = console_claims(console_payload($this->agents)['relay_token']);
+    $claims = relay_claims(console_payload($this->agents)['relay_token']);
     expect($session->relayed)->toBeTrue()
         ->and($session->target_type)->toBe('server')
         ->and($claims)->toMatchArray(['v' => 1, 'sid' => $session->id, 'aud' => 'agent', 'sub' => $this->server->id, 'w' => true])
@@ -275,11 +226,11 @@ it('gives terminal.v2 agents a relay token when the relay is on', function () {
 });
 
 it('needs terminal.open and sight of the site or database', function () {
-    $site = console_site($this->organization, [$this->server]);
+    $site = terminal_site($this->organization, [$this->server]);
     $instance = databases_instance($this->organization, 'postgresql', $this->server);
 
     [, $other] = memberOf();
-    $foreign = console_site($other, [terminal_server($other)], ['slug' => 'foreign']);
+    $foreign = terminal_site($other, [terminal_server($other)], ['slug' => 'foreign']);
     $this->post("/sites/{$foreign->id}/console")->assertNotFound();
 
     actingAsMember(Role::Developer, $this->organization);
@@ -301,7 +252,7 @@ it('issues relay tickets for live relayed sessions the user may view', function 
     expect($body['writable'])->toBeTrue()
         ->and($body['url'])->toStartWith("wss://panel.example.com/terminal/v1/sessions/{$session->id}?ticket=");
 
-    $claims = console_claims(substr($body['url'], strpos($body['url'], 'ticket=') + 7));
+    $claims = relay_claims(substr($body['url'], strpos($body['url'], 'ticket=') + 7));
     expect($claims)->toMatchArray(['sid' => $session->id, 'aud' => 'client', 'sub' => $this->user->id, 'w' => true]);
 
     // A member who can attach but not type gets a read-only ticket once the session is shared.
@@ -381,7 +332,7 @@ it('opens consoles through the API and answers relay URLs', function () {
 
 it('answers 409 on the API while the relay is off', function () {
     console_agent($this->server);
-    console_site($this->organization, [$this->server]);
+    terminal_site($this->organization, [$this->server]);
     $session = terminal_open($this->server);
     $token = console_api_token($this->user, $this->organization->id);
 
@@ -398,7 +349,7 @@ it('answers 409 on the API while the relay is off', function () {
 
 it('refuses API consoles on agents without terminal.v2 and tokens without terminal.open', function () {
     config(['terminal.relay.enabled' => true]);
-    console_site($this->organization, [$this->server]);
+    terminal_site($this->organization, [$this->server]);
 
     $this->withToken(console_api_token($this->user, $this->organization->id))->postJson('/api/v1/sites/shop/console')
         ->assertUnprocessable()->assertJsonPath('errors.server.0', 'The Forest agent on this server is too old for consoles; update it first.');
