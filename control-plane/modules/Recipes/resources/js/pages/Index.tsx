@@ -7,14 +7,14 @@ import { Field } from '@/components/forest/field';
 import { Input } from '@/components/forest/input';
 import { RelativeTime } from '@/components/forest/relative-time';
 import { Section } from '@/components/forest/section';
-import { StatusBadge } from '@/components/forest/status';
 import { Tag } from '@/components/forest/tag';
 import SettingsLayout from '@/layouts/settings/layout';
 import { Link, router, useForm } from '@inertiajs/react';
 import { Copy, Eye, History, Pencil, Play, Plus, ScrollText, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEventHandler } from 'react';
+import { RunStatusBadge } from '../components/run-ui';
 import { ScriptEditor } from '../components/script-editor';
-import { type BuiltinRecipeRow, type RecipeRow, type RunStatus, type RunSummary } from '../types';
+import { type BuiltinRecipeRow, type RecipeRow, type RunSummary } from '../types';
 
 interface Props {
     recipes: RecipeRow[];
@@ -31,20 +31,6 @@ interface RecipeForm {
 }
 
 const EMPTY: RecipeForm = { name: '', description: '', script: '#!/usr/bin/env bash\nset -euo pipefail\n\n', user: 'root' };
-
-const RUN_STATUS: Record<RunStatus, { status: string; label: string }> = {
-    pending: { status: 'queued', label: 'Queued' },
-    running: { status: 'running', label: 'Running' },
-    succeeded: { status: 'succeeded', label: 'Succeeded' },
-    failed: { status: 'failed', label: 'Failed' },
-    partial: { status: 'degraded', label: 'Partial' },
-};
-
-function RunStatusTag({ status }: { status: RunStatus }) {
-    const spec = RUN_STATUS[status] ?? { status, label: status };
-
-    return <StatusBadge status={spec.status} label={spec.label} />;
-}
 
 export default function Index({ recipes, builtins, recentRuns, can }: Props) {
     const [editing, setEditing] = useState<RecipeRow | 'new' | null>(null);
@@ -258,7 +244,7 @@ export default function Index({ recipes, builtins, recentRuns, can }: Props) {
                                     </Link>
                                 ),
                             },
-                            { id: 'status', header: 'Status', cell: (run) => <RunStatusTag status={run.status} /> },
+                            { id: 'status', header: 'Status', cell: (run) => <RunStatusBadge status={run.status} /> },
                             {
                                 id: 'servers',
                                 header: 'Servers',

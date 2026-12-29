@@ -492,12 +492,3 @@ export function ageOf(iso: string | null, now: number = Date.now()): string {
 export function instanceSummary(instance: Pick<DatabaseInstance, 'engine_label' | 'version' | 'memory_mb'>): string {
     return `${instance.engine_label} ${instance.version} · ${instance.memory_mb} MB`;
 }
-
-/** The Forest status language for a container: health wins once it is running. */
-export function instanceState(instance: Pick<DatabaseInstance, 'status' | 'health'>): string {
-    if (instance.status === 'active' && instance.health && ['unhealthy', 'stopped', 'missing'].includes(instance.health)) {
-        return instance.health === 'unhealthy' ? 'degraded' : 'offline';
-    }
-
-    return instance.status === 'pending' ? 'provisioning' : instance.status;
-}

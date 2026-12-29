@@ -164,11 +164,6 @@ export interface ServiceTab {
     component: ComponentType<ServiceTabProps>;
     /** Only for some services of the kind (e.g. the Services tab of compose sites). Hidden until the service is loaded. */
     when?: (service: CanvasService) => boolean;
-    /**
-     * A stand-in until the owning module ships the tab: never replaces a real registration, and a real
-     * registration with the same id replaces it regardless of load order.
-     */
-    placeholder?: boolean;
 }
 
 export interface ServiceActionDialogProps {
@@ -410,15 +405,6 @@ export function registerServiceLayers(...layers: ServiceLayer[]): void {
     layers.forEach((layer) => serviceLayers.set(layer.id, layer));
 }
 
-/** Registered detail layers usable on a service kind. */
-export function serviceLayersFor(kind: ServiceKind, ctx: Pick<ShellContext, 'can'>): ServiceLayer[] {
-    return [...serviceLayers.values()].filter((layer) => layer.kinds.includes(kind) && (!layer.permission || ctx.can(layer.permission)));
-}
-
-export function serviceLayer(id: string): ServiceLayer | undefined {
-    return serviceLayers.get(id);
-}
-
 export function allServiceLayers(): ServiceLayer[] {
     return [...serviceLayers.values()];
 }
@@ -467,9 +453,7 @@ export function settingsNavFor(ctx: ShellContext): SettingsNavItem[] {
 export function registerServiceTabs(...tabs: ServiceTab[]): void {
     tabs.forEach((tab) => {
         for (const kind of tab.kinds) {
-            const key = `${kind}:${tab.id}`;
-            if (tab.placeholder && serviceTabs.has(key) && !serviceTabs.get(key)?.placeholder) continue;
-            serviceTabs.set(key, { ...tab, kinds: [kind] });
+            serviceTabs.set(`${kind}:${tab.id}`, { ...tab, kinds: [kind] });
         }
     });
 }

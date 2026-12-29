@@ -108,19 +108,6 @@ export function containerStatus(row: Pick<ServiceRow, 'state' | 'health'>): { st
     return { status: 'queued', label: row.state ? row.state[0].toUpperCase() + row.state.slice(1) : 'Unknown' };
 }
 
-export function formatBytes(bytes: number | null): string {
-    if (bytes === null) return '—';
-    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-    let value = bytes;
-    let unit = 0;
-    while (value >= 1024 && unit < units.length - 1) {
-        value /= 1024;
-        unit++;
-    }
-
-    return `${value >= 100 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
-}
-
 /** "redis:7.4.1-alpine" from "docker.io/library/redis:7.4.1-alpine@sha256:…"; registry image names keep their last path segment. */
 export function shortImage(image: string): string {
     const withoutDigest = image.split('@')[0];

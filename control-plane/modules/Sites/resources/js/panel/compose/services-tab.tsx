@@ -14,11 +14,11 @@ import {
 import { useJson } from '@/hooks/use-json';
 import { errorMessage, requestJson } from '@/lib/http';
 import { type ServiceTabProps } from '@/lib/registry';
-import { cn } from '@/lib/utils';
+import { cn, formatBytes } from '@/lib/utils';
 import { Boxes, ExternalLink, RefreshCw, RotateCw, ScrollText } from 'lucide-react';
 import { useState } from 'react';
 import { deployNow } from '../api';
-import { composeUrl, containerStatus, formatBytes, shortImage, type ServiceRow, type ServicesData } from './api';
+import { composeUrl, containerStatus, shortImage, type ServiceRow, type ServicesData } from './api';
 
 /**
  * Compose sites → Services (docs/COMPOSE_TEMPLATES.md §1.6): one row per compose service (and server): state and

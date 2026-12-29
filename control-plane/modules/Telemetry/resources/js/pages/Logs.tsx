@@ -7,7 +7,7 @@ import ObservabilityLayout from '@/layouts/observability-layout';
 import { Search, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { BackendError, NotConfigured } from '../components/backend-state';
-import { LogStreamView, useLogStream, type LogFilters } from '../components/log-stream';
+import { LogStream, serverNameMap, useLogStream, type LogFilters } from '../components/log-stream';
 import { queryString } from '../lib';
 
 interface Props {
@@ -30,7 +30,7 @@ export default function Logs({ filters: initial, servers, sites, levels, configu
     const [search, setSearch] = useState(filters.search ?? '');
     const [following, setFollowing] = useState(true);
     const stream = useLogStream(filters, { enabled: configured, follow: following });
-    const serverNames = useMemo(() => Object.fromEntries(servers.map((server) => [server.id.toLowerCase(), server.name])), [servers]);
+    const serverNames = useMemo(() => serverNameMap(servers), [servers]);
 
     useEffect(() => {
         window.history.replaceState(window.history.state, '', `/observability/logs${queryString({ ...filters })}`);
@@ -113,15 +113,10 @@ export default function Logs({ filters: initial, servers, sites, levels, configu
             ) : stream.state.status === 'error' ? (
                 <BackendError backend="Loki" error={stream.state.error} onRetry={stream.retry} />
             ) : (
-                <LogStreamView
-                    lines={stream.lines}
-                    live={stream.live}
+                <LogStream
+                    stream={stream}
                     following={following}
                     onFollowChange={setFollowing}
-                    olderCursor={stream.olderCursor}
-                    loadingOlder={stream.loadingOlder}
-                    onLoadOlder={() => void stream.loadOlder()}
-                    loading={stream.state.status === 'loading'}
                     serverNames={serverNames}
                     height="calc(100vh - 17rem)"
                 />

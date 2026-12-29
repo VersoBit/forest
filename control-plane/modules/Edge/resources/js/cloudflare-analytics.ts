@@ -1,3 +1,5 @@
+import { formatCount as formatNumber } from '@/lib/utils';
+
 /** Settings → Networking → Cloudflare traffic: the shape of GET /sites/{id}/cloudflare/analytics and pure helpers. */
 
 export interface CloudflareTraffic {
@@ -50,13 +52,11 @@ export interface CloudflareAnalyticsData {
     error: string | null;
 }
 
-const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
-
 /** 1234 → "1.2K"; small numbers as they are. */
 export function formatCount(value: number | null | undefined): string {
     if (value === null || value === undefined) return '—';
 
-    return value < 1000 ? String(value) : compact.format(value);
+    return formatNumber(value, 1000);
 }
 
 /** 0.7012 → "70%", 0.0004 → "<1%", null → "—". */

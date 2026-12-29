@@ -188,7 +188,6 @@ export function SourceSettings({ ctx }: ServiceTabProps) {
 
 type BuildDraft = Pick<
     SiteSettingsData['settings'],
-    | 'name'
     | 'runtime'
     | 'build_mode'
     | 'php_version'
@@ -209,7 +208,6 @@ export function BuildSettings({ ctx }: ServiceTabProps) {
     const [draft, set, reset, dirty] = useDraft<BuildDraft>(
         data
             ? (({
-                  name,
                   runtime,
                   build_mode,
                   php_version,
@@ -223,7 +221,6 @@ export function BuildSettings({ ctx }: ServiceTabProps) {
                   root_directory,
                   health_check_path,
               }) => ({
-                  name,
                   runtime,
                   build_mode,
                   php_version,

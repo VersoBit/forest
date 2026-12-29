@@ -2,8 +2,9 @@ import { cn } from '@/lib/utils';
 import { router, usePage } from '@inertiajs/react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, type CSSProperties, type ReactNode } from 'react';
 import { IconButton } from './button';
+import { ResizeHandle, usePanelWidth } from './panel-resize';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs';
 
 export interface PanelTab {
@@ -46,42 +47,6 @@ export interface PanelProps {
 }
 
 const MIN_WIDTH = 480;
-
-function storedWidth(key: string | undefined): number | null {
-    if (!key) return null;
-    try {
-        const value = Number(window.localStorage.getItem(`forest:panel-width:${key}`));
-
-        return Number.isFinite(value) && value >= MIN_WIDTH ? value : null;
-    } catch {
-        return null;
-    }
-}
-
-/** Left-edge drag handle; reports the new width (px) while dragging and once more on release. */
-function ResizeHandle({ onResize, onDone }: { onResize: (width: number) => void; onDone: () => void }) {
-    return (
-        <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="Resize panel"
-            className="hover:bg-primary/40 absolute inset-y-3 -left-1 z-10 hidden w-2 cursor-col-resize rounded-full transition-colors lg:block"
-            onPointerDown={(event) => {
-                event.preventDefault();
-                const target = event.currentTarget;
-                target.setPointerCapture(event.pointerId);
-                const move = (e: PointerEvent) => onResize(Math.min(Math.max(window.innerWidth - e.clientX - 8, MIN_WIDTH), window.innerWidth - 80));
-                const up = () => {
-                    target.removeEventListener('pointermove', move);
-                    target.removeEventListener('pointerup', up);
-                    onDone();
-                };
-                target.addEventListener('pointermove', move);
-                target.addEventListener('pointerup', up);
-            }}
-        />
-    );
-}
 
 function tabFromUrl(url: string, tabs: PanelTab[], sync: PanelUrlSync | undefined): string | undefined {
     if (!sync) return undefined;
@@ -134,19 +99,7 @@ export function Panel({
     className,
 }: PanelProps) {
     const { url } = usePage();
-    const [width, setWidth] = useState<number | null>(() => (resizable && typeof window !== 'undefined' ? storedWidth(resizeKey) : null));
-    const persistWidth = useCallback(() => {
-        if (!resizeKey) return;
-        setWidth((current) => {
-            try {
-                if (current) window.localStorage.setItem(`forest:panel-width:${resizeKey}`, String(Math.round(current)));
-            } catch {
-                // Storage unavailable: the width is just not remembered.
-            }
-
-            return current;
-        });
-    }, [resizeKey]);
+    const { width, setWidth, persistWidth } = usePanelWidth(resizeKey, MIN_WIDTH, resizable);
     const active = useMemo(() => tab ?? tabFromUrl(url, tabs, urlSync) ?? tabs[0]?.id, [tab, url, tabs, urlSync]);
 
     const select = useCallback(
@@ -195,7 +148,16 @@ export function Panel({
                         className,
                     )}
                 >
-                    {resizable && <ResizeHandle onResize={setWidth} onDone={persistWidth} />}
+                    {resizable && (
+                        <ResizeHandle
+                            onResize={setWidth}
+                            onDone={persistWidth}
+                            minWidth={MIN_WIDTH}
+                            edgeMargin={8}
+                            maxMargin={80}
+                            className="inset-y-3 z-10"
+                        />
+                    )}
                     <header className="flex items-start gap-3 px-5 pt-4 pb-3">
                         {icon && (
                             <div className="border-border bg-surface-2 mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border">
