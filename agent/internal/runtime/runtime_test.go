@@ -401,12 +401,61 @@ func TestExtractRejectsTraversal(t *testing.T) {
 		{{name: "/etc/passwd", typ: tar.TypeReg, body: "x"}},
 		{{name: "x/link", typ: tar.TypeSymlink, link: "../../../etc"}},
 		{{name: "x/abs", typ: tar.TypeSymlink, link: "/etc/shadow"}},
+		{
+			{name: "pkg/a/sub", typ: tar.TypeSymlink, link: ".."},
+			{name: "pkg/a/sub/out", typ: tar.TypeSymlink, link: "../../outside"},
+			{name: "pkg/a/sub/out/pwn", typ: tar.TypeReg, body: "x"},
+		},
+		{
+			{name: "pkg/file", typ: tar.TypeReg, body: "x"},
+			{name: "pkg/link", typ: tar.TypeSymlink, link: "."},
+			{name: "pkg/h", typ: tar.TypeLink, link: "pkg/link/file"},
+		},
 	}
 	for i, c := range cases {
 		dst := t.TempDir()
 		if err := ExtractTarGz(bytes.NewReader(tgz(c)), dst, 1); err == nil {
 			t.Fatalf("case %d accepted", i)
 		}
+	}
+}
+
+func TestExtractRejectsTypeRegOverSymlink(t *testing.T) {
+	base := t.TempDir()
+	outside := filepath.Join(base, "outside")
+	if err := os.MkdirAll(outside, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	victim := filepath.Join(outside, "victim")
+	if err := os.WriteFile(victim, []byte("original"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(base, "dst")
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(victim, filepath.Join(dst, "target")); err != nil {
+		t.Fatal(err)
+	}
+	if err := ExtractTarGz(bytes.NewReader(tgz([]entry{{name: "pkg/target", typ: tar.TypeReg, body: "pwned"}})), dst, 1); err == nil {
+		t.Fatal("TypeReg overwrote a symlink")
+	}
+	if got, _ := os.ReadFile(victim); string(got) != "original" {
+		t.Fatalf("victim changed to %q", got)
+	}
+}
+
+func TestExtractHardlinkIntoUncreatedSubdir(t *testing.T) {
+	dst := t.TempDir()
+	entries := []entry{
+		{name: "pkg/file", typ: tar.TypeReg, body: "hello"},
+		{name: "pkg/newdir/linked", typ: tar.TypeLink, link: "pkg/file"},
+	}
+	if err := ExtractTarGz(bytes.NewReader(tgz(entries)), dst, 1); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dst, "newdir", "linked")); string(got) != "hello" {
+		t.Fatalf("linked file = %q", got)
 	}
 }
 
