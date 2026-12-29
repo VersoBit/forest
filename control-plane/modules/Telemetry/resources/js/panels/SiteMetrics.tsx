@@ -3,7 +3,7 @@ import { chartTimeFormat, MetricChart, type MetricSeries } from '@/components/fo
 import { Skeleton } from '@/components/forest/skeleton';
 import { Tag } from '@/components/forest/tag';
 import { RANGES, RangeToolbar, type Range } from '@/components/range-toolbar';
-import { usePolledJson } from '@/hooks/use-polled-json';
+import { useJson } from '@/hooks/use-json';
 import { formatBytes, formatRate } from '@/lib/utils';
 import { TriangleAlert } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -94,10 +94,17 @@ export default function SiteMetrics({ siteId }: SiteMetricsProps) {
     const [server, setServer] = useState<string>(ALL_SERVERS);
     const configured = context.status === 'ready' && context.data.configured.metrics;
     const query = useMemo(() => queryString({ range, server: server === ALL_SERVERS ? null : server }), [range, server]);
-    const { data, error, loading, reload } = usePolledJson<SiteMetricsResponse>(
-        `/telemetry/sites/${encodeURIComponent(siteId)}/metrics/data${query}`,
-        { interval: REFRESH_MS, enabled: configured },
-    );
+    const {
+        data,
+        rawError: error,
+        loading,
+        reload,
+    } = useJson<SiteMetricsResponse>(`/telemetry/sites/${encodeURIComponent(siteId)}/metrics/data${query}`, {
+        interval: REFRESH_MS,
+        unwrap: false,
+        cache: false,
+        enabled: configured,
+    });
 
     const servers = useMemo(() => data?.servers ?? (context.status === 'ready' ? context.data.servers : []), [data, context]);
     const serverNames = useMemo(() => new Map(servers.map((item) => [item.id.toLowerCase(), item.name])), [servers]);

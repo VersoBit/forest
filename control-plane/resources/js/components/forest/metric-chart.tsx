@@ -84,7 +84,7 @@ function chartDate(value: number | string): Date {
 
 /** Time-axis formatter for a range: HH:mm up to a day, date + time for a week, date for a month or more. */
 export function chartTimeFormat(range: string): (value: number | string) => string {
-    const pattern = range === '7d' ? 'MMM d HH:mm' : range === '30d' || range === '90d' || range === '1d' ? 'MMM d' : 'HH:mm';
+    const pattern = range === '7d' ? 'MMM d HH:mm' : range === '30d' || range === '90d' ? 'MMM d' : 'HH:mm';
 
     return (value) => {
         const date = chartDate(value);

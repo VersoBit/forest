@@ -77,6 +77,10 @@ func TestNoLiteralSurvives(t *testing.T) {
 }
 
 func TestFingerprint(t *testing.T) {
+	a := Fingerprint(Normalize("SELECT * FROM t WHERE id = 1", Postgres))
+	if a == "" || len(a) != 16 {
+		t.Fatalf("fingerprint %q", a)
+	}
 	if Fingerprint("SELECT ?") != Fingerprint("select ?") {
 		t.Error("fingerprint is case sensitive")
 	}

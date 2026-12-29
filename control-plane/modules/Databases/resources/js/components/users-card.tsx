@@ -12,6 +12,7 @@ import { router, useForm } from '@inertiajs/react';
 import { KeyRound, Pencil, Plus, Trash2 } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 import { type DatabaseInstance, type DatabaseRow, type DatabaseUserRow } from '../types';
+import { databaseStatusLabel } from './database-ui';
 
 interface Props {
     instance: DatabaseInstance;
@@ -200,7 +201,7 @@ export function UsersCard({ instance, users, databases, privileges, canManage }:
                                         )}
                                     </TableCell>
                                     <TableCell>
-                                        <StatusBadge status={user.status} title={user.status_message} />
+                                        <StatusBadge status={user.status} label={databaseStatusLabel(user.status)} title={user.status_message} />
                                         {user.status_message && <p className="mt-1 max-w-xs text-xs text-red-600">{user.status_message}</p>}
                                     </TableCell>
                                     {canManage && (
