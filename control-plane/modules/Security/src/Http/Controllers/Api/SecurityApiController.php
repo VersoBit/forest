@@ -10,7 +10,6 @@ use Forest\Security\Application\Actions\StartAudit;
 use Forest\Security\Domain\Enums\AuditStatus;
 use Forest\Security\Domain\Models\Audit;
 use Forest\Security\Domain\Models\Finding;
-use Forest\Security\Domain\Models\FixRun;
 use Forest\Security\Http\Controllers\SecurityController;
 use Forest\Servers\Contracts\Data\ServerData;
 use Forest\Servers\Contracts\ServerDirectory;
@@ -72,15 +71,7 @@ final class SecurityApiController extends Controller
 
         $run = $fixes->one($data, $validated['fix_id'], (string) $request->user()?->getAuthIdentifier(), (bool) ($validated['confirm'] ?? false), $validated['reboot_at'] ?? null);
 
-        return response()->json(['data' => self::presentRun($run)], 202);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private static function presentRun(FixRun $run): array
-    {
-        return ['id' => $run->id, 'fix_id' => $run->fix_id, 'status' => $run->status->value, 'error' => $run->error];
+        return response()->json(['data' => ['id' => $run->id, 'fix_id' => $run->fix_id, 'status' => $run->status->value, 'error' => $run->error]], 202);
     }
 
     private function server(?Authenticatable $user, string $serverId, string $permission = 'security.view'): ServerData

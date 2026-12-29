@@ -22,7 +22,6 @@ final class ConfigRunFailed implements Alertable
         public string $runId,
         public string $environment,
         public string $url,
-        public string $rules = '',
         public string $error = '',
     ) {}
 

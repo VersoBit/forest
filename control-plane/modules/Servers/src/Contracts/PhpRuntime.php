@@ -3,6 +3,7 @@
 namespace Forest\Servers\Contracts;
 
 use Forest\Fleet\Contracts\Data\AgentInfo;
+use Forest\Kernel\Support\CpuArch;
 
 /**
  * Opt-in PHP version capability gates. PHP 8.6 is never an implicit default: selecting or installing it requires a
@@ -12,8 +13,6 @@ use Forest\Fleet\Contracts\Data\AgentInfo;
 final class PhpRuntime
 {
     public const FEATURE = 'runtime.php86';
-
-    public const PHP86 = '8.6';
 
     /**
      * @return list<string>
@@ -39,14 +38,6 @@ final class PhpRuntime
     public static function facts(?AgentInfo $agent): array
     {
         return is_array($agent?->facts) ? $agent->facts : [];
-    }
-
-    /**
-     * @param  array<string, mixed>  $facts
-     */
-    public static function factsKnown(array $facts): bool
-    {
-        return array_key_exists('php_available', $facts) || isset($facts['runtimes']['php']);
     }
 
     /**
@@ -99,7 +90,9 @@ final class PhpRuntime
         }
 
         if ($os === 'ubuntu 26.04') {
-            return in_array(strtolower(trim((string) $arch)), ['', 'amd64', 'x86_64', 'x64', 'arm64', 'aarch64', 'armv8', 'armv8l'], true);
+            $arch = trim((string) $arch);
+
+            return $arch === '' || CpuArch::normalize($arch) !== null;
         }
 
         return true;
@@ -143,15 +136,5 @@ final class PhpRuntime
     public static function minorMatches(string $full, string $minor): bool
     {
         return $full === $minor || str_starts_with($full, $minor.'.');
-    }
-
-    /**
-     * @param  array<string, mixed>  $facts
-     */
-    public static function embeddedFrankenPhp(?array $facts): ?string
-    {
-        $php = $facts['frankenphp']['php_version'] ?? null;
-
-        return is_string($php) && $php !== '' ? $php : null;
     }
 }

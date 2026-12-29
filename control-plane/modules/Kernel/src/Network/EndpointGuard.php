@@ -150,7 +150,7 @@ class EndpointGuard
         $ip = inet_pton($address);
 
         // :: and ::1 are IPv4-compatible in form only (unspecified and loopback: covered by the lists).
-        if ($ip === false || strlen($ip) !== 16 || in_array($address, ['::', '::1'], true) || $ip === inet_pton('::') || $ip === inet_pton('::1')) {
+        if ($ip === false || strlen($ip) !== 16 || $ip === inet_pton('::') || $ip === inet_pton('::1')) {
             return null;
         }
 

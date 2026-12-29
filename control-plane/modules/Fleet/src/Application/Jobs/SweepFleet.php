@@ -33,14 +33,14 @@ final class SweepFleet implements ShouldBeUnique, ShouldQueue
 
     public int $uniqueFor = 120;
 
-    public function handle(CommandLifecycle $lifecycle, CommandRedelivery $redelivery, ?AgentUpgradeRollout $upgrades = null): void
+    public function handle(CommandLifecycle $lifecycle, CommandRedelivery $redelivery, AgentUpgradeRollout $upgrades): void
     {
         $this->detectOfflineAgents();
         $redelivery->expireLeases();
         $this->timeOutCommands($lifecycle);
         $this->forgetSecrets();
         $this->forgetResults();
-        ($upgrades ?? app(AgentUpgradeRollout::class))->sweep();
+        $upgrades->sweep();
         $this->prune();
     }
 

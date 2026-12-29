@@ -2,6 +2,9 @@
 
 namespace Forest\Templates\Application\Actions;
 
+use Forest\Sites\Contracts\ComposeSites;
+use Forest\Sites\Contracts\ComposeSource;
+use Forest\Sites\Contracts\Data\PublicService;
 use Forest\Sites\Contracts\Data\SiteData;
 use Forest\Sites\Contracts\SiteDirectory;
 use Forest\Templates\Application\Catalog\Catalog;
@@ -10,7 +13,6 @@ use Forest\Templates\Application\Catalog\TemplateValidator;
 use Forest\Templates\Application\Compose\ComposeAnalyzer;
 use Forest\Templates\Application\Compose\ComposeDocument;
 use Forest\Templates\Application\Compose\ForestPlaceholders;
-use Forest\Templates\Application\Compose\SiteCompose;
 use Forest\Templates\Domain\InvalidTemplate;
 use Forest\Templates\Domain\Models\CustomTemplate;
 use Illuminate\Support\Str;
@@ -28,7 +30,7 @@ final class DraftTemplateFromSite
 
     public function __construct(
         private readonly SiteDirectory $sites,
-        private readonly SiteCompose $compose,
+        private readonly ComposeSites $compose,
         private readonly ComposeAnalyzer $analyzer,
         private readonly TemplateParser $parser,
         private readonly TemplateValidator $validator,
@@ -42,8 +44,14 @@ final class DraftTemplateFromSite
      */
     public function __invoke(SiteData $site): array
     {
-        $content = $this->compose->content($site)
-            ?? throw ValidationException::withMessages(['site' => 'Only compose sites whose compose file is stored in Forest (inline) can be saved as templates.']);
+        $content = null;
+
+        if ($site->compose?->source === ComposeSource::Inline) {
+            $stored = $this->compose->content($site->id)?->content;
+            $content = is_string($stored) && trim($stored) !== '' ? $stored : null;
+        }
+
+        $content ??= throw ValidationException::withMessages(['site' => 'Only compose sites whose compose file is stored in Forest (inline) can be saved as templates.']);
 
         try {
             $facts = $this->analyzer->analyze($content);
@@ -52,7 +60,10 @@ final class DraftTemplateFromSite
             throw ValidationException::withMessages(['site' => $e->errors]);
         }
 
-        $public = $this->compose->publicServices($site);
+        $public = array_map(
+            fn (PublicService $public) => ['service' => $public->service, 'port' => $public->port, 'domain' => $public->domain],
+            $site->compose->publicServices ?? [],
+        );
 
         if ($public === []) {
             $first = array_key_first(array_filter($facts->services, fn (array $ports) => $ports !== []));

@@ -80,12 +80,14 @@ class SiteSettings extends Model
         ];
     }
 
-    public static function for(SiteData $site): self
+    /**
+     * @return array<string, mixed>
+     */
+    public static function defaults(SiteData $site): array
     {
         $defaults = (array) config('deployments.defaults');
 
-        /** @var self */
-        return self::query()->firstOrCreate(['site_id' => $site->id], [
+        return [
             'organization_id' => $site->organizationId,
             'batch_size' => (int) ($defaults['batch_size'] ?? 1),
             'keep_releases' => (int) ($defaults['keep_releases'] ?? 5),
@@ -103,7 +105,13 @@ class SiteSettings extends Model
             'watch_errors' => true,
             'watch_issues' => false,
             'watch_on_trigger' => ReleaseWatch::ROLLBACK,
-        ]);
+        ];
+    }
+
+    public static function for(SiteData $site): self
+    {
+        /** @var self */
+        return self::query()->firstOrCreate(['site_id' => $site->id], self::defaults($site));
     }
 
     public function effectiveStrategy(SiteData $site): Strategy
