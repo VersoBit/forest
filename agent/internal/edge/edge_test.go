@@ -60,7 +60,7 @@ func (f *fakeCaddy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == "PATCH" && strings.HasPrefix(r.URL.Path, "/id/"):
 		f.patches++
 		parts := strings.SplitN(strings.TrimPrefix(r.URL.Path, "/id/"), "/", 2)
-		node := findID(f.cfg, parts[0])
+		node := findConfigObject(f.cfg, parts[0])
 		if node == nil {
 			http.Error(w, "unknown id", 404)
 			return
@@ -71,27 +71,6 @@ func (f *fakeCaddy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.NotFound(w, r)
 	}
-}
-
-func findID(v any, id string) map[string]any {
-	switch t := v.(type) {
-	case map[string]any:
-		if t["@id"] == id {
-			return t
-		}
-		for _, c := range t {
-			if r := findID(c, id); r != nil {
-				return r
-			}
-		}
-	case []any:
-		for _, c := range t {
-			if r := findID(c, id); r != nil {
-				return r
-			}
-		}
-	}
-	return nil
 }
 
 func setup(t *testing.T) (*Manager, *fakeCaddy, hostfs.FS) {

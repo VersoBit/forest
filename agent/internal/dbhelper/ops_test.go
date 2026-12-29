@@ -270,7 +270,7 @@ func TestRestoreLogicalMySQLIsSandboxed(t *testing.T) {
 func TestBackupLogical(t *testing.T) {
 	th := newTestHelper(t, Postgres)
 	th.run.handle = func(c Cmd) (string, error) { return "PGDMP-data", nil }
-	if err := th.BackupLogical(context.Background(), "app", "-"); err != nil {
+	if err := th.BackupLogicalUncompressed(context.Background(), "app", "-", false); err != nil {
 		t.Fatal(err)
 	}
 	if th.out.String() != "PGDMP-data" {
@@ -301,7 +301,7 @@ func TestBackupLogical(t *testing.T) {
 	}
 
 	th = newTestHelper(t, MySQL)
-	if err := th.BackupLogical(context.Background(), "shop", "-"); err != nil {
+	if err := th.BackupLogicalUncompressed(context.Background(), "shop", "-", false); err != nil {
 		t.Fatal(err)
 	}
 	cmd, _ = th.run.call("mysqldump")
@@ -311,7 +311,7 @@ func TestBackupLogical(t *testing.T) {
 	}
 
 	th = newTestHelper(t, MariaDB)
-	if err := th.BackupLogical(context.Background(), "shop", "-"); err != nil {
+	if err := th.BackupLogicalUncompressed(context.Background(), "shop", "-", false); err != nil {
 		t.Fatal(err)
 	}
 	if cmd, ok := th.run.call("mariadb-dump"); !ok || strings.Contains(strings.Join(cmd.Args, " "), "gtid") {
@@ -330,7 +330,7 @@ func TestBackupLogical(t *testing.T) {
 		{Redis, "app", "-", ExitUsage},
 	} {
 		th := newTestHelper(t, bad.engine)
-		if err := th.BackupLogical(context.Background(), bad.db, bad.out); ExitCode(err) != bad.wantCode {
+		if err := th.BackupLogicalUncompressed(context.Background(), bad.db, bad.out, false); ExitCode(err) != bad.wantCode {
 			t.Errorf("%s %q %q: %v", bad.engine, bad.db, bad.out, err)
 		}
 	}
@@ -364,7 +364,7 @@ func TestKVBackupWaitsForANewSave(t *testing.T) {
 		}
 		return "", errors.New("unexpected " + c.String())
 	}
-	if err := th.BackupLogical(context.Background(), "", "-"); err != nil {
+	if err := th.BackupLogicalUncompressed(context.Background(), "", "-", false); err != nil {
 		t.Fatal(err)
 	}
 	if bgsaves != 2 || th.out.String() != "REDIS0011-new" {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"os"
+	pathpkg "path"
 	"regexp"
 	"sort"
 	"strconv"
@@ -221,7 +222,7 @@ func expandKeysPath(p, user, home string) string {
 // on the way may only be symlinks root owns, the file is opened with O_NOFOLLOW|O_NONBLOCK and must be a regular
 // file, at most maxKeysFile bytes are read, and only lines holding a key type count (comments and other text never do).
 func (in *Inspector) countKeys(path string) int {
-	for _, dir := range ancestors(parentDir(path)) {
+	for _, dir := range ancestors(pathpkg.Dir(path)) {
 		fi, err := os.Lstat(in.d.FS.P(dir))
 		if err != nil {
 			return 0
@@ -271,11 +272,4 @@ func IsKeyLine(line string) bool {
 		}
 	}
 	return false
-}
-
-func parentDir(p string) string {
-	if i := strings.LastIndex(p, "/"); i > 0 {
-		return p[:i]
-	}
-	return "/"
 }

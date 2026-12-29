@@ -8,14 +8,11 @@ import (
 	"fmt"
 	"io"
 	"regexp"
-	"sort"
 	"strings"
 	"time"
 
 	"github.com/VersoBit/forest/agent/internal/redact"
 )
-
-var sprintf = fmt.Sprintf
 
 // Build modes (ARCHITECTURE.md §5).
 const (
@@ -219,13 +216,4 @@ func (j Job) Secrets() []string {
 		}
 	}
 	return s
-}
-
-func sortedKeys(m map[string]string) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }

@@ -49,17 +49,11 @@ func newFakeConfig(t *testing.T) *fakeConfig {
 	return f
 }
 
-func (f *fakeConfig) json(w http.ResponseWriter, code int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(v)
-}
-
 func (f *fakeConfig) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if r.Header.Get("Authorization") != "Bearer "+token {
-		f.json(w, 401, map[string]string{"message": "Unauthenticated."})
+		writeJSON(w, 401, map[string]string{"message": "Unauthenticated."})
 		return
 	}
 	f.requests = append(f.requests, r.Method+" "+r.URL.Path)
@@ -73,7 +67,7 @@ func (f *fakeConfig) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	invalid := func() {
 		line, col := 7, 17
-		f.json(w, 422, map[string]any{
+		writeJSON(w, 422, map[string]any{
 			"message": "forest.yaml is invalid (1 error).",
 			"errors":  map[string][]string{"file": {"/units/web/servers/0: no server named web-9"}},
 			"config_errors": []map[string]any{{"code": "name.server", "pointer": "/units/web/servers/0", "source": nil,
@@ -84,31 +78,31 @@ func (f *fakeConfig) serve(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Path
 	switch {
 	case p == api.PathServers:
-		f.json(w, 200, map[string]any{"data": servers})
+		writeJSON(w, 200, map[string]any{"data": servers})
 	case p == api.PathProjects:
-		f.json(w, 200, map[string]any{"data": []map[string]any{{"id": projectID, "name": "Shop", "environments": []map[string]any{
+		writeJSON(w, 200, map[string]any{"data": []map[string]any{{"id": projectID, "name": "Shop", "environments": []map[string]any{
 			{"id": "01jenv0000000000000000000a", "name": "Production", "slug": "production", "is_production": true},
 			{"id": "01jenv0000000000000000000b", "name": "Staging", "slug": "staging", "is_production": false},
 		}}}})
 	case p == api.Path(api.PathConfigValidate, "project", projectID):
-		f.json(w, 200, map[string]any{"data": f.validate})
+		writeJSON(w, 200, map[string]any{"data": f.validate})
 	case p == api.Path(api.PathConfigPlan, "project", projectID):
 		switch {
 		case f.notEnable:
-			f.json(w, 409, map[string]string{"message": "Config as code is not enabled for this project."})
+			writeJSON(w, 409, map[string]string{"message": "Config as code is not enabled for this project."})
 		case f.invalid:
 			invalid()
 		default:
-			f.json(w, 200, map[string]any{"data": f.plan})
+			writeJSON(w, 200, map[string]any{"data": f.plan})
 		}
 	case p == api.Path(api.PathConfigRuns, "project", projectID) && r.Method == http.MethodPost:
 		if f.invalid {
 			invalid()
 			return
 		}
-		f.json(w, 201, map[string]any{"data": f.run})
+		writeJSON(w, 201, map[string]any{"data": f.run})
 	case p == api.Path(api.PathConfigRuns, "project", projectID) && r.Method == http.MethodGet:
-		f.json(w, 200, map[string]any{"data": f.runsList, "links": map[string]any{}, "meta": map[string]any{}})
+		writeJSON(w, 200, map[string]any{"data": f.runsList, "links": map[string]any{}, "meta": map[string]any{}})
 	case strings.HasSuffix(p, "/approve"):
 		answer := "ok"
 		if len(f.approveAs) > 0 {
@@ -118,49 +112,49 @@ func (f *fakeConfig) serve(w http.ResponseWriter, r *http.Request) {
 		stored, _ := f.run["approval"].(map[string]any)
 		switch {
 		case body["plan_hash"] == nil:
-			f.json(w, 422, map[string]any{"message": "The plan hash field is required.", "errors": map[string][]string{"plan_hash": {"The plan hash field is required."}}})
+			writeJSON(w, 422, map[string]any{"message": "The plan hash field is required.", "errors": map[string][]string{"plan_hash": {"The plan hash field is required."}}})
 			return
 		case answer == "ok" && stored != nil && body["plan_hash"] != stored["plan_hash"]:
 			answer = "changed"
 		}
 		switch answer {
 		case "forbidden":
-			f.json(w, 403, map[string]string{"message": "You requested this run: another approver must approve it."})
+			writeJSON(w, 403, map[string]string{"message": "You requested this run: another approver must approve it."})
 		case "not_waiting":
-			f.json(w, 409, map[string]string{"message": "This run is not awaiting approval."})
+			writeJSON(w, 409, map[string]string{"message": "This run is not awaiting approval."})
 		case "changed":
 			changed := waitingRun(true)
 			changed["approval"].(map[string]any)["risky"] = []map[string]any{{"op": "update", "path": "/units/db/version", "rule": "database.version", "reason": "A major upgrade."}}
 			changed["approval"].(map[string]any)["plan_hash"] = "h2"
 			f.run = changed
-			f.json(w, 409, map[string]any{"message": "The plan changed since it was shown; review it again.", "data": changed})
+			writeJSON(w, 409, map[string]any{"message": "The plan changed since it was shown; review it again.", "data": changed})
 		default:
 			f.run = runData("applying")
-			f.json(w, 200, map[string]any{"data": f.run})
+			writeJSON(w, 200, map[string]any{"data": f.run})
 		}
 	case strings.HasSuffix(p, "/reject"):
 		rejected := runData("cancelled")
 		rejected["cancel_reason"] = "rejected"
 		f.run = rejected
-		f.json(w, 200, map[string]any{"data": rejected})
+		writeJSON(w, 200, map[string]any{"data": rejected})
 	case p == api.Path(api.PathConfigDrift, "project", projectID):
-		f.json(w, 200, map[string]any{"data": f.drift})
+		writeJSON(w, 200, map[string]any{"data": f.drift})
 	case p == api.Path(api.PathConfigUnmanaged, "project", projectID):
-		f.json(w, 200, map[string]any{"data": f.unmanaged})
+		writeJSON(w, 200, map[string]any{"data": f.unmanaged})
 	case strings.HasPrefix(p, "/api/v1/config/runs/"):
 		next := f.run
 		if len(f.runPolls) > 0 {
 			next, f.runPolls = f.runPolls[0], f.runPolls[1:]
 			f.run = next
 		}
-		f.json(w, 200, map[string]any{"data": next})
+		writeJSON(w, 200, map[string]any{"data": next})
 	case strings.HasSuffix(p, "/output"):
 		after := r.URL.Query().Get("after")
 		var lines []api.OutputLine
 		if after == "0" {
 			lines = f.deployOut
 		}
-		f.json(w, 200, map[string]any{"data": lines, "meta": map[string]any{"next": 9}})
+		writeJSON(w, 200, map[string]any{"data": lines, "meta": map[string]any{"next": 9}})
 	case p == api.Path(api.PathConfigSource, "project", projectID) && r.Method == http.MethodPut:
 		if f.source == nil {
 			f.source = map[string]any{"id": "01jsrc", "experimental": false, "separate_approver": false, "allowed_credentials": []string{}}
@@ -171,17 +165,17 @@ func (f *fakeConfig) serve(w http.ResponseWriter, r *http.Request) {
 		if f.source["path"] == nil {
 			f.source["path"] = "forest.yaml"
 		}
-		f.json(w, 200, map[string]any{"data": f.source})
+		writeJSON(w, 200, map[string]any{"data": f.source})
 	case p == api.Path(api.PathConfigSource, "project", projectID):
 		if f.source == nil {
-			f.json(w, 404, map[string]string{"message": "Config as code is not connected for this project."})
+			writeJSON(w, 404, map[string]string{"message": "Config as code is not connected for this project."})
 			return
 		}
-		f.json(w, 200, map[string]any{"data": f.source})
+		writeJSON(w, 200, map[string]any{"data": f.source})
 	case p == api.Path(api.PathConfigExport, "project", projectID):
-		f.json(w, 200, map[string]any{"data": f.export})
+		writeJSON(w, 200, map[string]any{"data": f.export})
 	default:
-		f.json(w, 404, map[string]string{"message": "Not Found"})
+		writeJSON(w, 404, map[string]string{"message": "Not Found"})
 	}
 }
 

@@ -124,33 +124,33 @@ func validateDrill(drill string, inst DrillInstance, database string, checks Dri
 		return err
 	}
 	if !versionRe.MatchString(inst.Version) {
-		return payloadErr("invalid instance.version %q", inst.Version)
+		return commands.PayloadErrorf("invalid instance.version %q", inst.Version)
 	}
 	if inst.Image == "" || strings.ContainsAny(inst.Image, " \t\n@") {
-		return payloadErr("invalid instance.image %q", inst.Image)
+		return commands.PayloadErrorf("invalid instance.image %q", inst.Image)
 	}
 	if !digestRe.MatchString(inst.Digest) {
-		return payloadErr("instance.digest: a pinned sha256 digest is required")
+		return commands.PayloadErrorf("instance.digest: a pinned sha256 digest is required")
 	}
 	if inst.MemoryBytes < 32<<20 {
-		return payloadErr("instance.memory_bytes must be at least 32 MiB")
+		return commands.PayloadErrorf("instance.memory_bytes must be at least 32 MiB")
 	}
 	if inst.CPUs < 0 || inst.CPUs > 64 {
-		return payloadErr("instance.cpus must be between 0 and 64")
+		return commands.PayloadErrorf("instance.cpus must be between 0 and 64")
 	}
 	if !isKeyValue(inst.Engine) {
 		if err := checkIdent("database", database); err != nil {
 			return err
 		}
 	} else if checks.Query != "" {
-		return payloadErr("checks.query: Redis / Valkey have no check query")
+		return commands.PayloadErrorf("checks.query: Redis / Valkey have no check query")
 	}
 	return nil
 }
 
 func validateDrillSizes(archiveBytes, uncompressedBytes int64, tolerancePercent float64) error {
 	if archiveBytes < 0 || uncompressedBytes < 0 || tolerancePercent < 0 || tolerancePercent > 100 {
-		return payloadErr("sizes and the tolerance must be positive (tolerance at most 100)")
+		return commands.PayloadErrorf("sizes and the tolerance must be positive (tolerance at most 100)")
 	}
 	return nil
 }
@@ -160,10 +160,10 @@ func (p DrillPayload) validate() error {
 		return err
 	}
 	if p.Source.Kind != "url" || !strings.HasPrefix(p.Source.URL, "https://") {
-		return payloadErr("source must be an https url")
+		return commands.PayloadErrorf("source must be an https url")
 	}
 	if !sha256Re.MatchString(p.SHA256) {
-		return payloadErr("invalid sha256")
+		return commands.PayloadErrorf("invalid sha256")
 	}
 	if err := validateDrillSizes(p.ArchiveBytes, p.UncompressedBytes, p.Checks.TolerancePercent); err != nil {
 		return err

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -191,7 +192,7 @@ func TestParseSSOwnersAndContainers(t *testing.T) {
 	ls := ParseSS(incidentSS)
 	var got []string
 	for _, l := range ls {
-		got = append(got, l.Address+":"+itoa(l.Port)+"="+l.Process+map[bool]string{true: "(container)"}[l.Container])
+		got = append(got, l.Address+":"+strconv.Itoa(l.Port)+"="+l.Process+map[bool]string{true: "(container)"}[l.Container])
 	}
 	want := "*:22=sshd,127.0.0.53:53=systemd-resolve,0.0.0.0:80=nginx,:::80=nginx,127.0.0.1:5432=postgres,0.0.0.0:6379=docker-proxy(container)"
 	if strings.Join(got, ",") != want {
@@ -201,8 +202,6 @@ func TestParseSSOwnersAndContainers(t *testing.T) {
 		t.Fatal(ls[2])
 	}
 }
-
-func itoa(i int) string { b, _ := json.Marshal(i); return string(b) }
 
 func TestUnitFromCgroup(t *testing.T) {
 	for in, want := range map[string]string{

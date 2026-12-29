@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -105,9 +106,9 @@ func cmdInit(ctx context.Context, a *App, args []string) error {
 		return a.initUpdate(dir, o, d, doc)
 	}
 
-	branch, branchWhy := a.gitBranch(dir), "detected: current git branch"
+	branch := a.gitBranch(dir)
 	if branch == "" {
-		branch, branchWhy = "main", ""
+		branch = "main"
 	}
 	acct := &account{}
 	if a.loggedIn() {
@@ -120,7 +121,6 @@ func cmdInit(ctx context.Context, a *App, args []string) error {
 		// Not linked: environment slugs are unknown, and a guessed one would be created (not production) by the next
 		// push to the production branch. Without environments the file deploys the project's production environment
 		// from the repository's default branch.
-		_ = branchWhy
 		doc.foot = "No environments: the project's production environment deploys from the repository's default branch.\n" +
 			"To bind branches, name the project's environment slugs (a push to production's branch creates the others):\n" +
 			"environments:\n  production:\n    branch: " + branch + "\n  staging:\n    branch: develop"
@@ -457,7 +457,7 @@ func (a *App) askAccount(ctx context.Context, p *prompter, o initOptions, d *det
 			if s = strings.TrimSpace(s); s == "" {
 				continue
 			}
-			if !contains(names, s) {
+			if !slices.Contains(names, s) {
 				return fmt.Errorf("no server %q", s)
 			}
 			ae.servers = append(ae.servers, s)

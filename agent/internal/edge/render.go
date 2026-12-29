@@ -1022,28 +1022,9 @@ func routePrecision(route any) int {
 	if !ok {
 		return 0
 	}
-	sets, ok := m["match"].([]any)
-	if !ok {
-		return 0
-	}
-	for _, set := range sets {
-		matcher, ok := set.(map[string]any)
-		if !ok {
-			continue
-		}
-		switch hosts := matcher["host"].(type) {
-		case []any:
-			for _, h := range hosts {
-				if s, ok := h.(string); ok && strings.HasPrefix(s, "*.") {
-					return 1
-				}
-			}
-		case []string:
-			for _, h := range hosts {
-				if strings.HasPrefix(h, "*.") {
-					return 1
-				}
-			}
+	for _, h := range routeMatchHosts(m) {
+		if strings.HasPrefix(h, "*.") {
+			return 1
 		}
 	}
 	return 0

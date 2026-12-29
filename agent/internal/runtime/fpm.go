@@ -3,8 +3,9 @@ package runtime
 import (
 	"context"
 	"fmt"
+	"maps"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/VersoBit/forest/agent/internal/cgroup"
@@ -113,22 +114,13 @@ func RenderPool(p FPMPoolPayload, listenGroup string) string {
 	if p.SlowlogTimeout > 0 {
 		fmt.Fprintf(&b, "request_slowlog_timeout = %ds\nrequest_slowlog_trace_depth = 20\nslowlog = %s\n", p.SlowlogTimeout, FPMSlowlog(p.Pool))
 	}
-	for _, k := range sortedKeys(p.PHPAdminValues) {
+	for _, k := range slices.Sorted(maps.Keys(p.PHPAdminValues)) {
 		fmt.Fprintf(&b, "php_admin_value[%s] = %s\n", k, p.PHPAdminValues[k])
 	}
-	for _, k := range sortedKeys(p.Env) {
+	for _, k := range slices.Sorted(maps.Keys(p.Env)) {
 		fmt.Fprintf(&b, "env[%s] = \"%s\"\n", k, strings.ReplaceAll(p.Env[k], `"`, `\"`))
 	}
 	return b.String()
-}
-
-func sortedKeys(m map[string]string) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }
 
 // FPMPool converges a per-site PHP-FPM pool. A pool with a slice (the site has memory, CPU or process limits) runs

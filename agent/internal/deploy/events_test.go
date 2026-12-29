@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/VersoBit/forest/agent/internal/hostfs"
 	"github.com/VersoBit/forest/agent/internal/obs"
 	"github.com/VersoBit/forest/agent/internal/runner"
 )
@@ -80,7 +81,7 @@ func TestDeploymentLifecycleEvents(t *testing.T) {
 	// fetch → started (only when work actually starts).
 	b := appTar(t, "v1")
 	arts["/a/1.tgz"] = b
-	fp := FetchPayload{Site: "shop", ReleaseID: r1, Context: dc, Artifact: Artifact{URL: srv.URL + "/a/1.tgz", SHA256: sum(b), Headers: map[string]string{"Authorization": "Bearer art"}}}
+	fp := FetchPayload{Site: "shop", ReleaseID: r1, Context: dc, Artifact: Artifact{URL: srv.URL + "/a/1.tgz", SHA256: hostfs.SHA256(b), Headers: map[string]string{"Authorization": "Bearer art"}}}
 	if _, err := d.Fetch(bg, fp, st()); err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +145,7 @@ func TestDeploymentLifecycleEvents(t *testing.T) {
 	arts["/a/2.tgz"] = b
 	fp2 := fp
 	fp2.ReleaseID, fp2.Artifact.URL = r2, srv.URL+"/a/2.tgz"
-	fp2.Artifact.SHA256 = sum(b)
+	fp2.Artifact.SHA256 = hostfs.SHA256(b)
 	if _, err := d.Fetch(bg, fp2, st()); err != nil {
 		t.Fatal(err)
 	}

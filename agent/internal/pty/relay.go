@@ -71,6 +71,9 @@ func (m *Manager) startRelay(s *session, token string) *relayLink {
 		log: m.log.With("session", s.id), s: s,
 		dial: func(ctx context.Context) (*websocket.Conn, error) {
 			c, resp, err := websocket.Dial(ctx, u, &websocket.DialOptions{HTTPClient: hc, HTTPHeader: hdr, Subprotocols: []string{relay.Subprotocol}})
+			if resp != nil && resp.Body != nil {
+				resp.Body.Close()
+			}
 			if err != nil && resp != nil {
 				return nil, errors.New(resp.Status)
 			}

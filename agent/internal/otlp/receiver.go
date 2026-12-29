@@ -17,6 +17,20 @@ import (
 // MaxBody bounds a single request (decompressed).
 const MaxBody = 16 << 20
 
+// ReadBody reads an OTLP/HTTP request body (gunzipping it when Content-Encoding is gzip), at most maxBody bytes.
+func ReadBody(w http.ResponseWriter, req *http.Request, maxBody int64) ([]byte, error) {
+	var body io.Reader = http.MaxBytesReader(w, req.Body, maxBody)
+	if req.Header.Get("Content-Encoding") == "gzip" {
+		zr, err := gzip.NewReader(body)
+		if err != nil {
+			return nil, errors.New("bad gzip body")
+		}
+		defer zr.Close()
+		body = io.LimitReader(zr, maxBody)
+	}
+	return io.ReadAll(body)
+}
+
 // Handler returns the OTLP/HTTP handler for /v1/traces, /v1/logs and /v1/metrics.
 func (r *Relay) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -47,17 +61,7 @@ func (h receiverHandler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, "unsupported content type", http.StatusUnsupportedMediaType)
 		return
 	}
-	var body io.Reader = http.MaxBytesReader(w, req.Body, MaxBody)
-	if req.Header.Get("Content-Encoding") == "gzip" {
-		zr, err := gzip.NewReader(body)
-		if err != nil {
-			http.Error(w, "bad gzip body", http.StatusBadRequest)
-			return
-		}
-		defer zr.Close()
-		body = io.LimitReader(zr, MaxBody)
-	}
-	data, err := io.ReadAll(body)
+	data, err := ReadBody(w, req, MaxBody)
 	if err != nil {
 		http.Error(w, "read body: "+err.Error(), http.StatusBadRequest)
 		return
@@ -65,19 +69,19 @@ func (h receiverHandler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	var ok bool
 	switch h.sig {
 	case Traces:
-		rs, err2 := decodeEither(data, isJSON, DecodeTraces, DecodeTracesJSON)
+		rs, err2 := DecodeEither(data, isJSON, DecodeTraces, DecodeTracesJSON)
 		err = err2
 		if err == nil {
 			ok = len(rs) == 0 || h.r.SubmitTraces(rs)
 		}
 	case Logs:
-		rl, err2 := decodeEither(data, isJSON, DecodeLogs, DecodeLogsJSON)
+		rl, err2 := DecodeEither(data, isJSON, DecodeLogs, DecodeLogsJSON)
 		err = err2
 		if err == nil {
 			ok = len(rl) == 0 || h.r.SubmitLogs(rl)
 		}
 	case Metrics:
-		rm, err2 := decodeEither(data, isJSON, DecodeMetrics, DecodeMetricsJSON)
+		rm, err2 := DecodeEither(data, isJSON, DecodeMetrics, DecodeMetricsJSON)
 		err = err2
 		if err == nil {
 			ok = len(rm) == 0 || h.r.SubmitMetrics(rm)
@@ -102,7 +106,8 @@ func (h receiverHandler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
-func decodeEither[T any](data []byte, isJSON bool, pb, js func([]byte) ([]T, error)) ([]T, error) {
+// DecodeEither decodes a protobuf or JSON OTLP batch.
+func DecodeEither[T any](data []byte, isJSON bool, pb, js func([]byte) ([]T, error)) ([]T, error) {
 	if isJSON {
 		return js(data)
 	}

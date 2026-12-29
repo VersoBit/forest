@@ -72,11 +72,9 @@ type FSUsage struct {
 	Total, Free, Used int64
 }
 
-func readFile(fs hostfs.FS, p string) ([]byte, error) { return fs.ReadFile(p) }
-
 // ReadCPU parses /proc/stat.
 func ReadCPU(fs hostfs.FS) (CPUTimes, error) {
-	b, err := readFile(fs, "/proc/stat")
+	b, err := fs.ReadFile("/proc/stat")
 	if err != nil {
 		return CPUTimes{}, err
 	}
@@ -95,7 +93,7 @@ func ReadCPU(fs hostfs.FS) (CPUTimes, error) {
 // ReadLogicalCPUs counts the cpuN lines of /proc/stat: the online logical CPUs, the host's capacity in the unit of a
 // workload's CPU limit and of rate(cpu time) (cores).
 func ReadLogicalCPUs(fs hostfs.FS) (int, error) {
-	b, err := readFile(fs, "/proc/stat")
+	b, err := fs.ReadFile("/proc/stat")
 	if err != nil {
 		return 0, err
 	}
@@ -113,7 +111,7 @@ func ReadLogicalCPUs(fs hostfs.FS) (int, error) {
 
 // ReadMem parses /proc/meminfo.
 func ReadMem(fs hostfs.FS) (Mem, error) {
-	b, err := readFile(fs, "/proc/meminfo")
+	b, err := fs.ReadFile("/proc/meminfo")
 	if err != nil {
 		return Mem{}, err
 	}
@@ -159,7 +157,7 @@ func ReadMem(fs hostfs.FS) (Mem, error) {
 // ReadLoad parses /proc/loadavg.
 func ReadLoad(fs hostfs.FS) ([3]float64, error) {
 	var l [3]float64
-	b, err := readFile(fs, "/proc/loadavg")
+	b, err := fs.ReadFile("/proc/loadavg")
 	if err != nil {
 		return l, err
 	}
@@ -175,7 +173,7 @@ func ReadLoad(fs hostfs.FS) ([3]float64, error) {
 
 // ReadUptime parses /proc/uptime (seconds).
 func ReadUptime(fs hostfs.FS) (float64, error) {
-	b, err := readFile(fs, "/proc/uptime")
+	b, err := fs.ReadFile("/proc/uptime")
 	if err != nil {
 		return 0, err
 	}
@@ -192,7 +190,7 @@ func ReadNetDev(fs hostfs.FS) ([]NetDev, error) { return readNetDevAt(fs, "/proc
 // readNetDevAt parses a net/dev file: /proc/net/dev (the agent's own namespace: the host's) or /proc/<pid>/net/dev
 // (that process's network namespace, i.e. a container's).
 func readNetDevAt(fs hostfs.FS, path string) ([]NetDev, error) {
-	b, err := readFile(fs, path)
+	b, err := fs.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +219,7 @@ var partitionRe = regexp.MustCompile(`^((sd|vd|xvd|hd)[a-z]+\d+|nvme\d+n\d+p\d+|
 
 // ReadDiskStats parses /proc/diskstats for whole disks (partitions, loop and ram devices skipped).
 func ReadDiskStats(fs hostfs.FS) ([]DiskStat, error) {
-	b, err := readFile(fs, "/proc/diskstats")
+	b, err := fs.ReadFile("/proc/diskstats")
 	if err != nil {
 		return nil, err
 	}

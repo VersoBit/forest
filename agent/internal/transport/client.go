@@ -340,16 +340,16 @@ type Backoff struct {
 
 // Next returns the next delay.
 func (b *Backoff) Next() time.Duration {
-	min, max := b.Min, b.Max
-	if min <= 0 {
-		min = 500 * time.Millisecond
+	minD, maxD := b.Min, b.Max
+	if minD <= 0 {
+		minD = 500 * time.Millisecond
 	}
-	if max <= 0 {
-		max = 30 * time.Second
+	if maxD <= 0 {
+		maxD = 30 * time.Second
 	}
-	d := min << min64(b.n, 20)
-	if d > max || d <= 0 {
-		d = max
+	d := minD << min(b.n, 20)
+	if d > maxD || d <= 0 {
+		d = maxD
 	}
 	b.n++
 	return d/2 + time.Duration(rand.Int64N(int64(d/2)+1))
@@ -357,13 +357,6 @@ func (b *Backoff) Next() time.Duration {
 
 // Reset after success.
 func (b *Backoff) Reset() { b.n = 0 }
-
-func min64(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
 
 func sleep(ctx context.Context, d time.Duration) bool {
 	t := time.NewTimer(d)
