@@ -2,7 +2,7 @@
 
 namespace Forest\Sandboxes\Domain\Policies;
 
-use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\ChecksOrganizationAccess;
 use Forest\Sandboxes\Domain\Models\Sandbox;
 use Forest\Sandboxes\Domain\Models\SandboxSnapshot;
 use Illuminate\Auth\Access\Response;
@@ -15,22 +15,22 @@ use Illuminate\Contracts\Auth\Authenticatable;
  */
 final class SandboxPolicy
 {
+    use ChecksOrganizationAccess;
+
     public const VIEW = 'sandboxes.view';
 
     public const USE = 'sandboxes.use';
 
     public const MANAGE = 'sandboxes.manage';
 
-    public function __construct(private readonly OrganizationAccess $access) {}
-
     public function view(Authenticatable $user, Sandbox|SandboxSnapshot $sandbox): Response
     {
-        return $this->check($user, $sandbox, self::VIEW);
+        return $this->checkOrganizationAccess($user, $sandbox, self::VIEW, self::VIEW);
     }
 
     public function use(Authenticatable $user, Sandbox|SandboxSnapshot $sandbox): Response
     {
-        return $this->check($user, $sandbox, self::USE);
+        return $this->checkOrganizationAccess($user, $sandbox, self::USE, self::VIEW);
     }
 
     /** Exec, files and consoles: what runs inside the sandbox, with its creator's data. */
@@ -54,21 +54,12 @@ final class SandboxPolicy
 
     private function ownOrManage(Authenticatable $user, Sandbox|SandboxSnapshot $sandbox, string $denied): Response
     {
-        $response = $this->check($user, $sandbox, self::USE);
+        $response = $this->checkOrganizationAccess($user, $sandbox, self::USE, self::VIEW);
 
         if ($response->denied() || $sandbox->created_by_id === (string) $user->getAuthIdentifier()) {
             return $response;
         }
 
         return $this->access->can($user, $sandbox->organization_id, self::MANAGE) ? Response::allow() : Response::deny($denied);
-    }
-
-    private function check(Authenticatable $user, Sandbox|SandboxSnapshot $sandbox, string $permission): Response
-    {
-        if (! $this->access->can($user, $sandbox->organization_id, self::VIEW)) {
-            return Response::denyAsNotFound();
-        }
-
-        return $this->access->can($user, $sandbox->organization_id, $permission) ? Response::allow() : Response::deny();
     }
 }

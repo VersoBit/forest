@@ -2,7 +2,7 @@
 
 namespace Forest\Alerting\Domain\Policies;
 
-use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\ChecksOrganizationAccess;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -13,31 +13,20 @@ use Illuminate\Database\Eloquent\Model;
  */
 abstract class AlertingPolicy
 {
-    public function __construct(private readonly OrganizationAccess $access) {}
+    use ChecksOrganizationAccess;
 
     public function view(Authenticatable $user, Model $model): Response
     {
-        return $this->check($user, $model, 'alerting.view');
+        return $this->checkOrganizationAccess($user, $model, 'alerting.view', 'alerting.view');
     }
 
     public function update(Authenticatable $user, Model $model): Response
     {
-        return $this->check($user, $model, 'alerting.manage');
+        return $this->checkOrganizationAccess($user, $model, 'alerting.manage', 'alerting.view');
     }
 
     public function delete(Authenticatable $user, Model $model): Response
     {
-        return $this->check($user, $model, 'alerting.manage');
-    }
-
-    private function check(Authenticatable $user, Model $model, string $permission): Response
-    {
-        $organizationId = (string) $model->getAttribute('organization_id');
-
-        if (! $this->access->can($user, $organizationId, 'alerting.view')) {
-            return Response::denyAsNotFound();
-        }
-
-        return $this->access->can($user, $organizationId, $permission) ? Response::allow() : Response::deny();
+        return $this->checkOrganizationAccess($user, $model, 'alerting.manage', 'alerting.view');
     }
 }

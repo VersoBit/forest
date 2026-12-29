@@ -2,7 +2,7 @@
 
 namespace Forest\Config\Domain\Policies;
 
-use Forest\Identity\Contracts\OrganizationAccess;
+use Forest\Identity\Contracts\ChecksOrganizationAccess;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class ConfigPolicy
 {
+    use ChecksOrganizationAccess;
+
     /** Validate, plan, export, read runs. */
     public const VIEW = 'config.view';
 
@@ -24,31 +26,18 @@ final class ConfigPolicy
     /** `allow_destroy`: delete databases and volumes the file removed. */
     public const DESTROY = 'config.destroy';
 
-    public function __construct(private readonly OrganizationAccess $access) {}
-
     public function view(Authenticatable $user, Model $model): Response
     {
-        return $this->check($user, $model, self::VIEW);
+        return $this->checkOrganizationAccess($user, $model, self::VIEW, self::VIEW);
     }
 
     public function apply(Authenticatable $user, Model $model): Response
     {
-        return $this->check($user, $model, self::APPLY);
+        return $this->checkOrganizationAccess($user, $model, self::APPLY, self::VIEW);
     }
 
     public function approve(Authenticatable $user, Model $model): Response
     {
-        return $this->check($user, $model, self::APPROVE);
-    }
-
-    private function check(Authenticatable $user, Model $model, string $permission): Response
-    {
-        $organizationId = (string) $model->getAttribute('organization_id');
-
-        if (! $this->access->can($user, $organizationId, self::VIEW)) {
-            return Response::denyAsNotFound();
-        }
-
-        return $this->access->can($user, $organizationId, $permission) ? Response::allow() : Response::deny();
+        return $this->checkOrganizationAccess($user, $model, self::APPROVE, self::VIEW);
     }
 }

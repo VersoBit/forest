@@ -10,6 +10,7 @@ use Forest\Databases\Domain\Models\BackupSchedule;
 use Forest\Databases\Infrastructure\ObjectStorage\ObjectStores;
 use Forest\Databases\Infrastructure\ObjectStorage\StorageRequestFailed;
 use Forest\Identity\Contracts\AuditLog;
+use Forest\Kernel\Support\BackupRetention;
 use Illuminate\Support\Collection;
 
 /**
@@ -44,19 +45,11 @@ final class PruneBackups
             ->get()
             ->groupBy('database_name');
 
-        $cutoff = $schedule->retention_days !== null ? now()->subDays($schedule->retention_days) : null;
         $pruned = 0;
 
         foreach ($byDatabase as $backups) {
-            foreach ($backups->values() as $index => $backup) {
-                if ($index === 0) {
-                    continue; // newest successful backup always survives
-                }
-
-                $overCount = $schedule->retention_count !== null && $index >= $schedule->retention_count;
-                $tooOld = $cutoff !== null && $backup->created_at->lt($cutoff);
-
-                if (($overCount || $tooOld) && $this->prune($backup)) {
+            foreach (BackupRetention::select($backups->values(), $schedule->retention_count, $schedule->retention_days, now()) as $backup) {
+                if ($this->prune($backup)) {
                     $pruned++;
                 }
             }
