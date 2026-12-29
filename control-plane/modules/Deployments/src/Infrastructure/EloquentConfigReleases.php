@@ -63,11 +63,6 @@ final class EloquentConfigReleases implements ConfigReleases
         return is_array($config) ? $config : null;
     }
 
-    public function releaseOf(string $deploymentId): ?string
-    {
-        return Deployment::query()->whereKey(strtolower($deploymentId))->value('release_id');
-    }
-
     public function ended(string $deploymentId): ?array
     {
         $deployment = Deployment::query()->find(strtolower($deploymentId));

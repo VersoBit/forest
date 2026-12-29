@@ -1,6 +1,6 @@
 <?php
 
-namespace Forest\Processes\Infrastructure;
+namespace Forest\Kernel\Support;
 
 /**
  * sha256 of a payload's canonical JSON (object keys sorted recursively, lists kept in order).

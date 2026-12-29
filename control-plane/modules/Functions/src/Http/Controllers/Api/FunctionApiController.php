@@ -244,7 +244,6 @@ final class FunctionApiController extends Controller
         }
 
         abort_if($site === null || ! $site->runtime->isFunction(), 404, 'Function not found.');
-        $this->access->authorize($user, $organizationId, $permission);
 
         return [$site, $this->functions->ensure($site)];
     }

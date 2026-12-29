@@ -13,7 +13,6 @@ use Forest\Insights\Application\Listeners\DeleteOrganizationInsights;
 use Forest\Insights\Application\Listeners\ExpectScheduledJobs;
 use Forest\Insights\Application\Listeners\IngestReceivedInsights;
 use Forest\Insights\Contracts\DatabaseIssues;
-use Forest\Insights\Contracts\IssueDirectory;
 use Forest\Insights\Contracts\PerformanceFindings;
 use Forest\Insights\Contracts\SecurityFindings;
 use Forest\Insights\Contracts\SecurityIssues;
@@ -23,7 +22,6 @@ use Forest\Insights\Domain\Models\HeartbeatMonitor;
 use Forest\Insights\Domain\Models\Issue;
 use Forest\Insights\Domain\Models\Threshold;
 use Forest\Insights\Domain\Policies\OrganizationScopedPolicy;
-use Forest\Insights\Infrastructure\EloquentIssueDirectory;
 use Forest\Insights\Infrastructure\IdSiteNameResolver;
 use Forest\Insights\Infrastructure\TrackedDatabaseIssues;
 use Forest\Insights\Infrastructure\TrackedSecurityIssues;
@@ -43,7 +41,6 @@ class InsightsServiceProvider extends ModuleServiceProvider
      * @var array<class-string, class-string>
      */
     public array $singletons = [
-        IssueDirectory::class => EloquentIssueDirectory::class,
         DatabaseIssues::class => TrackedDatabaseIssues::class,
         SecurityIssues::class => TrackedSecurityIssues::class,
         PerformanceFindings::class => TrackedTrafficFindings::class,

@@ -17,7 +17,7 @@ use Illuminate\Validation\ValidationException;
  * no rate limiting, so a rule only applies to names Cloudflare proxies. An organization's rules (description
  * "forest:ratelimit:<organization id>:<domain id> <name>") are rebuilt from its domains in the zone's http_ratelimit
  * entry point; every other rule (the zone's own, another organization's or another Forest install's) stays as it is, in
- * its place. Rules of the first format ("forest:ratelimit:<domain id> <name>") are recognised by their domain.
+ * its place.
  *
  * What a plan allows (Cloudflare's rate limiting rules): Free one rule per zone, matching the path only (no host), a
  * 10-second window and a 10-second block; Pro 2 rules, host + path, windows up to a minute, blocks up to an hour;
@@ -154,8 +154,7 @@ final class CloudflareRateLimits
         $limits = self::limits($this->plan($zone));
         $entrypoint = $api->ruleset($zone->zone_id, self::PHASE);
         $all = array_values((array) ($entrypoint['rules'] ?? []));
-        $legacy = $this->legacyDomainIds($zone->organization_id, $all);
-        $theirs = array_values(array_filter($all, fn (array $rule) => ! $this->isOurs($zone->organization_id, (string) ($rule['description'] ?? ''), $legacy)));
+        $theirs = array_values(array_filter($all, fn (array $rule) => ! $this->isOurs($zone->organization_id, (string) ($rule['description'] ?? ''))));
         $hadOurs = count($all) !== count($theirs);
 
         $domains = Domain::query()->where('organization_id', $zone->organization_id)->whereNotNull('cloudflare_rate_limit')->orderBy('name')->get()
@@ -313,36 +312,11 @@ final class CloudflareRateLimits
     }
 
     /**
-     * Whether a rule description is this organization's: "forest:ratelimit:<organization id>:…", or the first format
-     * "forest:ratelimit:<domain id> …" for one of its domains ($legacy).
-     *
-     * @param  array<string, true>  $legacy
+     * Whether a rule description is this organization's: "forest:ratelimit:<organization id>:…".
      */
-    private function isOurs(string $organizationId, string $description, array $legacy): bool
+    private function isOurs(string $organizationId, string $description): bool
     {
-        if (str_starts_with($description, self::PREFIX.$organizationId.':')) {
-            return true;
-        }
-
-        return preg_match('/^'.preg_quote(self::PREFIX, '/').'([0-9a-z]{26}) /', $description, $m) === 1 && isset($legacy[$m[1]]);
-    }
-
-    /**
-     * Domain ids in first-format rules that belong to this organization.
-     *
-     * @param  list<array<string, mixed>>  $rules
-     * @return array<string, true>
-     */
-    private function legacyDomainIds(string $organizationId, array $rules): array
-    {
-        $ids = [];
-        foreach ($rules as $rule) {
-            if (preg_match('/^'.preg_quote(self::PREFIX, '/').'([0-9a-z]{26}) /', (string) ($rule['description'] ?? ''), $m) === 1) {
-                $ids[] = $m[1];
-            }
-        }
-
-        return $ids === [] ? [] : Domain::query()->where('organization_id', $organizationId)->whereKey($ids)->pluck('id')->mapWithKeys(fn (string $id) => [$id => true])->all();
+        return str_starts_with($description, self::PREFIX.$organizationId.':');
     }
 
     private function proxied(Domain $domain, CloudflareZone $zone): bool

@@ -145,11 +145,6 @@ final class LinodeAdapter extends HttpProviderAdapter
         return (string) $response?->json('id');
     }
 
-    public function deleteSshKey(string $id): void
-    {
-        $this->call('DELETE', "profile/sshkeys/{$id}", allowNotFound: true);
-    }
-
     protected function client(): PendingRequest
     {
         return Http::baseUrl($this->baseUrl)->withToken($this->token);

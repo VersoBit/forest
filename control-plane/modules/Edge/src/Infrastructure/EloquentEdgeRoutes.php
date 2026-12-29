@@ -15,6 +15,7 @@ use Forest\Fleet\Contracts\AgentGateway;
 use Forest\Fleet\Contracts\Data\CommandHandle;
 use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
 use Forest\Fleet\Contracts\Exceptions\InvalidCommandPayload;
+use Forest\Kernel\Support\PayloadHash;
 use Forest\Servers\Contracts\ServerDirectory;
 use Forest\Sites\Contracts\SiteDirectory;
 use Illuminate\Support\Facades\Log;
