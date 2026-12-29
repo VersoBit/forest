@@ -5,7 +5,7 @@ import { DataTable, type DataTableColumn } from '@/components/forest/data-table'
 import { Field } from '@/components/forest/field';
 import { Textarea } from '@/components/forest/input';
 import { KeyValue } from '@/components/forest/key-value';
-import { MetricChart, type MetricPoint } from '@/components/forest/metric-chart';
+import { chartTimeFormat, MetricChart, type MetricPoint } from '@/components/forest/metric-chart';
 import { RelativeTime } from '@/components/forest/relative-time';
 import { Select } from '@/components/forest/select';
 import { StatusBadge } from '@/components/forest/status';
@@ -27,7 +27,7 @@ import {
     PriorityTag,
     StackTraceView,
 } from '../components/insights-ui';
-import { Block, timeFormatFor } from '../components/overview-parts';
+import { Block } from '../components/overview-parts';
 import { type Frame, type IssuePriority, type IssueStatus, type IssueSummary, type Member } from '../types';
 
 interface IssueDetail extends IssueSummary {
@@ -279,7 +279,7 @@ export default function Issue({ issue, occurrences, timeline, monitor, activity,
                         }
                         format={performance ? formatMsShort : (value) => formatCount(Math.round(value))}
                         height={150}
-                        timeFormat={timeFormatFor('24h')}
+                        timeFormat={chartTimeFormat('24h')}
                     />
 
                     <Tabs defaultValue={issue.kind === 'exception' ? 'stack' : monitor ? 'runs' : performance ? 'details' : 'activity'}>

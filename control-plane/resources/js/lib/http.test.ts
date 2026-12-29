@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonRequest } from '../../../modules/Alerting/resources/js/components/alerting-ui';
 import { postJson as databasePostJson } from '../../../modules/Databases/resources/js/components/database-ui';
-import { requestJson as serverRequestJson } from '../../../modules/Servers/resources/js/components/server-ui';
 import { getJson as telemetryGetJson } from '../../../modules/Telemetry/resources/js/lib';
 import { postJson as terminalPostJson } from '../../../modules/Terminal/resources/js/lib';
 import { csrfHeaders, HttpError, httpFetch, requestJson } from './http';
@@ -266,38 +265,6 @@ describe('module helpers', () => {
         stubFetch(response({ message: 'Server error' }, 500));
 
         await expect(databasePostJson('/databases/users/u1/reveal')).rejects.toThrow('HTTP 500');
-    });
-
-    it('Servers requestJson passes method/signal and the live CSRF cookie', async () => {
-        setMeta('stale-meta');
-        setCookie('XSRF-TOKEN=' + encodeURIComponent('server-token'));
-        const controller = new AbortController();
-        const mock = stubFetch(response({ data: [] }));
-
-        await expect(serverRequestJson<{ data: unknown[] }>('/servers/s1/metrics', { method: 'POST', signal: controller.signal })).resolves.toEqual({
-            data: [],
-        });
-
-        const { url, init, headers } = requestCall(mock);
-        expect(url).toBe('/servers/s1/metrics');
-        expect(init.method).toBe('POST');
-        expect(init.signal).toBe(controller.signal);
-        expect(headers['X-XSRF-TOKEN']).toBe('server-token');
-        expect(headers['X-CSRF-TOKEN']).toBeUndefined();
-    });
-
-    it('Servers requestJson surfaces the server message and status', async () => {
-        setMeta('meta-token');
-        const mock = stubFetch(response({ message: 'Agent offline' }, 503));
-
-        const failure = await capture(serverRequestJson('/servers/s1/metrics'));
-
-        expect(failure).toBeInstanceOf(HttpError);
-        expect(failure).toMatchObject({ status: 503, message: 'Agent offline' });
-
-        const { headers } = requestCall(mock);
-        expect(headers['X-CSRF-TOKEN']).toBe('meta-token');
-        expect(headers['X-XSRF-TOKEN']).toBeUndefined();
     });
 
     it('Terminal postJson returns the raw Response with a JSON body and the live CSRF cookie', async () => {

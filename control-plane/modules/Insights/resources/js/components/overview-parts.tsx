@@ -3,23 +3,10 @@ import { RelativeTime } from '@/components/forest/relative-time';
 import { Tag } from '@/components/forest/tag';
 import { cn } from '@/lib/utils';
 import { Link } from '@inertiajs/react';
-import { format } from 'date-fns';
 import { CircleCheck } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { type TopEntry, type TopIssue } from '../types';
 import { formatCount, formatMs, KIND, PriorityTag } from './insights-ui';
-
-/** x-axis labels: time of day for short windows, day + time for multi-day ones. */
-export function timeFormatFor(range: string): (value: number | string) => string {
-    const multiDay = range === '7d' || range === '30d';
-
-    return (value) => {
-        const date = typeof value === 'number' ? new Date(value < 1e12 ? value * 1000 : value) : new Date(value);
-        if (Number.isNaN(date.getTime())) return String(value);
-
-        return format(date, multiDay ? 'MMM d' : 'HH:mm');
-    };
-}
 
 /** A titled list block without heavy card chrome. */
 export function Block({ title, aside, children, className }: { title: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {

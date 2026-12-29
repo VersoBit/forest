@@ -1,3 +1,4 @@
+import { formatDuration } from '@/components/forest/phase-timeline';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -6,7 +7,7 @@ import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
 import { Head, Link, router } from '@inertiajs/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type Build, type BuildLine, ms, statusClass, TERMINAL_BUILD } from '../types';
+import { type Build, type BuildLine, statusClass, TERMINAL_BUILD } from '../types';
 
 interface Props {
     build: Build;
@@ -92,7 +93,7 @@ export default function Show({ build: initial, lines: initialLines, can }: Props
                                 </span>
                                 <span>{build.mode}</span>
                                 {build.builder && <span>on {build.builder}</span>}
-                                {build.duration_ms !== null && <span>{ms(build.duration_ms)}</span>}
+                                {build.duration_ms !== null && <span>{formatDuration(build.duration_ms)}</span>}
                                 {build.deployment_id && (
                                     <Link href={`/sites/${build.site_id}/deployments/${build.deployment_id}`} className="hover:underline">
                                         deployment

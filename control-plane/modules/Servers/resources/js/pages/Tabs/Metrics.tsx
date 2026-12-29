@@ -1,12 +1,13 @@
 import { Button } from '@/components/forest/button';
 import { EmptyState } from '@/components/forest/empty-state';
-import { MetricChart, type MetricPoint } from '@/components/forest/metric-chart';
+import { MetricChart } from '@/components/forest/metric-chart';
 import ServerLayout, { type ServerHeader } from '@/layouts/server-layout';
-import { cn } from '@/lib/utils';
+import { requestJson } from '@/lib/http';
+import { mergeSeries, type MetricSeriesDto } from '@/lib/metrics';
+import { cn, formatBytes } from '@/lib/utils';
 import { Link } from '@inertiajs/react';
 import { Activity, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { formatBytes, requestJson } from '../../components/server-ui';
 import { type MetricSample } from '../../types';
 
 interface Props {
@@ -17,35 +18,12 @@ interface Props {
     telemetry: boolean;
 }
 
-interface SeriesDto {
-    labels: Record<string, string>;
-    points: [number, number | null][];
-}
-
 interface TelemetryResponse {
-    charts: Partial<Record<'network' | 'disk_io', SeriesDto[]>>;
+    charts: Partial<Record<'network' | 'disk_io', MetricSeriesDto[]>>;
 }
 
 const percentFormat = (value: number) => `${value.toFixed(value < 10 ? 1 : 0)}%`;
 const bytesPerSecond = (value: number) => `${formatBytes(value)}/s`;
-
-/** Merge per-direction series (receive/transmit, read/write) into chart points keyed by label. */
-function mergeSeries(series: SeriesDto[] | undefined, label: string): { data: MetricPoint[]; keys: { key: string; label: string }[] } {
-    if (!series || series.length === 0) return { data: [], keys: [] };
-    const byTime = new Map<number, MetricPoint>();
-    const keys = series.map((item, index) => {
-        const name = item.labels[label] ?? `series ${index + 1}`;
-        item.points.forEach(([t, value]) => {
-            const point = byTime.get(t) ?? { t };
-            point[name] = value;
-            byTime.set(t, point);
-        });
-
-        return { key: name, label: name.charAt(0).toUpperCase() + name.slice(1) };
-    });
-
-    return { data: [...byTime.values()].sort((a, b) => Number(a.t) - Number(b.t)), keys };
-}
 
 export default function Metrics({ server, capacity, ranges, telemetry }: Props) {
     const [range, setRange] = useState(ranges[0] ?? '1h');
