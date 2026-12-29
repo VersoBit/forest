@@ -69,26 +69,55 @@ export function xsrfToken(): string {
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
+/**
+ * CSRF headers for same-origin JSON requests: prefer the live XSRF cookie (rotated by Inertia sessions without a
+ * full page load) and fall back to the initial `<meta name="csrf-token">` only when no cookie is available.
+ */
+export function csrfHeaders(): Record<string, string> {
+    const xsrf = xsrfToken();
+
+    if (xsrf) {
+        return { 'X-XSRF-TOKEN': xsrf };
+    }
+
+    const token = typeof document === 'undefined' ? undefined : document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content;
+
+    return token ? { 'X-CSRF-TOKEN': token } : {};
+}
+
+export interface HttpRequestInit {
+    method?: HttpMethod;
+    body?: unknown;
+    signal?: AbortSignal;
+    redirect?: RequestRedirect;
+}
+
+/** Same-origin JSON fetch (session auth + CSRF headers); returns the raw Response for callers that inspect it. */
+export function httpFetch(url: string, init: HttpRequestInit = {}): Promise<Response> {
+    const { method = 'GET', body, signal, redirect } = init;
+
+    return fetch(url, {
+        method,
+        credentials: 'same-origin',
+        redirect,
+        signal,
+        headers: {
+            Accept: 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+            ...csrfHeaders(),
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+    });
+}
+
 export async function requestJson<T = unknown>(
     url: string,
     method: HttpMethod = 'GET',
     body?: unknown,
     init: { signal?: AbortSignal } = {},
 ): Promise<T> {
-    const xsrf = xsrfToken();
-    const response = await fetch(url, {
-        method,
-        credentials: 'same-origin',
-        redirect: 'manual',
-        signal: init.signal,
-        headers: {
-            Accept: 'application/json',
-            'X-Requested-With': 'XMLHttpRequest',
-            ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-            ...(xsrf ? { 'X-XSRF-TOKEN': xsrf } : {}),
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    const response = await httpFetch(url, { method, body, signal: init.signal, redirect: 'manual' });
 
     // `return back()` style endpoints: the action succeeded.
     if (response.type === 'opaqueredirect' || response.status === 204) {
