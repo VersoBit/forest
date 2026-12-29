@@ -26,7 +26,7 @@ use Illuminate\Validation\ValidationException;
  * volumes there), what stays (shared databases), what happens to its domains, the expected downtime, and whether the
  * target can take it (runtime, Docker, memory, disk, object storage). Nothing is changed.
  */
-final class SiteMovePlanner
+final class SiteMovePlanner extends RecoveryPlanner
 {
     public function __construct(
         private readonly ServerDirectory $servers,
@@ -237,11 +237,5 @@ final class SiteMovePlanner
         ]));
 
         return ['needed_mb' => $needed, 'free_mb' => $free, 'unlimited' => $unlimited, 'volume_bytes' => $volumeBytes, 'disk_bytes' => $disk, 'warnings' => $warnings];
-    }
-
-    /** @return array{id: string, name: string, ipv4: ?string, ipv6: ?string, status: string} */
-    private static function server(ServerData $server): array
-    {
-        return ['id' => $server->id, 'name' => $server->name, 'ipv4' => $server->ipv4, 'ipv6' => $server->ipv6, 'status' => $server->status->value];
     }
 }
