@@ -89,8 +89,3 @@ func (s *Service) CheckDrillRoom(drillID string, needBytes int64) (string, error
 	}
 	return s.d.FS.P(filepath.Join(s.d.Root, ".drills", drillID)), nil
 }
-
-// Within reports whether got is within tol percent of want (rounded up).
-func Within(got, want int64, tol float64) bool {
-	return within(got, want, tol)
-}
