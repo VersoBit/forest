@@ -200,7 +200,8 @@ func (h *Helper) RestoreSwap(ctx context.Context, database, in, owner string) er
 	scratch := restoreScratch(database, "__forest_restore")
 	aside := restoreScratch(database, "__forest_previous")
 	if _, err := h.pgExec(ctx, "postgres", "DROP DATABASE IF EXISTS "+pgIdent(scratch)+" WITH (FORCE);\n"+
-		"CREATE DATABASE "+pgIdent(scratch)+" ENCODING 'UTF8' TEMPLATE template0;"); err != nil {
+		"CREATE DATABASE "+pgIdent(scratch)+" ENCODING 'UTF8' TEMPLATE template0;\n"+
+		"REVOKE CONNECT, TEMPORARY ON DATABASE "+pgIdent(scratch)+" FROM PUBLIC;"); err != nil {
 		return err
 	}
 	drop := func() {
