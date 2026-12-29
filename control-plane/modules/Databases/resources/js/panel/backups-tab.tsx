@@ -30,6 +30,7 @@ import { formatBytes } from '@/lib/utils';
 import { Link } from '@inertiajs/react';
 import { Archive, CalendarClock, Download, FlaskConical, KeyRound, Play, Plus, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { databaseStatusLabel } from '../components/database-ui';
 import { AGE_IDENTITY, isKeyValue, needsIdentity, type BackupBackend, type BackupRow, type ScheduleRow } from '../types';
 import { mutate, useDatabasePanel, type DatabasePanelData } from './api';
 
@@ -603,7 +604,11 @@ export function DatabaseBackupsTab({ ctx }: ServiceTabProps) {
                     rowKey={(backup) => backup.id}
                     empty={{ icon: <Archive />, title: 'No backups yet', description: 'Back up now or add a schedule.', size: 'sm' }}
                     columns={[
-                        { id: 'status', header: 'Status', cell: (backup) => <StatusBadge status={backup.status} /> },
+                        {
+                            id: 'status',
+                            header: 'Status',
+                            cell: (backup) => <StatusBadge status={backup.status} label={databaseStatusLabel(backup.status)} />,
+                        },
                         {
                             id: 'created',
                             header: 'Taken',
@@ -674,7 +679,11 @@ export function DatabaseBackupsTab({ ctx }: ServiceTabProps) {
                         rows={data.restores}
                         rowKey={(restore) => restore.id}
                         columns={[
-                            { id: 'status', header: 'Status', cell: (restore) => <StatusBadge status={restore.status} /> },
+                            {
+                                id: 'status',
+                                header: 'Status',
+                                cell: (restore) => <StatusBadge status={restore.status} label={databaseStatusLabel(restore.status)} />,
+                            },
                             {
                                 id: 'what',
                                 header: 'Restore',

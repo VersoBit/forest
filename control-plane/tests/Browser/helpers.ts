@@ -26,12 +26,8 @@ export interface ShotOptions {
 }
 
 export async function open(browser: Browser, baseURL: string | undefined, options: OpenOptions = {}) {
-    const origin = new URL(baseURL ?? '').origin;
     const viewport =
-        options.viewport ??
-        (options.mobile
-            ? { width: 390, height: 844 }
-            : { width: options.width ?? 1440, height: options.height ?? 900 });
+        options.viewport ?? (options.mobile ? { width: 390, height: 844 } : { width: options.width ?? 1440, height: options.height ?? 900 });
 
     const context = await browser.newContext({
         baseURL,
@@ -43,6 +39,7 @@ export async function open(browser: Browser, baseURL: string | undefined, option
     });
 
     if (options.theme) {
+        const origin = new URL(baseURL ?? '').origin;
         await context.addCookies([{ name: 'appearance', value: options.theme, url: origin }]);
     }
 
@@ -97,10 +94,10 @@ export async function canvas(page: Page, project = 'Default'): Promise<string> {
 
 export async function gotoSiteSettings(page: Page, section?: string): Promise<void> {
     const pathname = new URL(page.url()).pathname;
-    const match = /\/service\/site\/[0-9a-z]{26}/i.exec(pathname);
+    const match = /^(.*\/service\/site\/[0-9a-z]{26})/i.exec(pathname);
     if (!match) throw new Error(`Not on a service site page: ${pathname}`);
 
-    await page.goto(`${match[0]}/settings${section ? `/${section}` : ''}`, { waitUntil: 'networkidle' });
+    await page.goto(`${match[1]}/settings${section ? `/${section}` : ''}`, { waitUntil: 'networkidle' });
 }
 
 export async function openSiteSettings(page: Page, server: string, site: RegExp | string, section?: string): Promise<void> {

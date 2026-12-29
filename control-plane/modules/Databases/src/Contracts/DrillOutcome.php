@@ -26,8 +26,9 @@ final class DrillOutcome
     public static function fromAgent(bool $succeeded, ?string $error, array $result, bool $hasDrillServer): self
     {
         $status = $succeeded ? DrillStatus::tryFrom((string) ($result['status'] ?? '')) : DrillStatus::Failed;
+        $missingOutcome = $status === null || $status === DrillStatus::Pending;
 
-        if ($status === null || $status === DrillStatus::Pending) {
+        if ($missingOutcome) {
             [$status, $error] = [DrillStatus::Failed, 'The agent reported no drill outcome.'];
         }
 
@@ -48,7 +49,7 @@ final class DrillOutcome
 
         return new self(
             status: $status,
-            error: $succeeded ? ($status === DrillStatus::Failed ? self::firstFailure($checks) : null) : $error,
+            error: $succeeded && ! $missingOutcome ? ($status === DrillStatus::Failed ? self::firstFailure($checks) : null) : $error,
             checks: $checks,
             reason: $reason,
             durationMs: isset($result['duration_ms']) ? (int) $result['duration_ms'] : null,

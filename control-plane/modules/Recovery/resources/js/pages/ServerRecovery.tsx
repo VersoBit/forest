@@ -267,7 +267,7 @@ function Progress({ recovery, onRetry }: { recovery: Recovery; onRetry: (step: s
             }
             aside={<StatusBadge status={recovery.status} />}
         >
-            <RecoverySteps steps={recovery.steps} onRetry={onRetry} />
+            <RecoverySteps steps={recovery.steps} onRetry={onRetry} showPendingItems />
         </Section>
     );
 }

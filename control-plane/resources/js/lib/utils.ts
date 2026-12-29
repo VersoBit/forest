@@ -15,8 +15,8 @@ export function cn(...inputs: ClassValue[]) {
     return twMerge(clsx(inputs));
 }
 
-/** Binary size for people: 1536 → "1.5 KB", null → "—". */
-export function formatBytes(bytes: number | null | undefined): string {
+/** Binary size for people: 1536 → "1.5 KB", -2048 → "-2.0 KB", null → "—". */
+export function formatBytes(bytes: number | null | undefined, options?: { decimals?: number }): string {
     if (bytes === null || bytes === undefined) {
         return '—';
     }
@@ -25,12 +25,14 @@ export function formatBytes(bytes: number | null | undefined): string {
     let value = bytes;
     let unit = 0;
 
-    while (value >= 1024 && unit < units.length - 1) {
+    while (Math.abs(value) >= 1024 && unit < units.length - 1) {
         value /= 1024;
         unit++;
     }
 
-    return `${value.toFixed(value >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`;
+    const decimals = unit === 0 ? 0 : (options?.decimals ?? (Math.abs(value) >= 10 ? 0 : 1));
+
+    return `${value.toFixed(decimals)} ${units[unit]}`;
 }
 
 /** Duration in milliseconds: 0.5 → "0.5 ms", 2500 → "2.50 s", 90000 → "1.5 min", null → "—". */
@@ -42,7 +44,7 @@ export function formatMs(ms: number | null | undefined): string {
     return `${ms.toFixed(ms >= 100 ? 0 : 1)} ms`;
 }
 
-/** Rate value: 4200 → "4.2k" (compact) or "4200.0" (plain, e.g. when the chart axis compacts itself). */
+/** Rate value: 4200 → "4.2k" (compact) or "4200" (plain, e.g. when the chart axis compacts itself). */
 export function formatRate(value: number, compact = true): string {
     if (compact && value >= 1000) return `${(value / 1000).toFixed(1)}k`;
 
