@@ -4,7 +4,6 @@ import { Segmented } from '@/components/forest/segmented';
 import { StatusBadge } from '@/components/forest/status';
 import { Tag } from '@/components/forest/tag';
 import { cn } from '@/lib/utils';
-import { formatDistanceToNowStrict } from 'date-fns';
 import {
     Activity,
     ChevronDown,
@@ -22,12 +21,7 @@ import {
 import { Fragment, useMemo, useState } from 'react';
 import { type Frame, type IssueKind, type IssuePriority, type IssueStatus } from '../types';
 
-export function formatMs(ms: number | null | undefined): string {
-    if (ms === null || ms === undefined) return '—';
-    if (ms >= 1000) return `${(ms / 1000).toFixed(ms >= 10_000 ? 0 : 2)} s`;
-
-    return `${ms.toFixed(ms >= 100 ? 0 : 1)} ms`;
-}
+export { formatCount, formatMs } from '@/lib/utils';
 
 /** Compact duration for chart axes ("600ms", "1.2s"). */
 export function formatMsShort(ms: number): string {
@@ -36,18 +30,10 @@ export function formatMsShort(ms: number): string {
     return `${ms.toFixed(ms >= 10 || ms === 0 ? 0 : 1)}ms`;
 }
 
-export function formatCount(value: number): string {
-    return new Intl.NumberFormat(undefined, { notation: value >= 10_000 ? 'compact' : 'standard', maximumFractionDigits: 1 }).format(value);
-}
-
 export function formatPercent(ratio: number | null | undefined, digits = 2): string {
     if (ratio === null || ratio === undefined || Number.isNaN(ratio)) return '—';
 
     return `${(ratio * 100).toFixed(ratio === 0 ? 0 : digits)}%`;
-}
-
-export function ago(iso: string | null): string {
-    return iso ? `${formatDistanceToNowStrict(new Date(iso))} ago` : 'never';
 }
 
 const STATUS: Record<IssueStatus, { status: string; label: string }> = {

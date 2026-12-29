@@ -9,6 +9,17 @@ export function defaultEnvironment(project: ForestProject): ForestEnvironment | 
     return project.environments.find((env) => env.is_production) ?? project.environments[0] ?? null;
 }
 
+/** Handle of a service name as `${{ service.KEY }}` references use it (matches Projects' Service::handle). */
+export function serviceHandle(name: string): string {
+    return name
+        .trim()
+        .replace(/[_.]/g, '-')
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
+}
+
 export function currentProject(forest: ForestShared | null | undefined): { project: ForestProject | null; environment: ForestEnvironment | null } {
     if (!forest) return { project: null, environment: null };
     const project = forest.projects.find((item) => item.id === forest.current.project_id) ?? null;

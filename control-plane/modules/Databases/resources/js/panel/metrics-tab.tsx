@@ -1,7 +1,7 @@
-import { Callout, IconButton, MetricChart, Segmented, SkeletonRows, type MetricSeries } from '@/components/forest';
+import { Callout, IconButton, MetricChart, Segmented, SkeletonRows, chartTimeFormat, type MetricSeries } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { type ServiceTabProps } from '@/lib/registry';
-import { format } from 'date-fns';
+import { formatBytes } from '@/lib/utils';
 import { RotateCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
@@ -15,7 +15,7 @@ import {
     splitBy,
     type DatabaseMetricsResponse,
 } from '../observability';
-import { formatBytes, useDatabasePanel } from './api';
+import { useDatabasePanel } from './api';
 
 const RANGES = ['1h', '6h', '24h', '7d'] as const;
 type Range = (typeof RANGES)[number];
@@ -47,7 +47,7 @@ export function DatabaseMetricsTab({ ctx }: ServiceTabProps) {
     const charts = useMemo(() => data?.charts ?? {}, [data]);
     const engine = panel.data?.instance.engine;
     const keyValue = engine === 'redis' || engine === 'valkey';
-    const timeFormat = (value: number | string) => format(new Date(Number(value) * 1000), range === '7d' ? 'MMM d HH:mm' : 'HH:mm');
+    const timeFormat = chartTimeFormat(range);
 
     const view = useMemo(() => {
         const connections = splitBy(charts.connections, 'forest_db_connection_state', 5);

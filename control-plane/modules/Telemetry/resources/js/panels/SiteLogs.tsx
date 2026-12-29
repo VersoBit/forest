@@ -5,7 +5,7 @@ import { FileText } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { BackendError, NotConfigured } from '../components/backend-state';
 import { LogSourcesDialog } from '../components/log-sources-dialog';
-import { LogStreamView, useLogStream, type LogFilters } from '../components/log-stream';
+import { LogStream, serverNameMap, useLogStream, type LogFilters } from '../components/log-stream';
 import { useSiteTelemetryContext } from '../components/site-context';
 import { sourceFilters, sourceOptions, type SourceChoice } from '../log-sources';
 
@@ -41,7 +41,7 @@ export default function SiteLogs({ siteId, composeService, onClearComposeService
     );
     const stream = useLogStream(filters, { enabled: configured, follow: following });
     const servers = useMemo(() => (context.status === 'ready' ? context.data.servers : []), [context]);
-    const serverNames = useMemo(() => Object.fromEntries(servers.map((item) => [item.id.toLowerCase(), item.name])), [servers]);
+    const serverNames = useMemo(() => serverNameMap(servers), [servers]);
 
     if (context.status === 'loading') return <SkeletonRows rows={8} />;
     if (context.status === 'error') return <BackendError size="sm" backend="Loki" error={context.error} onRetry={retryContext} />;
@@ -49,15 +49,10 @@ export default function SiteLogs({ siteId, composeService, onClearComposeService
     if (stream.state.status === 'error') return <BackendError size="sm" backend="Loki" error={stream.state.error} onRetry={stream.retry} />;
 
     return (
-        <LogStreamView
-            lines={stream.lines}
-            live={stream.live}
+        <LogStream
+            stream={stream}
             following={following}
             onFollowChange={setFollowing}
-            olderCursor={stream.olderCursor}
-            loadingOlder={stream.loadingOlder}
-            onLoadOlder={() => void stream.loadOlder()}
-            loading={stream.state.status === 'loading'}
             serverNames={serverNames}
             height="min(640px, calc(100vh - 16rem))"
             emptyText="No log lines from this site in this time range."
