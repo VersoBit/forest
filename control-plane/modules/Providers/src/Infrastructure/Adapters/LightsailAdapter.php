@@ -31,8 +31,6 @@ final class LightsailAdapter extends HttpProviderAdapter
 
     private const BLUEPRINTS = ['ubuntu_22_04' => '22.04', 'ubuntu_24_04' => '24.04', 'ubuntu_26_04' => '26.04'];
 
-    private string $currentRegion;
-
     /**
      * @param  array<string, int>  $http
      */
@@ -44,7 +42,6 @@ final class LightsailAdapter extends HttpProviderAdapter
         array $http = [],
     ) {
         parent::__construct($http);
-        $this->currentRegion = $region;
     }
 
     public function type(): ProviderType
@@ -183,16 +180,9 @@ final class LightsailAdapter extends HttpProviderAdapter
         return "{$this->region}:{$keyPairName}";
     }
 
-    public function deleteSshKey(string $id): void
-    {
-        [$region, $name] = $this->splitId($id);
-
-        $this->op('DeleteKeyPair', ['keyPairName' => $name], $region, allowNotFound: true);
-    }
-
     protected function client(): PendingRequest
     {
-        return Http::baseUrl($this->endpoint($this->currentRegion));
+        return Http::baseUrl($this->endpoint($this->region));
     }
 
     protected function errorMessage(Response $response): string
@@ -209,7 +199,6 @@ final class LightsailAdapter extends HttpProviderAdapter
     private function op(string $operation, array $payload, ?string $region = null, bool $allowNotFound = false): ?Response
     {
         $region ??= $this->region;
-        $this->currentRegion = $region;
         $url = rtrim($this->endpoint($region), '/').'/';
         $body = json_encode($payload === [] ? new stdClass : $payload, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         $idempotent = str_starts_with($operation, 'Get') || str_starts_with($operation, 'Delete');

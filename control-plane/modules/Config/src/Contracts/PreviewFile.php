@@ -21,10 +21,4 @@ final readonly class PreviewFile
         public string $raw,
         public string $format,
     ) {}
-
-    /** The units a preview runs from the file. */
-    public function units(): array
-    {
-        return array_keys((array) ($this->resolved['units'] ?? []));
-    }
 }

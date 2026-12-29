@@ -3,7 +3,7 @@
 use Forest\Edge\Domain\Certificates\PemCertificate;
 use Forest\Edge\Domain\Models\Certificate;
 use Forest\Edge\Http\Rules\Cidr;
-use Forest\Edge\Infrastructure\PayloadHash;
+use Forest\Kernel\Support\PayloadHash;
 
 require_once __DIR__.'/../Support/helpers.php';
 

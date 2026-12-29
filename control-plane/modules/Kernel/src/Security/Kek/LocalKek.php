@@ -35,11 +35,6 @@ final class LocalKek implements KeyEncryptionKey
         return self::PROVIDER;
     }
 
-    public function path(): string
-    {
-        return $this->path;
-    }
-
     public function id(): string
     {
         return self::fingerprint($this->key());

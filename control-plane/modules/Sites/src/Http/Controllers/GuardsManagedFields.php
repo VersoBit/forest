@@ -4,7 +4,6 @@ namespace Forest\Sites\Http\Controllers;
 
 use Forest\Config\Contracts\ManagedFields;
 use Forest\Config\Contracts\ManagedResources;
-use Forest\Config\Contracts\Pointer;
 use Forest\Sites\Domain\Models\Site;
 use Illuminate\Validation\ValidationException;
 
@@ -63,11 +62,5 @@ trait GuardsManagedFields
                 throw ValidationException::withMessages(['exposed' => $managed->badge().': the exposed variables are set by the file.']);
             }
         }
-    }
-
-    /** Pointer of an env key, for tests and payloads. */
-    private static function envPointer(string $key): string
-    {
-        return '/env/'.Pointer::escape($key);
     }
 }

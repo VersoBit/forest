@@ -419,7 +419,7 @@ final class DatabasesReconciler implements Reconcilable, ValidatesConfig
 
             if ($whole?->op === ChangeOp::Delete || $whole?->op === ChangeOp::Detach) {
                 $this->detachInstance($scope, $ctx, $unit, $instance);
-                $instance->forceFill(['status_message' => "Detached from {$this->fileName()} (unit {$unit}): it keeps running and keeps its data; it is no longer managed by the file."])->save();
+                $instance->forceFill(['status_message' => 'Detached from forest.yaml (unit '.$unit.'): it keeps running and keeps its data; it is no longer managed by the file.'])->save();
 
                 continue;
             }
@@ -1163,11 +1163,6 @@ final class DatabasesReconciler implements Reconcilable, ValidatesConfig
                 return [$column * 300, $row * 160];
             }
         }
-    }
-
-    private function fileName(): string
-    {
-        return 'forest.yaml';
     }
 
     private static function server(string $pointer, string $name): ConfigIssue

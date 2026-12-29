@@ -65,9 +65,6 @@ class Preview extends Model
 
     public const CLOSED = 'closed';
 
-    /** Statuses holding resources (count against the limit). */
-    public const RUNNING = [self::CREATING, self::DEPLOYING, self::READY, self::FAILED];
-
     protected $table = 'previews_previews';
 
     /** @var list<string> */
@@ -94,11 +91,6 @@ class Preview extends Model
             'last_activity_at' => 'datetime',
             'closed_at' => 'datetime',
         ];
-    }
-
-    public function isRunning(): bool
-    {
-        return in_array($this->status, self::RUNNING, true);
     }
 
     public function label(): string

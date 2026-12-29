@@ -143,32 +143,11 @@ final class PayloadCompatibility
     ];
 
     /**
-     * feature => [command type => [top-level field => the value agents without the feature get]].
-     *
-     * @var array<string, array<string, array<string, mixed>>>
-     */
-    public const VALUES = [];
-
-    /**
      * @param  list<string>  $features  the agent's reported features
      */
     public static function adapt(string $type, object $document, array $features): object
     {
         self::refuseUnsupported($type, $document, $features);
-
-        // Values only an agent with the feature may get: older agents get the safe value instead (the field itself is
-        // understood).
-        foreach (self::VALUES as $feature => $commands) {
-            if (in_array($feature, $features, true) || ! isset($commands[$type])) {
-                continue;
-            }
-
-            foreach ($commands[$type] as $field => $value) {
-                if (property_exists($document, $field)) {
-                    $document->{$field} = $value;
-                }
-            }
-        }
 
         foreach (self::DROP as $feature => $commands) {
             if (in_array($feature, $features, true) || ! isset($commands[$type])) {

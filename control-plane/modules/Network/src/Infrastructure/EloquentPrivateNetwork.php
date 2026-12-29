@@ -9,16 +9,6 @@ use Forest\Network\Domain\Models\PrivateNetworkMember;
 
 final class EloquentPrivateNetwork implements PrivateNetwork
 {
-    public function addressOf(string $serverId, ?string $networkId = null): ?string
-    {
-        return PrivateNetworkMember::query()
-            ->where('server_id', $serverId)
-            ->when($networkId !== null, fn ($q) => $q->where('network_id', $networkId))
-            ->orderBy('created_at')
-            ->orderBy('id')
-            ->value('address');
-    }
-
     public function networksOf(string $serverId): array
     {
         return PrivateNetworkMember::query()

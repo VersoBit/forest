@@ -140,9 +140,6 @@ it('reuses or uploads profile ssh keys', function () {
     expect(linode()->uploadSshKey('dev', PROVIDERS_TEST_KEY))->toBe('6');
 
     Http::assertSent(fn (Request $r) => $r->method() === 'POST' && $r['label'] === 'dev');
-
-    linode()->deleteSshKey('6');
-    Http::assertSent(fn (Request $r) => $r->method() === 'DELETE' && str_ends_with($r->url(), '/profile/sshkeys/6'));
 });
 
 it('sanitizes labels to Linode rules (no consecutive separators, 3-64 chars)', function (string $name, string $label) {
