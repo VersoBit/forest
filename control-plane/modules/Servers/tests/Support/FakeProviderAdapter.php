@@ -66,4 +66,6 @@ final class FakeProviderAdapter implements ProviderAdapter
     {
         return $this->gateway->uploadedKeys[$publicKey] ??= 'key-'.(count($this->gateway->uploadedKeys) + 1);
     }
+
+    public function deleteSshKey(string $id): void {}
 }

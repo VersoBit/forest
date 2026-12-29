@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -15,7 +16,12 @@ import (
 func fakeDockerFollower(t *testing.T, meta map[string]any, labels map[string]string, onList func(*http.Request), logs func(http.ResponseWriter, *http.Request), want int) *memSink {
 	t.Helper()
 	id, _ := meta["Id"].(string)
-	sock := filepath.Join(t.TempDir(), "docker.sock")
+	dir, err := os.MkdirTemp("", "fd-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	sock := filepath.Join(dir, "d.sock")
 	l, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatal(err)
