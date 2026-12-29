@@ -20,7 +20,34 @@ it('refuses Forest networks, whatever they are called in the file', function (st
     'external by key' => "  forest-env-01hzyenv000000000000000001:\n    external: true\n",
     'external by name' => "  db:\n    external: true\n    name: forest-env-01hzyenv000000000000000001\n",
     'legacy external name' => "  db:\n    external:\n      name: forest-edge\n",
+    'legacy external empty map' => "  forest-env-01hzyenv000000000000000001:\n    external: {}\n",
+    'empty name with external true' => "  forest-edge:\n    name: \"\"\n    external: true\n",
+    'empty name with legacy external name' => "  db:\n    name: \"\"\n    external:\n      name: forest-edge\n",
+    'safe key with legacy external name' => "  safe:\n    name: \"\"\n    external:\n      name: forest-edge\n",
+    'empty legacy external name by key' => "  forest-env-01hzyenv000000000000000001:\n    external:\n      name: \"\"\n",
     'own network named like one' => "  db:\n    name: forest-env-01hzyenv000000000000000001\n",
+]);
+
+it('refuses network_mode naming a Forest network, whatever the case', function (string $mode) {
+    expect(implode(' ', compose_errors("services:\n  app:\n    image: nginx\n    network_mode: {$mode}\n")))
+        ->toContain("Forest's networks are not available to compose files");
+})->with([
+    'underscore' => 'forest_backend',
+    'hyphen' => 'forest-edge',
+    'environment network' => 'forest-env-01hzyenv000000000000000001',
+    'uppercase' => 'FOREST-env-123',
+]);
+
+it('allows non-Forest networks and built-in network modes', function (string $yaml) {
+    expect(compose_errors($yaml))->toBe([]);
+})->with([
+    'empty name falls back to safe key' => "services:\n  app:\n    image: nginx\n    networks: [safe]\nnetworks:\n  safe:\n    name: \"\"\n    external: true\n",
+    'legacy external with empty name falls back to safe key' => "services:\n  app:\n    image: nginx\nnetworks:\n  safe:\n    external:\n      name: \"\"\n",
+    'non-Forest external network' => "services:\n  app:\n    image: nginx\n    networks: [proxy]\nnetworks:\n  proxy:\n    external:\n      name: traefik_proxy\n",
+    'network_mode none' => "services:\n  app:\n    image: nginx\n    network_mode: none\n",
+    'network_mode bridge' => "services:\n  app:\n    image: nginx\n    network_mode: bridge\n",
+    'network_mode default' => "services:\n  app:\n    image: nginx\n    network_mode: default\n",
+    'network_mode service of this file' => "services:\n  app:\n    image: nginx\n  sidecar:\n    image: busybox\n    network_mode: service:app\n",
 ]);
 
 it('refuses namespaces of containers outside the stack, and service: names that are not in it', function () {

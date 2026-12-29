@@ -73,6 +73,15 @@ func (g *cpGuard) network(what, name string) error {
 	return nil
 }
 
+// composeNetworkMode refuses a network_mode naming Forest's networks (the control plane's forest_* project networks
+// and environment networks forest-env-*), plus whatever g.network refuses.
+func (g *cpGuard) composeNetworkMode(what, name string) error {
+	if strings.HasPrefix(strings.ToLower(name), "forest") {
+		return notAllowed(what, "network %s (the control plane's)", name)
+	}
+	return g.network(what, name)
+}
+
 func (g *cpGuard) volume(what, name string) error {
 	if g.ownName(name) {
 		return notAllowed(what, "volume %s (the control plane's)", name)
@@ -107,6 +116,18 @@ func (g *cpGuard) namespace(what, field, v string) error {
 		return g.container(what, field, c)
 	}
 	return nil
+}
+
+// networkModeIsName reports whether a network_mode names a Docker network rather than a built-in mode or another
+// container/service namespace.
+func networkModeIsName(mode string) bool {
+	switch {
+	case mode == "" || mode == "none" || mode == "bridge" || mode == "default" || mode == "host":
+		return false
+	case strings.HasPrefix(mode, "container:") || strings.HasPrefix(mode, "service:"):
+		return false
+	}
+	return true
 }
 
 // bind checks a bind mount's host path (symlinks resolved on the host, so a link planted in a release directory
@@ -207,6 +228,11 @@ func (s *Service) checkResolved(ctx context.Context, project string, cfg resolve
 				return err
 			}
 		}
+		if networkModeIsName(sv.NetworkMode) {
+			if err := g.composeNetworkMode(what, sv.NetworkMode); err != nil {
+				return err
+			}
+		}
 		if err := checkCaps(what, sv.CapAdd); err != nil {
 			return err
 		}
@@ -217,6 +243,9 @@ func (s *Service) checkResolved(ctx context.Context, project string, cfg resolve
 			n := cfg.Networks[key].Name
 			if n == "" {
 				n = project + "_" + key
+			}
+			if EnvironmentNetworkRe.MatchString(n) {
+				return notAllowed(what, "network %s (the control plane's)", n)
 			}
 			if err := g.network(what, n); err != nil {
 				return err

@@ -83,7 +83,14 @@ final class YamlComposeInspector implements ComposeInspector
         foreach ((array) ($doc['networks'] ?? []) as $key => $network) {
             $network = is_array($network) ? $network : [];
             $external = $network['external'] ?? false;
-            $real = is_string($network['name'] ?? null) ? $network['name'] : (is_array($external) && is_string($external['name'] ?? null) ? $external['name'] : ((($external === true) ? (string) $key : null)));
+            // The Docker network behind a key, matching ComposeNetworks::realName(): a non-empty `name:` wins, then
+            // the legacy `external: {name: x}`, then an external network's key; else Compose's <project>_<key>.
+            $real = match (true) {
+                is_string($network['name'] ?? null) && $network['name'] !== '' => $network['name'],
+                is_array($external) && is_string($external['name'] ?? null) && $external['name'] !== '' => $external['name'],
+                $external === true || is_array($external) => (string) $key,
+                default => null,
+            };
 
             if ($real !== null && str_starts_with(strtolower($real), 'forest')) {
                 $errors[] = "Network {$key} is {$real}: Forest's networks are not available to compose files (Forest connects the stack to its environment's network itself).";
@@ -140,8 +147,12 @@ final class YamlComposeInspector implements ComposeInspector
 
                 if (str_starts_with($mode, 'container:')) {
                     $errors[] = "Service {$name}: {$key}: {$mode} shares another container's namespace; only services of this file can (service:<name>).";
-                } elseif (str_starts_with($mode, 'service:') && ! array_key_exists(substr($mode, 8), (array) $definitions)) {
-                    $errors[] = "Service {$name}: {$key}: {$mode} names no service of this file.";
+                } elseif (str_starts_with($mode, 'service:')) {
+                    if (! array_key_exists(substr($mode, 8), (array) $definitions)) {
+                        $errors[] = "Service {$name}: {$key}: {$mode} names no service of this file.";
+                    }
+                } elseif ($key === 'network_mode' && str_starts_with(strtolower($mode), 'forest')) {
+                    $errors[] = "Service {$name}: network_mode {$mode}: Forest's networks are not available to compose files (Forest connects the stack to its environment's network itself).";
                 }
             }
 
