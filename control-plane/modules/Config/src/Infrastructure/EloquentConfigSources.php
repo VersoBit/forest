@@ -17,11 +17,6 @@ final class EloquentConfigSources implements ConfigSources
         private readonly SiteDirectory $sites,
     ) {}
 
-    public function enabledForProject(string $projectId): bool
-    {
-        return ConfigSource::enabledFor($projectId) !== null;
-    }
-
     /**
      * **[decision]** Config deploys a site on push when the file created it, or when the site is a unit of the latest
      * file whose phase A committed in its environment (an applied run, or one whose deployment failed afterwards: the

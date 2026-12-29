@@ -5,6 +5,7 @@ namespace Forest\Config\Application\Validation;
 use Forest\Config\Application\Planning\Reconcilers;
 use Forest\Config\Contracts\ConfigIssue;
 use Forest\Config\Contracts\ConfigScope;
+use Forest\Config\Contracts\Diff;
 use Forest\Config\Contracts\Pointer;
 use Forest\Config\Contracts\ValidatesConfig;
 use Forest\Projects\Contracts\Data\ServiceData;
@@ -99,7 +100,7 @@ final class SemanticValidator
                 continue;
             }
 
-            $value = (string) (self::at($resolved, $warning->pointer) ?? '');
+            $value = (string) (Diff::at($resolved, $warning->pointer) ?? '');
             preg_match_all(VariableReferences::PATTERN, $value, $matches, PREG_SET_ORDER);
             $missing = [];
 
@@ -140,23 +141,5 @@ final class SemanticValidator
     private static function server(string $pointer, string $name): ConfigIssue
     {
         return ConfigIssue::error('name.server', $pointer, "No server named \"{$name}\" is attached to this project (a server hosting one of its services, or one an admin allows in Project settings → Config as code).");
-    }
-
-    /**
-     * @param  array<string, mixed>  $document
-     */
-    private static function at(array $document, string $pointer): mixed
-    {
-        $cur = $document;
-
-        foreach (Pointer::tokens($pointer) as $token) {
-            if (! is_array($cur) || ! array_key_exists($token, $cur)) {
-                return null;
-            }
-
-            $cur = $cur[$token];
-        }
-
-        return $cur;
     }
 }

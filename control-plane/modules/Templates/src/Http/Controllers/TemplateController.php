@@ -5,7 +5,6 @@ namespace Forest\Templates\Http\Controllers;
 use Forest\Identity\Contracts\CurrentOrganization;
 use Forest\Identity\Contracts\OrganizationAccess;
 use Forest\Kernel\Http\Controller;
-use Forest\Projects\Contracts\ProjectDirectory;
 use Forest\Templates\Application\Actions\DeployTemplate;
 use Forest\Templates\Application\Catalog\Catalog;
 use Forest\Templates\Application\Catalog\TemplateRepository;
@@ -35,7 +34,7 @@ final class TemplateController extends Controller
     /**
      * GET /templates — the full-page gallery; JSON (catalog + custom summaries) for the Create picker.
      */
-    public function index(Request $request, ProjectDirectory $projects): Response|JsonResponse
+    public function index(Request $request): Response|JsonResponse
     {
         $organizationId = $this->organization->requireId();
         $this->access->authorize($request->user(), $organizationId, TemplatesServiceProvider::VIEW);

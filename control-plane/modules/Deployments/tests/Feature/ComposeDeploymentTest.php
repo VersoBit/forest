@@ -328,7 +328,7 @@ it('deploys a service split out at the stack\'s creation first, then the stack, 
         ->and($api[0]->status)->toBe(DeploymentStatus::Succeeded)
         ->and($stack)->toHaveCount(2)
         ->and($stack[1]->status)->toBe(DeploymentStatus::Succeeded)
-        ->and($stack[1]->setting('awaits_site'))->toBeNull();
+        ->and($stack[1]->setting('awaits_sites'))->toBeNull();
 
     // Another deploy of the site doesn't redeploy the stack again.
     app(TriggerDeployment::class)(app(SiteDirectory::class)->find($split->id), Trigger::Manual);
@@ -474,7 +474,7 @@ it('follows a stack up only after a recent stop for its site, and never over a n
     $stop = fn (array $attributes) => Deployment::query()->create([
         'organization_id' => $world->site->organization_id, 'site_id' => $world->site->id, 'site_slug' => $world->site->slug,
         'number' => (int) Deployment::query()->where('site_id', $world->site->id)->max('number') + 1, 'trigger' => Trigger::Manual,
-        'status' => DeploymentStatus::Failed, 'settings' => ['awaits_site' => $split->id], 'error' => 'waits', ...$attributes,
+        'status' => DeploymentStatus::Failed, 'settings' => ['awaits_sites' => [$split->id]], 'error' => 'waits', ...$attributes,
     ]);
     $deploySite = function () use ($world, $split) {
         app(TriggerDeployment::class)(app(SiteDirectory::class)->find($split->id), Trigger::Manual);

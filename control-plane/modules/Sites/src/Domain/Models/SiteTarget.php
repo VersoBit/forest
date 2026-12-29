@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property TargetRole $role
  * @property TargetStatus $status
  * @property ?string $status_message
- * @property ?string $step user | pool | cleanup
+ * @property ?string $step user | pool | runtime
  * @property ?string $command_id
  */
 class SiteTarget extends Model
@@ -31,8 +31,6 @@ class SiteTarget extends Model
 
     /** Installing the site's JavaScript runtime (Bun / Deno). */
     public const STEP_RUNTIME = 'runtime';
-
-    public const STEP_CLEANUP = 'cleanup';
 
     protected $table = 'sites_targets';
 

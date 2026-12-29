@@ -274,13 +274,6 @@ final class EloquentSourceControlGateway implements SourceControlGateway
         return $data ?? $webhook?->toData() ?? new WebhookData('', $connectionId, $repository, '', false);
     }
 
-    public function cloneUrl(string $connectionId, string $repository): string
-    {
-        $connection = $this->find($connectionId);
-
-        return $this->client($connection)->sshUrl($connection, $repository);
-    }
-
     public function checkoutCredentials(string $connectionId, string $repository, ?string $deployKeyId = null): CheckoutCredentials
     {
         $connection = $this->find($connectionId);
