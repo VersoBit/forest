@@ -13,14 +13,6 @@ import (
 	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
 
-func stepLines(p Plan) []string {
-	var out []string
-	for _, s := range p.Steps {
-		out = append(out, strings.Join(s.Cmd, " "))
-	}
-	return out
-}
-
 func TestDetectFixtures(t *testing.T) {
 	cases := []struct {
 		fixture, hint string

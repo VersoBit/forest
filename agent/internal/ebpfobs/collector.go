@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"os"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/VersoBit/forest/agent/internal/hostfs"
 	"github.com/VersoBit/forest/agent/internal/metrics"
+	"github.com/VersoBit/forest/agent/internal/otlp"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 )
@@ -422,31 +424,31 @@ func cgroupID(fs hostfs.FS, dir string) uint64 {
 // attribution builds the lookup tables from the workload collector's last pass (docs/plans/network/ebpf.md,
 // "Attribution"): container cgroups, site slices, native sites' processes, isolated sites' users, else the server.
 func attribution(fs hostfs.FS, snap metrics.NetSnapshot) *attributor {
-	host := &workload{id: "host", owner: "host", res: []*commonpb.KeyValue{str("service.name", hostService)},
-		attrs: workloadAttrs("host", "host"), inHost: true}
+	host := &workload{id: "host", owner: "host", res: []*commonpb.KeyValue{otlp.Str("service.name", hostService)},
+		attrs: otlp.WorkloadAttrs("host", "host"), inHost: true}
 	a := &attributor{byCg: map[uint64]*workload{}, byPid: map[uint32]*workload{}, byUID: map[uint32]*workload{}, host: host,
 		all: map[string]bool{"host": true}}
 	natives := map[string]*workload{}
 	native := func(slug string) *workload {
 		w := natives[slug]
 		if w == nil {
-			w = &workload{id: "native/" + slug, owner: "site/" + slug, res: []*commonpb.KeyValue{str("service.name", slug)},
-				attrs: workloadAttrs("processes", slug), inHost: true}
+			w = &workload{id: "native/" + slug, owner: "site/" + slug, res: []*commonpb.KeyValue{otlp.Str("service.name", slug)},
+				attrs: otlp.WorkloadAttrs("processes", slug), inHost: true}
 			natives[slug] = w
 			a.all[w.id] = true
 		}
 		return w
 	}
 	for _, ct := range snap.Containers {
-		attrs := workloadAttrs("container", ct.Name, str("container.id", ct.ID))
+		attrs := otlp.WorkloadAttrs("container", ct.Name, otlp.Str("container.id", ct.ID))
 		if ct.Service != "" {
-			attrs = append(attrs, str("forest.compose.service", ct.Service))
+			attrs = append(attrs, otlp.Str("forest.compose.service", ct.Service))
 		}
 		w := &workload{id: "ct/" + ct.ID, attrs: attrs}
 		if ct.DBInstance != "" {
-			w.owner, w.res = "db/"+ct.DBInstance, []*commonpb.KeyValue{str("service.name", dbService), str("forest.db.instance.id", ct.DBInstance)}
+			w.owner, w.res = "db/"+ct.DBInstance, []*commonpb.KeyValue{otlp.Str("service.name", dbService), otlp.Str("forest.db.instance.id", ct.DBInstance)}
 		} else {
-			w.owner, w.res = "site/"+ct.Site, []*commonpb.KeyValue{str("service.name", ct.Site)}
+			w.owner, w.res = "site/"+ct.Site, []*commonpb.KeyValue{otlp.Str("service.name", ct.Site)}
 		}
 		a.all[w.id] = true
 		if id := cgroupID(fs, ct.CgroupDir); id != 0 {
@@ -596,16 +598,16 @@ func (c *Collector) collectLocked() []*metricspb.ResourceMetrics {
 	}
 	c.prevPeers = prevPeers
 	for _, a := range foldPeers(aggs) {
-		kv := []*commonpb.KeyValue{str("forest.net.peer", a.label), str("forest.net.direction", a.dir)}
+		kv := []*commonpb.KeyValue{otlp.Str("forest.net.peer", a.label), otlp.Str("forest.net.direction", a.dir)}
 		c.add(a.w, "forest.net.tcp.retransmits", float64(a.d.Retrans), now, true, kv...)
-		c.add(a.w, "forest.net.tcp.resets", float64(a.d.RstSent), now, true, append(kv, str("forest.net.reset.direction", "sent"))...)
-		c.add(a.w, "forest.net.tcp.resets", float64(a.d.RstRecv), now, true, append(kv, str("forest.net.reset.direction", "received"))...)
-		peer := str("forest.net.peer", a.label)
-		c.add(a.w, "forest.net.tcp.connects", float64(a.d.Connects), now, true, peer, str("forest.net.outcome", "ok"))
-		c.add(a.w, "forest.net.tcp.connects", float64(a.d.ConnectFail), now, true, peer, str("forest.net.outcome", "failed"))
+		c.add(a.w, "forest.net.tcp.resets", float64(a.d.RstSent), now, true, append(kv, otlp.Str("forest.net.reset.direction", "sent"))...)
+		c.add(a.w, "forest.net.tcp.resets", float64(a.d.RstRecv), now, true, append(kv, otlp.Str("forest.net.reset.direction", "received"))...)
+		peer := otlp.Str("forest.net.peer", a.label)
+		c.add(a.w, "forest.net.tcp.connects", float64(a.d.Connects), now, true, peer, otlp.Str("forest.net.outcome", "ok"))
+		c.add(a.w, "forest.net.tcp.connects", float64(a.d.ConnectFail), now, true, peer, otlp.Str("forest.net.outcome", "failed"))
 		if a.d.RTTCount > 0 {
 			gauges = append(gauges, gaugePoint{w: a.w, name: "forest.net.tcp.peer.rtt",
-				v: float64(a.d.RTTSumUS) / float64(a.d.RTTCount) / 1e6, attrs: with(a.w.attrs, kv...)})
+				v: float64(a.d.RTTSumUS) / float64(a.d.RTTCount) / 1e6, attrs: otlp.With(a.w.attrs, kv...)})
 		}
 	}
 
@@ -648,7 +650,7 @@ func (c *Collector) collectLocked() []*metricspb.ResourceMetrics {
 			n    uint64
 		}{{"nxdomain", d.NXDomain}, {"servfail", d.ServFail}, {"refused", d.Refused}, {"other", d.OtherErr}} {
 			if f.n > 0 {
-				c.add(w, "forest.net.dns.failures", float64(f.n), now, false, str("forest.net.dns.error", f.kind))
+				c.add(w, "forest.net.dns.failures", float64(f.n), now, false, otlp.Str("forest.net.dns.error", f.kind))
 			}
 		}
 		if d.Queries > 0 {
@@ -673,7 +675,7 @@ func (c *Collector) collectLocked() []*metricspb.ResourceMetrics {
 	// Unanswered after dnsTimeout: a resolver that did not answer, or an answer the probe could not match (a reply from
 	// another socket). Counted apart (error "timeout"), never part of the failure alert.
 	for _, p := range late {
-		c.add(at.of(owner{CgID: p.K.CgID, UID: p.K.UID}), "forest.net.dns.failures", 1, now, false, str("forest.net.dns.error", "timeout"))
+		c.add(at.of(owner{CgID: p.K.CgID, UID: p.K.UID}), "forest.net.dns.failures", 1, now, false, otlp.Str("forest.net.dns.error", "timeout"))
 	}
 	byW := map[string]map[string]uint64{}
 	wls := map[string]*workload{}
@@ -691,7 +693,7 @@ func (c *Collector) collectLocked() []*metricspb.ResourceMetrics {
 			folded[c.names.label(id, name)] += q
 		}
 		for label, q := range folded {
-			c.add(wls[id], "forest.net.dns.name.queries", float64(q), now, true, str("forest.net.dns.name", label))
+			c.add(wls[id], "forest.net.dns.name.queries", float64(q), now, true, otlp.Str("forest.net.dns.name", label))
 		}
 	}
 	if n, err := c.src.SweepRunq(runqStale); err == nil && n > 0 {
@@ -701,13 +703,13 @@ func (c *Collector) collectLocked() []*metricspb.ResourceMetrics {
 	// The probe's own cost and the budget.
 	rt := c.src.Runtime()
 	spent := time.Since(start)
-	c.add(at.host, "forest.ebpf.cpu.time", spent.Seconds(), now, false, str("forest.ebpf.component", "agent"))
+	c.add(at.host, "forest.ebpf.cpu.time", spent.Seconds(), now, false, otlp.Str("forest.ebpf.component", "agent"))
 	for g, d := range rt {
 		prev := c.prevRuntime[g]
 		if d < prev {
 			prev = 0
 		}
-		c.add(at.host, "forest.ebpf.cpu.time", (d - prev).Seconds(), now, false, str("forest.ebpf.component", g))
+		c.add(at.host, "forest.ebpf.cpu.time", (d - prev).Seconds(), now, false, otlp.Str("forest.ebpf.component", g))
 		spent += d - prev
 	}
 	c.prevRuntime = rt
@@ -720,7 +722,7 @@ func (c *Collector) collectLocked() []*metricspb.ResourceMetrics {
 		if active[g] {
 			v = 1
 		}
-		gauges = append(gauges, gaugePoint{w: at.host, name: "forest.ebpf.active", v: v, attrs: []*commonpb.KeyValue{str("forest.ebpf.component", g)}})
+		gauges = append(gauges, gaugePoint{w: at.host, name: "forest.ebpf.active", v: v, attrs: []*commonpb.KeyValue{otlp.Str("forest.ebpf.component", g)}})
 	}
 	wall := now.Sub(c.lastPass)
 	c.lastPass = now
@@ -822,14 +824,12 @@ func (c *Collector) budget(spent, wall time.Duration) {
 	default:
 		return
 	}
-	for _, g := range c.src.Groups() {
-		if g == groupRunq {
-			c.src.Shed(groupRunq)
-			c.status.State, c.status.Detail, c.status.Programs = StateDegraded, "run-queue programs shed: "+detail, c.src.Groups()
-			c.costs = nil
-			c.log.Warn("eBPF probe over budget: run-queue programs detached", "overhead", detail)
-			return
-		}
+	if slices.Contains(c.src.Groups(), groupRunq) {
+		c.src.Shed(groupRunq)
+		c.status.State, c.status.Detail, c.status.Programs = StateDegraded, "run-queue programs shed: "+detail, c.src.Groups()
+		c.costs = nil
+		c.log.Warn("eBPF probe over budget: run-queue programs detached", "overhead", detail)
+		return
 	}
 	c.closeLocked()
 	c.autoDisabled = detail

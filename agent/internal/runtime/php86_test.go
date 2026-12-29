@@ -40,27 +40,10 @@ func suryHarness(t *testing.T, fingerprint string, fpmOffered bool) (*Runtime, *
 	key := suryTestKey(t)
 	installed := map[string]bool{"gpg": true, "ca-certificates": true}
 	alt := "Status: auto\nValue: /usr/bin/php8.5\n"
-	f := &runnertest.Fake{}
-	f.OnFunc("dpkg-query", func(c runnertest.Call) (runner.Result, error) {
-		var b strings.Builder
-		for _, a := range c.Args[2:] {
-			if installed[a] {
-				b.WriteString(a + "\tinstalled\t1\n")
-			}
+	f := phpAptFake(installed, func(pkg string) {
+		if pkg == "php8.6-cli" {
+			alt = "Status: manual\nValue: /usr/bin/php8.6\n" // Sury's postinst priority 86 would silently select it
 		}
-		return runner.Result{ExitCode: 1, Stdout: []byte(b.String())}, nil
-	})
-	f.OnFunc("apt-get install", func(c runnertest.Call) (runner.Result, error) {
-		for _, a := range c.Args {
-			if strings.HasPrefix(a, "-") || a == "install" {
-				continue
-			}
-			installed[a] = true
-			if a == "php8.6-cli" {
-				alt = "Status: manual\nValue: /usr/bin/php8.6\n" // Sury's postinst priority 86 would silently select it
-			}
-		}
-		return runner.Result{}, nil
 	})
 	f.On("apt-get update", runner.Result{})
 	f.OnFunc("apt-cache policy", func(c runnertest.Call) (runner.Result, error) {
@@ -102,30 +85,13 @@ func TestPHPInstallResolute85Then86UsesUbuntuArchiveAndPinnedSury(t *testing.T) 
 	alt := "Status: auto\nValue: /usr/bin/php8.5\n"
 	var ppaHits []string
 	var suryHits []string
-	f := &runnertest.Fake{}
-	f.OnFunc("dpkg-query", func(c runnertest.Call) (runner.Result, error) {
-		var b strings.Builder
-		for _, a := range c.Args[2:] {
-			if installed[a] {
-				b.WriteString(a + "\tinstalled\t1\n")
-			}
+	f := phpAptFake(installed, func(pkg string) {
+		if pkg == "php8.5-cli" {
+			alt = "Status: auto\nValue: /usr/bin/php8.5\n"
 		}
-		return runner.Result{ExitCode: 1, Stdout: []byte(b.String())}, nil
-	})
-	f.OnFunc("apt-get install", func(c runnertest.Call) (runner.Result, error) {
-		for _, a := range c.Args {
-			if strings.HasPrefix(a, "-") || a == "install" {
-				continue
-			}
-			installed[a] = true
-			if a == "php8.5-cli" {
-				alt = "Status: auto\nValue: /usr/bin/php8.5\n"
-			}
-			if a == "php8.6-cli" {
-				alt = "Status: manual\nValue: /usr/bin/php8.6\n" // Sury's postinst priority 86 would select 8.6
-			}
+		if pkg == "php8.6-cli" {
+			alt = "Status: manual\nValue: /usr/bin/php8.6\n" // Sury's postinst priority 86 would select 8.6
 		}
-		return runner.Result{}, nil
 	})
 	f.On("apt-get update", runner.Result{})
 	f.OnFunc("apt-cache policy", func(c runnertest.Call) (runner.Result, error) {

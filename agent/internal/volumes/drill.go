@@ -59,16 +59,16 @@ func (r *DrillResult) add(name string, passed bool, format string, a ...any) {
 func (s *Service) Drill(ctx context.Context, p DrillPayload, st commands.Stream) (any, error) {
 	start := time.Now()
 	if !idRe.MatchString(p.Drill) {
-		return nil, payloadErr("invalid drill id %q", p.Drill)
+		return nil, commands.PayloadErrorf("invalid drill id %q", p.Drill)
 	}
 	if p.Source.Kind != "url" || !strings.HasPrefix(p.Source.URL, "https://") {
-		return nil, payloadErr("source must be an https url")
+		return nil, commands.PayloadErrorf("source must be an https url")
 	}
-	if !shaRe.ok(p.SHA256) {
-		return nil, payloadErr("invalid sha256")
+	if !validSHA256(p.SHA256) {
+		return nil, commands.PayloadErrorf("invalid sha256")
 	}
 	if p.ArchiveBytes < 0 || p.UncompressedBytes < 0 || p.Checks.TolerancePercent < 0 || p.Checks.TolerancePercent > 100 {
-		return nil, payloadErr("sizes and the tolerance must be positive (tolerance at most 100)")
+		return nil, commands.PayloadErrorf("sizes and the tolerance must be positive (tolerance at most 100)")
 	}
 	if err := p.Encryption.Check(false); err != nil {
 		return nil, &commands.PayloadError{Err: err}

@@ -155,7 +155,7 @@ func (d *Deployer) Prepare(ctx context.Context, p PreparePayload, s commands.Str
 			}
 			res.Changed = true
 		}
-		want, err := relLink(inRelease, sharedTarget)
+		want, err := filepath.Rel(filepath.Dir(inRelease), sharedTarget)
 		if err != nil {
 			return nil, err
 		}
@@ -281,7 +281,7 @@ func (d *Deployer) Hook(ctx context.Context, p HookPayload, s commands.Stream) (
 		return nil, err
 	}
 	// Scripts read the site's .env (php artisan, node): its secrets are masked too.
-	redact.Add(ctx, d.envSecrets(p.Site, p.Mask)...)
+	redact.Add(ctx, d.SiteSecrets(p.Site, p.Mask)...)
 	if err := checkRelease(p.ReleaseID); err != nil {
 		return nil, err
 	}
@@ -518,15 +518,13 @@ func (d *Deployer) Prune(ctx context.Context, p PrunePayload, s commands.Stream)
 	return res, nil
 }
 
-var phpVersionRE = strings.NewReplacer(".", "")
-
 func (d *Deployer) reload(ctx context.Context, rs []Reload, s commands.Stream) error {
 	var errs []error
 	for _, r := range rs {
 		var err error
 		switch r.Kind {
 		case "php_fpm":
-			if _, perr := strconv.ParseFloat(r.Name, 64); perr != nil || phpVersionRE.Replace(r.Name) == "" {
+			if _, perr := strconv.ParseFloat(r.Name, 64); perr != nil {
 				err = fmt.Errorf("php_fpm reload needs a version name, got %q", r.Name)
 				break
 			}

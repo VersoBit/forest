@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -663,7 +664,7 @@ func cmdSSH(ctx context.Context, a *App, args []string) error {
 	if host == "" {
 		return fmt.Errorf("server %s has no address yet (status %s)", s.Name, s.Status)
 	}
-	u := firstNonEmpty(*user, s.SSHUser, "forest")
+	u := cmp.Or(*user, s.SSHUser, "forest")
 	argv := []string{"ssh"}
 	if s.SSHPort != 0 && s.SSHPort != 22 {
 		argv = append(argv, "-p", strconv.Itoa(s.SSHPort))
@@ -724,13 +725,4 @@ func shortSHA(s string) string {
 		return s[:7]
 	}
 	return dash(s)
-}
-
-func firstNonEmpty(v ...string) string {
-	for _, s := range v {
-		if s != "" {
-			return s
-		}
-	}
-	return ""
 }

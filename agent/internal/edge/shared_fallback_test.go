@@ -80,7 +80,7 @@ func TestRenderSharedFallbackBounded(t *testing.T) {
 	if normalMatch["expression"] != "{http.request.tls.server_name} == {http.request.host}" {
 		t.Fatalf("normal expression = %v", normalMatch["expression"])
 	}
-	if findID(normal, UpstreamsID("origin")) == nil {
+	if findConfigObject(normal, UpstreamsID("origin")) == nil {
 		t.Fatal("normal route lost its primary upstream handler")
 	}
 	// Redirect routes are normal TLS routes too.
@@ -194,7 +194,7 @@ func TestSetUpstreamsAtomicallySwapsPrimaryAndFallback(t *testing.T) {
 		t.Fatalf("loads=%d patches=%d, want one additional atomic load", fc.loads, fc.patches)
 	}
 	for _, id := range []string{UpstreamsID("origin"), FallbackUpstreamsID("origin")} {
-		node := findID(fc.cfg, id)
+		node := findConfigObject(fc.cfg, id)
 		if node == nil {
 			t.Fatalf("missing handler %s", id)
 		}
@@ -214,7 +214,7 @@ func TestSetUpstreamsRefusesLegacyFallbackWithoutMarker(t *testing.T) {
 	if _, err := m.Apply(context.Background(), fallbackPayload(), stream()); err != nil {
 		t.Fatal(err)
 	}
-	fallback := findID(fc.cfg, FallbackUpstreamsID("origin"))
+	fallback := findConfigObject(fc.cfg, FallbackUpstreamsID("origin"))
 	if fallback == nil {
 		t.Fatal("fallback handler missing")
 	}
@@ -245,7 +245,7 @@ func TestSetUpstreamsRollsBackRunningAndBootstrapOnPersistError(t *testing.T) {
 		t.Fatalf("loads = %d, want swap + rollback loads", fc.loads)
 	}
 	for _, id := range []string{UpstreamsID("origin"), FallbackUpstreamsID("origin")} {
-		node := findID(fc.cfg, id)
+		node := findConfigObject(fc.cfg, id)
 		if got := mustJSON(node["upstreams"]); got != `[{"dial":"127.0.0.1:3000"}]` {
 			t.Fatalf("running %s not rolled back: %s", id, got)
 		}

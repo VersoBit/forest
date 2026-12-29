@@ -61,7 +61,7 @@ func (db *DB) PITRBase(ctx context.Context, p PITRBasePayload, st commands.Strea
 		return nil, err
 	}
 	if isKeyValue(p.Engine) {
-		return nil, payloadErr("point-in-time recovery is for postgres, mysql and mariadb")
+		return nil, commands.PayloadErrorf("point-in-time recovery is for postgres, mysql and mariadb")
 	}
 	if err := checkDestination(p.Destination); err != nil {
 		return nil, err
@@ -222,19 +222,19 @@ func (p *PITRRestorePayload) validate() (time.Time, error) {
 		return time.Time{}, err
 	}
 	if isKeyValue(p.Instance.Engine) {
-		return time.Time{}, payloadErr("point-in-time recovery is for postgres, mysql and mariadb")
+		return time.Time{}, commands.PayloadErrorf("point-in-time recovery is for postgres, mysql and mariadb")
 	}
 	if p.Instance.PITR != nil && p.Instance.PITR.Enabled {
-		return time.Time{}, payloadErr("a restored instance starts without PITR")
+		return time.Time{}, commands.PayloadErrorf("a restored instance starts without PITR")
 	}
 	if p.Password == "" {
-		return time.Time{}, payloadErr("password is required")
+		return time.Time{}, commands.PayloadErrorf("password is required")
 	}
 	var target time.Time
 	if p.TargetTime != "" {
 		t, err := time.Parse(time.RFC3339Nano, p.TargetTime)
 		if err != nil {
-			return time.Time{}, payloadErr("target_time must be RFC 3339")
+			return time.Time{}, commands.PayloadErrorf("target_time must be RFC 3339")
 		}
 		target = t
 	}
@@ -242,7 +242,7 @@ func (p *PITRRestorePayload) validate() (time.Time, error) {
 		return time.Time{}, err
 	}
 	if p.Inspection.Password == "" {
-		return time.Time{}, payloadErr("inspection.password is required")
+		return time.Time{}, commands.PayloadErrorf("inspection.password is required")
 	}
 	for _, d := range p.Databases {
 		if err := checkIdent("database", d); err != nil {
@@ -254,20 +254,20 @@ func (p *PITRRestorePayload) validate() (time.Time, error) {
 	for i := range p.Segments {
 		s := &p.Segments[i]
 		if !segmentRe.MatchString(s.Name) || seen[s.Name] {
-			return time.Time{}, payloadErr("invalid or repeated segment name %q", s.Name)
+			return time.Time{}, commands.PayloadErrorf("invalid or repeated segment name %q", s.Name)
 		}
 		seen[s.Name] = true
 		objects = append(objects, &s.PITRObject)
 	}
 	for _, o := range objects {
 		if !strings.HasPrefix(o.URL, "https://") {
-			return time.Time{}, payloadErr("object urls must be https")
+			return time.Time{}, commands.PayloadErrorf("object urls must be https")
 		}
 		if !sha256Re.MatchString(o.SHA256) || !sha256Re.MatchString(o.PlaintextSHA256) {
-			return time.Time{}, payloadErr("every object needs its sha256 and plaintext_sha256")
+			return time.Time{}, commands.PayloadErrorf("every object needs its sha256 and plaintext_sha256")
 		}
 		if o.SizeBytes < 0 || o.PlaintextBytes < 0 {
-			return time.Time{}, payloadErr("sizes must be positive")
+			return time.Time{}, commands.PayloadErrorf("sizes must be positive")
 		}
 		o.Encryption = withIdentity(o.Encryption, p.Identity)
 		if err := o.Encryption.Check(false); err != nil {
@@ -590,7 +590,7 @@ func (db *DB) PITRPromote(ctx context.Context, p PITRPromotePayload, st commands
 		return nil, err
 	}
 	if isKeyValue(p.Engine) {
-		return nil, payloadErr("point-in-time recovery is for postgres, mysql and mariadb")
+		return nil, commands.PayloadErrorf("point-in-time recovery is for postgres, mysql and mariadb")
 	}
 	ids := []string{p.Instance}
 	if p.Stop != "" {
@@ -598,7 +598,7 @@ func (db *DB) PITRPromote(ctx context.Context, p PITRPromotePayload, st commands
 			return nil, err
 		}
 		if p.Stop == p.Instance {
-			return nil, payloadErr("an instance can't replace itself")
+			return nil, commands.PayloadErrorf("an instance can't replace itself")
 		}
 		ids = append(ids, p.Stop)
 	}

@@ -134,7 +134,7 @@ func (db *DB) Dump(ctx context.Context, instance, engine, database string, w io.
 		return err
 	}
 	if isKeyValue(engine) {
-		return payloadErr("engine %s has no database dump", engine)
+		return commands.PayloadErrorf("engine %s has no database dump", engine)
 	}
 	if err := checkIdent("database", database); err != nil {
 		return err
@@ -318,17 +318,6 @@ type RestoreResult struct {
 	Warnings   []string `json:"warnings,omitempty"`
 }
 
-type countingWriter struct {
-	w io.Writer
-	n int64
-}
-
-func (c *countingWriter) Write(p []byte) (int, error) {
-	n, err := c.w.Write(p)
-	c.n += int64(n)
-	return n, err
-}
-
 // Restore loads a backup into a database of the instance (created if missing; postgres objects are dropped first).
 // Redis / Valkey: the container is stopped, a one-off container of the same image replaces the data directory's
 // snapshot, and the instance starts again.
@@ -350,10 +339,10 @@ func (db *DB) Restore(ctx context.Context, p RestorePayload, st commands.Stream)
 		return nil, &commands.PayloadError{Err: err}
 	}
 	if !sha256Re.MatchString(p.SHA256) {
-		return nil, payloadErr("sha256 (of the stored file) is required")
+		return nil, commands.PayloadErrorf("sha256 (of the stored file) is required")
 	}
 	if p.ArchiveBytes < 0 {
-		return nil, payloadErr("archive_bytes must be positive")
+		return nil, commands.PayloadErrorf("archive_bytes must be positive")
 	}
 	if err := db.stagingRoom(p.ArchiveBytes); err != nil {
 		return nil, err
@@ -398,10 +387,20 @@ func (db *DB) restoreInto(ctx context.Context, container, engine, database, owne
 	if isKeyValue(engine) {
 		return in.n, in.check(db.restoreKeyValue(ctx, container, in, st))
 	}
+	if err := db.restoreSQL(ctx, container, engine, database, owner, swap, in, st); err != nil {
+		if err := in.check(err); err != nil {
+			return 0, fmt.Errorf("restore into %s: %w", database, err)
+		}
+	}
+	return in.n, nil
+}
+
+// restoreSQL loads a dump stream r into a SQL database in container: created first on MySQL / MariaDB, and on postgres
+// with swap into a scratch database renamed in on success.
+func (db *DB) restoreSQL(ctx context.Context, container, engine, database, owner string, swap bool, r io.Reader, st commands.Stream) error {
 	args := []string{"restore", "logical", "--database", database, "--in", "-"}
 	if engine == "postgres" {
 		if swap {
-			// Into a scratch database, swapped in only once complete: a failed restore leaves the database as it was.
 			args = append(args, "--swap")
 		}
 		if owner != "" {
@@ -410,14 +409,11 @@ func (db *DB) restoreInto(ctx context.Context, container, engine, database, owne
 	}
 	if engine != "postgres" || !swap {
 		if _, _, err := db.execIn(ctx, container, nil, nil, nil, "database", "create", "--name", database); err != nil {
-			return 0, err
+			return err
 		}
 	}
-	_, _, err = db.execIn(ctx, container, in, st.Stdout(), nil, args...)
-	if err := in.check(err); err != nil {
-		return 0, fmt.Errorf("restore into %s: %w", database, err)
-	}
-	return in.n, nil
+	_, _, err := db.execIn(ctx, container, r, st.Stdout(), nil, args...)
+	return err
 }
 
 // restoreKeyValue replaces a stopped Redis / Valkey container's snapshot through a one-off container with the same

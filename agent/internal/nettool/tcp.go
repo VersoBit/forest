@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/netip"
 	"os"
-	"strconv"
 	"syscall"
 	"time"
 )
@@ -95,5 +94,3 @@ func joinAddrs(addrs []netip.Addr) string {
 	}
 	return s
 }
-
-func portString(p int) string { return strconv.Itoa(p) }

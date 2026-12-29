@@ -91,10 +91,6 @@ var (
 	ifaceRe = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 )
 
-func perr(format string, a ...any) error {
-	return &commands.PayloadError{Err: fmt.Errorf(format, a...)}
-}
-
 // RenderRuleset renders the complete, deterministic nftables script for table inet forest.
 // The "declare empty, delete, redefine" preamble makes `nft -f` an atomic full replacement that works
 // whether or not the table exists, and never touches other tables (Docker's, distro defaults).
@@ -104,14 +100,14 @@ func RenderRuleset(p FirewallPayload) (string, error) {
 		policy = "drop"
 	}
 	if policy != "drop" && policy != "accept" {
-		return "", perr("invalid input_policy %q", policy)
+		return "", commands.PayloadErrorf("invalid input_policy %q", policy)
 	}
 	ssh := p.SSHPort
 	if ssh == 0 {
 		ssh = 22
 	}
 	if ssh < 1 || ssh > 65535 {
-		return "", perr("invalid ssh_port %d", ssh)
+		return "", commands.PayloadErrorf("invalid ssh_port %d", ssh)
 	}
 	var b strings.Builder
 	b.WriteString("#!/usr/sbin/nft -f\n# Managed by Forest (net.firewall.apply) — do not edit\n")
@@ -136,10 +132,10 @@ func RenderRuleset(p FirewallPayload) (string, error) {
 	seen := map[string]bool{}
 	for _, r := range p.Rules {
 		if !idRe.MatchString(r.ID) {
-			return "", perr("invalid rule id %q", r.ID)
+			return "", commands.PayloadErrorf("invalid rule id %q", r.ID)
 		}
 		if seen[r.ID] {
-			return "", perr("duplicate rule id %q", r.ID)
+			return "", commands.PayloadErrorf("duplicate rule id %q", r.ID)
 		}
 		seen[r.ID] = true
 		lines, err := renderRule(r, p.Counters)
@@ -179,7 +175,7 @@ func renderRule(r Rule, counters bool) ([]string, error) {
 		action = "accept"
 	}
 	if action != "accept" && action != "drop" && action != "reject" {
-		return nil, perr("rule %s: invalid action %q", r.ID, action)
+		return nil, commands.PayloadErrorf("rule %s: invalid action %q", r.ID, action)
 	}
 	proto := r.Protocol
 	if proto == "" {
@@ -189,7 +185,7 @@ func renderRule(r Rule, counters bool) ([]string, error) {
 	for _, p := range r.Ports {
 		m := portRe.FindStringSubmatch(p)
 		if m == nil {
-			return nil, perr("rule %s: invalid port %q", r.ID, p)
+			return nil, commands.PayloadErrorf("rule %s: invalid port %q", r.ID, p)
 		}
 		lo, _ := strconv.Atoi(m[1])
 		hi := lo
@@ -197,7 +193,7 @@ func renderRule(r Rule, counters bool) ([]string, error) {
 			hi, _ = strconv.Atoi(m[2])
 		}
 		if lo < 1 || hi > 65535 || lo > hi {
-			return nil, perr("rule %s: invalid port %q", r.ID, p)
+			return nil, commands.PayloadErrorf("rule %s: invalid port %q", r.ID, p)
 		}
 		ports = append(ports, p)
 	}
@@ -215,7 +211,7 @@ func renderRule(r Rule, counters bool) ([]string, error) {
 			l4 = "meta l4proto { tcp, udp } th dport " + set(ports)
 		}
 	default:
-		return nil, perr("rule %s: invalid protocol %q", r.ID, proto)
+		return nil, commands.PayloadErrorf("rule %s: invalid protocol %q", r.ID, proto)
 	}
 	var v4, v6 []string
 	for _, s := range r.Sources {
@@ -223,7 +219,7 @@ func renderRule(r Rule, counters bool) ([]string, error) {
 		if err != nil {
 			ip = net.ParseIP(s)
 			if ip == nil {
-				return nil, perr("rule %s: invalid source %q", r.ID, s)
+				return nil, commands.PayloadErrorf("rule %s: invalid source %q", r.ID, s)
 			}
 		}
 		if ip.To4() != nil {
@@ -235,7 +231,7 @@ func renderRule(r Rule, counters bool) ([]string, error) {
 	var prefix string
 	if r.Interface != "" {
 		if !ifaceRe.MatchString(r.Interface) {
-			return nil, perr("rule %s: invalid interface %q", r.ID, r.Interface)
+			return nil, commands.PayloadErrorf("rule %s: invalid interface %q", r.ID, r.Interface)
 		}
 		prefix = "iifname \"" + r.Interface + "\" "
 	}

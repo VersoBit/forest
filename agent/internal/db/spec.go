@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/VersoBit/forest/agent/internal/commands"
 	"github.com/VersoBit/forest/agent/internal/docker"
 )
 
@@ -129,51 +130,51 @@ func (s InstanceSpec) validate() error {
 		return err
 	}
 	if !versionRe.MatchString(s.Version) {
-		return payloadErr("invalid version %q", s.Version)
+		return commands.PayloadErrorf("invalid version %q", s.Version)
 	}
 	if s.Image == "" || strings.ContainsAny(s.Image, " \t\n@") {
-		return payloadErr("invalid image %q", s.Image)
+		return commands.PayloadErrorf("invalid image %q", s.Image)
 	}
 	// Database images only run pinned by digest (the control plane ships the list CI produced): never a tag as pulled.
 	if !digestRe.MatchString(s.Digest) {
-		return payloadErr("instance.digest: a pinned sha256 digest is required, got %q", s.Digest)
+		return commands.PayloadErrorf("instance.digest: a pinned sha256 digest is required, got %q", s.Digest)
 	}
 	if s.MemoryBytes < 32<<20 {
-		return payloadErr("memory_bytes must be at least 32 MiB")
+		return commands.PayloadErrorf("memory_bytes must be at least 32 MiB")
 	}
 	if s.HostPort < 0 || s.HostPort > 65535 {
-		return payloadErr("invalid host_port %d", s.HostPort)
+		return commands.PayloadErrorf("invalid host_port %d", s.HostPort)
 	}
 	if s.Network != "" && !envNetRe.MatchString(s.Network) {
-		return payloadErr("invalid network %q", s.Network)
+		return commands.PayloadErrorf("invalid network %q", s.Network)
 	}
 	for _, a := range s.Aliases {
 		if !aliasRe.MatchString(a) {
-			return payloadErr("invalid alias %q", a)
+			return commands.PayloadErrorf("invalid alias %q", a)
 		}
 	}
 	if s.Publish != nil {
 		if s.HostPort == 0 {
-			return payloadErr("publish needs host_port")
+			return commands.PayloadErrorf("publish needs host_port")
 		}
 		for _, a := range s.Publish.Addresses {
 			if !privateIPv4(a) {
-				return payloadErr("publish.addresses: %q is not a private IPv4 address (public access is publish.public)", a)
+				return commands.PayloadErrorf("publish.addresses: %q is not a private IPv4 address (public access is publish.public)", a)
 			}
 		}
 		for _, c := range s.Publish.AllowedSources {
 			if _, n, err := net.ParseCIDR(c); err != nil || n.IP.To4() == nil || n.String() != c {
-				return payloadErr("publish.allowed_sources: %q is not an IPv4 network in CIDR form", c)
+				return commands.PayloadErrorf("publish.allowed_sources: %q is not an IPv4 network in CIDR form", c)
 			}
 		}
 	}
 	if s.TLS != nil && (s.TLS.Certificate == "" || s.TLS.PrivateKey == "") {
-		return payloadErr("tls needs certificate and private_key")
+		return commands.PayloadErrorf("tls needs certificate and private_key")
 	}
 	if len(s.Settings) > 0 {
 		var m map[string]any
 		if err := json.Unmarshal(s.Settings, &m); err != nil {
-			return payloadErr("settings must be a JSON object")
+			return commands.PayloadErrorf("settings must be a JSON object")
 		}
 	}
 	return nil

@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -53,7 +54,7 @@ type snapMeta struct {
 
 func checkSnapshotID(id string) error {
 	if !idRe.MatchString(id) {
-		return payloadErr("invalid snapshot id %q", id)
+		return commands.PayloadErrorf("invalid snapshot id %q", id)
 	}
 	return nil
 }
@@ -325,7 +326,7 @@ func (s *Service) restore(ctx context.Context, p CreatePayload) (CreateResult, e
 		diff = append(diff, fmt.Sprintf("allow_hosts %v (snapshot: %v)", p.AllowHosts, m.AllowHosts))
 	}
 	if len(diff) > 0 {
-		return CreateResult{}, payloadErr("limits must equal snapshot %s's: %s", p.FromSnapshot, strings.Join(diff, ", "))
+		return CreateResult{}, commands.PayloadErrorf("limits must equal snapshot %s's: %s", p.FromSnapshot, strings.Join(diff, ", "))
 	}
 	hex := filepath.Base(filepath.Dir(m.Rootfs))
 	imu, _ := s.imgLocks.LoadOrStore(hex, &sync.Mutex{})
@@ -343,34 +344,13 @@ func (s *Service) restore(ctx context.Context, p CreatePayload) (CreateResult, e
 	if err := s.checkDisk(uint64(p.DiskMB)<<20, "the sandbox's disk"); err != nil {
 		return CreateResult{}, err
 	}
-	dir := s.dir(p.ID)
-	if err := os.MkdirAll(filepath.Join(dir, "bundle"), 0o700); err != nil {
-		return CreateResult{}, err
-	}
 	sb := &state{ID: p.ID, Image: m.Image, ImageDigest: m.ImageDigest, Rootfs: m.Rootfs, CPUs: m.CPUs, MemoryMB: m.MemoryMB,
 		DiskMB: m.DiskMB, Pids: m.Pids, Network: m.Network, AllowHosts: m.AllowHosts, ExpiresAt: p.ExpiresAt, FromSnapshot: m.SnapshotID}
-	if m.Network != NetNone {
-		s.netMu.Lock()
-		sb.IP, err = s.alloc.Allocate(p.ID)
-		s.netMu.Unlock()
-		if err != nil {
-			return CreateResult{}, err
-		}
-	}
-	if err := s.writeState(sb); err != nil {
-		return CreateResult{}, err
-	}
 	env := slices.Clone(m.Env)
-	for _, k := range sortedKeys(p.Env) {
+	for _, k := range slices.Sorted(maps.Keys(p.Env)) {
 		env = append(env, k+"="+p.Env[k])
 	}
-	if err := s.writeBundle(sb, env); err != nil {
-		return CreateResult{}, err
-	}
-	if err := s.setupNetwork(ctx, sb); err != nil {
-		return CreateResult{}, err
-	}
-	if err := s.start(ctx, p.ID, m.DiskMB, m.Network, "restore", "--image-path="+s.snapImage(m.SnapshotID)); err != nil {
+	if err := s.boot(ctx, sb, env, "restore", "--image-path="+s.snapImage(m.SnapshotID)); err != nil {
 		return CreateResult{}, err
 	}
 	sb.StartedAt = s.d.Now().UTC().Format(time.RFC3339)
@@ -521,7 +501,7 @@ func (s *Service) DBImport(ctx context.Context, p DBImportPayload, _ commands.St
 	switch p.Engine {
 	case "postgres", "mysql", "mariadb":
 	default:
-		return nil, payloadErr("engine must be postgres, mysql or mariadb")
+		return nil, commands.PayloadErrorf("engine must be postgres, mysql or mariadb")
 	}
 	if s.d.DB == nil {
 		return nil, errors.New("database imports are not available on this agent")

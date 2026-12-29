@@ -94,51 +94,50 @@ func (r RepoConfig) user() string {
 
 func (r RepoConfig) validate() error {
 	if strings.TrimSpace(r.Endpoint) == "" || strings.Contains(r.Endpoint, "://") || len(r.Endpoint) > 255 {
-		return payloadErr("kopia.endpoint must be host[:port] without scheme")
+		return commands.PayloadErrorf("kopia.endpoint must be host[:port] without scheme")
 	}
 	if !bucketRe.MatchString(r.Bucket) {
-		return payloadErr("invalid kopia.bucket %q", r.Bucket)
+		return commands.PayloadErrorf("invalid kopia.bucket %q", r.Bucket)
 	}
 	if len(r.Region) > 64 {
-		return payloadErr("invalid kopia.region")
+		return commands.PayloadErrorf("invalid kopia.region")
 	}
 	if len(r.Prefix) > 256 || strings.ContainsRune(r.Prefix, 0) {
-		return payloadErr("invalid kopia.prefix")
+		return commands.PayloadErrorf("invalid kopia.prefix")
 	}
 	if r.AccessKeyID == "" || r.SecretAccessKey == "" || len(r.Password) < 16 {
-		return payloadErr("kopia credentials and repository password (>=16 chars) are required")
+		return commands.PayloadErrorf("kopia credentials and repository password (>=16 chars) are required")
 	}
 	if !sourceHostRe.MatchString(r.SourceHost) {
-		return payloadErr("invalid kopia.source_host %q", r.SourceHost)
+		return commands.PayloadErrorf("invalid kopia.source_host %q", r.SourceHost)
 	}
 	if !sourceUserRe.MatchString(r.user()) {
-		return payloadErr("invalid kopia.source_user %q", r.user())
+		return commands.PayloadErrorf("invalid kopia.source_user %q", r.user())
 	}
 	if !versionRe.MatchString(r.Binary.Version) {
-		return payloadErr("invalid kopia.binary.version %q", r.Binary.Version)
+		return commands.PayloadErrorf("invalid kopia.binary.version %q", r.Binary.Version)
 	}
 	if !sha256Re.MatchString(r.Binary.SHA256) {
-		return payloadErr("invalid kopia.binary.sha256")
+		return commands.PayloadErrorf("invalid kopia.binary.sha256")
 	}
 	if r.Binary.Format != "binary" && r.Binary.Format != "tar.gz" {
-		return payloadErr("invalid kopia.binary.format %q", r.Binary.Format)
+		return commands.PayloadErrorf("invalid kopia.binary.format %q", r.Binary.Format)
 	}
 	if !strings.HasPrefix(r.Binary.URL, "https://") {
-		return payloadErr("kopia.binary.url must use https")
+		return commands.PayloadErrorf("kopia.binary.url must use https")
 	}
 	return nil
 }
 
 // Deps are the dependencies of the kopia.* command executors.
 type Deps struct {
-	Runner   runner.Runner
-	FS       hostfs.FS
-	HTTP     *http.Client
-	DB       *db.DB
-	Volumes  *volumes.Service
-	RunDir   string
-	StateDir string
-	Logger   *slog.Logger
+	Runner  runner.Runner
+	FS      hostfs.FS
+	HTTP    *http.Client
+	DB      *db.DB
+	Volumes *volumes.Service
+	RunDir  string
+	Logger  *slog.Logger
 	// BinaryPath and MarkerPath default to DefaultBinaryPath and DefaultMarkerPath.
 	BinaryPath string
 	MarkerPath string
@@ -163,9 +162,6 @@ func New(d Deps) *Service {
 	if d.RunDir == "" {
 		d.RunDir = "/run/forest"
 	}
-	if d.StateDir == "" {
-		d.StateDir = "/var/lib/forest"
-	}
 	if d.BinaryPath == "" {
 		d.BinaryPath = DefaultBinaryPath
 	}
@@ -185,10 +181,6 @@ func (s *Service) Register(reg *commands.Registry) {
 	reg.Register("kopia.db.drill", commands.Typed(s.DBDrill))
 }
 
-func payloadErr(format string, a ...any) error {
-	return &commands.PayloadError{Err: fmt.Errorf(format, a...)}
-}
-
 func (s *Service) ensureBinary(ctx context.Context, spec BinarySpec, st commands.Stream) (string, error) {
 	s.binMu.Lock()
 	defer s.binMu.Unlock()
@@ -197,10 +189,6 @@ func (s *Service) ensureBinary(ctx context.Context, spec BinarySpec, st commands
 		f := strings.Fields(string(raw))
 		if len(f) == 3 {
 			return f[0], f[1], f[2], true
-		}
-		// Legacy 2-field markers from earlier dev builds (binary format only).
-		if len(f) == 2 {
-			return f[0], f[1], f[1], true
 		}
 		return "", "", "", false
 	}

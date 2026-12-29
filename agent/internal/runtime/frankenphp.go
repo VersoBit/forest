@@ -155,43 +155,16 @@ func (rt *Runtime) FrankenPHPConfigure(ctx context.Context, p FrankenPHPPayload,
 		return nil, err
 	}
 	res := BinaryResult{Binary: FrankenPHPBinary}
-	marker := []byte(ver + " " + sum + "\n")
-	cur, _ := rt.d.FS.ReadFile(frankenMarker)
-	binOK := rt.d.FS.Exists(FrankenPHPBinary) && string(cur) == string(marker)
-	if binOK {
-		if actual, err := system.FileSHA256(rt.d.FS.P(FrankenPHPBinary)); err != nil || actual != sum {
-			binOK = false
-		}
-	}
-	binChanged := false
-	if !binOK {
-		base := p.Mirror
-		if base == "" {
-			base = rt.d.FrankenPHPBase
-		}
-		// The glibc build (needs glibc >= 2.28): 1.13.2's musl build dies with SIGILL on CPUs without SHA-NI
-		// (php/frankenphp#2743).
-		url := fmt.Sprintf("%s/v%s/frankenphp-linux-%s-gnu", strings.TrimRight(base, "/"), ver, arch)
-		fmt.Fprintf(st.Stdout(), "downloading %s\n", url)
-		if _, err := rt.d.FS.Remove(frankenStaging); err != nil {
-			return nil, err
-		}
-		defer func() { _, _ = rt.d.FS.Remove(frankenStaging) }()
-		if _, _, err := Download(ctx, rt.d.HTTP, url, sum, rt.d.FS.P(frankenStaging), 0o755, nil); err != nil {
-			return nil, err
-		}
+	binChanged, err := rt.frankenPHPEnsureBinary(ctx, p, ver, sum, arch, FrankenPHPBinary, frankenStaging, frankenMarker, st, func(staging string) error {
 		// Validate the staged candidate as the edge runs it against the persisted config before swapping the binary:
 		// a rejected build must leave the existing binary and version marker untouched.
-		if err := ValidateEdgeConfig(ctx, rt.d.Runner, rt.d.FS, EdgeUnit{Binary: frankenStaging, User: rt.d.EdgeUser, FrankenPHP: true}); err != nil {
-			return nil, fmt.Errorf("refusing FrankenPHP %s: %w", ver, err)
+		if err := ValidateEdgeConfig(ctx, rt.d.Runner, rt.d.FS, EdgeUnit{Binary: staging, User: rt.d.EdgeUser, FrankenPHP: true}); err != nil {
+			return fmt.Errorf("refusing FrankenPHP %s: %w", ver, err)
 		}
-		if err := os.Rename(rt.d.FS.P(frankenStaging), rt.d.FS.P(FrankenPHPBinary)); err != nil {
-			return nil, err
-		}
-		if _, err := rt.d.FS.WriteFile(frankenMarker, marker, 0o644); err != nil {
-			return nil, err
-		}
-		binChanged = true
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	iniChanged, err := rt.d.FS.WriteFile("/etc/frankenphp/php.ini", RenderINI(p.INI), 0o644)
 	if err != nil {
@@ -235,32 +208,10 @@ func (rt *Runtime) frankenPHPConfigureVersioned(ctx context.Context, p FrankenPH
 	staging := bin + ".new"
 	markerPath := FrankenPHPVersionedMarker(ver)
 	res := BinaryResult{Binary: bin}
-	marker := []byte(ver + " " + sum + "\n")
-	cur, _ := rt.d.FS.ReadFile(markerPath)
-	binOK := rt.d.FS.Exists(bin) && string(cur) == string(marker)
-	if binOK {
-		if actual, err := system.FileSHA256(rt.d.FS.P(bin)); err != nil || actual != sum {
-			binOK = false
-		}
+	if err := rt.d.FS.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
 	}
-	binChanged := false
-	if !binOK {
-		base := p.Mirror
-		if base == "" {
-			base = rt.d.FrankenPHPBase
-		}
-		url := fmt.Sprintf("%s/v%s/frankenphp-linux-%s-gnu", strings.TrimRight(base, "/"), ver, arch)
-		fmt.Fprintf(st.Stdout(), "downloading %s\n", url)
-		if err := rt.d.FS.MkdirAll(dir, 0o755); err != nil {
-			return nil, err
-		}
-		if _, err := rt.d.FS.Remove(staging); err != nil {
-			return nil, err
-		}
-		defer func() { _, _ = rt.d.FS.Remove(staging) }()
-		if _, _, err := Download(ctx, rt.d.HTTP, url, sum, rt.d.FS.P(staging), 0o755, nil); err != nil {
-			return nil, err
-		}
+	binChanged, err := rt.frankenPHPEnsureBinary(ctx, p, ver, sum, arch, bin, staging, markerPath, st, func(staging string) error {
 		// Validate the staged executable reports the pinned release and embeds the expected PHP before swapping it:
 		// a rejected binary leaves any existing versioned install and marker untouched.
 		vr, runErr := rt.d.Runner.Run(ctx, runner.Cmd{Name: rt.d.FS.P(staging), Args: []string{"version"}})
@@ -268,19 +219,16 @@ func (rt *Runtime) frankenPHPConfigureVersioned(ctx context.Context, p FrankenPH
 			if runErr == nil {
 				runErr = fmt.Errorf("exit status %d", vr.ExitCode)
 			}
-			return nil, fmt.Errorf("refusing FrankenPHP %s for PHP %s: staged binary did not report its version: %w", ver, p.PHPVersion, runErr)
+			return fmt.Errorf("refusing FrankenPHP %s for PHP %s: staged binary did not report its version: %w", ver, p.PHPVersion, runErr)
 		}
 		gotVer, gotPHP := frankenStagedVersion(string(vr.Stdout))
 		if gotVer != ver || !phpVersionMinorMatches(gotPHP, p.PHPVersion) {
-			return nil, fmt.Errorf("refusing FrankenPHP %s for PHP %s: staged binary reports FrankenPHP %s PHP %s", ver, p.PHPVersion, gotVer, gotPHP)
+			return fmt.Errorf("refusing FrankenPHP %s for PHP %s: staged binary reports FrankenPHP %s PHP %s", ver, p.PHPVersion, gotVer, gotPHP)
 		}
-		if err := os.Rename(rt.d.FS.P(staging), rt.d.FS.P(bin)); err != nil {
-			return nil, err
-		}
-		if _, err := rt.d.FS.WriteFile(markerPath, marker, 0o644); err != nil {
-			return nil, err
-		}
-		binChanged = true
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	iniDir := FrankenPHPVersionedIni(p.PHPVersion)
 	if err := rt.d.FS.MkdirAll(iniDir, 0o755); err != nil {
@@ -292,6 +240,47 @@ func (rt *Runtime) frankenPHPConfigureVersioned(ctx context.Context, p FrankenPH
 	}
 	res.Changed = binChanged || iniChanged
 	return res, nil
+}
+
+// frankenPHPEnsureBinary ensures bin matches ver and sum, downloading it to staging and validating it with validate
+// before swapping it in. It reports whether the binary changed.
+func (rt *Runtime) frankenPHPEnsureBinary(ctx context.Context, p FrankenPHPPayload, ver, sum, arch, bin, staging, markerPath string, st commands.Stream, validate func(staging string) error) (bool, error) {
+	marker := []byte(ver + " " + sum + "\n")
+	cur, _ := rt.d.FS.ReadFile(markerPath)
+	binOK := rt.d.FS.Exists(bin) && string(cur) == string(marker)
+	if binOK {
+		if actual, err := system.FileSHA256(rt.d.FS.P(bin)); err != nil || actual != sum {
+			binOK = false
+		}
+	}
+	if binOK {
+		return false, nil
+	}
+	base := p.Mirror
+	if base == "" {
+		base = rt.d.FrankenPHPBase
+	}
+	// The glibc build (needs glibc >= 2.28): 1.13.2's musl build dies with SIGILL on CPUs without SHA-NI
+	// (php/frankenphp#2743).
+	url := fmt.Sprintf("%s/v%s/frankenphp-linux-%s-gnu", strings.TrimRight(base, "/"), ver, arch)
+	fmt.Fprintf(st.Stdout(), "downloading %s\n", url)
+	if _, err := rt.d.FS.Remove(staging); err != nil {
+		return false, err
+	}
+	defer func() { _, _ = rt.d.FS.Remove(staging) }()
+	if _, _, err := Download(ctx, rt.d.HTTP, url, sum, rt.d.FS.P(staging), 0o755, nil); err != nil {
+		return false, err
+	}
+	if err := validate(staging); err != nil {
+		return false, err
+	}
+	if err := os.Rename(rt.d.FS.P(staging), rt.d.FS.P(bin)); err != nil {
+		return false, err
+	}
+	if _, err := rt.d.FS.WriteFile(markerPath, marker, 0o644); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // frankenStagedVersion parses "FrankenPHP v1.14.2 PHP 8.6.1 Caddy ...".
@@ -450,7 +439,6 @@ func EnsureEdgeUnit(ctx context.Context, r runner.Runner, fs hostfs.FS, st comma
 		return false, err
 	}
 	if unitChanged {
-		changed = true
 		// The distro caddy.service (Caddyfile based) would fight for :80/:443.
 		if res, err := r.Run(ctx, runner.Cmd{Name: "systemctl", Args: []string{"is-enabled", "--quiet", "caddy.service"}}); err == nil && res.ExitCode == 0 {
 			if err := run("systemctl", "disable", "--now", "caddy.service"); err != nil {

@@ -96,9 +96,9 @@ func unescapeMount(s string) string {
 // ReadDisks reports usage of the host's data filesystems (PID 1's mount table, so a containerised agent sees the
 // host's); nil when the table is unreadable.
 func ReadDisks(fs hostfs.FS) []DiskUsage {
-	b, err := readFile(fs, "/proc/1/mounts")
+	b, err := fs.ReadFile("/proc/1/mounts")
 	if err != nil {
-		if b, err = readFile(fs, "/proc/mounts"); err != nil {
+		if b, err = fs.ReadFile("/proc/mounts"); err != nil {
 			return nil
 		}
 	}

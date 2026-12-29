@@ -132,13 +132,9 @@ func Build(d Deps) *Components {
 	sup := supervisor.New(supervisor.Options{StateDir: d.FS.P(cfg.StateDir), SecretsPath: d.FS.P(filepath.Join(cfg.RunDir, "state", "proc-secrets.json")),
 		LogDir: d.FS.P(cfg.LogDir), Sink: sink, Logger: log.With("component", "supervisor"),
 		Slices: &cgroup.Manager{Runner: d.Runner, FS: d.FS}, Systemd: d.Runner, DefaultSlice: local.Slice()})
-	var insights cron.InsightsPoster
-	if d.Insights != nil {
-		insights = d.Insights
-	}
 	tel := d.Telemetry
 	sched := cron.New(cron.Options{
-		StateDir: d.FS.P(cfg.StateDir), SecretsPath: d.FS.P(filepath.Join(cfg.RunDir, "state", "cron-secrets.json")), Runner: d.Runner, Insights: insights, Sink: sink,
+		StateDir: d.FS.P(cfg.StateDir), SecretsPath: d.FS.P(filepath.Join(cfg.RunDir, "state", "cron-secrets.json")), Runner: d.Runner, Insights: d.Insights, Sink: sink,
 		Logger: log.With("component", "cron"), Slice: local.Slice(),
 		SiteID: func(slug string) string {
 			for _, s := range tel.Relay().Config().Sites {
@@ -200,11 +196,11 @@ func Build(d Deps) *Components {
 	fns := functions.New(functions.Deps{FS: d.FS, Runner: d.Runner, Docker: docker.NewClient(cfg.DockerSock), Gateway: fngateway.NewClient(""),
 		Logger: log.With("component", "functions"), Binary: BinaryPath, Version: version.Version})
 	fns.Register(reg)
-	vols := volumes.New(volumes.Deps{Runner: d.Runner, FS: d.FS, HTTP: d.HTTP, Docker: docker.NewClient(cfg.DockerSock), Logger: log.With("component", "volumes"),
+	vols := volumes.New(volumes.Deps{Runner: d.Runner, FS: d.FS, HTTP: d.HTTP, Docker: docker.NewClient(cfg.DockerSock),
 		Root: filepath.Join(cfg.StateDir, "volumes"), SitesRoot: cfg.SitesRoot, BindAllow: cfg.BindAllow()})
 	vols.Register(reg)
 	kp := kopia.New(kopia.Deps{Runner: d.Runner, FS: d.FS, HTTP: d.HTTP, DB: dbs, Volumes: vols,
-		RunDir: cfg.RunDir, StateDir: cfg.StateDir, Logger: log.With("component", "kopia")})
+		RunDir: cfg.RunDir, Logger: log.With("component", "kopia")})
 	kp.Register(reg)
 	security.New(security.Deps{Runner: d.Runner, FS: d.FS, Logger: log.With("component", "security"), SitesRoot: cfg.SitesRoot, RunDir: cfg.RunDir,
 		StateDir: cfg.StateDir}).Register(reg)
