@@ -51,4 +51,6 @@ final class CustomAdapter implements ProviderAdapter
     {
         throw new ProviderException('Custom servers are registered via install command.', $this->type()->value);
     }
+
+    public function deleteSshKey(string $id): void {}
 }

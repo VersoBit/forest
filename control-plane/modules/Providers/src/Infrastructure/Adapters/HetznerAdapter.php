@@ -162,6 +162,11 @@ final class HetznerAdapter extends HttpProviderAdapter
         return (string) $response?->json('ssh_key.id');
     }
 
+    public function deleteSshKey(string $id): void
+    {
+        $this->call('DELETE', "ssh_keys/{$id}", allowNotFound: true);
+    }
+
     protected function client(): PendingRequest
     {
         return Http::baseUrl($this->baseUrl)->withToken($this->token);
