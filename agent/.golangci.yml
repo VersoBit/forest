@@ -1,0 +1,31 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - unused
+    - ineffassign
+    - bodyclose
+    - modernize
+  settings:
+    modernize:
+      disable:
+        - stringsseq
+        - rangeint
+        - mapsloop
+        - waitgroupgo
+        - newexpr
+        - errorsastype
+        - slicesbackward
+        - stringscutprefix
+        - forvar
+        - stringscut
+        - stringsbuilder
+        - atomictypes
+        - testingcontext
+        - omitzero
+  exclusions:
+    rules:
+      - path: _test\.go$
+        linters:
+          - bodyclose
