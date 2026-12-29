@@ -105,10 +105,13 @@ func (h *Helper) Query(ctx context.Context, database string) error {
 
 // pgCheck runs the check as a temporary login role (local socket connections are trusted inside the container).
 func (h *Helper) pgCheck(ctx context.Context, database, role, q string) (string, error) {
-	if _, err := h.pgExec(ctx, "postgres", "CREATE ROLE "+pgIdent(role)+" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;\n"+
+	if _, err := h.pgExec(ctx, "postgres", "BEGIN;\n"+
+		"CREATE ROLE "+pgIdent(role)+" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;\n"+
 		"GRANT pg_read_all_data TO "+pgIdent(role)+";\n"+
+		"GRANT CONNECT ON DATABASE "+pgIdent(database)+" TO "+pgIdent(role)+";\n"+
 		"ALTER ROLE "+pgIdent(role)+" SET statement_timeout = '60s';\n"+
-		"ALTER ROLE "+pgIdent(role)+" SET default_transaction_read_only = on;\n"); err != nil {
+		"ALTER ROLE "+pgIdent(role)+" SET default_transaction_read_only = on;\n"+
+		"COMMIT;\n"); err != nil {
 		return "", err
 	}
 	defer func() {
