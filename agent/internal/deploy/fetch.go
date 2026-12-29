@@ -1,7 +1,6 @@
 package deploy
 
 import (
-	"archive/tar"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
@@ -16,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/VersoBit/forest/agent/internal/archive"
 	"github.com/VersoBit/forest/agent/internal/commands"
 	"github.com/VersoBit/forest/agent/internal/runner"
 )
@@ -224,98 +224,7 @@ func (p *progressWriter) Write(b []byte) (int, error) {
 // Extract untars r into dst safely: member names must stay inside dst, and nothing is ever written
 // through a symlink (a malicious archive cannot place `x -> /etc` and then `x/passwd`).
 func Extract(r io.Reader, dst string) error {
-	tr := tar.NewReader(r)
-	root, err := filepath.Abs(dst)
-	if err != nil {
-		return err
-	}
-	for {
-		h, err := tr.Next()
-		if err == io.EOF {
-			return nil
-		}
-		if err != nil {
-			return fmt.Errorf("read tar: %w", err)
-		}
-		name := filepath.Clean(strings.TrimPrefix(h.Name, "./"))
-		if name == "." {
-			continue
-		}
-		if filepath.IsAbs(h.Name) || name == ".." || strings.HasPrefix(name, "../") {
-			return fmt.Errorf("tar member %q escapes the release dir", h.Name)
-		}
-		target := filepath.Join(root, name)
-		if err := noSymlinkParents(root, filepath.Dir(target)); err != nil {
-			return fmt.Errorf("tar member %q: %w", h.Name, err)
-		}
-		mode := os.FileMode(h.Mode).Perm()
-		switch h.Typeflag {
-		case tar.TypeDir:
-			if err := os.MkdirAll(target, mode|0o700); err != nil {
-				return err
-			}
-		case tar.TypeReg:
-			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-				return err
-			}
-			if st, err := os.Lstat(target); err == nil && st.Mode()&os.ModeSymlink != 0 {
-				return fmt.Errorf("tar member %q would overwrite a symlink", h.Name)
-			}
-			f, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, mode)
-			if err != nil {
-				return err
-			}
-			if _, err := io.Copy(f, tr); err != nil {
-				f.Close()
-				return err
-			}
-			if err := f.Close(); err != nil {
-				return err
-			}
-		case tar.TypeSymlink:
-			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-				return err
-			}
-			// Symlinks may point anywhere (e.g. to shared/), but are never followed during extraction.
-			_ = os.Remove(target)
-			if err := os.Symlink(h.Linkname, target); err != nil {
-				return err
-			}
-		case tar.TypeLink:
-			src := filepath.Join(root, filepath.Clean(h.Linkname))
-			if !strings.HasPrefix(src, root+string(filepath.Separator)) {
-				return fmt.Errorf("hard link %q escapes the release dir", h.Name)
-			}
-			if err := os.Link(src, target); err != nil {
-				return err
-			}
-		default:
-			// Devices, fifos etc. are ignored.
-		}
-	}
+	return archive.Extract(r, dst, archive.Options{Strip: 0, AllowExternalSymlinks: true})
 }
 
-func noSymlinkParents(root, dir string) error {
-	rel, err := filepath.Rel(root, dir)
-	if err != nil || strings.HasPrefix(rel, "..") {
-		return errors.New("path escapes root")
-	}
-	if rel == "." {
-		return nil
-	}
-	cur := root
-	for _, part := range strings.Split(rel, string(filepath.Separator)) {
-		cur = filepath.Join(cur, part)
-		st, err := os.Lstat(cur)
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if st.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("parent %s is a symlink", cur)
-		}
-	}
-	return nil
-}
+func noSymlinkParents(root, dir string) error { return archive.NoSymlinkParents(root, dir) }
