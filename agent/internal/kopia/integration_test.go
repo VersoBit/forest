@@ -47,7 +47,7 @@ func TestRealKopiaRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = os.MkdirAll(filepath.Join(root, "etc/forest"), 0o755)
-	_ = os.WriteFile(filepath.Join(root, "etc/forest/kopia.version"), []byte("0.23.1 "+binSum+"\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(root, "etc/forest/kopia.version"), []byte("0.23.1 "+binSum+" "+binSum+"\n"), 0o644)
 
 	// Prepare a shared_path volume under /srv/forest/sites/demo/shared/uploads.
 	volID := "01j9z8y7x6w5v4t3s2r1q0p9nb"
@@ -84,7 +84,7 @@ func TestRealKopiaRoundTrip(t *testing.T) {
 	vols := volumes.New(volumes.Deps{Runner: hybridRunner, FS: hostfs.FS{Root: root}, Root: "/var/lib/forest/volumes", SitesRoot: "/srv/forest/sites"})
 	svc := New(Deps{
 		Runner: hybridRunner, FS: hostfs.FS{Root: root}, DB: dbs, Volumes: vols,
-		RunDir: "/run/forest", StateDir: "/var/lib/forest",
+		RunDir: "/run/forest",
 		ConnectOverride: func(ctx context.Context, s *session, _ commands.Stream) error {
 			action := "connect"
 			if first {
@@ -172,7 +172,7 @@ func TestRealKopiaRoundTrip(t *testing.T) {
 		t.Fatalf("DBBackup: %v", err)
 	}
 	dbRes := dbAny.(DBBackupResult)
-	if dbRes.PlaintextSHA256 != shaHex([]byte("PGDMP-real-kopia-roundtrip-data")) {
+	if dbRes.PlaintextSHA256 != hostfs.SHA256([]byte("PGDMP-real-kopia-roundtrip-data")) {
 		t.Fatalf("unexpected db backup result: %+v", dbRes)
 	}
 	if _, err := svc.DBRestore(context.Background(), DBRestorePayload{

@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -117,7 +118,7 @@ func (s *Supervisor) Register(reg *commands.Registry) {
 		if err := s.Restart(ctx, names); err != nil {
 			return nil, err
 		}
-		return RestartResult{Restarted: nonNil(names)}, nil
+		return RestartResult{Restarted: names}, nil
 	}))
 	reg.Register("proc.status", commands.Typed(func(ctx context.Context, p StatusPayload, st commands.Stream) (any, error) {
 		return StatusResult{Processes: s.Status(p.Names)}, nil
@@ -259,7 +260,7 @@ func (s *Supervisor) stopOrphanScopes(ctx context.Context, restored []Program) {
 	owned := map[string]bool{}
 	for _, p := range restored {
 		for i := 0; i < max(1, p.Numprocs); i++ {
-			owned["forest-proc-"+p.Name+"-"+itoa(i)+".scope"] = true
+			owned["forest-proc-"+p.Name+"-"+strconv.Itoa(i)+".scope"] = true
 		}
 	}
 	for _, line := range strings.Split(string(res.Stdout), "\n") {
@@ -412,7 +413,7 @@ func (s *Supervisor) restartsOnce(counts *resources.Counter, add func(resources.
 	keep := map[string]bool{}
 	byName := map[string]int{}
 	for _, st := range s.Status(nil) {
-		key := st.Name + ":" + itoa(st.Instance)
+		key := st.Name + ":" + strconv.Itoa(st.Instance)
 		keep[key] = true
 		byName[st.Name] += counts.Delta(key, st.Restarts)
 	}
@@ -587,7 +588,7 @@ func (s *Supervisor) Restart(ctx context.Context, names []string) error {
 func (s *Supervisor) resolve(names []string, site string) ([]string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var out []string
+	out := []string{}
 	if len(names) > 0 {
 		for _, n := range names {
 			p, ok := s.programs[n]
@@ -690,11 +691,4 @@ func parallel[T any](items []T, fn func(T)) {
 		}(it)
 	}
 	wg.Wait()
-}
-
-func nonNil(s []string) []string {
-	if s == nil {
-		return []string{}
-	}
-	return s
 }

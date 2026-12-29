@@ -98,9 +98,6 @@ func Normalize(sql string, d Dialect) string {
 			for j < n && (isIdentPart(sql[j]) || sql[j] >= utf8.RuneSelf) {
 				j++
 			}
-			if j == i {
-				j++
-			}
 			emit(sql[i:j])
 			i = j
 		default:

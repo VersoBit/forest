@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -196,7 +197,7 @@ func (in *instance) runOnce(stopCh chan struct{}) (code int, stopped bool) {
 		"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 		"LANG=C.UTF-8",
 		"FOREST_PROCESS_NAME=" + spec.Name,
-		"FOREST_PROCESS_INSTANCE=" + itoa(in.idx),
+		"FOREST_PROCESS_INSTANCE=" + strconv.Itoa(in.idx),
 	}
 	if spec.User != "" {
 		cmd.SysProcAttr.Credential = cred // nil in a slice: setpriv drops to the user
@@ -309,7 +310,7 @@ func (s *Supervisor) launch(spec Program, idx int, cred *syscall.Credential) ([]
 	if spec.Slice == "" && s.opts.DefaultSlice == "" {
 		return spec.Command, cred, nil
 	}
-	unit := "forest-proc-" + spec.Name + "-" + itoa(idx)
+	unit := "forest-proc-" + spec.Name + "-" + strconv.Itoa(idx)
 	sp := cgroup.ScopeSpec{Slice: spec.Slice, SliceUnit: s.opts.DefaultSlice, Unit: unit, Command: spec.Command, SystemdVersion: s.systemdVersion(), OomScoreAdj: spec.OomScoreAdj}
 	if cred != nil {
 		sp.AsUser, sp.UID, sp.GID = true, cred.Uid, cred.Gid

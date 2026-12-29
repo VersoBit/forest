@@ -96,7 +96,7 @@ func readOwner(fs hostfs.FS, pid int) procOwner {
 	if b, err := fs.ReadFile(dir + "/comm"); err == nil {
 		o.comm = strings.TrimSpace(string(b))
 	}
-	o.start = procStart(fs, pid)
+	o.start, _ = hostfs.ProcStart(fs, pid)
 	if o.comm == "docker-proxy" {
 		if b, err := fs.ReadFile(dir + "/cmdline"); err == nil {
 			args := strings.Split(string(bytes.TrimRight(b, "\x00")), "\x00")
@@ -108,24 +108,6 @@ func readOwner(fs hostfs.FS, pid int) procOwner {
 		}
 	}
 	return o
-}
-
-// procStart is a process's start time (field 22 of /proc/<pid>/stat; 0 when unreadable).
-func procStart(fs hostfs.FS, pid int) uint64 {
-	b, err := fs.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
-	if err != nil {
-		return 0
-	}
-	i := bytes.LastIndexByte(b, ')')
-	if i < 0 {
-		return 0
-	}
-	f := strings.Fields(string(b[i+1:]))
-	if len(f) < 20 {
-		return 0
-	}
-	n, _ := strconv.ParseUint(f[19], 10, 64)
-	return n
 }
 
 // nsID identifies a process's network namespace (the /proc/<pid>/ns/net link, "net:[4026531840]"); "" when unreadable.

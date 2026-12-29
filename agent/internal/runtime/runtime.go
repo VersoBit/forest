@@ -4,7 +4,6 @@
 package runtime
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -12,9 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"regexp"
 	goruntime "runtime"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -253,28 +250,6 @@ func (rt *Runtime) phpSource(ctx context.Context, st commands.Stream, version st
 	return added, "", err
 }
 
-var phpCLIPackage = regexp.MustCompile(`^php(\d+\.\d+)-cli\b`)
-
-// availablePHP lists the PHP versions apt can install (php<v>-cli packages), lowest first.
-func availablePHP(ctx context.Context, r runner.Runner) []string {
-	res, err := r.Run(ctx, runner.Cmd{Name: "apt-cache", Args: []string{"search", "--names-only", `^php[0-9]+\.[0-9]+-cli$`}, Env: system.AptEnv})
-	if err != nil {
-		return nil
-	}
-	var out []string
-	for _, line := range strings.Split(string(res.Stdout), "\n") {
-		if m := phpCLIPackage.FindStringSubmatch(strings.TrimSpace(line)); m != nil && !slices.Contains(out, m[1]) {
-			out = append(out, m[1])
-		}
-	}
-	slices.SortFunc(out, func(a, b string) int {
-		fa, _ := strconv.ParseFloat(a, 64)
-		fb, _ := strconv.ParseFloat(b, 64)
-		return cmp.Compare(fa, fb)
-	})
-	return out
-}
-
 func phpUnavailable(version, note string, available []string, osr map[string]string) error {
 	release := strings.TrimSpace(osr["ID"] + " " + osr["VERSION_ID"])
 	if release == "" {
@@ -333,7 +308,7 @@ func (rt *Runtime) PHPInstall(ctx context.Context, p PHPInstallPayload, st comma
 			return nil, err
 		}
 		if cand == "" {
-			return nil, phpUnavailable(p.Version, note, availablePHP(ctx, rt.d.Runner), facts.OSRelease(rt.d.FS))
+			return nil, phpUnavailable(p.Version, note, facts.AvailablePHP(ctx, rt.d.Runner, system.AptEnv...), facts.OSRelease(rt.d.FS))
 		}
 		if fpm {
 			fpmCand, err := apt.Candidate(ctx, "php"+p.Version+"-fpm")

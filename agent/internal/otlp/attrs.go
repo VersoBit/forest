@@ -16,6 +16,27 @@ func Str(k, v string) *commonpb.KeyValue {
 	return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: v}}}
 }
 
+// With returns attrs followed by kv.
+func With(attrs []*commonpb.KeyValue, kv ...*commonpb.KeyValue) []*commonpb.KeyValue {
+	return append(append(make([]*commonpb.KeyValue, 0, len(attrs)+len(kv)), attrs...), kv...)
+}
+
+// WorkloadAttrs returns the forest.workload.kind/name attributes followed by extra.
+func WorkloadAttrs(kind, name string, extra ...*commonpb.KeyValue) []*commonpb.KeyValue {
+	return append([]*commonpb.KeyValue{Str("forest.workload.kind", kind), Str("forest.workload.name", name)}, extra...)
+}
+
+// Gauge builds a gauge metric.
+func Gauge(name, unit string, pts ...*metricspb.NumberDataPoint) *metricspb.Metric {
+	return &metricspb.Metric{Name: name, Unit: unit, Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: pts}}}
+}
+
+// Counter builds a cumulative monotonic sum metric.
+func Counter(name, unit string, pts ...*metricspb.NumberDataPoint) *metricspb.Metric {
+	return &metricspb.Metric{Name: name, Unit: unit, Data: &metricspb.Metric_Sum{Sum: &metricspb.Sum{
+		DataPoints: pts, IsMonotonic: true, AggregationTemporality: metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_CUMULATIVE}}}
+}
+
 // Any builds a KeyValue from a Go value (string, bool, ints, floats; others via fmt).
 func Any(k string, v any) *commonpb.KeyValue {
 	return &commonpb.KeyValue{Key: k, Value: AnyValue(v)}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"time"
 
@@ -21,26 +22,19 @@ type rotFile struct {
 	size int64
 }
 
-func openRot(path string, max int64, keep int) (*rotFile, error) {
+func openRot(path string, limit int64, keep int) (*rotFile, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
 	}
-	r := &rotFile{path: path, max: max, keep: max1(keep)}
+	r := &rotFile{path: path, max: limit, keep: max(1, keep)}
 	return r, r.open()
-}
-
-func max1(n int) int {
-	if n < 1 {
-		return 1
-	}
-	return n
 }
 
 // rotate shifts <path>.N-1 → <path>.N … <path> → <path>.1, dropping the oldest.
 func (r *rotFile) rotate() {
-	_ = os.Remove(r.path + "." + itoa(r.keep))
+	_ = os.Remove(r.path + "." + strconv.Itoa(r.keep))
 	for i := r.keep - 1; i >= 1; i-- {
-		_ = os.Rename(r.path+"."+itoa(i), r.path+"."+itoa(i+1))
+		_ = os.Rename(r.path+"."+strconv.Itoa(i), r.path+"."+strconv.Itoa(i+1))
 	}
 	_ = os.Rename(r.path, r.path+".1")
 }
@@ -148,29 +142,7 @@ func (w *lineWriter) emit(line []byte) {
 	w.sink.EmitLog(obs.LogRecord{
 		Time: time.Now(), Severity: sev, Body: string(line), Site: w.site,
 		Attrs: map[string]string{
-			"process.name": w.name, "process.instance": itoa(w.instance), "log.iostream": w.stream,
+			"process.name": w.name, "process.instance": strconv.Itoa(w.instance), "log.iostream": w.stream,
 		},
 	})
-}
-
-func itoa(i int) string {
-	if i == 0 {
-		return "0"
-	}
-	var b [20]byte
-	n := len(b)
-	neg := i < 0
-	if neg {
-		i = -i
-	}
-	for i > 0 {
-		n--
-		b[n] = byte('0' + i%10)
-		i /= 10
-	}
-	if neg {
-		n--
-		b[n] = '-'
-	}
-	return string(b[n:])
 }
