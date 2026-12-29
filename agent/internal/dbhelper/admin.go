@@ -191,6 +191,11 @@ func (h *Helper) DatabaseCreate(ctx context.Context, o DatabaseOptions) error {
 		if _, err := h.pgExec(ctx, "postgres", q+";"); err != nil {
 			return err
 		}
+		// A new database must not inherit PUBLIC CONNECT/TEMPORARY: only roles explicitly granted by pgUserApply,
+		// the owner, and superusers may use it.
+		if _, err := h.pgExec(ctx, "postgres", "REVOKE CONNECT, TEMPORARY ON DATABASE "+pgIdent(o.Name)+" FROM PUBLIC;"); err != nil {
+			return err
+		}
 		changed = true
 	case o.Owner != "" && cur != o.Owner:
 		if _, err := h.pgExec(ctx, "postgres", "ALTER DATABASE "+pgIdent(o.Name)+" OWNER TO "+pgIdent(o.Owner)+";"); err != nil {

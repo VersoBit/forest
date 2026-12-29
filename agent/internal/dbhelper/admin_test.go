@@ -31,11 +31,28 @@ func TestDatabaseCreatePostgresSQLOnStdin(t *testing.T) {
 	if err := th.DatabaseCreate(context.Background(), DatabaseOptions{Name: "app", Owner: "app"}); err != nil {
 		t.Fatal(err)
 	}
-	if len(sqls) != 2 || sqls[1] != `CREATE DATABASE "app" ENCODING 'UTF8' TEMPLATE template0 OWNER "app";` {
+	if len(sqls) != 3 || sqls[1] != `CREATE DATABASE "app" ENCODING 'UTF8' TEMPLATE template0 OWNER "app";` ||
+		sqls[2] != `REVOKE CONNECT, TEMPORARY ON DATABASE "app" FROM PUBLIC;` {
 		t.Errorf("sql %q", sqls)
 	}
 	if decode(t, th.out.String())["changed"] != true {
 		t.Errorf("result %s", th.out)
+	}
+	// An existing database never gets the PUBLIC revoke; only a fresh one does (owner convergence stays ALTER).
+	th = newTestHelper(t, Postgres)
+	sqls = nil
+	sqlRunner(th, func(sql string) string {
+		sqls = append(sqls, sql)
+		if strings.HasPrefix(sql, "SELECT pg_get_userbyid") {
+			return "postgres\n"
+		}
+		return ""
+	})
+	if err := th.DatabaseCreate(context.Background(), DatabaseOptions{Name: "app", Owner: "app"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(sqls) != 2 || sqls[1] != `ALTER DATABASE "app" OWNER TO "app";` {
+		t.Errorf("existing database sql %q", sqls)
 	}
 	if err := newTestHelper(t, Postgres).DatabaseCreate(context.Background(), DatabaseOptions{Name: "a;b"}); ExitCode(err) != ExitUsage {
 		t.Errorf("bad name: %v", err)
