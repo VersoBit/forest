@@ -1,4 +1,4 @@
-import { ManagedBadge } from '@/components/forest';
+import { ManagedBadge, StatusBadge } from '@/components/forest';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,7 +12,6 @@ import { useForm } from '@inertiajs/react';
 import { Archive, Plus, Trash2 } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 import { type BackupBackend, type DatabaseInstance, type DatabaseRow, type KopiaRepositorySummary, type StorageOption } from '../types';
-import { StatusBadge } from './database-ui';
 
 interface Props {
     instance: DatabaseInstance;

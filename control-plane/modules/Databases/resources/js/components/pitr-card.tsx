@@ -1,4 +1,4 @@
-import { ManagedBadge, managedCovers } from '@/components/forest';
+import { CopyButton, ManagedBadge, StatusBadge, formatDuration, managedCovers } from '@/components/forest';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -7,10 +7,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useNow } from '@/hooks/use-now';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
+import { formatBytes } from '@/lib/utils';
 import { router, useForm } from '@inertiajs/react';
 import { History } from 'lucide-react';
-import { FormEventHandler, useEffect, useMemo, useState } from 'react';
+import { FormEventHandler, useMemo, useState } from 'react';
 import {
     AGE_IDENTITY,
     AGE_RECIPIENT,
@@ -25,7 +27,6 @@ import {
     type PitrState,
     type StorageOption,
 } from '../types';
-import { CopyButton, StatusBadge, formatBytes, formatDuration } from './database-ui';
 
 interface Props {
     instance: DatabaseInstance;
@@ -50,14 +51,7 @@ const DECISIONS: Record<PitrDecision, { label: string; explain: string }> = {
  * a UTC time picker that restores into a new read-only instance, and the three decisions about it.
  */
 export function PitrCard({ instance, pitr, storageProviders, canManage, canRestore }: Props) {
-    const [now, setNow] = useState(() => Date.now());
-
-    // The lag ("last segment shipped 12 s ago") counts live.
-    useEffect(() => {
-        const timer = window.setInterval(() => setNow(Date.now()), 1000);
-
-        return () => window.clearInterval(timer);
-    }, []);
+    const now = useNow();
 
     if (!pitr.supported) {
         return null;
@@ -73,7 +67,11 @@ export function PitrCard({ instance, pitr, storageProviders, canManage, canResto
                 </CardTitle>
                 <div className="flex items-center gap-2">
                     {managedCovers(instance.managed, '/pitr', true) && <ManagedBadge config={instance.managed} />}
-                    <StatusBadge status={pitr.enabled ? 'active' : 'pending'} className={pitr.enabled ? '' : 'bg-muted text-muted-foreground'} />
+                    <StatusBadge
+                        status={pitr.enabled ? 'active' : 'pending'}
+                        label={pitr.enabled ? undefined : 'Pending'}
+                        tone={pitr.enabled ? undefined : 'faint'}
+                    />
                 </div>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -406,7 +404,7 @@ function RestoreHistory({ restores }: { restores: PitrRestoreRow[] }) {
                     </span>
                     <span className="flex items-center gap-3">
                         <span className="text-muted-foreground tabular-nums">
-                            {restore.segments ?? 0} segments · {formatDuration(restore.duration_ms)}
+                            {restore.segments ?? 0} segments · {formatDuration(restore.duration_ms) || '—'}
                         </span>
                         <StatusBadge status={restore.status} title={restore.error} />
                     </span>

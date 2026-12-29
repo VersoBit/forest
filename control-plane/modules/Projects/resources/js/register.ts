@@ -1,10 +1,9 @@
 import { toast } from '@/components/forest';
 import { copyText } from '@/components/forest/copy-button';
-import { registerCommands, registerServiceActions, registerServiceTabs } from '@/lib/registry';
+import { registerCommands, registerServiceActions } from '@/lib/registry';
 import { type SharedData } from '@/types';
 import { Copy, ExternalLink, Plus, Settings, Trash2 } from 'lucide-react';
 import { lazy } from 'react';
-import { pendingTab } from './components/pending-tab';
 import { CREATE_SERVICE_EVENT } from './types';
 
 const DeleteServiceDialog = lazy(() => import('./components/delete-service-dialog').then((module) => ({ default: module.DeleteServiceDialog })));
@@ -79,18 +78,6 @@ registerServiceActions(
             else toast.error('Could not copy');
         },
     },
-);
-
-// Stand-ins until the owning modules ship these tabs (their registration replaces these).
-registerServiceTabs(
-    pendingTab({
-        id: 'metrics',
-        title: 'Metrics',
-        order: 400,
-        kinds: ['database'],
-        module: 'Telemetry',
-        description: 'Connections, queries per second, cache hit rate and disk usage.',
-    }),
 );
 
 registerServiceActions({

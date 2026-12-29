@@ -83,18 +83,3 @@ export interface SiteOptions {
     test_domain: string | null;
     on_server_min_memory_bytes: number;
 }
-
-export interface RepositoryItem {
-    full_name: string;
-    default_branch: string;
-    private: boolean;
-    ssh_url: string;
-    https_url: string;
-    web_url: string | null;
-}
-
-export interface BranchItem {
-    name: string;
-    sha: string | null;
-    protected: boolean;
-}

@@ -2,9 +2,10 @@ import { Button, Callout, Dialog, Section, Select, StatusBadge, Tag, toast } fro
 import { useJson } from '@/hooks/use-json';
 import { errorMessage, requestJson } from '@/lib/http';
 import { type ServerSectionProps, type ServiceTabProps } from '@/lib/registry';
+import { formatBytes } from '@/lib/utils';
 import { ArrowRightLeft, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { bytesLabel, type MoveCandidate, type SiteMove, type SiteMovePlan } from '../types';
+import { type MoveCandidate, type SiteMove, type SiteMovePlan } from '../types';
 import { candidateLabel, RecoverySteps, useDryRunPlan } from './recovery-steps';
 
 const active = (move: SiteMove | null | undefined) => !!move && ['queued', 'running', 'failed'].includes(move.status);
@@ -151,7 +152,7 @@ function PlanView({ plan, storage, onStorage }: { plan: SiteMovePlan; storage: s
                 <div className="text-fg-muted">
                     Memory: the site may use {plan.capacity.unlimited ? 'unlimited' : `${plan.capacity.needed_mb} MB`}; {plan.target?.name} has{' '}
                     {plan.capacity.free_mb === null ? 'not reported its memory' : `${plan.capacity.free_mb} MB not promised to other services`}.
-                    {plan.capacity.volume_bytes > 0 && ` Volumes to copy: ${bytesLabel(plan.capacity.volume_bytes)}.`}
+                    {plan.capacity.volume_bytes > 0 && ` Volumes to copy: ${formatBytes(plan.capacity.volume_bytes)}.`}
                 </div>
             )}
 
@@ -172,7 +173,7 @@ function PlanView({ plan, storage, onStorage }: { plan: SiteMovePlan; storage: s
                             <Tag>{volume.kind} volume</Tag>
                             <span className="text-fg">{volume.name}</span>
                             <span className="text-fg-muted">
-                                copied through object storage{volume.used_bytes ? ` (${bytesLabel(volume.used_bytes)})` : ''}; the old volume is
+                                copied through object storage{volume.used_bytes ? ` (${formatBytes(volume.used_bytes)})` : ''}; the old volume is
                                 deleted after it is copied, its backups are kept
                             </span>
                         </li>

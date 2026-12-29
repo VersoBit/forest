@@ -1,8 +1,9 @@
 import { cn } from '@/lib/utils';
 import { X } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { IconButton } from './button';
+import { ResizeHandle, usePanelWidth } from './panel-resize';
 
 /**
  * One floating panel of a {@link PanelStack}. `key` is its identity: a new key animates in, a key that disappears
@@ -34,49 +35,12 @@ function prefersReducedMotion(): boolean {
     return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
-function storedWidth(key: string | undefined): number | null {
-    if (!key || typeof window === 'undefined') return null;
-    try {
-        const value = Number(window.localStorage.getItem(`forest:panel-width:${key}`));
-
-        return Number.isFinite(value) && value >= MIN_WIDTH ? value : null;
-    } catch {
-        return null;
-    }
-}
-
 /** A Radix layer (menu, select, dialog, popover) or a text field owns Escape before the stack does. */
 function escapeHandledElsewhere(event: KeyboardEvent): boolean {
     if (event.defaultPrevented) return true;
     if (document.querySelector('[data-radix-popper-content-wrapper], [role="alertdialog"], [role="dialog"]:not([data-forest-panel])')) return true;
 
     return false;
-}
-
-/** Left-edge drag handle of the top layer. */
-function ResizeHandle({ onResize, onDone }: { onResize: (width: number) => void; onDone: () => void }) {
-    return (
-        <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="Resize panel"
-            className="hover:bg-primary/40 absolute inset-y-4 -left-1 z-40 hidden w-2 cursor-col-resize rounded-full transition-colors lg:block"
-            onPointerDown={(event) => {
-                event.preventDefault();
-                const target = event.currentTarget;
-                target.setPointerCapture(event.pointerId);
-                const move = (e: PointerEvent) =>
-                    onResize(Math.min(Math.max(window.innerWidth - e.clientX - 12, MIN_WIDTH), window.innerWidth - 120));
-                const up = () => {
-                    target.removeEventListener('pointermove', move);
-                    target.removeEventListener('pointerup', up);
-                    onDone();
-                };
-                target.addEventListener('pointermove', move);
-                target.addEventListener('pointerup', up);
-            }}
-        />
-    );
 }
 
 interface Rendered {
@@ -96,7 +60,7 @@ export function PanelStack({ layers, onDismiss, resizeKey, maximized = false }: 
     const [rendered, setRendered] = useState<Rendered[]>(() => layers.map((layer) => ({ layer, leaving: false })));
     const elements = useRef(new Map<string, HTMLElement>());
     const openers = useRef(new Map<string, Element | null>());
-    const [width, setWidth] = useState<number | null>(() => storedWidth(resizeKey));
+    const { width, setWidth, persistWidth } = usePanelWidth(resizeKey, MIN_WIDTH);
     const [mounted, setMounted] = useState(false);
 
     useEffect(() => setMounted(true), []);
@@ -202,19 +166,6 @@ export function PanelStack({ layers, onDismiss, resizeKey, maximized = false }: 
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [active.length, topKey, onDismiss]);
 
-    const persistWidth = useCallback(() => {
-        if (!resizeKey) return;
-        setWidth((current) => {
-            try {
-                if (current) window.localStorage.setItem(`forest:panel-width:${resizeKey}`, String(Math.round(current)));
-            } catch {
-                // Storage unavailable: the width is just not remembered.
-            }
-
-            return current;
-        });
-    }, [resizeKey]);
-
     if (!mounted || rendered.length === 0) return null;
 
     let depthIndex = active.length;
@@ -249,7 +200,16 @@ export function PanelStack({ layers, onDismiss, resizeKey, maximized = false }: 
                             maximized && depth === 0 && !item.leaving && 'lg:left-3 lg:w-auto',
                         )}
                     >
-                        {depth === 0 && !item.leaving && !maximized && <ResizeHandle onResize={setWidth} onDone={persistWidth} />}
+                        {depth === 0 && !item.leaving && !maximized && (
+                            <ResizeHandle
+                                onResize={setWidth}
+                                onDone={persistWidth}
+                                minWidth={MIN_WIDTH}
+                                edgeMargin={12}
+                                maxMargin={120}
+                                className="inset-y-4 z-40"
+                            />
+                        )}
                         {item.layer.content}
                         <div
                             className="forest-panel-veil"

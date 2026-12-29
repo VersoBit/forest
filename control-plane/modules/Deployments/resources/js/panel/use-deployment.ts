@@ -1,7 +1,8 @@
 import { type LogLine, type PhaseRow } from '@/components/forest';
 import { useEchoChannel } from '@/hooks/use-echo-channel';
+import { useNow } from '@/hooks/use-now';
 import { errorMessage, requestJson } from '@/lib/http';
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type OutputLine, type Step, type StepStatus, type Target } from '../types';
 import { TERMINAL, deploymentsUrl, type DeploymentDetail } from './api';
 
@@ -47,17 +48,6 @@ export function toLogLine(line: OutputLine): LogLine {
         phase: [line.server ?? 'forest', line.phase].filter(Boolean).join(' · '),
         stream: line.stream,
     };
-}
-
-/** Live-ticking re-render (running durations). */
-export function useTick(active: boolean) {
-    const [, tick] = useReducer((n: number) => n + 1, 0);
-    useEffect(() => {
-        if (!active) return;
-        const timer = window.setInterval(tick, 1000);
-
-        return () => window.clearInterval(timer);
-    }, [active]);
 }
 
 /**
@@ -121,7 +111,7 @@ export function useDeployment(siteId: string, deploymentId: string, onFinished?:
     const terminal = deployment ? TERMINAL.includes(deployment.status) : false;
     // A live release's watch window keeps the view fresh (countdown, trigger status) after the deployment finished.
     const watching = deployment?.watch?.status === 'watching';
-    useTick(Boolean(deployment && (!terminal || watching)));
+    useNow(Boolean(deployment && (!terminal || watching)));
 
     useEffect(() => {
         if (!deployment || (terminal && !watching)) return;

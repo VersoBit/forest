@@ -102,48 +102,26 @@ export function useInspection(
     return { inspection, loading, error };
 }
 
-/** POST /sites/{site}/compose/candidates: compose files of a site's repository (Settings), as suggestions. */
-export function useSiteCandidates(url: string, enabled: boolean): string[] {
+/** POST a candidates endpoint: compose files of the repository, as suggestions. `body` null skips. */
+export function useCandidates(url: string, body: Record<string, unknown> | null): string[] {
     const [files, setFiles] = useState<string[]>([]);
+    const key = body === null ? null : JSON.stringify(body);
 
     useEffect(() => {
-        if (!enabled) {
+        if (key === null) {
             setFiles([]);
 
             return;
         }
         let cancelled = false;
-        requestJson<{ data: { files: string[] } }>(url, 'POST', {})
+        requestJson<{ data: { files: string[] } }>(url, 'POST', JSON.parse(key) as Record<string, unknown>)
             .then((response) => !cancelled && setFiles(response.data.files))
             .catch(() => !cancelled && setFiles([]));
 
         return () => {
             cancelled = true;
         };
-    }, [url, enabled]);
-
-    return files;
-}
-
-/** POST /sites/compose/candidates: compose files of the repository, as suggestions. */
-export function useCandidates(connectionId: string, repository: string, branch: string): string[] {
-    const [files, setFiles] = useState<string[]>([]);
-
-    useEffect(() => {
-        if (!connectionId || !repository || !branch) {
-            setFiles([]);
-
-            return;
-        }
-        let cancelled = false;
-        requestJson<{ data: { files: string[] } }>('/sites/compose/candidates', 'POST', { source_connection_id: connectionId, repository, branch })
-            .then((response) => !cancelled && setFiles(response.data.files))
-            .catch(() => !cancelled && setFiles([]));
-
-        return () => {
-            cancelled = true;
-        };
-    }, [connectionId, repository, branch]);
+    }, [url, key]);
 
     return files;
 }

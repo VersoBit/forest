@@ -1,24 +1,17 @@
-import { Button, IconButton } from '@/components/forest/button';
+import { Button } from '@/components/forest/button';
 import { EmptyState } from '@/components/forest/empty-state';
-import { MetricChart, type MetricPoint } from '@/components/forest/metric-chart';
-import { Segmented } from '@/components/forest/segmented';
+import { MetricChart, chartTimeFormat, type MetricPoint } from '@/components/forest/metric-chart';
 import { Skeleton } from '@/components/forest/skeleton';
 import { Stat } from '@/components/forest/stat';
-import { requestJson } from '@/lib/http';
+import { OBSERVABILITY_RANGES, RangeToolbar, type ObservabilityRange } from '@/components/range-toolbar';
+import { usePolledJson } from '@/hooks/use-polled-json';
 import { Link } from '@inertiajs/react';
 import { RotateCw, SlidersHorizontal, TriangleAlert } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { monitorState } from '../components/heartbeat-table';
 import { formatCount, formatMs, formatPercent } from '../components/insights-ui';
 import { Block, IssueList, TopList } from '../components/overview-parts';
 import { type HeartbeatMonitor, type OverviewData } from '../types';
-
-/** Chart ticks: time of day for short ranges, the date for multi-day ones. */
-function chartTime(range: string): (value: number | string) => string {
-    const days = range.endsWith('d') && range !== '1d';
-
-    return (value) => new Date(value).toLocaleString(undefined, days ? { month: 'short', day: 'numeric' } : { hour: '2-digit', minute: '2-digit' });
-}
 
 /** GET /insights/sites/{siteId}/summary (Forest\Insights\Http\Controllers\OverviewController::summary). */
 interface SiteSummary {
@@ -33,9 +26,6 @@ interface SiteSummary {
     links: { overview: string; issues: string; heartbeats: string; thresholds: string; traces: string; slowTraces: string };
 }
 
-const RANGES = ['1h', '24h', '7d'] as const;
-type Range = (typeof RANGES)[number];
-
 export interface SiteObservabilityProps {
     siteId: string;
 }
@@ -45,40 +35,10 @@ export interface SiteObservabilityProps {
  * scheduled-task heartbeats, from Insights. Refreshes every minute.
  */
 export default function SiteObservability({ siteId }: SiteObservabilityProps) {
-    const [range, setRange] = useState<Range>('24h');
-    const [data, setData] = useState<SiteSummary | null>(null);
-    const [error, setError] = useState<unknown>(null);
-    const [loading, setLoading] = useState(true);
-
-    const load = useCallback(
-        async (signal?: AbortSignal) => {
-            setLoading(true);
-            try {
-                setData(
-                    await requestJson<SiteSummary>(`/insights/sites/${encodeURIComponent(siteId)}/summary?range=${range}`, 'GET', undefined, {
-                        signal,
-                    }),
-                );
-                setError(null);
-            } catch (caught) {
-                if (!signal?.aborted) setError(caught);
-            } finally {
-                if (!signal?.aborted) setLoading(false);
-            }
-        },
-        [siteId, range],
-    );
-
-    useEffect(() => {
-        const controller = new AbortController();
-        void load(controller.signal);
-        const timer = window.setInterval(() => void load(), 60_000);
-
-        return () => {
-            controller.abort();
-            window.clearInterval(timer);
-        };
-    }, [load]);
+    const [range, setRange] = useState<ObservabilityRange>('24h');
+    const { data, error, loading, reload } = usePolledJson<SiteSummary>(`/insights/sites/${encodeURIComponent(siteId)}/summary?range=${range}`, {
+        interval: 60_000,
+    });
 
     if (data === null) {
         if (error !== null) {
@@ -89,7 +49,7 @@ export default function SiteObservability({ siteId }: SiteObservabilityProps) {
                     title="Couldn't load observability data"
                     description={error instanceof Error ? error.message : undefined}
                     action={
-                        <Button size="sm" icon={<RotateCw />} onClick={() => void load()}>
+                        <Button size="sm" icon={<RotateCw />} onClick={() => reload()}>
                             Retry
                         </Button>
                     }
@@ -129,10 +89,13 @@ export default function SiteObservability({ siteId }: SiteObservabilityProps) {
                         <SlidersHorizontal className="size-3.5" /> Thresholds
                     </Link>
                 </div>
-                <div className="flex items-center gap-1">
-                    <Segmented label="Time range" value={range} onValueChange={setRange} options={RANGES.map((value) => ({ value, label: value }))} />
-                    <IconButton size="sm" label="Refresh" icon={<RotateCw />} loading={loading} onClick={() => void load()} />
-                </div>
+                <RangeToolbar<ObservabilityRange>
+                    ranges={OBSERVABILITY_RANGES}
+                    range={range}
+                    onRangeChange={setRange}
+                    onRefresh={() => reload()}
+                    refreshing={loading}
+                />
             </div>
 
             {quiet ? (
@@ -176,7 +139,7 @@ export default function SiteObservability({ siteId }: SiteObservabilityProps) {
                                     { key: 'request_errors', label: 'Failed' },
                                 ]}
                                 format={(value) => formatCount(Math.round(value))}
-                                timeFormat={chartTime(range)}
+                                timeFormat={chartTimeFormat(range)}
                             />
                             <MetricChart
                                 title="p95 latency"
@@ -184,7 +147,7 @@ export default function SiteObservability({ siteId }: SiteObservabilityProps) {
                                 data={data.overview.series as unknown as MetricPoint[]}
                                 series={[{ key: 'request_p95_ms', label: 'p95' }]}
                                 format={(value) => formatMs(value)}
-                                timeFormat={chartTime(range)}
+                                timeFormat={chartTimeFormat(range)}
                             />
                         </div>
                     )}
