@@ -28,37 +28,26 @@ use Illuminate\Support\Facades\Http;
  */
 function http_fake_backends(ArrayObject $state): void
 {
-    $answer = function (Request $r) use ($state) {
-        foreach ($state as $needle => $rows) {
-            if (str_contains((string) $r['query'], $needle)) {
-                if ($rows === 'fail') {
-                    return Http::response(['status' => 'error', 'error' => 'maximum of series reached'], 400);
+    $answer = function (string $type) use ($state) {
+        return function (Request $r) use ($state, $type) {
+            foreach ($state as $needle => $rows) {
+                if (str_contains((string) $r['query'], $needle)) {
+                    if ($rows === 'fail') {
+                        return Http::response(['status' => 'error', 'error' => 'maximum of series reached'], 400);
+                    }
+
+                    $result = array_map(fn (array $row) => $type === 'matrix'
+                        ? ['metric' => $row[0], 'values' => [[1_790_000_000, $row[1]]]]
+                        : ['metric' => $row[0], 'value' => [1_790_000_000, $row[1]]], $rows);
+
+                    return Http::response(['status' => 'success', 'data' => ['resultType' => $type, 'result' => $result]]);
                 }
-
-                $result = array_map(fn (array $row) => ['metric' => $row[0], 'values' => [[1_790_000_000, $row[1]]]], $rows);
-
-                return Http::response(['status' => 'success', 'data' => ['resultType' => 'matrix', 'result' => $result]]);
             }
-        }
 
-        return Http::response(['status' => 'success', 'data' => ['resultType' => 'matrix', 'result' => []]]);
+            return Http::response(['status' => 'success', 'data' => ['resultType' => $type, 'result' => []]]);
+        };
     };
-    $vector = function (Request $r) use ($state) {
-        foreach ($state as $needle => $rows) {
-            if (str_contains((string) $r['query'], $needle)) {
-                if ($rows === 'fail') {
-                    return Http::response(['status' => 'error', 'error' => 'maximum of series reached'], 400);
-                }
-
-                $result = array_map(fn (array $row) => ['metric' => $row[0], 'value' => [1_790_000_000, $row[1]]], $rows);
-
-                return Http::response(['status' => 'success', 'data' => ['resultType' => 'vector', 'result' => $result]]);
-            }
-        }
-
-        return Http::response(['status' => 'success', 'data' => ['resultType' => 'vector', 'result' => []]]);
-    };
-    Http::fake(['loki:3100/*' => $answer, 'vm:8428/api/v1/query_range*' => $answer, 'vm:8428/api/v1/query*' => $vector]);
+    Http::fake(['loki:3100/*' => $answer('matrix'), 'vm:8428/api/v1/query_range*' => $answer('matrix'), 'vm:8428/api/v1/query*' => $answer('vector')]);
 }
 
 beforeEach(function () {

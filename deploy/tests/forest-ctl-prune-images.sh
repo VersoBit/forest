@@ -5,18 +5,18 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-work="$(mktemp -d "${TMPDIR:-/tmp}/forest-ctl-prune.XXXXXX")"
-trap 'rm -rf "$work"' EXIT
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
+work=""
+init_workdir forest-ctl-prune
 
 export FOREST_DIR="$work/forest" FOREST_CTL_SOURCED=1
 mkdir -p "$FOREST_DIR"
 printf 'FOREST_IMAGE_PREFIX=ghcr.io/acme\nFOREST_VERSION=v0.5.0\nFOREST_PREVIOUS_VERSION=v0.4.3\n' > "$FOREST_DIR/.env"
 rm_log="$work/removed"; : > "$rm_log"
 
-# shellcheck source=/dev/null
-. "$here/../forest-ctl"
+load_forest_ctl
+trap_workdir cleanup
 
 docker() { # docker image ls --format F REPO | docker image rm REF
   case "$1 $2" in

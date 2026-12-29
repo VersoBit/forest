@@ -72,7 +72,7 @@ beforeEach(function () {
     app()->instance(KopiaRunner::class, $this->kopiaRunner);
     [$this->user, $this->organization] = actingAsMember(Role::Admin);
     $this->server = volumes_server($this->organization->id);
-    $this->provider = volumes_provider($this->organization->id);
+    $this->provider = databases_provider($this->organization);
     $this->repo = KopiaRepository::query()->create([
         'organization_id' => $this->organization->id,
         'storage_provider_id' => $this->provider->id,
@@ -111,7 +111,7 @@ it('snapshots a docker volume via Kopia, browses and restores selected paths saf
     ])->assertSessionHasNoErrors();
 
     $command = $this->agents->last('kopia.volume.backup');
-    expect(volumes_schema_errors($command))->toBe([])
+    expect(databases_schema_errors($command))->toBe([])
         ->and($command['timeout'])->toBe(4 * 3600)
         ->and($command['payload']['kopia']['password'])->toBe($this->repo->repository_password);
 
@@ -167,7 +167,7 @@ it('snapshots a docker volume via Kopia, browses and restores selected paths saf
     ])->assertStatus(202);
 
     $restoreCmd = $this->agents->last('kopia.volume.restore');
-    expect(volumes_schema_errors($restoreCmd))->toBe([])
+    expect(databases_schema_errors($restoreCmd))->toBe([])
         ->and($restoreCmd['payload']['mode'])->toBe('paths')
         ->and($restoreCmd['payload']['paths'])->toBe(['images/avatar.png'])
         ->and($restoreCmd['payload']['target_subpath'])->toBe('recovered')
@@ -190,7 +190,7 @@ it('snapshots a docker volume via Kopia, browses and restores selected paths saf
     ])->assertSessionHasNoErrors();
 
     $fullRestoreCmd = $this->agents->last('kopia.volume.restore');
-    expect(volumes_schema_errors($fullRestoreCmd))->toBe([])
+    expect(databases_schema_errors($fullRestoreCmd))->toBe([])
         ->and($fullRestoreCmd['payload']['mode'])->toBe('volume')
         ->and($fullRestoreCmd['payload']['root_id'])->toBe('kvol-root-001');
 
@@ -213,7 +213,7 @@ it('snapshots a docker volume via Kopia, browses and restores selected paths saf
 
     $this->post("/volumes/schedules/{$schedule->id}/drill")->assertSessionHasNoErrors();
     $drillCmd = $this->agents->last('kopia.volume.drill');
-    expect(volumes_schema_errors($drillCmd))->toBe([])
+    expect(databases_schema_errors($drillCmd))->toBe([])
         ->and($drillCmd['payload']['root_id'])->toBe('kvol-root-001');
 
     $this->agents->succeed($drillCmd['handle'], [
@@ -251,7 +251,7 @@ it('backs up shared directory volumes via Kopia on the site leader and rejects s
 
     $this->post("/volumes/{$sharedDir->id}/backups", ['backend' => 'kopia'])->assertSessionHasNoErrors();
     $cmd = $this->agents->last('kopia.volume.backup');
-    expect(volumes_schema_errors($cmd))->toBe([])
+    expect(databases_schema_errors($cmd))->toBe([])
         ->and($cmd['payload']['volume']['kind'])->toBe('shared_path')
         ->and($cmd['payload']['volume']['path'])->toBe('/home/forest/site/shared/storage');
 

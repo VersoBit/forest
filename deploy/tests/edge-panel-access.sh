@@ -8,8 +8,8 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
 if ! docker info >/dev/null 2>&1; then echo "skip - no docker"; exit 0; fi
 image="forest-edge:panel-access-test"
 docker build -q -t "$image" "$here/../edge" >/dev/null

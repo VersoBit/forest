@@ -60,7 +60,7 @@ it('updates general settings and announces what changed', function () {
 it('moves the FPM pool when the PHP version changes', function () {
     $this->patch("/sites/{$this->site->id}", ['php_version' => '8.3'])->assertSessionHasNoErrors();
 
-    $pools = $this->agents->ofType('runtime.fpm.pool');
+    $pools = $this->agents->dispatched('runtime.fpm.pool');
     expect($pools)->toHaveCount(3)
         ->and($pools[1]['payload'])->toBe(['php_version' => '8.4', 'pool' => 'shop', 'user' => 'forest', 'state' => 'absent'])
         ->and($pools[2]['payload']['php_version'])->toBe('8.3')
@@ -106,7 +106,7 @@ it('adds and removes servers and changes the leader', function () {
     $site = $this->site->refresh()->load('targets');
     expect($site->targets)->toHaveCount(2)
         ->and($site->leaderTarget()->server_id)->toBe($this->b->id)
-        ->and($this->agents->last('runtime.fpm.pool')['server_id'])->toBe($this->b->id);
+        ->and($this->agents->last('runtime.fpm.pool')['handle']->serverId)->toBe($this->b->id);
 
     Event::assertDispatched(SiteTargetsChanged::class, fn ($e) => $e->added === [$this->b->id] && $e->removed === [] && $e->leaderServerId === $this->b->id);
 
@@ -114,7 +114,7 @@ it('adds and removes servers and changes the leader', function () {
 
     expect($this->site->refresh()->targets()->pluck('server_id')->all())->toBe([$this->b->id])
         ->and($this->agents->last('runtime.fpm.pool')['payload']['state'])->toBe('absent')
-        ->and($this->agents->last('runtime.fpm.pool')['server_id'])->toBe($this->a->id);
+        ->and($this->agents->last('runtime.fpm.pool')['handle']->serverId)->toBe($this->a->id);
 
     Event::assertDispatched(SiteTargetsChanged::class, fn ($e) => $e->removed === [$this->a->id]);
 

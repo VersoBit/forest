@@ -31,15 +31,6 @@ function secrets_variables(DeployWorld $world, array $variables): void
     ]);
 }
 
-function secrets_deploy(DeployWorld $world): Deployment
-{
-    $deployment = app(TriggerDeployment::class)(app(SiteDirectory::class)->find($world->site->id), Trigger::Manual);
-    $world->builds->succeed();
-    deploy_run_all($world->agents);
-
-    return $deployment->refresh();
-}
-
 function secrets_missing(DeployWorld $world, array $sites): void
 {
     $server = $world->servers[0];
@@ -49,7 +40,7 @@ function secrets_missing(DeployWorld $world, array $sites): void
 it('names the secret variables in the payloads that carry them', function () {
     $world = deploy_world();
     secrets_variables($world, ['APP_ENV' => 'production', 'APP_KEY' => 'base64:secret', 'MAIL_PASSWORD' => 'mail-secret-1', 'AWS_ACCESS_KEY_ID' => 'AKIAEXAMPLE', 'VITE_PUSHER_APP_KEY' => 'public-key']);
-    expect(secrets_deploy($world)->status)->toBe(DeploymentStatus::Succeeded);
+    expect(deploy_ok($world)->status)->toBe(DeploymentStatus::Succeeded);
 
     $prepare = $world->agents->last('deploy.prepare')['payload'];
     expect($prepare['mask'])->toBe(['APP_KEY', 'MAIL_PASSWORD'])
@@ -66,14 +57,14 @@ it('passes secret variables of a container site as /run/secrets files in the fil
     $world = deploy_world(site: SECRETS_DOCKER_SITE);
     secrets_variables($world, ['NODE_ENV' => 'production', 'DATABASE_URL' => 'postgres://app:pw-123456@db/app', 'API_TOKEN' => 'token-123456']);
 
-    secrets_deploy($world);
+    deploy_ok($world);
     $swap = $world->agents->last('deploy.container.swap')['payload'];
     expect($swap['env'])->toHaveKey('DATABASE_URL')
         ->and($swap)->not->toHaveKey('secret_files')
         ->and($swap['mask'])->toBe(['API_TOKEN', 'DATABASE_URL']);
 
     SiteSettings::for(app(SiteDirectory::class)->find($world->site->id))->forceFill(['secrets_mode' => 'files'])->save();
-    $deployment = secrets_deploy($world);
+    $deployment = deploy_ok($world);
     $swap = $world->agents->last('deploy.container.swap')['payload'];
 
     expect($deployment->setting('secrets_mode'))->toBe('files')
@@ -89,7 +80,7 @@ it('passes secret variables of a container site as /run/secrets files in the fil
 it('sends a rebooted server the live release .env again, once per throttle window', function () {
     $world = deploy_world();
     secrets_variables($world, ['APP_ENV' => 'production', 'APP_KEY' => 'base64:released']);
-    $deployment = secrets_deploy($world);
+    $deployment = deploy_ok($world);
     // A later edit does not change what the running release was written with.
     secrets_variables($world, ['APP_ENV' => 'production', 'APP_KEY' => 'base64:edited-later']);
 
@@ -129,13 +120,13 @@ it('sends a rebooted server the live release .env again, once per throttle windo
 it('restores a container site secret files only in the files mode', function () {
     $world = deploy_world(site: SECRETS_DOCKER_SITE);
     secrets_variables($world, ['NODE_ENV' => 'production', 'API_TOKEN' => 'token-123456']);
-    secrets_deploy($world);
+    deploy_ok($world);
 
     secrets_missing($world, [$world->site->slug]);
     expect($world->agents->dispatched('site.env.write'))->toBe([]);
 
     SiteSettings::for(app(SiteDirectory::class)->find($world->site->id))->forceFill(['secrets_mode' => 'files'])->save();
-    secrets_deploy($world);
+    deploy_ok($world);
     Cache::flush();
     secrets_missing($world, [$world->site->slug]);
 
@@ -194,7 +185,7 @@ it('saves the secrets mode for container sites only', function () {
 it('waits for a running deployment and ignores sites of other servers', function () {
     $world = deploy_world();
     secrets_variables($world, ['APP_ENV' => 'production', 'APP_KEY' => 'base64:released']);
-    secrets_deploy($world);
+    deploy_ok($world);
 
     // The site is not on this server: nothing to restore there.
     $other = sites_server($world->organization->id, ['name' => 'web-9']);
@@ -221,7 +212,7 @@ it('restores a compose project env file from the live release', function () {
     ]);
     $world->builds->composeContent = "services:\n  app:\n    build: .\n    ports: ['8080']\n";
     secrets_variables($world, ['APP_ENV' => 'production', 'DB_PASSWORD' => 'pw-123456']);
-    $deployment = secrets_deploy($world);
+    $deployment = deploy_ok($world);
     expect($deployment->status)->toBe(DeploymentStatus::Succeeded)
         ->and($world->agents->last('docker.compose.up')['payload']['mask'])->toBe(['DB_PASSWORD']);
 

@@ -7,17 +7,17 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-work="$(mktemp -d "${TMPDIR:-/tmp}/forest-pull-retry.XXXXXX")"
-trap 'rm -rf "$work"' EXIT
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
+work=""
+init_workdir forest-pull-retry
 
 export FOREST_DIR="$work/forest" FOREST_CTL_SOURCED=1
 mkdir -p "$FOREST_DIR"
 printf 'FOREST_IMAGE_PREFIX=ghcr.io/acme\nFOREST_VERSION=v0.9.0\n' > "$FOREST_DIR/.env"
 
-# shellcheck source=/dev/null
-. "$here/../forest-ctl"
+load_forest_ctl
+trap_workdir cleanup
 
 calls="$work/calls"; slept="$work/slept"
 failures=0 # how many pulls fail before one succeeds

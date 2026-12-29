@@ -62,11 +62,11 @@ it('stops a deleted docker site\'s blue and green containers on its servers', fu
 
     $this->delete("/sites/{$site->id}", ['name' => 'Api'])->assertRedirect('/sites');
 
-    $stops = $this->agents->ofType('docker.stop');
+    $stops = $this->agents->dispatched('docker.stop');
     expect($stops)->toHaveCount(2)
         ->and(array_column(array_column($stops, 'payload'), 'name'))->toBe(['forest-api-blue', 'forest-api-green'])
         ->and(array_unique(array_column(array_column($stops, 'payload'), 'remove')))->toBe([true])
-        ->and(array_unique(array_column($stops, 'server_id')))->toBe([$this->server->id]);
+        ->and(array_unique(array_map(fn ($c) => $c['handle']->serverId, $stops)))->toBe([$this->server->id]);
 });
 
 it('stops a docker site\'s containers on a server removed from it', function () {
@@ -76,8 +76,8 @@ it('stops a docker site\'s containers on a server removed from it', function () 
 
     $this->put("/sites/{$site->id}/targets", ['server_ids' => [$this->server->id], 'leader_server_id' => $this->server->id])->assertSessionHasNoErrors();
 
-    $stops = $this->agents->ofType('docker.stop');
-    expect($stops)->toHaveCount(2)->and(array_unique(array_column($stops, 'server_id')))->toBe([$other->id]);
+    $stops = $this->agents->dispatched('docker.stop');
+    expect($stops)->toHaveCount(2)->and(array_unique(array_map(fn ($c) => $c['handle']->serverId, $stops)))->toBe([$other->id]);
 });
 
 it('moves a docker site\'s host port instead of refusing a server that already uses it', function () {
