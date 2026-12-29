@@ -19,11 +19,6 @@ final class EloquentDatabaseConnections implements DatabaseConnections
         return Engine::tryFrom($engine)?->isKeyValue() ? self::REDIS_KEYS : self::KEYS;
     }
 
-    public function hostKeysFor(string $engine): array
-    {
-        return Engine::tryFrom($engine)?->isKeyValue() ? self::REDIS_HOST_KEYS : self::HOST_KEYS;
-    }
-
     public function variables(string $databaseId, ?DatabaseConsumer $consumer = null): array
     {
         $database = Database::query()->with('instance')->find($databaseId);
@@ -67,7 +62,7 @@ final class EloquentDatabaseConnections implements DatabaseConnections
         }
 
         $credentials = $user !== null ? rawurlencode($user->username).':'.rawurlencode($user->password).'@' : '';
-        $variables['DATABASE_URL'] = $this->scheme($engine).'://'.$credentials.$this->urlHost($host).':'.$port.'/'.rawurlencode($database->name);
+        $variables['DATABASE_URL'] = ($engine === Engine::PostgreSql ? 'postgresql' : 'mysql').'://'.$credentials.$this->urlHost($host).':'.$port.'/'.rawurlencode($database->name);
 
         return $variables;
     }
@@ -95,11 +90,6 @@ final class EloquentDatabaseConnections implements DatabaseConnections
 
         return $users->first(fn (DatabaseUser $user) => in_array('ALL PRIVILEGES', (array) $user->grants->first()?->privileges, true))
             ?? $users->first();
-    }
-
-    private function scheme(Engine $engine): string
-    {
-        return $engine === Engine::PostgreSql ? 'postgresql' : 'mysql';
     }
 
     private function urlHost(string $host): string

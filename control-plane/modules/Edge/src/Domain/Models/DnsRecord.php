@@ -56,15 +56,4 @@ class DnsRecord extends Model
     {
         return $this->belongsTo(CloudflareZone::class, 'zone_id');
     }
-
-    public static function comment(string $domainId): string
-    {
-        return 'forest:'.$domainId.' (managed by Forest; edits are overwritten)';
-    }
-
-    /** Whether a Cloudflare record carries a Forest tag (any owner). */
-    public static function isForests(?string $comment): bool
-    {
-        return str_starts_with((string) $comment, 'forest:');
-    }
 }
