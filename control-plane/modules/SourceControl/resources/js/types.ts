@@ -87,13 +87,6 @@ export interface RepositoryOption {
     web_url: string | null;
 }
 
-/** GET /source-control/connections/{id}/branches?repository= */
-export interface BranchOption {
-    name: string;
-    sha: string | null;
-    protected: boolean;
-}
-
 export const AUTH_LABELS: Record<AuthType, string> = {
     oauth: 'OAuth',
     app: 'GitHub App',

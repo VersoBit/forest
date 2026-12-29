@@ -1,3 +1,4 @@
+import { requestJson } from '@/lib/http';
 import { useEffect, useState } from 'react';
 
 export interface Region {
@@ -48,18 +49,8 @@ export function useCatalog<T>(url: string | null): CatalogState<T> {
         const controller = new AbortController();
         setState({ items: [], loading: true, error: null });
 
-        fetch(url, {
-            credentials: 'same-origin',
-            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            signal: controller.signal,
-        })
-            .then(async (response) => {
-                const body = (await response.json().catch(() => ({}))) as { data?: T[]; message?: string };
-
-                if (!response.ok) {
-                    throw new Error(body.message ?? `HTTP ${response.status}`);
-                }
-
+        requestJson<{ data?: T[] }>(url, 'GET', undefined, { signal: controller.signal })
+            .then((body) => {
                 setState({ items: body.data ?? [], loading: false, error: null });
             })
             .catch((error: unknown) => {

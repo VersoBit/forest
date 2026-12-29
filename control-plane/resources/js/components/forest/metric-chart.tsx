@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import {
     Area,
@@ -79,6 +80,18 @@ const tickStyle = { fill: 'var(--text-faint)', fontSize: 11, fontFamily: 'var(--
 
 function chartDate(value: number | string): Date {
     return typeof value === 'number' ? new Date(value < 1e12 ? value * 1000 : value) : new Date(value);
+}
+
+/** Time-axis formatter for a range: HH:mm up to a day, date + time for a week, date for a month or more. */
+export function chartTimeFormat(range: string): (value: number | string) => string {
+    const pattern = range === '7d' ? 'MMM d HH:mm' : range === '30d' || range === '90d' || range === '1d' ? 'MMM d' : 'HH:mm';
+
+    return (value) => {
+        const date = chartDate(value);
+        if (Number.isNaN(date.getTime())) return String(value);
+
+        return format(date, pattern);
+    };
 }
 
 function formatTime(value: number | string): string {

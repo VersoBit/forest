@@ -1,4 +1,5 @@
 import { BackupBadges, useKeyExport } from '@/components/backup-protection';
+import { StatusBadge, formatDuration } from '@/components/forest';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -7,12 +8,12 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
+import { formatBytes } from '@/lib/utils';
 import { router, useForm } from '@inertiajs/react';
 import { format } from 'date-fns';
 import { Download, KeyRound, RotateCcw, Trash2 } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 import { AGE_IDENTITY, isKeyValue, needsIdentity, retargetRestore, type BackupRow, type RestoreTarget } from '../types';
-import { StatusBadge, formatBytes, formatDuration } from './database-ui';
 
 interface Props {
     backups: BackupRow[];
@@ -110,7 +111,7 @@ export function BackupsTable({ backups, showServer = false, canManage, canRestor
                             </TableCell>
                             <TableCell className="text-sm whitespace-nowrap">{format(new Date(backup.created_at), 'yyyy-MM-dd HH:mm')}</TableCell>
                             <TableCell className="tabular-nums">{formatBytes(backup.size_bytes)}</TableCell>
-                            <TableCell className="tabular-nums">{formatDuration(backup.duration_ms)}</TableCell>
+                            <TableCell className="tabular-nums">{formatDuration(backup.duration_ms) || '—'}</TableCell>
                             <TableCell className="font-mono text-xs" title={backup.sha256 ?? undefined}>
                                 {backup.sha256 ? `${backup.sha256.slice(0, 12)}…` : '—'}
                             </TableCell>

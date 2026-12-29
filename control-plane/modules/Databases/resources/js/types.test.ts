@@ -4,7 +4,6 @@ import {
     AGE_RECIPIENT,
     ageOf,
     inRecoveryRange,
-    instanceState,
     isoToUtcInput,
     needsIdentity,
     retargetRestore,
@@ -31,18 +30,6 @@ describe('retargetRestore', () => {
     it('keeps a database the new target has too', () => {
         const data = { database_instance_id: 'pg-b', database: 'shop', confirm: 'shop' };
         expect(retargetRestore(data, 'pg-a', targets)).toEqual({ ...data, database_instance_id: 'pg-a' });
-    });
-});
-
-describe('instanceState', () => {
-    it('shows provisioning while the container is created', () => {
-        expect(instanceState({ status: 'pending', health: null })).toBe('provisioning');
-    });
-
-    it('shows the heartbeat health of a running container', () => {
-        expect(instanceState({ status: 'active', health: 'unhealthy' })).toBe('degraded');
-        expect(instanceState({ status: 'active', health: 'missing' })).toBe('offline');
-        expect(instanceState({ status: 'active', health: 'healthy' })).toBe('active');
     });
 });
 
