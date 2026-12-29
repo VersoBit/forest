@@ -98,6 +98,15 @@ func (d *Dispatcher) journalAppendLocked(env Envelope, rec record, ok bool) []by
 	return b
 }
 
+// journalWrite and journalSync perform the temp file's writes; tests replace them to exercise failures.
+var (
+	journalWrite = func(f *os.File, b []byte) error {
+		_, err := f.Write(b)
+		return err
+	}
+	journalSync = func(f *os.File) error { return f.Sync() }
+)
+
 // writeJournal atomically replaces the journal file (serialized by journalMu, newest snapshot wins).
 func (d *Dispatcher) writeJournal(seq uint64, b []byte) {
 	d.journalMu.Lock()
@@ -105,7 +114,6 @@ func (d *Dispatcher) writeJournal(seq uint64, b []byte) {
 	if seq < d.journalWritten {
 		return // a newer snapshot was already written
 	}
-	d.journalWritten = seq
 	dir := filepath.Dir(d.journalPath)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		d.log.Warn("command journal dir", "err", err)
@@ -116,16 +124,28 @@ func (d *Dispatcher) writeJournal(seq uint64, b []byte) {
 		d.log.Warn("command journal", "err", err)
 		return
 	}
-	defer os.Remove(tmp.Name())
+	name := tmp.Name()
+	defer os.Remove(name)
 	_ = tmp.Chmod(0o600) // results may contain sensitive output
-	if _, err := tmp.Write(b); err == nil {
-		err = tmp.Sync()
+	if err := journalWrite(tmp, b); err != nil {
+		_ = tmp.Close()
+		d.log.Warn("command journal", "err", err)
+		return
+	}
+	if err := journalSync(tmp); err != nil {
+		_ = tmp.Close()
+		d.log.Warn("command journal", "err", err)
+		return
 	}
 	if err := tmp.Close(); err != nil {
 		d.log.Warn("command journal", "err", err)
 		return
 	}
-	if err := os.Rename(tmp.Name(), d.journalPath); err != nil {
+	if err := os.Rename(name, d.journalPath); err != nil {
 		d.log.Warn("command journal", "err", err)
+		return
 	}
+	// The journal is only marked written once the new file is in place, so a failed write is retried by the
+	// next completion instead of silently reporting success.
+	d.journalWritten = seq
 }
