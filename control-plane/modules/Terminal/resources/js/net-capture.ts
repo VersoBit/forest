@@ -74,7 +74,8 @@ export function isActive(capture: Pick<NetCapture, 'status'>): boolean {
     return ['queued', 'capturing', 'uploading'].includes(capture.status);
 }
 
-export function formatBytes(bytes: number): string {
+/** IEC units with a fixed decimal place ("31.0 KiB"), matching the MiB size cap in the UI and the backend spec. */
+export function formatIecBytes(bytes: number): string {
     if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
     if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
     return `${bytes} B`;
@@ -82,7 +83,7 @@ export function formatBytes(bytes: number): string {
 
 /** "142 packets · 31.0 KiB of 20.0 MiB". */
 export function describeProgress(capture: Pick<NetCapture, 'packets_captured' | 'bytes_captured' | 'max_bytes'>): string {
-    return `${capture.packets_captured} packets · ${formatBytes(capture.bytes_captured)} of ${formatBytes(capture.max_bytes)}`;
+    return `${capture.packets_captured} packets · ${formatIecBytes(capture.bytes_captured)} of ${formatIecBytes(capture.max_bytes)}`;
 }
 
 /** "tcp port 443 host 10.0.0.5, in" or "everything". */

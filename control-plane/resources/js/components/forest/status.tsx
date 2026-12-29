@@ -28,6 +28,8 @@ const STATUSES: Record<string, StatusSpec> = {
     'queued-running': { tone: 'warning', pulse: true, label: 'Running' },
     degraded: { tone: 'warning', pulse: false, label: 'Degraded' },
     'needs-attention': { tone: 'warning', pulse: false, label: 'Needs attention' },
+    inspecting: { tone: 'warning', pulse: false, label: 'Inspecting' },
+    'awaiting-decision': { tone: 'warning', pulse: false, label: 'Awaiting decision' },
 
     queued: { tone: 'info', pulse: false, label: 'Queued' },
     waiting: { tone: 'info', pulse: false, label: 'Queued' },
@@ -39,6 +41,7 @@ const STATUSES: Record<string, StatusSpec> = {
     error: { tone: 'danger', pulse: false, label: 'Failed' },
 
     removed: { tone: 'faint', pulse: false, label: 'Removed' },
+    upgrading: { tone: 'info', pulse: false, label: 'Upgrading' },
     inactive: { tone: 'faint', pulse: false, label: 'Inactive' },
     skipped: { tone: 'faint', pulse: false, label: 'Skipped' },
     cancelled: { tone: 'faint', pulse: false, label: 'Cancelled' },
@@ -107,15 +110,18 @@ export interface StatusBadgeProps {
     label?: string;
     tone?: StatusTone;
     pulse?: boolean;
+    /** Native title tooltip (e.g. the status message). */
+    title?: string | null;
     className?: string;
 }
 
-export function StatusBadge({ status, label, tone, pulse, className }: StatusBadgeProps) {
+export function StatusBadge({ status, label, tone, pulse, title, className }: StatusBadgeProps) {
     const spec = statusSpec(status);
     const resolvedTone = tone ?? spec.tone;
 
     return (
         <span
+            title={title ?? undefined}
             className={cn(
                 'inline-flex h-5 shrink-0 items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap',
                 BADGE[resolvedTone],

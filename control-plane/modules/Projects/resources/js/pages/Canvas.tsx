@@ -115,7 +115,6 @@ function Toolbar({
     );
 }
 
-/** Appears while top-level cards are multi-selected (⇧-drag / ⌘-click): put them into a new group. */
 /** The project's icon (switcher, Projects dashboard): a click opens the icon picker. Canvas-only, like every icon. */
 function ProjectIcon({ project }: { project: CanvasPageProps['project'] }) {
     if (!useIconsUrl()) return null;
@@ -141,6 +140,7 @@ function ProjectIcon({ project }: { project: CanvasPageProps['project'] }) {
     );
 }
 
+/** Appears while top-level cards are multi-selected (⇧-drag / ⌘-click): put them into a new group. */
 function SelectionBar({ count, onGroup, onClear }: { count: number; onGroup: () => void; onClear: () => void }) {
     return (
         <div

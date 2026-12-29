@@ -1,5 +1,6 @@
 import { Button, CodeBlock, CopyButton, KeyValue, RelativeTime, Section, Select, SkeletonRows, StatusBadge, toast } from '@/components/forest';
 import { copyText } from '@/components/forest/copy-button';
+import { serviceHandle } from '@/lib/forest';
 import { errorMessage, requestJson } from '@/lib/http';
 import { type ServiceTabProps } from '@/lib/registry';
 import { cn } from '@/lib/utils';
@@ -8,17 +9,6 @@ import { useState } from 'react';
 import { resourceStatus, useDatabasePanel } from './api';
 
 const MASK = '••••••••••';
-
-/** Handle of a service name as `${{ … }}` references use it (matches Projects' Service::handle). */
-function handle(name: string): string {
-    return name
-        .trim()
-        .replace(/[_.]/g, '-')
-        .toLowerCase()
-        .replace(/[^a-z0-9-]+/g, '-')
-        .replace(/-+/g, '-')
-        .replace(/^-|-$/g, '');
-}
 
 /** §5.4 Overview: engine, server, connection strings (copy + audited reveal), private address, reference keys. */
 export function DatabaseOverviewTab({ ctx }: ServiceTabProps) {
@@ -87,7 +77,7 @@ export function DatabaseOverviewTab({ ctx }: ServiceTabProps) {
     };
 
     const visible = shown && password ? password : MASK;
-    const name = handle(ctx.service.name);
+    const name = serviceHandle(ctx.service.name);
 
     return (
         <div className="grid gap-8">
