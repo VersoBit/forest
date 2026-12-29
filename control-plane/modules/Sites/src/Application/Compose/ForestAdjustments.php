@@ -30,25 +30,6 @@ final class ForestAdjustments
     public const FOREST_FILES = ['.env', 'compose.yaml'];
 
     /**
-     * A relative repository path the servers can write (no ".", ".." or empty segments, backslashes or control
-     * characters). Same rule as forest-builder, the agent and Builds.
-     */
-    public static function validAssetPath(string $path): bool
-    {
-        if ($path === '' || strlen($path) > 512 || str_starts_with($path, '/') || str_contains($path, '\\') || preg_match('/[\x00-\x1f\x7f]/', $path) === 1) {
-            return false;
-        }
-
-        foreach (explode('/', $path) as $segment) {
-            if ($segment === '' || $segment === '.' || $segment === '..') {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
      * @param  array<string, mixed>  $doc
      * @param  ?list<string>  $repoFiles  files of the repository the release ships (null: not a repository project)
      * @param  ComposeRewrites  $rewrites  per service, the variables that pointed at extracted services

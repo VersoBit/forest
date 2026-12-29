@@ -156,11 +156,3 @@ it('uploads ssh keys that do not exist yet', function () {
 
     Http::assertSent(fn (Request $r) => $r->method() === 'POST' && $r['ssh_key'] === 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILhfLAQI6GIEE8z6YcLPiiVBw4Tu9QD2miHt6Q8acbUV');
 });
-
-it('deletes ssh keys', function () {
-    Http::fake(['*' => Http::response(null, 204)]);
-
-    vultr()->deleteSshKey('k');
-
-    Http::assertSent(fn (Request $r) => $r->method() === 'DELETE' && $r->url() === 'https://api.vultr.com/v2/ssh-keys/k');
-});

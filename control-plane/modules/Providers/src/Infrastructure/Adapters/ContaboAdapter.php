@@ -288,11 +288,6 @@ final class ContaboAdapter extends HttpProviderAdapter
         return (string) $response?->json('data.0.secretId');
     }
 
-    public function deleteSshKey(string $id): void
-    {
-        $this->call('DELETE', "secrets/{$id}", allowNotFound: true);
-    }
-
     protected function client(): PendingRequest
     {
         return Http::baseUrl($this->baseUrl)

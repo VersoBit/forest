@@ -2,15 +2,12 @@
 
 namespace Forest\Fleet\Infrastructure;
 
-use Illuminate\Contracts\Routing\UrlGenerator;
-
 /**
  * Public URLs handed to servers/agents (independent of the current request host).
  */
 final class PanelUrls
 {
     public function __construct(
-        private readonly UrlGenerator $url,
         private readonly ?string $panelUrl,
         private readonly ?string $apiUrl,
         private readonly ?string $downloadUrl,

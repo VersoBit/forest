@@ -25,7 +25,6 @@ use Forest\Databases\Domain\Models\DatabaseInstance;
 use Forest\Databases\Domain\Models\PitrSegment;
 use Forest\Databases\Domain\Models\Restore;
 use Forest\Databases\Domain\Models\StorageProvider;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -110,7 +109,7 @@ final class EloquentDatabaseRecovery implements DatabaseRecovery
                 $instance->engine->value,
                 $database->site_id,
                 $latest?->id,
-                self::time($latest?->finished_at ?? $latest?->created_at),
+                ($latest?->finished_at ?? $latest?->created_at)?->toDateTimeImmutable(),
                 (bool) $latest?->isCustomerHeld(),
                 $drilled !== null ? (new DateTimeImmutable)->setTimestamp((int) $drilled) : null,
                 $scheduled->has($instance->id),
@@ -285,10 +284,5 @@ final class EloquentDatabaseRecovery implements DatabaseRecovery
     private function instance(string $instanceId): DatabaseInstance
     {
         return DatabaseInstance::query()->find($instanceId) ?? throw ValidationException::withMessages(['database_instance_id' => 'Unknown database.']);
-    }
-
-    private static function time(?Carbon $at): ?DateTimeImmutable
-    {
-        return $at?->toDateTimeImmutable();
     }
 }

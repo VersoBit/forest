@@ -10,7 +10,6 @@ use Forest\Sites\Domain\Models\ComposeVersion;
 use Forest\Sites\Domain\Models\Site;
 use Forest\Sites\Events\ComposeServicesUnpublished;
 use Forest\Sites\Events\SiteUpdated;
-use Forest\Sites\Infrastructure\Compose\YamlComposeInspector;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -22,7 +21,6 @@ final class UpdateComposeSettings
 {
     public function __construct(
         private readonly ComposeSettings $settings,
-        private readonly YamlComposeInspector $inspector,
         private readonly AuditLog $audit,
     ) {}
 
