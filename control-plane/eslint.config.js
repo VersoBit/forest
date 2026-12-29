@@ -47,6 +47,7 @@ export default [
     },
     {
         files: ['modules/**/*.{ts,tsx}'],
+        ignores: ['modules/**/*.test.{ts,tsx}', 'modules/**/*.spec.{ts,tsx}'],
         rules: {
             'no-restricted-syntax': [
                 'error',

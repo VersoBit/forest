@@ -77,5 +77,10 @@ it('fails when the agent reports no outcome', function () {
     $outcome = DrillOutcome::fromAgent(true, null, ['status' => 'pending'], hasDrillServer: true);
 
     expect($outcome->status)->toBe(DrillStatus::Failed)
-        ->and($outcome->error)->toBe('A check failed.');
+        ->and($outcome->error)->toBe('The agent reported no drill outcome.');
+
+    $missing = DrillOutcome::fromAgent(true, null, [], hasDrillServer: true);
+
+    expect($missing->status)->toBe(DrillStatus::Failed)
+        ->and($missing->error)->toBe('The agent reported no drill outcome.');
 });

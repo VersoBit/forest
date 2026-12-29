@@ -156,3 +156,11 @@ it('uploads keys that do not exist yet', function () {
     Http::assertSent(fn (Request $r) => $r->method() === 'POST' && $r['name'] === 'dev'
         && $r['public_key'] === 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILhfLAQI6GIEE8z6YcLPiiVBw4Tu9QD2miHt6Q8acbUV');
 });
+
+it('deletes keys', function () {
+    Http::fake(['*' => Http::response(null, 204)]);
+
+    digitalocean()->deleteSshKey('512190');
+
+    Http::assertSent(fn (Request $r) => $r->method() === 'DELETE' && $r->url() === 'https://api.digitalocean.com/v2/account/keys/512190');
+});
