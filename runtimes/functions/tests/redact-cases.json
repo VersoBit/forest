@@ -102,6 +102,26 @@
     [
       "https://api.telegram.org/bot123%3Aabc/getMe?x=1",
       "https://api.telegram.org/bot{redacted}/getMe"
+    ],
+    [
+      "https://api.telegram.org/bot{redacted}/sendMessage",
+      "https://api.telegram.org/bot{redacted}/sendMessage"
+    ],
+    [
+      "https://api.telegram.org/bot%7Bredacted%7D/sendMessage",
+      "https://api.telegram.org/bot{redacted}/sendMessage"
+    ],
+    [
+      "https://api.telegram.org/bot%7bredacted%7d/sendMessage",
+      "https://api.telegram.org/bot{redacted}/sendMessage"
+    ],
+    [
+      "https://en.wikipedia.org/wiki/Foo_(bar)",
+      "https://en.wikipedia.org/wiki/Foo_(bar)"
+    ],
+    [
+      "https://api.example.com/v1/items?",
+      "https://api.example.com/v1/items"
     ]
   ],
   "texts": [
@@ -136,6 +156,114 @@
     [
       "GET https://api.telegram.org/bot123%3Aabc/getMe failed",
       "GET https://api.telegram.org/bot{redacted}/getMe failed"
+    ],
+    [
+      "GET https://api.telegram.org/bot%7Bredacted%7D/sendMessage failed",
+      "GET https://api.telegram.org/bot{redacted}/sendMessage failed"
+    ],
+    [
+      "GET https://api.telegram.org/bot%7bredacted%7d/sendMessage failed",
+      "GET https://api.telegram.org/bot{redacted}/sendMessage failed"
+    ],
+    [
+      "err https://api.telegram.org/bot{redacted}/sendMessage",
+      "err https://api.telegram.org/bot{redacted}/sendMessage"
+    ],
+    [
+      "telegram error: https://api.telegram.org/bot123456:AAEhBP0av28X5mJBEdcJfZc3K8rT1pq0xYz)",
+      "telegram error: https://api.telegram.org/bot{redacted})"
+    ],
+    [
+      "telegram failed at https://api.telegram.org/bot123456:AAEhBP0av28X5mJBEdcJfZc3K8rT1pq0xYz.",
+      "telegram failed at https://api.telegram.org/bot{redacted}."
+    ],
+    [
+      "urls https://api.telegram.org/bot123456:AAEhBP0av28X5mJBEdcJfZc3K8rT1pq0xYz, https://api.telegram.org/bot123456:AAEhBP0av28X5mJBEdcJfZc3K8rT1pq0xYz; done",
+      "urls https://api.telegram.org/bot{redacted}, https://api.telegram.org/bot{redacted}; done"
+    ],
+    [
+      "wrapped [https://api.telegram.org/bot123456:AAEhBP0av28X5mJBEdcJfZc3K8rT1pq0xYz] and {https://api.telegram.org/bot123456:AAEhBP0av28X5mJBEdcJfZc3K8rT1pq0xYz}",
+      "wrapped [https://api.telegram.org/bot{redacted}] and {https://api.telegram.org/bot{redacted}}"
+    ],
+    [
+      "slack hook (https://hooks.example.com/services/T0123ABCD/B0456EFGH/aB3dE5fG7hI9jK1lM3nO5pQ7) failed",
+      "slack hook (https://hooks.example.com/services/T0123ABCD/B0456EFGH/{redacted}) failed"
+    ],
+    [
+      "slack https://hooks.example.com/services/T0123ABCD/B0456EFGH/aB3dE5fG7hI9jK1lM3nO5pQ7.",
+      "slack https://hooks.example.com/services/T0123ABCD/B0456EFGH/{redacted}."
+    ],
+    [
+      "slack https://hooks.example.com/services/T0123ABCD/B0456EFGH/aB3dE5fG7hI9jK1lM3nO5pQ7,",
+      "slack https://hooks.example.com/services/T0123ABCD/B0456EFGH/{redacted},"
+    ],
+    [
+      "slack https://hooks.example.com/services/T0123ABCD/B0456EFGH/aB3dE5fG7hI9jK1lM3nO5pQ7;",
+      "slack https://hooks.example.com/services/T0123ABCD/B0456EFGH/{redacted};"
+    ],
+    [
+      "slack [https://hooks.example.com/services/T0123ABCD/B0456EFGH/aB3dE5fG7hI9jK1lM3nO5pQ7]",
+      "slack [https://hooks.example.com/services/T0123ABCD/B0456EFGH/{redacted}]"
+    ],
+    [
+      "slack {https://hooks.example.com/services/T0123ABCD/B0456EFGH/aB3dE5fG7hI9jK1lM3nO5pQ7}",
+      "slack {https://hooks.example.com/services/T0123ABCD/B0456EFGH/{redacted}}"
+    ],
+    [
+      "discord failed: https://discord.com/api/webhooks/112233445566778899/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdEfGhIjKlMnOpQrStUvWxYz01234567).",
+      "discord failed: https://discord.com/api/webhooks/112233445566778899/{redacted})."
+    ],
+    [
+      "discord [https://discord.com/api/webhooks/112233445566778899/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdEfGhIjKlMnOpQrStUvWxYz01234567], https://discord.com/api/webhooks/112233445566778899/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdEfGhIjKlMnOpQrStUvWxYz01234567;",
+      "discord [https://discord.com/api/webhooks/112233445566778899/{redacted}], https://discord.com/api/webhooks/112233445566778899/{redacted};"
+    ],
+    [
+      "colon https://api.example.com/v1/acct:0123456789abcdef0123).",
+      "colon https://api.example.com/v1/{redacted})."
+    ],
+    [
+      "key https://api.example.com/keys/tok_live_51HabcdefghijklmnopqrstuvwxYZ0123456789,",
+      "key https://api.example.com/keys/{redacted},"
+    ],
+    [
+      "uuid https://api.example.com/files/3f2b9c1e-8d4a-4b6f-9e2d-1a2b3c4d5e6f;",
+      "uuid https://api.example.com/files/{redacted};"
+    ],
+    [
+      "bang https://api.example.com/files/3f2b9c1e-8d4a-4b6f-9e2d-1a2b3c4d5e6f!",
+      "bang https://api.example.com/files/{redacted}!"
+    ],
+    [
+      "colon https://api.example.com/files/3f2b9c1e-8d4a-4b6f-9e2d-1a2b3c4d5e6f:",
+      "colon https://api.example.com/files/{redacted}:"
+    ],
+    [
+      "question https://api.example.com/v1/items?",
+      "question https://api.example.com/v1/items?"
+    ],
+    [
+      "question https://api.example.com/v1/items?api_key=k3y?",
+      "question https://api.example.com/v1/items?"
+    ],
+    [
+      "see https://en.wikipedia.org/wiki/Foo_(bar) for details",
+      "see https://en.wikipedia.org/wiki/Foo_(bar) for details"
+    ],
+    [
+      "(see https://en.wikipedia.org/wiki/Foo_(bar))",
+      "(see https://en.wikipedia.org/wiki/Foo_(bar))"
+    ],
+    [
+      "see (https://example.com/Foo_(bar)/bot123:AAEhBP0av28X5mJBEdcJfZc3K8rT1pq0xYz).",
+      "see (https://example.com/Foo_(bar)/bot{redacted})."
+    ],
+    [
+      "see https://api.example.com/v1/items?next=(1) done",
+      "see https://api.example.com/v1/items done"
+    ],
+    [
+      "see (https://api.example.com/v1/items?next=(1)) done",
+      "see (https://api.example.com/v1/items) done"
     ]
   ]
 }
