@@ -16,6 +16,7 @@ import (
 
 	"github.com/VersoBit/forest/agent/internal/backupcrypt"
 	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/drillutil"
 	"github.com/VersoBit/forest/agent/internal/runner"
 	"github.com/VersoBit/forest/agent/internal/runner/runnertest"
 )
@@ -305,6 +306,28 @@ func TestDrillPayloadValidation(t *testing.T) {
 	}
 }
 
+func TestDrillCorruptBackupReportsRestoreCheck(t *testing.T) {
+	h := newHarness(t)
+	b := newBucket(t)
+	h.db.d.HTTP = b.srv.Client()
+	h.db.d.MemAvailable = func() (int64, error) { return 4 << 30, nil }
+	h.db.d.FreeBytes = func(string) (int64, error) { return 100 << 30, nil }
+	br := backedUp(t, h, b, testEnc, "PGDMP drill")
+	p := drillPayload(b, br)
+	p.PlaintextSHA256 = strings.Repeat("0", 64)
+	res, err := h.db.Drill(context.Background(), p, stream())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := res.(DrillResult)
+	if r.Status != "failed" || len(r.Checks) == 0 || r.Checks[0].Name != "restore" || r.Checks[0].Passed {
+		t.Fatalf("%+v", r)
+	}
+	if !strings.Contains(r.Checks[0].Detail, "not the one recorded") {
+		t.Fatalf("restore check detail = %q", r.Checks[0].Detail)
+	}
+}
+
 func TestCompareLargest(t *testing.T) {
 	want := map[string]int64{"a": 1000, "b": 10, "c": 0}
 	if ok, _ := compareLargest(map[string]int64{"a": 1100, "b": 11, "c": 0}, want, 10, 10); !ok {
@@ -317,7 +340,7 @@ func TestCompareLargest(t *testing.T) {
 	if ok, _ := compareLargest(map[string]int64{"a": 1000}, want, 10, 1); !ok {
 		t.Error("a small table outside the top 1 was compared")
 	}
-	if within(1, 0, 10) || !within(0, 0, 10) {
+	if drillutil.Within(1, 0, 10) || !drillutil.Within(0, 0, 10) {
 		t.Error("an empty table may not grow")
 	}
 }
