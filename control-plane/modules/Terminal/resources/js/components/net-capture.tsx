@@ -1,4 +1,4 @@
-import { Button, Callout, Checkbox, Dialog, Field, Input, RelativeTime, Section, Segmented, Select, SkeletonRows } from '@/components/forest';
+import { Button, Callout, Checkbox, Dialog, Field, Input, RelativeTime, Section, Segmented, Select } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { HttpError, requestJson } from '@/lib/http';
 import { type ServerSectionProps, type ServiceActionDialogProps } from '@/lib/registry';
@@ -10,12 +10,13 @@ import {
     describeFilter,
     describeProgress,
     elapsedFraction,
-    formatBytes,
+    formatIecBytes,
     isActive,
     type CaptureInterface,
     type NetCapture,
     type NetCaptureForm,
 } from '../net-capture';
+import { SiteNetworkDialog } from './site-network-dialog';
 
 interface NetCapturePanelProps {
     /** POST endpoint that starts a capture (…/net-captures). */
@@ -210,7 +211,7 @@ export function NetCapturePanel({ endpoint, target, inContainer, extra }: NetCap
                                 </button>
                                 <span className="ml-auto shrink-0">
                                     {item.status}
-                                    {item.size_bytes !== null && ` · ${formatBytes(item.size_bytes)}`} · <RelativeTime value={item.created_at} />
+                                    {item.size_bytes !== null && ` · ${formatIecBytes(item.size_bytes)}`} · <RelativeTime value={item.created_at} />
                                     {item.download_url && (
                                         <>
                                             {' · '}
@@ -243,70 +244,27 @@ export function ServerNetCapture({ serverId }: ServerSectionProps) {
     );
 }
 
-interface SiteOptions {
-    servers: { id: string; name: string; leader: boolean }[];
-    services: string[] | null;
-    runtime: string;
-}
-
 /** Site `⋯` → Packet capture: in the site's container, or on the host for native runtimes. */
 export function SiteNetCaptureDialog({ ctx, open, onOpenChange }: ServiceActionDialogProps) {
-    const { data, error } = useJson<SiteOptions>(open ? `/sites/${ctx.service.ref_id}/net-captures` : null);
-    const [server, setServer] = useState<string | undefined>(undefined);
-    const [service, setService] = useState<string | undefined>(undefined);
-
-    useEffect(() => {
-        if (!data) return;
-        setServer((current) => current ?? data.servers.find((s) => s.leader)?.id ?? data.servers[0]?.id);
-        setService((current) => current ?? data.services?.[0]);
-    }, [data]);
-
-    const inContainer = data !== null && ['docker', 'compose'].includes(data.runtime);
-
     return (
-        <Dialog
+        <SiteNetworkDialog
+            siteId={ctx.service.ref_id}
+            path="net-captures"
             open={open}
             onOpenChange={onOpenChange}
-            size="lg"
             title="Packet capture"
-            description={
+            description={({ inContainer }) =>
                 inContainer ? 'Captures on every interface of the site’s container.' : 'Native sites use the server’s network: pick an interface.'
             }
         >
-            {error && <p className="text-danger text-sm">{error}</p>}
-            {!data && !error && <SkeletonRows rows={3} />}
-            {data && (
-                <div className="grid gap-4">
-                    {(data.servers.length > 1 || (data.services?.length ?? 0) > 1) && (
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            {data.servers.length > 1 && (
-                                <Field label="Server">
-                                    <Select
-                                        value={server}
-                                        onValueChange={setServer}
-                                        options={data.servers.map((s) => ({ value: s.id, label: s.leader ? `${s.name} (leader)` : s.name }))}
-                                    />
-                                </Field>
-                            )}
-                            {(data.services?.length ?? 0) > 1 && (
-                                <Field label="Service">
-                                    <Select
-                                        value={service}
-                                        onValueChange={setService}
-                                        options={(data.services ?? []).map((name) => ({ value: name, label: name }))}
-                                    />
-                                </Field>
-                            )}
-                        </div>
-                    )}
-                    <NetCapturePanel
-                        endpoint={`/sites/${ctx.service.ref_id}/net-captures`}
-                        target={{ type: 'site', id: ctx.service.ref_id }}
-                        inContainer={inContainer}
-                        extra={{ server_id: server, service }}
-                    />
-                </div>
+            {({ inContainer, server, service }) => (
+                <NetCapturePanel
+                    endpoint={`/sites/${ctx.service.ref_id}/net-captures`}
+                    target={{ type: 'site', id: ctx.service.ref_id }}
+                    inContainer={inContainer}
+                    extra={{ server_id: server, service }}
+                />
             )}
-        </Dialog>
+        </SiteNetworkDialog>
     );
 }

@@ -1,7 +1,9 @@
+import { StatusBadge, formatDuration } from '@/components/forest';
 import { toast } from '@/components/forest/toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
+import { formatBytes } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import { format } from 'date-fns';
@@ -9,7 +11,6 @@ import { SquareTerminal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { BackupsTable } from '../components/backups-table';
 import { ConnectionCard } from '../components/connection-card';
-import { StatusBadge, formatBytes, formatDuration } from '../components/database-ui';
 import { DatabasesCard } from '../components/databases-card';
 import { InstanceCard } from '../components/instance-card';
 import { PitrCard } from '../components/pitr-card';
@@ -205,7 +206,7 @@ export default function Show({
                                         </span>
                                         <span className="flex items-center gap-3">
                                             <span className="text-muted-foreground tabular-nums">
-                                                {formatBytes(restore.bytes)} · {formatDuration(restore.duration_ms)}
+                                                {formatBytes(restore.bytes)} · {formatDuration(restore.duration_ms) || '—'}
                                             </span>
                                             <StatusBadge status={restore.status} title={restore.error} />
                                         </span>

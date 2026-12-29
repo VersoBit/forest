@@ -1,6 +1,7 @@
-import { type MetricPoint } from '@/components/forest/metric-chart';
 import { requestJson } from '@/lib/http';
-import { pointsBy, type MetricSeriesDto } from './connections';
+import { type MetricSeriesDto } from '@/lib/metrics';
+
+export { mergeCharts } from '@/lib/metrics';
 
 /** The agent's facts.ebpf (contracts/agent-protocol/facts.schema.json#/$defs/ebpf). */
 export interface ProbeStatus {
@@ -106,22 +107,6 @@ export function formatSeconds(seconds: number | null | undefined): string {
 /** "0.3/s", "12/s". */
 export function formatRate(value: number): string {
     return `${value >= 10 ? value.toFixed(0) : value.toFixed(value >= 1 ? 1 : 2)}/s`;
-}
-
-/** Several single-series charts (p50, p95, ...) as one chart's points, keyed by the chart name. */
-export function mergeCharts(charts: Record<string, MetricSeriesDto[] | undefined>): MetricPoint[] {
-    const byTime = new Map<number, MetricPoint>();
-
-    Object.entries(charts).forEach(([key, series]) => {
-        pointsBy(series).points.forEach((point) => {
-            const t = Number(point.t);
-            const merged = byTime.get(t) ?? { t };
-            if (typeof point.value === 'number') merged[key] = point.value;
-            byTime.set(t, merged);
-        });
-    });
-
-    return [...byTime.values()].sort((a, b) => Number(a.t) - Number(b.t));
 }
 
 export interface EbpfSettings {
