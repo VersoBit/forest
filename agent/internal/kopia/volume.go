@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/drillutil"
 	"github.com/VersoBit/forest/agent/internal/volumes"
 )
 
@@ -279,22 +280,11 @@ func (s *Service) VolumeDrill(ctx context.Context, p VolumeDrillPayload, st comm
 	}
 	res := volumes.DrillResult{Status: "passed", Checks: []volumes.DrillCheck{}}
 	done := func() (any, error) {
-		res.DurationMS = time.Since(start).Milliseconds()
-		for _, c := range res.Checks {
-			mark := "ok"
-			if !c.Passed {
-				mark = "FAILED"
-			}
-			fmt.Fprintf(st.Stdout(), "%s %s: %s\n", mark, c.Name, c.Detail)
-		}
-		fmt.Fprintf(st.Stdout(), "drill %s in %s\n", res.Status, time.Duration(res.DurationMS)*time.Millisecond)
+		drillutil.Done(res.Status, res.Checks, start, &res.DurationMS, st.Stdout())
 		return res, nil
 	}
 	add := func(name string, passed bool, format string, a ...any) {
-		res.Checks = append(res.Checks, volumes.DrillCheck{Name: name, Passed: passed, Detail: fmt.Sprintf(format, a...)})
-		if !passed {
-			res.Status = "failed"
-		}
+		drillutil.Add(&res.Checks, &res.Status, name, passed, format, a...)
 	}
 
 	scratch, err := s.d.Volumes.CheckDrillRoom(p.Drill, p.UncompressedBytes)
@@ -342,7 +332,7 @@ func (s *Service) VolumeDrill(ctx context.Context, p VolumeDrillPayload, st comm
 		tol = 10
 	}
 	if p.Checks.Files > 0 {
-		add("files", volumes.Within(files, p.Checks.Files, tol), "%d files, %d in the snapshot (±%g%%)", files, p.Checks.Files, tol)
+		add("files", drillutil.Within(files, p.Checks.Files, tol), "%d files, %d in the snapshot (±%g%%)", files, p.Checks.Files, tol)
 	}
 	return done()
 }
