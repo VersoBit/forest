@@ -2,6 +2,8 @@
 
 namespace Forest\Sites\Contracts;
 
+use Forest\Kernel\Support\CpuArch;
+
 /**
  * Node.js runtime layout: existing majors (18–24) keep using the server's global Node in /usr/local/bin;
  * opt-in majors (Node 26+) run from a checksum-pinned, per-exact-version toolchain under
@@ -65,29 +67,6 @@ final class NodeRuntime
         return self::exactVersion($major) !== null
             && ($toolchain['npm_version'] ?? '') !== ''
             && ($toolchain['corepack_version'] ?? '') !== '';
-    }
-
-    public static function requiredFeature(?string $major): ?string
-    {
-        return self::isIsolated($major) ? self::FEATURE : null;
-    }
-
-    /**
-     * Configured opt-in Node majors (currently Node 26) that need the isolated toolchain.
-     *
-     * @return list<string>
-     */
-    public static function isolatedMajors(): array
-    {
-        $majors = [];
-
-        foreach (array_keys(self::versions()) as $major) {
-            if (self::isIsolated((string) $major)) {
-                $majors[] = (string) $major;
-            }
-        }
-
-        return $majors;
     }
 
     /**
@@ -156,7 +135,7 @@ final class NodeRuntime
     public static function sha256(?string $major, ?string $arch): ?string
     {
         $exact = self::exactVersion($major);
-        $normalized = self::normalizeArch($arch);
+        $normalized = CpuArch::normalize($arch);
 
         if ($exact === null || $normalized === null) {
             return null;
@@ -233,9 +212,7 @@ final class NodeRuntime
      */
     public static function provisionSha256(?string $major): array
     {
-        $exact = self::exactVersion($major);
-
-        if ($exact === null || ! self::isIsolated($major)) {
+        if (! self::isIsolated($major)) {
             return [];
         }
 
@@ -264,14 +241,5 @@ final class NodeRuntime
         }
 
         return $out;
-    }
-
-    private static function normalizeArch(?string $arch): ?string
-    {
-        return match (strtolower(trim((string) $arch))) {
-            'amd64', 'x86_64', 'x64' => 'amd64',
-            'arm64', 'aarch64', 'armv8', 'armv8l' => 'arm64',
-            default => null,
-        };
     }
 }

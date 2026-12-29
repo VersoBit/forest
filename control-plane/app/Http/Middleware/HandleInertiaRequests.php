@@ -4,7 +4,6 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Forest\Kernel\Support\SharedProps;
-use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Vite;
@@ -111,16 +110,6 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * Determines the current asset version.
-     *
-     * @see https://inertiajs.com/asset-versioning
-     */
-    public function version(Request $request): ?string
-    {
-        return parent::version($request);
-    }
-
-    /**
      * Define the props that are shared by default.
      *
      * @see https://inertiajs.com/shared-data
@@ -129,13 +118,11 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
-        [$message, $author] = str(Inspiring::quotes()->random())->explode('-');
         $icons = self::iconServer();
 
         return array_merge(parent::share($request), [
             ...parent::share($request),
             'name' => config('app.name'),
-            'quote' => ['message' => trim($message), 'author' => trim($author)],
             // Cool Icons-compatible icon server base URL (canvas icon picker, picked icons); null when off or invalid.
             'icons_url' => $icons['url'] ?: null,
             'auth' => [

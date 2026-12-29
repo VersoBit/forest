@@ -106,14 +106,4 @@ final class Diff
 
         return $cur;
     }
-
-    /**
-     * The changes of a ChangeSet under a pointer prefix.
-     *
-     * @return list<Change>
-     */
-    public static function under(ChangeSet $changes, string $prefix): array
-    {
-        return array_values(array_filter($changes->changes, fn (Change $c) => $c->path === $prefix || str_starts_with($c->path, $prefix.'/')));
-    }
 }

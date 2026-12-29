@@ -7,9 +7,6 @@ namespace Forest\Config\Contracts;
  */
 interface ConfigSources
 {
-    /** The project has an enabled config source. */
-    public function enabledForProject(string $projectId): bool;
-
     /** The site is a service of a project with an enabled config source. */
     public function managesSite(string $siteId): bool;
 }

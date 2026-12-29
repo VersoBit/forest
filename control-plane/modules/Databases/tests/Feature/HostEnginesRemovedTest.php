@@ -5,8 +5,6 @@ use Forest\Databases\Domain\Enums\Engine;
 use Forest\Fleet\Contracts\AgentGateway;
 use Forest\Identity\Contracts\Role;
 use Forest\Network\Contracts\Data\PrivateNetworkMembership;
-use Forest\Network\Contracts\PrivateNetwork;
-use Forest\Projects\Contracts\Data\EnvironmentData;
 use Forest\Projects\Contracts\Data\ServiceData;
 use Forest\Projects\Contracts\ProjectDirectory;
 use Forest\Projects\Contracts\ServiceKind;
@@ -90,20 +88,10 @@ it('publishes the port on the private address other servers of the environment r
     [$database, , $instance] = databases_service($this->organization, 'postgresql', 'shop', $dbServer);
     $environment = strtolower((string) Str::ulid());
 
-    app()->instance(PrivateNetwork::class, new class([$dbServer->id => [new PrivateNetworkMembership('n', 'mesh', 'wg-forest0', '10.90.0.1', '10.90.0.0/24', true)], $web->id => [new PrivateNetworkMembership('n', 'mesh', 'wg-forest0', '10.90.0.2', '10.90.0.0/24', true)]]) implements PrivateNetwork
-    {
-        public function __construct(private array $memberships) {}
-
-        public function addressOf(string $serverId, ?string $networkId = null): ?string
-        {
-            return ($this->memberships[$serverId][0] ?? null)?->address;
-        }
-
-        public function networksOf(string $serverId): array
-        {
-            return $this->memberships[$serverId] ?? [];
-        }
-    });
+    databases_private_network([
+        $dbServer->id => [new PrivateNetworkMembership('n', 'mesh', 'wg-forest0', '10.90.0.1', '10.90.0.0/24', true)],
+        $web->id => [new PrivateNetworkMembership('n', 'mesh', 'wg-forest0', '10.90.0.2', '10.90.0.0/24', true)],
+    ]);
 
     $site = Site::query()->forceCreate([
         'id' => strtolower((string) Str::ulid()), 'organization_id' => $this->organization->id, 'name' => 'Shop', 'slug' => 'shop',
@@ -135,7 +123,7 @@ it('publishes the port on the private address other servers of the environment r
     app(ConvergeInstanceNetwork::class)->converge($this->organization->id);
     expect($this->agents->dispatched('db.instance.update'))->toHaveCount(1)
         ->and($instance->refresh()->published_addresses)->toBe(['10.90.0.1']);
-})->skip(fn () => ! class_exists(EnvironmentData::class), 'Projects contracts missing');
+});
 
 it('refuses to drop the host databases of an earlier version unless the operator confirms', function () {
     $migration = require __DIR__.'/../../database/migrations/2026_10_30_110001_recreate_databases_tables.php';

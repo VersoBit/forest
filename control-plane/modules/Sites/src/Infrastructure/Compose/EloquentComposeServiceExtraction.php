@@ -579,7 +579,6 @@ final class EloquentComposeServiceExtraction implements ComposeServiceExtraction
         });
     }
 
-    /** @param  array<string, mixed>  $decision */
     /**
      * Services split out into their own site carry the stack's variables they had: when a service they use moves to a
      * Forest database (or a site), their variables pointing at it get the same rewrite as services still in the stack.
@@ -612,6 +611,7 @@ final class EloquentComposeServiceExtraction implements ComposeServiceExtraction
         }
     }
 
+    /** @param  array<string, mixed>  $decision */
     private function record(Site $stack, string $service, array $decision): void
     {
         DB::transaction(function () use ($stack, $service, $decision) {

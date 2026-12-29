@@ -25,7 +25,6 @@ final class AddStackRuntimes
         private readonly ProvisionServer $provision,
         private readonly AgentDirectory $directory,
         private readonly AuditLog $audit,
-        private readonly AgentDirectory $agents,
     ) {}
 
     /**
@@ -52,7 +51,7 @@ final class AddStackRuntimes
         }
 
         if ($node !== null && NodeRuntime::isIsolated($node)
-            && ! ($this->agents->forServer($server->id)?->supports(NodeRuntime::FEATURE) ?? false)) {
+            && ! ($this->directory->forServer($server->id)?->supports(NodeRuntime::FEATURE) ?? false)) {
             $errors['stack.node'] = "The Forest agent on this server is too old for Node.js {$node}; update the agent first.";
         }
 
@@ -73,11 +72,11 @@ final class AddStackRuntimes
             $node ?? $stack->node,
         );
 
-        if ($php !== null && $version !== null && ! in_array($version, $server->installablePhpVersions(), true)) {
+        if ($php !== null && ! in_array($version, $server->installablePhpVersions(), true)) {
             $errors['stack.php.version'] = "PHP {$version} cannot be installed on {$server->osLabel()}.";
         }
 
-        if ($php !== null && $version !== null && PhpRuntime::isOptIn($version)) {
+        if ($php !== null && PhpRuntime::isOptIn($version)) {
             $agent = $this->directory->forServer($server->id);
 
             if (! PhpRuntime::agentSupports($agent, $version)) {

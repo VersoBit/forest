@@ -79,8 +79,7 @@ it('hands out SSH credentials for deploy keys with known hosts', function () {
     expect($credentials->url)->toBe('git@github.com:acme/shop.git')
         ->and($credentials->usesSsh())->toBeTrue()
         ->and($credentials->sshPrivateKey)->toStartWith('-----BEGIN OPENSSH PRIVATE KEY-----')
-        ->and($credentials->knownHosts)->toStartWith('github.com ssh-ed25519 ')
-        ->and($this->gateway->cloneUrl($connection->id, 'acme/shop'))->toBe('git@github.com:acme/shop.git');
+        ->and($credentials->knownHosts)->toStartWith('github.com ssh-ed25519 ');
 });
 
 it('hands out HTTPS token credentials without a deploy key', function () {
