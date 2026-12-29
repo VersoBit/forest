@@ -228,9 +228,9 @@ func (s *Security) keyLoginPossible(ctx context.Context, eff map[string]string, 
 	if strings.Contains(eff["authenticationmethods"], "keyboard-interactive") {
 		return errors.New("AuthenticationMethods needs keyboard-interactive (two-factor logins); turning it off would lock those users out: change it by hand")
 	}
-	keysFile := eff["authorizedkeysfile"]
-	if keysFile == "" || keysFile == "none" {
-		keysFile = sshDefaults["authorizedkeysfile"]
+	keysFiles := authorizedKeysFiles(eff["authorizedkeysfile"])
+	if len(keysFiles) == 0 {
+		return errors.New("AuthorizedKeysFile is none (sshd reads no authorized keys files); turning password logins off would lock everyone out: change it by hand")
 	}
 	forest := map[string]bool{}
 	for _, k := range p.ManagedKeys["forest"] {
@@ -242,7 +242,7 @@ func (s *Security) keyLoginPossible(ctx context.Context, eff map[string]string, 
 	var tried []string
 	for _, u := range s.loginUsers() {
 		usable := 0
-		for _, f := range strings.Fields(keysFile) {
+		for _, f := range keysFiles {
 			for _, k := range s.keyEntries(expandKeysPath(f, u.Name, u.Home)) {
 				if !k.forced && !(u.Name == "forest" && forest[k.blob]) {
 					usable++

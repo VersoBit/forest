@@ -218,7 +218,7 @@ func (s *Security) keysCheck(keysFile string, p AuditPayload) Check {
 			}
 		}
 		var unknown []string
-		for _, f := range strings.Fields(keysFile) {
+		for _, f := range authorizedKeysFiles(keysFile) {
 			for _, blob := range s.keyBlobs(expandKeysPath(f, u.Name, u.Home)) {
 				total++
 				if !managed[blob] {
@@ -236,6 +236,21 @@ func (s *Security) keysCheck(keysFile string, p AuditPayload) Check {
 	}
 	c.Status, c.Evidence = Warn, strings.Join(found, "; ")
 	return c
+}
+
+// authorizedKeysFiles returns the usable AuthorizedKeysFile entries: unset/empty falls back to OpenSSH's default,
+// while the keyword none (any case, anywhere in the list) disables every keys file.
+func authorizedKeysFiles(keysFile string) []string {
+	fields := strings.Fields(keysFile)
+	if len(fields) == 0 {
+		return strings.Fields(sshDefaults["authorizedkeysfile"])
+	}
+	for _, f := range fields {
+		if strings.EqualFold(f, "none") {
+			return nil
+		}
+	}
+	return fields
 }
 
 // expandKeysPath expands an AuthorizedKeysFile entry (%h, %u, %%; relative to the home directory).
