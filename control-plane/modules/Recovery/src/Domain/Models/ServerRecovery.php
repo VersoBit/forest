@@ -2,8 +2,6 @@
 
 namespace Forest\Recovery\Domain\Models;
 
-use Illuminate\Database\Eloquent\Concerns\HasUlids;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 /**
@@ -29,10 +27,8 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $finished_at
  * @property Carbon $created_at
  */
-class ServerRecovery extends Model
+class ServerRecovery extends StepRun
 {
-    use HasUlids;
-
     public const STEPS = [
         'replacement' => 'Replacement server',
         'sites' => 'Move services',
@@ -42,13 +38,7 @@ class ServerRecovery extends Model
         'domains' => 'Domains',
     ];
 
-    /** Item states that let a step finish. */
-    public const DONE = ['succeeded', 'skipped', 'manual'];
-
     protected $table = 'recovery_server_recoveries';
-
-    /** @var list<string> */
-    protected $guarded = [];
 
     /**
      * @return array<string, string>
@@ -56,26 +46,8 @@ class ServerRecovery extends Model
     protected function casts(): array
     {
         return [
-            'steps' => 'array',
+            ...parent::casts(),
             'plan' => 'array',
-            'finished_at' => 'datetime',
         ];
-    }
-
-    public function isRunning(): bool
-    {
-        return $this->status === 'running';
-    }
-
-    /** @return array{key: string, title: string, status: string, message: ?string, items: list<array<string, mixed>>}|null */
-    public function step(string $key): ?array
-    {
-        foreach ($this->steps as $step) {
-            if ($step['key'] === $key) {
-                return $step;
-            }
-        }
-
-        return null;
     }
 }

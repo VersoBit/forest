@@ -2,25 +2,12 @@ import { Button, Callout, Dialog, Section, Select, StatusBadge, Tag, toast } fro
 import { useJson } from '@/hooks/use-json';
 import { errorMessage, requestJson } from '@/lib/http';
 import { type ServerSectionProps, type ServiceTabProps } from '@/lib/registry';
-import { ArrowRightLeft, RotateCw, X } from 'lucide-react';
+import { ArrowRightLeft, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { bytesLabel, type ItemState, type MoveCandidate, type SiteMove, type SiteMovePlan } from '../types';
-
-const ITEM_STATUS: Record<ItemState, string> = {
-    pending: 'pending',
-    running: 'running',
-    succeeded: 'succeeded',
-    skipped: 'skipped',
-    manual: 'needs-attention',
-    failed: 'failed',
-};
-
-const ITEM_LABEL: Partial<Record<ItemState, string>> = { manual: 'Your turn' };
+import { bytesLabel, type MoveCandidate, type SiteMove, type SiteMovePlan } from '../types';
+import { candidateLabel, RecoverySteps, useDryRunPlan } from './recovery-steps';
 
 const active = (move: SiteMove | null | undefined) => !!move && ['queued', 'running', 'failed'].includes(move.status);
-
-const candidateLabel = (candidate: MoveCandidate) =>
-    `${candidate.name}${candidate.ipv4 ? ` (${candidate.ipv4})` : ''}${candidate.status !== 'active' ? ` · ${candidate.status_label}` : ''}`;
 
 /** Site → Settings → Servers: "Move to another server" (the dialog) and the progress of the site's latest move. */
 export function SiteMoveSettings({ ctx }: ServiceTabProps) {
@@ -72,23 +59,19 @@ function MoveDialog({
 }) {
     const [target, setTarget] = useState<string | undefined>();
     const [storage, setStorage] = useState<string | undefined>();
-    const [plan, setPlan] = useState<SiteMovePlan | null>(null);
-    const [planning, setPlanning] = useState(false);
     const [starting, setStarting] = useState(false);
-
-    useEffect(() => {
-        if (!open || !target) return;
-        setPlanning(true);
-        requestJson<{ data: SiteMovePlan }>(`/sites/${siteId}/move/plan`, 'POST', { server_id: target, storage_provider_id: storage ?? null })
-            .then((response) => setPlan(response.data))
-            .catch((e) => (setPlan(null), toast.error('Could not plan the move', errorMessage(e))))
-            .finally(() => setPlanning(false));
-    }, [open, siteId, target, storage]);
+    const { plan, planning } = useDryRunPlan<SiteMovePlan>({
+        url: open && target ? `/sites/${siteId}/move/plan` : null,
+        payload: open && target ? { server_id: target, storage_provider_id: storage ?? null } : null,
+        errorTitle: 'Could not plan the move',
+    });
 
     const start = async () => {
+        const planTarget = plan?.target;
+        if (!plan || !planTarget || planTarget.id !== target) return;
         setStarting(true);
         try {
-            await requestJson(`/sites/${siteId}/move`, 'POST', { server_id: target, storage_provider_id: plan?.storage_provider_id ?? null });
+            await requestJson(`/sites/${siteId}/move`, 'POST', { server_id: planTarget.id, storage_provider_id: plan.storage_provider_id ?? null });
             toast.success('Move started');
             onStarted();
         } catch (e) {
@@ -293,37 +276,7 @@ function MoveProgress({ moveId, initial, onChange }: { moveId: string; initial: 
                     volumes yourself and clean up what is left.
                 </Callout>
             </Dialog>
-            <ol className="grid gap-3">
-                {(move.steps ?? []).map((step) => (
-                    <li key={step.key} className="grid gap-1.5">
-                        <div className="flex items-center gap-2 text-sm">
-                            <StatusBadge status={step.status} />
-                            <span className="text-fg font-medium">{step.title}</span>
-                            {step.status === 'failed' && (
-                                <Button
-                                    size="sm"
-                                    className="ml-auto"
-                                    icon={<RotateCw />}
-                                    onClick={() => act(`/site-moves/${move.id}/steps/${step.key}/retry`, 'Could not retry')}
-                                >
-                                    Retry
-                                </Button>
-                            )}
-                        </div>
-                        {step.items.length > 0 && step.status !== 'pending' && (
-                            <ul className="border-border ml-2 grid gap-1 border-l pl-4 text-sm">
-                                {step.items.map((item) => (
-                                    <li key={item.id} className="flex flex-wrap items-baseline gap-2">
-                                        <StatusBadge status={ITEM_STATUS[item.state]} label={ITEM_LABEL[item.state]} />
-                                        <span className="text-fg">{item.label}</span>
-                                        {item.message && <span className="text-fg-muted">{item.message}</span>}
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </li>
-                ))}
-            </ol>
+            <RecoverySteps steps={move.steps ?? []} onRetry={(step) => act(`/site-moves/${move.id}/steps/${step}/retry`, 'Could not retry')} />
         </div>
     );
 }
