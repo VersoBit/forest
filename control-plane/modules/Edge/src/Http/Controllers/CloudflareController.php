@@ -200,7 +200,7 @@ final class CloudflareController extends Controller
         $data = $request->validate(['server_id' => ['required', 'string', 'size:26'], 'connection_id' => ['required', 'string', 'size:26']]);
         $credential = DnsCredential::query()->where('organization_id', $organizationId)->where('provider', 'cloudflare')->findOrFail($data['connection_id']);
 
-        $tunnel = $this->tunnels->enable($data['server_id'], $credential, $request->user()?->getAuthIdentifier());
+        $tunnel = $this->tunnels->enable($data['server_id'], $credential);
 
         return back()->with('success', "Installing cloudflared on the server; its names move to {$tunnel->hostname()}.");
     }

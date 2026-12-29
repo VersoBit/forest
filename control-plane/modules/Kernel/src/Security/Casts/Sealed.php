@@ -44,7 +44,7 @@ class Sealed implements CastsAttributes
 
         $sealed = self::sealer()->seal($this->serialize($value), self::aad($model, $key));
 
-        return $model->getKey() === null ? [$key => $sealed] : [$key => $sealed, $model->getKeyName() => $model->getKey()];
+        return [$key => $sealed, $model->getKeyName() => $model->getKey()];
     }
 
     /**

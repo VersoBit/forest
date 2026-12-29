@@ -2,6 +2,8 @@
 
 namespace Forest\Servers\Contracts;
 
+use Forest\Kernel\Support\CpuArch;
+
 /**
  * Versioned FrankenPHP executables for opt-in embedded PHP releases, separate from the shared edge binary.
  *
@@ -11,8 +13,6 @@ namespace Forest\Servers\Contracts;
  */
 final class FrankenPhpRuntime
 {
-    public const EDGE_BINARY = '/usr/local/bin/frankenphp';
-
     public const VERSIONED_ROOT = '/opt/forest/frankenphp';
 
     public const INI_ROOT = '/etc/forest/frankenphp';
@@ -87,11 +87,7 @@ final class FrankenPhpRuntime
      */
     public static function sha256(array $entry, ?string $arch): ?string
     {
-        $arch = match (strtolower(trim((string) $arch))) {
-            'amd64', 'x86_64', 'x64' => 'amd64',
-            'arm64', 'aarch64', 'armv8', 'armv8l' => 'arm64',
-            default => null,
-        };
+        $arch = CpuArch::normalize($arch);
 
         if ($arch === null) {
             return null;

@@ -58,7 +58,7 @@ final class Planner
 
         foreach ($this->reconcilers->all() as $reconciler) {
             $desired = $sections->prune($reconciler, $resolved);
-            $current = $sections->prune($reconciler, $this->withTypes($reconciler->current($scope)));
+            $current = $sections->prune($reconciler, self::withTypes($reconciler->current($scope)));
 
             foreach ((array) ($current['units'] ?? []) as $unit => $body) {
                 $types[(string) $unit] ??= (string) ($body['type'] ?? 'app');
@@ -107,7 +107,7 @@ final class Planner
      * @param  array<string, mixed>  $document
      * @return array<string, mixed>
      */
-    private function withTypes(array $document): array
+    public static function withTypes(array $document): array
     {
         foreach ((array) ($document['units'] ?? []) as $unit => $body) {
             if (is_array($body) && ! isset($body['type'])) {

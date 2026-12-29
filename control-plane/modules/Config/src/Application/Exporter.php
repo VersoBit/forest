@@ -2,6 +2,7 @@
 
 namespace Forest\Config\Application;
 
+use Forest\Config\Application\Planning\Planner;
 use Forest\Config\Application\Planning\Reconcilers;
 use Forest\Config\Domain\Enums\RunStatus;
 use Forest\Config\Domain\Models\ConfigRun;
@@ -38,7 +39,7 @@ final class Exporter
         $previews = null;
 
         foreach ($this->reconcilers->all() as $reconciler) {
-            $current = $this->reconcilers->sections()->prune($reconciler, self::typed($reconciler->current($scope)));
+            $current = $this->reconcilers->sections()->prune($reconciler, Planner::withTypes($reconciler->current($scope)));
             $previews ??= is_array($current['previews'] ?? null) ? $current['previews'] : null;
 
             foreach ((array) ($current['units'] ?? []) as $unit => $body) {
@@ -94,21 +95,6 @@ final class Exporter
         }
 
         return Yaml::dump($model, 10, 2, Yaml::DUMP_OBJECT_AS_MAP | Yaml::DUMP_MULTI_LINE_LITERAL_BLOCK | Yaml::DUMP_EMPTY_ARRAY_AS_SEQUENCE);
-    }
-
-    /**
-     * @param  array<string, mixed>  $document
-     * @return array<string, mixed>
-     */
-    private static function typed(array $document): array
-    {
-        foreach ((array) ($document['units'] ?? []) as $unit => $body) {
-            if (is_array($body) && ! isset($body['type'])) {
-                $document['units'][$unit]['type'] = 'app';
-            }
-        }
-
-        return $document;
     }
 
     /** Drop empty maps the file wouldn't write (an environment with nothing set stays as `{}`). */

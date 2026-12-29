@@ -549,7 +549,6 @@ final class VolumesReconciler implements Reconcilable, ValidatesConfig
      */
     private function detach(ConfigScope $scope, ApplyContext $ctx, string $unit, Volume $volume, bool $destroy): void
     {
-        $siteId = $scope->refId($unit);
         $unmounted = false;
 
         $own = $this->ownSites($scope, $unit);
