@@ -15,7 +15,6 @@ use Illuminate\Http\Request;
 
 final class ScheduleController extends Controller
 {
-    use PresentsProcesses;
     use ResolvesSite;
 
     /** The classic page moved into the canvas panel's Processes tab. */

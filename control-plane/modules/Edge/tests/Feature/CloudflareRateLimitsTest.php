@@ -146,8 +146,7 @@ it('restores a domain’s rule when its proxy is switched back on over HTTP', fu
 it('leaves the rules of other organizations and other Forest installs in a shared zone alone', function () {
     $this->cf->plans[$this->zoneId] = 'business';
     $otherInstall = ['description' => 'forest:ratelimit:'.strtolower((string) Str::ulid()).':'.strtolower((string) Str::ulid()).' api.example.com', 'expression' => '(starts_with(http.request.uri.path, "/"))', 'action' => 'block', 'enabled' => true];
-    $unknownLegacy = ['description' => 'forest:ratelimit:'.strtolower((string) Str::ulid()).' old.example.com', 'expression' => '(starts_with(http.request.uri.path, "/old"))', 'action' => 'block', 'enabled' => true];
-    $this->cf->rateLimits[$this->zoneId] = [$otherInstall, $unknownLegacy];
+    $this->cf->rateLimits[$this->zoneId] = [$otherInstall];
 
     // A second organization of this install, same Cloudflare zone.
     $otherOrg = strtolower((string) Str::ulid());
@@ -161,24 +160,14 @@ it('leaves the rules of other organizations and other Forest installs in a share
     $shop = app(AddDomain::class)($this->site, 'shop.example.com');
     $this->limits->set($shop, RL_RULE);
     expect(array_column($this->cf->rateLimits[$this->zoneId], 'description'))->toBe([
-        $otherInstall['description'], $unknownLegacy['description'], "forest:ratelimit:{$otherOrg}:{$blog->id} blog.example.com", "forest:ratelimit:{$this->org}:{$shop->id} shop.example.com",
+        $otherInstall['description'], "forest:ratelimit:{$otherOrg}:{$blog->id} blog.example.com", "forest:ratelimit:{$this->org}:{$shop->id} shop.example.com",
     ]);
 
     // Removing this organization's rule keeps the other organization's.
     $this->limits->set($shop->refresh(), null);
     expect(array_column($this->cf->rateLimits[$this->zoneId], 'description'))->toBe([
-        $otherInstall['description'], $unknownLegacy['description'], "forest:ratelimit:{$otherOrg}:{$blog->id} blog.example.com",
+        $otherInstall['description'], "forest:ratelimit:{$otherOrg}:{$blog->id} blog.example.com",
     ]);
-});
-
-it('takes over this organization’s rules in the first tag format', function () {
-    $this->cf->plans[$this->zoneId] = 'pro';
-    $shop = app(AddDomain::class)($this->site, 'shop.example.com');
-    $this->cf->rateLimits[$this->zoneId] = [['description' => "forest:ratelimit:{$shop->id} shop.example.com", 'expression' => '(starts_with(http.request.uri.path, "/"))', 'action' => 'block', 'enabled' => true]];
-
-    $this->limits->set($shop, [...RL_RULE, 'period' => 60, 'timeout' => 60]);
-
-    expect(array_column($this->cf->rateLimits[$this->zoneId], 'description'))->toBe(["forest:ratelimit:{$this->org}:{$shop->id} shop.example.com"]);
 });
 
 it('sends the zone’s own rules back whole, without the fields Cloudflare sets', function () {

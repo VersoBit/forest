@@ -2,6 +2,7 @@
 
 namespace Forest\Sites\Application\Compose;
 
+use Forest\Kernel\Support\AssetPath;
 use Forest\Sites\Contracts\ComposeSource;
 use Forest\Sites\Contracts\Data\ComposeConfig;
 use Forest\Sites\Contracts\Data\ComposeRewrites;
@@ -91,7 +92,7 @@ final class RepoComposeInspection
                     break;
                 }
 
-                if (! ForestAdjustments::validAssetPath($path)) {
+                if (! AssetPath::isValid($path)) {
                     $warnings[] = "{$path} can’t be shipped to the servers (its name has a backslash or control character); it is treated as missing.";
 
                     continue;

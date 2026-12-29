@@ -35,8 +35,6 @@ final class CloudflareAnalytics
     /** Firewall actions that stopped or challenged a request (Cloudflare's "mitigated"). */
     public const MITIGATED_ACTIONS = ['block', 'challenge', 'jschallenge', 'managed_challenge', 'connection_close', 'force_connect_error'];
 
-    public const DATASETS = ['httpRequestsAdaptiveGroups', 'firewallEventsAdaptiveGroups', 'httpRequests1dGroups'];
-
     private const SETTINGS_QUERY = <<<'GRAPHQL'
         query ForestAnalyticsSettings($zoneTag: string!) {
           viewer {

@@ -26,20 +26,4 @@ enum ErrorKind: string
     case Http = 'http';
     /** The control plane itself was offline (canaries failed): the check says nothing about the target. */
     case Offline = 'offline';
-
-    public function label(): string
-    {
-        return match ($this) {
-            self::Dns => 'DNS lookup failed',
-            self::Blocked => 'Target not allowed',
-            self::Connect => 'Connection failed',
-            self::Timeout => 'Timed out',
-            self::Tls => 'TLS error',
-            self::Status => 'Unexpected status',
-            self::Keyword => 'Keyword check failed',
-            self::Redirects => 'Redirect error',
-            self::Http => 'Request failed',
-            self::Offline => 'Control plane offline',
-        };
-    }
 }

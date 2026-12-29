@@ -204,7 +204,7 @@ final class EdgeReconciler implements Reconcilable, ValidatesConfig
 
         foreach (['domains', 'redirects', 'headers'] as $field) {
             if (isset($body['services'][$primary][$field])) {
-                $body[$field] = $field === 'headers' ? [...(array) ($body[$field] ?? []), ...$body['services'][$primary][$field]] : [...(array) ($body[$field] ?? []), ...$body['services'][$primary][$field]];
+                $body[$field] = [...(array) ($body[$field] ?? []), ...$body['services'][$primary][$field]];
             }
         }
 
