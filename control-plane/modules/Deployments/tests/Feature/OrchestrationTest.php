@@ -575,6 +575,33 @@ it('resumes a deployment whose command events were lost', function () {
         ->and($deployment->refresh()->status)->toBe(DeploymentStatus::Deploying);
 });
 
+it('forwards the command result and exit code when reconciling a succeeded step', function () {
+    $world = deploy_world(servers: 2, site: ['runtime' => 'docker', 'build_mode' => 'docker', 'framework' => 'docker', 'php_version' => null, 'app_port' => 3100, 'deploy_script' => '$FOREST_FETCH']);
+    $world->edge->domains[$world->site->id] = ['shop.example.com'];
+    $deployment = deploy($world);
+    $world->builds->succeed();
+
+    $swaps = deploy_pending($world->agents, 'deploy.container.swap');
+    expect($swaps)->toHaveCount(2);
+
+    foreach ($swaps as $swap) {
+        $id = $swap['handle']->id;
+        $world->agents->commands[$id]['status'] = CommandStatus::Succeeded;
+        $world->agents->commands[$id]['exit_code'] = 0;
+        $world->agents->commands[$id]['result'] = deploy_result($swap);
+    }
+
+    DeploymentStep::query()->where('key', 'like', 'swap:%')->update(['updated_at' => now()->subMinutes(10)]);
+    (new ReconcileDeployments)->handle(app(Orchestrator::class), app(DeploymentQueue::class));
+
+    $steps = DeploymentStep::query()->where('key', 'like', 'swap:%')->get();
+    expect($steps)->toHaveCount(2)
+        ->and($steps->every(fn (DeploymentStep $step) => $step->status->value === 'succeeded'))->toBeTrue()
+        ->and($steps->pluck('result')->map(fn ($result) => $result['upstream'] ?? null)->all())->toBe(['127.0.0.1:4100', '127.0.0.1:4100'])
+        ->and($world->edge->upstreams)->toHaveCount(2)
+        ->and($world->edge->upstreams[0])->toMatchArray(['site' => $world->site->id, 'upstream' => '127.0.0.1:4100']);
+});
+
 it('says in the log that a step waits for an offline agent', function () {
     $world = deploy_world(servers: 2);
 
