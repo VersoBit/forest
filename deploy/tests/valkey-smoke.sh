@@ -12,11 +12,13 @@
 #   deploy/tests/valkey-smoke.sh
 set -euo pipefail
 
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
+here="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
+work=""
 if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then echo "skip - no docker"; exit 0; fi
 
-work="$(mktemp -d "${TMPDIR:-/tmp}/forest-valkey-smoke.XXXXXX")"
+init_workdir forest-valkey-smoke
 suffix="$$$RANDOM"
 password="valkey-smoke-$suffix-secret"
 main_name="forest-vs-main-$suffix"; main_vol="forest-vs-main-$suffix-data"
@@ -26,9 +28,8 @@ rdb_name="forest-vs-rdb-$suffix"; rdb_vol="forest-vs-rdb-$suffix-data"
 cleanup() {
   for c in "$main_name" "$aof_name" "$rdb_name"; do docker rm -f "$c" >/dev/null 2>&1 || true; done
   for v in "$main_vol" "$aof_vol" "$rdb_vol"; do docker volume rm "$v" >/dev/null 2>&1 || true; done
-  rm -rf "$work"
 }
-trap cleanup EXIT
+trap_workdir cleanup
 for v in "$main_vol" "$aof_vol" "$rdb_vol"; do docker volume create "$v" >/dev/null; done
 
 vcli() { # vcli CONTAINER ARGS...

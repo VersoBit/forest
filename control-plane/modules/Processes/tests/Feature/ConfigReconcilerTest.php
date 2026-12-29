@@ -14,17 +14,18 @@ use Forest\Processes\Domain\Models\Schedule;
 use Forest\Processes\Domain\Models\Worker;
 use Forest\Processes\Infrastructure\Config\ProcessesReconciler;
 use Forest\Projects\Domain\Models\Project;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Tests\Support\FakeAgentGateway;
 
 require_once __DIR__.'/../Support/helpers.php';
+require_once __DIR__.'/../../../Sites/tests/Support/config.php';
 
 // forest.yaml's workers, daemons and schedules (Processes' Reconcilable): current → desired → ChangeSet tables, apply,
 // ownership, and the dashboard's read-only signal.
 
 beforeEach(function () {
     [$this->user, $this->organization] = actingAsMember(Role::Developer);
-    $this->agents = processes_fake_agents();
+    $this->agents = FakeAgentGateway::install();
     $this->server = processes_server($this->organization->id);
     $this->site = processes_site($this->organization->id, [$this->server]);
     $project = Project::query()->where('organization_id', $this->organization->id)->where('is_default', true)->firstOrFail();
@@ -43,25 +44,6 @@ beforeEach(function () {
     $this->ctx = new ApplyContext($run->id, ApplyPhase::WithRelease, str_repeat('a', 40), unit: 'web');
     // The unit is the file's (Sites records its site in phase A).
     app(ManagedResources::class)->record($this->scope, $this->ctx, 'web', 'site', $this->site->id, ['/type'], merge: true);
-});
-
-/**
- * Plan (diff against today) then apply, as Config's phase B does.
- *
- * @param  array<string, mixed>  $web  the unit's sections
- * @return list<array{0: string, 1: string}> [op, path] of the actionable changes
- */
-function processes_config_apply(array $web): array
-{
-    $r = test()->reconciler;
-    $changes = $r->diff(test()->scope, ['units' => ['web' => ['type' => 'app', ...$web]]], $r->current(test()->scope));
-    $r->apply(test()->scope, $changes, test()->ctx);
-
-    return array_map(fn (Change $c) => [$c->op->value, $c->path], $changes->actionable());
-}
-
-it('adds a nullable name column to workers', function () {
-    expect(Schema::hasColumn('processes_workers', 'name'))->toBeTrue();
 });
 
 it('reads today\'s processes in the file\'s shape (unnamed workers as worker-<n>)', function () {
@@ -98,7 +80,7 @@ it('plans creates, field updates and noops; env values never appear', function (
 });
 
 it('applies the file through the actions and records ownership', function () {
-    $ops = processes_config_apply([
+    $ops = config_apply($this->reconciler, $this->scope, $this->ctx, [
         'workers' => ['queue' => ['queue' => ['high', 'default'], 'processes' => 2, 'memory' => '512m', 'timeout' => '2m', 'env' => ['TOKEN' => 'abc', 'DEBUG' => true]]],
         'daemons' => ['ws' => ['command' => 'php artisan reverb:start', 'stop_timeout' => '1m']],
         'schedules' => ['report' => ['command' => 'php artisan report', 'cron' => '@daily', 'timeout' => '10m']],
@@ -117,7 +99,7 @@ it('applies the file through the actions and records ownership', function () {
         ->and($managed->managed('schedule', Schedule::query()->sole()->id)->paths)->toBe(['/schedules/report']);
 
     // Applying the same file again changes nothing.
-    expect(processes_config_apply([
+    expect(config_apply($this->reconciler, $this->scope, $this->ctx, [
         'workers' => ['queue' => ['queue' => ['high', 'default'], 'processes' => 2, 'memory' => '512m', 'timeout' => '2m', 'env' => ['TOKEN' => 'abc', 'DEBUG' => true]]],
         'daemons' => ['ws' => ['command' => 'php artisan reverb:start', 'stop_timeout' => '1m']],
         'schedules' => ['report' => ['command' => 'php artisan report', 'cron' => '@daily', 'timeout' => '10m']],
@@ -128,7 +110,7 @@ it('deletes what the file created and only unmanages what it adopted', function 
     $adopted = Worker::query()->create(['organization_id' => $this->organization->id, 'site_id' => $this->site->id]);
     $untouched = Daemon::query()->create(['organization_id' => $this->organization->id, 'site_id' => $this->site->id, 'name' => 'manual', 'command' => 'run']);
 
-    processes_config_apply([
+    config_apply($this->reconciler, $this->scope, $this->ctx, [
         'workers' => ['worker-1' => ['processes' => 4]],
         'daemons' => ['ws' => ['command' => 'run ws']],
     ]);
@@ -137,7 +119,7 @@ it('deletes what the file created and only unmanages what it adopted', function 
     expect($adopted->refresh()->name)->toBe('worker-1')->and($adopted->processes)->toBe(4)
         ->and(app(ManagedResources::class)->createdByFile('worker', $adopted->id))->toBeFalse();
 
-    $ops = processes_config_apply([]);
+    $ops = config_apply($this->reconciler, $this->scope, $this->ctx, []);
 
     expect($ops)->toEqualCanonicalizing([['detach', '/units/web/workers/worker-1'], ['delete', '/units/web/daemons/ws']])
         ->and(Worker::query()->find($adopted->id))->not->toBeNull()
@@ -151,16 +133,16 @@ it('deletes what the file created and only unmanages what it adopted', function 
         ]);
 
     // Managed again (the file lists it once more): off the list.
-    processes_config_apply(['workers' => ['worker-1' => ['processes' => 4]]]);
+    config_apply($this->reconciler, $this->scope, $this->ctx, ['workers' => ['worker-1' => ['processes' => 4]]]);
     expect(ConfigDetached::query()->count())->toBe(0);
 });
 
 it('items of a unit that left the file follow its detached site: detached, never deleted', function () {
-    processes_config_apply(['daemons' => ['ws' => ['command' => 'run ws']]]);
+    config_apply($this->reconciler, $this->scope, $this->ctx, ['daemons' => ['ws' => ['command' => 'run ws']]]);
     $daemon = Daemon::query()->sole();
     app(ManagedResources::class)->forget('site', $this->site->id, $this->scope->environmentId); // Sites detached the unit's site
 
-    expect(processes_config_apply([]))->toBe([['detach', '/units/web/daemons/ws']])
+    expect(config_apply($this->reconciler, $this->scope, $this->ctx, []))->toBe([['detach', '/units/web/daemons/ws']])
         ->and(Daemon::query()->find($daemon->id))->not->toBeNull()
         ->and(ConfigDetached::query()->where('resource_type', 'daemon')->exists())->toBeTrue();
 });
@@ -212,7 +194,7 @@ it('runs file processes only as the site\'s own unix user', function () {
     ])->and($issues[0]->message)->toContain('"shop"');
 
     // Defense in depth: apply always writes the site's user, even for a plan that names another one.
-    processes_config_apply(['daemons' => ['ws' => ['command' => 'run', 'user' => 'ubuntu']], 'schedules' => ['report' => ['command' => 'php artisan report', 'cron' => '@daily', 'user' => 'ubuntu']]]);
+    config_apply($this->reconciler, $this->scope, $this->ctx, ['daemons' => ['ws' => ['command' => 'run', 'user' => 'ubuntu']], 'schedules' => ['report' => ['command' => 'php artisan report', 'cron' => '@daily', 'user' => 'ubuntu']]]);
 
     expect(Daemon::query()->where('name', 'ws')->value('user'))->toBe('shop')
         ->and(Schedule::query()->where('name', 'report')->value('user'))->toBe('shop');
@@ -244,7 +226,7 @@ it('never reuses env values of an earlier plan', function () {
 });
 
 it('shows managed processes read-only and refuses edits of them', function () {
-    processes_config_apply(['workers' => ['queue' => ['processes' => 2]], 'daemons' => ['ws' => ['command' => 'run ws']]]);
+    config_apply($this->reconciler, $this->scope, $this->ctx, ['workers' => ['queue' => ['processes' => 2]], 'daemons' => ['ws' => ['command' => 'run ws']]]);
     $free = Worker::query()->create(['organization_id' => $this->organization->id, 'site_id' => $this->site->id, 'name' => null]);
     $managed = Worker::query()->where('name', 'queue')->sole();
     $daemon = Daemon::query()->sole();
@@ -272,7 +254,7 @@ it('shows managed processes read-only and refuses edits of them', function () {
 it('an adopted schedule keeps its key: a dashboard row named like it later is refused, or takes the next key', function () {
     $nightly = Schedule::query()->create(['organization_id' => $this->organization->id, 'site_id' => $this->site->id, 'name' => 'Nightly report', 'command' => 'php artisan report', 'expression' => '0 3 * * *']);
     $file = ['schedules' => ['Nightly-report' => ['command' => 'php artisan report', 'cron' => '0 3 * * *']]];
-    processes_config_apply($file);
+    config_apply($this->reconciler, $this->scope, $this->ctx, $file);
 
     $this->postJson("/sites/{$this->site->id}/scheduler", ['name' => 'Nightly-report', 'command' => 'other', 'expression' => '@hourly',
         'overlap' => 'skip', 'timeout' => 60, 'heartbeat' => true, 'enabled' => true, 'all_servers' => false])
@@ -284,6 +266,6 @@ it('an adopted schedule keeps its key: a dashboard row named like it later is re
 
     expect(array_keys($current))->toEqualCanonicalizing(['Nightly-report', 'Nightly-report-2'])
         ->and($current['Nightly-report']['command'])->toBe('php artisan report')
-        ->and(processes_config_apply($file))->toBe([])
+        ->and(config_apply($this->reconciler, $this->scope, $this->ctx, $file))->toBe([])
         ->and($nightly->refresh()->only(['name', 'command']))->toBe(['name' => 'Nightly report', 'command' => 'php artisan report']);
 });

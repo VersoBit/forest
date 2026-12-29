@@ -1,5 +1,8 @@
 <?php
 
+use Forest\Deployments\Application\Actions\TriggerDeployment;
+use Forest\Deployments\Domain\Enums\Trigger;
+use Forest\Deployments\Domain\Models\Deployment;
 use Forest\Deployments\Domain\Models\Release;
 use Forest\Deployments\Tests\Support\FakeAnnotations;
 use Forest\Deployments\Tests\Support\FakeBuildService;
@@ -10,6 +13,7 @@ use Forest\Identity\Domain\Models\Organization;
 use Forest\Identity\Domain\Models\User;
 use Forest\Servers\Domain\Models\Server;
 use Forest\Sites\Contracts\Data\SharedPath;
+use Forest\Sites\Contracts\SiteDirectory;
 use Forest\Sites\Contracts\TargetRole;
 use Forest\Sites\Contracts\TargetStatus;
 use Forest\Sites\Domain\Models\EnvironmentVersion;
@@ -227,6 +231,18 @@ function deploy_run_all(FakeAgentGateway $agents): void
     for ($i = 0; $i < 50 && deploy_complete($agents) > 0; $i++) {
         // each completion may dispatch the next steps
     }
+}
+
+/**
+ * Deploy to success end to end and return the deployment.
+ */
+function deploy_ok(DeployWorld $world, Trigger $trigger = Trigger::Manual, ?string $releaseId = null): Deployment
+{
+    $deployment = app(TriggerDeployment::class)(app(SiteDirectory::class)->find($world->site->id), $trigger, releaseId: $releaseId);
+    $world->builds->succeed();
+    deploy_run_all($world->agents);
+
+    return $deployment->refresh();
 }
 
 /**

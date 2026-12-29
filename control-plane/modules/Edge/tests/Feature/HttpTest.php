@@ -62,7 +62,7 @@ it('adds domains, making the first one primary, and applies the edge', function 
         ->and($domains->firstWhere('name', 'shop.de')->is_primary)->toBeFalse();
     Event::assertDispatched(DomainAdded::class, 2);
 
-    $last = collect($this->agents->ofType('edge.caddy.apply', $this->web->id))->last();
+    $last = collect($this->agents->dispatched('edge.caddy.apply', $this->web->id))->last();
     expect($last['payload']['sites'][0]['domains'])->toBe(['www.shop.com', 'shop.de', 'shop.forest.test']);
 
     $this->put("{$this->base}/domains/{$domains[1]->id}/primary")->assertSessionHasNoErrors();
@@ -99,7 +99,7 @@ it('uploads certificates, installs them and uses them for domains', function () 
         ->and($certificate->getRawOriginal('key_pem'))->not->toContain('PRIVATE KEY')
         ->and($certificate->not_after->isFuture())->toBeTrue();
 
-    [$install] = $this->agents->ofType('edge.cert.install', $this->web->id);
+    [$install] = $this->agents->dispatched('edge.cert.install', $this->web->id);
     expect($install['payload'])->toMatchArray(['name' => $certificate->name, 'state' => 'present'])
         ->and(CertificateInstall::query()->sole()->status)->toBe(InstallStatus::Pending);
 
@@ -112,7 +112,7 @@ it('uploads certificates, installs them and uses them for domains', function () 
     $this->delete("{$this->base}/certificates/{$certificate->id}")->assertSessionHasNoErrors();
 
     expect(Certificate::query()->count())->toBe(0)
-        ->and(collect($this->agents->ofType('edge.cert.install'))->last()['payload'])->toBe(['name' => $certificate->name, 'state' => 'absent']);
+        ->and(collect($this->agents->dispatched('edge.cert.install'))->last()['payload'])->toBe(['name' => $certificate->name, 'state' => 'absent']);
 });
 
 it('rejects invalid certificates', function () {
@@ -171,7 +171,7 @@ it('manages redirects, security rules, headers and settings', function () {
     $this->delete("{$this->base}/headers/".Header::query()->value('id'))->assertSessionHasNoErrors();
     $this->delete("{$this->base}/security-rules/{$rule->id}")->assertSessionHasNoErrors();
 
-    $entry = collect($this->agents->ofType('edge.caddy.apply'))->last()['payload']['sites'][0];
+    $entry = collect($this->agents->dispatched('edge.caddy.apply'))->last()['payload']['sites'][0];
     expect($entry)->toHaveKey('basic_auth')->not->toHaveKey('redirects')->not->toHaveKey('headers')
         ->and($entry['max_body_bytes'])->toBe(1024);
 
@@ -190,12 +190,12 @@ it('configures a load balancer', function () {
     $balancer = LoadBalancer::query()->sole();
     expect($balancer->policy)->toBe(LbPolicy::IpHash)->and($balancer->weights)->toBe([$this->web->id => 3]);
 
-    $front = collect($this->agents->ofType('edge.caddy.apply', $lb->id))->last()['payload']['sites'][0];
+    $front = collect($this->agents->dispatched('edge.caddy.apply', $lb->id))->last()['payload']['sites'][0];
     expect($front['upstreams'])->toHaveCount(4)->and($front['lb_policy'])->toBe('ip_hash');
 
     $this->delete("/sites/{$site->id}/load-balancer")->assertSessionHasNoErrors();
     expect(LoadBalancer::query()->count())->toBe(0)
-        ->and(collect($this->agents->ofType('edge.caddy.apply', $lb->id))->last()['payload']['sites'])->toBe([]);
+        ->and(collect($this->agents->dispatched('edge.caddy.apply', $lb->id))->last()['payload']['sites'])->toBe([]);
 });
 
 it('re-applies a server on demand', function () {
@@ -203,7 +203,7 @@ it('re-applies a server on demand', function () {
     $this->post("{$this->base}/edge/apply", ['server_id' => $this->web->id])->assertSessionHasNoErrors();
     $this->post("{$this->base}/edge/apply", ['server_id' => 'other'])->assertSessionHasErrors('server_id');
 
-    expect($this->agents->ofType('edge.caddy.apply'))->toHaveCount(2);
+    expect($this->agents->dispatched('edge.caddy.apply'))->toHaveCount(2);
 });
 
 it('lets viewers look but not touch', function () {

@@ -6,12 +6,13 @@ use Forest\Processes\Domain\Models\Schedule;
 use Forest\Processes\Domain\Models\Worker;
 use Forest\Sites\Contracts\Framework;
 use Forest\Sites\Contracts\SiteRuntime;
+use Tests\Support\FakeAgentGateway;
 
 require_once __DIR__.'/../Support/helpers.php';
 
 beforeEach(function () {
     [$this->user, $this->organization] = actingAsMember(Role::Developer);
-    $this->agents = processes_fake_agents();
+    $this->agents = FakeAgentGateway::install();
     $this->server = processes_server($this->organization->id);
     $this->site = processes_site($this->organization->id, [$this->server]);
 });
