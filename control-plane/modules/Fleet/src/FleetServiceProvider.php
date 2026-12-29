@@ -86,7 +86,6 @@ class FleetServiceProvider extends ModuleServiceProvider
         $this->app->bind(AgentUpgrades::class, EloquentAgentUpgrades::class);
 
         $this->app->singleton(PanelUrls::class, fn ($app) => new PanelUrls(
-            $app->make('url'),
             config('fleet.panel_url'),
             config('fleet.api_url'),
             config('fleet.agent.download_url'),

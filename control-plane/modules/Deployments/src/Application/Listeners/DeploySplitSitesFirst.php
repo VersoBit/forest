@@ -113,15 +113,13 @@ final class DeploySplitSitesFirst implements ShouldQueue
     }
 
     /**
-     * The split-out sites a stack deployment waits for (`awaits_site` from deployments before several were tracked).
+     * The split-out sites a stack deployment waits for.
      *
      * @return list<string>
      */
     private static function awaits(Deployment $deployment): array
     {
-        $single = $deployment->setting('awaits_site');
-
-        return array_values(array_filter(array_map('strval', [...(array) $deployment->setting('awaits_sites', []), ...(is_string($single) ? [$single] : [])])));
+        return array_values(array_filter(array_map('strval', (array) $deployment->setting('awaits_sites', []))));
     }
 
     private function active(string $siteId): bool

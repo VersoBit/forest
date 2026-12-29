@@ -19,13 +19,6 @@ use Illuminate\Support\Facades\RateLimiter;
 
 class SourceControlServiceProvider extends ModuleServiceProvider
 {
-    /**
-     * Contract => implementation bindings exposed to other modules.
-     *
-     * @var array<class-string, class-string>
-     */
-    public array $singletons = [];
-
     public function register(): void
     {
         $this->mergeConfigFrom($this->modulePath().'/config/source_control.php', 'source_control');

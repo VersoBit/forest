@@ -38,11 +38,6 @@ final readonly class ConfigIssue
         return new self($this->code, $this->pointer, $this->message, $this->source, $line, $column, $this->severity);
     }
 
-    public function asWarning(): self
-    {
-        return new self($this->code, $this->pointer, $this->message, $this->source, $this->line, $this->column, self::WARNING);
-    }
-
     public function isError(): bool
     {
         return $this->severity === self::ERROR;

@@ -3,6 +3,7 @@
 namespace Forest\Sites\Application\Actions;
 
 use Forest\Identity\Contracts\AuditLog;
+use Forest\Servers\Contracts\FrankenPhpRuntime;
 use Forest\Sites\Application\SiteRules;
 use Forest\Sites\Application\SourceControlLinker;
 use Forest\Sites\Application\TargetProvisioner;
@@ -104,7 +105,7 @@ final class UpdateSite
             $attributes['container_port'] = null;
         }
 
-        if ($this->rules->requiresDedicatedFrankenPhp($runtime, $phpVersion)) {
+        if (FrankenPhpRuntime::requiresDedicatedProcess($runtime->value, $phpVersion)) {
             $attributes['php_port'] = $site->php_port ?? $this->rules->freePhpPort($site->serverIds(), $site->id);
             $this->rules->portAvailable((int) $attributes['php_port'], $site->serverIds(), $site->id, 'php_port');
         } else {

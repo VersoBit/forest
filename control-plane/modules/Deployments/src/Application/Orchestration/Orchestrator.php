@@ -121,11 +121,6 @@ final class Orchestrator
         });
     }
 
-    public function advance(string $deploymentId): void
-    {
-        $this->locked($deploymentId, fn (Deployment $deployment) => $this->drive($deployment));
-    }
-
     /**
      * Outcome of an agent command (Fleet CommandFinished / CommandFailed).
      *

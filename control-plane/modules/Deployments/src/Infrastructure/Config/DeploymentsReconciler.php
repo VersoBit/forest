@@ -18,7 +18,6 @@ use Forest\Config\Contracts\ValidatesConfig;
 use Forest\Deployments\Application\Actions\UpdateDeploySettings;
 use Forest\Deployments\Application\Actions\UpdateWatchSettings;
 use Forest\Deployments\Domain\Enums\Strategy;
-use Forest\Deployments\Domain\Models\ReleaseWatch;
 use Forest\Deployments\Domain\Models\SiteSettings;
 use Forest\Sites\Contracts\Data\SiteData;
 use Forest\Sites\Contracts\SiteDirectory;
@@ -76,7 +75,7 @@ final class DeploymentsReconciler implements Reconcilable, ValidatesConfig
      */
     public static function deployOf(SiteData $site, ?SiteSettings $settings): array
     {
-        $settings ??= self::defaults($site);
+        $settings ??= new SiteSettings(SiteSettings::defaults($site));
         $health = array_filter([
             'enabled' => $settings->health_enabled,
             'path' => $settings->health_path,
@@ -104,31 +103,6 @@ final class DeploymentsReconciler implements Reconcilable, ValidatesConfig
                 'issues' => $watch['issues'],
             ],
         ];
-    }
-
-    private static function defaults(SiteData $site): SiteSettings
-    {
-        $defaults = (array) config('deployments.defaults');
-
-        return new SiteSettings([
-            'site_id' => $site->id,
-            'batch_size' => (int) ($defaults['batch_size'] ?? 1),
-            'keep_releases' => (int) ($defaults['keep_releases'] ?? 5),
-            'health_enabled' => (bool) ($defaults['health']['enabled'] ?? true),
-            'health_status' => (int) ($defaults['health']['status'] ?? 200),
-            'health_timeout_s' => (int) ($defaults['health']['timeout_s'] ?? 10),
-            'health_retries' => (int) ($defaults['health']['retries'] ?? 3),
-            'health_retry_delay_s' => (int) ($defaults['health']['retry_delay_s'] ?? 5),
-            'secrets_mode' => SiteSettings::SECRETS_ENV,
-            'watch_enabled' => false,
-            'watch_minutes' => (int) ($defaults['watch']['minutes'] ?? 5),
-            'watch_health' => true,
-            'watch_health_failures' => (int) ($defaults['watch']['health_failures'] ?? 3),
-            'watch_crashes' => true,
-            'watch_errors' => true,
-            'watch_issues' => false,
-            'watch_on_trigger' => ReleaseWatch::ROLLBACK,
-        ]);
     }
 
     /**
