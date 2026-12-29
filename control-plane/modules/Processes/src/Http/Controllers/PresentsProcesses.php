@@ -10,7 +10,7 @@ use Forest\Telemetry\Contracts\TelemetryLinks;
 use Illuminate\Http\Request;
 
 /**
- * Props shared by the Queues, Daemons and Scheduler tabs: site header, per-server apply state and the
+ * Props shared by the Queues, Daemons and Scheduler tabs: per-server apply state and the
  * last known status of the site's programs.
  */
 trait PresentsProcesses

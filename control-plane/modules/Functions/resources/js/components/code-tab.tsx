@@ -261,7 +261,7 @@ export function CodeTab({ ctx }: ServiceTabProps) {
                         </Tag>
                     )}
                     <span className={tooBig ? 'text-danger' : 'text-fg-faint'}>
-                        {formatBytes(size)} / {formatBytes(data.limits.max_bytes)}
+                        {formatBytes(size, { decimals: 1 })} / {formatBytes(data.limits.max_bytes, { decimals: 1 })}
                     </span>
                 </span>
             </div>
