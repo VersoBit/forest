@@ -5,7 +5,6 @@ use Forest\Databases\Contracts\DatabaseConnections;
 use Forest\Databases\Domain\Models\Grant;
 use Forest\Identity\Contracts\Role;
 use Forest\Network\Contracts\Data\PrivateNetworkMembership;
-use Forest\Network\Contracts\PrivateNetwork;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -20,25 +19,10 @@ beforeEach(function () {
  */
 function connections_wireguard(object $test): void
 {
-    $memberships = [
+    databases_private_network([
         $test->server->id => [new PrivateNetworkMembership('net1', 'mesh', 'wg-forest0', '10.90.0.1', '10.90.0.0/24', true)],
         $test->web->id => [new PrivateNetworkMembership('net1', 'mesh', 'wg-forest0', '10.90.0.2', '10.90.0.0/24', true)],
-    ];
-
-    app()->instance(PrivateNetwork::class, new class($memberships) implements PrivateNetwork
-    {
-        public function __construct(private array $memberships) {}
-
-        public function addressOf(string $serverId, ?string $networkId = null): ?string
-        {
-            return ($this->memberships[$serverId][0] ?? null)?->address;
-        }
-
-        public function networksOf(string $serverId): array
-        {
-            return $this->memberships[$serverId] ?? [];
-        }
-    });
+    ]);
 }
 
 it('exposes loopback, host port and database without credentials when no user has access', function () {

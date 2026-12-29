@@ -12,11 +12,31 @@ use Forest\Databases\Domain\Models\StorageProvider;
 use Forest\Fleet\Infrastructure\ProtocolSchemas;
 use Forest\Identity\Domain\Models\Organization;
 use Forest\Kernel\Network\EndpointGuard;
+use Forest\Network\Contracts\Data\PrivateNetworkMembership;
+use Forest\Network\Contracts\PrivateNetwork;
 use Forest\Servers\Contracts\ServerType;
 use Forest\Servers\Domain\Models\Server;
 use Illuminate\Support\Str;
 
 require_once __DIR__.'/../../../../tests/Support/FakeAgentGateway.php';
+
+/**
+ * A fake PrivateNetwork contract from server id => memberships.
+ *
+ * @param  array<string, list<PrivateNetworkMembership>>  $memberships
+ */
+function databases_private_network(array $memberships): void
+{
+    app()->instance(PrivateNetwork::class, new class($memberships) implements PrivateNetwork
+    {
+        public function __construct(private array $memberships) {}
+
+        public function networksOf(string $serverId): array
+        {
+            return $this->memberships[$serverId] ?? [];
+        }
+    });
+}
 
 function databases_server(Organization $organization, ServerType $type = ServerType::App, array $attributes = []): Server
 {

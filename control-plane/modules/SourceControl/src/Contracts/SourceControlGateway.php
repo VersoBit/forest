@@ -126,9 +126,6 @@ interface SourceControlGateway
      */
     public function tree(string $connectionId, string $repository, string $ref, string $glob = '*', bool $complete = false): array;
 
-    /** SSH clone URL for the repository. */
-    public function cloneUrl(string $connectionId, string $repository): string;
-
     /**
      * Clone URL + credentials for builders. Prefers the deploy key (SSH) when given; otherwise uses the
      * connection's token over HTTPS.

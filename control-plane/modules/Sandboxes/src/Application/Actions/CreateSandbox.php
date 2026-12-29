@@ -77,7 +77,7 @@ final class CreateSandbox
         }
 
         // A database copy comes from the sandbox's own server: without a server, the instance's.
-        $server = $this->place($organizationId, ($input['server'] ?? null) ?: ($db['server_id'] ?? null), $memory);
+        $server = $this->place($organizationId, ($input['server'] ?? null) ?: ($db['server_id'] ?? null));
         $this->checkV2($server, $idlePause, $db);
         $this->checkServerLimits($server, $cpus, $memory);
         $repo = isset($input['repo']['url']) ? array_filter(['url' => $input['repo']['url'], 'ref' => $input['repo']['ref'] ?? null]) : null;
@@ -390,7 +390,7 @@ final class CreateSandbox
     }
 
     /** The given server (id or name), else the active app server with the sandbox.v1 agent and the most free memory. */
-    private function place(string $organizationId, ?string $ref, int $memory): ServerData
+    private function place(string $organizationId, ?string $ref): ServerData
     {
         $servers = $this->servers->forOrganization($organizationId);
 

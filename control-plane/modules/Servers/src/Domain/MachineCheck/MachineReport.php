@@ -38,36 +38,6 @@ final readonly class MachineReport
     }
 
     /**
-     * Installed packages whose name matches one of the regular expressions.
-     *
-     * @param  list<string>  $patterns
-     * @return list<array<string, mixed>>
-     */
-    public function packagesMatching(array $patterns): array
-    {
-        return array_values(array_filter($this->list('packages'), function (array $package) use ($patterns) {
-            foreach ($patterns as $pattern) {
-                if (preg_match($pattern, (string) ($package['name'] ?? '')) === 1) {
-                    return true;
-                }
-            }
-
-            return false;
-        }));
-    }
-
-    public function hasSnap(string $name): bool
-    {
-        foreach ($this->list('snaps') as $snap) {
-            if (($snap['name'] ?? null) === $name) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
      * Whether an enabled apt source points at a host (e.g. download.docker.com).
      */
     public function hasAptSource(string $host): bool

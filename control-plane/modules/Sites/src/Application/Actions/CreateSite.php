@@ -4,6 +4,7 @@ namespace Forest\Sites\Application\Actions;
 
 use Closure;
 use Forest\Identity\Contracts\AuditLog;
+use Forest\Servers\Contracts\FrankenPhpRuntime;
 use Forest\Sites\Application\ComposeSettings;
 use Forest\Sites\Application\SiteRules;
 use Forest\Sites\Application\SourceControlLinker;
@@ -185,7 +186,7 @@ final class CreateSite
         } elseif ($runtime->proxiesToPort()) {
             $appPort = isset($data['app_port']) ? (int) $data['app_port'] : $this->rules->freePort($serverIds);
             $this->rules->portAvailable($appPort, $serverIds);
-        } elseif ($this->rules->requiresDedicatedFrankenPhp($runtime, $phpVersion)) {
+        } elseif (FrankenPhpRuntime::requiresDedicatedProcess($runtime->value, $phpVersion)) {
             // Opt-in PHP (8.6) served by FrankenPHP runs in its own versioned process; the edge proxies to its loopback port.
             $phpPort = $this->rules->freePhpPort($serverIds);
         }
