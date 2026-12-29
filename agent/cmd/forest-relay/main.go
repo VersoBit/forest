@@ -12,6 +12,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -43,7 +44,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		}
 	}
 	var lvl slog.Level
-	_ = lvl.UnmarshalText([]byte(envOr(getenv, "FOREST_LOG_LEVEL", "info")))
+	_ = lvl.UnmarshalText([]byte(cmp.Or(getenv("FOREST_LOG_LEVEL"), "info")))
 	log := slog.New(slog.NewJSONHandler(stderr, &slog.HandlerOptions{Level: lvl})).With("component", "forest-relay")
 	key, err := relay.DeriveKey(getenv("APP_KEY"))
 	if err != nil {
@@ -63,7 +64,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		}
 	}
 	rs := relay.New(relay.Options{Key: key, Logger: log, OriginPatterns: origins})
-	addr := envOr(getenv, "FOREST_RELAY_LISTEN", ":8080")
+	addr := cmp.Or(getenv("FOREST_RELAY_LISTEN"), ":8080")
 	srv := &http.Server{Addr: addr, Handler: rs.Handler(), ReadHeaderTimeout: 10 * time.Second}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -113,11 +114,4 @@ func panelOrigin(panelURL string) string {
 		return ""
 	}
 	return u.Scheme + "://" + u.Host
-}
-
-func envOr(getenv func(string) string, k, def string) string {
-	if v := getenv(k); v != "" {
-		return v
-	}
-	return def
 }

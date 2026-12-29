@@ -19,7 +19,6 @@ import (
 // response headers other than the user agent are dropped (they may carry cookies or tokens).
 type caddyAccess struct {
 	TS      float64 `json:"ts"`
-	Msg     string  `json:"msg"`
 	Request struct {
 		RemoteIP string              `json:"remote_ip"`
 		ClientIP string              `json:"client_ip"`

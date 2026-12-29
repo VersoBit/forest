@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -135,10 +136,8 @@ func cleanRel(raw string, strip int) (string, bool, error) {
 	if strings.ContainsRune(raw, 0) {
 		return "", false, fmt.Errorf("tar: invalid path %q", raw)
 	}
-	for _, part := range strings.Split(raw, "/") {
-		if part == ".." {
-			return "", false, fmt.Errorf("tar: path traversal in %q", raw)
-		}
+	if slices.Contains(strings.Split(raw, "/"), "..") {
+		return "", false, fmt.Errorf("tar: path traversal in %q", raw)
 	}
 	cleaned := path.Clean(strings.TrimPrefix(raw, "./"))
 	if cleaned == "." {
@@ -162,10 +161,8 @@ func linkPath(root, raw string, strip int) (string, error) {
 	if strings.ContainsRune(raw, 0) {
 		return "", fmt.Errorf("invalid path %q", raw)
 	}
-	for _, part := range strings.Split(raw, "/") {
-		if part == ".." {
-			return "", fmt.Errorf("path traversal in %q", raw)
-		}
+	if slices.Contains(strings.Split(raw, "/"), "..") {
+		return "", fmt.Errorf("path traversal in %q", raw)
 	}
 	cleaned := path.Clean(strings.TrimPrefix(raw, "./"))
 	parts := strings.Split(strings.Trim(cleaned, "/"), "/")

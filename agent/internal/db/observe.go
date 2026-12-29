@@ -80,7 +80,6 @@ type observed struct {
 	logSince    time.Time
 	databases   []dbhelper.DatabaseSize
 	tables      []dbhelper.TableStat
-	lastQI      string
 	prevUptime  float64
 	raw         map[string]float64 // counters as the engine reported them last
 	offset      map[string]float64 // what they lost without a restart
@@ -280,7 +279,7 @@ func (o *Observer) observe(ctx context.Context, id string, c docker.ContainerSum
 		st.cursor = cur
 	}
 	scan := o.scanLogs(ctx, id, st, now)
-	slow := append(slowFromHelper(ob), scan.slow...)
+	slow := append(ob.Slow, scan.slow...)
 	o.emitSlow(id, st.engine, slow)
 	// PostgreSQL's slow statements are in its log and Redis' in SLOWLOG: counted here. MySQL counts its own.
 	if !isMySQLFamily(st.engine) {
@@ -562,8 +561,6 @@ func clipIndexes(in []dbhelper.IndexStat) []dbhelper.IndexStat {
 	}
 	return out
 }
-
-func slowFromHelper(ob dbhelper.Observation) []dbhelper.SlowEntry { return ob.Slow }
 
 // emitSlow writes the slow entries as log records (kind db.slow) on the container's stream, at most maxSlowRecords.
 func (o *Observer) emitSlow(id, engine string, entries []dbhelper.SlowEntry) {

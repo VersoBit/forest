@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"testing"
 	"time"
@@ -108,7 +109,7 @@ func TestTarballDeterministic(t *testing.T) {
 		t.Fatalf("entries not sorted: %v", names)
 	}
 	for _, want := range []string{"vendor/autoload.php", ".env.example", "storage/app/.gitignore", "public/index.php"} {
-		if !contains(names, want) {
+		if !slices.Contains(names, want) {
 			t.Fatalf("missing %s in %v", want, names)
 		}
 	}
@@ -164,13 +165,4 @@ func TestExcluded(t *testing.T) {
 	if !excluded("node_modules", []string{"/node_modules"}) || excluded("vendor/x/node_modules", []string{"/node_modules"}) {
 		t.Error("anchored pattern")
 	}
-}
-
-func contains(ss []string, s string) bool {
-	for _, x := range ss {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }

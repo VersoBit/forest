@@ -60,7 +60,6 @@ const (
 	minLongLived         = 15
 	maxLongLived         = 3600
 	probeKindServer      = "server"
-	maxNameLen           = 160
 	maxProbeHostLen      = 253
 	namePrefixPattern    = `^(server|db|site):[A-Za-z0-9._/-]{1,150}$`
 	probeHostNamePattern = `^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$`

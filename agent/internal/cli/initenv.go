@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -405,7 +406,7 @@ func buildEnv(u *detectedUnit, db, redis *detectedUnit, d *detection) {
 			if other, ok := vals[name]; ok && other != ev && !interpRe.MatchString(other.value) {
 				return other.value
 			}
-			if contains(optional, name) {
+			if slices.Contains(optional, name) {
 				usesOptional = true
 				return ref("secrets", strings.ToUpper(name))
 			}

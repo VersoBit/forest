@@ -4,6 +4,7 @@ package facts
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"net"
 	"os"
@@ -162,7 +163,7 @@ func Collect(ctx context.Context, r runner.Runner, fs hostfs.FS, agentVersion st
 				f.FrankenPHP.Versioned = append(f.FrankenPHP.Versioned, b)
 			}
 		}
-		if v := availablePHP(ctx, r); len(v) > 0 {
+		if v := AvailablePHP(ctx, r); len(v) > 0 {
 			f.PHPAvailable = v
 		}
 	}
@@ -225,11 +226,11 @@ func versionedFrankenPHP(ctx context.Context, r runner.Runner, fs hostfs.FS) []F
 
 var phpCLIPackageLine = regexp.MustCompile(`^php([0-9]+\.[0-9]+)-cli\b`)
 
-// availablePHP lists the PHP CLI versions apt-cache reports as installable from configured sources.
-func availablePHP(ctx context.Context, r runner.Runner) []string {
+// AvailablePHP lists the PHP CLI versions apt-cache reports as installable from configured sources, lowest first.
+func AvailablePHP(ctx context.Context, r runner.Runner, env ...string) []string {
 	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	res, err := r.Run(cctx, runner.Cmd{Name: "apt-cache", Args: []string{"search", "--names-only", `^php[0-9]+\.[0-9]+-cli$`}})
+	res, err := r.Run(cctx, runner.Cmd{Name: "apt-cache", Args: []string{"search", "--names-only", `^php[0-9]+\.[0-9]+-cli$`}, Env: env})
 	if err != nil || res.ExitCode != 0 {
 		return nil
 	}
@@ -239,7 +240,22 @@ func availablePHP(ctx context.Context, r runner.Runner) []string {
 			out = append(out, m[1])
 		}
 	}
-	sort.Strings(out)
+	slices.SortFunc(out, func(a, b string) int {
+		ma, mb := strings.SplitN(a, ".", 2), strings.SplitN(b, ".", 2)
+		ia, _ := strconv.Atoi(ma[0])
+		ib, _ := strconv.Atoi(mb[0])
+		if ia != ib {
+			return cmp.Compare(ia, ib)
+		}
+		ja, jb := 0, 0
+		if len(ma) > 1 {
+			ja, _ = strconv.Atoi(ma[1])
+		}
+		if len(mb) > 1 {
+			jb, _ = strconv.Atoi(mb[1])
+		}
+		return cmp.Compare(ja, jb)
+	})
 	return out
 }
 
