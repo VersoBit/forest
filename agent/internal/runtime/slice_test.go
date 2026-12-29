@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/VersoBit/forest/agent/internal/commands"
 	"github.com/VersoBit/forest/agent/internal/hostfs"
 	"github.com/VersoBit/forest/agent/internal/localedge"
 	"github.com/VersoBit/forest/agent/internal/runner"
@@ -57,7 +58,7 @@ func TestEdgeUnitOnTheControlPlaneHost(t *testing.T) {
 	fs := hostfs.FS{Root: t.TempDir()}
 	f := (&runnertest.Fake{}).On("getent passwd caddy", runner.Result{Stdout: []byte("caddy:x:998:998::/var/lib/caddy:/usr/sbin/nologin\n")})
 	f.On("systemctl is-enabled", runner.Result{ExitCode: 1})
-	if _, err := EnsureEdgeUnit(context.Background(), f, fs, discardStream{}, EdgeUnit{Binary: StockCaddy}, false); err != nil {
+	if _, err := EnsureEdgeUnit(context.Background(), f, fs, commands.DiscardStream(), EdgeUnit{Binary: StockCaddy}, false); err != nil {
 		t.Fatal(err)
 	}
 	// A drop-in of forest-ctl's is never touched.

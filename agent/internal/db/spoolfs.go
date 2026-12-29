@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
-	"time"
 )
 
 // The spool is written by the engine's user inside the container (postgres' archive_command), and a database superuser
@@ -165,12 +164,4 @@ func ensureRootSpool(path string) error {
 		return os.Lchown(path, 0, 0)
 	}
 	return nil
-}
-
-// modTimeBefore is a or b, whichever is earlier.
-func modTimeBefore(a, b time.Time) time.Time {
-	if b.Before(a) {
-		return b
-	}
-	return a
 }

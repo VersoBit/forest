@@ -18,7 +18,7 @@ type Firewall struct {
 
 func (in *Inspector) firewall(ctx context.Context, r *Report) error {
 	fw := Firewall{UFW: "absent", Firewalld: "absent", Tables: []string{}}
-	if in.exists("/usr/sbin/ufw") {
+	if in.d.FS.Exists("/usr/sbin/ufw") {
 		fw.UFW = "inactive"
 		if out, err := in.output(ctx, "ufw", "status"); err == nil && strings.Contains(strings.ToLower(out), "status: active") {
 			fw.UFW = "active"
@@ -31,7 +31,7 @@ func (in *Inspector) firewall(ctx context.Context, r *Report) error {
 		}
 	}
 	var err error
-	if in.exists("/usr/sbin/nft") {
+	if in.d.FS.Exists("/usr/sbin/nft") {
 		var out string
 		if out, err = in.output(ctx, "nft", "list", "tables"); err == nil {
 			fw.Tables = ParseNftTables(out)
@@ -95,7 +95,7 @@ var semverish = regexp.MustCompile(`v?(\d+\.\d+(?:\.\d+)?)`)
 func (in *Inspector) runtimes(ctx context.Context, r *Report) error {
 	r.Node = in.nodes(ctx, r)
 	r.PHP = in.phps(ctx, r)
-	if in.exists(forestFrankenPHP) {
+	if in.d.FS.Exists(forestFrankenPHP) {
 		b := Binary{Path: forestFrankenPHP, Source: "manual"}
 		if v, err := in.d.FS.ReadFile(forestFrankenMark); err == nil {
 			b.Source, b.Version = "forest", strings.TrimPrefix(strings.TrimSpace(string(v)), "v")
@@ -136,7 +136,7 @@ func (in *Inspector) nodes(ctx context.Context, r *Report) []Binary {
 	}
 	out := []Binary{}
 	for _, c := range cands {
-		if !in.exists(c) || len(out) >= 20 {
+		if !in.d.FS.Exists(c) || len(out) >= 20 {
 			continue
 		}
 		b := Binary{Path: c, Source: in.nodeSource(r, c)}
@@ -236,7 +236,7 @@ func (in *Inspector) phps(ctx context.Context, r *Report) []Binary {
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Version < out[j].Version })
-	if in.exists("/usr/local/bin/php") {
+	if in.d.FS.Exists("/usr/local/bin/php") {
 		b := Binary{Path: "/usr/local/bin/php", Source: "manual"}
 		if v, err := in.output(ctx, "/usr/local/bin/php", "-r", "echo PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION;"); err == nil {
 			b.Version = strings.TrimSpace(v)
@@ -284,7 +284,7 @@ func (in *Inspector) fail2ban(r *Report) error {
 	if s := r.service("fail2ban.service"); s != nil {
 		f.Active = s.Active == "active"
 	}
-	if in.exists("/etc/fail2ban/jail.local") {
+	if in.d.FS.Exists("/etc/fail2ban/jail.local") {
 		f.Jails = append(f.Jails, "/etc/fail2ban/jail.local")
 	}
 	if ents, err := os.ReadDir(in.d.FS.P("/etc/fail2ban/jail.d")); err == nil {

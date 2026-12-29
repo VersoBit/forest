@@ -22,11 +22,6 @@ func captureHarnessWithID(t *testing.T, final, id string) (*harness, *[]map[stri
 	var bodies []map[string]any
 	var paths []string
 	polls := 0
-	reply := func(w http.ResponseWriter, code int, v any) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(code)
-		_ = json.NewEncoder(w).Encode(v)
-	}
 	capt := func(status string) map[string]any {
 		return map[string]any{"data": map[string]any{"id": id, "server_name": "main-1", "status": status, "duration_s": 5, "packets_captured": 3, "bytes_captured": 100, "expires_at": "2026-10-16T10:00:00Z"}}
 	}
@@ -37,13 +32,13 @@ func captureHarnessWithID(t *testing.T, final, id string) (*harness, *[]map[stri
 			var body map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			bodies = append(bodies, body)
-			reply(w, 201, capt("queued"))
+			writeJSON(w, 201, capt("queued"))
 		case r.URL.Path == api.Path(api.PathNetCapture, "capture", id):
 			if polls++; polls == 1 {
-				reply(w, 200, capt("capturing"))
+				writeJSON(w, 200, capt("capturing"))
 				return
 			}
-			reply(w, 200, capt(final))
+			writeJSON(w, 200, capt(final))
 		case r.URL.Path == api.Path(api.PathNetCaptureDownload, "capture", id):
 			if r.Header.Get("Authorization") != "Bearer "+token {
 				w.WriteHeader(401)
@@ -51,7 +46,7 @@ func captureHarnessWithID(t *testing.T, final, id string) (*harness, *[]map[stri
 			}
 			_, _ = w.Write([]byte("PCAPDATA"))
 		default:
-			reply(w, 404, map[string]string{"message": "Not Found"})
+			writeJSON(w, 404, map[string]string{"message": "Not Found"})
 		}
 	}))
 	t.Cleanup(srv.Close)

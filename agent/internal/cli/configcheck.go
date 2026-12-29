@@ -2,9 +2,10 @@ package cli
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -168,15 +169,6 @@ func str(v any) string { s, _ := v.(string); return s }
 
 func asMapAny(v any) map[string]any { m, _ := v.(map[string]any); return m }
 
-func sortedMapKeys(m map[string]any) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
 func escapeToken(s string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(s, "~", "~0"), "/", "~1")
 }
@@ -222,7 +214,7 @@ func semanticChecks(resolved map[string]any, fileEnvs []string) []semanticIssue 
 		}
 	}
 
-	for _, key := range sortedMapKeys(units) {
+	for _, key := range slices.Sorted(maps.Keys(units)) {
 		u := asMapAny(units[key])
 		ptr := "/units/" + escapeToken(key)
 		typ, runtime := str(u["type"]), str(u["runtime"])
@@ -251,7 +243,7 @@ func semanticChecks(resolved map[string]any, fileEnvs []string) []semanticIssue 
 		c.limits(asMapAny(u["limits"]), ptr+"/limits")
 
 		workers := asMapAny(u["workers"])
-		for _, w := range sortedMapKeys(workers) {
+		for _, w := range slices.Sorted(maps.Keys(workers)) {
 			wm, wp := asMapAny(workers[w]), ptr+"/workers/"+escapeToken(w)
 			c.duration(wm, "timeout", wp, 0, 86400, false)
 			c.duration(wm, "sleep", wp, 0, 3600, false)
@@ -261,20 +253,20 @@ func semanticChecks(resolved map[string]any, fileEnvs []string) []semanticIssue 
 			c.limits(asMapAny(wm["limits"]), wp+"/limits")
 		}
 		daemons := asMapAny(u["daemons"])
-		for _, d := range sortedMapKeys(daemons) {
+		for _, d := range slices.Sorted(maps.Keys(daemons)) {
 			dm, dp := asMapAny(daemons[d]), ptr+"/daemons/"+escapeToken(d)
 			c.duration(dm, "stop_timeout", dp, 1, 3600, false)
 			c.limits(asMapAny(dm["limits"]), dp+"/limits")
 		}
 		schedules := asMapAny(u["schedules"])
-		for _, s := range sortedMapKeys(schedules) {
+		for _, s := range slices.Sorted(maps.Keys(schedules)) {
 			c.duration(asMapAny(schedules[s]), "timeout", ptr+"/schedules/"+escapeToken(s), 1, 86400, false)
 		}
 
 		switch typ {
 		case "compose":
 			services := asMapAny(u["services"])
-			for _, s := range sortedMapKeys(services) {
+			for _, s := range slices.Sorted(maps.Keys(services)) {
 				sm, sp := asMapAny(services[s]), ptr+"/services/"+escapeToken(s)
 				if _, ok := sm["domains"]; ok {
 					if _, hasPort := sm["port"]; !hasPort {
@@ -303,7 +295,7 @@ func semanticChecks(resolved map[string]any, fileEnvs []string) []semanticIssue 
 
 	if p := asMapAny(resolved["previews"]); p != nil {
 		c.duration(p, "idle_ttl", "/previews", 3600, 30*86400, true)
-		if base := str(p["base"]); p["enabled"] == true && base != "" && !contains(fileEnvs, base) {
+		if base := str(p["base"]); p["enabled"] == true && base != "" && !slices.Contains(fileEnvs, base) {
 			c.add(codeValueConflict, "/previews/base", "previews are enabled with base %q, an environment this file doesn't deploy to", base)
 		}
 	}
@@ -311,12 +303,3 @@ func semanticChecks(resolved map[string]any, fileEnvs []string) []semanticIssue 
 }
 
 func asList(v any) []any { l, _ := v.([]any); return l }
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
-}

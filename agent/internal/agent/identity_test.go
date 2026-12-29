@@ -356,7 +356,6 @@ func TestCheck(t *testing.T) {
 
 	// Unreachable: retried until --wait runs out.
 	fleet.srv.Close()
-	start = time.Now()
 	err = Check(ctx, CheckOptions{Config: cfg, Wait: 300 * time.Millisecond, Retry: 100 * time.Millisecond})
 	if err == nil || !strings.Contains(err.Error(), "cannot reach the agents host") {
 		t.Fatalf("unreachable: %v", err)

@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -74,7 +75,7 @@ func TestNativeLaravelBuildLocalArtifact(t *testing.T) {
 		}
 	}
 	for _, want := range []string{"vendor/autoload.php", "public/build/manifest.json", "artisan"} {
-		if !contains(names, want) {
+		if !slices.Contains(names, want) {
 			t.Fatalf("missing %s", want)
 		}
 	}
@@ -311,10 +312,8 @@ func TestPnpmAndYarnComeFromCorepackShimsWhenNotInstalled(t *testing.T) {
 	}
 	have := func(bins ...string) func(string) (string, error) {
 		return func(name string) (string, error) {
-			for _, b := range bins {
-				if b == name {
-					return "/usr/local/bin/" + name, nil
-				}
+			if slices.Contains(bins, name) {
+				return "/usr/local/bin/" + name, nil
 			}
 			return "", os.ErrNotExist
 		}
