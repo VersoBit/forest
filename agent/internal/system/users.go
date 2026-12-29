@@ -15,8 +15,6 @@ import (
 	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
-func errFmt(s string) error { return errors.New(s) }
-
 // UserSpec is system.user.create (and provision.apply users[]).
 type UserSpec struct {
 	Name     string   `json:"name"`
@@ -83,7 +81,7 @@ var PrivilegedGroups = []string{"docker"}
 
 func EnsureUser(ctx context.Context, r runner.Runner, fs hostfs.FS, p UserSpec, st commands.Stream) (UserResult, error) {
 	if p.Name == "" {
-		return UserResult{}, &commands.PayloadError{Err: errFmt("name is required")}
+		return UserResult{}, &commands.PayloadError{Err: errors.New("name is required")}
 	}
 	for _, g := range p.Groups {
 		if slices.Contains(PrivilegedGroups, g) {

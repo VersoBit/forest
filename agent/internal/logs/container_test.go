@@ -177,10 +177,10 @@ func writeCgroup(t *testing.T, fs hostfs.FS, pid int, id string) {
 func TestProcStart(t *testing.T) {
 	fs := hostfs.FS{Root: t.TempDir()}
 	mkfile(t, fs.P("/proc/7/stat"), "7 (a b) c) S 1 7 7 0 -1 4194560 100 0 0 0 1 2 0 0 20 0 1 0 98765 1000 10\n")
-	if v, ok := procStart(fs, 7); !ok || v != 98765 {
+	if v, ok := hostfs.ProcStart(fs, 7); !ok || v != 98765 {
 		t.Fatalf("procStart = %d, %v", v, ok)
 	}
-	if _, ok := procStart(fs, 8); ok {
+	if _, ok := hostfs.ProcStart(fs, 8); ok {
 		t.Fatal("missing process has a start time")
 	}
 }

@@ -217,9 +217,12 @@ func cmdFnDeploy(ctx context.Context, a *App, args []string) error {
 	// would otherwise be published with the code).
 	var added []string
 	for p := range files {
-		if fn.Head == nil || !hasFile(fn.Head.Files, p) {
-			added = append(added, p)
+		if fn.Head != nil {
+			if _, ok := fn.Head.Files[p]; ok {
+				continue
+			}
 		}
+		added = append(added, p)
 	}
 	sort.Strings(added)
 	if len(added) > 0 && fn.Head != nil && !*yes {
@@ -620,11 +623,6 @@ func readFunctionDir(dir string) (map[string]string, []skippedFile, error) {
 		return nil
 	})
 	return files, skipped, err
-}
-
-func hasFile(files map[string]string, p string) bool {
-	_, ok := files[p]
-	return ok
 }
 
 func readForestIgnore(dir string) ([]string, error) {

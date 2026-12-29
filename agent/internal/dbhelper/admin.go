@@ -6,9 +6,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -302,10 +304,8 @@ func (h *Helper) UserApply(ctx context.Context, specFile string) error {
 	if err := checkName("username", s.Username); err != nil {
 		return err
 	}
-	for _, r := range []string{"root", "postgres", h.pgUser(), "mysql.sys", "mysql.session", "mariadb.sys"} {
-		if s.Username == r {
-			return usageErr("%s is the engine's own account", s.Username)
-		}
+	if slices.Contains([]string{"root", "postgres", h.pgUser(), "mysql.sys", "mysql.session", "mariadb.sys"}, s.Username) {
+		return usageErr("%s is the engine's own account", s.Username)
 	}
 	if s.Host == "" {
 		s.Host = "%"
@@ -366,8 +366,8 @@ func (h *Helper) myUserApply(ctx context.Context, s UserSpec, desired map[string
 			sql.WriteString("REVOKE ALL PRIVILEGES ON " + myIdent(d) + ".* FROM " + who + ";\n")
 		}
 	}
-	for _, d := range grantKeys(desired) {
-		if slicesContain(lines(granted), d) {
+	for _, d := range slices.Sorted(maps.Keys(desired)) {
+		if slices.Contains(lines(granted), d) {
 			// Revoke first so a narrowed privilege list actually narrows.
 			sql.WriteString("REVOKE ALL PRIVILEGES ON " + myIdent(d) + ".* FROM " + who + ";\n")
 		}
@@ -450,7 +450,7 @@ func (h *Helper) pgUserApply(ctx context.Context, s UserSpec, desired map[string
 			return false, err
 		}
 	}
-	for _, d := range grantKeys(desired) {
+	for _, d := range slices.Sorted(maps.Keys(desired)) {
 		// Revoke first so a narrowed privilege list actually narrows and stale schema, table, sequence and default
 		// privileges are removed before the desired ones are granted.
 		if _, err := h.pgExec(ctx, "postgres", "REVOKE ALL PRIVILEGES ON DATABASE "+pgIdent(d)+" FROM "+u+";"); err != nil {
@@ -460,13 +460,7 @@ func (h *Helper) pgUserApply(ctx context.Context, s UserSpec, desired map[string
 			return false, err
 		}
 		privs := desired[d]
-		all := false
-		for _, p := range privs {
-			if p == "ALL PRIVILEGES" {
-				all = true
-				break
-			}
-		}
+		all := slices.Contains(privs, "ALL PRIVILEGES")
 		if all {
 			if _, err := h.pgExec(ctx, "postgres", "GRANT ALL PRIVILEGES ON DATABASE "+pgIdent(d)+" TO "+u+";"); err != nil {
 				return false, err
@@ -572,22 +566,4 @@ func lines(s string) []string {
 		}
 	}
 	return out
-}
-
-func grantKeys(m map[string][]string) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
-}
-
-func slicesContain(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }

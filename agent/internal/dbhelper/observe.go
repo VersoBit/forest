@@ -142,7 +142,7 @@ func (h *Helper) Observe(ctx context.Context, detail bool, cursorJSON string) er
 		Engine: h.Engine, Features: Features, At: h.now(), Counters: map[string]float64{}, Gauges: map[string]float64{},
 		Labels: map[string]string{}, Settings: map[string]float64{}, Cursor: cur,
 	}
-	o.Helper = helperVersion()
+	o.Helper = version.Version
 	o.Memory = h.cgroupMemory()
 	var err error
 	switch {
@@ -862,5 +862,3 @@ func KVShape(args []string) string {
 	}
 	return fmt.Sprintf("%s <%d keys>", name, keys)
 }
-
-func helperVersion() string { return version.Version }

@@ -45,16 +45,11 @@ func (f *sbxFake) body(key string, v any) {
 func sbxHarness(t *testing.T) (*harness, *sbxFake) {
 	f := &sbxFake{bodies: map[string][]byte{}, files: map[string][]byte{"/etc/hostname": []byte("brave-otter\n"), "/bin/blob": {0xff, 0x00, 0xfe}, "/var/big.log": []byte("first 5 MB")},
 		exec: api.SandboxExecResult{ExitCode: 3, Stdout: "out\n", Stderr: "err\n", DurationMS: 12}}
-	reply := func(w http.ResponseWriter, code int, v any) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(code)
-		_ = json.NewEncoder(w).Encode(v)
-	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		if r.Header.Get("Authorization") != "Bearer "+token {
-			reply(w, 401, map[string]string{"message": "Unauthenticated."})
+			writeJSON(w, 401, map[string]string{"message": "Unauthenticated."})
 			return
 		}
 		b, _ := io.ReadAll(r.Body)
@@ -72,29 +67,29 @@ func sbxHarness(t *testing.T) (*harness, *sbxFake) {
 		files := api.Path(api.PathSandboxFiles, "sandbox", sbxID)
 		switch {
 		case key == "GET "+api.PathSandboxes:
-			reply(w, 200, map[string]any{"data": []api.Sandbox{killed, running}})
+			writeJSON(w, 200, map[string]any{"data": []api.Sandbox{killed, running}})
 		case key == "POST "+api.PathSandboxes:
-			reply(w, 201, map[string]any{"data": running}) // wrapped
+			writeJSON(w, 201, map[string]any{"data": running}) // wrapped
 		case key == "GET "+one:
-			reply(w, 200, running) // bare: either shape decodes
+			writeJSON(w, 200, running) // bare: either shape decodes
 		case key == "PATCH "+one:
 			running.ExpiresAt = time.Now().Add(3*time.Hour + 30*time.Second).UTC().Format(time.RFC3339)
-			reply(w, 200, map[string]any{"data": running})
+			writeJSON(w, 200, map[string]any{"data": running})
 		case key == "DELETE "+one:
 			w.WriteHeader(204)
 		case key == "POST "+api.Path(api.PathSandboxExec, "sandbox", sbxID):
-			reply(w, 200, f.exec)
+			writeJSON(w, 200, f.exec)
 		case key == "GET "+files && r.URL.Query().Get("list") == "1":
-			reply(w, 200, map[string]any{"entries": []map[string]any{{"name": "hostname", "type": "file", "size": 12}}})
+			writeJSON(w, 200, map[string]any{"entries": []map[string]any{{"name": "hostname", "type": "file", "size": 12}}})
 		case key == "GET "+files:
 			p := r.URL.Query().Get("path")
 			if p == "/etc" {
-				reply(w, 422, map[string]any{"message": "The path is a directory.", "errors": map[string][]string{"path": {"The path is a directory."}}})
+				writeJSON(w, 422, map[string]any{"message": "The path is a directory.", "errors": map[string][]string{"path": {"The path is a directory."}}})
 				return
 			}
 			data, ok := f.files[p]
 			if !ok {
-				reply(w, 404, map[string]string{"message": "File not found."})
+				writeJSON(w, 404, map[string]string{"message": "File not found."})
 				return
 			}
 			w.Header().Set("Content-Type", "application/octet-stream")
@@ -104,29 +99,27 @@ func sbxHarness(t *testing.T) (*harness, *sbxFake) {
 			_, _ = w.Write(data)
 		case key == "PUT "+files:
 			f.files[r.URL.Query().Get("path")] = b
-			reply(w, 200, map[string]any{"data": map[string]any{"size": len(b)}})
+			writeJSON(w, 200, map[string]any{"data": map[string]any{"size": len(b)}})
 		case key == "POST "+api.Path(api.PathSandboxSnapshots, "sandbox", sbxID):
-			reply(w, 201, map[string]any{"data": snap})
+			writeJSON(w, 201, map[string]any{"data": snap})
 		case key == "GET "+api.PathSnapshots:
-			reply(w, 200, map[string]any{"data": []api.Snapshot{snap}})
+			writeJSON(w, 200, map[string]any{"data": []api.Snapshot{snap}})
 		case key == "DELETE "+api.Path(api.PathSnapshot, "snapshot", "node-ready"), key == "DELETE "+api.Path(api.PathSnapshot, "snapshot", sbxSnapID):
 			w.WriteHeader(204)
 		case key == "POST "+api.Path(api.PathSnapshotFork, "snapshot", "node-ready"):
 			second := running
 			second.ID, second.Name = sbxID2, "node-ready-2"
 			running.Name = "node-ready-1"
-			reply(w, 201, map[string]any{"data": []api.Sandbox{running, second}})
+			writeJSON(w, 201, map[string]any{"data": []api.Sandbox{running, second}})
 		case key == "POST "+api.Path(api.PathSandboxPause, "sandbox", sbxID):
 			running.Status = "paused"
-			reply(w, 200, map[string]any{"data": running})
+			writeJSON(w, 200, map[string]any{"data": running})
 		case key == "POST "+api.Path(api.PathSandboxResume, "sandbox", sbxID):
-			reply(w, 200, map[string]any{"data": running})
+			writeJSON(w, 200, map[string]any{"data": running})
 		case key == "POST "+api.Path(api.PathSandboxDB, "sandbox", sbxID):
-			reply(w, 200, map[string]any{"data": map[string]any{"path": "/workspace/db/shop.dump", "size_bytes": 2097152}})
-		case strings.HasPrefix(r.URL.Path, api.PathSandboxes+"/"):
-			reply(w, 404, map[string]string{"message": "Not Found"})
+			writeJSON(w, 200, map[string]any{"data": map[string]any{"path": "/workspace/db/shop.dump", "size_bytes": 2097152}})
 		default:
-			reply(w, 404, map[string]string{"message": "Not Found"})
+			writeJSON(w, 404, map[string]string{"message": "Not Found"})
 		}
 	}))
 	t.Cleanup(srv.Close)
