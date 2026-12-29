@@ -219,6 +219,9 @@ final class Orchestrator
                 $links = StepCommand::query()->where('step_id', $step->id)->whereNull('status')->get();
 
                 if ($links->isNotEmpty()) {
+                    $exitCode = null;
+                    $result = null;
+
                     foreach ($links as $link) {
                         try {
                             $status = $this->agents->status($link->command_id);
@@ -238,10 +241,13 @@ final class Orchestrator
 
                             continue 2;
                         }
+
+                        $exitCode = $status->exitCode ?? 0;
+                        $result = $status->result;
                     }
 
                     if (! StepCommand::query()->where('step_id', $step->id)->whereNull('status')->exists()) {
-                        $this->settle($deployment, $step, true, 0, null, null);
+                        $this->settle($deployment, $step, true, $exitCode, $result, null);
                     }
                 } elseif ($step->kind === StepKind::Build && $step->build_id !== null) {
                     $build = $this->builds->find($step->build_id);

@@ -214,6 +214,46 @@ it('never caches a data key created in a transaction that was rolled back', func
     expect(app(Sealer::class)->open($sealed, 'aad'))->toBe('kept');
 });
 
+it('evicts a rolled-back active key so activeFor returns a persisted replacement', function () {
+    config(['kernel.keys.active_ttl' => 60]);
+    $keys = app(KeyRing::class);
+
+    DB::beginTransaction();
+    $lost = $keys->platform();
+    $sealedInside = app(Sealer::class)->seal('gone', 'aad');
+    DB::rollBack();
+
+    expect(fn () => $keys->material($lost->id))->toThrow(DecryptionFailed::class);
+
+    $kept = $keys->platform();
+    expect($kept->id)->not->toBe($lost->id)
+        ->and(DataKey::query()->find($kept->id))->not->toBeNull();
+
+    $sealed = app(Sealer::class)->seal('kept', 'aad');
+    expect(Sealer::keyId($sealed))->toBe($kept->id);
+
+    $keys->flush();
+    app()->forgetInstance(KeyRing::class);
+    app()->forgetInstance(Sealer::class);
+    expect(app(Sealer::class)->open($sealed, 'aad'))->toBe('kept');
+});
+
+it('evicts a rolled-back rotated key from the active cache', function () {
+    config(['kernel.keys.active_ttl' => 60]);
+    $keys = app(KeyRing::class);
+    $original = $keys->platform();
+
+    DB::beginTransaction();
+    $lost = $keys->rotate(DataKey::PLATFORM);
+    DB::rollBack();
+
+    expect(fn () => $keys->material($lost))->toThrow(DecryptionFailed::class)
+        ->and($keys->platform()->id)->toBe($original->id);
+
+    $sealed = app(Sealer::class)->seal('kept', 'aad');
+    expect(Sealer::keyId($sealed))->toBe($original->id);
+});
+
 it('keeps key material out of dumps and serialization', function () {
     $keys = app(KeyRing::class);
     $keys->platform();

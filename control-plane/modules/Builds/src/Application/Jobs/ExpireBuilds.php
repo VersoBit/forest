@@ -50,7 +50,7 @@ final class ExpireBuilds implements ShouldQueue
 
         $grace = (int) config('builds.grace_seconds', 120);
         Build::query()->where('status', BuildStatus::Running)->whereNotNull('started_at')->get()
-            ->filter(fn (Build $build) => $build->started_at?->addSeconds($build->timeout_s + $grace)->isPast() ?? false)
+            ->filter(fn (Build $build) => $build->started_at?->copy()->addSeconds($build->timeout_s + $grace)->isPast() ?? false)
             ->each(fn (Build $build) => $progress->fail($build, "Build timed out after {$build->timeout_s}s.", BuildStatus::TimedOut, BuildProgress::EXIT_TIMEOUT));
     }
 }
