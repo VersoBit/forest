@@ -4,7 +4,7 @@ import { MetricChart, chartTimeFormat, type MetricPoint } from '@/components/for
 import { Skeleton } from '@/components/forest/skeleton';
 import { Stat } from '@/components/forest/stat';
 import { OBSERVABILITY_RANGES, RangeToolbar, type ObservabilityRange } from '@/components/range-toolbar';
-import { usePolledJson } from '@/hooks/use-polled-json';
+import { useJson } from '@/hooks/use-json';
 import { Link } from '@inertiajs/react';
 import { RotateCw, SlidersHorizontal, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
@@ -36,8 +36,15 @@ export interface SiteObservabilityProps {
  */
 export default function SiteObservability({ siteId }: SiteObservabilityProps) {
     const [range, setRange] = useState<ObservabilityRange>('24h');
-    const { data, error, loading, reload } = usePolledJson<SiteSummary>(`/insights/sites/${encodeURIComponent(siteId)}/summary?range=${range}`, {
+    const {
+        data,
+        rawError: error,
+        loading,
+        reload,
+    } = useJson<SiteSummary>(`/insights/sites/${encodeURIComponent(siteId)}/summary?range=${range}`, {
         interval: 60_000,
+        unwrap: false,
+        cache: false,
     });
 
     if (data === null) {
