@@ -293,7 +293,7 @@ func (db *DB) put(ctx context.Context, file string, size int64, d Location) erro
 	defer f.Close()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, d.URL, f)
 	if err != nil {
-		return err
+		return redact(err)
 	}
 	req.ContentLength = size
 	req.Header.Set("Content-Type", "application/octet-stream")
@@ -312,13 +312,20 @@ func (db *DB) put(ctx context.Context, file string, size int64, d Location) erro
 	return nil
 }
 
-// redact strips the query string (signature) from url errors.
+// redact strips the query string (signature) from url errors; a malformed URL (one that does not parse) is
+// cleared entirely so its query/signature can never leak through the error message.
 func redact(err error) error {
 	var ue *url.Error
 	if errors.As(err, &ue) {
-		if u, perr := url.Parse(ue.URL); perr == nil {
+		raw := ue.URL
+		if u, perr := url.Parse(raw); perr == nil {
 			u.RawQuery = ""
 			ue.URL = u.String()
+		} else {
+			ue.URL = ""
+			if raw != "" && ue.Err != nil && strings.Contains(ue.Err.Error(), raw) {
+				ue.Err = errors.New("invalid URL")
+			}
 		}
 	}
 	return err
@@ -487,14 +494,17 @@ func (db *DB) restoreKeyValue(ctx context.Context, name string, in io.Reader, st
 	if runErr == nil && res.ExitCode != 0 {
 		runErr = fmt.Errorf("forest-db restore logical: exit %d: %s", res.ExitCode, lastLines(errBuf.String(), 5))
 	}
-	// The instance runs again whatever happened (forest-db only replaces the snapshot once it is complete).
-	if err := db.d.Docker.ContainerStart(ctx, cur.ID); err != nil {
+	// The instance runs again whatever happened (forest-db only replaces the snapshot once it is complete). A
+	// dump read error cancelled ctx, so restart with an independent bounded context.
+	sctx, scancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+	defer scancel()
+	if err := db.d.Docker.ContainerStart(sctx, cur.ID); err != nil {
 		return errors.Join(runErr, fmt.Errorf("starting %s: %w", name, err))
 	}
 	if runErr != nil {
 		return runErr
 	}
-	_, err = db.awaitHealthy(ctx, name)
+	_, err = db.awaitHealthy(sctx, name)
 	return err
 }
 
@@ -607,10 +617,15 @@ func (d *dumpReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// check combines a consumer's error with the stream's: what failed to decrypt or verify always fails the restore.
+// check combines a consumer's error with the stream's: what failed to decrypt or verify always fails the restore,
+// and a distinct consumer error (e.g. restarting the instance) is preserved too instead of being discarded.
 func (d *dumpReader) check(err error) error {
 	if d.err != nil {
-		return fmt.Errorf("backup: %w", d.err)
+		backupErr := fmt.Errorf("backup: %w", d.err)
+		if err == nil || errors.Is(err, d.err) {
+			return backupErr
+		}
+		return errors.Join(backupErr, err)
 	}
 	return err
 }
