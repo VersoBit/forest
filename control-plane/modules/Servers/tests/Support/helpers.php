@@ -1,6 +1,5 @@
 <?php
 
-use Forest\Fleet\Domain\Models\Command;
 use Forest\Fleet\Infrastructure\Pki\CertificateAuthorityService;
 use Forest\Servers\Domain\Models\Server;
 
@@ -41,9 +40,4 @@ function servers_finish(array $headers, string $commandId, int $exitCode = 0, ?s
     ];
 
     test()->call('POST', "/agent/v1/commands/{$commandId}/events", [], [], [], test()->transformHeadersToServerVars($headers), fleet_ndjson($events))->assertNoContent();
-}
-
-function servers_last_command(string $type): Command
-{
-    return Command::query()->where('type', $type)->latest('queued_at')->orderByDesc('id')->firstOrFail();
 }

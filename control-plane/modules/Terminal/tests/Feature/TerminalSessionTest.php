@@ -93,7 +93,7 @@ it('goes live on output, records frames once and relays them', function () {
     $session = terminal_open($this->server);
     $handle = terminal_open_command($this->agents)['handle'];
 
-    $this->agents->emit($handle, [terminal_b64("hello\r\n"), terminal_b64('$ ')]);
+    $this->agents->emit($handle, [base64_encode("hello\r\n"), base64_encode('$ ')]);
 
     $session->refresh();
     expect($session->status)->toBe(SessionStatus::Open)
@@ -111,7 +111,7 @@ it('ignores redelivered output events', function () {
     $handle = terminal_open_command($this->agents)['handle'];
 
     $event = new CommandOutputReceived($handle->id, $this->server->id, 'running', [
-        ['seq' => 5, 'kind' => 'output', 'stream' => 'stdout', 'data' => terminal_b64('abc'), 'progress' => null, 'at' => now()->toIso8601ZuluString()],
+        ['seq' => 5, 'kind' => 'output', 'stream' => 'stdout', 'data' => base64_encode('abc'), 'progress' => null, 'at' => now()->toIso8601ZuluString()],
     ]);
     event($event);
     event($event);
@@ -128,7 +128,7 @@ it('splits large output into independently decodable broadcast parts', function 
     $handle = terminal_open_command($this->agents)['handle'];
     $payload = random_bytes(1000);
 
-    $this->agents->emit($handle, terminal_b64($payload));
+    $this->agents->emit($handle, base64_encode($payload));
 
     $parts = [];
     Event::assertDispatched(TerminalOutput::class, function (TerminalOutput $e) use (&$parts) {
@@ -232,7 +232,7 @@ it('sweeps idle, overlong and never-opened sessions', function () {
 
 it('closes live sessions when their server is deleted and keeps recordings', function () {
     $session = terminal_open($this->server);
-    $this->agents->emit(terminal_open_command($this->agents)['handle'], terminal_b64('x'));
+    $this->agents->emit(terminal_open_command($this->agents)['handle'], base64_encode('x'));
 
     ServerDeleted::dispatch($this->server->id, $this->organization->id, 'web', 'web-1');
 

@@ -4,12 +4,13 @@ use Forest\Fleet\Events\AgentSecretsMissing;
 use Forest\Identity\Contracts\Role;
 use Forest\Processes\Application\ServerConverger;
 use Forest\Processes\Domain\Models\Worker;
+use Tests\Support\FakeAgentGateway;
 
 require_once __DIR__.'/../Support/helpers.php';
 
 it('names the secret variables of each supervised program so the agent masks its logs', function () {
     [, $organization] = actingAsMember(Role::Developer);
-    $agents = processes_fake_agents();
+    $agents = FakeAgentGateway::install();
     $server = processes_server($organization->id, 'web1');
     $site = processes_site($organization->id, [$server], ['slug' => 'shop', 'laravel' => ['scheduler' => false, 'horizon' => true]], deployed: false);
     Worker::query()->create(['organization_id' => $organization->id, 'site_id' => $site->id, 'queue' => 'default']);
@@ -28,7 +29,7 @@ it('names the secret variables of each supervised program so the agent masks its
 
 it('names cron jobs\' secrets and re-sends a rebooted server its programs and jobs', function () {
     [, $organization] = actingAsMember(Role::Developer);
-    $agents = processes_fake_agents();
+    $agents = FakeAgentGateway::install();
     $server = processes_server($organization->id, 'web1');
     $site = processes_site($organization->id, [$server], ['slug' => 'shop', 'laravel' => ['scheduler' => true, 'horizon' => true]], deployed: false);
     processes_deploy($site, [$server], ['APP_ENV' => 'production', 'DB_PASSWORD' => 'pw-123456']);
