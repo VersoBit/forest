@@ -33,13 +33,13 @@ it('renews the certificate and retires the old one once the new one is used', fu
 
 it('validates the renew body', function (string $case) {
     $body = match ($case) {
-        'empty' => (object) [],
+        'empty' => [],
         'garbage' => ['csr_pem' => 'nope'],
         'rsa' => ['csr_pem' => fleet_csr('x', 'rsa')[0]],
         'extra' => ['csr_pem' => fleet_csr()[0], 'x' => 1],
     };
 
-    $this->postJson('/agent/v1/renew', (array) $body === [] ? [] : $body, fleet_mtls($this->enrolled['fingerprint']))
+    $this->postJson('/agent/v1/renew', $body, fleet_mtls($this->enrolled['fingerprint']))
         ->assertUnprocessable()
         ->assertJsonValidationErrors($case === 'empty' ? 'body' : 'csr_pem');
 })->with(['empty', 'garbage', 'rsa', 'extra']);

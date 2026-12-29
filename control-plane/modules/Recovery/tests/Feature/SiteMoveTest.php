@@ -31,20 +31,6 @@ use Tests\Support\FakeAgentGateway;
 require_once __DIR__.'/../Support/helpers.php';
 require_once __DIR__.'/../../../Volumes/tests/Support/helpers.php';
 
-/** The deploys a move triggers: a queued deployment row each, settled by the test. */
-final class SiteMoveFakeDeploys implements DeploymentTrigger
-{
-    /** @var list<string> */
-    public array $sites = [];
-
-    public function deploy(string $siteId, ?string $requestedBy = null, ?string $commit = null, ?string $message = null, ?string $author = null): string
-    {
-        $this->sites[] = $siteId;
-
-        return projects_deployment(Site::query()->findOrFail($siteId), 'queued', ['commit_message' => $message])->id;
-    }
-}
-
 /** Live DNS: every name points at the servers listed in $pointing (by id), or nowhere. */
 final class SiteMoveFakeDns implements DnsCheck
 {
@@ -89,7 +75,7 @@ beforeEach(function () {
     $this->old = databases_server($this->organization, attributes: ['name' => 'app-old', 'ipv4' => '203.0.113.5']);
     $this->target = databases_server($this->organization, attributes: ['name' => 'app-new', 'ipv4' => '198.51.100.7']);
     $this->provider = databases_provider($this->organization);
-    $this->deploys = new SiteMoveFakeDeploys;
+    $this->deploys = new RecoveryFakeDeploys;
     app()->instance(DeploymentTrigger::class, $this->deploys);
     $this->dns = new SiteMoveFakeDns;
     app()->instance(DnsCheck::class, $this->dns);

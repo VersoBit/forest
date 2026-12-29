@@ -7,18 +7,17 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-work="$(mktemp -d "${TMPDIR:-/tmp}/forest-ctl-s3-listing.XXXXXX")"
-work="$(cd "$work" && pwd -P)"
-trap 'rm -rf -- "$work"' EXIT
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
+work=""
+init_workdir forest-ctl-s3-listing
 
 export FOREST_DIR="$work/forest" FOREST_CTL_SOURCED=1
 mkdir -p "$FOREST_DIR/dr"
 printf 'FOREST_DOMAIN=forest.example.com\n' > "$FOREST_DIR/.env"
 
-# shellcheck source=/dev/null
-. "$here/../forest-ctl"
+load_forest_ctl
+trap_workdir cleanup
 
 small="$work/small.list"
 cat > "$small" <<'EOF'

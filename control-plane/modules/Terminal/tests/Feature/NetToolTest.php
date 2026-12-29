@@ -7,13 +7,8 @@ use Forest\Identity\Domain\Models\Organization;
 use Forest\Servers\Domain\Models\Server;
 use Forest\Sites\Contracts\BuildMode;
 use Forest\Sites\Contracts\ComposeSource;
-use Forest\Sites\Contracts\Data\LaravelSettings;
 use Forest\Sites\Contracts\Framework;
 use Forest\Sites\Contracts\SiteRuntime;
-use Forest\Sites\Contracts\TargetRole;
-use Forest\Sites\Contracts\TargetStatus;
-use Forest\Sites\Domain\Models\Site;
-use Forest\Sites\Domain\Models\SiteTarget;
 use Forest\Terminal\Application\Actions\RunNetTool;
 use Forest\Terminal\Application\Jobs\SweepTerminalSessions;
 use Forest\Terminal\Domain\Data\NetToolSpec;
@@ -36,21 +31,6 @@ function nettool_agent(Server $server, bool $supported = true): void
 {
     Agent::query()->where('server_id', $server->id)->delete();
     Agent::factory()->create(['server_id' => $server->id, 'organization_id' => $server->organization_id, 'facts' => ['features' => $supported ? ['terminal.v2', 'net.tools'] : ['terminal.v2']]]);
-}
-
-/**
- * @param  array<string, mixed>  $attributes
- */
-function nettool_site(Organization $organization, Server $server, array $attributes = []): Site
-{
-    $site = Site::query()->create([
-        'organization_id' => $organization->id, 'name' => 'Shop', 'slug' => 'shop', 'runtime' => SiteRuntime::FrankenPhp, 'build_mode' => BuildMode::Native,
-        'framework' => Framework::Laravel, 'php_version' => '8.4', 'web_directory' => 'public', 'unix_user' => 'shop', 'isolated' => true,
-        'deploy_script' => '$FOREST_FETCH', 'laravel' => new LaravelSettings, ...$attributes,
-    ]);
-    SiteTarget::query()->create(['site_id' => $site->id, 'server_id' => $server->id, 'role' => TargetRole::Leader, 'status' => TargetStatus::Ready]);
-
-    return $site->load('targets');
 }
 
 /**
@@ -78,17 +58,17 @@ it('runs a tool on a server: payload, run row, audit entry', function () {
 });
 
 it('runs on the host for a native site and in the container for docker, compose and database targets', function () {
-    $native = nettool_site($this->organization, $this->server);
+    $native = terminal_site($this->organization, [$this->server]);
     $this->postJson("/sites/{$native->id}/net-tools", ['tool' => 'dns', 'target' => 'example.com'])->assertCreated();
     expect(nettool_payload($this->agents))->not->toHaveKey('container')
         ->and(NetToolRun::query()->latest('id')->first()->only(['target_type', 'target_id', 'target_name']))->toBe(['target_type' => 'site', 'target_id' => $native->id, 'target_name' => 'Shop']);
 
-    $docker = nettool_site($this->organization, $this->server, ['slug' => 'api', 'name' => 'API', 'runtime' => SiteRuntime::Docker, 'build_mode' => BuildMode::Docker, 'framework' => Framework::Docker, 'php_version' => null]);
+    $docker = terminal_site($this->organization, [$this->server], ['slug' => 'api', 'name' => 'API', 'runtime' => SiteRuntime::Docker, 'build_mode' => BuildMode::Docker, 'framework' => Framework::Docker, 'php_version' => null]);
     $this->postJson("/sites/{$docker->id}/net-tools", ['tool' => 'http', 'url' => 'https://example.com/health'])->assertCreated();
     NetToolRun::query()->update(['status' => NetToolRun::SUCCEEDED]); // at most two running per user
     expect(nettool_payload($this->agents)['container'])->toBe(['labels' => ['forest.site' => 'api']]);
 
-    $compose = nettool_site($this->organization, $this->server, [
+    $compose = terminal_site($this->organization, [$this->server], [
         'slug' => 'stack', 'name' => 'Stack', 'runtime' => SiteRuntime::Compose, 'build_mode' => BuildMode::Docker, 'framework' => Framework::Docker, 'php_version' => null,
         'compose_source' => ComposeSource::Repo, 'compose_snapshot' => "services:\n  web:\n    image: nginx\n  worker:\n    image: nginx\n",
     ]);
@@ -105,7 +85,7 @@ it('runs on the host for a native site and in the container for docker, compose 
 });
 
 it('refuses functions, old agents and other organizations', function () {
-    $fn = nettool_site($this->organization, $this->server, ['slug' => 'hello', 'runtime' => SiteRuntime::Function, 'build_mode' => BuildMode::Docker, 'framework' => Framework::Docker, 'php_version' => null]);
+    $fn = terminal_site($this->organization, [$this->server], ['slug' => 'hello', 'runtime' => SiteRuntime::Function, 'build_mode' => BuildMode::Docker, 'framework' => Framework::Docker, 'php_version' => null]);
     $this->postJson("/sites/{$fn->id}/net-tools", ['tool' => 'ping', 'target' => 'a'])->assertUnprocessable()->assertJsonValidationErrors(['site' => 'Functions run on demand']);
 
     nettool_agent($this->server, supported: false);

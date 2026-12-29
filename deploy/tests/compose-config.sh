@@ -8,11 +8,12 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
+work=""
 if ! docker compose version >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then echo "skip - no docker compose / jq"; exit 0; fi
-work="$(mktemp -d "${TMPDIR:-/tmp}/compose-config.XXXXXX")"
-trap 'rm -rf "$work"' EXIT
+init_workdir compose-config
+trap_workdir
 
 render() { # render EXTRA_ENV_LINE [PROFILES] -> $work/out.json
   local profiles="${2-observability}"

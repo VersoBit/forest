@@ -16,6 +16,7 @@ use Forest\Processes\Domain\Models\ServerState;
 use Forest\Processes\Events\ProgramCrashLooping;
 use Forest\Processes\Events\ProgramRecovered;
 use Illuminate\Support\Carbon;
+use Tests\Support\FakeAgentGateway;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -32,7 +33,7 @@ final class RecordingAlerts implements Alerts
 
 beforeEach(function () {
     [$this->user, $this->organization] = actingAsMember(Role::Developer);
-    $this->agents = processes_fake_agents();
+    $this->agents = FakeAgentGateway::install();
     $this->server = processes_server($this->organization->id);
     $this->alerts = new RecordingAlerts;
     app()->instance(Alerts::class, $this->alerts);

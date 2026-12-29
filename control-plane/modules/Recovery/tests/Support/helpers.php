@@ -2,6 +2,8 @@
 
 use Forest\Alerting\Contracts\Alerts;
 use Forest\Alerting\Contracts\Data\AlertData;
+use Forest\Deployments\Contracts\DeploymentTrigger;
+use Forest\Sites\Domain\Models\Site;
 
 require_once __DIR__.'/../../../Databases/tests/Support/helpers.php';
 require_once __DIR__.'/../../../Processes/tests/Support/helpers.php';
@@ -68,4 +70,18 @@ function recovery_alerts(): RecoveryRecordingAlerts
     app()->instance(Alerts::class, $alerts);
 
     return $alerts;
+}
+
+/** Deploys the recovery triggers: a queued deployment row, settled by the test. */
+final class RecoveryFakeDeploys implements DeploymentTrigger
+{
+    /** @var list<string> */
+    public array $sites = [];
+
+    public function deploy(string $siteId, ?string $requestedBy = null, ?string $commit = null, ?string $message = null, ?string $author = null): string
+    {
+        $this->sites[] = $siteId;
+
+        return projects_deployment(Site::query()->findOrFail($siteId), 'queued', ['commit_message' => $message])->id;
+    }
 }

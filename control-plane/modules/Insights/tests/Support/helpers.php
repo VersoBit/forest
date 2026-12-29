@@ -1,7 +1,6 @@
 <?php
 
 use Forest\Insights\Application\Actions\IngestInsights;
-use Illuminate\Support\Str;
 
 const INSIGHTS_SITE = '01j8sxte0000000000000000aa';
 const INSIGHTS_OTHER_SITE = '01j8sxte0000000000000000bb';
@@ -80,9 +79,4 @@ function insights_heartbeat(array $overrides = []): array
 function insights_ingest(string $organizationId, array $items, ?string $serverId = '01J8SERVER0000000000000000', string $agentId = '01J8AGENT00000000000000000'): array
 {
     return app(IngestInsights::class)($organizationId, $serverId, $agentId, $items);
-}
-
-function insights_ulid(): string
-{
-    return (string) Str::ulid();
 }

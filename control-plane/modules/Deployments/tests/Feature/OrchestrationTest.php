@@ -43,18 +43,6 @@ function settings(DeployWorld $world, array $attributes): void
     SiteSettings::for(app(SiteDirectory::class)->find($world->site->id))->forceFill($attributes)->save();
 }
 
-/**
- * Deploy to success end to end and return the deployment.
- */
-function deploy_ok(DeployWorld $world): Deployment
-{
-    $deployment = deploy($world);
-    $world->builds->succeed();
-    deploy_run_all($world->agents);
-
-    return $deployment->refresh();
-}
-
 it('deploys a single server through every phase in order', function () {
     Event::fake([DeploymentStarted::class, DeploymentSucceeded::class, ReleaseActivated::class, DeploymentFailed::class]);
     $world = deploy_world();

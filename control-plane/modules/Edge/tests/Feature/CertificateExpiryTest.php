@@ -8,43 +8,10 @@ use Forest\Edge\Contracts\TlsMode;
 use Forest\Edge\Domain\Enums\WwwRedirect;
 use Forest\Edge\Domain\Models\Certificate;
 use Forest\Edge\Domain\Models\Domain;
-use Forest\Fleet\Contracts\AgentDirectory;
-use Forest\Fleet\Contracts\AgentStatus;
-use Forest\Fleet\Contracts\Data\AgentInfo;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
+use Tests\Support\FakeAgentDirectory;
 
 require_once __DIR__.'/../Support/helpers.php';
-
-/** AgentDirectory answering with fixed facts per server. */
-final class CertExpiryAgents implements AgentDirectory
-{
-    /** @var array<string, array<string, mixed>> server id => facts */
-    public array $facts = [];
-
-    public function forServer(string $serverId): ?AgentInfo
-    {
-        return $this->forServers([$serverId])[$serverId] ?? null;
-    }
-
-    public function forServers(array $serverIds): array
-    {
-        $out = [];
-
-        foreach ($serverIds as $id) {
-            if (isset($this->facts[$id])) {
-                $out[$id] = new AgentInfo((string) Str::ulid(), $id, AgentStatus::Online, 'v0.10.0', 'web', 'amd64', $this->facts[$id], [], new DateTimeImmutable, new DateTimeImmutable, null);
-            }
-        }
-
-        return $out;
-    }
-
-    public function metrics(string $serverId, DateTimeInterface $since): array
-    {
-        return [];
-    }
-}
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-10 12:00:00 UTC'));
@@ -54,8 +21,7 @@ beforeEach(function () {
     $this->server = edge_server($servers, $this->org);
     $this->second = edge_server($servers, $this->org);
     $this->elsewhere = edge_server($servers, $this->org); // serves another site, not shop.com
-    $this->agents = new CertExpiryAgents;
-    app()->instance(AgentDirectory::class, $this->agents);
+    $this->agents = FakeAgentDirectory::install([], 'v0.10.0', 'web');
     $this->siteId = edge_site($sites, $this->org, [$this->server->id, $this->second->id])->id;
     $this->domain = Domain::query()->create(['organization_id' => $this->org, 'site_id' => $this->siteId, 'name' => 'shop.com', 'is_primary' => true, 'www_redirect' => WwwRedirect::None, 'tls_mode' => TlsMode::Auto]);
     $this->serve = fn (string $notAfter, ?string $serverId = null) => $this->agents->facts[$serverId ?? $this->server->id] = ['tls_certificates' => [['name' => 'shop.com', 'not_after' => $notAfter]]];

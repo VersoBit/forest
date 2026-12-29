@@ -10,19 +10,18 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-work="$(mktemp -d "${TMPDIR:-/tmp}/forest-ctl-host.XXXXXX")"
-work="$(cd "$work" && pwd -P)"
-trap 'rm -rf "$work"' EXIT
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
+work=""
+init_workdir forest-ctl-host
 
 export FOREST_DIR="$work/forest" FOREST_CTL_SOURCED=1 FOREST_SYSTEMD_DIR="$work/systemd" FOREST_LOCAL_EDGE_ENV="$work/etc/local-edge.env"
 mkdir -p "$FOREST_DIR/deploy"
 printf 'services: {}\n' > "$FOREST_DIR/deploy/compose.yml"
 printf 'FOREST_DOMAIN=panel.example.com\nFOREST_URL=https://panel.example.com\nFOREST_VERSION=v0.22.0\n' > "$FOREST_DIR/.env"
 
-# shellcheck source=/dev/null
-. "$here/../forest-ctl"
+load_forest_ctl
+trap_workdir cleanup
 
 # The job's forest-ctl: records its arguments, exits with $work/stub-rc.
 cat > "$work/ctl-stub" <<EOF
@@ -167,7 +166,8 @@ for i in $(seq 10 34); do printf 'x\n' > "$HOST/01JOLDLOGOLDLOGOLDLOGOLD$i.log";
 printf 'keep\n' > "$HOST/notes.log"
 # Newer logs the panel (uid 33) put there: neither counted nor removed.
 for i in 1 2 3; do printf 'panel\n' > "$HOST/01JPANELPANELPANELPANELPA$i.log"; done
-file_uid() { case "$1" in *PANELPANEL*) echo 33 ;; *) stat -c %u "$1" 2>/dev/null || stat -f %u "$1" ;; esac; }
+eval "$(declare -f file_uid | sed '1s/file_uid/saved_file_uid/')"
+file_uid() { case "$1" in *PANELPANEL*) echo 33 ;; *) saved_file_uid "$1" ;; esac; }
 rm -f "$FOREST_DIR/state/.host-last-update"
 reset
 request "{\"id\":\"$ID\",\"action\":\"update\",\"version\":\"v0.23.1\"}"
@@ -176,8 +176,10 @@ n="$(find "$HOST" -name '*.log' | grep -v PANELPANEL | grep -cE '/[0-9A-Za-z]{26
 [ "$n" = 20 ] || fail "kept $n request logs, want 20"
 [ -f "$HOST/$ID.log" ] && [ -f "$HOST/notes.log" ] && [ ! -f "$HOST/01JOLDLOGOLDLOGOLDLOGOLD10.log" ] || fail "pruned the wrong logs"
 [ "$(find "$HOST" -name '01JPANELPANEL*' | wc -l | tr -d ' ')" = 3 ] || fail "logs not owned by root were removed"
-unset -f file_uid
-file_uid() { stat -c %u "$1" 2>/dev/null || stat -f %u "$1"; }
+restore_file_uid="$(declare -f saved_file_uid | sed '1s/saved_file_uid/file_uid/')"
+unset -f file_uid saved_file_uid
+eval "$restore_file_uid"
+unset restore_file_uid
 pass "the newest 20 request logs are kept; other files and files root does not own are untouched"
 
 # --- SHA256SUMS is mandatory ----------------------------------------------------------------------------------

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { storageStatePath } from './global-setup';
+import { canvas, trackErrors } from './helpers';
 
 /**
  * Compose apps from a repository (docs/plans/COMPOSE_APPS.md): the user picks "Docker Compose app", points at the
@@ -117,8 +118,7 @@ async function stubRepository(page: Page): Promise<{ inspections: Record<string,
 }
 
 test('creates a Docker Compose app from a repository: files, services, variables, adjustments', async ({ page }) => {
-    const errors: string[] = [];
-    page.on('console', (message) => message.type() === 'error' && !/Failed to load resource/.test(message.text()) && errors.push(message.text()));
+    const errors = trackErrors(page);
     const { inspections } = await stubRepository(page);
     let created: Record<string, unknown> | null = null;
     await page.route('**/projects/*/*/services', async (route) => {
@@ -127,9 +127,7 @@ test('creates a Docker Compose app from a repository: files, services, variables
         await route.fulfill({ status: 422, json: { message: 'stopped by the test', errors: { name: ['stopped by the test'] } } });
     });
 
-    await page.goto('/projects', { waitUntil: 'networkidle' });
-    await page.getByRole('link', { name: 'Default', exact: true }).click();
-    await page.waitForURL(/\/projects\/[0-9a-z]{26}\/production$/i);
+    await canvas(page);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await page.getByRole('option', { name: /Git repository/ }).click();
     const connection = page.getByRole('combobox', { name: 'Connection' });

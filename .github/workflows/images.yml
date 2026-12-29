@@ -63,7 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: shellcheck
-        run: shellcheck deploy/install.sh deploy/forest-ctl deploy/tools/*.sh deploy/tests/*.sh deploy/control-plane/*.sh deploy/edge/entrypoint.sh deploy/builder/entrypoint.sh tools/check-brand.sh tools/db-image-digests.sh
+        run: shellcheck deploy/install.sh deploy/forest-ctl deploy/tools/*.sh deploy/tests/*.sh deploy/tests/lib/*.sh deploy/control-plane/*.sh deploy/edge/entrypoint.sh deploy/builder/entrypoint.sh tools/check-brand.sh tools/db-image-digests.sh
       - name: forest-ctl tests
         # As root, like forest-ctl on a server: drift detection reads containers' mount namespaces via /proc.
         run: for t in deploy/tests/*.sh; do sudo -E bash "$t"; done
