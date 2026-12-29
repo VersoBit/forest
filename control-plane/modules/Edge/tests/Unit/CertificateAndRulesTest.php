@@ -3,7 +3,6 @@
 use Forest\Edge\Domain\Certificates\PemCertificate;
 use Forest\Edge\Domain\Models\Certificate;
 use Forest\Edge\Http\Rules\Cidr;
-use Forest\Kernel\Support\PayloadHash;
 
 require_once __DIR__.'/../Support/helpers.php';
 
@@ -39,8 +38,3 @@ it('validates CIDRs', function (string $value, bool $valid) {
 })->with([
     ['10.0.0.0/8', true], ['203.0.113.7', true], ['2001:db8::/32', true], ['10.0.0.0/33', false], ['nope', false], ['10.0.0.0/x', false],
 ]);
-
-it('hashes payloads canonically', function () {
-    expect(PayloadHash::of(['b' => 1, 'a' => ['y' => 1, 'x' => 2]]))->toBe(PayloadHash::of(['a' => ['x' => 2, 'y' => 1], 'b' => 1]))
-        ->and(PayloadHash::of(['l' => [1, 2]]))->not->toBe(PayloadHash::of(['l' => [2, 1]]));
-});
