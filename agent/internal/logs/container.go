@@ -194,7 +194,7 @@ func (s *containerSet) open(ctx context.Context, c *logContainer) error {
 	}
 	pid := info.State.Pid
 	proc := "/proc/" + strconv.Itoa(pid)
-	before, ok := procStart(s.fs, pid)
+	before, ok := hostfs.ProcStart(s.fs, pid)
 	if !ok {
 		return fmt.Errorf("pid %d is gone", pid)
 	}
@@ -212,7 +212,7 @@ func (s *containerSet) open(ctx context.Context, c *logContainer) error {
 	if err != nil || !strings.Contains(string(cg), c.id) {
 		return refuse("pid %d is not in container %s's cgroup", pid, c.name)
 	}
-	if after, ok := procStart(s.fs, pid); !ok || after != before {
+	if after, ok := hostfs.ProcStart(s.fs, pid); !ok || after != before {
 		return refuse("pid %d was reused", pid)
 	}
 	again, found, err := s.engine.ContainerInspect(ctx, c.id)
@@ -236,7 +236,7 @@ func (s *containerSet) open(ctx context.Context, c *logContainer) error {
 // pidAlive tells whether c's init process is still the one its root was opened through (a container restarted in
 // place keeps its id and gets a new pid and a new root mount).
 func (s *containerSet) pidAlive(c *logContainer) bool {
-	start, ok := procStart(s.fs, c.pid)
+	start, ok := hostfs.ProcStart(s.fs, c.pid)
 	return ok && start == c.pidStart
 }
 
@@ -266,25 +266,6 @@ func (c *logContainer) close() {
 		c.root.Close()
 		c.root = nil
 	}
-}
-
-// procStart is a process's start time (field 22 of /proc/<pid>/stat, after the parenthesised command).
-func procStart(fsys hostfs.FS, pid int) (uint64, bool) {
-	b, err := fsys.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
-	if err != nil {
-		return 0, false
-	}
-	s := string(b)
-	i := strings.LastIndexByte(s, ')')
-	if i < 0 {
-		return 0, false
-	}
-	f := strings.Fields(s[i+1:])
-	if len(f) < 20 {
-		return 0, false
-	}
-	v, err := strconv.ParseUint(f[19], 10, 64)
-	return v, err == nil
 }
 
 // Labels container sources select by (those of the Docker log follower and the workload collector).

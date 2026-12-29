@@ -19,6 +19,7 @@ import (
 
 	"github.com/VersoBit/forest/agent/internal/backupcrypt"
 	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/countio"
 	"github.com/VersoBit/forest/agent/internal/presign"
 )
 
@@ -63,7 +64,7 @@ type ArchiveResult struct {
 
 func checkDestination(d Location) error {
 	if d.Kind != "presigned_url" || !strings.HasPrefix(d.URL, "https://") {
-		return payloadErr("destination must be an https presigned_url")
+		return commands.PayloadErrorf("destination must be an https presigned_url")
 	}
 	return nil
 }
@@ -78,7 +79,7 @@ func (s *Service) Archive(ctx context.Context, p ArchivePayload, st commands.Str
 		return nil, err
 	}
 	if p.KeepStopped && p.Consistency != "stop" {
-		return nil, payloadErr("keep_stopped needs consistency stop")
+		return nil, commands.PayloadErrorf("keep_stopped needs consistency stop")
 	}
 	if err := p.Encryption.Check(true); err != nil {
 		return nil, &commands.PayloadError{Err: err}
@@ -193,21 +194,10 @@ type tarStats struct {
 	sha256 string
 }
 
-type countingWriter struct {
-	w io.Writer
-	n int64
-}
-
-func (c *countingWriter) Write(p []byte) (int, error) {
-	n, err := c.w.Write(p)
-	c.n += int64(n)
-	return n, err
-}
-
 // writeTar writes the tree below dir (relative to root) as a tar stream. Symlinks are stored as symlinks and never
 // followed; sockets, devices and fifos are skipped. A sized volume's lost+found is left out.
 func writeTar(ctx context.Context, root *os.Root, dir string, w io.Writer) (tarStats, error) {
-	cw := &countingWriter{w: w}
+	cw := &countio.Writer{W: w}
 	tw := tar.NewWriter(cw)
 	var stats tarStats
 	err := fs.WalkDir(root.FS(), dir, func(name string, d fs.DirEntry, err error) error {
@@ -283,7 +273,7 @@ func writeTar(ctx context.Context, root *os.Root, dir string, w io.Writer) (tarS
 	if err := tw.Close(); err != nil {
 		return stats, err
 	}
-	stats.bytes = cw.n
+	stats.bytes = cw.N
 	return stats, nil
 }
 
@@ -459,29 +449,29 @@ type RestoreResult struct {
 	Containers []string `json:"containers,omitempty"`
 }
 
-var shaRe = struct{ ok func(string) bool }{ok: func(s string) bool {
+func validSHA256(s string) bool {
 	if len(s) != 64 {
 		return false
 	}
 	_, err := hex.DecodeString(s)
 	return err == nil && strings.ToLower(s) == s
-}}
+}
 
 // Restore downloads a snapshot, checks its sha256 before anything is written, and unpacks it into the volume
 // (created when missing; one holding data is refused).
 func (s *Service) Restore(ctx context.Context, p RestorePayload, st commands.Stream) (any, error) {
 	start := time.Now()
 	if p.Source.Kind != "url" || !strings.HasPrefix(p.Source.URL, "https://") {
-		return nil, payloadErr("source must be an https url")
+		return nil, commands.PayloadErrorf("source must be an https url")
 	}
-	if !shaRe.ok(p.SHA256) {
-		return nil, payloadErr("invalid sha256")
+	if !validSHA256(p.SHA256) {
+		return nil, commands.PayloadErrorf("invalid sha256")
 	}
 	if err := s.check(p.Volume); err != nil {
 		return nil, err
 	}
 	if p.ArchiveBytes < 0 || p.UncompressedBytes < 0 {
-		return nil, payloadErr("sizes must be positive")
+		return nil, commands.PayloadErrorf("sizes must be positive")
 	}
 	if err := p.Encryption.Check(false); err != nil {
 		return nil, &commands.PayloadError{Err: err}
@@ -494,24 +484,11 @@ func (s *Service) Restore(ctx context.Context, p RestorePayload, st commands.Str
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.create(ctx, p.Volume, p.SizeBytes, p.Labels, false, st); err != nil {
-		return nil, err
-	}
-	root, hp, err := s.openRoot(ctx, p.Volume)
+	root, _, err := s.PrepareEmptyForRestore(ctx, p.Volume, p.SizeBytes, p.Labels, p.UncompressedBytes, st)
 	if err != nil {
 		return nil, err
 	}
 	defer root.Close()
-	if ok, err := empty(root); err != nil {
-		return nil, err
-	} else if !ok {
-		return nil, fmt.Errorf("volume %s is not empty: restores go into a new or empty volume", p.Volume.ID)
-	}
-	if p.UncompressedBytes > 0 {
-		if us, err := s.d.StatFS(s.d.FS.P(hp)); err == nil && us.Available < uint64(p.UncompressedBytes) {
-			return nil, fmt.Errorf("volume %s has %d bytes free, the snapshot needs %d", p.Volume.ID, us.Available, p.UncompressedBytes)
-		}
-	}
 	file, err := s.fetch(ctx, dir, p.Source, p.SHA256, p.ArchiveBytes)
 	if err != nil {
 		return nil, err
@@ -633,7 +610,7 @@ func (s *Service) Clone(ctx context.Context, p ClonePayload, st commands.Stream)
 		return nil, err
 	}
 	if p.Source.ID == p.Target.ID {
-		return nil, payloadErr("source and target are the same volume")
+		return nil, commands.PayloadErrorf("source and target are the same volume")
 	}
 	src, hp, err := s.openRoot(ctx, p.Source)
 	if err != nil {

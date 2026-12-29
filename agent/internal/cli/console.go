@@ -268,7 +268,10 @@ func (k *console) loop(ctx context.Context) (relay.Frame, error) {
 		err := k.idle(ctx, func(ctx context.Context) error {
 			dctx, cancel := context.WithTimeout(ctx, consoleDial)
 			defer cancel()
-			c, _, err := websocket.Dial(dctx, url, &websocket.DialOptions{Subprotocols: []string{relay.Subprotocol}})
+			c, resp, err := websocket.Dial(dctx, url, &websocket.DialOptions{Subprotocols: []string{relay.Subprotocol}})
+			if resp != nil && resp.Body != nil {
+				resp.Body.Close()
+			}
 			if err != nil {
 				return err
 			}

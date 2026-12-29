@@ -3,6 +3,7 @@ package provision
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"regexp"
@@ -11,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/facts"
 	"github.com/VersoBit/forest/agent/internal/runner"
 	"github.com/VersoBit/forest/agent/internal/system"
 )
@@ -68,19 +70,8 @@ func (p *Provisioner) osRelease() (id, codename string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	for _, line := range strings.Split(string(b), "\n") {
-		k, v, ok := strings.Cut(strings.TrimSpace(line), "=")
-		if !ok {
-			continue
-		}
-		v = strings.Trim(v, `"'`)
-		switch k {
-		case "ID":
-			id = v
-		case "VERSION_CODENAME":
-			codename = v
-		}
-	}
+	osr := facts.ParseOSRelease(b)
+	id, codename = osr["ID"], osr["VERSION_CODENAME"]
 	if id == "" || codename == "" {
 		return "", "", fmt.Errorf("/etc/os-release has no ID or VERSION_CODENAME")
 	}
@@ -133,7 +124,7 @@ func (p *Provisioner) dockerEngine(ctx context.Context, st commands.Stream, min 
 		return false, err
 	}
 	if len(have) > 0 {
-		fmt.Fprintf(st.Stdout(), "docker: replacing %s with Docker Engine from Docker's repository (containers, images and volumes stay)\n", strings.Join(sortedKeys(have), ", "))
+		fmt.Fprintf(st.Stdout(), "docker: replacing %s with Docker Engine from Docker's repository (containers, images and volumes stay)\n", strings.Join(slices.Sorted(maps.Keys(have)), ", "))
 	}
 	if _, err := a.Remove(ctx, conflictingDocker); err != nil {
 		return true, err
@@ -225,13 +216,4 @@ func (p *Provisioner) checkDockerVersion(ctx context.Context, a system.Apt, pkg,
 		return fmt.Errorf("docker: %s %q installed, %s or newer needed", pkg, v, min)
 	}
 	return nil
-}
-
-func sortedKeys(m map[string]string) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	slices.Sort(out)
-	return out
 }

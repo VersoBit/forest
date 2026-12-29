@@ -5,8 +5,6 @@ import (
 	"testing"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
-
-	"github.com/VersoBit/forest/agent/internal/commands"
 )
 
 // Opt-in PHP 8.6 payloads, versioned FrankenPHP and the extended facts validate against their schemas and decode.
@@ -34,20 +32,7 @@ func TestPHP86ContractShapes(t *testing.T) {
 		},
 	}
 	for typ, payloads := range valid {
-		sch, err := c.Compile(idBase + "commands/" + typ + ".schema.json")
-		if err != nil {
-			t.Fatal(err)
-		}
-		ex, _ := reg.Get(typ)
-		for _, p := range payloads {
-			v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
-			if err := sch.Validate(v); err != nil {
-				t.Errorf("%s: valid payload rejected: %v", typ, err)
-			}
-			if err := ex.(commands.PayloadChecker).CheckPayload([]byte(p)); err != nil {
-				t.Errorf("%s: valid payload does not decode: %v", typ, err)
-			}
-		}
+		validatePayloads(t, c, reg, typ, payloads)
 	}
 
 	invalid := []struct{ typ, body string }{
@@ -65,14 +50,7 @@ func TestPHP86ContractShapes(t *testing.T) {
 		{"provision.apply", `{"runtimes":{"frankenphp":{"version":"1.13.6","versioned":[{"php_version":"8.5","version":"1.13.6"}]}}}`},
 	}
 	for _, tc := range invalid {
-		sch, err := c.Compile(idBase + "commands/" + tc.typ + ".schema.json")
-		if err != nil {
-			t.Fatal(err)
-		}
-		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(tc.body))
-		if sch.Validate(v) == nil {
-			t.Errorf("%s: invalid payload accepted: %s", tc.typ, tc.body)
-		}
+		rejectPayloads(t, c, tc.typ, []string{tc.body})
 	}
 
 	fschema, err := c.Compile(idBase + "facts.schema.json")

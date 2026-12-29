@@ -5,10 +5,8 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -39,11 +37,6 @@ func testTarGz(entries []tarEntry) []byte {
 	_ = tw.Close()
 	_ = gz.Close()
 	return buf.Bytes()
-}
-
-func sum256(b []byte) string {
-	s := sha256.Sum256(b)
-	return hex.EncodeToString(s[:])
 }
 
 func sri512(b []byte) string {
@@ -82,16 +75,16 @@ func TestNode26PlanPassesChecksumsToolchainAndMirror(t *testing.T) {
 				"default":  "26.15.1",
 				"mirror":   srv.URL + "/nodejs",
 				"sha256": map[string]any{
-					"26.15.1": map[string]string{"amd64": sum256(node), "arm64": strings.Repeat("f", 64)},
+					"26.15.1": map[string]string{"amd64": hostfs.SHA256(node), "arm64": strings.Repeat("f", 64)},
 				},
 				"toolchains": map[string]any{
 					"26.15.1": map[string]string{
 						"npm_version":        "12.2.3",
-						"npm_sha256":         sum256(npm),
+						"npm_sha256":         hostfs.SHA256(npm),
 						"npm_integrity":      sri512(npm),
 						"npm_mirror":         srv.URL + "/registry",
 						"corepack_version":   "0.37.0",
-						"corepack_sha256":    sum256(corepack),
+						"corepack_sha256":    hostfs.SHA256(corepack),
 						"corepack_integrity": sri512(corepack),
 						"corepack_mirror":    srv.URL + "/registry",
 					},

@@ -82,9 +82,8 @@ func TestEnvFileRehydrationAfterReboot(t *testing.T) {
 	}
 
 	fake.On("/bin/bash", runner.Result{ExitCode: 0})
-	c := &commands.Collector{}
 	res, err := d.WriteEnv(ctx, EnvWritePayload{Site: "shop", ReleaseID: r1, EnvFile: &EnvFile{Content: "APP_KEY=secret-1\n"}, ConfigCache: true,
-		After: &AfterWrite{Script: "php artisan config:cache", User: "shop"}, Reload: []Reload{{Kind: "site_procs", Name: "shop"}}}, commands.NewTestStream("w", c))
+		After: &AfterWrite{Script: "php artisan config:cache", User: "shop"}, Reload: []Reload{{Kind: "site_procs", Name: "shop"}}}, st())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -15,11 +15,6 @@ func netHarness(t *testing.T, status string, exit int) (*harness, *[]map[string]
 	var bodies []map[string]any
 	var paths []string
 	polls := 0
-	reply := func(w http.ResponseWriter, code int, v any) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(code)
-		_ = json.NewEncoder(w).Encode(v)
-	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodPost:
@@ -28,26 +23,26 @@ func netHarness(t *testing.T, status string, exit int) (*harness, *[]map[string]
 			bodies = append(bodies, body)
 			paths = append(paths, r.URL.Path)
 			if body["target"] == "a;b" {
-				reply(w, 422, map[string]any{"message": "Enter a hostname or an IP address.", "errors": map[string][]string{"target": {"Enter a hostname or an IP address."}}})
+				writeJSON(w, 422, map[string]any{"message": "Enter a hostname or an IP address.", "errors": map[string][]string{"target": {"Enter a hostname or an IP address."}}})
 				return
 			}
 			c := "docker:forest-db-1"
-			reply(w, 201, map[string]any{"data": api.NetToolRun{ID: "r1", Tool: "tcp", ServerName: "main-1", Container: &c, Status: "running"}})
+			writeJSON(w, 201, map[string]any{"data": api.NetToolRun{ID: "r1", Tool: "tcp", ServerName: "main-1", Container: &c, Status: "running"}})
 		case r.URL.Path == api.Path(api.PathNetToolRun, "run", "r1"):
 			polls++
 			if polls == 1 {
 				if r.URL.Query().Get("after") != "-1" {
 					t.Errorf("first poll after=%s", r.URL.Query().Get("after"))
 				}
-				reply(w, 200, map[string]any{"data": map[string]any{"id": "r1", "status": "running", "lines": []api.OutputLine{{Seq: 0, Data: "attempt 1: connected\n"}}, "last_seq": 0}})
+				writeJSON(w, 200, map[string]any{"data": map[string]any{"id": "r1", "status": "running", "lines": []api.OutputLine{{Seq: 0, Data: "attempt 1: connected\n"}}, "last_seq": 0}})
 				return
 			}
 			if r.URL.Query().Get("after") != "0" {
 				t.Errorf("second poll after=%s", r.URL.Query().Get("after"))
 			}
-			reply(w, 200, map[string]any{"data": map[string]any{"id": "r1", "status": status, "exit_code": exit, "lines": []api.OutputLine{{Seq: 1, Data: "1 of 1 connections succeeded\n"}}, "last_seq": 1}})
+			writeJSON(w, 200, map[string]any{"data": map[string]any{"id": "r1", "status": status, "exit_code": exit, "lines": []api.OutputLine{{Seq: 1, Data: "1 of 1 connections succeeded\n"}}, "last_seq": 1}})
 		default:
-			reply(w, 404, map[string]string{"message": "Not Found"})
+			writeJSON(w, 404, map[string]string{"message": "Not Found"})
 		}
 	}))
 	t.Cleanup(srv.Close)

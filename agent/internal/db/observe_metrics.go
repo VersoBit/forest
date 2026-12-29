@@ -1,6 +1,7 @@
 package db
 
 import (
+	"github.com/VersoBit/forest/agent/internal/otlp"
 	"github.com/VersoBit/forest/agent/internal/version"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
@@ -24,7 +25,7 @@ func (m *metricBuilder) points(pts []point) []*metricspb.NumberDataPoint {
 	for _, p := range pts {
 		dp := &metricspb.NumberDataPoint{TimeUnixNano: m.ts, Value: &metricspb.NumberDataPoint_AsDouble{AsDouble: p.v}}
 		for _, a := range p.attrs {
-			dp.Attributes = append(dp.Attributes, kv(a[0], a[1]))
+			dp.Attributes = append(dp.Attributes, otlp.Str(a[0], a[1]))
 		}
 		out = append(out, dp)
 	}
@@ -52,15 +53,11 @@ func (m *metricBuilder) counterN(name, unit string, pts ...point) {
 		DataPoints: m.points(pts), IsMonotonic: true, AggregationTemporality: metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_CUMULATIVE}}})
 }
 
-func kv(k, v string) *commonpb.KeyValue {
-	return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: v}}}
-}
-
 // resource is an instance's: service.name forest-db and the instance id in lowercase, as the phase 1 container metrics
 // (the relay adds the server, organization and host).
 func resource(id, engine string) *resourcepb.Resource {
 	return &resourcepb.Resource{Attributes: []*commonpb.KeyValue{
-		kv("service.name", "forest-db"), kv("forest.db.instance.id", id), kv("db.system.name", systemName(engine)),
+		otlp.Str("service.name", "forest-db"), otlp.Str("forest.db.instance.id", id), otlp.Str("db.system.name", systemName(engine)),
 	}}
 }
 

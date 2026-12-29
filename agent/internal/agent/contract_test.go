@@ -99,6 +99,53 @@ func load(t *testing.T, path string) any {
 	return v
 }
 
+func validateResults(t *testing.T, c *jsonschema.Compiler, results map[string]any) {
+	t.Helper()
+	for typ, res := range results {
+		sch, err := c.Compile(idBase + "commands/" + typ + ".schema.json#/$defs/result")
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := json.Marshal(res)
+		v, _ := jsonschema.UnmarshalJSON(bytes.NewReader(b))
+		if err := sch.Validate(v); err != nil {
+			t.Errorf("%s result invalid: %v\n%s", typ, err, b)
+		}
+	}
+}
+
+func validatePayloads(t *testing.T, c *jsonschema.Compiler, reg *commands.Registry, typ string, payloads []string) {
+	t.Helper()
+	sch, err := c.Compile(idBase + "commands/" + typ + ".schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ex, _ := reg.Get(typ)
+	for _, p := range payloads {
+		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
+		if err := sch.Validate(v); err != nil {
+			t.Errorf("%s: %s: %v", typ, p, err)
+		}
+		if err := ex.(commands.PayloadChecker).CheckPayload([]byte(p)); err != nil {
+			t.Errorf("%s: %s does not decode: %v", typ, p, err)
+		}
+	}
+}
+
+func rejectPayloads(t *testing.T, c *jsonschema.Compiler, typ string, payloads []string) {
+	t.Helper()
+	sch, err := c.Compile(idBase + "commands/" + typ + ".schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range payloads {
+		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
+		if sch.Validate(v) == nil {
+			t.Errorf("%s: invalid payload accepted: %s", typ, p)
+		}
+	}
+}
+
 func TestCatalogueSchemasRegistryAndExamplesAgree(t *testing.T) {
 	files, _ := filepath.Glob(filepath.Join(contractsDir, "commands", "*.schema.json"))
 	var schemaTypes []string
@@ -212,29 +259,16 @@ func TestSchemasRejectInvalidPayloads(t *testing.T) {
 // terminal.open's terminal.v2 fields: the schema and the executor's decoding agree.
 func TestTerminalOpenV2Payloads(t *testing.T) {
 	c := compiler(t)
-	sch, err := c.Compile(idBase + "commands/terminal.open.schema.json")
-	if err != nil {
-		t.Fatal(err)
-	}
 	reg, cleanup := buildTestRegistry(t)
 	defer cleanup()
-	ex, _ := reg.Get("terminal.open")
 	tok := `"relay_token":"eyJ2IjoxfQ.c2lnbmF0dXJlLXNpZ25hdHVyZQ"` // gitleaks:allow (fake token)
-	for _, p := range []string{
+	validatePayloads(t, c, reg, "terminal.open", []string{
 		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W",` + tok + `}`,
 		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W",` + tok + `,"container":{"name":"forest-db-01jdb000000000000000000000"}}`,
 		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W","env":{"APP_ENV":"production"},"container":{"labels":{"com.docker.compose.project":"shop","com.docker.compose.service":"web"},"user":"www-data:www-data","workdir":"/app"}}`,
 		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W",` + tok + `,"sandbox":{"id":"01j9z8y7x6w5v4t3s2r1q0p9na"}}`,
-	} {
-		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
-		if err := sch.Validate(v); err != nil {
-			t.Errorf("%s: %v", p, err)
-		}
-		if err := ex.(commands.PayloadChecker).CheckPayload([]byte(p)); err != nil {
-			t.Errorf("%s does not decode: %v", p, err)
-		}
-	}
-	for _, p := range []string{
+	})
+	rejectPayloads(t, c, "terminal.open", []string{
 		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W","relay_token":"short"}`,
 		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W","container":{}}`,
 		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W","container":{"name":"web","labels":{"forest.site":"shop"}}}`,
@@ -244,12 +278,7 @@ func TestTerminalOpenV2Payloads(t *testing.T) {
 		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W","container":{"name":"web","workdir":"app"}}`,
 		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W","container":{"name":"web","image":"x"}}`,
 		`{"session_id":"01J9ZT8K3M4N5P6Q7R8S9T0V1W","sandbox":{"id":"NOT-AN-ID"}}`,
-	} {
-		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
-		if sch.Validate(v) == nil {
-			t.Errorf("%s: invalid payload accepted", p)
-		}
-	}
+	})
 }
 
 // Results of the compose executors validate against their schemas' $defs.result.
@@ -261,23 +290,13 @@ func TestComposeResultsValidate(t *testing.T) {
 		Image: "registry.forest.local/forest/shop/app@sha256:" + strings.Repeat("a", 64), ImageDigest: "sha256:" + strings.Repeat("a", 64),
 		Ports: []docker.PortStatus{{HostIP: "127.0.0.1", HostPort: 3001, ContainerPort: 8080, Protocol: "tcp"}}, Restarts: 3,
 		StartedAt: "2026-09-27T10:00:00Z", CPUPercent: &cpu, MemoryBytes: &mem, MemoryLimit: &mem}
-	for typ, res := range map[string]any{
+	validateResults(t, c, map[string]any{
 		"docker.compose.up":      docker.ComposeUpResult{ExitCode: 1, Services: []docker.ServiceStatus{svc}},
 		"docker.compose.ps":      docker.ComposePsResult{Services: []docker.ServiceStatus{svc}},
 		"docker.compose.restart": docker.ComposeRestartResult{Restarted: []string{"app"}},
 		"docker.compose.pull":    docker.ExitResult{ExitCode: 0},
 		"docker.update":          docker.UpdateResult{Changed: true, Containers: []string{"forest-shop-blue"}},
-	} {
-		sch, err := c.Compile(idBase + "commands/" + typ + ".schema.json#/$defs/result")
-		if err != nil {
-			t.Fatal(err)
-		}
-		b, _ := json.Marshal(res)
-		v, _ := jsonschema.UnmarshalJSON(bytes.NewReader(b))
-		if err := sch.Validate(v); err != nil {
-			t.Errorf("%s result invalid: %v\n%s", typ, err, b)
-		}
-	}
+	})
 }
 
 func TestProtocolDocumentsValidate(t *testing.T) {
@@ -322,7 +341,7 @@ func TestProtocolDocumentsValidate(t *testing.T) {
 func TestFunctionResultsValidate(t *testing.T) {
 	c := compiler(t)
 	at := time.Date(2026, 9, 30, 12, 0, 0, 0, time.UTC)
-	for typ, res := range map[string]any{
+	validateResults(t, c, map[string]any{
 		"fn.release.apply":  functions.ApplyResult{Release: "r2", PreviousRelease: "r1", Installed: true, BootMS: 240},
 		"fn.release.remove": map[string]bool{"removed": true},
 		"fn.run":            functions.RunResult{ExitCode: 0, DurationMS: 812},
@@ -330,17 +349,7 @@ func TestFunctionResultsValidate(t *testing.T) {
 			{Site: "hello", Release: "r2", Running: 1, InFlight: 3, ColdStarts: 2, Requests: 40, LastRequestAt: &at},
 			{Site: "idle", Release: "r1"},
 		}},
-	} {
-		sch, err := c.Compile(idBase + "commands/" + typ + ".schema.json#/$defs/result")
-		if err != nil {
-			t.Fatal(err)
-		}
-		b, _ := json.Marshal(res)
-		v, _ := jsonschema.UnmarshalJSON(bytes.NewReader(b))
-		if err := sch.Validate(v); err != nil {
-			t.Errorf("%s result invalid: %v\n%s", typ, err, b)
-		}
-	}
+	})
 }
 
 // db.* payloads name an instance; SQL commands only take SQL engines, and every db.* result validates.
@@ -389,7 +398,7 @@ func TestDatabaseSchemas(t *testing.T) {
 			t.Errorf("%s %s: valid=%v, err=%v", tc.typ, tc.body, tc.valid, err)
 		}
 	}
-	for typ, res := range map[string]any{
+	validateResults(t, c, map[string]any{
 		"db.backup": db.BackupResult{SizeBytes: 10, SHA256: strings.Repeat("a", 64), Location: "https://s3.example.com/b/k", DurationMS: 5, RDB: "VALKEY080", UncompressedBytes: 42,
 			PlaintextSHA256: strings.Repeat("b", 64), Encryption: "cp", KeyID: "01hzybackup000000000000001", Cipher: "aes-256-gcm", Compression: "zstd", TableCounts: map[string]int64{"db0": 4}},
 		"db.drill":             db.DrillResult{Status: "failed", Checks: []db.DrillCheck{{Name: "restore", Passed: true, Detail: "ok"}, {Name: "row_counts", Passed: false}}, DownloadMS: 1, RestoreMS: 2, DurationMS: 3, Tables: 4},
@@ -403,17 +412,7 @@ func TestDatabaseSchemas(t *testing.T) {
 		"db.instance.password": db.ChangedResult{Changed: true},
 		"db.instance.secrets":  db.SecretsResult{Restored: true, Started: true},
 		"db.instance.upgrade":  db.UpgradeResult{Databases: []db.CopiedDatabase{{Name: "shop", Bytes: 10}}, DurationMS: 4},
-	} {
-		sch, err := c.Compile(idBase + "commands/" + typ + ".schema.json#/$defs/result")
-		if err != nil {
-			t.Fatal(err)
-		}
-		b, _ := json.Marshal(res)
-		v, _ := jsonschema.UnmarshalJSON(bytes.NewReader(b))
-		if err := sch.Validate(v); err != nil {
-			t.Errorf("%s result invalid: %v\n%s", typ, err, b)
-		}
-	}
+	})
 	// The heartbeat's database report.
 	hbs, _ := c.Compile(idBase + "heartbeat.schema.json")
 	hb := transport.Heartbeat{At: time.Now(), UptimeS: 5, Load: [3]float64{0.1, 0.2, 0.3}, RunningCommands: []string{},
@@ -431,7 +430,7 @@ func TestDatabaseSchemas(t *testing.T) {
 // its request schema.
 func TestSandboxResultsValidate(t *testing.T) {
 	c := compiler(t)
-	for typ, res := range map[string]any{
+	validateResults(t, c, map[string]any{
 		"sandbox.prepare":      sandbox.PrepareResult{RunscVersion: "release-20261005.0", Platform: "systrap"},
 		"sandbox.create":       sandbox.CreateResult{Status: "running", IP: "10.88.0.2", ImageDigest: "sha256:" + strings.Repeat("a", 64), StartedAt: "2026-10-16T19:00:00Z"},
 		"sandbox.exec":         sandbox.ExecResult{ExitCode: 0, Stdout: "aGk=", Stderr: "", DurationMS: 70},
@@ -453,17 +452,7 @@ func TestSandboxResultsValidate(t *testing.T) {
 		"sandbox.pause":           sandbox.StatusResult{Status: "paused"},
 		"sandbox.resume":          sandbox.StatusResult{Status: "running"},
 		"sandbox.db.import":       sandbox.DBImportResult{Path: "/workspace/db/shop.dump", SizeBytes: 1094580},
-	} {
-		sch, err := c.Compile(idBase + "commands/" + typ + ".schema.json#/$defs/result")
-		if err != nil {
-			t.Fatal(err)
-		}
-		b, _ := json.Marshal(res)
-		v, _ := jsonschema.UnmarshalJSON(bytes.NewReader(b))
-		if err := sch.Validate(v); err != nil {
-			t.Errorf("%s result invalid: %v\n%s", typ, err, b)
-		}
-	}
+	})
 	// A create from a snapshot (v0.21) is a valid sandbox.create payload, and decodes.
 	create, err := c.Compile(idBase + "commands/sandbox.create.schema.json")
 	if err != nil {
@@ -505,7 +494,7 @@ func TestVolumeResultsValidate(t *testing.T) {
 	c := compiler(t)
 	used, size, avail, yes := int64(10), int64(100), int64(90), true
 	sha := strings.Repeat("a", 64)
-	for typ, res := range map[string]any{
+	validateResults(t, c, map[string]any{
 		"volume.create": volumes.CreateResult{Path: "/var/lib/forest/volumes/x", SizeBytes: 1 << 30, Created: true},
 		"volume.resize": volumes.ResizeResult{SizeBytes: 2 << 30, PreviousBytes: 1 << 30, Grown: true},
 		"volume.delete": volumes.DeleteResult{Deleted: true, Existed: true},
@@ -520,23 +509,13 @@ func TestVolumeResultsValidate(t *testing.T) {
 		"volume.clone":    volumes.RestoreResult{Bytes: 20, Files: 2, DurationMS: 1, Containers: []string{"c"}},
 		"volume.browse":   volumes.BrowseResult{Path: "", Entries: []volumes.Entry{{Name: "a", Path: "a", Type: "dir", Size: 0, MTime: "2026-10-06T12:00:00Z"}}, Total: 1},
 		"volume.download": volumes.DownloadResult{SizeBytes: 10, SHA256: sha, Location: "https://s3.example.com/k", Format: "tar.zst", Name: "uploads.tar.zst", Files: 3},
-	} {
-		sch, err := c.Compile(idBase + "commands/" + typ + ".schema.json#/$defs/result")
-		if err != nil {
-			t.Fatal(err)
-		}
-		b, _ := json.Marshal(res)
-		v, _ := jsonschema.UnmarshalJSON(bytes.NewReader(b))
-		if err := sch.Validate(v); err != nil {
-			t.Errorf("%s result invalid: %v\n%s", typ, err, b)
-		}
-	}
+	})
 }
 
 // Results of the security executors validate against their schemas' $defs.result.
 func TestSecurityResultsValidate(t *testing.T) {
 	c := compiler(t)
-	for typ, res := range map[string]any{
+	validateResults(t, c, map[string]any{
 		"security.audit": security.AuditResult{Checks: []security.Check{
 			{ID: "ssh.password_authentication", Title: "Password logins are off", Area: "ssh", Status: "fail", Severity: "high", Evidence: "PasswordAuthentication yes", FixID: "ssh.harden", Disruptive: true},
 			{ID: "firewall.port.tcp.8080", Title: "Port tcp/8080 listens on a public interface", Area: "firewall", Status: "warn", Severity: "low", Evidence: "node", FixID: "firewall.close_port:tcp:8080"},
@@ -544,17 +523,7 @@ func TestSecurityResultsValidate(t *testing.T) {
 		}, DurationMS: 1234},
 		"security.fix":  security.FixResult{FixID: "kernel.sysctl", Changed: true, BackupID: "20261009T120000Z-1a2b3c4d", Undoable: true, Message: "hardened"},
 		"security.undo": security.UndoResult{FixID: "kernel.sysctl", BackupID: "20261009T120000Z-1a2b3c4d", Restored: 3},
-	} {
-		sch, err := c.Compile(idBase + "commands/" + typ + ".schema.json#/$defs/result")
-		if err != nil {
-			t.Fatal(err)
-		}
-		b, _ := json.Marshal(res)
-		v, _ := jsonschema.UnmarshalJSON(bytes.NewReader(b))
-		if err := sch.Validate(v); err != nil {
-			t.Errorf("%s result invalid: %v\n%s", typ, err, b)
-		}
-	}
+	})
 	// Every fix of the allowlist the agent applies fits the payload pattern.
 	sch, err := c.Compile(idBase + "commands/security.fix.schema.json")
 	if err != nil {
@@ -609,65 +578,34 @@ func TestFactsValidate(t *testing.T) {
 // edge.caddy.apply origin-pull client authentication: the schema validates the CA path and the executor decodes it.
 func TestEdgeOriginPullPayloads(t *testing.T) {
 	c := compiler(t)
-	sch, err := c.Compile(idBase + "commands/edge.caddy.apply.schema.json")
-	if err != nil {
-		t.Fatal(err)
-	}
 	reg, cleanup := buildTestRegistry(t)
 	defer cleanup()
-	ex, _ := reg.Get("edge.caddy.apply")
 	base := `{"id":"shop","domains":["shop.example.com"],"kind":"static","root":"/srv/shop"`
-	for _, p := range []string{
+	validatePayloads(t, c, reg, "edge.caddy.apply", []string{
 		`{"sites":[` + base + `,"tls":{"mode":"acme","client_ca_file":"/etc/forest/trust/origin-pull.pem"}}]}`,
 		`{"sites":[` + base + `,"tls":{"mode":"internal","client_ca_file":"/etc/forest/trust/a1-b.pem"}}]}`,
-	} {
-		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
-		if err := sch.Validate(v); err != nil {
-			t.Errorf("%s: %v", p, err)
-		}
-		if err := ex.(commands.PayloadChecker).CheckPayload([]byte(p)); err != nil {
-			t.Errorf("%s does not decode: %v", p, err)
-		}
-	}
-	for _, p := range []string{
+	})
+	rejectPayloads(t, c, "edge.caddy.apply", []string{
 		`{"sites":[` + base + `,"tls":{"client_ca_file":"/etc/forest/certs/origin-pull.pem"}}]}`,
 		`{"sites":[` + base + `,"tls":{"client_ca_file":"/etc/forest/trust/../origin.pem"}}]}`,
 		`{"sites":[` + base + `,"tls":{"client_ca_file":"/etc/forest/trust/Origin.pem"}}]}`,
 		`{"sites":[` + base + `,"tls":{"client_ca_file":"/etc/forest/trust/a/b.pem"}}]}`,
 		`{"sites":[` + base + `,"tls":{"client_ca_file":"http://example.com/a.pem"}}]}`,
-	} {
-		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
-		if sch.Validate(v) == nil {
-			t.Errorf("%s: invalid payload accepted", p)
-		}
-	}
+	})
 }
 
 // edge.caddy.apply shared origin fallback fields, their conditional client CA requirement and mutual exclusion.
 func TestEdgeSharedFallbackPayloads(t *testing.T) {
 	c := compiler(t)
-	sch, err := c.Compile(idBase + "commands/edge.caddy.apply.schema.json")
-	if err != nil {
-		t.Fatal(err)
-	}
 	reg, cleanup := buildTestRegistry(t)
 	defer cleanup()
-	ex, _ := reg.Get("edge.caddy.apply")
 	site := `{"id":"origin","domains":["origin.example.test"],"kind":"static","root":"/srv/origin","tls":{"mode":"acme","client_ca_file":"/etc/forest/trust/origin.pem"}`
-	for _, p := range []string{
+	validatePayloads(t, c, reg, "edge.caddy.apply", []string{
 		`{"sites":[` + site + `,"shared_fallback_hosts":["*.tenant.example.test"]}]}`,
 		`{"sites":[` + site + `,"shared_fallback_any_host":true}]}`,
-	} {
-		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
-		if err := sch.Validate(v); err != nil {
-			t.Errorf("%s: %v", p, err)
-		}
-		if err := ex.(commands.PayloadChecker).CheckPayload([]byte(p)); err != nil {
-			t.Errorf("%s does not decode: %v", p, err)
-		}
-	}
+	})
 	withoutCA := `{"id":"origin","domains":["origin.example.test"],"kind":"static","root":"/srv/origin"`
-	for _, p := range []string{
+	rejectPayloads(t, c, "edge.caddy.apply", []string{
 		`{"sites":[` + withoutCA + `,"shared_fallback_hosts":["*.tenant.example.test"]}]}`,
 		`{"sites":[` + withoutCA + `,"tls":{"mode":"acme"},"shared_fallback_hosts":["*.tenant.example.test"]}]}`,
 		`{"sites":[` + withoutCA + `,"shared_fallback_any_host":true}]}`,
@@ -676,12 +614,7 @@ func TestEdgeSharedFallbackPayloads(t *testing.T) {
 		`{"sites":[` + site + `,"shared_fallback_hosts":[]}]}`,
 		`{"sites":[` + site + `,"shared_fallback_hosts":["tenant.example.test"]}]}`,
 		`{"sites":[` + site + `,"shared_fallback_hosts":["*.tenant.example.test","*.tenant.example.test"]}]}`,
-	} {
-		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
-		if sch.Validate(v) == nil {
-			t.Errorf("%s: invalid payload accepted", p)
-		}
-	}
+	})
 }
 
 // edge.caddy.apply request_headers (compiled peer headers and function headers): strict header-name validation.
@@ -716,36 +649,18 @@ func TestEdgeRequestHeadersSchema(t *testing.T) {
 // edge.caddy.apply rate limits (edge.rate_limit): the schema and the executor's decoding agree.
 func TestEdgeRateLimitPayloads(t *testing.T) {
 	c := compiler(t)
-	sch, err := c.Compile(idBase + "commands/edge.caddy.apply.schema.json")
-	if err != nil {
-		t.Fatal(err)
-	}
 	reg, cleanup := buildTestRegistry(t)
 	defer cleanup()
-	ex, _ := reg.Get("edge.caddy.apply")
 	site := `{"id":"shop","domains":["shop.example.com"],"kind":"static","root":"/srv/shop"`
 	sum := strings.Repeat("a", 64)
-	for _, p := range []string{
+	validatePayloads(t, c, reg, "edge.caddy.apply", []string{
 		`{"sites":[` + site + `,"rate_limits":[{"path":"/login","events":10,"window_s":60},{"path":"/api/*","events":600,"window_s":60}]}],"caddy_build":{"url":"https://cp.example.com/install/edge/caddy-linux-amd64","sha256":"` + sum + `"}}`,
-	} {
-		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
-		if err := sch.Validate(v); err != nil {
-			t.Errorf("%s: %v", p, err)
-		}
-		if err := ex.(commands.PayloadChecker).CheckPayload([]byte(p)); err != nil {
-			t.Errorf("%s does not decode: %v", p, err)
-		}
-	}
-	for _, p := range []string{
+	})
+	rejectPayloads(t, c, "edge.caddy.apply", []string{
 		`{"sites":[` + site + `,"rate_limits":[{"path":"login","events":10,"window_s":60}]}]}`,
 		`{"sites":[` + site + `,"rate_limits":[{"path":"/{http.request.uri}","events":10,"window_s":60}]}]}`,
 		`{"sites":[` + site + `,"rate_limits":[{"path":"/x","events":0,"window_s":60}]}]}`,
 		`{"sites":[` + site + `}],"caddy_build":{"url":"http://cp.example.com/x","sha256":"` + sum + `"}}`,
 		`{"sites":[` + site + `}],"caddy_build":{"url":"https://cp.example.com/x","sha256":"nope"}}`,
-	} {
-		v, _ := jsonschema.UnmarshalJSON(strings.NewReader(p))
-		if sch.Validate(v) == nil {
-			t.Errorf("%s: invalid payload accepted", p)
-		}
-	}
+	})
 }

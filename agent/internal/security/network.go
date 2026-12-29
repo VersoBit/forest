@@ -1,13 +1,17 @@
 package security
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/VersoBit/forest/agent/internal/ssparse"
 )
 
 // FirewallPolicy reads the input policy of table inet forest from `nft list table inet forest`; "" when the table or its
@@ -102,45 +106,14 @@ type Listener struct {
 	Process string
 }
 
-var ssUsers = regexp.MustCompile(`\(\("([^"]+)",pid=\d+`)
-
 // ParseSS parses `ss -H -ltnp` / `ss -H -lunp`, one entry per address and port.
 func ParseSS(proto, out string) []Listener {
-	seen := map[string]bool{}
 	var ls []Listener
-	for _, line := range strings.Split(out, "\n") {
-		f := strings.Fields(line)
-		if len(f) < 5 {
-			continue
-		}
-		local := f[3]
-		i := strings.LastIndex(local, ":")
-		if i < 0 {
-			continue
-		}
-		port, err := strconv.Atoi(local[i+1:])
-		if err != nil {
-			continue
-		}
-		addr := strings.Trim(local[:i], "[]")
-		if j := strings.Index(addr, "%"); j >= 0 {
-			addr = addr[:j]
-		}
-		if seen[addr+"|"+strconv.Itoa(port)] {
-			continue
-		}
-		seen[addr+"|"+strconv.Itoa(port)] = true
-		l := Listener{Proto: proto, Address: addr, Port: port}
-		if m := ssUsers.FindStringSubmatch(line); m != nil {
-			l.Process = m[1]
-		}
-		ls = append(ls, l)
+	for _, e := range ssparse.Parse(out) {
+		ls = append(ls, Listener{Proto: proto, Address: e.Address, Port: e.Port, Process: e.Process})
 	}
 	return ls
 }
-
-// containerProxies publish container ports; those are checked against Docker (they bypass the input chain).
-var containerProxies = map[string]bool{"docker-proxy": true, "rootlessport": true, "rootlesskit": true, "conmon": true, "slirp4netns": true, "pasta": true}
 
 // clientPorts are UDP ports DHCP clients listen on.
 var clientPorts = map[int]bool{68: true, 546: true}
@@ -155,7 +128,7 @@ func (s *Security) firewallChecks(ctx context.Context, p AuditPayload) []Check {
 	case !loaded:
 		c.Status, c.FixID, c.Evidence = Fail, "firewall.apply", "table inet forest is not loaded"
 	case !dropping:
-		c.Status, c.FixID, c.Evidence = Fail, "firewall.apply", "table inet forest: input policy "+orDash(policy)
+		c.Status, c.FixID, c.Evidence = Fail, "firewall.apply", "table inet forest: input policy "+cmp.Or(policy, "-")
 	}
 	cs = append(cs, c)
 
@@ -179,11 +152,11 @@ func (s *Security) firewallChecks(ctx context.Context, p AuditPayload) []Check {
 	}
 	unexpected := map[key][]string{}
 	for _, l := range ls {
-		if !Public(l.Address) || containerProxies[l.Process] || (l.Proto == "udp" && clientPorts[l.Port]) || expected(exp, l.Proto, l.Port) {
+		if !Public(l.Address) || ssparse.ContainerProxies[l.Process] || (l.Proto == "udp" && clientPorts[l.Port]) || expected(exp, l.Proto, l.Port) {
 			continue
 		}
 		k := key{l.Proto, l.Port}
-		if l.Process != "" && !contains(unexpected[k], l.Process) {
+		if l.Process != "" && !slices.Contains(unexpected[k], l.Process) {
 			unexpected[k] = append(unexpected[k], l.Process)
 		} else if _, ok := unexpected[k]; !ok {
 			unexpected[k] = nil
@@ -219,20 +192,4 @@ func (s *Security) firewallChecks(ctx context.Context, p AuditPayload) []Check {
 			Evidence: plural(len(ls), "listening socket", "listening sockets") + " checked"})
 	}
 	return cs
-}
-
-func orDash(s string) string {
-	if s == "" {
-		return "-"
-	}
-	return s
-}
-
-func contains(xs []string, x string) bool {
-	for _, y := range xs {
-		if y == x {
-			return true
-		}
-	}
-	return false
 }

@@ -161,16 +161,12 @@ func (p *Protection) saveLocked() error {
 	return err
 }
 
-func perr(format string, a ...any) error {
-	return &commands.PayloadError{Err: fmt.Errorf(format, a...)}
-}
-
 func validAutoBan(a AutoBan) error {
 	if !a.Enabled && a.Failures == 0 && a.WindowS == 0 && a.BanS == 0 {
 		return nil
 	}
 	if a.Failures < 2 || a.Failures > 1000 || a.WindowS < 60 || a.WindowS > 86400 || a.BanS < 60 || a.BanS > 30*86400 {
-		return perr("invalid auto_ban %+v", a)
+		return commands.PayloadErrorf("invalid auto_ban %+v", a)
 	}
 	return nil
 }
@@ -178,16 +174,16 @@ func validAutoBan(a AutoBan) error {
 // Apply validates the desired state, keeps it and makes the sets match it.
 func (p *Protection) Apply(ctx context.Context, pl ApplyPayload, st commands.Stream) (any, error) {
 	if len(pl.Blocks) > MaxBlocks {
-		return nil, perr("too many blocks (%d > %d)", len(pl.Blocks), MaxBlocks)
+		return nil, commands.PayloadErrorf("too many blocks (%d > %d)", len(pl.Blocks), MaxBlocks)
 	}
 	if len(pl.NeverBlock) > MaxNeverBlock || len(pl.Release) > MaxBlocks {
-		return nil, perr("too many never_block / release entries")
+		return nil, commands.PayloadErrorf("too many never_block / release entries")
 	}
 	blocks := make([]entry, 0, len(pl.Blocks))
 	for _, b := range pl.Blocks {
 		pr, err := ParseBlock(b.CIDR)
 		if err != nil {
-			return nil, perr("%v", err)
+			return nil, commands.PayloadErrorf("%v", err)
 		}
 		var until *time.Time
 		if b.ExpiresAt != nil {
@@ -200,7 +196,7 @@ func (p *Protection) Apply(ctx context.Context, pl ApplyPayload, st commands.Str
 	for _, s := range pl.NeverBlock {
 		pr, err := ParsePrefix(s)
 		if err != nil {
-			return nil, perr("never_block: %v", err)
+			return nil, commands.PayloadErrorf("never_block: %v", err)
 		}
 		never = append(never, key(pr))
 	}
@@ -208,7 +204,7 @@ func (p *Protection) Apply(ctx context.Context, pl ApplyPayload, st commands.Str
 	for _, s := range pl.Release {
 		pr, err := ParsePrefix(s)
 		if err != nil {
-			return nil, perr("release: %v", err)
+			return nil, commands.PayloadErrorf("release: %v", err)
 		}
 		release[key(pr)] = true
 	}
@@ -444,8 +440,6 @@ func (p *Protection) syncLocked(ctx context.Context, out io.Writer) (ApplyResult
 	}
 	sortSpecs(del)
 	sortSpecs(add)
-	// Re-added elements whose expiry moved are guarded like new ones.
-	add = filterGuarded(add, guards, &res)
 
 	res.Removed = p.elements(ctx, "delete", del, nil)
 	res.Added = p.elements(ctx, "add", add, &res.Failed)
@@ -455,24 +449,6 @@ func (p *Protection) syncLocked(ctx context.Context, out io.Writer) (ApplyResult
 	}
 	sort.Slice(res.Failed, func(i, j int) bool { return res.Failed[i].CIDR < res.Failed[j].CIDR })
 	return res, p.saveLocked()
-}
-
-func filterGuarded(add []elementSpec, guards []netip.Prefix, res *ApplyResult) []elementSpec {
-	out := add[:0]
-	seen := map[string]bool{}
-	for _, f := range res.Failed {
-		seen[f.CIDR] = true
-	}
-	for _, a := range add {
-		if why := refusal(a.prefix, guards); why != "" {
-			if !seen[Canonical(a.prefix)] {
-				res.Failed = append(res.Failed, Failure{CIDR: Canonical(a.prefix), Error: why})
-			}
-			continue
-		}
-		out = append(out, a)
-	}
-	return out
 }
 
 func sortSpecs(s []elementSpec) {

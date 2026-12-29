@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -89,7 +90,7 @@ func TestPackageInstall(t *testing.T) {
 	inst := map[string]string{"curl": "8.5"}
 	f := dpkgFake(inst)
 	f.OnFunc("apt-get install", func(c runnertest.Call) (runner.Result, error) {
-		if !contains(c.Env, "DEBIAN_FRONTEND=noninteractive") {
+		if !slices.Contains(c.Env, "DEBIAN_FRONTEND=noninteractive") {
 			t.Error("no noninteractive env")
 		}
 		for _, a := range c.Args {
@@ -131,15 +132,6 @@ func TestPackageLatest(t *testing.T) {
 	if rr := r.(PackageResult); len(rr.Installed) != 1 || rr.Installed[0] != "nginx" {
 		t.Fatalf("%+v", rr)
 	}
-}
-
-func contains(l []string, s string) bool {
-	for _, x := range l {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 func TestUserNeverInDockerGroup(t *testing.T) {

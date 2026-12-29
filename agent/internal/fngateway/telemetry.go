@@ -2,7 +2,6 @@ package fngateway
 
 import (
 	"bytes"
-	"compress/gzip"
 	"context"
 	"crypto/rand"
 	"io"
@@ -139,17 +138,7 @@ func (t *telemetry) handler(site string) http.Handler {
 			http.Error(w, "unsupported content type", http.StatusUnsupportedMediaType)
 			return
 		}
-		var body io.Reader = http.MaxBytesReader(w, req.Body, maxOTLPBody)
-		if req.Header.Get("Content-Encoding") == "gzip" {
-			zr, err := gzip.NewReader(body)
-			if err != nil {
-				http.Error(w, "bad gzip body", http.StatusBadRequest)
-				return
-			}
-			defer zr.Close()
-			body = io.LimitReader(zr, maxOTLPBody)
-		}
-		data, err := io.ReadAll(body)
+		data, err := otlp.ReadBody(w, req, maxOTLPBody)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
@@ -178,7 +167,7 @@ func (t *telemetry) handler(site string) http.Handler {
 func restamp(sig otlp.Signal, data []byte, isJSON bool, id []*commonpb.KeyValue) ([]byte, error) {
 	switch sig {
 	case otlp.Traces:
-		rs, err := decode(data, isJSON, otlp.DecodeTraces, otlp.DecodeTracesJSON)
+		rs, err := otlp.DecodeEither(data, isJSON, otlp.DecodeTraces, otlp.DecodeTracesJSON)
 		if err != nil {
 			return nil, err
 		}
@@ -188,7 +177,7 @@ func restamp(sig otlp.Signal, data []byte, isJSON bool, id []*commonpb.KeyValue)
 		redactSpans(rs)
 		return otlp.EncodeTraces(rs)
 	case otlp.Logs:
-		rl, err := decode(data, isJSON, otlp.DecodeLogs, otlp.DecodeLogsJSON)
+		rl, err := otlp.DecodeEither(data, isJSON, otlp.DecodeLogs, otlp.DecodeLogsJSON)
 		if err != nil {
 			return nil, err
 		}
@@ -197,7 +186,7 @@ func restamp(sig otlp.Signal, data []byte, isJSON bool, id []*commonpb.KeyValue)
 		}
 		return otlp.EncodeLogs(rl)
 	default:
-		rm, err := decode(data, isJSON, otlp.DecodeMetrics, otlp.DecodeMetricsJSON)
+		rm, err := otlp.DecodeEither(data, isJSON, otlp.DecodeMetrics, otlp.DecodeMetricsJSON)
 		if err != nil {
 			return nil, err
 		}
@@ -206,13 +195,6 @@ func restamp(sig otlp.Signal, data []byte, isJSON bool, id []*commonpb.KeyValue)
 		}
 		return otlp.EncodeMetrics(rm)
 	}
-}
-
-func decode[T any](data []byte, isJSON bool, pb, js func([]byte) ([]T, error)) ([]T, error) {
-	if isJSON {
-		return js(data)
-	}
-	return pb(data)
 }
 
 // stamp drops what a function claims about itself (service.name and every forest.* attribute) and sets the

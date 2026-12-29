@@ -51,10 +51,6 @@ const (
 	stopping
 )
 
-func (s instState) String() string {
-	return [...]string{"stopped", "starting", "ready", "stopping"}[s]
-}
-
 type instance struct {
 	slot     int
 	id       string // container id ("" until created)
@@ -265,14 +261,11 @@ func isUpgrade(r *http.Request) bool {
 
 // errorStatus is the status writeError answers err with.
 func errorStatus(err error) int {
-	var sf startFailed
 	switch {
 	case errors.Is(err, errQueueFull):
 		return http.StatusServiceUnavailable
 	case errors.Is(err, errStartTimeout):
 		return http.StatusGatewayTimeout
-	case errors.As(err, &sf):
-		return http.StatusBadGateway
 	default:
 		return http.StatusBadGateway
 	}

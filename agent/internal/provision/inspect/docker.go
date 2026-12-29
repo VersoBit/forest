@@ -62,7 +62,7 @@ func (in *Inspector) docker(ctx context.Context, r *Report) error {
 	// The first Docker CLI in root's PATH order; it is only run when root owns it (see safe).
 	cli := ""
 	for _, b := range dockerBinaries {
-		if cli == "" && in.exists(b) {
+		if cli == "" && in.d.FS.Exists(b) {
 			cli = b
 		}
 	}
@@ -118,7 +118,7 @@ func (in *Inspector) plugin(ctx context.Context, r *Report, cli, name string, pk
 	}
 	for _, dir := range pluginDirs {
 		f := dir + "/docker-" + name
-		if !in.exists(f) {
+		if !in.d.FS.Exists(f) {
 			continue
 		}
 		if p.Path == "" {
@@ -160,7 +160,7 @@ func (in *Inspector) rootless() bool {
 		}
 	}
 	for _, h := range homes {
-		if in.exists(h + "/.config/systemd/user/docker.service") {
+		if in.d.FS.Exists(h + "/.config/systemd/user/docker.service") {
 			return true
 		}
 	}

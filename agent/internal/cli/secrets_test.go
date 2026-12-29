@@ -22,17 +22,12 @@ const (
 func secretHarness(t *testing.T) (*harness, *[]string) {
 	var writes []string
 	store := map[string]api.Secret{} // id → secret
-	reply := func(w http.ResponseWriter, code int, v any) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(code)
-		_ = json.NewEncoder(w).Encode(v)
-	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]string
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		switch {
 		case r.URL.Path == api.PathProjects:
-			reply(w, 200, map[string]any{"data": []api.Project{{ID: secProjectID, Name: "shop", Environments: []api.ProjectEnvironment{
+			writeJSON(w, 200, map[string]any{"data": []api.Project{{ID: secProjectID, Name: "shop", Environments: []api.ProjectEnvironment{
 				{ID: secEnvID, Name: "Staging", Slug: "staging"},
 			}}}})
 		case r.URL.Path == api.PathSecrets && r.Method == http.MethodGet:
@@ -42,26 +37,26 @@ func secretHarness(t *testing.T) (*harness, *[]string) {
 					list = append(list, s)
 				}
 			}
-			reply(w, 200, map[string]any{"data": list})
+			writeJSON(w, 200, map[string]any{"data": list})
 		case r.URL.Path == api.PathSecrets && r.Method == http.MethodPost:
 			writes = append(writes, "create "+body["scope"]+" "+body["name"]+"="+body["value"])
 			s := api.Secret{ID: "01jse00000000000000000000" + string(rune('a'+len(store))), Name: body["name"], Scope: body["scope"], ScopeID: body["scope_id"], CurrentVersion: 1}
 			store[s.ID] = s
-			reply(w, 201, map[string]any{"data": s})
+			writeJSON(w, 201, map[string]any{"data": s})
 		case strings.HasSuffix(r.URL.Path, "/value") && r.Method == http.MethodPut:
 			id := strings.Split(r.URL.Path, "/")[4]
 			s := store[id]
 			s.CurrentVersion++
 			store[id] = s
 			writes = append(writes, "update "+s.Name+"="+body["value"])
-			reply(w, 200, map[string]any{"data": s})
+			writeJSON(w, 200, map[string]any{"data": s})
 		case r.Method == http.MethodDelete:
 			id := strings.Split(r.URL.Path, "/")[4]
 			writes = append(writes, "delete "+store[id].Name)
 			delete(store, id)
 			w.WriteHeader(204)
 		default:
-			reply(w, 404, map[string]string{"message": "Not Found"})
+			writeJSON(w, 404, map[string]string{"message": "Not Found"})
 		}
 	}))
 	t.Cleanup(srv.Close)

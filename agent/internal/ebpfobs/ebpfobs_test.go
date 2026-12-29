@@ -89,10 +89,6 @@ func (f *fakeSource) Shed(g string) {
 
 func (f *fakeSource) Close() error { f.closed = true; return nil }
 
-type snap metrics.NetSnapshot
-
-func (s snap) NetSnapshot() metrics.NetSnapshot { return metrics.NetSnapshot(s) }
-
 type sink struct{ rms []*metricspb.ResourceMetrics }
 
 func (s *sink) EmitMetrics(rm *metricspb.ResourceMetrics) { s.rms = append(s.rms, rm) }
