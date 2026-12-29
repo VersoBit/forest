@@ -167,9 +167,7 @@ func (in *Inspector) loginUsers(keysFile string) ([]LoginUser, error) {
 	if err != nil {
 		return []LoginUser{}, err
 	}
-	if keysFile == "" || keysFile == "none" {
-		keysFile = sshDefaults["authorizedkeysfile"]
-	}
+	files := authorizedKeysFiles(keysFile)
 	groups := in.groups()
 	users := []LoginUser{}
 	for _, line := range strings.Split(string(b), "\n") {
@@ -182,12 +180,27 @@ func (in *Inspector) loginUsers(keysFile string) ([]LoginUser, error) {
 			continue
 		}
 		u := LoginUser{Name: f[0], UID: uid, Groups: groups.of(f[0], f[3])}
-		for _, p := range strings.Fields(keysFile) {
+		for _, p := range files {
 			u.AuthorizedKeys += in.countKeys(expandKeysPath(p, f[0], f[5]))
 		}
 		users = append(users, u)
 	}
 	return users, nil
+}
+
+// authorizedKeysFiles returns the usable AuthorizedKeysFile entries: unset/empty falls back to OpenSSH's default,
+// while the keyword none (any case, anywhere in the list) disables every keys file.
+func authorizedKeysFiles(keysFile string) []string {
+	fields := strings.Fields(keysFile)
+	if len(fields) == 0 {
+		return strings.Fields(sshDefaults["authorizedkeysfile"])
+	}
+	for _, f := range fields {
+		if strings.EqualFold(f, "none") {
+			return nil
+		}
+	}
+	return fields
 }
 
 func loginShell(sh string) bool {

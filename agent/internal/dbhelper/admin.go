@@ -75,6 +75,53 @@ func pgSchemaGrants(role, schemaPriv, tablePrivs string, withSequences bool) str
 		seq + "END LOOP; END $forest$;\n"
 }
 
+// pgSchemaRevoke revokes role's privileges on every user schema of the database, their tables and sequences and the
+// default privileges the superuser granted on what it creates there later. It mirrors pgSchemaGrants' scope: the same
+// schema filter and the current role for ALTER DEFAULT PRIVILEGES.
+func pgSchemaRevoke(role string) string {
+	return "DO $forest$ DECLARE r record; o text := " + pgLit(role) + "; BEGIN\n" +
+		"FOR r IN SELECT n.nspname FROM pg_namespace n WHERE " + pgUserSchemas + " LOOP\n" +
+		"  EXECUTE format('REVOKE ALL PRIVILEGES ON SCHEMA %I FROM %I', r.nspname, o);\n" +
+		"  EXECUTE format('REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA %I FROM %I', r.nspname, o);\n" +
+		"  EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I REVOKE ALL PRIVILEGES ON TABLES FROM %I', r.nspname, o);\n" +
+		"  EXECUTE format('REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA %I FROM %I', r.nspname, o);\n" +
+		"  EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I REVOKE ALL PRIVILEGES ON SEQUENCES FROM %I', r.nspname, o);\n" +
+		"END LOOP; END $forest$;\n"
+}
+
+// pgDBPrivilege reports whether a normalized privilege is a PostgreSQL database-level privilege (CONNECT, CREATE,
+// TEMPORARY); the control plane's PostgreSQL choices are these. Anything else is granted on tables.
+func pgDBPrivilege(p string) bool {
+	switch p {
+	case "CONNECT", "CREATE", "TEMPORARY", "TEMP":
+		return true
+	}
+	return false
+}
+
+// pgGrantPrivileges splits normalized privileges into the database-level ones (always including CONNECT so the role
+// can use what it was granted) and the object-level ones granted on tables.
+func pgGrantPrivileges(privs []string) (dbPrivs, tablePrivs []string) {
+	connect := false
+	for _, p := range privs {
+		if p == "ALL PRIVILEGES" {
+			continue
+		}
+		if pgDBPrivilege(p) {
+			dbPrivs = append(dbPrivs, p)
+			if p == "CONNECT" {
+				connect = true
+			}
+			continue
+		}
+		tablePrivs = append(tablePrivs, p)
+	}
+	if !connect {
+		dbPrivs = append([]string{"CONNECT"}, dbPrivs...)
+	}
+	return dbPrivs, tablePrivs
+}
+
 // myExecWith is myExec with a given root password instead of the password file's.
 func (h *Helper) myExecWith(ctx context.Context, password, sql string) (string, error) {
 	esc := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(password)
@@ -375,22 +422,47 @@ func (h *Helper) pgUserApply(ctx context.Context, s UserSpec, desired map[string
 	if _, err := h.pgExec(ctx, "postgres", verb+" ROLE "+u+" WITH LOGIN PASSWORD "+pgLit(s.Password)+";"); err != nil {
 		return false, fmt.Errorf("apply user %s: %w", s.Username, err)
 	}
-	// Databases the role holds an explicit privilege on.
-	granted, err := h.pgExec(ctx, "postgres", "SELECT DISTINCT d.datname FROM pg_database d, aclexplode(d.datacl) a "+
-		"WHERE a.grantee = (SELECT oid FROM pg_roles WHERE rolname="+pgLit(s.Username)+") AND NOT d.datistemplate ORDER BY 1;")
+	// Every connectable application database is checked: a role can hold schema, table, sequence or default
+	// privileges there without any explicit entry in pg_database.datacl (PUBLIC's default CONNECT is enough to reach
+	// it). template0/template1 and the postgres maintenance database are left alone unless explicitly desired.
+	dbs, err := h.pgExec(ctx, "postgres", "SELECT DISTINCT d.datname FROM pg_database d WHERE d.datallowconn AND NOT d.datistemplate "+
+		"AND d.datname NOT IN ('template0', 'template1', 'postgres') ORDER BY d.datname;")
 	if err != nil {
 		return false, err
 	}
-	for _, d := range lines(granted) {
-		if _, keep := desired[d]; !keep {
-			if _, err := h.pgExec(ctx, "postgres", "REVOKE ALL PRIVILEGES ON DATABASE "+pgIdent(d)+" FROM "+u+";"); err != nil {
-				return false, err
-			}
+	for _, d := range lines(dbs) {
+		if d == "template0" || d == "template1" || d == "postgres" {
+			continue
+		}
+		if _, keep := desired[d]; keep {
+			continue
+		}
+		// Removed database: revoke database privileges and everything inside it, including default privileges.
+		if _, err := h.pgExec(ctx, "postgres", "REVOKE ALL PRIVILEGES ON DATABASE "+pgIdent(d)+" FROM "+u+";"); err != nil {
+			return false, err
+		}
+		if _, err := h.pgExec(ctx, d, pgSchemaRevoke(s.Username)); err != nil {
+			return false, err
 		}
 	}
 	for _, d := range grantKeys(desired) {
+		// Revoke first so a narrowed privilege list actually narrows and stale schema, table, sequence and default
+		// privileges are removed before the desired ones are granted.
+		if _, err := h.pgExec(ctx, "postgres", "REVOKE ALL PRIVILEGES ON DATABASE "+pgIdent(d)+" FROM "+u+";"); err != nil {
+			return false, err
+		}
+		if _, err := h.pgExec(ctx, d, pgSchemaRevoke(s.Username)); err != nil {
+			return false, err
+		}
 		privs := desired[d]
-		if len(privs) == 1 && privs[0] == "ALL PRIVILEGES" {
+		all := false
+		for _, p := range privs {
+			if p == "ALL PRIVILEGES" {
+				all = true
+				break
+			}
+		}
+		if all {
 			if _, err := h.pgExec(ctx, "postgres", "GRANT ALL PRIVILEGES ON DATABASE "+pgIdent(d)+" TO "+u+";"); err != nil {
 				return false, err
 			}
@@ -399,12 +471,16 @@ func (h *Helper) pgUserApply(ctx context.Context, s UserSpec, desired map[string
 			}
 			continue
 		}
-		pl := strings.Join(privs, ", ")
-		if _, err := h.pgExec(ctx, "postgres", "GRANT CONNECT ON DATABASE "+pgIdent(d)+" TO "+u+";"); err != nil {
-			return false, err
+		dbPrivs, tablePrivs := pgGrantPrivileges(privs)
+		if len(dbPrivs) > 0 {
+			if _, err := h.pgExec(ctx, "postgres", "GRANT "+strings.Join(dbPrivs, ", ")+" ON DATABASE "+pgIdent(d)+" TO "+u+";"); err != nil {
+				return false, err
+			}
 		}
-		if _, err := h.pgExec(ctx, d, pgSchemaGrants(s.Username, "USAGE", pl, false)); err != nil {
-			return false, err
+		if len(tablePrivs) > 0 {
+			if _, err := h.pgExec(ctx, d, pgSchemaGrants(s.Username, "USAGE", strings.Join(tablePrivs, ", "), false)); err != nil {
+				return false, err
+			}
 		}
 	}
 	return true, nil
