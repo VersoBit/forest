@@ -2,6 +2,7 @@
 
 namespace Forest\Servers\Http\Controllers\Api;
 
+use Forest\ControlPlane\Contracts\HostChannel;
 use Forest\Fleet\Contracts\AgentDirectory;
 use Forest\Fleet\Contracts\AgentUpgrades;
 use Forest\Fleet\Contracts\Exceptions\AgentUpgradeUnavailable;
@@ -9,6 +10,7 @@ use Forest\Identity\Contracts\AuditLog;
 use Forest\Identity\Contracts\CurrentOrganization;
 use Forest\Identity\Contracts\OrganizationAccess;
 use Forest\Kernel\Http\Controller;
+use Forest\Recovery\Contracts\OperatorOrganization;
 use Forest\Servers\Application\Actions\AddStackRuntimes;
 use Forest\Servers\Application\Actions\CreateServer;
 use Forest\Servers\Application\Actions\DeleteServer;
@@ -28,11 +30,15 @@ final class ServerApiController extends Controller
 {
     use PresentsServers;
 
+    /** The ControlPlane module's operator permission: "This machine" is an instance-operator action. */
+    private const CONTROL_PLANE_PERMISSION = 'controlplane.update';
+
     public function __construct(
         private readonly CurrentOrganization $organization,
         private readonly OrganizationAccess $access,
         private readonly AgentDirectory $agents,
         private readonly AgentUpgrades $upgrades,
+        private readonly OperatorOrganization $operator,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -59,15 +65,24 @@ final class ServerApiController extends Controller
         ]]);
     }
 
-    public function store(StoreServerRequest $request, CreateServer $create): JsonResponse
+    public function store(StoreServerRequest $request, CreateServer $create, HostChannel $host): JsonResponse
     {
         $organizationId = $this->organization->requireId();
         $this->access->authorize($request->user(), $organizationId, 'servers.create');
+        abort_if($request->boolean('control_plane_host') && ! $this->controlPlaneHostAllowed($request, $organizationId, $host), 403);
 
         $server = $create($organizationId, $request->user()?->getAuthIdentifier(), $request->validated());
         $server->load('phpVersions');
 
         return response()->json(['data' => [...$this->summary($server, null), 'install_command' => $server->isCustom() ? $server->install_command : null]], 201);
+    }
+
+    private function controlPlaneHostAllowed(Request $request, string $organizationId, HostChannel $host): bool
+    {
+        return $organizationId === $this->operator->id()
+            && $this->access->can($request->user(), $organizationId, self::CONTROL_PLANE_PERMISSION)
+            && $host->available()
+            && ! Server::query()->where('control_plane_host', true)->exists();
     }
 
     /**
