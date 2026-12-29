@@ -1,13 +1,11 @@
 package runtime
 
 import (
-	"archive/tar"
 	"bufio"
 	"compress/gzip"
 	"context"
 	"crypto/sha512"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -17,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/VersoBit/forest/agent/internal/archive"
 	"github.com/VersoBit/forest/agent/internal/commands"
 	"github.com/VersoBit/forest/agent/internal/hostfs"
 	"github.com/VersoBit/forest/agent/internal/system"
@@ -321,16 +320,16 @@ func (rt *Runtime) installToolchainTarball(ctx context.Context, st commands.Stre
 	}
 	defer os.RemoveAll(tmpDir)
 	fmt.Fprintf(st.Stdout(), "downloading %s\n", url)
-	archive := filepath.Join(tmpDir, path.Base(url))
-	if _, _, err := Download(ctx, rt.d.HTTP, url, wantSHA, archive, 0o644, nil); err != nil {
+	tarball := filepath.Join(tmpDir, path.Base(url))
+	if _, _, err := Download(ctx, rt.d.HTTP, url, wantSHA, tarball, 0o644, nil); err != nil {
 		return false, err
 	}
 	if integrity != "" {
-		if err := verifySHA512Integrity(archive, integrity); err != nil {
+		if err := verifySHA512Integrity(tarball, integrity); err != nil {
 			return false, err
 		}
 	}
-	f, err := os.Open(archive)
+	f, err := os.Open(tarball)
 	if err != nil {
 		return false, err
 	}
@@ -423,93 +422,5 @@ func ExtractTarGz(r io.Reader, dst string, strip int) error {
 
 // ExtractTar is ExtractTarGz without decompression.
 func ExtractTar(r io.Reader, dst string, strip int) error {
-	if err := os.MkdirAll(dst, 0o755); err != nil {
-		return err
-	}
-	root, err := filepath.Abs(dst)
-	if err != nil {
-		return err
-	}
-	inside := func(p string) bool {
-		return p == root || strings.HasPrefix(p, root+string(filepath.Separator))
-	}
-	tr := tar.NewReader(r)
-	for {
-		h, err := tr.Next()
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		name := h.Name
-		if strings.HasPrefix(name, "/") {
-			return fmt.Errorf("tar: absolute path %q", name)
-		}
-		for _, part := range strings.Split(name, "/") {
-			if part == ".." {
-				return fmt.Errorf("tar: path traversal in %q", name)
-			}
-		}
-		parts := strings.Split(strings.Trim(path.Clean(name), "/"), "/")
-		if len(parts) <= strip {
-			continue
-		}
-		rel := filepath.Join(parts[strip:]...)
-		target := filepath.Join(root, rel)
-		if !inside(target) {
-			return fmt.Errorf("tar: path escapes destination: %q", name)
-		}
-		mode := os.FileMode(h.Mode).Perm()
-		switch h.Typeflag {
-		case tar.TypeDir:
-			if err := os.MkdirAll(target, mode|0o700); err != nil {
-				return err
-			}
-		case tar.TypeReg:
-			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-				return err
-			}
-			f, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
-			if err != nil {
-				return err
-			}
-			if _, err := io.Copy(f, tr); err != nil {
-				f.Close()
-				return err
-			}
-			if err := f.Close(); err != nil {
-				return err
-			}
-		case tar.TypeSymlink:
-			if filepath.IsAbs(h.Linkname) {
-				return fmt.Errorf("tar: absolute symlink %q -> %q", name, h.Linkname)
-			}
-			if !inside(filepath.Join(filepath.Dir(target), h.Linkname)) {
-				return fmt.Errorf("tar: symlink escapes destination: %q -> %q", name, h.Linkname)
-			}
-			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-				return err
-			}
-			os.Remove(target)
-			if err := os.Symlink(h.Linkname, target); err != nil {
-				return err
-			}
-		case tar.TypeLink:
-			lp := strings.Split(strings.Trim(path.Clean(h.Linkname), "/"), "/")
-			if len(lp) <= strip || strings.Contains(h.Linkname, "..") {
-				return fmt.Errorf("tar: bad hardlink %q", h.Linkname)
-			}
-			src := filepath.Join(root, filepath.Join(lp[strip:]...))
-			if !inside(src) {
-				return fmt.Errorf("tar: hardlink escapes destination: %q", h.Linkname)
-			}
-			os.Remove(target)
-			if err := os.Link(src, target); err != nil {
-				return err
-			}
-		default:
-			// devices, fifos etc. are skipped
-		}
-	}
+	return archive.Extract(r, dst, archive.Options{Strip: strip, AllowExternalSymlinks: false})
 }

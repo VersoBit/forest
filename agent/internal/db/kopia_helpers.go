@@ -4,10 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/VersoBit/forest/agent/internal/commands"
 	"github.com/VersoBit/forest/agent/internal/docker"
@@ -171,38 +168,10 @@ type DrillSpec struct {
 
 // Validate checks a DrillSpec.
 func (p DrillSpec) Validate() error {
-	if err := checkID("drill", p.Drill); err != nil {
+	if err := validateDrill(p.Drill, p.Instance, p.Database, p.Checks); err != nil {
 		return err
 	}
-	if err := checkEngine(p.Instance.Engine); err != nil {
-		return err
-	}
-	if !versionRe.MatchString(p.Instance.Version) {
-		return payloadErr("invalid instance.version %q", p.Instance.Version)
-	}
-	if p.Instance.Image == "" || strings.ContainsAny(p.Instance.Image, " \t\n@") {
-		return payloadErr("invalid instance.image %q", p.Instance.Image)
-	}
-	if !digestRe.MatchString(p.Instance.Digest) {
-		return payloadErr("instance.digest: a pinned sha256 digest is required")
-	}
-	if p.Instance.MemoryBytes < 32<<20 {
-		return payloadErr("instance.memory_bytes must be at least 32 MiB")
-	}
-	if p.Instance.CPUs < 0 || p.Instance.CPUs > 64 {
-		return payloadErr("instance.cpus must be between 0 and 64")
-	}
-	if !isKeyValue(p.Instance.Engine) {
-		if err := checkIdent("database", p.Database); err != nil {
-			return err
-		}
-	} else if p.Checks.Query != "" {
-		return payloadErr("checks.query: Redis / Valkey have no check query")
-	}
-	if p.UncompressedBytes < 0 || p.Checks.TolerancePercent < 0 || p.Checks.TolerancePercent > 100 {
-		return payloadErr("sizes and the tolerance must be positive (tolerance at most 100)")
-	}
-	return nil
+	return validateDrillSizes(0, p.UncompressedBytes, p.Checks.TolerancePercent)
 }
 
 // RunDrillFromStream runs the standard throwaway container restore drill using a plaintext stream supplied by open.
@@ -214,122 +183,8 @@ func (db *DB) RunDrillFromStream(
 	open func(ctx context.Context) (io.ReadCloser, func() error, error),
 	st commands.Stream,
 ) (DrillResult, error) {
-	start := time.Now()
 	if err := p.Validate(); err != nil {
 		return DrillResult{}, err
 	}
-	res := DrillResult{Status: "passed", Checks: []DrillCheck{}}
-	dp := DrillPayload{
-		Drill:             p.Drill,
-		Instance:          p.Instance,
-		Database:          p.Database,
-		UncompressedBytes: p.UncompressedBytes,
-		Checks:            p.Checks,
-		RegistryAuth:      p.RegistryAuth,
-	}
-	if reason := db.drillRoom(dp); reason != "" {
-		res.Status, res.Reason = "skipped", reason
-		fmt.Fprintf(st.Stdout(), "drill skipped: %s\n", reason)
-		return res, nil
-	}
-	name := drillContainer(p.Drill)
-	spec := InstanceSpec{ID: p.Drill, Engine: p.Instance.Engine, Version: p.Instance.Version, Image: p.Instance.Image, Digest: p.Instance.Digest}
-	if _, err := db.ensureImage(ctx, spec, p.RegistryAuth, st); err != nil {
-		return DrillResult{}, err
-	}
-	dir := db.d.FS.P(filepath.Join(db.d.DrillRoot, p.Drill))
-	secrets := db.d.FS.P(filepath.Join(db.d.SecretsDir, name))
-	defer func() {
-		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
-		defer cancel()
-		if err := db.d.Docker.ContainerRemove(cctx, name); err != nil {
-			fmt.Fprintf(st.Stderr(), "removing %s: %v\n", name, err)
-		}
-		_ = os.Chmod(secrets, 0o700)
-		_ = os.RemoveAll(secrets)
-		if err := os.RemoveAll(dir); err != nil {
-			fmt.Fprintf(st.Stderr(), "removing %s: %v\n", dir, err)
-		}
-		fmt.Fprintf(st.Stdout(), "removed %s and its data\n", name)
-	}()
-	_ = db.d.Docker.ContainerRemove(ctx, name)
-	if err := db.prepareDrill(dir, secrets, p.Instance.Engine); err != nil {
-		return DrillResult{}, err
-	}
-	id, err := db.d.Docker.ContainerCreate(ctx, name, db.drillBody(dp, spec, dir, secrets))
-	if err != nil {
-		return DrillResult{}, err
-	}
-	if err := db.d.Docker.ContainerStart(ctx, id); err != nil {
-		return DrillResult{}, err
-	}
-	fmt.Fprintf(st.Stdout(), "started %s (%s %s, %d MiB)\n", name, p.Instance.Engine, p.Instance.Version, p.Instance.MemoryBytes>>20)
-	if _, err := db.awaitHealthy(ctx, name); err != nil {
-		return DrillResult{}, err
-	}
-
-	if verify != nil {
-		t := time.Now()
-		err := verify(ctx)
-		res.DownloadMS = time.Since(t).Milliseconds()
-		if err != nil {
-			res.add("download", false, "%v", err)
-			return db.drillDone(res, start, st), nil
-		}
-	}
-
-	t := time.Now()
-	rc, wait, err := open(ctx)
-	if err != nil {
-		res.add("restore", false, "%v", err)
-		return db.drillDone(res, start, st), nil
-	}
-	n, restoreErr := db.restoreStreamInto(ctx, name, p.Instance.Engine, p.Database, "", false, rc, st)
-	_ = rc.Close()
-	if wait != nil {
-		if werr := wait(); restoreErr == nil {
-			restoreErr = werr
-		}
-	}
-	res.RestoreMS = time.Since(t).Milliseconds()
-	if restoreErr != nil {
-		res.add("restore", false, "%v", restoreErr)
-		return db.drillDone(res, start, st), nil
-	}
-	res.add("restore", true, "%d bytes restored in %s", n, time.Duration(res.RestoreMS)*time.Millisecond)
-
-	counts, err := db.containerCounts(ctx, name, p.Instance.Engine, p.Database)
-	if err != nil {
-		res.add("tables", false, "counting rows: %v", err)
-		return db.drillDone(res, start, st), nil
-	}
-	tol := p.Checks.TolerancePercent
-	if tol == 0 {
-		tol = 10
-	}
-	if isKeyValue(p.Instance.Engine) {
-		got := sum(counts)
-		res.Tables = got
-		res.add("keys", got > 0, "%d keys", got)
-		if len(p.Checks.TableCounts) > 0 {
-			want := sum(p.Checks.TableCounts)
-			res.add("key_count", within(got, want, tol), "%d keys, %d when backed up (±%g%%)", got, want, tol)
-		}
-	} else {
-		res.Tables = int64(len(counts))
-		res.add("tables", len(counts) > 0, "%d tables", len(counts))
-		if len(p.Checks.TableCounts) > 0 {
-			ok, detail := compareLargest(counts, p.Checks.TableCounts, tol, 10)
-			res.add("row_counts", ok, "%s", detail)
-		}
-		if p.Checks.Query != "" {
-			rows, err := db.checkQuery(ctx, name, p.Database, p.Checks.Query)
-			if err != nil {
-				res.add("query", false, "%v", err)
-			} else {
-				res.add("query", rows > 0, "%d rows", rows)
-			}
-		}
-	}
-	return db.drillDone(res, start, st), nil
+	return db.runDrill(ctx, p, 0, drillSource{verify: verify, open: open}, st)
 }
