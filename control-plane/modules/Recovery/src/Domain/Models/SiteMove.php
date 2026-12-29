@@ -2,8 +2,6 @@
 
 namespace Forest\Recovery\Domain\Models;
 
-use Illuminate\Database\Eloquent\Concerns\HasUlids;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 /**
@@ -37,10 +35,8 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $finished_at
  * @property Carbon $created_at
  */
-class SiteMove extends Model
+class SiteMove extends StepRun
 {
-    use HasUlids;
-
     public const STEPS = [
         'check' => 'Check the new server',
         'add_target' => 'Add the new server',
@@ -50,44 +46,10 @@ class SiteMove extends Model
         'cleanup' => 'Clean up',
     ];
 
-    /** Item states that let a step finish. */
-    public const DONE = ['succeeded', 'skipped', 'manual'];
-
     /** A move that holds the site (one at a time per site). */
     public const ACTIVE = ['queued', 'running', 'failed'];
 
     protected $table = 'recovery_site_moves';
-
-    /** @var list<string> */
-    protected $guarded = [];
-
-    /**
-     * @return array<string, string>
-     */
-    protected function casts(): array
-    {
-        return [
-            'steps' => 'array',
-            'finished_at' => 'datetime',
-        ];
-    }
-
-    public function isRunning(): bool
-    {
-        return $this->status === 'running';
-    }
-
-    /** @return array{key: string, title: string, status: string, message: ?string, items: list<array<string, mixed>>}|null */
-    public function step(string $key): ?array
-    {
-        foreach ($this->steps as $step) {
-            if ($step['key'] === $key) {
-                return $step;
-            }
-        }
-
-        return null;
-    }
 
     /** Past the point of no return: the new server leads the site (the cutover switched it). */
     public function switched(): bool
