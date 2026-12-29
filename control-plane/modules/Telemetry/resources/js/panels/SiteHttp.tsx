@@ -14,7 +14,6 @@ import {
 } from '@/components/forest';
 import { RANGES, RangeToolbar, type Range } from '@/components/range-toolbar';
 import { useJson } from '@/hooks/use-json';
-import { usePolledJson } from '@/hooks/use-polled-json';
 import { errorMessage, requestJson } from '@/lib/http';
 import { combine, latest } from '@/lib/metrics';
 import { ipActionsFor, type IpAction, type IpActionProps } from '@/lib/registry';
@@ -87,7 +86,12 @@ export default function SiteHttp({ siteId, can }: { siteId: string; can: (permis
     const [server, setServer] = useState<string>(ALL);
     const base = `/telemetry/sites/${encodeURIComponent(siteId)}`;
     const query = useMemo(() => queryString({ range, server: server === ALL ? null : server }), [range, server]);
-    const { data, error, loading, reload } = usePolledJson<HttpData>(`${base}/http/data${query}`, { interval: 60_000 });
+    const {
+        data,
+        rawError: error,
+        loading,
+        reload,
+    } = useJson<HttpData>(`${base}/http/data${query}`, { interval: 60_000, unwrap: false, cache: false });
 
     const requests = useMemo(() => statusPoints(data?.charts.requests), [data]);
     const bytes = useMemo(() => bytePoints(data?.charts.bytes), [data]);

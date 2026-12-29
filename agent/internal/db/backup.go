@@ -387,10 +387,9 @@ func (db *DB) restoreInto(ctx context.Context, container, engine, database, owne
 	if isKeyValue(engine) {
 		return in.n, in.check(db.restoreKeyValue(ctx, container, in, st))
 	}
-	if err := db.restoreSQL(ctx, container, engine, database, owner, swap, in, st); err != nil {
-		if err := in.check(err); err != nil {
-			return 0, fmt.Errorf("restore into %s: %w", database, err)
-		}
+	err = db.restoreSQL(ctx, container, engine, database, owner, swap, in, st)
+	if err := in.check(err); err != nil {
+		return 0, fmt.Errorf("restore into %s: %w", database, err)
 	}
 	return in.n, nil
 }
