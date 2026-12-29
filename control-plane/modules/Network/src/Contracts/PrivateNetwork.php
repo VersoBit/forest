@@ -11,12 +11,6 @@ use Forest\Network\Contracts\Data\PrivateNetworkMembership;
 interface PrivateNetwork
 {
     /**
-     * The server's bare private IPv4 address (e.g. "10.90.0.3") in $networkId, or in the oldest
-     * network it belongs to when null. Null when the server is in no (matching) private network.
-     */
-    public function addressOf(string $serverId, ?string $networkId = null): ?string;
-
-    /**
      * @return list<PrivateNetworkMembership> oldest network first
      */
     public function networksOf(string $serverId): array;

@@ -186,11 +186,6 @@ final class FakeSourceControlGateway implements SourceControlGateway
         return $paths;
     }
 
-    public function cloneUrl(string $connectionId, string $repository): string
-    {
-        return "git@github.com:{$repository}.git";
-    }
-
     /** @var list<array{repo: string, key: string}> checkout credentials lookups */
     public array $checkoutCredentialsCalls = [];
 
@@ -205,7 +200,7 @@ final class FakeSourceControlGateway implements SourceControlGateway
             ($this->checkoutCredentialsHook)($connectionId, $repository, $deployKeyId);
         }
 
-        return new CheckoutCredentials($this->cloneUrl($connectionId, $repository), 'PRIVATE');
+        return new CheckoutCredentials("git@github.com:{$repository}.git", 'PRIVATE');
     }
 
     /** @var array<string, array{repository: string, number: int, body: string}> pull request comments by id */

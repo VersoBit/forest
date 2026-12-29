@@ -118,7 +118,7 @@ final class PlanPullRequest implements ShouldQueue
                 }
 
                 $risky = $risky || $plan->changes->isRisky();
-                $sections[] = "### {$environment->name}\n\n".$this->planText($plan, $validation, $source->experimental);
+                $sections[] = "### {$environment->name}\n\n".$this->planText($plan, $validation);
             }
         }
 
@@ -178,7 +178,7 @@ final class PlanPullRequest implements ShouldQueue
         return "**{$path} is invalid:**\n\n".implode("\n", $lines);
     }
 
-    private function planText(Plan $plan, Validation $validation, bool $experimental): string
+    private function planText(Plan $plan, Validation $validation): string
     {
         $summary = $plan->changes->summary();
         $text = sprintf('%d to create, %d to update, %d to delete, %d to detach, %d unchanged.', $summary['create'], $summary['update'], $summary['delete'], $summary['detach'], $summary['noop']);

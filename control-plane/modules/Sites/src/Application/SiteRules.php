@@ -4,7 +4,6 @@ namespace Forest\Sites\Application;
 
 use Forest\Fleet\Contracts\AgentDirectory;
 use Forest\Servers\Contracts\Data\ServerData;
-use Forest\Servers\Contracts\FrankenPhpRuntime;
 use Forest\Servers\Contracts\PhpRuntime;
 use Forest\Servers\Contracts\ServerDirectory;
 use Forest\Servers\Contracts\ServerStatus;
@@ -227,14 +226,6 @@ final class SiteRules
         if ($this->sourceControl->connection($connectionId)?->organizationId !== $organizationId) {
             throw ValidationException::withMessages(['source_connection_id' => 'Unknown source control connection.']);
         }
-    }
-
-    /**
-     * Whether a PHP site needs a dedicated FrankenPHP process instead of the shared edge interpreter.
-     */
-    public function requiresDedicatedFrankenPhp(SiteRuntime $runtime, ?string $phpVersion): bool
-    {
-        return FrankenPhpRuntime::requiresDedicatedProcess($runtime->value, $phpVersion);
     }
 
     /**
