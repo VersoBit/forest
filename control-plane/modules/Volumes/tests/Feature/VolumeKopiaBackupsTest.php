@@ -7,6 +7,7 @@ use Forest\Databases\Domain\Models\StorageProvider;
 use Forest\Databases\Infrastructure\Kopia\KopiaRunner;
 use Forest\Identity\Contracts\Role;
 use Forest\Kernel\Network\EndpointGuard;
+use Forest\Volumes\Application\AgentCommands;
 use Forest\Volumes\Contracts\AttachableType;
 use Forest\Volumes\Contracts\VolumeKind;
 use Forest\Volumes\Domain\Models\Attachment;
@@ -87,6 +88,22 @@ beforeEach(function () {
 
 afterEach(fn () => Carbon::setTestNow());
 
+it('gives kopia volume commands the four-hour timeout and honors config overrides', function () {
+    expect(AgentCommands::timeout('kopia.volume.backup'))->toBe(4 * 3600)
+        ->and(AgentCommands::timeout('kopia.volume.restore'))->toBe(4 * 3600)
+        ->and(AgentCommands::timeout('kopia.volume.drill'))->toBe(4 * 3600);
+
+    config([
+        'volumes.timeouts.archive' => 7200,
+        'volumes.timeouts.restore' => 3600,
+        'volumes.timeouts.drill' => 1800,
+    ]);
+
+    expect(AgentCommands::timeout('kopia.volume.backup'))->toBe(7200)
+        ->and(AgentCommands::timeout('kopia.volume.restore'))->toBe(3600)
+        ->and(AgentCommands::timeout('kopia.volume.drill'))->toBe(1800);
+});
+
 it('snapshots a docker volume via Kopia, browses and restores selected paths safely, drills, and deletes', function () {
     $this->post("/volumes/{$this->volume->id}/backups", [
         'backend' => 'kopia',
@@ -95,6 +112,7 @@ it('snapshots a docker volume via Kopia, browses and restores selected paths saf
 
     $command = $this->agents->last('kopia.volume.backup');
     expect(volumes_schema_errors($command))->toBe([])
+        ->and($command['timeout'])->toBe(4 * 3600)
         ->and($command['payload']['kopia']['password'])->toBe($this->repo->repository_password);
 
     $this->agents->succeed($command['handle'], [

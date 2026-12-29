@@ -71,7 +71,14 @@ final class AgentCommands
 
     public static function timeout(string $type): int
     {
-        return max(30, (int) config('volumes.timeouts.'.str_replace('volume.', '', $type), 600));
+        $key = match ($type) {
+            'kopia.volume.backup' => 'archive',
+            'kopia.volume.restore' => 'restore',
+            'kopia.volume.drill' => 'drill',
+            default => str_replace('volume.', '', $type),
+        };
+
+        return max(30, (int) config('volumes.timeouts.'.$key, 600));
     }
 
     /**

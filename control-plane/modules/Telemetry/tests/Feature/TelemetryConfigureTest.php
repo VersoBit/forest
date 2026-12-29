@@ -1,5 +1,8 @@
 <?php
 
+use Forest\Deployments\Domain\Enums\ReleaseStatus;
+use Forest\Deployments\Domain\Models\Release;
+use Forest\Deployments\Domain\Models\ServerRelease;
 use Forest\Fleet\Domain\Models\Command;
 use Forest\Identity\Contracts\Role;
 use Forest\Identity\Domain\Models\AuditEntry;
@@ -126,6 +129,59 @@ it('includes organization overrides, the bearer token and sites from the ServerS
         ->and($payload['metrics']['interval_s'])->toBe(30)
         ->and($payload['sites'])->toBe([['slug' => 'shop-example-com', 'site_id' => '01JSQTE000000000000000000A', 'environment' => 'production', 'deployment_id' => '01JDEP0000000000000000000A', 'unix_user' => 'shop', 'isolated' => true, 'runtime' => 'php-fpm']])
         ->and($payload['log_sources'])->toBe([['path' => '/srv/forest/sites/shop-example-com/shared/storage/logs/*.log', 'site' => 'shop-example-com', 'format' => 'json']]);
+});
+
+it('keeps an isolated site\'s flag when labeling its live release', function () {
+    $server = telemetry_server($this->organization->id);
+    fleet_enroll($this->organization->id, $server->id, ['features' => ['telemetry.workloads', 'telemetry.workloads.shared']]);
+    app()->instance(ServerSites::class, new class implements ServerSites
+    {
+        public function forServer(string $serverId): array
+        {
+            return [new SiteTelemetryTarget('01jsqte000000000000000000a', 'iso', 'production', unixUser: 'iso', runtime: 'php-fpm', isolated: true)];
+        }
+    });
+
+    Release::query()->create([
+        'id' => '01jder0000000000000000000a',
+        'organization_id' => $this->organization->id,
+        'site_id' => '01jsqte000000000000000000a',
+        'deployment_id' => '01jdep0000000000000000000a',
+        'status' => ReleaseStatus::Active,
+    ]);
+    ServerRelease::record('01jsqte000000000000000000a', $server->id, '01jder0000000000000000000a', '01jdep0000000000000000000a');
+
+    app(TelemetryConfigurator::class)->reconfigure($server->id);
+    $payload = telemetry_payload(telemetry_commands($server->id)[0]);
+
+    expect(fleet_schema_errors('commands/telemetry.configure.schema.json', $payload))->toBe([])
+        ->and($payload['sites'][0])->toBe([
+            'slug' => 'iso',
+            'site_id' => '01JSQTE000000000000000000A',
+            'environment' => 'production',
+            'deployment_id' => '01JDEP0000000000000000000A',
+            'release_id' => '01JDER0000000000000000000A',
+            'unix_user' => 'iso',
+            'isolated' => true,
+            'runtime' => 'php-fpm',
+        ]);
+
+    $older = telemetry_server($this->organization->id);
+    fleet_enroll($this->organization->id, $older->id, ['features' => ['telemetry.workloads']]);
+    ServerRelease::record('01jsqte000000000000000000a', $older->id, '01jder0000000000000000000a', '01jdep0000000000000000000a');
+
+    app(TelemetryConfigurator::class)->reconfigure($older->id);
+    $olderPayload = telemetry_payload(telemetry_commands($older->id)[0]);
+
+    expect($olderPayload['sites'][0])->toBe([
+        'slug' => 'iso',
+        'site_id' => '01JSQTE000000000000000000A',
+        'environment' => 'production',
+        'deployment_id' => '01JDEP0000000000000000000A',
+        'release_id' => '01JDER0000000000000000000A',
+        'unix_user' => 'iso',
+        'runtime' => 'php-fpm',
+    ]);
 });
 
 it('sends a non-isolated site\'s shared user only to agents that attribute its processes per site', function () {
