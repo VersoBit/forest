@@ -7,9 +7,9 @@ use Forest\Deployments\Contracts\DeploymentDirectory;
 use Forest\Deployments\Contracts\DeploymentTrigger;
 use Forest\Edge\Contracts\DnsCheck;
 use Forest\Edge\Contracts\DomainRecords;
-use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
 use Forest\Identity\Contracts\AuditLog;
 use Forest\Recovery\Domain\Models\SiteMove;
+use Forest\Recovery\Domain\Models\StepRun;
 use Forest\Servers\Contracts\Data\ServerData;
 use Forest\Servers\Contracts\ServerDirectory;
 use Forest\Sites\Contracts\Data\SiteData;
@@ -19,7 +19,6 @@ use Forest\Sites\Contracts\SiteRuntime;
 use Forest\Sites\Contracts\TargetStatus;
 use Forest\Volumes\Contracts\VolumeRecovery;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -31,7 +30,7 @@ use Throwable;
  * start or retry and every minute (AdvanceSiteMoves), which also starts the next queued move of a "Move all sites".
  * A failed item stops the move there until it is retried or cancelled; nothing before it is redone.
  */
-final class SiteMoveRunner
+final class SiteMoveRunner extends StepRunner
 {
     /** How long the old server keeps serving a stateless site whose DNS still points at it. */
     private const DNS_GRACE_HOURS = 48;
@@ -43,12 +42,14 @@ final class SiteMoveRunner
         private readonly SiteRelocation $relocation,
         private readonly DatabaseRecovery $databases,
         private readonly VolumeRecovery $volumes,
-        private readonly DeploymentTrigger $deploys,
-        private readonly DeploymentDirectory $deployments,
         private readonly DomainRecords $domains,
         private readonly DnsCheck $dns,
-        private readonly AuditLog $audit,
-    ) {}
+        DeploymentTrigger $deploys,
+        DeploymentDirectory $deployments,
+        AuditLog $audit,
+    ) {
+        parent::__construct($deploys, $deployments, $audit);
+    }
 
     /**
      * Start a move now, or queue it ($batchId: a "Move all sites", started one after another).
@@ -161,14 +162,6 @@ final class SiteMoveRunner
         }
     }
 
-    /** Failed items of a step go back to pending; the move runs again from there. */
-    public function retry(SiteMove $move, string $stepKey): void
-    {
-        Cache::lock("recovery:site-move:{$move->id}", 120)->block(30, fn () => $this->reset($move->refresh(), $stepKey));
-        $this->audit->record('recovery.site_move_retried', 'site', $move->site_id, ['move_id' => $move->id, 'step' => $stepKey], $move->organization_id);
-        $this->advance($move);
-    }
-
     /**
      * Give up on a queued or failed move before its cutover. Nothing moved yet: the new server leaves the site again.
      *
@@ -176,7 +169,7 @@ final class SiteMoveRunner
      */
     public function cancel(SiteMove $move): void
     {
-        Cache::lock("recovery:site-move:{$move->id}", 120)->block(30, function () use ($move) {
+        Cache::lock($this->runLockKey($move), 120)->block(30, function () use ($move) {
             $move->refresh();
 
             if (! in_array($move->status, ['queued', 'failed'], true)) {
@@ -212,7 +205,7 @@ final class SiteMoveRunner
      */
     public function abandon(SiteMove $move, ?string $actorId = null): void
     {
-        Cache::lock("recovery:site-move:{$move->id}", 120)->block(30, function () use ($move) {
+        Cache::lock($this->runLockKey($move), 120)->block(30, function () use ($move) {
             $move->refresh();
 
             if ($move->status !== 'failed') {
@@ -226,123 +219,75 @@ final class SiteMoveRunner
         $this->kick();
     }
 
-    private function reset(SiteMove $move, string $stepKey): void
+    protected function flowKey(): string
     {
-        $steps = $move->steps;
-
-        foreach ($steps as $i => $step) {
-            if ($step['key'] !== $stepKey) {
-                continue;
-            }
-
-            if ($step['status'] !== 'failed') {
-                throw ValidationException::withMessages(['step' => 'Only a failed step can be retried.']);
-            }
-
-            foreach ($step['items'] as $j => $item) {
-                if ($item['state'] === 'failed') {
-                    // An item retries the phase it failed in (a database's backup, container or restore).
-                    $steps[$i]['items'][$j] = [...$item, 'state' => 'pending', 'message' => null, 'retry' => true];
-                }
-            }
-
-            $steps[$i]['status'] = 'running';
-            $steps[$i]['message'] = null;
-        }
-
-        $move->forceFill(['steps' => $steps, 'status' => 'running', 'finished_at' => null])->save();
+        return 'site-move';
     }
 
-    public function advance(SiteMove $move): void
+    /** @return array{0: string, 1: string} */
+    protected function auditSubject(StepRun $run): array
     {
-        Cache::lock("recovery:site-move:{$move->id}", 120)->get(function () use ($move) {
-            $move->refresh();
+        assert($run instanceof SiteMove);
 
-            if (! $move->isRunning()) {
-                return;
-            }
+        return ['site', $run->site_id];
+    }
 
-            $steps = $move->steps;
+    /** @return array<string, string> */
+    protected function auditContext(StepRun $run): array
+    {
+        return ['move_id' => $run->id];
+    }
 
-            foreach ($steps as $i => $step) {
-                if ($step['status'] === 'succeeded') {
-                    continue;
-                }
+    protected function failureLogMessage(): string
+    {
+        return 'Site move step failed.';
+    }
 
-                $move->current_step = $step['key'];
-                $move->steps = $steps;
-                $steps[$i] = $this->runStep($move, $step);
-                $move->forceFill(['steps' => $steps])->save();
+    protected function agentUnavailableMessage(StepRun $run): string
+    {
+        return 'A server agent is not connected.';
+    }
 
-                if ($steps[$i]['status'] !== 'succeeded') {
-                    break;
-                }
-            }
+    /**
+     * @param  array<string, mixed>  $item
+     * @return array<string, mixed>
+     */
+    protected function runItem(StepRun $run, string $stepKey, array $item): array
+    {
+        assert($run instanceof SiteMove);
 
-            $statuses = array_column($steps, 'status');
-            $status = match (true) {
-                in_array('failed', $statuses, true) => 'failed',
-                array_unique($statuses) === ['succeeded'] => 'succeeded',
-                default => 'running',
-            };
-
-            $move->forceFill(['status' => $status, 'finished_at' => $status === 'running' ? null : now()])->save();
-
-            if ($status !== 'running') {
-                $this->audit->record("recovery.site_move_{$status}", 'site', $move->site_id, ['move_id' => $move->id, 'step' => $move->current_step], $move->organization_id);
-            }
-        });
-
-        if ($move->status === 'succeeded') {
-            $this->kick();
-        }
+        return match ($stepKey) {
+            'check' => $this->check($run),
+            'add_target' => $this->addTarget($run, $item),
+            'databases' => $this->database($run, $item),
+            'volumes' => $this->volume($run, $item),
+            // The switch first; the domain items it adds are only re-checked (Cloudflare records syncing).
+            'cutover' => ($item['id'] ?? null) === 'switch' ? $this->cutover($run, $item) : $this->domainState($run, $item),
+            'cleanup' => $this->cleanup($run, $item),
+        } + $item;
     }
 
     /**
      * @param  array{key: string, title: string, status: string, message: ?string, items: list<array<string, mixed>>}  $step
      * @return array{key: string, title: string, status: string, message: ?string, items: list<array<string, mixed>>}
      */
-    private function runStep(SiteMove $move, array $step): array
+    protected function extendStep(StepRun $run, array $step): array
     {
-        foreach ($step['items'] as $j => $item) {
-            if (in_array($item['state'], [...SiteMove::DONE, 'failed'], true)) {
-                continue;
-            }
-
-            try {
-                $step['items'][$j] = match ($step['key']) {
-                    'check' => $this->check($move),
-                    'add_target' => $this->addTarget($move, $item),
-                    'databases' => $this->database($move, $item),
-                    'volumes' => $this->volume($move, $item),
-                    // The switch first; the domain items it adds are only re-checked (Cloudflare records syncing).
-                    'cutover' => ($item['id'] ?? null) === 'switch' ? $this->cutover($move, $item) : $this->domainState($move, $item),
-                    'cleanup' => $this->cleanup($move, $item),
-                } + $item;
-            } catch (ValidationException $e) {
-                $step['items'][$j] = [...$item, 'state' => 'failed', 'message' => (string) collect($e->errors())->flatten()->first()];
-            } catch (AgentUnavailable) {
-                $step['items'][$j] = [...$item, 'state' => 'failed', 'message' => 'A server agent is not connected.'];
-            } catch (Throwable $e) {
-                report($e);
-                Log::warning('Site move step failed.', ['move_id' => $move->id, 'step' => $step['key'], 'item' => $item['id'] ?? null]);
-                $step['items'][$j] = [...$item, 'state' => 'failed', 'message' => 'Unexpected error: '.mb_substr($e->getMessage(), 0, 300)];
-            }
-        }
+        assert($run instanceof SiteMove);
 
         // The cutover's domains are only known once it switched (generated names are renamed then).
         if ($step['key'] === 'cutover' && ($step['items'][0]['state'] ?? null) === 'succeeded' && count($step['items']) === 1) {
-            array_push($step['items'], ...$this->domainItems($move, (array) ($step['items'][0]['renamed'] ?? [])));
+            array_push($step['items'], ...$this->domainItems($run, (array) ($step['items'][0]['renamed'] ?? [])));
         }
 
-        $states = array_column($step['items'], 'state');
-        $step['status'] = match (true) {
-            in_array('failed', $states, true) => 'failed',
-            array_diff($states, SiteMove::DONE) === [] => 'succeeded',
-            default => 'running',
-        };
-
         return $step;
+    }
+
+    protected function afterAdvance(StepRun $run): void
+    {
+        if ($run->status === 'succeeded') {
+            $this->kick();
+        }
     }
 
     /**
@@ -395,7 +340,7 @@ final class SiteMoveRunner
             $item = [...$item, 'phase' => 'deploy', 'state' => 'pending'];
         }
 
-        return $this->deploy($move, $item, "Moving to {$move->target_server_name}");
+        return $this->deployAndPoll($move->site_id, $move->requested_by, $item, "Moving to {$move->target_server_name}", announceSucceeded: true);
     }
 
     /**
@@ -513,7 +458,7 @@ final class SiteMoveRunner
                 $item = [...$item, 'phase' => 'deploy', 'state' => 'pending'];
             }
 
-            return $this->deploy($move, $item, "Moved to {$move->target_server_name}");
+            return $this->deployAndPoll($move->site_id, $move->requested_by, $item, "Moved to {$move->target_server_name}", announceSucceeded: true);
         } catch (ValidationException $e) {
             return [...$item, 'state' => 'failed', 'message' => (string) collect($e->errors())->flatten()->first()];
         } catch (Throwable $e) {
@@ -533,14 +478,7 @@ final class SiteMoveRunner
     {
         $record = collect($this->domains->forSites([$move->site_id]))->firstWhere('name', $item['id']);
 
-        return match (true) {
-            $record === null => [...$item, 'state' => 'skipped', 'message' => 'The domain was removed.'],
-            $record['status'] === 'synced' => [...$item, 'state' => 'succeeded', 'message' => 'Forest moved its DNS record to the new server.'],
-            in_array($record['status'], ['conflict', 'error'], true) => [...$item, 'state' => 'failed', 'message' => "Its Cloudflare record is in {$record['status']}: see the domain's settings."],
-            $record['status'] === 'pending' => [...$item, 'state' => 'running', 'message' => 'Updating its DNS record at Cloudflare.'],
-            // In a managed zone but no record (yet): the user's turn, like any other domain.
-            default => [...$item, 'state' => 'manual', 'message' => 'Forest keeps no DNS record for it: point it at the new server.'],
-        };
+        return [...$item, ...self::domainRecordState($record, managedOnly: false, manualMessage: 'Forest keeps no DNS record for it: point it at the new server.')];
     }
 
     /**
@@ -621,41 +559,6 @@ final class SiteMoveRunner
     }
 
     /**
-     * Deploy the site (once per item) and wait for it; never deployed: nothing to do.
-     *
-     * @param  array<string, mixed>  $item
-     * @return array<string, mixed>
-     */
-    private function deploy(SiteMove $move, array $item, string $message): array
-    {
-        $current = $this->deployments->currentForSites([$move->site_id])[$move->site_id] ?? null;
-
-        if ($item['state'] === 'pending') {
-            if ($current === null) {
-                return [...$item, 'state' => 'succeeded', 'message' => 'Never deployed: its first deploy goes to the new server.'];
-            }
-
-            $id = $this->deploys->deploy($move->site_id, $move->requested_by, message: $message);
-            $item = [...$item, 'state' => 'running', 'deployment' => $id, 'since' => now()->getTimestamp()];
-            $current = $this->deployments->currentForSites([$move->site_id])[$move->site_id] ?? $current;
-        }
-
-        if ($current === null) {
-            return [...$item, 'state' => 'failed', 'message' => 'The deployment disappeared.'];
-        }
-
-        // A newer deployment than ours (someone deployed meanwhile) settles it too.
-        $ours = $current->id === ($item['deployment'] ?? null) || $current->createdAt->getTimestamp() >= (int) ($item['since'] ?? 0);
-
-        return match (true) {
-            ! $ours => [...$item, 'state' => 'running', 'message' => 'Queued.'],
-            $current->status === 'succeeded' => [...$item, 'state' => 'succeeded', 'message' => "Deployment #{$current->number} succeeded."],
-            in_array($current->status, ['failed', 'cancelled'], true) => [...$item, 'state' => 'failed', 'message' => $current->error ?: "Deployment #{$current->number} {$current->status}."],
-            default => [...$item, 'state' => 'running', 'message' => "Deployment #{$current->number}: {$current->status}."],
-        };
-    }
-
-    /**
      * The site's domains after the switch: Forest-managed records follow on their own (verified here), generated names
      * were renamed for the new IP, the others need their DNS record changed by hand.
      *
@@ -678,14 +581,15 @@ final class SiteMoveRunner
                 continue;
             }
 
-            $items[] = match (true) {
-                $record['managed'] && $record['status'] === 'synced' => ['id' => $record['name'], 'label' => $record['name'], 'kind' => 'managed', 'state' => 'succeeded', 'message' => 'Forest moved its DNS record to the new server.'],
-                $record['managed'] && in_array($record['status'], ['conflict', 'error'], true) => ['id' => $record['name'], 'label' => $record['name'], 'kind' => 'managed', 'state' => 'failed', 'message' => "Its Cloudflare record is in {$record['status']}: see the domain's settings."],
-                $record['managed'] && $record['status'] === 'pending' => ['id' => $record['name'], 'label' => $record['name'], 'kind' => 'managed', 'state' => 'running', 'message' => 'Updating its DNS record at Cloudflare.'],
-                default => ['id' => $record['name'], 'label' => $record['name'], 'kind' => 'manual', 'state' => 'manual', 'message' => $keepOld
+            $mapped = self::domainRecordState(
+                $record,
+                managedOnly: true,
+                manualMessage: $keepOld
                     ? "Point its DNS record at {$address}: {$move->from_server_name} keeps serving it until then (at most 48 h)."
-                    : "Point its DNS record at {$address} now: {$move->from_server_name} no longer serves it."],
-            };
+                    : "Point its DNS record at {$address} now: {$move->from_server_name} no longer serves it.",
+            );
+
+            $items[] = ['id' => $record['name'], 'label' => $record['name'], 'kind' => $mapped['state'] === 'manual' ? 'manual' : 'managed', ...$mapped];
         }
 
         return $items;
@@ -702,22 +606,21 @@ final class SiteMoveRunner
      */
     private static function steps(SiteData $site, ServerData $target, array $plan): array
     {
-        $item = fn (string $id, string $label, string $state = 'pending', ?string $message = null, array $extra = []) => ['id' => $id, 'label' => $label, 'state' => $state, 'message' => $message, ...$extra];
         $composeVolumes = $site->runtime === SiteRuntime::Compose && $plan['volumes'] !== [];
         $manualDomains = collect($plan['domains'])->contains('kind', 'manual');
 
         $items = [
-            'check' => [$item($target->id, $target->name)],
-            'add_target' => [$item($site->id, $site->name, extra: [
+            'check' => [self::stepItem($target->id, $target->name)],
+            'add_target' => [self::stepItem($site->id, $site->name, extra: [
                 'phase' => 'add',
                 'deploy' => ! $composeVolumes,
                 'note' => $composeVolumes ? 'Its stack starts there at the cutover, on its moved volumes.' : null,
             ])],
             'databases' => array_map(fn (array $instance) => $instance['move']
-                ? $item($instance['id'], $instance['name'], extra: ['phase' => 'backup', 'pitr' => $instance['pitr']])
-                : $item($instance['id'], $instance['name'], 'skipped', "Shared ({$instance['reason']}): it stays on {$plan['from']['name']}."), $plan['databases']),
-            'volumes' => array_map(fn (array $volume) => $item($volume['id'], $volume['name']), $plan['volumes']),
-            'cutover' => [$item('switch', "{$target->name} serves the site", extra: [
+                ? self::stepItem($instance['id'], $instance['name'], extra: ['phase' => 'backup', 'pitr' => $instance['pitr']])
+                : self::stepItem($instance['id'], $instance['name'], 'skipped', "Shared ({$instance['reason']}): it stays on {$plan['from']['name']}."), $plan['databases']),
+            'volumes' => array_map(fn (array $volume) => self::stepItem($volume['id'], $volume['name']), $plan['volumes']),
+            'cutover' => [self::stepItem('switch', "{$target->name} serves the site", extra: [
                 'phase' => 'switch',
                 // Data moved: the new copies need a deploy (env, mounts, the compose stack's first `up`).
                 'deploy' => $plan['stateful'],
@@ -725,15 +628,9 @@ final class SiteMoveRunner
                 // until its DNS moves (it serves the same release there).
                 'keep_old' => ! $plan['stateful'] && $manualDomains,
             ])],
-            'cleanup' => [$item('cleanup', "Old copies on {$plan['from']['name']}")],
+            'cleanup' => [self::stepItem('cleanup', "Old copies on {$plan['from']['name']}")],
         ];
 
-        $steps = [];
-
-        foreach (SiteMove::STEPS as $key => $title) {
-            $steps[] = ['key' => $key, 'title' => $title, 'status' => 'pending', 'message' => null, 'items' => $items[$key]];
-        }
-
-        return $steps;
+        return self::scaffoldSteps(SiteMove::STEPS, $items);
     }
 }

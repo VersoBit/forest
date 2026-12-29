@@ -2,9 +2,10 @@ import { AppShell, Button, Callout, ConfirmDestructive, PageHeader, Section, Sel
 import { useJson } from '@/hooks/use-json';
 import { errorMessage, requestJson } from '@/lib/http';
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, LifeBuoy, RotateCw } from 'lucide-react';
+import { ArrowLeft, LifeBuoy } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { lossLabel, type ItemState, type ServerRecovery as Recovery, type RecoveryPlan } from '../types';
+import { candidateLabel, RecoverySteps, useDryRunPlan } from '../components/recovery-steps';
+import { lossLabel, type ServerRecovery as Recovery, type RecoveryPlan } from '../types';
 
 interface Props {
     server: { id: string; name: string; ipv4: string | null; status: string };
@@ -12,37 +13,32 @@ interface Props {
     recovery: Recovery | null;
 }
 
-const ITEM_STATUS: Record<ItemState, string> = {
-    pending: 'pending',
-    running: 'running',
-    succeeded: 'succeeded',
-    skipped: 'skipped',
-    manual: 'needs-attention',
-    failed: 'failed',
-};
-
-const ITEM_LABEL: Partial<Record<ItemState, string>> = { manual: 'Your turn' };
-
 /** "This server is gone": pick a replacement, read the dry run, confirm, follow the steps (retry a failed one). */
 export default function ServerRecovery({ server, candidates, recovery: initial }: Props) {
     const [target, setTarget] = useState<string | undefined>(initial?.status === 'running' ? initial.target_server.id : undefined);
-    const [plan, setPlan] = useState<RecoveryPlan | null>(null);
-    const [planning, setPlanning] = useState(false);
     const [confirming, setConfirming] = useState(false);
     const [starting, setStarting] = useState(false);
     const [error, setError] = useState<string | undefined>();
     const live = useJson<Recovery>(initial ? `/recoveries/${initial.id}` : null, { interval: initial?.status === 'running' ? 5000 : false });
     const recovery = live.data ?? initial;
     const showWizard = !recovery || recovery.status === 'succeeded';
+    const liveStatus = live.data?.status;
+    const { plan, planning } = useDryRunPlan<RecoveryPlan>({
+        url: target ? `/servers/${server.id}/recovery/plan` : null,
+        payload: target ? { target_server_id: target } : null,
+        errorTitle: 'Could not plan the recovery',
+    });
 
     useEffect(() => {
-        if (!target) return;
-        setPlanning(true);
-        requestJson<{ data: RecoveryPlan }>(`/servers/${server.id}/recovery/plan`, 'POST', { target_server_id: target })
-            .then((response) => setPlan(response.data))
-            .catch((e) => toast.error('Could not plan the recovery', errorMessage(e)))
-            .finally(() => setPlanning(false));
-    }, [server.id, target]);
+        if (liveStatus && liveStatus !== initial?.status) {
+            router.reload({ only: ['recovery'] });
+        }
+    }, [liveStatus, initial?.status]);
+
+    useEffect(() => {
+        setConfirming(false);
+        setError(undefined);
+    }, [target]);
 
     const retry = async (step: string) => {
         if (!recovery) return;
@@ -98,10 +94,7 @@ export default function ServerRecovery({ server, candidates, recovery: initial }
                                 value={target}
                                 onValueChange={setTarget}
                                 placeholder="Choose a server…"
-                                options={candidates.map((candidate) => ({
-                                    value: candidate.id,
-                                    label: `${candidate.name}${candidate.ipv4 ? ` (${candidate.ipv4})` : ''}${candidate.status !== 'active' ? ` · ${candidate.status_label}` : ''}`,
-                                }))}
+                                options={candidates.map((candidate) => ({ value: candidate.id, label: candidateLabel(candidate) }))}
                             />
                         </Section>
 
@@ -110,7 +103,12 @@ export default function ServerRecovery({ server, candidates, recovery: initial }
 
                         {plan && !planning && (
                             <div className="flex justify-end">
-                                <Button variant="danger" icon={<LifeBuoy />} disabled={plan.blocking.length > 0} onClick={() => setConfirming(true)}>
+                                <Button
+                                    variant="danger"
+                                    icon={<LifeBuoy />}
+                                    disabled={plan.blocking.length > 0 || plan.target?.id !== target}
+                                    onClick={() => setConfirming(true)}
+                                >
                                     Recover onto {plan.target?.name}
                                 </Button>
                             </div>
@@ -126,10 +124,15 @@ export default function ServerRecovery({ server, candidates, recovery: initial }
                             processing={starting}
                             error={error}
                             onConfirm={(confirm) => {
+                                const planTarget = plan?.target;
+                                if (!plan || !planTarget || planTarget.id !== target) {
+                                    setConfirming(false);
+                                    return;
+                                }
                                 setStarting(true);
                                 router.post(
                                     `/servers/${server.id}/recovery`,
-                                    { target_server_id: target, confirm },
+                                    { target_server_id: planTarget.id, confirm },
                                     {
                                         onError: (errors) => setError(Object.values(errors)[0]),
                                         onSuccess: () => setConfirming(false),
@@ -264,32 +267,7 @@ function Progress({ recovery, onRetry }: { recovery: Recovery; onRetry: (step: s
             }
             aside={<StatusBadge status={recovery.status} />}
         >
-            <ol className="grid gap-4">
-                {recovery.steps.map((step) => (
-                    <li key={step.key} className="grid gap-2">
-                        <div className="flex items-center gap-2">
-                            <StatusBadge status={step.status} />
-                            <span className="text-fg font-medium">{step.title}</span>
-                            {step.status === 'failed' && (
-                                <Button size="sm" className="ml-auto" icon={<RotateCw />} onClick={() => onRetry(step.key)}>
-                                    Retry
-                                </Button>
-                            )}
-                        </div>
-                        {step.items.length > 0 && (
-                            <ul className="border-border ml-2 grid gap-1 border-l pl-4 text-sm">
-                                {step.items.map((item) => (
-                                    <li key={item.id} className="flex flex-wrap items-baseline gap-2">
-                                        <StatusBadge status={ITEM_STATUS[item.state]} label={ITEM_LABEL[item.state]} />
-                                        <span className="text-fg">{item.label}</span>
-                                        {item.message && <span className="text-fg-muted">{item.message}</span>}
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </li>
-                ))}
-            </ol>
+            <RecoverySteps steps={recovery.steps} onRetry={onRetry} />
         </Section>
     );
 }

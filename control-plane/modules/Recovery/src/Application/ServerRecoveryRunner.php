@@ -7,9 +7,9 @@ use Forest\Deployments\Contracts\DeploymentDirectory;
 use Forest\Deployments\Contracts\DeploymentTrigger;
 use Forest\Edge\Contracts\DomainRecords;
 use Forest\Fleet\Contracts\Enrollment;
-use Forest\Fleet\Contracts\Exceptions\AgentUnavailable;
 use Forest\Identity\Contracts\AuditLog;
 use Forest\Recovery\Domain\Models\ServerRecovery;
+use Forest\Recovery\Domain\Models\StepRun;
 use Forest\Servers\Contracts\Data\ServerData;
 use Forest\Servers\Contracts\ServerDirectory;
 use Forest\Servers\Contracts\ServerStatus;
@@ -17,10 +17,7 @@ use Forest\Sites\Contracts\SiteDirectory;
 use Forest\Sites\Contracts\SiteRelocation;
 use Forest\Sites\Contracts\TargetStatus;
 use Forest\Volumes\Contracts\VolumeRecovery;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
-use Throwable;
 
 /**
  * Runs "This server is gone" (see {@see ServerRecovery} for the steps). advance() is idempotent: it starts what is
@@ -28,7 +25,7 @@ use Throwable;
  * start or retry and every minute from the scheduler (AdvanceServerRecoveries). A failed item stops the recovery
  * there until someone retries the step; nothing before it is redone.
  */
-final class ServerRecoveryRunner
+final class ServerRecoveryRunner extends StepRunner
 {
     public function __construct(
         private readonly ServerDirectory $servers,
@@ -36,12 +33,14 @@ final class ServerRecoveryRunner
         private readonly SiteRelocation $relocation,
         private readonly DatabaseRecovery $databases,
         private readonly VolumeRecovery $volumes,
-        private readonly DeploymentTrigger $deploys,
-        private readonly DeploymentDirectory $deployments,
         private readonly DomainRecords $domains,
         private readonly Enrollment $enrollment,
-        private readonly AuditLog $audit,
-    ) {}
+        DeploymentTrigger $deploys,
+        DeploymentDirectory $deployments,
+        AuditLog $audit,
+    ) {
+        parent::__construct($deploys, $deployments, $audit);
+    }
 
     /**
      * @param  array<string, mixed>  $plan  ServerRecoveryPlanner::plan() for this target
@@ -80,121 +79,53 @@ final class ServerRecoveryRunner
         return $recovery->refresh();
     }
 
-    /** Failed items of a step go back to pending; the recovery runs again from there. */
-    public function retry(ServerRecovery $recovery, string $stepKey): void
+    protected function flowKey(): string
     {
-        // Under the lock advance() takes: a scheduler tick never sees half-reset steps.
-        Cache::lock("recovery:server-recovery:{$recovery->id}", 120)->block(30, fn () => $this->reset($recovery->refresh(), $stepKey));
-        $this->audit->record('recovery.server_recovery_retried', 'server', $recovery->lost_server_id, ['recovery_id' => $recovery->id, 'step' => $stepKey], $recovery->organization_id);
-        $this->advance($recovery);
+        return 'server-recovery';
     }
 
-    private function reset(ServerRecovery $recovery, string $stepKey): void
+    /** @return array{0: string, 1: string} */
+    protected function auditSubject(StepRun $run): array
     {
-        $steps = $recovery->steps;
+        assert($run instanceof ServerRecovery);
 
-        foreach ($steps as $i => $step) {
-            if ($step['key'] !== $stepKey) {
-                continue;
-            }
-
-            if ($step['status'] !== 'failed') {
-                throw ValidationException::withMessages(['step' => 'Only a failed step can be retried.']);
-            }
-
-            foreach ($step['items'] as $j => $item) {
-                if ($item['state'] === 'failed') {
-                    // A database retries the phase it failed in (the container, or its restore).
-                    $steps[$i]['items'][$j] = [...$item, 'state' => 'pending', 'message' => null, 'retry' => true];
-                }
-            }
-
-            $steps[$i]['status'] = 'running';
-            $steps[$i]['message'] = null;
-        }
-
-        $recovery->forceFill(['steps' => $steps, 'status' => 'running', 'finished_at' => null])->save();
+        return ['server', $run->lost_server_id];
     }
 
-    public function advance(ServerRecovery $recovery): void
+    /** @return array<string, string> */
+    protected function auditContext(StepRun $run): array
     {
-        Cache::lock("recovery:server-recovery:{$recovery->id}", 120)->get(function () use ($recovery) {
-            $recovery->refresh();
+        return ['recovery_id' => $run->id];
+    }
 
-            if (! $recovery->isRunning()) {
-                return;
-            }
+    protected function failureLogMessage(): string
+    {
+        return 'Server recovery step failed.';
+    }
 
-            $steps = $recovery->steps;
+    protected function agentUnavailableMessage(StepRun $run): string
+    {
+        assert($run instanceof ServerRecovery);
 
-            foreach ($steps as $i => $step) {
-                if ($step['status'] === 'succeeded') {
-                    continue;
-                }
-
-                $recovery->current_step = $step['key'];
-                $steps[$i] = $this->runStep($recovery, $step);
-                $recovery->forceFill(['steps' => $steps])->save();
-
-                if ($steps[$i]['status'] !== 'succeeded') {
-                    break;
-                }
-            }
-
-            $statuses = array_column($steps, 'status');
-            $status = match (true) {
-                in_array('failed', $statuses, true) => 'failed',
-                array_unique($statuses) === ['succeeded'] => 'succeeded',
-                default => 'running',
-            };
-
-            $recovery->forceFill(['status' => $status, 'finished_at' => $status === 'running' ? null : now()])->save();
-
-            if ($status !== 'running') {
-                $this->audit->record("recovery.server_recovery_{$status}", 'server', $recovery->lost_server_id, ['recovery_id' => $recovery->id, 'step' => $recovery->current_step], $recovery->organization_id);
-            }
-        });
+        return "{$run->target_server_name}'s agent is not connected.";
     }
 
     /**
-     * @param  array{key: string, title: string, status: string, message: ?string, items: list<array<string, mixed>>}  $step
-     * @return array{key: string, title: string, status: string, message: ?string, items: list<array<string, mixed>>}
+     * @param  array<string, mixed>  $item
+     * @return array<string, mixed>
      */
-    private function runStep(ServerRecovery $recovery, array $step): array
+    protected function runItem(StepRun $run, string $stepKey, array $item): array
     {
-        foreach ($step['items'] as $j => $item) {
-            if (in_array($item['state'], [...ServerRecovery::DONE, 'failed'], true)) {
-                continue;
-            }
+        assert($run instanceof ServerRecovery);
 
-            try {
-                $step['items'][$j] = match ($step['key']) {
-                    'replacement' => $this->replacement($item),
-                    'sites' => $this->site($recovery, $item),
-                    'databases' => $this->database($recovery, $item),
-                    'volumes' => $this->volume($recovery, $item),
-                    'deploy' => $this->deploy($recovery, $item),
-                    'domains' => $this->domain($recovery, $item),
-                };
-            } catch (ValidationException $e) {
-                $step['items'][$j] = [...$item, 'state' => 'failed', 'message' => (string) collect($e->errors())->flatten()->first()];
-            } catch (AgentUnavailable) {
-                $step['items'][$j] = [...$item, 'state' => 'failed', 'message' => "{$recovery->target_server_name}'s agent is not connected."];
-            } catch (Throwable $e) {
-                report($e);
-                Log::warning('Server recovery step failed.', ['recovery_id' => $recovery->id, 'step' => $step['key'], 'item' => $item['id'] ?? null]);
-                $step['items'][$j] = [...$item, 'state' => 'failed', 'message' => 'Unexpected error: '.mb_substr($e->getMessage(), 0, 300)];
-            }
-        }
-
-        $states = array_column($step['items'], 'state');
-        $step['status'] = match (true) {
-            in_array('failed', $states, true) => 'failed',
-            array_diff($states, ServerRecovery::DONE) === [] => 'succeeded',
-            default => 'running',
+        return match ($stepKey) {
+            'replacement' => $this->replacement($item),
+            'sites' => $this->site($run, $item),
+            'databases' => $this->database($run, $item),
+            'volumes' => $this->volume($run, $item),
+            'deploy' => $this->deploy($run, $item),
+            'domains' => $this->domain($run, $item),
         };
-
-        return $step;
     }
 
     /**
@@ -340,34 +271,14 @@ final class ServerRecoveryRunner
      */
     private function deploy(ServerRecovery $recovery, array $item): array
     {
-        $siteId = (string) $item['id'];
-        $current = $this->deployments->currentForSites([$siteId])[$siteId] ?? null;
-
-        if ($item['state'] === 'pending') {
-            if ($current === null) {
-                return [...$item, 'state' => 'skipped', 'message' => 'Never deployed: its first deploy goes to the new server.'];
-            }
-
-            // A deploy the volume hand-over already queued (after this recovery started) counts.
-            $adopt = $current->createdAt->getTimestamp() >= $recovery->created_at->getTimestamp() && ! in_array($current->status, ['failed', 'cancelled'], true);
-            $id = $adopt ? $current->id : $this->deploys->deploy($siteId, $recovery->requested_by, message: "Recovered from {$recovery->lost_server_name}");
-            $item = [...$item, 'state' => 'running', 'deployment' => $id, 'since' => now()->getTimestamp()];
-            $current = $this->deployments->currentForSites([$siteId])[$siteId] ?? $current;
-        }
-
-        if ($current === null) {
-            return [...$item, 'state' => 'failed', 'message' => 'The deployment disappeared.'];
-        }
-
-        // A newer deployment than ours (someone deployed meanwhile) settles it too.
-        $ours = $current->id === ($item['deployment'] ?? null) || $current->createdAt->getTimestamp() >= (int) ($item['since'] ?? 0);
-
-        return match (true) {
-            ! $ours => [...$item, 'state' => 'running', 'message' => 'Queued.'],
-            $current->status === 'succeeded' => [...$item, 'state' => 'succeeded', 'message' => null],
-            in_array($current->status, ['failed', 'cancelled'], true) => [...$item, 'state' => 'failed', 'message' => $current->error ?: "Deployment #{$current->number} {$current->status}."],
-            default => [...$item, 'state' => 'running', 'message' => "Deployment #{$current->number}: {$current->status}."],
-        };
+        return $this->deployAndPoll(
+            (string) $item['id'],
+            $recovery->requested_by,
+            $item,
+            "Recovered from {$recovery->lost_server_name}",
+            neverDeployedState: 'skipped',
+            adoptFrom: $recovery->created_at->getTimestamp(),
+        );
     }
 
     /**
@@ -380,13 +291,7 @@ final class ServerRecoveryRunner
         $target = $this->servers->find($recovery->target_server_id);
         $address = implode(' / ', array_filter([$target?->ipv4, $target?->ipv6]));
 
-        return match (true) {
-            $record === null => [...$item, 'state' => 'skipped', 'message' => 'The domain was removed.'],
-            $record['managed'] && $record['status'] === 'synced' => [...$item, 'state' => 'succeeded', 'message' => 'Forest moved its DNS record to the new server.'],
-            $record['managed'] && $record['status'] === 'pending' => [...$item, 'state' => 'running', 'message' => 'Updating its DNS record at Cloudflare.'],
-            $record['managed'] && in_array($record['status'], ['conflict', 'error'], true) => [...$item, 'state' => 'failed', 'message' => "Its Cloudflare record is in {$record['status']}: see the domain's settings."],
-            default => [...$item, 'state' => 'manual', 'message' => "Point its DNS record at {$address}."],
-        };
+        return [...$item, ...self::domainRecordState($record, managedOnly: true, manualMessage: "Point its DNS record at {$address}.")];
     }
 
     /**
@@ -395,26 +300,19 @@ final class ServerRecoveryRunner
      */
     private static function steps(array $plan, ServerData $target): array
     {
-        $item = fn (string $id, string $label, string $state = 'pending', ?string $message = null, array $extra = []) => ['id' => $id, 'label' => $label, 'state' => $state, 'message' => $message, ...$extra];
         $items = [
-            'replacement' => [$item($target->id, $target->name)],
-            'sites' => array_map(fn (array $site) => $item($site['id'], $site['name']), $plan['sites']),
-            'databases' => array_map(fn (array $instance) => $item($instance['id'], $instance['name'], extra: ['phase' => 'create', 'method' => $instance['method'] ?? 'backup']), $plan['databases']),
+            'replacement' => [self::stepItem($target->id, $target->name)],
+            'sites' => array_map(fn (array $site) => self::stepItem($site['id'], $site['name']), $plan['sites']),
+            'databases' => array_map(fn (array $instance) => self::stepItem($instance['id'], $instance['name'], extra: ['phase' => 'create', 'method' => $instance['method'] ?? 'backup']), $plan['databases']),
             'volumes' => array_map(fn (array $volume) => match ($volume['method']) {
-                'none' => $item($volume['id'], $volume['name'], 'skipped', 'No backup: it starts empty.'),
-                'manual' => $item($volume['id'], $volume['name'], 'manual', 'Its backups use your own key: restore the latest one on the Volumes page with your age identity.'),
-                default => $item($volume['id'], $volume['name']),
+                'none' => self::stepItem($volume['id'], $volume['name'], 'skipped', 'No backup: it starts empty.'),
+                'manual' => self::stepItem($volume['id'], $volume['name'], 'manual', 'Its backups use your own key: restore the latest one on the Volumes page with your age identity.'),
+                default => self::stepItem($volume['id'], $volume['name']),
             }, $plan['volumes']),
-            'deploy' => array_map(fn (array $site) => $item($site['id'], $site['name']), $plan['sites']),
-            'domains' => array_map(fn (array $domain) => $item($domain['name'], $domain['name'], extra: ['site_id' => $domain['site_id']]), $plan['domains']),
+            'deploy' => array_map(fn (array $site) => self::stepItem($site['id'], $site['name']), $plan['sites']),
+            'domains' => array_map(fn (array $domain) => self::stepItem($domain['name'], $domain['name'], extra: ['site_id' => $domain['site_id']]), $plan['domains']),
         ];
 
-        $steps = [];
-
-        foreach (ServerRecovery::STEPS as $key => $title) {
-            $steps[] = ['key' => $key, 'title' => $title, 'status' => 'pending', 'message' => null, 'items' => $items[$key]];
-        }
-
-        return $steps;
+        return self::scaffoldSteps(ServerRecovery::STEPS, $items);
     }
 }
