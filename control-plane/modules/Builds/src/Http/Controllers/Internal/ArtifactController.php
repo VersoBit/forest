@@ -29,34 +29,55 @@ final class ArtifactController extends Controller
         $out = fopen($tmp, 'wb');
 
         if (! is_resource($in) || $out === false) {
+            if (is_resource($out)) {
+                fclose($out);
+            }
+
+            if (is_file($tmp)) {
+                @unlink($tmp);
+            }
+
             abort(500, 'Artifact storage is not writable.');
         }
 
         $written = 0;
 
-        while (! feof($in)) {
-            $chunk = fread($in, 1024 * 1024);
+        try {
+            while (! feof($in)) {
+                $chunk = fread($in, 1024 * 1024);
 
-            if ($chunk === false) {
-                break;
+                if ($chunk === false) {
+                    break;
+                }
+
+                $written += strlen($chunk);
+
+                if ($written > $max) {
+                    return response()->json(['message' => 'Artifact too large.'], 413);
+                }
+
+                fwrite($out, $chunk);
             }
 
-            $written += strlen($chunk);
+            fclose($out);
+            $out = null;
 
-            if ($written > $max) {
+            if (! rename($tmp, $path)) {
+                abort(500, 'Artifact storage is not writable.');
+            }
+
+            $tmp = null;
+
+            return response()->json(['size_bytes' => $written, 'sha256' => hash_file('sha256', $path)], 201);
+        } finally {
+            if (is_resource($out)) {
                 fclose($out);
-                @unlink($tmp);
-
-                return response()->json(['message' => 'Artifact too large.'], 413);
             }
 
-            fwrite($out, $chunk);
+            if ($tmp !== null && is_file($tmp)) {
+                @unlink($tmp);
+            }
         }
-
-        fclose($out);
-        rename($tmp, $path);
-
-        return response()->json(['size_bytes' => $written, 'sha256' => hash_file('sha256', $path)], 201);
     }
 
     public function download(Request $request, string $key, ArtifactStorage $storage): BinaryFileResponse

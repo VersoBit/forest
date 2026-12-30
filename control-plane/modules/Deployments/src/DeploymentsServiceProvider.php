@@ -28,6 +28,7 @@ use Forest\Deployments\Contracts\DeploymentDirectory;
 use Forest\Deployments\Contracts\DeploymentTrigger;
 use Forest\Deployments\Contracts\FunctionSources;
 use Forest\Deployments\Contracts\LiveReleases;
+use Forest\Deployments\Contracts\RetainedBuilds;
 use Forest\Deployments\Contracts\RetainedImages;
 use Forest\Deployments\Domain\Policies\DeploymentPermissions;
 use Forest\Deployments\Events\DeploymentFailed;
@@ -43,6 +44,7 @@ use Forest\Deployments\Infrastructure\EloquentConfigReleases;
 use Forest\Deployments\Infrastructure\EloquentDeploymentBadges;
 use Forest\Deployments\Infrastructure\EloquentDeploymentDirectory;
 use Forest\Deployments\Infrastructure\EloquentLiveReleases;
+use Forest\Deployments\Infrastructure\EloquentRetainedBuilds;
 use Forest\Deployments\Infrastructure\EloquentRetainedImages;
 use Forest\Deployments\Infrastructure\NoFunctionSources;
 use Forest\Fleet\Events\AgentSecretsMissing;
@@ -78,6 +80,7 @@ class DeploymentsServiceProvider extends ModuleServiceProvider
         DeploymentDirectory::class => EloquentDeploymentDirectory::class,
         DeploymentBadges::class => EloquentDeploymentBadges::class,
         LiveReleases::class => EloquentLiveReleases::class,
+        RetainedBuilds::class => EloquentRetainedBuilds::class,
         RetainedImages::class => EloquentRetainedImages::class,
         FunctionSources::class => NoFunctionSources::class,
     ];

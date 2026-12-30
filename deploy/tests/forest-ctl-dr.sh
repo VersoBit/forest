@@ -104,6 +104,12 @@ grep -q 'PASSPHRASE\|S3CRET' "$FOREST_SYSTEMD_DIR"/forest-* && fail "a unit file
 dr_set FOREST_DR_DRILL off; dr_install_timers >/dev/null 2>&1
 [ ! -f "$FOREST_SYSTEMD_DIR/forest-drill.timer" ] || fail "--drill off kept the drill timer"
 dr_set FOREST_DR_DRILL monthly; dr_install_timers >/dev/null 2>&1
+(dr_setup --yes --include-artifacts --skip-check >/dev/null 2>&1) || fail "dr setup --include-artifacts failed"
+grep -q '^FOREST_BACKUP_ARTIFACTS=1$' "$DR_FILE" || fail "FOREST_BACKUP_ARTIFACTS=1 not saved"
+grep -q '"include_artifacts":true' <<<"$(dr_status --json)" || fail "dr.json include_artifacts true missing"
+(dr_setup --yes --no-artifacts --skip-check >/dev/null 2>&1) || fail "dr setup --no-artifacts failed"
+grep -q '^FOREST_BACKUP_ARTIFACTS=0$' "$DR_FILE" || fail "FOREST_BACKUP_ARTIFACTS=0 not saved"
+grep -q '"include_artifacts":false' <<<"$(dr_status --json)" || fail "dr.json include_artifacts false missing"
 [ "$(dr_calendar 24)" = '*-*-* 03:00:00' ] || fail "daily calendar $(dr_calendar 24)"
 (dr_setup --yes --every 5 >/dev/null 2>&1) && fail "--every 5 was accepted"
 pass "dr setup installs forest-backup.timer (every N h, persistent) and forest-drill.timer (monthly), without secrets"
@@ -151,6 +157,12 @@ grep -q 'archive bytes' "$work/sealed.fdr" && fail "the sealed file holds the pl
 [ "$(head -n 1 "$work/sealed.fdr")" = "FOREST-DR-BACKUP 3" ] || fail "format version"
 FOREST_DR_PASS='correct horse battery staple' dr_open "$work/sealed.fdr" "$work/opened.bin" forest-backup-x
 cmp -s "$work/plain.bin" "$work/opened.bin" || fail "seal/open round trip"
+FOREST_DR_PASS='correct horse battery staple' dr_seal - "$work/streamed.fdr" forest-backup-x 20261010T000000Z < "$work/plain.bin"
+is_sealed "$work/streamed.fdr" || fail "streamed dr_seal has no FOREST-DR-BACKUP header"
+[ "$(dr_header "$work/streamed.fdr" kdf)" = pbkdf2-sha256-600000 ] || fail "streamed kdf header"
+[ "$(head -n 1 "$work/streamed.fdr")" = "FOREST-DR-BACKUP 3" ] || fail "streamed format version"
+FOREST_DR_PASS='correct horse battery staple' dr_open "$work/streamed.fdr" "$work/streamed.bin" forest-backup-x
+cmp -s "$work/plain.bin" "$work/streamed.bin" || fail "streamed seal/open round trip"
 (FOREST_DR_PASS='wrong passphrase!!' dr_open "$work/sealed.fdr" "$work/o2" >/dev/null 2>&1) && fail "a wrong passphrase opened it"
 (FOREST_DR_PASS='correct horse battery staple' dr_open "$work/sealed.fdr" "$work/o2" forest-backup-y >/dev/null 2>&1) && fail "another name was accepted"
 cp "$work/sealed.fdr" "$work/flip.fdr"; printf 'X' | dd of="$work/flip.fdr" bs=1 seek=$(($(wc -c < "$work/flip.fdr") - 3)) conv=notrunc 2>/dev/null
@@ -226,6 +238,7 @@ printf 'evil' > "$S3/dr-bucket/forest/forest-backup-20991230T000000Z.tar.gz.enc"
 [ "$(s3_backup_key latest)" = forest/forest-backup-20261004T060000Z.fdr ] || fail "latest: $(s3_backup_key latest)"
 [ "$(s3_backup_key forest-backup-20261002T000000Z)" = forest/forest-backup-20261002T000000Z.fdr ] || fail "name without extension"
 [ "$(s3_backup_key forest-backup-20261001T000000Z.fdr)" = forest/forest-backup-20261001T000000Z.fdr ] || fail "name with extension"
+(s3_backup_key forest-backup-20991231T000000Z.tar >/dev/null 2>&1) && fail "a plaintext .tar object was accepted by name"
 (s3_backup_key forest-backup-20991231T000000Z.tar.gz >/dev/null 2>&1) && fail "a plaintext object was accepted by name"
 (s3_backup_key forest-backup-20991230T000000Z.tar.gz.enc >/dev/null 2>&1) && fail "an unauthenticated object was accepted by name"
 (s3_backup_key forest-backup-19990101T000000Z >/dev/null 2>&1) && fail "an unknown name resolved"
@@ -339,6 +352,10 @@ grep -q '^forest-drill|.*|down -v --remove-orphans$' "$compose_log" || fail "the
 grep -qE 'up .*(edge|horizon|scheduler|agent-api|builder)' "$compose_log" && fail "the drill started a service that talks to the outside"
 grep -q 'forest_' "$docker_log" && fail "the drill touched a volume of the install: $(grep forest_ "$docker_log")"
 grep -q 'forest-drill_forest-ca' "$docker_log" || fail "the drill did not restore into its own volumes"
+grep -q 'volume create --label com.docker.compose.project=forest-drill --label com.docker.compose.volume=forest-ca forest-drill_forest-ca' "$docker_log" \
+  || fail "drill volume forest-ca was not created with compose labels: $(cat "$docker_log")"
+grep -q 'run --rm --log-driver=none -i -v forest-drill_forest-ca:/data' "$docker_log" \
+  || fail "restore_volumes did not pass --log-driver=none: $(cat "$docker_log")"
 [ ! -e "$FOREST_DIR/drill" ] || fail "the drill directory was left behind"
 [ "$(cat "$FOREST_DIR/.env")" = "$before" ] || fail "the drill changed the install's .env"
 grep -q '"last_drill":{"at":"[^"]*","ok":true' "$DR_JSON" || fail "dr.json drill: $(cat "$DR_JSON")"
@@ -363,8 +380,12 @@ pass "dr drill restores into forest-drill (own dir, volumes, no edge or workers)
 )
 (FOREST_PROJECT=forest; drill_switch "$work/dd"; [ "$FOREST_PROJECT" = forest-drill ] || fail "drill project $FOREST_PROJECT")
 docker() { printf '%s\n' "$*" >> "$docker_log"; case "$*" in "ps -aq"*) printf 'c1\nc2\n' ;; esac; return 0; }
+: > "$docker_log"
 drill_teardown
 grep -q '^rm -f c1 c2$' "$docker_log" || fail "leftover drill containers were not removed: $(tail -3 "$docker_log")"
+grep -q '^volume rm -f forest-drill_forest-ca$' "$docker_log" || fail "unlabeled forest-drill_forest-ca was not removed: $(cat "$docker_log")"
+grep -q '^volume rm -f forest-drill_app-storage$' "$docker_log" || fail "unlabeled forest-drill_app-storage was not removed: $(cat "$docker_log")"
+grep -qE 'volume rm -f forest_(forest-ca|app-storage)' "$docker_log" && fail "drill_teardown touched install volumes: $(cat "$docker_log")"
 docker() { printf '%s\n' "$*" >> "$docker_log"; case "$*" in run*) cat > /dev/null ;; esac; return 0; }
 pass "the drill uses ports 18080/18443, another edge subnet, this host's version, no pulls, no restarts; leftovers are removed"
 

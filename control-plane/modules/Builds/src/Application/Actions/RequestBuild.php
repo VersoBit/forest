@@ -2,6 +2,7 @@
 
 namespace Forest\Builds\Application\Actions;
 
+use Forest\Builds\Application\Artifacts\ArtifactStorage;
 use Forest\Builds\Application\BuildConfiguration;
 use Forest\Builds\Application\BuildProgress;
 use Forest\Builds\Application\LocalBuilder;
@@ -34,6 +35,7 @@ final class RequestBuild
         private readonly ServerDirectory $servers,
         private readonly InstallServerBuilder $install,
         private readonly LocalBuilder $local,
+        private readonly ArtifactStorage $storage,
     ) {}
 
     public function __invoke(BuildRequest $request): Build
@@ -60,7 +62,8 @@ final class RequestBuild
                 ->latest()
                 ->first();
 
-            if ($previous !== null && $previous->hasArtifact()) {
+            if ($previous !== null && $previous->hasArtifact()
+                && ($previous->mode === 'docker' || $this->storage->exists((string) $previous->artifact_key))) {
                 $build = Build::query()->create([
                     ...$previous->only(['organization_id', 'site_id', 'site_slug', 'mode', 'repository', 'cache_key', 'resolved_commit', 'artifact_key',
                         'artifact_sha256', 'artifact_size', 'artifact_format', 'image_ref', 'image_digest', 'manifest', 'compose', 'builder_id']),

@@ -619,7 +619,7 @@ forest-ctl update --version v1.3.0
 
 An update:
 
-1. takes a backup (`backups/forest-backup-<ts>-pre-update-<old>.tar.gz`);
+1. takes a backup (`backups/forest-backup-<ts>-pre-update-<old>.tar`, or `.fdr` when encrypted);
 2. fetches the new deploy bundle and pulls the new images. Transient registry errors (`connection reset by peer`, IPv6
    resets) are retried with backoff: 4 attempts, 5 s / 10 s / 20 s apart (`FOREST_PULL_ATTEMPTS` in `.env` changes the
    count; anything but a positive number means 4, with a warning). Errors no retry fixes (access denied, unknown
@@ -669,8 +669,9 @@ still works there and warns first.
 
 **Registry storage.** Every docker build pushes an image to the built-in registry (`registry-data` volume). Two
 steps keep it from growing forever:
-- **Daily, in the control plane** (`forest:registry-prune`, 03:45, after the artifacts prune): deletes the images of
-  builds whose artifact was pruned (each site keeps its newest `FOREST_ARTIFACTS_KEEP` builds, default 10). An image
+- **Daily, in the control plane** (`forest:registry-prune`, 03:45, after the hourly `builds:prune-artifacts` sweep, also
+  runnable on demand with `php artisan forest:artifacts-prune`): deletes the images of builds whose artifact was pruned
+  (each site keeps its newest `FOREST_ARTIFACTS_KEEP` distinct artifacts, default 5). An image
   stays while a release may still run it (pending, live or kept for rollback), while its build is running or less
   than a day old, and tags that aren't build ids are never touched. Images of a deleted site's builds go
   `FOREST_REGISTRY_DELETED_SITE_GRACE_DAYS` (default 7) days after the build. Preview with
@@ -900,15 +901,16 @@ CLI (Horizon, Reverb, scheduler, healthchecks) gets an OPcache file cache, which
 ## 6. Backup and restore
 
 ```bash
-forest-ctl backup                          # -> /opt/forest/backups/forest-backup-<UTC timestamp>.tar.gz
-forest-ctl restore /opt/forest/backups/forest-backup-20260101T030000Z.tar.gz --yes
+forest-ctl backup                          # -> /opt/forest/backups/forest-backup-<UTC timestamp>.tar (or .fdr when encrypted)
+forest-ctl restore /opt/forest/backups/forest-backup-20260101T030000Z.tar --yes
 ```
 
 A backup contains:
 
 - `db.dump`: `pg_dump -Fc` of the database;
-- the `forest-ca` volume (Fleet CA certificate and agent API certificate), `app-storage` (build artifacts,
-  app files), `caddy-data` (ACME account and certificates) and `edge-pki` (the edge's client certificate for
+- the `forest-ca` volume (Fleet CA certificate and agent API certificate), `app-storage` (app files; rebuildable
+  build artifacts in `forest/artifacts` are excluded unless `--include-artifacts` or
+  `forest-ctl dr setup --include-artifacts` is set), `caddy-data` (ACME account and certificates) and `edge-pki` (the edge's client certificate for
   the agent API); `registry-data` (the built-in registry's images) with `--include-registry` or
   `forest-ctl dr setup --include-registry`;
 - `.env` and `custom.env`;

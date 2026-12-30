@@ -44,7 +44,8 @@ final class EloquentBuildService implements BuildService
     {
         $build = Build::query()->find($buildId);
 
-        if (! $build || $build->mode !== 'native' || ! $build->hasArtifact()) {
+        if (! $build || $build->mode !== 'native' || ! $build->hasArtifact()
+            || ! $this->storage->exists((string) $build->artifact_key)) {
             return null;
         }
 

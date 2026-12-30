@@ -37,6 +37,7 @@ function recovery_status_file(?array $overrides = []): string
         'schedule_hours' => 6,
         'drill_schedule' => 'monthly',
         'include_registry' => false,
+        'include_artifacts' => false,
         'last_backup' => ['name' => 'forest-backup-x.tar.gz.enc', 'at' => now()->subHour()->toIso8601String(), 'size_bytes' => 1234, 'uploaded' => true, 'encrypted' => true, 'kek_id' => 'abcd'],
         'last_failure' => ['at' => null, 'error' => null],
         'last_drill' => ['at' => now()->subDays(3)->toIso8601String(), 'ok' => true, 'backup' => 'forest-backup-x.tar.gz.enc', 'duration_s' => 95, 'message' => 'all checks passed'],

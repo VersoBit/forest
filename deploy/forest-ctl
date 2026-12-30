@@ -8,7 +8,7 @@
 #                                           backup -> pull -> restart -> health check; default auto-rollback on failure
 #                                           and prune old images; --no-auto-rollback quiesces failed new stack (no old start)
 #   forest-ctl prune-images [--dry-run]      remove Forest images except the current and previous version
-#   forest-ctl backup [--label NAME] [--upload] [--include-registry]
+#   forest-ctl backup [--label NAME] [--upload] [--include-registry] [--include-artifacts]
 #                                           Postgres dump + app storage + Fleet CA + edge PKI + .env -> backups/
 #                                           (+ the KEK, only when the DR passphrase encrypts the backup);
 #                                           --upload: to the DR bucket (encrypted only), failing when it can't
@@ -223,7 +223,7 @@ KEK_SIZE=32
 kek_provider() { env_get FOREST_KEK_PROVIDER local; }
 app_uid() { printf '%s' "${FOREST_APP_UID:-33}"; }
 
-file_size() { wc -c < "$1" | tr -d ' '; }
+file_size() { [ -e "$1" ] || return 1; stat -L -c %s -- "$1" 2>/dev/null || stat -L -f %z -- "$1"; }
 file_mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
 file_uid() { stat -c %u "$1" 2>/dev/null || stat -f %u "$1"; }
 sha256_hex() { if command -v sha256sum >/dev/null 2>&1; then sha256sum | cut -d' ' -f1; else shasum -a 256 | cut -d' ' -f1; fi; }
@@ -896,12 +896,13 @@ cmd_logs() {
 
 latest_backup() { # newest by name (UTC timestamps sort)
   [ -d "$BACKUP_DIR" ] || return 0
-  find "$BACKUP_DIR" -maxdepth 1 -type f -name 'forest-backup-*' ! -name '*.sha256' 2>/dev/null | sort -r | head -1 || true
+  find "$BACKUP_DIR" -maxdepth 1 -type f -name 'forest-backup-*' ! -name '*.sha256' ! -name '*.tmp' 2>/dev/null | sort -r | head -1 || true
 }
 
 # --- DR settings (dr/dr.env) ----------------------------------------------------------------------------
 # FOREST_BACKUP_PASSPHRASE, FOREST_BACKUP_S3_{ENDPOINT,BUCKET,REGION,ACCESS_KEY,SECRET_KEY,PREFIX}, FOREST_DR_EVERY_HOURS,
-# FOREST_DR_DRILL (monthly | off), FOREST_BACKUP_REGISTRY (1 = include registry-data). Only restore and dr setup
+# FOREST_DR_DRILL (monthly | off), FOREST_BACKUP_REGISTRY (1 = include registry-data),
+# FOREST_BACKUP_ARTIFACTS (1 = include build artifacts in app-storage). Only restore and dr setup
 # (DR_ENV_FALLBACK=1) read a setting missing from the file from the environment (a fresh host: install.sh
 # --restore-from, forest-ctl restore s3://… before dr setup); scheduled backups and drills use the file alone.
 DR_ENV_FALLBACK=0
@@ -978,24 +979,44 @@ dr_mac_key() {
 
 # ct_salt FILE OFFSET -> the 8-byte salt (hex) openssl enc wrote after "Salted__", or nothing.
 ct_salt() {
-  [ "$(tail -c +"$(($2 + 1))" "$1" | head -c 8)" = "Salted__" ] || return 0
-  tail -c +"$(($2 + 9))" "$1" | head -c 8 | hex_of
+  local hdr
+  hdr="$(dd if="$1" bs=1 skip="$2" count=16 2>/dev/null | hex_of)"
+  case "$hdr" in
+    53616c7465645f5f????????????????) printf '%s' "${hdr#53616c7465645f5f}" ;;
+  esac
 }
 
 # dr_seal PLAIN OUT NAME CREATED : encrypt and authenticate a backup archive (passphrase in FOREST_DR_PASS).
+# Pass "-" for PLAIN to stream plaintext from stdin without staging an outer archive on disk.
 dr_seal() {
-  local plain="$1" out="$2" name="$3" created="$4" salt key header mac ct
-  ct="$out.ct"
-  TMP_LIST+=("$ct")
-  openssl enc -aes-256-cbc -pbkdf2 -iter "$DR_KDF_ITER" -md sha256 -salt -pass env:FOREST_DR_PASS -in "$plain" -out "$ct" || { rm -f "$ct"; return 1; }
+  local plain="$1" out="$2" name="$3" created="$4"
+  local prefix placeholder patch_offset hlen ct_s salt key header mac
+  prefix="$(printf '%s\nname: %s\ncreated_at: %s\nkdf: pbkdf2-sha256-%s' "$DR_FORMAT" "$name" "$created" "$DR_KDF_ITER")"$'\n'
+  placeholder="${prefix}mac_salt: 0000000000000000"$'\n'"mac: 0000000000000000000000000000000000000000000000000000000000000000"$'\n\n'
+  patch_offset="$(LC_ALL=C; printf '%s' "${#prefix}")"
+  hlen="$(LC_ALL=C; printf '%s' "${#placeholder}")"
+  ( umask 077
+    if [ "$plain" = "-" ]; then
+      { printf '%s' "$placeholder" \
+          && openssl enc -aes-256-cbc -pbkdf2 -iter "$DR_KDF_ITER" -md sha256 -salt -pass env:FOREST_DR_PASS; } > "$out"
+    else
+      { printf '%s' "$placeholder" \
+          && openssl enc -aes-256-cbc -pbkdf2 -iter "$DR_KDF_ITER" -md sha256 -salt -pass env:FOREST_DR_PASS -in "$plain"; } > "$out"
+    fi
+  ) || { rm -f "$out"; return 1; }
+  ct_s="$(ct_salt "$out" "$hlen")"
+  if [[ ! "$ct_s" =~ ^[0-9a-f]{16}$ ]]; then rm -f "$out"; return 1; fi
   salt="$(rand_hex 8)"
-  while [ "$salt" = "$(ct_salt "$ct" 0)" ]; do salt="$(rand_hex 8)"; done
-  key="$(dr_mac_key "$salt")" || { rm -f "$ct"; return 1; }
-  [ "${#key}" = 64 ] || { rm -f "$ct"; return 1; }
-  header="$(printf '%s\nname: %s\ncreated_at: %s\nkdf: pbkdf2-sha256-%s\nmac_salt: %s\n' "$DR_FORMAT" "$name" "$created" "$DR_KDF_ITER" "$salt")"$'\n'
-  mac="$({ printf '%s' "$header"; cat "$ct"; } | hmac_sha256 "$key")"
-  { printf '%s' "$header"; printf 'mac: %s\n\n' "$mac"; cat "$ct"; } > "$out" || { rm -f "$ct"; return 1; }
-  rm -f "$ct"
+  while [ "$salt" = "$ct_s" ]; do salt="$(rand_hex 8)"; done
+  if [[ ! "$salt" =~ ^[0-9a-f]{16}$ ]]; then rm -f "$out"; return 1; fi
+  key="$(dr_mac_key "$salt")" || { rm -f "$out"; return 1; }
+  [ "${#key}" = 64 ] || { rm -f "$out"; return 1; }
+  header="${prefix}mac_salt: ${salt}"$'\n'
+  mac="$({ printf '%s' "$header"; tail -c +"$((hlen + 1))" "$out"; } | hmac_sha256 "$key")" || { rm -f "$out"; return 1; }
+  if [[ ! "$mac" =~ ^[0-9a-f]{64}$ ]]; then rm -f "$out"; return 1; fi
+  printf 'mac_salt: %s\nmac: %s\n' "$salt" "$mac" \
+    | dd of="$out" bs=1 seek="$patch_offset" conv=notrunc 2>/dev/null \
+    || { rm -f "$out"; return 1; }
 }
 
 # dr_header FILE FIELD -> a header field read by its position (name 2, created_at 3, kdf 4, mac_salt 5, mac 6), or
@@ -1034,7 +1055,8 @@ dr_open() {
   [[ "${header[5]}" =~ ^mac:\ ([0-9a-f]{64})$ ]] || die "$label: damaged header (mac)"; want="${BASH_REMATCH[1]}"
   [ -z "${header[6]}" ] || die "$label: damaged header (no empty line before the ciphertext)"
   # The ciphertext: "Salted__", its own salt (never the MAC's), whole AES blocks.
-  size=$(( $(wc -c < "$copy" | tr -d ' ') - hlen ))
+  size="$(file_size "$copy")"
+  size=$(( size - hlen ))
   if [ "$size" -lt 32 ] || [ $(( (size - 16) % 16 )) != 0 ]; then die "$label: truncated or damaged ciphertext"; fi
   [ "$(ct_salt "$copy" "$hlen")" != "" ] || die "$label: damaged ciphertext"
   [ "$(ct_salt "$copy" "$hlen")" != "$salt" ] || die "$label: the MAC salt is the ciphertext's salt"
@@ -1116,8 +1138,9 @@ dr_write_json() {
     printf '{"version":1,"updated_at":%s,"forest_version":%s,' "$(json_str "$(date -u +%Y-%m-%dT%H:%M:%SZ)")" "$(json_str "$(env_get FOREST_VERSION)")"
     printf '"configured":%s,"encrypted":%s,"target":%s,"endpoint":%s,' "$(json_bool "$configured")" "$(json_bool "$encrypted")" \
       "$(json_str "$target")" "$(json_str "$(dr_get FOREST_BACKUP_S3_ENDPOINT | sed -E 's#^(https?://)([^/@]*@)?([^/]+).*#\1\3#')")"
-    printf '"schedule_hours":%s,"drill_schedule":%s,"include_registry":%s,' "$(json_int "$(dr_every_hours)")" \
-      "$(json_str "$(dr_get FOREST_DR_DRILL off)")" "$(json_bool "$(dr_get FOREST_BACKUP_REGISTRY 0)")"
+    printf '"schedule_hours":%s,"drill_schedule":%s,"include_registry":%s,"include_artifacts":%s,' "$(json_int "$(dr_every_hours)")" \
+      "$(json_str "$(dr_get FOREST_DR_DRILL off)")" "$(json_bool "$(dr_get FOREST_BACKUP_REGISTRY 0)")" \
+      "$(json_bool "$(dr_get FOREST_BACKUP_ARTIFACTS 0)")"
     printf '"last_backup":{"name":%s,"at":%s,"size_bytes":%s,"uploaded":%s,"encrypted":%s,"kek_id":%s},' \
       "$(json_str "$(state_get backup_name)")" "$(json_str "$(state_get backup_at)")" "$(json_int "$(state_get backup_size)")" \
       "$(json_bool "$(state_get backup_uploaded)")" "$(json_bool "$(state_get backup_encrypted)")" "$(json_str "$(state_get backup_kek_id)")"
@@ -1175,7 +1198,7 @@ s3_list() { # s3_list PREFIX -> object keys, one per line (ListObjectsV2, every 
 
 # s3_backup_key REF -> the object key of s3://REF: "latest" is the newest forest-backup-*.fdr (names sort by time),
 # otherwise REF is a backup name (with or without .fdr) under the prefix. Only authenticated backups (.fdr) are
-# considered: anything else in the bucket (a plaintext .tar.gz, the old unauthenticated .tar.gz.enc) is ignored.
+# considered: anything else in the bucket (a plaintext .tar / .tar.gz, the old unauthenticated .tar.gz.enc) is ignored.
 s3_backup_key() {
   local ref="$1" prefix keys
   prefix="$(s3_prefix)"
@@ -1187,7 +1210,7 @@ s3_backup_key() {
     return 0
   fi
   case "$ref" in */* | *..*) die "s3://$ref: give a backup name (forest-backup-…) or latest" ;; esac
-  case "$ref" in *.fdr | *[!A-Za-z0-9._-]*) ;; *.tar.gz | *.enc) die "s3://$ref: only authenticated backups (.fdr) are restored from the bucket" ;; esac
+  case "$ref" in *.fdr | *[!A-Za-z0-9._-]*) ;; *.tar | *.tar.gz | *.enc) die "s3://$ref: only authenticated backups (.fdr) are restored from the bucket" ;; esac
   local want
   for want in "$prefix$ref" "$prefix$ref.fdr"; do
     # Here-string, not a pipe: grep -q exits on the first match and a pipe producer would fail with SIGPIPE under
@@ -1255,10 +1278,21 @@ image_digests() { # one "service=repo@sha256:…" line per image the install run
   done
 }
 
+# archive_volume VOL OUT [TAR_ARGS...] : archive a Docker volume into OUT (.tar.gz).
+# --log-driver=none prevents Docker from duplicating binary archive bytes in container JSON logs.
+# GNU tar exits 1 when a live file changes or vanishes mid-read (still producing a valid archive); fatal errors exit >= 2.
+archive_volume() {
+  local vol="$1" out="$2"; shift 2
+  docker run --rm --log-driver=none -v "$(volume "$vol"):/data:ro" "$(util_image)" \
+    sh -c 'rc=0; tar -C /data --warning=no-file-changed --warning=no-file-removed "$@" -czf - . || rc=$?; case "$rc" in 0) exit 0 ;; 1) echo "forest-ctl: volume $0 changed while archiving (archive kept)" >&2; exit 0 ;; *) exit "$rc" ;; esac' \
+    "$vol" "$@" > "$out" || die "could not archive volume $vol"
+}
+
 cmd_backup() {
   require_install
-  local label="" quiet=0 upload=0 registry
+  local label="" quiet=0 upload=0 registry artifacts
   registry="$(dr_get FOREST_BACKUP_REGISTRY 0)"
+  artifacts="$(dr_get FOREST_BACKUP_ARTIFACTS 0)"
   while [ $# -gt 0 ]; do
     case "$1" in
       --label) label="-$2"; shift ;;
@@ -1266,6 +1300,7 @@ cmd_backup() {
       --quiet) quiet=1 ;;
       --upload) upload=1 ;;
       --include-registry) registry=1 ;;
+      --include-artifacts) artifacts=1 ;;
       --scheduled) ;;
       *) die "backup: unknown option $1" ;;
     esac
@@ -1280,7 +1315,7 @@ cmd_backup() {
   fi
   label="$(printf '%s' "$label" | tr -c 'A-Za-z0-9._\n-' '-')"
   mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
-  local ts name work out
+  local ts name work out tmp_out
   ts="$(date -u +%Y%m%dT%H%M%SZ)"
   name="forest-backup-$ts$label"
   tmpdir work "$BACKUP_DIR"
@@ -1295,8 +1330,11 @@ cmd_backup() {
   local vol vols="$BACKUP_VOLUMES" ca_listing
   [ "$registry" = 1 ] && vols="$vols registry-data"
   for vol in $vols; do
-    docker run --rm -v "$(volume "$vol"):/data:ro" "$(util_image)" tar -C /data -czf - . > "$work/$vol.tar.gz" \
-      || die "could not archive volume $vol"
+    if [ "$vol" = app-storage ] && [ "$artifacts" != 1 ]; then
+      archive_volume "$vol" "$work/$vol.tar.gz" --exclude=./forest/artifacts
+    else
+      archive_volume "$vol" "$work/$vol.tar.gz"
+    fi
   done
   # The Fleet CA key is in the database (encrypted with APP_KEY); ca.pem + agent-api cert are in forest-ca.
   if ! ca_listing="$(tar -tzf "$work/forest-ca.tar.gz" 2>/dev/null)" ||
@@ -1337,6 +1375,7 @@ cmd_backup() {
     echo "domain=$(env_get FOREST_DOMAIN)"
     echo "encrypted=$([ -n "$pass" ] && echo 1 || echo 0)"
     echo "volumes=$vols"
+    echo "include_artifacts=$([ "$artifacts" = 1 ] && echo 1 || echo 0)"
     echo "kek_provider=$(kek_provider)"
     if [ -n "$kek_id" ]; then echo "kek_id=$kek_id"; fi
     # The KEKs the database's data keys are wrapped by (restore checks this host has them).
@@ -1346,33 +1385,45 @@ cmd_backup() {
     image_digests || true
   } > "$work/manifest"
 
-  out="$BACKUP_DIR/$name.tar.gz"
-  # The plaintext archive must not outlive a failed or interrupted encryption (cleanup on exit removes both).
-  TMP_LIST+=("$out.tmp" "$BACKUP_DIR/$name.fdr.tmp")
-  tar -C "$work" -czf "$out.tmp" . || die "could not write $out.tmp"
+  # db.dump (pg_dump -Fc) and $vol.tar.gz are already compressed; keep the outer archive uncompressed.
+  # When encrypting, stream tar straight into dr_seal so no plaintext archive or separate ciphertext hits disk.
   if [ -n "$pass" ]; then
-    if ! FOREST_DR_PASS="$pass" dr_seal "$out.tmp" "$BACKUP_DIR/$name.fdr.tmp" "$name" "$ts"; then
-      rm -f "$out.tmp" "$BACKUP_DIR/$name.fdr.tmp"
+    out="$BACKUP_DIR/$name.fdr"
+    tmp_out="$out.tmp"
+    TMP_LIST+=("$tmp_out")
+    if ! tar -C "$work" -cf - . | FOREST_DR_PASS="$pass" dr_seal - "$tmp_out" "$name" "$ts"; then
+      rm -f "$tmp_out"
       die "encrypting the backup failed; nothing was kept"
     fi
-    rm -f "$out.tmp"
-    mv "$BACKUP_DIR/$name.fdr.tmp" "$BACKUP_DIR/$name.fdr"
-    out="$BACKUP_DIR/$name.fdr"
+    mv "$tmp_out" "$out"
   else
-    mv "$out.tmp" "$out"
+    out="$BACKUP_DIR/$name.tar"
+    tmp_out="$out.tmp"
+    TMP_LIST+=("$tmp_out")
+    if ! ( umask 077; tar -C "$work" -cf "$tmp_out" . ); then
+      rm -f "$tmp_out"
+      die "could not write $tmp_out"
+    fi
+    mv "$tmp_out" "$out"
   fi
   chmod 600 "$out"
+  # Free the staging dir before retention and s3_upload instead of holding it until EXIT.
+  rm -rf -- "$work"
   [ "$quiet" = 1 ] || ok "wrote $out ($(du -h "$out" | cut -f1)) — contains secrets (.env with APP_KEY, the sealed database), keep it safe"
+
+  # retention (local) — prune before s3_upload so excess backups are freed right away (and still pruned if upload fails).
+  local keep old
+  keep="$(env_get FOREST_BACKUP_KEEP 14)"
+  case "$keep" in '' | *[!0-9]*) keep=14 ;; esac
+  keep=$((10#$keep))
+  find "$BACKUP_DIR" -maxdepth 1 -type f -name 'forest-backup-*' ! -name '*.sha256' ! -name '*.tmp' | sort -r | tail -n +"$((keep + 1))" | while IFS= read -r old; do
+    [ "$old" != "$out" ] || continue
+    rm -f -- "$old"; [ "$quiet" = 1 ] || say "  pruned $(basename "$old")"
+  done
 
   UPLOADED=0
   s3_upload "$out" "$upload"
 
-  # retention (local)
-  local keep
-  keep="$(env_get FOREST_BACKUP_KEEP 14)"
-  find "$BACKUP_DIR" -maxdepth 1 -type f -name 'forest-backup-*' ! -name '*.sha256' | sort -r | tail -n +"$((keep + 1))" | while read -r old; do
-    rm -f "$old"; [ "$quiet" = 1 ] || say "  pruned $(basename "$old")"
-  done
   state_set "backup_name=$(basename "$out")" "backup_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" "backup_size=$(file_size "$out")" \
     "backup_uploaded=$UPLOADED" "backup_encrypted=$([ -n "$pass" ] && echo 1 || echo 0)" "backup_kek_id=$kek_id"
   LAST_BACKUP="$out"
@@ -1406,7 +1457,7 @@ copy_env_for_backup() {
 
 # extract_backup FILE DIR [EXPECTED_NAME] : an authenticated backup (.fdr) is verified with the DR passphrase before tar
 # sees a byte, and its manifest must name the same backup. From the bucket only .fdr is accepted (s3_backup_key);
-# the older unauthenticated formats (.tar.gz.enc, plain .tar.gz) are restored from local files only, with a warning.
+# the older unauthenticated formats (.tar.gz.enc, plain .tar / .tar.gz) are restored from local files only, with a warning.
 extract_backup() {
   local file="$1" dir="$2" expect="${3:-}" pass plain name created
   pass="$(dr_get FOREST_BACKUP_PASSPHRASE)"
@@ -1417,7 +1468,7 @@ extract_backup() {
       FOREST_DR_PASS="$pass" dr_open "$file" "$plain" "$expect"
       # From the authenticated header dr_open parsed (never the file again: it may have changed since).
       name="$DR_OPEN_NAME"; created="$DR_OPEN_CREATED"
-      tar -xzf "$plain" -C "$dir" || { rm -f "$plain"; die "$(basename "$file") could not be unpacked"; }
+      tar -xf "$plain" -C "$dir" || { rm -f "$plain"; die "$(basename "$file") could not be unpacked"; }
       rm -f "$plain"
       [ "$(sed -n 's/^encrypted=//p' "$dir/manifest" 2>/dev/null)" = 1 ] || die "$(basename "$file"): its manifest does not say encrypted"
       [ "$(sed -n 's/^backup_name=//p' "$dir/manifest")" = "$name" ] || die "$(basename "$file"): the manifest names another backup"
@@ -1432,7 +1483,7 @@ extract_backup() {
     *)
       [ -z "$expect" ] || die "$(basename "$file"): unencrypted backups are not restored from the bucket"
       warn "$(basename "$file") is not encrypted: only restore it if it never left this host"
-      tar -xzf "$file" -C "$dir" ;;
+      tar -xf "$file" -C "$dir" ;;
   esac
   if [ ! -s "$dir/db.dump" ] || [ ! -f "$dir/env" ]; then die "$file is not a Forest backup (db.dump/env missing)"; fi
 }
@@ -1568,8 +1619,11 @@ restore_volumes() { # restore_volumes WORK_DIR VOLUME... : those the backup has;
   shift
   for vol in "$@"; do
     [ -f "$work/$vol.tar.gz" ] || continue
-    docker volume create "$(volume "$vol")" >/dev/null
-    docker run --rm -i -v "$(volume "$vol"):/data" "$(util_image)" \
+    docker volume create \
+      --label "com.docker.compose.project=$FOREST_PROJECT" \
+      --label "com.docker.compose.volume=$vol" \
+      "$(volume "$vol")" >/dev/null
+    docker run --rm --log-driver=none -i -v "$(volume "$vol"):/data" "$(util_image)" \
       sh -c 'find /data -mindepth 1 -delete && tar -C /data -xzf -' < "$work/$vol.tar.gz" \
       || die "could not restore volume $vol"
     list="${list:+$list, }$vol"
@@ -2322,6 +2376,8 @@ usage: forest-ctl dr setup [options]   (asks for anything missing when run in a 
   --drill monthly|off      restore drill from a timer (default monthly)
   --include-registry       also back up the built-in image registry (registry-data; can be large)
   --no-registry            leave the registry out (default)
+  --include-artifacts      also back up native build artifacts (app-storage/forest/artifacts; can be large)
+  --no-artifacts           leave build artifacts out (default; rebuildable)
   --skip-check             don't test the bucket (write, list) before saving
   --yes                    never prompt (missing settings are an error)
 EOF
@@ -2329,11 +2385,12 @@ EOF
 
 dr_setup() {
   DR_ENV_FALLBACK=1
-  local endpoint bucket region prefix access secret="" pass="" every drill registry check=1 prompt=1 file
+  local endpoint bucket region prefix access secret="" pass="" every drill registry artifacts check=1 prompt=1 file
   endpoint="$(dr_get FOREST_BACKUP_S3_ENDPOINT)"; bucket="$(dr_get FOREST_BACKUP_S3_BUCKET)"
   region="$(dr_get FOREST_BACKUP_S3_REGION us-east-1)"; prefix="$(dr_get FOREST_BACKUP_S3_PREFIX forest)"
   access="$(dr_get FOREST_BACKUP_S3_ACCESS_KEY)"; every="$(dr_get FOREST_DR_EVERY_HOURS 6)"
   drill="$(dr_get FOREST_DR_DRILL monthly)"; registry="$(dr_get FOREST_BACKUP_REGISTRY 0)"
+  artifacts="$(dr_get FOREST_BACKUP_ARTIFACTS 0)"
   while [ $# -gt 0 ]; do
     case "$1" in
       --endpoint) endpoint="${2:-}"; shift ;;
@@ -2347,6 +2404,8 @@ dr_setup() {
       --drill) drill="${2:-}"; shift ;;
       --include-registry) registry=1 ;;
       --no-registry) registry=0 ;;
+      --include-artifacts) artifacts=1 ;;
+      --no-artifacts) artifacts=0 ;;
       --skip-check) check=0 ;;
       --yes|-y) prompt=0 ;;
       --secret-key|--passphrase) die "$1 would show the secret in the process list: use ${1}-file FILE or the environment" ;;
@@ -2403,6 +2462,7 @@ dr_setup() {
   dr_set FOREST_DR_EVERY_HOURS "$every"
   dr_set FOREST_DR_DRILL "$drill"
   dr_set FOREST_BACKUP_REGISTRY "$registry"
+  dr_set FOREST_BACKUP_ARTIFACTS "$artifacts"
   ok "settings saved to $DR_FILE (mode 600, root only)"
   if [ -n "$old_pass" ] && [ "$old_pass" != "$pass" ]; then
     warn "the DR passphrase changed: backups taken before need the previous one. Keep it until they expire."
@@ -2632,8 +2692,10 @@ drill_leftovers() { # drill_leftovers -> ids of containers of the drill project 
 }
 
 drill_teardown() { # drill_teardown : the drill's containers, volumes, networks and directory go (also an earlier run's)
-  local dir ids
+  local dir ids proj vol
   dir="$(drill_dir)"
+  proj="$(drill_project)"
+  case "$proj" in *-drill) ;; *) die "refusing to tear down non-drill project $proj" ;; esac
   if [ -d "$dir" ]; then
     (
       drill_switch "$dir"
@@ -2644,10 +2706,15 @@ drill_teardown() { # drill_teardown : the drill's containers, volumes, networks 
   ids="$(drill_leftovers)"
   # shellcheck disable=SC2086  # container ids, one per line
   if [ -n "$ids" ]; then docker rm -f $ids >/dev/null 2>&1 || true; fi
-  ids="$(docker volume ls -q --filter "label=com.docker.compose.project=$(drill_project)" 2>/dev/null || true)"
+  ids="$(docker volume ls -q --filter "label=com.docker.compose.project=$proj" 2>/dev/null || true)"
   # shellcheck disable=SC2086
   if [ -n "$ids" ]; then docker volume rm -f $ids >/dev/null 2>&1 || true; fi
-  ids="$(docker network ls -q --filter "label=com.docker.compose.project=$(drill_project)" 2>/dev/null || true)"
+  # Also remove any unlabeled drill volumes (e.g. left behind by an older forest-ctl before labels were set).
+  # shellcheck disable=SC2086  # BACKUP_VOLUMES is space-separated
+  for vol in $BACKUP_VOLUMES registry-data pg-data valkey-data tempo-data; do
+    docker volume rm -f "${proj}_${vol}" >/dev/null 2>&1 || true
+  done
+  ids="$(docker network ls -q --filter "label=com.docker.compose.project=$proj" 2>/dev/null || true)"
   # shellcheck disable=SC2086
   if [ -n "$ids" ]; then docker network rm $ids >/dev/null 2>&1 || true; fi
   rm -rf "$dir"

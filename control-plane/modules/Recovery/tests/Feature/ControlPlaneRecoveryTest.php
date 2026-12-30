@@ -41,11 +41,13 @@ it('reads the status file forest-ctl writes', function () {
         ->and($status->backupFailing())->toBeFalse()
         ->and($status->backupMissing())->toBeFalse()
         ->and($status->drillFailed())->toBeFalse()
+        ->and($status->toArray()['include_artifacts'])->toBeFalse()
         ->and($status->toArray()['last_backup'])->toMatchArray(['age_seconds' => 3600, 'size_bytes' => 1234, 'uploaded' => true]);
 
-    recovery_status_file(['last_backup' => ['at' => now()->subHours(13)->toIso8601String()], 'last_failure' => ['at' => now()->subMinutes(5)->toIso8601String(), 'error' => 'error: upload failed'], 'last_drill' => ['ok' => false]]);
+    recovery_status_file(['include_artifacts' => true, 'last_backup' => ['at' => now()->subHours(13)->toIso8601String()], 'last_failure' => ['at' => now()->subMinutes(5)->toIso8601String(), 'error' => 'error: upload failed'], 'last_drill' => ['ok' => false]]);
     $status = new ControlPlaneStatus;
     expect($status->backupMissing())->toBeTrue()->and($status->backupFailing())->toBeTrue()->and($status->drillFailed())->toBeTrue()
+        ->and($status->toArray()['include_artifacts'])->toBeTrue()
         ->and($status->lastFailureError())->toBe('error: upload failed');
 
     file_put_contents((string) config('recovery.status_path'), '{not json');

@@ -54,12 +54,27 @@ final class S3ArtifactStorage implements ArtifactStorage
         }
     }
 
-    public function delete(string $key): void
+    public function exists(string $key): bool
+    {
+        return true;
+    }
+
+    public function delete(string $key): bool
     {
         try {
-            $this->http->timeout(15)->delete($this->signer->presign('DELETE', $this->url($key), 300));
+            $response = $this->http->timeout(15)->delete($this->signer->presign('DELETE', $this->url($key), 300));
+
+            if ($response->successful() || $response->status() === 404) {
+                return true;
+            }
+
+            Log::warning('builds: artifact delete failed', ['key' => $key, 'status' => $response->status()]);
+
+            return false;
         } catch (Throwable $e) {
             Log::warning('builds: artifact delete failed', ['key' => $key, 'error' => $e->getMessage()]);
+
+            return false;
         }
     }
 

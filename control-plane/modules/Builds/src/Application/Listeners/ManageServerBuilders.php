@@ -4,6 +4,7 @@ namespace Forest\Builds\Application\Listeners;
 
 use Forest\Builds\Application\Actions\InstallServerBuilder;
 use Forest\Builds\Application\BuildProgress;
+use Forest\Builds\Application\Jobs\PruneArtifacts;
 use Forest\Builds\Contracts\BuildStatus;
 use Forest\Builds\Domain\Models\Build;
 use Forest\Builds\Domain\Models\Builder;
@@ -75,11 +76,13 @@ final class ManageServerBuilders implements ShouldQueue
         Builder::query()->where('organization_id', $event->organizationId)->delete();
         Build::query()->where('organization_id', $event->organizationId)->whereIn('status', BuildStatus::active())
             ->update(['status' => BuildStatus::Cancelled, 'error' => 'The organization was deleted.', 'finished_at' => now()]);
+        PruneArtifacts::dispatch();
     }
 
     public function siteDeleted(SiteDeleted $event): void
     {
         Build::query()->where('site_id', $event->siteId)->whereIn('status', BuildStatus::active())
             ->update(['status' => BuildStatus::Cancelled, 'error' => 'The site was deleted.', 'finished_at' => now()]);
+        PruneArtifacts::dispatch($event->siteId);
     }
 }

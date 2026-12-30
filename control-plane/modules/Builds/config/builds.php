@@ -72,8 +72,9 @@ return [
             'prefix' => env('FOREST_ARTIFACTS_S3_PREFIX', 'artifacts'),
             'path_style' => (bool) env('FOREST_ARTIFACTS_S3_PATH_STYLE', false),
         ],
-        // Keep the newest N successful artifacts per site; older ones are deleted by the daily prune.
-        'keep_per_site' => (int) env('FOREST_ARTIFACTS_KEEP', 10),
+        // Keep the newest N distinct successful artifacts per site (matching deployments.defaults.keep_releases);
+        // older ones are pruned hourly and after each successful deployment.
+        'keep_per_site' => (int) env('FOREST_ARTIFACTS_KEEP', 5),
         'max_age_days' => (int) env('FOREST_ARTIFACTS_MAX_AGE_DAYS', 90),
     ],
 

@@ -183,8 +183,8 @@ cmd_backup --quiet >/dev/null 2>&1 || fail "backup failed with a working openssl
 enc="$(find "$BACKUP_DIR" -name 'forest-backup-*.fdr')"
 [ -n "$enc" ] || fail "no encrypted backup written"
 [ -z "$(find "$BACKUP_DIR" -name '*.tmp' -o -name '*.ct')" ] || fail "temporary archives left behind"
-FOREST_DR_PASS='a long enough passphrase' dr_open "$enc" "$work/opened.tar.gz"
-tar -tzf "$work/opened.tar.gz" | grep '^\./secrets/kek$' >/dev/null || fail "the encrypted backup lacks the KEK"
+FOREST_DR_PASS='a long enough passphrase' dr_open "$enc" "$work/opened.tar"
+tar -tf "$work/opened.tar" | grep '^\./secrets/kek$' >/dev/null || fail "the encrypted backup lacks the KEK"
 pass "an encrypted backup carries the KEK and leaves no temporary archive"
 
 # --- entrypoint: roles other than web wait for the migrations, every role checks the KEK first -------------

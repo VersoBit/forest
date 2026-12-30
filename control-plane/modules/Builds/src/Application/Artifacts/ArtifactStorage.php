@@ -24,5 +24,9 @@ interface ArtifactStorage
 
     public function size(string $key): ?int;
 
-    public function delete(string $key): void;
+    /** Whether the stored object is present (always true for S3 to avoid an extra HEAD request). */
+    public function exists(string $key): bool;
+
+    /** Delete the stored object; returns true when deleted or already absent, false on failure. */
+    public function delete(string $key): bool;
 }

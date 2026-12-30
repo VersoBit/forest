@@ -275,14 +275,17 @@ verify_backup_file() { # FILE with sibling FILE.sha256
     printf '%s\n' "$out" >&2
     echo "backup checksum failed: $file" >&2; return 1
   fi
-  case "$base" in *.tar.gz) tar -tzf "$file" >/dev/null || { echo "damaged backup archive $file" >&2; return 1; } ;; esac
+  case "$base" in
+    *.tar) tar -tf "$file" >/dev/null || { echo "damaged backup archive $file" >&2; return 1; } ;;
+    *.tar.gz) tar -tzf "$file" >/dev/null || { echo "damaged backup archive $file" >&2; return 1; } ;;
+  esac
 }
 
 preserve_forest_backup() { # LABEL DEST_DIR -> printed preserved copy path
   local label="$1" dest="$2" list line src file name
   local -a matches=()
   if ! list="$(find /opt/forest/backups -maxdepth 1 -type f \
-       \( -name "forest-backup-*-${label}.fdr" -o -name "forest-backup-*-${label}.tar.gz" \) | sort)"; then
+       \( -name "forest-backup-*-${label}.fdr" -o -name "forest-backup-*-${label}.tar" -o -name "forest-backup-*-${label}.tar.gz" \) | sort)"; then
     echo "could not search /opt/forest/backups for label $label" >&2; return 1
   fi
   while IFS= read -r line; do [ -n "$line" ] && matches+=("$line"); done <<<"$list"
@@ -290,13 +293,14 @@ preserve_forest_backup() { # LABEL DEST_DIR -> printed preserved copy path
     echo "expected exactly one Forest backup labeled $label, found ${#matches[@]}" >&2; return 1
   }
   src="${matches[0]}"
-  if ! [[ "$(basename "$src")" =~ ^forest-backup-[0-9]{8}T[0-9]{6}Z-${label}\.(fdr|tar\.gz)$ ]]; then
+  if ! [[ "$(basename "$src")" =~ ^forest-backup-[0-9]{8}T[0-9]{6}Z-${label}\.(fdr|tar|tar\.gz)$ ]]; then
     echo "Forest backup filename does not exactly match timestamp+label $label: $src" >&2; return 1
   fi
   [ -s "$src" ] || { echo "empty Forest backup $src" >&2; return 1; }
   [ "$(stat -c %a "$src")" = 600 ] || { echo "unexpected permissions on $src" >&2; return 1; }
   case "$src" in
     *.fdr) name="forest-backup-$label.fdr" ;;
+    *.tar) name="forest-backup-$label.tar" ;;
     *.tar.gz) name="forest-backup-$label.tar.gz" ;;
     *) echo "unexpected Forest backup extension: $src" >&2; return 1 ;;
   esac
