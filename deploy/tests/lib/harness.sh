@@ -9,7 +9,7 @@ pass() { printf 'ok - %s\n' "$*"; }
 init_workdir() {
   work="$(mktemp -d "${TMPDIR:-/tmp}/$1.XXXXXX")"
   work="$(cd "$work" && pwd -P)"
-  trap_workdir
+  trap cleanup_workdir EXIT
 }
 
 # cleanup_workdir : make read-only files writable and remove $work.
@@ -19,6 +19,7 @@ cleanup_workdir() {
 }
 
 # trap_workdir [CLEANUP_FUNCTION] : install the EXIT trap removing $work (optionally after CLEANUP_FUNCTION).
+# shellcheck disable=SC2120  # optional cleanup function passed by sourcing scripts
 trap_workdir() {
   local fn="${1:-}"
   if [ -n "$fn" ]; then

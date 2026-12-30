@@ -33,6 +33,10 @@ Enforced by `control-plane/tests/Architecture/ModuleBoundariesTest.php`:
 - Never introduce historical product-name tokens anywhere in file paths, code, comments, or docs.
 - Always verify with `./tools/check-brand.sh` from the repository root.
 
+## Commit Hygiene
+
+- Do not add `Co-authored-by:` bot or AI attribution trailers to commit messages.
+
 ## Pre-Commit Verification
 
 Run the applicable guardrails before committing:

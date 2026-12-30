@@ -35,6 +35,10 @@ Control-plane architecture rules are enforced by `control-plane/tests/Architectu
 
 Run `./tools/check-brand.sh` from the repository root before committing. No tracked path or file content may introduce legacy product-name tokens outside the permitted `NOTICE` files and exact attribution lines.
 
+## Commit Hygiene
+
+Do not add `Co-authored-by:` bot or AI attribution trailers to commit messages.
+
 ## Local Guardrails
 
 Run the checks relevant to the areas you changed:
