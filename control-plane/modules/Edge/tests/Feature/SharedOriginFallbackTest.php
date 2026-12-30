@@ -96,8 +96,6 @@ it('validates canonical route requirements', function () {
 
     Domain::query()->where('name', 'origin.example.test')->update(['tls_mode' => TlsMode::Custom->value]);
     expect(fn () => edge_compile($this->web->id))->toThrow(RuntimeException::class, 'TLS certificate');
-
-    Domain::query()->where('name', 'origin.example.test')->update(['tls_mode' => TlsMode::Auto->value]);
 });
 
 it('requires a direct canonical route and the shared fallback agent feature', function () {

@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	"crypto/sha256"
 	"encoding/hex"
 	"io/fs"
 	"net/http"
@@ -58,8 +57,6 @@ func mkTarGz(t *testing.T, entries []entry) []byte {
 	return buf.Bytes()
 }
 
-func sum(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
-
 type procs struct{ names [][]string }
 
 func (p *procs) Restart(_ context.Context, n []string) error {
@@ -111,7 +108,7 @@ func fetch(t *testing.T, d *Deployer, srv *httptest.Server, arts map[string][]by
 	b := appTar(t, version)
 	arts["/a/"+id+".tar.gz"] = b
 	r, err := d.Fetch(context.Background(), FetchPayload{Site: "shop", ReleaseID: id,
-		Artifact: Artifact{URL: srv.URL + "/a/" + id + ".tar.gz", SHA256: sum(b), SizeBytes: int64(len(b)), Headers: map[string]string{"Authorization": "Bearer art"}}}, st())
+		Artifact: Artifact{URL: srv.URL + "/a/" + id + ".tar.gz", SHA256: hostfs.SHA256(b), SizeBytes: int64(len(b)), Headers: map[string]string{"Authorization": "Bearer art"}}}, st())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,9 +169,8 @@ func TestReleaseLifecycle(t *testing.T) {
 
 	// Hook gets FOREST_* env and runs in the release dir.
 	fake.On("/bin/bash", runner.Result{ExitCode: 0, Stdout: []byte("migrated\n")})
-	c := &commands.Collector{}
 	if _, err := d.Hook(context.Background(), HookPayload{Site: "shop", ReleaseID: r1, Name: "migrate", Script: "$FOREST_PHP_BINARY artisan migrate --force", User: "shop",
-		Env: map[string]string{"APP_ENV": "production"}, Context: &Context{DeploymentID: "D1", Commit: "abc", PHPBinary: "/usr/bin/php8.4"}}, commands.NewTestStream("h", c)); err != nil {
+		Env: map[string]string{"APP_ENV": "production"}, Context: &Context{DeploymentID: "D1", Commit: "abc", PHPBinary: "/usr/bin/php8.4"}}, st()); err != nil {
 		t.Fatal(err)
 	}
 	call := fake.Calls()[0]
@@ -267,9 +263,9 @@ func TestFetchRejectsBadArtifacts(t *testing.T) {
 	arts["/good.tar.gz"] = good
 	cases := map[string]FetchPayload{
 		"sha mismatch": {Site: "shop", ReleaseID: r1, Artifact: Artifact{URL: srv.URL + "/good.tar.gz", SHA256: strings.Repeat("0", 64), Headers: map[string]string{"Authorization": "Bearer art"}}},
-		"plain http":   {Site: "shop", ReleaseID: r1, Artifact: Artifact{URL: "http://example.com/a.tgz", SHA256: sum(good)}},
-		"bad slug":     {Site: "../etc", ReleaseID: r1, Artifact: Artifact{URL: srv.URL + "/good.tar.gz", SHA256: sum(good)}},
-		"404":          {Site: "shop", ReleaseID: r1, Artifact: Artifact{URL: srv.URL + "/missing", SHA256: sum(good), Headers: map[string]string{"Authorization": "Bearer art"}}},
+		"plain http":   {Site: "shop", ReleaseID: r1, Artifact: Artifact{URL: "http://example.com/a.tgz", SHA256: hostfs.SHA256(good)}},
+		"bad slug":     {Site: "../etc", ReleaseID: r1, Artifact: Artifact{URL: srv.URL + "/good.tar.gz", SHA256: hostfs.SHA256(good)}},
+		"404":          {Site: "shop", ReleaseID: r1, Artifact: Artifact{URL: srv.URL + "/missing", SHA256: hostfs.SHA256(good), Headers: map[string]string{"Authorization": "Bearer art"}}},
 	}
 	for name, p := range cases {
 		if _, err := d.Fetch(context.Background(), p, st()); err == nil {
@@ -290,6 +286,15 @@ func TestExtractRejectsTraversal(t *testing.T) {
 			{name: "link/pwned", body: "x"},
 		},
 		"hardlink escape": {{name: "h", typ: tar.TypeLink, link: "../../etc/passwd"}},
+		"chained relative symlink escape": {
+			{name: "a/sub", typ: tar.TypeSymlink, link: ".."},
+			{name: "a/sub/out", typ: tar.TypeSymlink, link: "../../outside"},
+			{name: "a/sub/out/pwn", body: "x"},
+		},
+		"hardlink through symlink": {
+			{name: "link", typ: tar.TypeSymlink, link: ".."},
+			{name: "h", typ: tar.TypeLink, link: "link/passwd"},
+		},
 	}
 	for name, ents := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -300,6 +305,48 @@ func TestExtractRejectsTraversal(t *testing.T) {
 				t.Fatal("expected rejection")
 			}
 		})
+	}
+}
+
+func TestExtractRejectsTypeRegOverSymlink(t *testing.T) {
+	base := t.TempDir()
+	outside := filepath.Join(base, "outside")
+	if err := os.MkdirAll(outside, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	victim := filepath.Join(outside, "victim")
+	if err := os.WriteFile(victim, []byte("original"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(base, "dst")
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(victim, filepath.Join(dst, "target")); err != nil {
+		t.Fatal(err)
+	}
+	b := mkTarGz(t, []entry{{name: "target", body: "pwned"}})
+	gz, _ := gzip.NewReader(bytes.NewReader(b))
+	if err := Extract(gz, dst); err == nil {
+		t.Fatal("TypeReg overwrote a symlink")
+	}
+	if got, _ := os.ReadFile(victim); string(got) != "original" {
+		t.Fatalf("victim changed to %q", got)
+	}
+}
+
+func TestExtractHardlinkIntoUncreatedSubdir(t *testing.T) {
+	dst := t.TempDir()
+	b := mkTarGz(t, []entry{
+		{name: "file", body: "hello"},
+		{name: "newdir/linked", typ: tar.TypeLink, link: "file"},
+	})
+	gz, _ := gzip.NewReader(bytes.NewReader(b))
+	if err := Extract(gz, dst); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dst, "newdir", "linked")); string(got) != "hello" {
+		t.Fatalf("linked file = %q", got)
 	}
 }
 

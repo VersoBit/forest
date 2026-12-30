@@ -14,7 +14,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -71,7 +70,6 @@ type Deps struct {
 	FS     hostfs.FS
 	HTTP   *http.Client
 	Docker Docker
-	Logger *slog.Logger
 	// Root holds sized volumes: <Root>/<id> is the mountpoint, <Root>/images/<id>.img the image (host path).
 	Root string
 	// UnitDir is where mount units are written (/etc/systemd/system).
@@ -93,9 +91,6 @@ type Service struct{ d Deps }
 
 // New returns a Service with defaults filled in.
 func New(d Deps) *Service {
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
 	if d.HTTP == nil {
 		d.HTTP = &http.Client{Timeout: 6 * time.Hour}
 	}
@@ -112,7 +107,7 @@ func New(d Deps) *Service {
 		d.StatFS = statFS
 	}
 	if d.Mounted == nil {
-		d.Mounted = mounted
+		d.Mounted = hostfs.Mounted
 	}
 	if d.Poll == 0 {
 		d.Poll = time.Second
@@ -142,20 +137,16 @@ type Ref struct {
 	Path string `json:"path,omitempty"`
 }
 
-func payloadErr(format string, a ...any) error {
-	return &commands.PayloadError{Err: fmt.Errorf(format, a...)}
-}
-
 // check validates a ref and, for bind and shared paths, that the path is one the agent may touch (as a string: the
 // directories themselves are opened through anchor and descend).
 func (s *Service) check(r Ref) error {
 	if !idRe.MatchString(r.ID) {
-		return payloadErr("invalid volume id %q", r.ID)
+		return commands.PayloadErrorf("invalid volume id %q", r.ID)
 	}
 	switch r.Kind {
 	case KindDocker:
 		if !dockerNameRe.MatchString(r.Name) {
-			return payloadErr("invalid docker volume name %q", r.Name)
+			return commands.PayloadErrorf("invalid docker volume name %q", r.Name)
 		}
 	case KindSized:
 	case KindBind:
@@ -163,7 +154,7 @@ func (s *Service) check(r Ref) error {
 			return err
 		}
 		if _, _, ok := s.bindAnchor(r.Path); !ok {
-			return payloadErr("bind path %s is not below a directory of the agent's FOREST_VOLUME_BIND_ALLOW", r.Path)
+			return commands.PayloadErrorf("bind path %s is not below a directory of the agent's FOREST_VOLUME_BIND_ALLOW", r.Path)
 		}
 	case KindSharedPath:
 		if err := s.checkPath(r.Path); err != nil {
@@ -172,17 +163,17 @@ func (s *Service) check(r Ref) error {
 		rel, err := filepath.Rel(filepath.Clean(s.d.SitesRoot), r.Path)
 		parts := strings.Split(filepath.ToSlash(rel), "/")
 		if err != nil || len(parts) < 3 || parts[0] == ".." || parts[1] != "shared" {
-			return payloadErr("shared path %s is not under %s/<site>/shared/", r.Path, s.d.SitesRoot)
+			return commands.PayloadErrorf("shared path %s is not under %s/<site>/shared/", r.Path, s.d.SitesRoot)
 		}
 	default:
-		return payloadErr("unknown volume kind %q", r.Kind)
+		return commands.PayloadErrorf("unknown volume kind %q", r.Kind)
 	}
 	return nil
 }
 
 func (s *Service) checkPath(p string) error {
 	if !filepath.IsAbs(p) || filepath.Clean(p) != p || strings.ContainsRune(p, 0) {
-		return payloadErr("volume path %q must be absolute and clean", p)
+		return commands.PayloadErrorf("volume path %q must be absolute and clean", p)
 	}
 	return nil
 }
@@ -204,7 +195,7 @@ func (s *Service) anchor(r Ref) (string, string, error) {
 	if r.Kind == KindBind {
 		a, rel, ok := s.bindAnchor(r.Path)
 		if !ok {
-			return "", "", payloadErr("bind path %s is not allowed", r.Path)
+			return "", "", commands.PayloadErrorf("bind path %s is not allowed", r.Path)
 		}
 		return a, rel, nil
 	}
@@ -262,9 +253,6 @@ func descend(root *os.Root, rel string) (*os.Root, error) {
 		}
 		closeCur()
 		cur = next
-	}
-	if cur == root {
-		return nil, errors.New("empty volume path")
 	}
 	return cur, nil
 }
@@ -434,7 +422,7 @@ func (s *Service) quiesce(ctx context.Context, r Ref, hostPath, mode string, st 
 		return func() {}, nil, nil
 	}
 	if mode != "pause" && mode != "stop" {
-		return nil, nil, payloadErr("unknown consistency %q", mode)
+		return nil, nil, commands.PayloadErrorf("unknown consistency %q", mode)
 	}
 	cs, err := s.users(ctx, r, hostPath)
 	if err != nil {
@@ -480,25 +468,6 @@ func statFS(path string) (Usage, error) {
 	}
 	bs := uint64(st.Bsize)
 	return Usage{Size: st.Blocks * bs, Available: uint64(st.Bavail) * bs, Used: (st.Blocks - st.Bfree) * bs}, nil
-}
-
-// mounted reports whether path is a mountpoint (/proc/self/mountinfo field 5).
-func mounted(path string) bool {
-	b, err := os.ReadFile("/proc/self/mountinfo")
-	if err != nil {
-		return false
-	}
-	for _, line := range strings.Split(string(b), "\n") {
-		f := strings.Fields(line)
-		if len(f) > 4 && unescapeMount(f[4]) == path {
-			return true
-		}
-	}
-	return false
-}
-
-func unescapeMount(s string) string {
-	return strings.NewReplacer(`\040`, " ", `\011`, "\t", `\012`, "\n", `\134`, `\`).Replace(s)
 }
 
 // Margin is added to every free-space estimate (10%).

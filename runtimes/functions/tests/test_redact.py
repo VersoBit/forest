@@ -24,6 +24,15 @@ class RedactTest(unittest.TestCase):
         for given, want in CASES["texts"]:
             self.assertEqual(redact_text(given), want, given)
 
+    def test_safe_url_is_idempotent(self) -> None:
+        once = redact_text("https://user:pw@api.telegram.org/bot123456:FAKEtokenFAKEtokenFAKEtoken12/getMe?token=s3cret")
+        self.assertEqual(once, "https://api.telegram.org/bot{redacted}/getMe")
+        self.assertEqual(redact_text(once), once)
+        self.assertEqual(
+            redact_text("err https://api.telegram.org/bot{redacted}/sendMessage"),
+            "err https://api.telegram.org/bot{redacted}/sendMessage",
+        )
+
     def test_requests_urls_drop_userinfo(self) -> None:
         from forest_fn import telemetry
 

@@ -7,17 +7,17 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-work="$(mktemp -d "${TMPDIR:-/tmp}/forest-ctl-kek.XXXXXX")"
-trap 'chmod -R u+w "$work" 2>/dev/null; rm -rf "$work"' EXIT
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
+work=""
+init_workdir forest-ctl-kek
 
 export FOREST_DIR="$work/forest" FOREST_CTL_SOURCED=1
 mkdir -p "$FOREST_DIR"
 printf 'FOREST_DOMAIN=forest.example.com\n' > "$FOREST_DIR/.env"
 
-# shellcheck source=/dev/null
-. "$here/../forest-ctl"
+load_forest_ctl
+trap_workdir cleanup
 is_running() { return 1; }   # no stack here
 
 ensure_kek --quiet

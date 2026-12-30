@@ -1,8 +1,8 @@
 import { Button } from '@/components/forest/button';
 import { EmptyState } from '@/components/forest/empty-state';
+import { HttpError } from '@/lib/http';
 import { Link } from '@inertiajs/react';
 import { CloudOff, PlugZap, RotateCw, TriangleAlert } from 'lucide-react';
-import { HttpError } from '../lib';
 
 export type Backend = 'Loki' | 'Tempo' | 'metrics backend';
 

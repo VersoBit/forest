@@ -122,18 +122,6 @@ func (c *Client) Config(ctx context.Context) ([]byte, error) {
 	return c.req(ctx, http.MethodGet, "/config/", nil)
 }
 
-// SetUpstreams replaces the upstreams of the reverse_proxy handler of an edge site (used by
-// deploy.container.swap). The change is persisted by the Manager.
-func (c *Client) SetUpstreams(ctx context.Context, routeID string, dials []string) error {
-	ups := make([]map[string]string, 0, len(dials))
-	for _, d := range dials {
-		ups = append(ups, map[string]string{"dial": d})
-	}
-	b, _ := json.Marshal(ups)
-	_, err := c.req(ctx, http.MethodPatch, "/id/"+UpstreamsID(routeID)+"/upstreams", b)
-	return err
-}
-
 // ReloadFrankenPHP makes a freshly activated release live. FrankenPHP resolves a site's root symlink
 // (current -> releases/<id>) when its php handler is provisioned, not per request, so the running
 // config is force-reloaded (Caddy skips identical configs unless told to revalidate); that also
@@ -415,22 +403,6 @@ func (m *Manager) ensureAccessLogDir(p Payload) error {
 	return os.Chmod(m.o.FS.P(logs.AccessLogDir), 0o750)
 }
 
-// PersistRunning snapshots the live config into bootstrap.json (after out-of-band PATCHes).
-func (m *Manager) PersistRunning(ctx context.Context) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	cur, err := m.o.Client.Config(ctx)
-	if err != nil {
-		return err
-	}
-	c, err := canonicalBytes(cur)
-	if err != nil {
-		return err
-	}
-	_, err = m.persist(c)
-	return err
-}
-
 // SetUpstreams swaps the upstreams of a site's reverse_proxy handler (and its shared origin fallback handler, when
 // present) in one atomic Caddy load, then persists the config. If persistence fails both the running config and the
 // previous bootstrap.json are restored.
@@ -648,7 +620,7 @@ func (m *Manager) InstallCert(ctx context.Context, p CertPayload, s commands.Str
 	if group != "" {
 		keyMode = 0o640 // readable by the edge (caddy group), never world-readable
 	}
-	c2, err := m.o.FS.WriteFile(keyPath, normalizeKey(p.KeyPEM), osMode(keyMode))
+	c2, err := m.o.FS.WriteFile(keyPath, normalizeKey(p.KeyPEM), os.FileMode(keyMode))
 	if err != nil {
 		return nil, err
 	}
@@ -664,8 +636,16 @@ func (m *Manager) InstallCert(ctx context.Context, p CertPayload, s commands.Str
 }
 
 func normalizeKey(k string) []byte {
-	if blk, _ := pem.Decode([]byte(k)); blk != nil {
-		return pem.EncodeToMemory(blk)
+	rest := []byte(k)
+	for {
+		var blk *pem.Block
+		blk, rest = pem.Decode(rest)
+		if blk == nil {
+			break
+		}
+		if blk.Type == "PRIVATE KEY" || strings.HasSuffix(blk.Type, " PRIVATE KEY") {
+			return pem.EncodeToMemory(blk)
+		}
 	}
 	return []byte(k)
 }

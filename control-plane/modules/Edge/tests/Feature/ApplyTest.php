@@ -48,8 +48,8 @@ it('dispatches edge.caddy.apply once per distinct config', function () {
     $handle = $this->routes->apply($this->web->id);
 
     expect($handle)->not->toBeNull()
-        ->and($this->agents->ofType('edge.caddy.apply'))->toHaveCount(1)
-        ->and($this->agents->dispatched[0]['handle']->idempotencyKey)->toStartWith("edge.apply:{$this->web->id}:")
+        ->and($this->agents->dispatched('edge.caddy.apply'))->toHaveCount(1)
+        ->and($this->agents->dispatched()[0]['handle']->idempotencyKey)->toStartWith("edge.apply:{$this->web->id}:")
         ->and(ServerState::query()->find($this->web->id))->status->toBe(ApplyStatus::Pending)
         ->and($this->routes->apply($this->web->id))->toBeNull();
 
@@ -57,7 +57,7 @@ it('dispatches edge.caddy.apply once per distinct config', function () {
     $forced = $this->routes->apply($this->web->id, force: true);
     expect($forced)->not->toBeNull()
         ->and($forced->idempotencyKey)->not->toBe($handle->idempotencyKey)
-        ->and($this->agents->ofType('edge.caddy.apply'))->toHaveCount(2);
+        ->and($this->agents->dispatched('edge.caddy.apply'))->toHaveCount(2);
 
     // A config change dispatches again.
     Redirect::query()->create(['site_id' => $this->site->id, 'from' => '/a', 'to' => '/b', 'status' => 301]);
@@ -71,7 +71,7 @@ it('retries after a failed apply and records unreachable agents', function () {
     expect(ServerState::query()->find($this->web->id))->status->toBe(ApplyStatus::Failed)->error->toBe('caddy admin API unreachable')
         ->and($this->routes->apply($this->web->id))->not->toBeNull();
 
-    $this->agents->offline[] = $this->web->id;
+    $this->agents->unavailable($this->web->id);
     expect($this->routes->apply($this->web->id, force: true))->toBeNull()
         ->and(ServerState::query()->find($this->web->id))->status->toBe(ApplyStatus::Error);
 });
@@ -84,7 +84,7 @@ it('leaves servers without routes or http alone', function () {
     expect($this->routes->apply($empty->id))->toBeNull()
         ->and($this->routes->apply($worker->id))->toBeNull()
         ->and($this->routes->apply('01HUNKNOWN0000000000000000'))->toBeNull()
-        ->and($this->agents->dispatched)->toBe([]);
+        ->and($this->agents->dispatched())->toBe([]);
 });
 
 it('records the result and announces EdgeApplied', function () {
@@ -117,14 +117,14 @@ it('debounces scheduled applies into one unique job per server', function () {
 it('runs the scheduled job against the latest state', function () {
     $this->routes->schedule($this->web->id); // sync queue in tests
 
-    [$command] = $this->agents->ofType('edge.caddy.apply');
+    [$command] = $this->agents->dispatched('edge.caddy.apply');
     expect($command['payload']['sites'][0]['domains'])->toBe(['shop.com']);
 });
 
 it('re-applies when sites change', function (Closure $event) {
     $event($this);
 
-    expect($this->agents->ofType('edge.caddy.apply', $this->web->id))->toHaveCount(1);
+    expect($this->agents->dispatched('edge.caddy.apply', $this->web->id))->toHaveCount(1);
 })->with([
     'created' => [fn ($t) => SiteCreated::dispatch($t->site->id, $t->org, $t->site->slug, 'frankenphp', [$t->web->id])],
     'updated' => [fn ($t) => SiteUpdated::dispatch($t->site->id, $t->org, ['web_directory'], [$t->web->id])],
@@ -136,15 +136,15 @@ it('forgets deleted sites and reconfigures their servers', function () {
     LoadBalancer::query()->create(['organization_id' => $this->org, 'site_id' => $this->site->id, 'server_id' => $lb->id, 'policy' => 'round_robin', 'backend_port' => 80, 'weights' => []]);
     $this->routes->apply($this->web->id);
     $this->routes->apply($lb->id);
-    $this->agents->dispatched = [];
+    $this->agents->commands = [];
 
     $this->sites->forget($this->site->id);
     SiteDeleted::dispatch($this->site->id, $this->org, $this->site->slug, [$this->web->id]);
 
     expect(Domain::query()->count())->toBe(0)
         ->and(LoadBalancer::query()->count())->toBe(0)
-        ->and($this->agents->ofType('edge.caddy.apply', $this->web->id)[0]['payload']['sites'])->toBe([])
-        ->and($this->agents->ofType('edge.caddy.apply', $lb->id)[0]['payload']['sites'])->toBe([]);
+        ->and($this->agents->dispatched('edge.caddy.apply', $this->web->id)[0]['payload']['sites'])->toBe([])
+        ->and($this->agents->dispatched('edge.caddy.apply', $lb->id)[0]['payload']['sites'])->toBe([]);
 });
 
 it('forgets deleted servers and falls back from their load balancers', function () {
@@ -158,7 +158,7 @@ it('forgets deleted servers and falls back from their load balancers', function 
     expect(LoadBalancer::query()->count())->toBe(0)
         ->and(ServerState::query()->find($lb->id))->toBeNull()
         ->and(Upstream::query()->count())->toBe(0)
-        ->and($this->agents->ofType('edge.caddy.apply', $this->web->id)[0]['payload']['sites'][0]['tls'])->toBe(['mode' => 'acme']);
+        ->and($this->agents->dispatched('edge.caddy.apply', $this->web->id)[0]['payload']['sites'][0]['tls'])->toBe(['mode' => 'acme']);
 });
 
 it('records container upstreams and only re-applies on change', function () {
@@ -166,7 +166,7 @@ it('records container upstreams and only re-applies on change', function () {
     $this->routes->recordUpstream($this->site->id, $this->web->id, '127.0.0.1:9001');
 
     expect(Upstream::query()->where('site_id', $this->site->id)->value('upstream'))->toBe('127.0.0.1:9001')
-        ->and($this->agents->ofType('edge.caddy.apply'))->toHaveCount(1);
+        ->and($this->agents->dispatched('edge.caddy.apply'))->toHaveCount(1);
 });
 
 it('marks certificate installs and schedules an apply', function () {
@@ -181,7 +181,7 @@ it('marks certificate installs and schedules an apply', function () {
     expect($install->refresh()->status)->toBe(InstallStatus::Installed);
     Event::assertDispatched(CertificateIssued::class, fn (CertificateIssued $e) => $e->certificateId === $certificate->id && $e->notAfter === '2027-01-01T00:00:00Z' && $e->domains === ['shop.com']);
 
-    [$apply] = $this->agents->ofType('edge.caddy.apply');
+    [$apply] = $this->agents->dispatched('edge.caddy.apply');
     expect($apply['payload']['sites'][0]['tls'])->toBe(['mode' => 'custom', 'cert_name' => 'forest-c1']);
 
     // Failures from another organization are ignored; own failures are recorded.

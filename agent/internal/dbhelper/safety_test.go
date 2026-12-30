@@ -113,6 +113,7 @@ func TestRestoreSwapLoadsAsideAndRenamesIn(t *testing.T) {
 	all := strings.Join(*sqls, "\n")
 	order := []string{
 		`CREATE DATABASE "app__forest_restore"`,
+		`REVOKE CONNECT, TEMPORARY ON DATABASE "app__forest_restore" FROM PUBLIC;`,
 		"pg_restore",
 		"-d app__forest_restore",
 		`ALTER DATABASE "app__forest_restore" OWNER TO "app"`,

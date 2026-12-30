@@ -2,6 +2,7 @@ import { Button, Callout, Input, ManagedBadge, RelativeTime, Skeleton, Tag, mana
 import { useJson } from '@/hooks/use-json';
 import { HttpError, errorMessage, requestJson } from '@/lib/http';
 import { type ServiceTabProps } from '@/lib/registry';
+import { formatBytes } from '@/lib/utils';
 import { GitCompareArrows, Moon, Rocket, RotateCcw, SquareFunction, Zap } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fileChanges, type FileStatus } from '../files';
@@ -22,10 +23,6 @@ function sameFiles(a: FunctionFiles, b: FunctionFiles): boolean {
 
 function bytes(files: FunctionFiles): number {
     return Object.entries(files).reduce((sum, [path, content]) => sum + path.length + new TextEncoder().encode(content).length, 0);
-}
-
-function kb(value: number): string {
-    return value < 1024 ? `${value} B` : `${(value / 1024).toFixed(1)} KB`;
 }
 
 /** Instances right now: "Sleeping" at zero (the next request cold-starts one). */
@@ -264,7 +261,7 @@ export function CodeTab({ ctx }: ServiceTabProps) {
                         </Tag>
                     )}
                     <span className={tooBig ? 'text-danger' : 'text-fg-faint'}>
-                        {kb(size)} / {kb(data.limits.max_bytes)}
+                        {formatBytes(size, { decimals: 1 })} / {formatBytes(data.limits.max_bytes, { decimals: 1 })}
                     </span>
                 </span>
             </div>

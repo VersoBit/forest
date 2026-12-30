@@ -16,7 +16,7 @@
     {"engine": "mariadb", "version": "10.11", "base": "mariadb:10.11@sha256:c337adf7a93246ddfda55015e45c8c7a0c7cb04674e4fcde7f8c471dd4f1cf71", "platforms": "linux/amd64,linux/arm64"},
     {"engine": "mariadb", "version": "11.4", "base": "mariadb:11.4@sha256:a106fece95d9c406df814614fb6c7922df0687a04b38810c794223e12758eca0", "platforms": "linux/amd64,linux/arm64"},
     {"engine": "redis", "version": "7.4", "base": "redis:7.4@sha256:19f8c410eb398a34e767a57c9fd37cb9fb6e8c7b34439db8e8b856d861c10669", "platforms": "linux/amd64,linux/arm64"},
-    {"engine": "redis", "version": "8", "base": "redis:8@sha256:f0f308ce3b9a22a57e11df9e8d7fdfc48daf4351c3ca3d2c017a2fb0e9df071a", "platforms": "linux/amd64,linux/arm64"},
+    {"engine": "redis", "version": "8", "base": "redis:8@sha256:1a83f8503a70bf0197c8a1dbf96a12ade5954714e9170955cc6e9159431b7a71", "platforms": "linux/amd64,linux/arm64"},
     {"engine": "valkey", "version": "8.1", "base": "valkey/valkey:8.1@sha256:77155c89fcd7fd7a2c129f308630ca0807dc152b913897c7b03e5cfc29197dc0", "platforms": "linux/amd64,linux/arm64"}
   ]
 }

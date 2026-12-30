@@ -1,15 +1,17 @@
+import { StatusBadge } from '@/components/forest/status';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
+import { formatBytes } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/react';
 import { formatDistanceToNow } from 'date-fns';
 import { Archive, Database, HardDrive, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { CreateInstanceDialog } from '../components/create-instance-dialog';
-import { StatusBadge, formatBytes } from '../components/database-ui';
+import { databaseStatusLabel } from '../components/database-ui';
 import { type BackupRow, type CreateOptions, type DatabaseInstance } from '../types';
 
 interface Props {
@@ -91,7 +93,11 @@ export default function Index({ instances, recentBackups, storageProviders, opti
                                             {instance.kind === 'key_value' ? '—' : (instance.databases_count ?? 0)}
                                         </TableCell>
                                         <TableCell>
-                                            <StatusBadge status={instance.status} title={instance.status_message} />
+                                            <StatusBadge
+                                                status={instance.status}
+                                                label={databaseStatusLabel(instance.status)}
+                                                title={instance.status_message}
+                                            />
                                             {instance.status === 'active' && instance.health && instance.health !== 'healthy' && (
                                                 <span className="text-muted-foreground ml-2 text-xs">{instance.health}</span>
                                             )}
@@ -123,7 +129,7 @@ export default function Index({ instances, recentBackups, storageProviders, opti
                                             <span className="text-muted-foreground">
                                                 {formatDistanceToNow(new Date(backup.created_at), { addSuffix: true })}
                                             </span>
-                                            <StatusBadge status={backup.status} title={backup.error} />
+                                            <StatusBadge status={backup.status} label={databaseStatusLabel(backup.status)} title={backup.error} />
                                         </span>
                                     </li>
                                 ))}

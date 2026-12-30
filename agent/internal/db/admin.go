@@ -15,7 +15,7 @@ func sqlEngine(instance, engine string) error {
 		return err
 	}
 	if isKeyValue(engine) {
-		return payloadErr("%s instances hold no SQL databases or users", engine)
+		return commands.PayloadErrorf("%s instances hold no SQL databases or users", engine)
 	}
 	return nil
 }
@@ -121,7 +121,7 @@ func (db *DB) UserApply(ctx context.Context, p UserPayload, _ commands.Stream) (
 		state = "present"
 	}
 	if state == "present" && p.Password == "" {
-		return nil, payloadErr("password is required when state=present")
+		return nil, commands.PayloadErrorf("password is required when state=present")
 	}
 	host := p.Host
 	if p.Engine == "postgres" {

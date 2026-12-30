@@ -13,9 +13,4 @@ enum FixStatus: string
     case Failed = 'failed';
     case Undoing = 'undoing';
     case Undone = 'undone';
-
-    public function inFlight(): bool
-    {
-        return in_array($this, [self::Queued, self::Applying, self::Undoing], true);
-    }
 }

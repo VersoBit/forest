@@ -33,6 +33,7 @@ type fakeDocker struct {
 	seq        int
 	health     string // health of started containers (default healthy)
 	onStart    func(*docker.Container)
+	startErr   func(context.Context) error // optional failure (tests check the context passed to ContainerStart)
 	logs       string
 }
 
@@ -160,9 +161,14 @@ func (f *fakeDocker) ContainerCreate(_ context.Context, name string, b docker.Cr
 	return c.ID, nil
 }
 
-func (f *fakeDocker) ContainerStart(_ context.Context, id string) error {
+func (f *fakeDocker) ContainerStart(ctx context.Context, id string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.startErr != nil {
+		if err := f.startErr(ctx); err != nil {
+			return err
+		}
+	}
 	c := f.byName(id)
 	if c == nil {
 		return &docker.APIError{Status: 404, Message: "no such container"}

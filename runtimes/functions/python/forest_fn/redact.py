@@ -56,16 +56,39 @@ def redact_path(path: str) -> str:
     return "/".join(redact_segment(s) for s in path.split("/"))
 
 
+_PLACEHOLDER = re.compile(r"%7Bredacted%7D", re.IGNORECASE)
+_TRAILING = ".,;:!?"
+_BRACKETS = {")": "(", "]": "[", "}": "{"}
+
+
 def safe_url(scheme: str, host: str, port: int | None, path: str) -> str:
     """scheme://host[:port]/path: no userinfo, no query, no fragment, secret segments redacted."""
     netloc = f"[{host}]" if ":" in host else host
     if port is not None:
         netloc += f":{port}"
-    return f"{scheme}://{netloc}{redact_path(path or '/')}"
+    safe_path = _PLACEHOLDER.sub(REDACTED, redact_path(path or "/"))
+    return f"{scheme}://{netloc}{safe_path}"
 
 
 _URL_IN_TEXT = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*://[^\s\"'<>`]+")
 _ABSOLUTE = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]*)://([^?#]*)")
+
+
+def _split_trailing_punctuation(raw: str) -> tuple[str, str]:
+    """Peels sentence/wrapper punctuation off a URL match from free text, keeping brackets that pair with one inside
+    the URL (Wikipedia-style titles stay intact). The stripped suffix is returned verbatim."""
+    end = len(raw)
+    while end > 0:
+        ch = raw[end - 1]
+        if ch in _TRAILING:
+            end -= 1
+            continue
+        opening = _BRACKETS.get(ch)
+        if opening is not None and raw[:end].count(ch) > raw[:end].count(opening):
+            end -= 1
+            continue
+        break
+    return raw[:end], raw[end:]
 
 
 def safe_raw_url(raw: str) -> str:
@@ -96,4 +119,9 @@ def redact_text(text: str) -> str:
     """Free text (an error message) with every URL it quotes made safe."""
     if "://" not in text:
         return text
-    return _URL_IN_TEXT.sub(lambda m: _safe_raw(m.group(0)), text)
+
+    def replace(m: re.Match[str]) -> str:
+        raw, suffix = _split_trailing_punctuation(m.group(0))
+        return _safe_raw(raw) + suffix
+
+    return _URL_IN_TEXT.sub(replace, text)

@@ -35,25 +35,7 @@ func mk(t *testing.T, root, p string) {
 
 func TestPHPInstall(t *testing.T) {
 	installed := map[string]bool{}
-	f := &runnertest.Fake{}
-	f.OnFunc("dpkg-query", func(c runnertest.Call) (runner.Result, error) {
-		var b strings.Builder
-		for _, a := range c.Args[2:] {
-			if installed[a] {
-				b.WriteString(a + "\tinstalled\t1\n")
-			}
-		}
-		return runner.Result{ExitCode: 1, Stdout: []byte(b.String())}, nil
-	})
-	f.OnFunc("apt-get install", func(c runnertest.Call) (runner.Result, error) {
-		for _, a := range c.Args {
-			if strings.HasPrefix(a, "-") || a == "install" {
-				continue
-			}
-			installed[a] = true
-		}
-		return runner.Result{}, nil
-	})
+	f := phpAptFake(installed, nil)
 	active := false
 	f.OnFunc("systemctl is-active", func(runnertest.Call) (runner.Result, error) {
 		if active {
@@ -100,9 +82,9 @@ func TestPHPInstall(t *testing.T) {
 	}
 }
 
-// phpFake installs whatever apt-get install is given and offers the PHP versions in archive.
-func phpFake(archive ...string) (*runnertest.Fake, map[string]bool) {
-	installed := map[string]bool{}
+// phpAptFake registers the dpkg-query and apt-get install handlers used by the PHP install tests; onInstall, when
+// set, is called for every package installed.
+func phpAptFake(installed map[string]bool, onInstall func(pkg string)) *runnertest.Fake {
 	f := &runnertest.Fake{}
 	f.OnFunc("dpkg-query", func(c runnertest.Call) (runner.Result, error) {
 		var b strings.Builder
@@ -119,9 +101,19 @@ func phpFake(archive ...string) (*runnertest.Fake, map[string]bool) {
 				continue
 			}
 			installed[a] = true
+			if onInstall != nil {
+				onInstall(a)
+			}
 		}
 		return runner.Result{}, nil
 	})
+	return f
+}
+
+// phpFake installs whatever apt-get install is given and offers the PHP versions in archive.
+func phpFake(archive ...string) (*runnertest.Fake, map[string]bool) {
+	installed := map[string]bool{}
+	f := phpAptFake(installed, nil)
 	f.OnFunc("apt-cache policy", func(c runnertest.Call) (runner.Result, error) {
 		pkg := c.Args[1]
 		cand := "(none)"
@@ -401,12 +393,61 @@ func TestExtractRejectsTraversal(t *testing.T) {
 		{{name: "/etc/passwd", typ: tar.TypeReg, body: "x"}},
 		{{name: "x/link", typ: tar.TypeSymlink, link: "../../../etc"}},
 		{{name: "x/abs", typ: tar.TypeSymlink, link: "/etc/shadow"}},
+		{
+			{name: "pkg/a/sub", typ: tar.TypeSymlink, link: ".."},
+			{name: "pkg/a/sub/out", typ: tar.TypeSymlink, link: "../../outside"},
+			{name: "pkg/a/sub/out/pwn", typ: tar.TypeReg, body: "x"},
+		},
+		{
+			{name: "pkg/file", typ: tar.TypeReg, body: "x"},
+			{name: "pkg/link", typ: tar.TypeSymlink, link: "."},
+			{name: "pkg/h", typ: tar.TypeLink, link: "pkg/link/file"},
+		},
 	}
 	for i, c := range cases {
 		dst := t.TempDir()
 		if err := ExtractTarGz(bytes.NewReader(tgz(c)), dst, 1); err == nil {
 			t.Fatalf("case %d accepted", i)
 		}
+	}
+}
+
+func TestExtractRejectsTypeRegOverSymlink(t *testing.T) {
+	base := t.TempDir()
+	outside := filepath.Join(base, "outside")
+	if err := os.MkdirAll(outside, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	victim := filepath.Join(outside, "victim")
+	if err := os.WriteFile(victim, []byte("original"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(base, "dst")
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(victim, filepath.Join(dst, "target")); err != nil {
+		t.Fatal(err)
+	}
+	if err := ExtractTarGz(bytes.NewReader(tgz([]entry{{name: "pkg/target", typ: tar.TypeReg, body: "pwned"}})), dst, 1); err == nil {
+		t.Fatal("TypeReg overwrote a symlink")
+	}
+	if got, _ := os.ReadFile(victim); string(got) != "original" {
+		t.Fatalf("victim changed to %q", got)
+	}
+}
+
+func TestExtractHardlinkIntoUncreatedSubdir(t *testing.T) {
+	dst := t.TempDir()
+	entries := []entry{
+		{name: "pkg/file", typ: tar.TypeReg, body: "hello"},
+		{name: "pkg/newdir/linked", typ: tar.TypeLink, link: "pkg/file"},
+	}
+	if err := ExtractTarGz(bytes.NewReader(tgz(entries)), dst, 1); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dst, "newdir", "linked")); string(got) != "hello" {
+		t.Fatalf("linked file = %q", got)
 	}
 }
 
@@ -554,9 +595,6 @@ func TestFPMPoolSlowlog(t *testing.T) {
 		t.Fatalf("an unchanged pool was rewritten: %v %v %v", r, err, f.Lines())
 	}
 	if read("etc/php/8.4/fpm/pool.d/forest-shop.conf") != old || strings.Contains(old, "slowlog") {
-		t.Fatal("slow log without slowlog_timeout")
-	}
-	if strings.Contains(read("etc/php/8.4/fpm/pool.d/forest-shop.conf"), "slowlog") {
 		t.Fatal("slow log without slowlog_timeout")
 	}
 	if !strings.Contains(read("etc/logrotate.d/forest-php-fpm"), "/var/log/forest/fpm-*.log /var/log/forest/php-fpm-slow/*.log {") {

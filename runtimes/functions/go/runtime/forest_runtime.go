@@ -353,12 +353,13 @@ func (t *forestTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 const forestRedacted = "{redacted}"
 
 var (
-	forestTelegram   = regexp.MustCompile(`^bot\d+:[A-Za-z0-9_-]+$`)
-	forestColonToken = regexp.MustCompile(`^[A-Za-z0-9_-]+:[A-Za-z0-9_-]{16,}$`)
-	forestLong       = regexp.MustCompile(`^[A-Za-z0-9_:-]{32,}$`)
-	forestMixed      = regexp.MustCompile(`^[A-Za-z0-9_-]{20,}$`)
-	forestEscape     = regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
-	forestAbsolute   = regexp.MustCompile(`^([a-zA-Z][a-zA-Z0-9+.-]*)://([^?#]*)`)
+	forestTelegram        = regexp.MustCompile(`^bot\d+:[A-Za-z0-9_-]+$`)
+	forestColonToken      = regexp.MustCompile(`^[A-Za-z0-9_-]+:[A-Za-z0-9_-]{16,}$`)
+	forestLong            = regexp.MustCompile(`^[A-Za-z0-9_:-]{32,}$`)
+	forestMixed           = regexp.MustCompile(`^[A-Za-z0-9_-]{20,}$`)
+	forestEscape          = regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
+	forestEscapedRedacted = regexp.MustCompile(`(?i)%7Bredacted%7D`)
+	forestAbsolute        = regexp.MustCompile(`^([a-zA-Z][a-zA-Z0-9+.-]*)://([^?#]*)`)
 )
 
 func forestClassify(seg string) string {
@@ -419,7 +420,7 @@ func forestRedactPath(p string) string {
 // forestSafeURL is scheme://host[:port]/path: no userinfo, no query, no fragment, secret segments redacted.
 func forestSafeURL(u *url.URL) string {
 	// EscapedPath encodes the braces of a placeholder already in the URL (error texts): keep it readable.
-	p := strings.ReplaceAll(u.EscapedPath(), "%7Bredacted%7D", forestRedacted)
+	p := forestEscapedRedacted.ReplaceAllLiteralString(u.EscapedPath(), forestRedacted)
 	if p == "" {
 		p = "/"
 	}
@@ -428,17 +429,57 @@ func forestSafeURL(u *url.URL) string {
 
 var forestURLInText = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"'<>` + "`" + `]+`)
 
+// forestSplitTrailingPunctuation peels sentence/wrapper punctuation off a URL match from free text, keeping brackets
+// that pair with one inside the URL (Wikipedia-style titles stay intact). The stripped suffix is returned verbatim.
+func forestSplitTrailingPunctuation(raw string) (string, string) {
+	end := len(raw)
+	for end > 0 {
+		ch := raw[end-1]
+		if strings.IndexByte(".,;:!?", ch) >= 0 {
+			end--
+			continue
+		}
+		var open byte
+		switch ch {
+		case ')':
+			open = '('
+		case ']':
+			open = '['
+		case '}':
+			open = '{'
+		}
+		if open != 0 {
+			opens, closes := 0, 0
+			for i := 0; i < end; i++ {
+				switch raw[i] {
+				case open:
+					opens++
+				case ch:
+					closes++
+				}
+			}
+			if closes > opens {
+				end--
+				continue
+			}
+		}
+		break
+	}
+	return raw[:end], raw[end:]
+}
+
 // forestRedactText makes every URL a free text quotes safe (Go's errors quote the full request URL).
 func forestRedactText(s string) string {
 	if !strings.Contains(s, "://") {
 		return s
 	}
 	return forestURLInText.ReplaceAllStringFunc(s, func(raw string) string {
+		raw, suffix := forestSplitTrailingPunctuation(raw)
 		u, err := url.Parse(raw)
 		if err != nil || u.Scheme == "" || u.Host == "" {
-			return forestSafeRawURL(raw)
+			return forestSafeRawURL(raw) + suffix
 		}
-		return forestSafeURL(u)
+		return forestSafeURL(u) + suffix
 	})
 }
 

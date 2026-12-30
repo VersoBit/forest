@@ -46,7 +46,7 @@ func (s *Service) Create(ctx context.Context, p CreatePayload, st commands.Strea
 	}
 	for k, v := range p.Labels {
 		if !labelKeyRe.MatchString(k) || len(v) > 256 {
-			return nil, payloadErr("invalid label %q", k)
+			return nil, commands.PayloadErrorf("invalid label %q", k)
 		}
 	}
 	return s.create(ctx, p.Volume, p.SizeBytes, p.Labels, p.Adopt, st)
@@ -152,7 +152,7 @@ func (s *Service) run(ctx context.Context, st commands.Stream, name string, args
 
 func (s *Service) createSized(ctx context.Context, id string, size int64, st commands.Stream) (CreateResult, error) {
 	if size < MinSize || size > MaxSize {
-		return CreateResult{}, payloadErr("size_bytes must be between 16 MiB and 16 TiB")
+		return CreateResult{}, commands.PayloadErrorf("size_bytes must be between 16 MiB and 16 TiB")
 	}
 	img, mp, unit := s.image(id), s.mountpoint(id), unitName(s.mountpoint(id))
 	created := false
@@ -228,10 +228,10 @@ func (s *Service) Resize(ctx context.Context, p ResizePayload, st commands.Strea
 		return nil, err
 	}
 	if p.Volume.Kind != KindSized {
-		return nil, payloadErr("only sized volumes can be resized")
+		return nil, commands.PayloadErrorf("only sized volumes can be resized")
 	}
 	if p.SizeBytes < MinSize || p.SizeBytes > MaxSize {
-		return nil, payloadErr("size_bytes must be between 16 MiB and 16 TiB")
+		return nil, commands.PayloadErrorf("size_bytes must be between 16 MiB and 16 TiB")
 	}
 	img := s.d.FS.P(s.image(p.Volume.ID))
 	fi, err := os.Stat(img)
@@ -241,7 +241,7 @@ func (s *Service) Resize(ctx context.Context, p ResizePayload, st commands.Strea
 	prev := fi.Size()
 	switch {
 	case p.SizeBytes < prev:
-		return nil, payloadErr("volume %s is %d bytes: shrinking to %d is refused", p.Volume.ID, prev, p.SizeBytes)
+		return nil, commands.PayloadErrorf("volume %s is %d bytes: shrinking to %d is refused", p.Volume.ID, prev, p.SizeBytes)
 	case p.SizeBytes > prev:
 		if _, err := s.run(ctx, st, "fallocate", "-l", strconv.FormatInt(p.SizeBytes, 10), img); err != nil {
 			return nil, err
@@ -296,7 +296,7 @@ func (s *Service) Delete(ctx context.Context, p DeletePayload, st commands.Strea
 		return nil, err
 	}
 	if p.WaitS < 0 || p.WaitS > 600 {
-		return nil, payloadErr("wait_s must be 0–600")
+		return nil, commands.PayloadErrorf("wait_s must be 0–600")
 	}
 	hp, exists, err := s.hostPath(ctx, r)
 	if err != nil {
@@ -438,7 +438,7 @@ var UsageTimeout = 20 * time.Second
 func (s *Service) Inventory(ctx context.Context, p InventoryPayload, st commands.Stream) (any, error) {
 	start := time.Now()
 	if len(p.Volumes) > 1000 {
-		return nil, payloadErr("at most 1000 volumes")
+		return nil, commands.PayloadErrorf("at most 1000 volumes")
 	}
 	for _, r := range p.Volumes {
 		if err := s.check(r); err != nil {

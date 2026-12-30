@@ -16,7 +16,6 @@ use Forest\Builds\Domain\Models\Builder;
 use Forest\Builds\Events\BuildCancelled;
 use Forest\Builds\Events\BuildFailed;
 use Forest\Builds\Events\BuildSucceeded;
-use Forest\Builds\Infrastructure\EloquentBuildService;
 use Forest\Deployments\Application\Actions\TriggerDeployment;
 use Forest\Deployments\Domain\Enums\DeploymentStatus;
 use Forest\Deployments\Domain\Enums\Trigger;
@@ -25,42 +24,19 @@ use Forest\Identity\Contracts\Role;
 use Forest\Servers\Contracts\ServerType;
 use Forest\Servers\Events\ServerProvisioned;
 use Forest\Sites\Contracts\SiteDirectory;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
-require_once __DIR__.'/../../../Deployments/tests/Support/helpers.php';
+require_once __DIR__.'/../Support/helpers.php';
 
-beforeEach(function () {
-    $this->artifacts = sys_get_temp_dir().'/forest-artifacts-'.Str::random(8);
-    config([
-        'builds.artifacts.driver' => 'local',
-        'builds.artifacts.local.root' => $this->artifacts,
-        'builds.artifacts.local.url' => 'http://forest.test',
-        'builds.local_builder.token' => 'local-builder-token-123',
-        'builds.registry.username' => 'forest',
-        'builds.registry.password' => 'registry-secret',
-    ]);
-    app()->forgetInstance(ArtifactStorage::class);
+beforeEach(fn () => builds_local_artifacts($this));
+
+afterEach(function () {
+    Carbon::setTestNow();
+    File::deleteDirectory($this->artifacts);
 });
-
-afterEach(fn () => File::deleteDirectory($this->artifacts));
-
-/**
- * A deploy world whose BuildService is the real Builds module.
- */
-function builds_world(array $site = [], int $servers = 1): DeployWorld
-{
-    $world = deploy_world(servers: $servers, site: $site);
-    app()->instance(BuildService::class, app(EloquentBuildService::class));
-
-    return $world;
-}
-
-function request_build(DeployWorld $world, ?string $commit = null): Build
-{
-    return Build::query()->findOrFail(app(BuildService::class)->request(new BuildRequest($world->site->id, $commit ?? str_repeat('a', 40), 'main'))->id);
-}
 
 /**
  * @param  list<array<string, mixed>>  $events
@@ -77,11 +53,6 @@ function post_events(string $buildId, array $events, string $token = 'local-buil
         'CONTENT_TYPE' => 'application/x-ndjson',
         'HTTP_ACCEPT' => 'application/json',
     ], ndjson($events));
-}
-
-function next_job(string $token = 'local-builder-token-123')
-{
-    return test()->withToken($token)->getJson('/api/internal/builds/next?wait=0&builder=cp-1');
 }
 
 it('authenticates builders by token', function () {
@@ -415,6 +386,24 @@ it('requeues builds whose builder died and expires stuck builds', function () {
     $orphan->refresh()->forceFill(['status' => BuildStatus::Running, 'started_at' => now()->subHours(2)])->save();
     (new ExpireBuilds)->handle(app(BuildProgress::class));
     expect($orphan->refresh()->status)->toBe(BuildStatus::TimedOut);
+});
+
+it('computes a timed-out build\'s duration from its original start time', function () {
+    Carbon::setTestNow('2026-09-27 12:00:00');
+    $world = builds_world();
+    $build = request_build($world);
+    $build->forceFill([
+        'status' => BuildStatus::Running,
+        'started_at' => now()->subSeconds(1950),
+        'timeout_s' => 1800,
+        'builder_run_id' => null,
+    ])->save();
+
+    (new ExpireBuilds)->handle(app(BuildProgress::class));
+
+    expect($build->refresh())
+        ->status->toBe(BuildStatus::TimedOut)
+        ->duration_ms->toBe(1_950_000);
 });
 
 it('prunes artifacts beyond the per-site retention', function () {

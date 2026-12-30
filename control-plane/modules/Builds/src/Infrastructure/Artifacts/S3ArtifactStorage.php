@@ -3,6 +3,7 @@
 namespace Forest\Builds\Infrastructure\Artifacts;
 
 use Forest\Builds\Application\Artifacts\ArtifactStorage;
+use Forest\Kernel\Support\Aws\SigV4Signer;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -14,7 +15,7 @@ use Throwable;
 final class S3ArtifactStorage implements ArtifactStorage
 {
     public function __construct(
-        private readonly SigV4Presigner $signer,
+        private readonly SigV4Signer $signer,
         private readonly HttpFactory $http,
         private readonly string $endpoint,
         private readonly string $bucket,

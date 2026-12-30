@@ -30,13 +30,6 @@ interface DatabaseConnections
     public function keysFor(string $engine): array;
 
     /**
-     * Keys of {@see keysFor()} that carry the host.
-     *
-     * @return list<string>
-     */
-    public function hostKeysFor(string $engine): array;
-
-    /**
      * Host and port for the consumer (check {@see unreachable()} for it), never a public address: containers on the
      * database container's server (Docker sites, compose stacks) get its DNS name on the environment's Docker network
      * (forest-db-<id>) and the engine's port; native sites there 127.0.0.1 and the container's host port; other servers

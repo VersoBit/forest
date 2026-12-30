@@ -3,7 +3,6 @@ package volumes
 import (
 	"context"
 	"fmt"
-	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/VersoBit/forest/agent/internal/backupcrypt"
 	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/drillutil"
 )
 
 // DrillPayload is volume.drill: restore a snapshot into a scratch directory next to the volumes, compare it with
@@ -37,11 +37,7 @@ type DrillChecks struct {
 func (p DrillPayload) Secrets() []string { return p.Encryption.Secrets() }
 
 // DrillCheck is one check's outcome.
-type DrillCheck struct {
-	Name   string `json:"name"`
-	Passed bool   `json:"passed"`
-	Detail string `json:"detail,omitempty"`
-}
+type DrillCheck = drillutil.Check
 
 // DrillResult is volume.drill's result (the shape of db.drill's).
 type DrillResult struct {
@@ -56,38 +52,30 @@ type DrillResult struct {
 }
 
 func (r *DrillResult) add(name string, passed bool, format string, a ...any) {
-	r.Checks = append(r.Checks, DrillCheck{Name: name, Passed: passed, Detail: fmt.Sprintf(format, a...)})
-	if !passed {
-		r.Status = "failed"
-	}
+	drillutil.Add(&r.Checks, &r.Status, name, passed, format, a...)
 }
 
 // Drill runs a volume restore drill. The scratch directory (<root>/.drills/<id>) is removed whatever happens.
 func (s *Service) Drill(ctx context.Context, p DrillPayload, st commands.Stream) (any, error) {
 	start := time.Now()
 	if !idRe.MatchString(p.Drill) {
-		return nil, payloadErr("invalid drill id %q", p.Drill)
+		return nil, commands.PayloadErrorf("invalid drill id %q", p.Drill)
 	}
 	if p.Source.Kind != "url" || !strings.HasPrefix(p.Source.URL, "https://") {
-		return nil, payloadErr("source must be an https url")
+		return nil, commands.PayloadErrorf("source must be an https url")
 	}
-	if !shaRe.ok(p.SHA256) {
-		return nil, payloadErr("invalid sha256")
+	if !validSHA256(p.SHA256) {
+		return nil, commands.PayloadErrorf("invalid sha256")
 	}
 	if p.ArchiveBytes < 0 || p.UncompressedBytes < 0 || p.Checks.TolerancePercent < 0 || p.Checks.TolerancePercent > 100 {
-		return nil, payloadErr("sizes and the tolerance must be positive (tolerance at most 100)")
+		return nil, commands.PayloadErrorf("sizes and the tolerance must be positive (tolerance at most 100)")
 	}
 	if err := p.Encryption.Check(false); err != nil {
 		return nil, &commands.PayloadError{Err: err}
 	}
 	res := DrillResult{Status: "passed", Checks: []DrillCheck{}}
 	done := func() (any, error) {
-		res.DurationMS = time.Since(start).Milliseconds()
-		for _, c := range res.Checks {
-			mark := map[bool]string{true: "ok", false: "FAILED"}[c.Passed]
-			fmt.Fprintf(st.Stdout(), "%s %s: %s\n", mark, c.Name, c.Detail)
-		}
-		fmt.Fprintf(st.Stdout(), "drill %s in %s\n", res.Status, time.Duration(res.DurationMS)*time.Millisecond)
+		drillutil.Done(res.Status, res.Checks, start, &res.DurationMS, st.Stdout())
 		return res, nil
 	}
 
@@ -144,7 +132,7 @@ func (s *Service) Drill(ctx context.Context, p DrillPayload, st commands.Stream)
 		tol = 10
 	}
 	if p.Checks.Files > 0 {
-		res.add("files", within(stats.files, p.Checks.Files, tol), "%d files, %d in the snapshot (±%g%%)", stats.files, p.Checks.Files, tol)
+		res.add("files", drillutil.Within(stats.files, p.Checks.Files, tol), "%d files, %d in the snapshot (±%g%%)", stats.files, p.Checks.Files, tol)
 	}
 	return done()
 }
@@ -164,14 +152,4 @@ func (s *Service) SweepDrills(maxAge time.Duration) int {
 		}
 	}
 	return n
-}
-
-// within reports whether got is within tol percent of want (rounded up).
-func within(got, want int64, tol float64) bool {
-	allowed := int64(math.Ceil(float64(want) * tol / 100))
-	d := got - want
-	if d < 0 {
-		d = -d
-	}
-	return d <= allowed
 }

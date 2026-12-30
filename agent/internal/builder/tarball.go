@@ -11,9 +11,12 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/VersoBit/forest/agent/internal/countio"
 )
 
 // DefaultExcludes never ship in a release. A pattern with a leading "/" is anchored at the archive root;
@@ -79,7 +82,7 @@ func WriteTarball(w io.Writer, root string, excludes []string, mtime time.Time) 
 	defer r.Close()
 
 	h := sha256.New()
-	cw := &countWriter{w: io.MultiWriter(w, h)}
+	cw := &countio.Writer{W: io.MultiWriter(w, h)}
 	gz, _ := gzip.NewWriterLevel(cw, gzip.BestCompression)
 	gz.Header.OS = 255 // unknown; ModTime/Name stay zero
 	tw := tar.NewWriter(gz)
@@ -134,15 +137,13 @@ func WriteTarball(w io.Writer, root string, excludes []string, mtime time.Time) 
 		return info, err
 	}
 	info.SHA256 = hex.EncodeToString(h.Sum(nil))
-	info.SizeBytes = cw.n
+	info.SizeBytes = cw.N
 	return info, nil
 }
 
 func excluded(rel string, patterns []string) bool {
-	for _, k := range keptAlways {
-		if rel == k {
-			return false
-		}
+	if slices.Contains(keptAlways, rel) {
+		return false
 	}
 	base := path.Base(rel)
 	for _, p := range patterns {
@@ -162,15 +163,4 @@ func excluded(rel string, patterns []string) bool {
 		}
 	}
 	return false
-}
-
-type countWriter struct {
-	w io.Writer
-	n int64
-}
-
-func (c *countWriter) Write(p []byte) (int, error) {
-	n, err := c.w.Write(p)
-	c.n += int64(n)
-	return n, err
 }

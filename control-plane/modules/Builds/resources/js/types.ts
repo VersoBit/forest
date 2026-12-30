@@ -45,11 +45,3 @@ const STYLES: Record<BuildStatus, string> = {
 export function statusClass(status: BuildStatus): string {
     return STYLES[status];
 }
-
-export function ms(value: number | null): string {
-    if (value === null) {
-        return '';
-    }
-
-    return value < 60000 ? `${Math.round(value / 100) / 10}s` : `${Math.floor(value / 60000)}m ${Math.round((value % 60000) / 1000)}s`;
-}

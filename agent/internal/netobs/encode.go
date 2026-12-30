@@ -1,41 +1,17 @@
 package netobs
 
 import (
+	"maps"
 	"net/netip"
-	"path/filepath"
+	"slices"
 	"sort"
 	"time"
 
-	"github.com/VersoBit/forest/agent/internal/hostfs"
+	"github.com/VersoBit/forest/agent/internal/otlp"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 )
-
-func filepathGlob(fs hostfs.FS, pattern string) ([]string, error) {
-	return filepath.Glob(fs.P(pattern))
-}
-
-func str(k, v string) *commonpb.KeyValue {
-	return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: v}}}
-}
-
-func with(attrs []*commonpb.KeyValue, kv ...*commonpb.KeyValue) []*commonpb.KeyValue {
-	return append(append(make([]*commonpb.KeyValue, 0, len(attrs)+len(kv)), attrs...), kv...)
-}
-
-func workloadAttrs(kind, name string, extra ...*commonpb.KeyValue) []*commonpb.KeyValue {
-	return append([]*commonpb.KeyValue{str("forest.workload.kind", kind), str("forest.workload.name", name)}, extra...)
-}
-
-func gauge(name, unit string, pts ...*metricspb.NumberDataPoint) *metricspb.Metric {
-	return &metricspb.Metric{Name: name, Unit: unit, Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: pts}}}
-}
-
-func counter(name, unit string, pts ...*metricspb.NumberDataPoint) *metricspb.Metric {
-	return &metricspb.Metric{Name: name, Unit: unit, Data: &metricspb.Metric_Sum{Sum: &metricspb.Sum{
-		DataPoints: pts, IsMonotonic: true, AggregationTemporality: metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_CUMULATIVE}}}
-}
 
 // series collects one resource's data points per metric.
 type series struct {
@@ -61,11 +37,11 @@ func (c *Collector) encode(wls []*workload, usage ConntrackUsage, haveCT bool, r
 		}
 		s.points[metric] = append(s.points[metric], p)
 	}
-	hostRes := []*commonpb.KeyValue{str("service.name", hostService)}
+	hostRes := []*commonpb.KeyValue{otlp.Str("service.name", hostService)}
 	for _, w := range wls {
 		for _, st := range states {
 			for _, dir := range []string{dirIn, dirOut} {
-				add(w.owner, w.res, "forest.net.connections", in(int64(w.directional(st, dir)), with(w.attrs, str("forest.net.state", st), str("forest.net.direction", dir))))
+				add(w.owner, w.res, "forest.net.connections", in(int64(w.directional(st, dir)), otlp.With(w.attrs, otlp.Str("forest.net.state", st), otlp.Str("forest.net.direction", dir))))
 			}
 		}
 		add(w.owner, w.res, "forest.net.connections.long_lived", in(int64(w.longLived), w.attrs))
@@ -75,7 +51,7 @@ func (c *Collector) encode(wls []*workload, usage ConntrackUsage, haveCT bool, r
 		}
 		sort.Slice(keys, func(i, j int) bool { return keys[i][0]+keys[i][1] < keys[j][0]+keys[j][1] })
 		for _, k := range keys {
-			add(w.owner, w.res, "forest.net.listeners", in(int64(w.exposure[k]), with(w.attrs, str("network.transport", k[0]), str("forest.net.exposure", k[1]))))
+			add(w.owner, w.res, "forest.net.listeners", in(int64(w.exposure[k]), otlp.With(w.attrs, otlp.Str("network.transport", k[0]), otlp.Str("forest.net.exposure", k[1]))))
 		}
 		if report == nil {
 			continue
@@ -98,12 +74,12 @@ func (c *Collector) encode(wls []*workload, usage ConntrackUsage, haveCT bool, r
 		}
 		sort.Slice(labels, func(i, j int) bool { return labels[i][0]+labels[i][1] < labels[j][0]+labels[j][1] })
 		for _, k := range labels {
-			add(w.owner, w.res, "forest.net.peer.connections", in(int64(conns[k]), with(w.attrs, str("forest.net.peer", k[0]), str("forest.net.direction", k[1]))))
+			add(w.owner, w.res, "forest.net.peer.connections", in(int64(conns[k]), otlp.With(w.attrs, otlp.Str("forest.net.peer", k[0]), otlp.Str("forest.net.direction", k[1]))))
 		}
 	}
 	if report != nil {
 		c.mu.Lock()
-		keys := sortedKeys(c.peerIO)
+		keys := slices.Sorted(maps.Keys(c.peerIO))
 		resOf := map[string][]*commonpb.KeyValue{}
 		for _, w := range wls {
 			resOf[w.owner] = w.res
@@ -114,12 +90,12 @@ func (c *Collector) encode(wls []*workload, usage ConntrackUsage, haveCT bool, r
 			if res == nil {
 				continue // the workload is gone this pass
 			}
-			add(pc.owner, res, "forest.net.peer.io", in(int64(pc.rx), with(pc.attrs, str("network.io.direction", "receive"))))
-			add(pc.owner, res, "forest.net.peer.io", in(int64(pc.tx), with(pc.attrs, str("network.io.direction", "transmit"))))
+			add(pc.owner, res, "forest.net.peer.io", in(int64(pc.rx), otlp.With(pc.attrs, otlp.Str("network.io.direction", "receive"))))
+			add(pc.owner, res, "forest.net.peer.io", in(int64(pc.tx), otlp.With(pc.attrs, otlp.Str("network.io.direction", "transmit"))))
 		}
 		c.mu.Unlock()
 		for _, p := range report.Probes {
-			attrs := []*commonpb.KeyValue{str("forest.net.probe.target", p.Name), str("forest.net.probe.kind", p.Kind)}
+			attrs := []*commonpb.KeyValue{otlp.Str("forest.net.probe.target", p.Name), otlp.Str("forest.net.probe.kind", p.Kind)}
 			up := int64(0)
 			if p.OK {
 				up = 1
@@ -130,12 +106,12 @@ func (c *Collector) encode(wls []*workload, usage ConntrackUsage, haveCT bool, r
 			}
 		}
 		for _, r := range report.WireGuard {
-			attrs := []*commonpb.KeyValue{str("forest.net.wireguard.peer", wgPeerLabel(r)), str("network.interface.name", r.Interface)}
+			attrs := []*commonpb.KeyValue{otlp.Str("forest.net.wireguard.peer", wgPeerLabel(r)), otlp.Str("network.interface.name", r.Interface)}
 			if r.HandshakeAgeS != nil {
 				add("host", hostRes, "forest.net.wireguard.handshake.age", in(*r.HandshakeAgeS, attrs))
 			}
-			add("host", hostRes, "forest.net.wireguard.io", in(int64(r.RxBytes), with(attrs, str("network.io.direction", "receive"))))
-			add("host", hostRes, "forest.net.wireguard.io", in(int64(r.TxBytes), with(attrs, str("network.io.direction", "transmit"))))
+			add("host", hostRes, "forest.net.wireguard.io", in(int64(r.RxBytes), otlp.With(attrs, otlp.Str("network.io.direction", "receive"))))
+			add("host", hostRes, "forest.net.wireguard.io", in(int64(r.TxBytes), otlp.With(attrs, otlp.Str("network.io.direction", "transmit"))))
 		}
 	}
 	if haveCT {
@@ -161,7 +137,7 @@ func (c *Collector) encode(wls []*workload, usage ConntrackUsage, haveCT bool, r
 		{"forest.net.wireguard.io", "By", true},
 	}
 	out := make([]*metricspb.ResourceMetrics, 0, len(all))
-	for _, owner := range sortedKeys(all) {
+	for _, owner := range slices.Sorted(maps.Keys(all)) {
 		s := all[owner]
 		var ms []*metricspb.Metric
 		for _, d := range defs {
@@ -170,9 +146,9 @@ func (c *Collector) encode(wls []*workload, usage ConntrackUsage, haveCT bool, r
 				continue
 			}
 			if d.sum {
-				ms = append(ms, counter(d.name, d.unit, pts...))
+				ms = append(ms, otlp.Counter(d.name, d.unit, pts...))
 			} else {
-				ms = append(ms, gauge(d.name, d.unit, pts...))
+				ms = append(ms, otlp.Gauge(d.name, d.unit, pts...))
 			}
 		}
 		out = append(out, &metricspb.ResourceMetrics{

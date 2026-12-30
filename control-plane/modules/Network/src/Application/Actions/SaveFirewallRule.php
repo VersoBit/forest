@@ -37,12 +37,26 @@ final class SaveFirewallRule
         return ($from <= 80 && $to >= 80) || ($from <= 443 && $to >= 443);
     }
 
+    private static function nullable(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $trimmed = trim($value);
+
+        return $trimmed === '' ? null : $trimmed;
+    }
+
     /**
      * @param  array{name: string, action: string, protocol: string, port?: ?string, source?: ?string}  $data  validated
      */
     public function __invoke(ServerData $server, array $data, ?FirewallRule $rule = null): FirewallRule
     {
-        if ($server->controlPlaneHost && $data['action'] === RuleAction::Deny->value && self::coversWebPorts(($data['port'] ?? null) ?: null)) {
+        $port = self::nullable($data['port'] ?? null);
+        $source = self::nullable($data['source'] ?? null);
+
+        if ($server->controlPlaneHost && $data['action'] === RuleAction::Deny->value && self::coversWebPorts($port)) {
             throw ValidationException::withMessages(['action' => self::CONTROL_PLANE_DENY]);
         }
 
@@ -52,8 +66,8 @@ final class SaveFirewallRule
             'name' => $data['name'],
             'action' => RuleAction::from($data['action']),
             'protocol' => RuleProtocol::from($data['protocol']),
-            'port' => ($data['port'] ?? null) ?: null,
-            'source' => ($data['source'] ?? null) ?: null,
+            'port' => $port,
+            'source' => $source,
         ];
 
         if ($rule === null) {

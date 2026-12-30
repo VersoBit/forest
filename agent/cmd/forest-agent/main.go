@@ -12,6 +12,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -60,7 +61,7 @@ func main() {
 	runName := fs.String("name", "", "fn-run: schedule name shown to the function")
 	runCron := fs.String("cron", "", "fn-run: schedule expression shown to the function")
 	runTimeout := fs.Int("timeout", 300, "fn-run: seconds before the run is stopped")
-	logLevel := fs.String("log-level", envOr("FOREST_LOG_LEVEL", "info"), "debug|info|warn|error (env FOREST_LOG_LEVEL)")
+	logLevel := fs.String("log-level", cmp.Or(os.Getenv("FOREST_LOG_LEVEL"), "info"), "debug|info|warn|error (env FOREST_LOG_LEVEL)")
 	_ = fs.Parse(os.Args[2:])
 
 	var lvl slog.Level
@@ -113,11 +114,4 @@ func main() {
 		log.Error("fatal", "err", err)
 		os.Exit(1)
 	}
-}
-
-func envOr(k, d string) string {
-	if v := os.Getenv(k); v != "" {
-		return v
-	}
-	return d
 }

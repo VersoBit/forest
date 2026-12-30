@@ -228,9 +228,6 @@ func (in *Inspector) host(ctx context.Context, r *Report) error {
 	return nil
 }
 
-// exists reports whether a host path exists (following symlinks).
-func (in *Inspector) exists(p string) bool { return in.d.FS.Exists(p) }
-
 func truncate(s string, n int) string {
 	s = strings.TrimSpace(s)
 	if len(s) > n {

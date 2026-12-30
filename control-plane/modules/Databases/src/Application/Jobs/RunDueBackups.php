@@ -6,6 +6,7 @@ use Forest\Databases\Application\Actions\RunBackupSchedule;
 use Forest\Databases\Application\Actions\SaveBackupSchedule;
 use Forest\Databases\Domain\Models\BackupSchedule;
 use Forest\Identity\Contracts\CurrentOrganization;
+use Forest\Kernel\Support\DueScheduleClaimer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -24,26 +25,18 @@ final class RunDueBackups implements ShouldQueue
 
     public function handle(RunBackupSchedule $run, CurrentOrganization $organization): void
     {
-        BackupSchedule::query()
-            ->where('enabled', true)
-            ->whereNotNull('next_run_at')
-            ->where('next_run_at', '<=', now())
-            ->orderBy('next_run_at')
-            ->each(function (BackupSchedule $schedule) use ($run, $organization) {
-                $claimed = BackupSchedule::query()
-                    ->whereKey($schedule->id)
-                    ->where('next_run_at', $schedule->next_run_at)
-                    ->update(['next_run_at' => SaveBackupSchedule::nextRun($schedule->cron), 'last_run_at' => now()]);
-
-                if ($claimed !== 1) {
-                    return;
-                }
-
-                try {
-                    $organization->run($schedule->organization_id, fn () => $run($schedule));
-                } catch (Throwable $e) {
-                    Log::error('Scheduled database backup failed to start.', ['schedule_id' => $schedule->id, 'exception' => $e->getMessage()]);
-                }
-            });
+        DueScheduleClaimer::claim(
+            BackupSchedule::query()
+                ->where('enabled', true)
+                ->whereNotNull('next_run_at')
+                ->where('next_run_at', '<=', now()),
+            'next_run_at',
+            fn (BackupSchedule $schedule): array => [
+                'next_run_at' => SaveBackupSchedule::nextRun($schedule->cron),
+                'last_run_at' => now(),
+            ],
+            fn (BackupSchedule $schedule) => $organization->run($schedule->organization_id, fn () => $run($schedule)),
+            fn (BackupSchedule $schedule, Throwable $e) => Log::error('Scheduled database backup failed to start.', ['schedule_id' => $schedule->id, 'exception' => $e->getMessage()]),
+        );
     }
 }

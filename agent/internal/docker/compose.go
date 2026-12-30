@@ -17,7 +17,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/VersoBit/forest/agent/internal/assetpath"
 	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/dockerutil"
 	"github.com/VersoBit/forest/agent/internal/envlinks"
 	"github.com/VersoBit/forest/agent/internal/runner"
 )
@@ -160,26 +162,6 @@ var serviceNameRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
 
 func validFileName(n string) bool { return fileNameRe.MatchString(n) && n != "." && n != ".." }
 
-// validAssetPath: a relative repository path (any name a repository may hold, e.g. "logo@2x.png" or "my file.txt")
-// without ".", ".." or empty segments, backslashes or control characters. Same rule as forest-builder and the
-// control plane.
-func validAssetPath(p string) bool {
-	if p == "" || len(p) > 512 || strings.HasPrefix(p, "/") || strings.ContainsRune(p, '\\') {
-		return false
-	}
-	for _, r := range p {
-		if r < 0x20 || r == 0x7f {
-			return false
-		}
-	}
-	for _, seg := range strings.Split(p, "/") {
-		if seg == "" || seg == "." || seg == ".." {
-			return false
-		}
-	}
-	return true
-}
-
 // prepare validates the project, writes the files and returns the global compose args
 // (-p, --env-file, -f …).
 func (s *Service) prepare(project, dir string, files []ComposeFile, envFile string, assets []ComposeAsset) ([]string, error) {
@@ -196,7 +178,7 @@ func (s *Service) prepare(project, dir string, files []ComposeFile, envFile stri
 	}
 	decoded := make([][]byte, len(assets))
 	for i, a := range assets {
-		if !validAssetPath(a.Path) {
+		if !assetpath.ValidAssetPath(a.Path) {
 			return nil, &commands.PayloadError{Err: fmt.Errorf("invalid asset path %q", a.Path)}
 		}
 		if a.Mode != 0 && a.Mode != 0o644 && a.Mode != 0o755 {
@@ -268,7 +250,7 @@ func (s *Service) HostOverrideFile(project string) string {
 // config: include, extends, profiles, interpolation), refuses what would reach the host or the control plane's own
 // stack (checkResolved), and puts every service under the workload slice with an override file. Any failure fails the
 // deploy: a service must never run outside the slice there.
-func (s *Service) localCompose(ctx context.Context, project, dir string, env map[string]string, args []string, st commands.Stream) ([]string, error) {
+func (s *Service) localCompose(ctx context.Context, project, dir string, env map[string]string, args []string, joinNetworks []string, st commands.Stream) ([]string, error) {
 	// Stdout is not streamed: the resolved config holds the interpolated secrets.
 	cmd := runner.Cmd{Name: "docker", Args: append(append([]string(nil), args...), "config", "--format", "json"), Dir: s.opts.FS.P(dir),
 		Env: composeEnv(env), Stderr: st.Stderr()}
@@ -283,7 +265,7 @@ func (s *Service) localCompose(ctx context.Context, project, dir string, env map
 	if err := json.Unmarshal(res.Stdout, &cfg); err != nil {
 		return nil, fmt.Errorf("docker compose config of %s: %w", project, err)
 	}
-	if err := s.checkResolved(ctx, project, cfg); err != nil {
+	if err := s.checkResolved(ctx, project, cfg, joinNetworks); err != nil {
 		return nil, err
 	}
 	names := make([]string, 0, len(cfg.Services))
@@ -430,7 +412,7 @@ func (s *Service) composeUp(ctx context.Context, p ComposeUpPayload, st commands
 		return nil, err
 	}
 	if Local.Enabled {
-		if args, err = s.localCompose(ctx, p.Project, p.Directory, p.Env, args, st); err != nil {
+		if args, err = s.localCompose(ctx, p.Project, p.Directory, p.Env, args, p.JoinNetworks, st); err != nil {
 			return nil, err
 		}
 	}
@@ -635,7 +617,7 @@ func (s *Service) composeRestart(ctx context.Context, p ComposeRestartPayload, s
 			continue
 		}
 		found[svc] = true
-		fmt.Fprintf(st.Stdout(), "restarting %s (%s)\n", svc, strings.TrimPrefix(firstName(c.Names), "/"))
+		fmt.Fprintf(st.Stdout(), "restarting %s (%s)\n", svc, containerName(c))
 		if err := s.c.ContainerRestart(ctx, c.ID, time.Duration(t)*time.Second); err != nil {
 			return nil, fmt.Errorf("restart %s: %w", svc, err)
 		}
@@ -647,13 +629,6 @@ func (s *Service) composeRestart(ctx context.Context, p ComposeRestartPayload, s
 		}
 	}
 	return out, nil
-}
-
-func firstName(names []string) string {
-	if len(names) == 0 {
-		return ""
-	}
-	return names[0]
 }
 
 // projectStatus inspects every (non one-off) container of a compose project.
@@ -694,7 +669,7 @@ func (s *Service) projectStatus(ctx context.Context, project string, withStats b
 			sv.ImageDigest = d
 		} else {
 			if rds, ok, _ := s.c.ImageRepoDigests(ctx, ct.Image); ok {
-				repo := imageRepo(ct.Config.Image)
+				repo := dockerutil.ImageRepo(ct.Config.Image)
 				for _, rd := range rds {
 					r, dg, _ := strings.Cut(rd, "@")
 					if dg != "" && (sv.ImageDigest == "" || r == repo) {
@@ -813,24 +788,10 @@ func dockerConfigDir(a *Auth) (string, error) {
 	if server == "" {
 		server = "https://index.docker.io/v1/"
 	}
-	b, _ := json.Marshal(map[string]any{"auths": map[string]any{server: map[string]string{
-		"auth": base64.StdEncoding.EncodeToString([]byte(a.Username + ":" + a.Password)),
-	}}})
+	b := dockerutil.AuthConfig(server, a.Username, a.Password)
 	if err := os.WriteFile(filepath.Join(dir, "config.json"), b, 0o600); err != nil {
 		os.RemoveAll(dir)
 		return "", err
 	}
 	return dir, nil
-}
-
-// imageRepo strips a tag/digest from an image reference (keeping a registry port).
-func imageRepo(ref string) string {
-	if i := strings.Index(ref, "@"); i >= 0 {
-		ref = ref[:i]
-	}
-	slash := strings.LastIndex(ref, "/")
-	if i := strings.LastIndex(ref, ":"); i > slash {
-		ref = ref[:i]
-	}
-	return ref
 }

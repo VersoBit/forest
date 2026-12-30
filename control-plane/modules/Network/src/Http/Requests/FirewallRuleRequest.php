@@ -41,8 +41,19 @@ final class FirewallRuleRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
-            'port' => is_string($this->input('port')) ? trim($this->input('port')) ?: null : $this->input('port'),
-            'source' => is_string($this->input('source')) ? trim($this->input('source')) ?: null : $this->input('source'),
+            'port' => $this->nullableTrimmed($this->input('port')),
+            'source' => $this->nullableTrimmed($this->input('source')),
         ]);
+    }
+
+    private function nullableTrimmed(mixed $value): mixed
+    {
+        if (! is_string($value)) {
+            return $value;
+        }
+
+        $trimmed = trim($value);
+
+        return $trimmed === '' ? null : $trimmed;
     }
 }

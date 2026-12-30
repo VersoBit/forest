@@ -6,10 +6,10 @@ import {
     RelativeTime,
     Section,
     Segmented,
-    SkeletonRows,
     StatusBadge,
     StatusDot,
     Tag,
+    chartTimeFormat,
     type DataTableColumn,
     type MenuAction,
     type MetricPoint,
@@ -109,7 +109,7 @@ export function IncidentList({ incidents, showMonitor = false }: { incidents: Up
 function MonitorDetail({ monitor }: { monitor: UptimeMonitor }) {
     const [range, setRange] = useState<UptimeWindow>('24h');
     const { data, loading } = useJson<MonitorData>(`/uptime/monitors/${monitor.id}/data?range=${range}`, { interval: 60_000 });
-    const timeFormat = (value: number | string) => format(new Date(value), range === '24h' ? 'HH:mm' : range === '7d' ? 'MMM d HH:mm' : 'MMM d');
+    const timeFormat = chartTimeFormat(range);
 
     return (
         <div className="grid gap-4">
@@ -369,8 +369,4 @@ export function MonitorsView({
             )}
         </div>
     );
-}
-
-export function MonitorsLoading() {
-    return <SkeletonRows rows={4} />;
 }

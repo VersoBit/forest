@@ -25,14 +25,17 @@ use Forest\Volumes\Domain\Models\Volume;
 use Forest\Volumes\Domain\Models\VolumeBackup;
 use Forest\Volumes\Events\VolumeAlmostFull;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\Support\FakeAgentGateway;
 
 require_once __DIR__.'/../Support/helpers.php';
 
 beforeEach(function () {
+    databases_fake_dns();
     $this->agents = FakeAgentGateway::install();
     $this->deployments = VolumesFakeDeployments::install();
     [$this->user, $this->organization] = actingAsMember(Role::Admin);
@@ -58,7 +61,7 @@ it('creates a sized volume on its server and activates it when volume.create suc
     $volume = Volume::query()->sole();
     $command = $this->agents->last('volume.create');
 
-    expect(volumes_schema_errors($command))->toBe([])
+    expect(databases_schema_errors($command))->toBe([])
         ->and($command['payload'])->toBe(['volume' => ['id' => $volume->id, 'kind' => 'sized'], 'size_bytes' => 5 * 1024 ** 3,
             'labels' => ['forest.volume.id' => $volume->id, 'forest.volume.name' => 'uploads', 'team' => 'web']])
         ->and($volume->status)->toBe(VolumeStatus::Pending);
@@ -127,7 +130,7 @@ it('grows sized volumes only', function () {
     $this->post("/volumes/{$volume->id}/resize", ['size_bytes' => 30 * 1024 ** 3])->assertSessionHasErrors('size_bytes'); // one at a time
 
     $command = $this->agents->last('volume.resize');
-    expect(volumes_schema_errors($command))->toBe([])
+    expect(databases_schema_errors($command))->toBe([])
         ->and($volume->refresh()->size_limit_bytes)->toBe(10 * 1024 ** 3);
 
     $this->agents->succeed($command['handle'], ['size_bytes' => 20 * 1024 ** 3, 'previous_bytes' => 10 * 1024 ** 3, 'grown' => true]);
@@ -151,7 +154,7 @@ it('deletes a volume only with its name typed, never a protected or attached one
     $this->delete("/volumes/{$volume->id}", ['confirm' => 'data'])->assertSessionHasNoErrors();
 
     $command = $this->agents->last('volume.delete');
-    expect(volumes_schema_errors($command))->toBe([])
+    expect(databases_schema_errors($command))->toBe([])
         ->and($command['payload'])->toBe(['volume' => ['id' => $volume->id, 'kind' => 'docker', 'name' => 'forest-data'], 'wait_s' => 0])
         ->and($volume->refresh()->status)->toBe(VolumeStatus::Deleting);
 
@@ -243,7 +246,7 @@ it('turns a classic site’s shared paths into shared_path volumes, kept in orde
 it('backs up on schedule through a presigned URL, prunes by retention and restores into a new volume', function () {
     Carbon::setTestNow('2026-10-07 02:59:30');
     Http::fake();
-    $provider = volumes_provider($this->organization->id);
+    $provider = databases_provider($this->organization);
     $volume = volumes_volume($this->organization->id, $this->server);
 
     $this->post("/volumes/{$volume->id}/schedules", ['storage_provider_id' => $provider->id, 'cron' => 'nope'])->assertSessionHasErrors('cron');
@@ -255,7 +258,7 @@ it('backs up on schedule through a presigned URL, prunes by retention and restor
         $schedule->forceFill(['next_run_at' => now()->subSecond()])->save();
         (new RunDueVolumeBackups)->handle(app(RunVolumeBackup::class), app(CurrentOrganization::class));
         $command = $this->agents->last('volume.archive');
-        expect(volumes_schema_errors($command))->toBe([])
+        expect(databases_schema_errors($command))->toBe([])
             ->and($command['payload']['consistency'])->toBe('pause')
             ->and(json_encode($command['payload']))->not->toContain('super-secret-access-key-value');
         $this->agents->succeed($command['handle'], volumes_archive_result($command, "tar{$i}"));
@@ -275,7 +278,7 @@ it('backs up on schedule through a presigned URL, prunes by retention and restor
 
     $restored = Volume::query()->where('name', 'data-restored')->sole();
     $command = $this->agents->last('volume.restore');
-    expect(volumes_schema_errors($command))->toBe([])
+    expect(databases_schema_errors($command))->toBe([])
         ->and($command['payload']['sha256'])->toBe(hash('sha256', 'tar2'))
         ->and($command['payload']['size_bytes'])->toBe(10 * 1024 ** 3)
         ->and($command['payload']['source']['url'])->toContain($backups[2]->object_key)
@@ -292,9 +295,43 @@ it('backs up on schedule through a presigned URL, prunes by retention and restor
     Carbon::setTestNow();
 });
 
+it('runs every due volume schedule when more than a thousand are due', function () {
+    Carbon::setTestNow('2026-10-07 03:00:10');
+    $now = now();
+    $volume = volumes_volume($this->organization->id, $this->server);
+    $rows = [];
+
+    for ($i = 0; $i < 1005; $i++) {
+        $rows[] = [
+            'id' => strtolower((string) Str::ulid()),
+            'organization_id' => $this->organization->id,
+            'volume_id' => $volume->id,
+            'storage_provider_id' => null,
+            'cron' => '0 3 * * *',
+            'consistency' => 'none',
+            'enabled' => true,
+            'next_run_at' => $now->copy()->subMinute(),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+    }
+
+    foreach (array_chunk($rows, 50) as $chunk) {
+        DB::table('volumes_backup_schedules')->insert($chunk);
+    }
+
+    (new RunDueVolumeBackups)->handle(app(RunVolumeBackup::class), app(CurrentOrganization::class));
+
+    expect(BackupSchedule::query()->count())->toBe(1005)
+        ->and(BackupSchedule::query()->where('next_run_at', '<=', now())->count())->toBe(0)
+        ->and(BackupSchedule::query()->whereNotNull('last_run_at')->count())->toBe(1005)
+        ->and(BackupSchedule::query()->where('next_run_at', '>', now())->count())->toBe(1005)
+        ->and(VolumeBackup::query()->where('trigger', 'scheduled')->count())->toBe(1005);
+});
+
 it('moves a volume to another server: archive, restore there, hand the services over, delete the source', function () {
     Http::fake();
-    $provider = volumes_provider($this->organization->id);
+    $provider = databases_provider($this->organization);
     $target = volumes_server($this->organization->id, 'app-2');
     $volume = volumes_volume($this->organization->id, $this->server, 'data', VolumeKind::Sized, ['protected' => true]);
     $site = volumes_docker_site($this->organization->id, [$this->server]);
@@ -314,7 +351,7 @@ it('moves a volume to another server: archive, restore there, hand the services 
     $restore = $this->agents->last('volume.restore');
     $moved = Volume::query()->where('server_id', $target->id)->sole();
     expect($restore['handle']->serverId)->toBe($target->id)
-        ->and(volumes_schema_errors($restore))->toBe([])
+        ->and(databases_schema_errors($restore))->toBe([])
         ->and($moved->only(['name', 'protected', 'size_limit_bytes']))->toBe(['name' => 'data', 'protected' => true, 'size_limit_bytes' => 10 * 1024 ** 3]);
 
     $this->agents->succeed($restore['handle'], ['bytes' => 100, 'files' => 1]);
@@ -336,7 +373,7 @@ it('clones a volume on the same server with volume.clone', function () {
 
     $command = $this->agents->last('volume.clone');
     $copy = Volume::query()->where('name', 'data-copy')->sole();
-    expect(volumes_schema_errors($command))->toBe([])
+    expect(databases_schema_errors($command))->toBe([])
         ->and($command['payload']['target'])->toBe(['id' => $copy->id, 'kind' => 'docker', 'name' => 'forest-data-copy']);
 
     $this->agents->succeed($command['handle'], ['bytes' => 5, 'files' => 1]);
@@ -345,7 +382,7 @@ it('clones a volume on the same server with volume.clone', function () {
 
 it('browses volumes for admins only, audited, and downloads through storage', function () {
     Http::fake();
-    $provider = volumes_provider($this->organization->id);
+    $provider = databases_provider($this->organization);
     $volume = volumes_volume($this->organization->id, $this->server);
     $this->agents->answer('volume.browse', fn (array $payload) => ['path' => $payload['path'], 'entries' => [
         ['name' => 'a.txt', 'path' => trim($payload['path'].'/a.txt', '/'), 'type' => 'file', 'size' => 3, 'mtime' => '2026-10-07T00:00:00Z'],
@@ -362,7 +399,7 @@ it('browses volumes for admins only, audited, and downloads through storage', fu
     $this->actingAs($this->user)->postJson("/volumes/{$volume->id}/downloads", ['path' => 'uploads', 'storage_provider_id' => $provider->id])->assertStatus(202);
     $command = $this->agents->last('volume.download');
     $operation = Operation::query()->sole();
-    expect(volumes_schema_errors($command))->toBe([])->and($command['payload']['max_bytes'])->toBe(1024 ** 3);
+    expect(databases_schema_errors($command))->toBe([])->and($command['payload']['max_bytes'])->toBe(1024 ** 3);
 
     $this->getJson("/volumes/operations/{$operation->id}/file")->assertUnprocessable();
     $this->agents->succeed($command['handle'], ['size_bytes' => 10, 'sha256' => str_repeat('a', 64), 'location' => 'x', 'format' => 'tar.zst', 'name' => 'uploads.tar.zst']);
@@ -392,7 +429,7 @@ it('reports usage periodically and alerts once when a volume crosses 85% of its 
 
     (new RefreshVolumeUsage)->handle(app(AgentCommands::class), app(SiteDirectory::class));
     $command = $this->agents->last('volume.inventory');
-    expect(volumes_schema_errors($command))->toBe([]);
+    expect(databases_schema_errors($command))->toBe([]);
 
     $report = fn (int $used) => ['volumes' => [['id' => $volume->id, 'kind' => 'sized', 'exists' => true, 'used_bytes' => $used, 'size_bytes' => 10 * 1024 ** 3]]];
     $this->agents->succeed($command['handle'], $report(9 * 1024 ** 3));

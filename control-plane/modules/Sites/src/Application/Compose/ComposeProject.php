@@ -2,8 +2,8 @@
 
 namespace Forest\Sites\Application\Compose;
 
-use Forest\Sites\Infrastructure\Compose\YamlComposeInspector;
 use Symfony\Component\Yaml\Exception\ParseException;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * A compose project as `docker compose -f a.yml -f b.yml --profile p config` sees it: include and extends
@@ -138,7 +138,7 @@ final class ComposeProject
         }
 
         try {
-            $doc = YamlComposeInspector::load($content);
+            $doc = Yaml::parse($content);
         } catch (ParseException $e) {
             throw new ComposeProjectException("Compose file {$rel}: ".$e->getMessage());
         }

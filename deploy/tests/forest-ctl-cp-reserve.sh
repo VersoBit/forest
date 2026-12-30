@@ -9,11 +9,10 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-work="$(mktemp -d "${TMPDIR:-/tmp}/forest-ctl-cp-reserve.XXXXXX")"
-work="$(cd "$work" && pwd -P)"
-trap 'rm -rf -- "$work"' EXIT
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-pass() { printf 'ok - %s\n' "$*"; }
+# shellcheck source=/dev/null
+. "$here/lib/harness.sh"
+work=""
+init_workdir forest-ctl-cp-reserve
 
 # --- install.sh persists the install-time override (environment and flag) ----------------------
 inst() { # inst DIR [install args...] : source install.sh in a subshell, run write_env, print the stored reserve
@@ -60,20 +59,18 @@ ctl_compose_reserve() { # ctl_compose_reserve DIR EXPORTED : reserve seen by for
   local dir="$1" exported="$2"
   (
     export FOREST_DIR="$dir" FOREST_CTL_SOURCED=1 FOREST_SYSTEMD_DIR="$work/systemd-compose" FOREST_CP_RESERVE_MB="$exported"
-    # shellcheck source=/dev/null
-    . "$here/../forest-ctl"
+    load_forest_ctl
     docker() { printf '%s' "${FOREST_CP_RESERVE_MB-<unset>}"; }
     compose config
   )
 }
-normalize_reserve() { # normalize_reserve DIR : ensure-host on a systemd 8192 MiB host persists the effective reserve
-  local dir="$1"
+normalize_reserve() { # normalize_reserve DIR [SYSTEMD_DIR] : ensure-host on a systemd 8192 MiB host persists the effective reserve
+  local dir="$1" systemd_dir="${2:-$work/systemd-normalize}"
   (
-    export FOREST_DIR="$dir" FOREST_CTL_SOURCED=1 FOREST_SYSTEMD_DIR="$work/systemd-normalize"
+    export FOREST_DIR="$dir" FOREST_CTL_SOURCED=1 FOREST_SYSTEMD_DIR="$systemd_dir"
     mkdir -p "$FOREST_DIR/deploy"
     printf 'services: {}\n' > "$FOREST_DIR/deploy/compose.yml"
-    # shellcheck source=/dev/null
-    . "$here/../forest-ctl"
+    load_forest_ctl
     ensure_registry_token_key() { return 0; }
     docker() { [ "$1 $2" = "info --format" ] && printf 'systemd\n'; }
     mem_total_mb() { printf '8192'; }
@@ -96,20 +93,8 @@ grep -q '^FOREST_CP_RESERVE_MB=4096$' "$work/i-clamp/.env" || fail "clamped inst
 pass "flag/env precedence and clamping persist the effective reserve and both compose wrappers force it over an exported value"
 
 # The stored override reaches forest-ctl ensure-host (the same path install.sh runs after write_env).
-reached="$( (
-  export FOREST_DIR="$work/i-env" FOREST_CTL_SOURCED=1 FOREST_SYSTEMD_DIR="$work/s-inst"
-  mkdir -p "$FOREST_DIR/deploy"
-  printf 'services: {}\n' > "$FOREST_DIR/deploy/compose.yml"
-  # shellcheck source=/dev/null
-  . "$here/../forest-ctl"
-  ensure_registry_token_key() { return 0; }
-  docker() { [ "$1 $2" = "info --format" ] && printf 'systemd\n'; }
-  mem_total_mb() { printf '8192'; }
-  cpu_cores() { printf '4'; }
-  systemctl() { return 0; }
-  cmd_ensure_host >/dev/null 2>&1
-  grep -h '^MemoryMin=' "$FOREST_SYSTEMD_DIR/forestcp.slice.d/50-reserve.conf"
-) )"
+normalize_reserve "$work/i-env" "$work/s-inst"
+reached="$(grep -h '^MemoryMin=' "$work/s-inst/forestcp.slice.d/50-reserve.conf")"
 [ "$reached" = "MemoryMin=2048M" ] || fail "install override did not reach ensure-host: '$reached'"
 pass "the install-time reserve reaches forest-ctl ensure-host without a second clamp implementation"
 
@@ -120,8 +105,8 @@ mkdir -p "$FOREST_DIR/deploy" "$FOREST_DIR/state"
 printf 'services: {}\n' > "$FOREST_DIR/deploy/compose.yml"
 printf 'FOREST_DOMAIN=panel.example.com\nFOREST_URL=https://panel.example.com\nFOREST_VERSION=v0.22.0\n' > "$FOREST_DIR/.env"
 
-# shellcheck source=/dev/null
-. "$here/../forest-ctl"
+load_forest_ctl
+trap_workdir cleanup
 S="$FOREST_SYSTEMD_DIR"
 DOCKER_CGROUP_DRIVER=systemd
 MEM_MB=8192

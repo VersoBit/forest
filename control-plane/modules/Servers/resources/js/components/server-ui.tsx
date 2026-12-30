@@ -109,23 +109,6 @@ export function Sparkline({
     );
 }
 
-export function formatBytes(bytes: number | null | undefined): string {
-    if (bytes === null || bytes === undefined) {
-        return '—';
-    }
-
-    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-    let value = bytes;
-    let unit = 0;
-
-    while (value >= 1024 && unit < units.length - 1) {
-        value /= 1024;
-        unit++;
-    }
-
-    return `${value.toFixed(value >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`;
-}
-
 export function formatUptime(seconds: number | undefined | null): string {
     if (seconds === undefined || seconds === null) return '—';
     const days = Math.floor(seconds / 86400);
@@ -133,27 +116,6 @@ export function formatUptime(seconds: number | undefined | null): string {
     const minutes = Math.floor((seconds % 3600) / 60);
 
     return days > 0 ? `${days}d ${hours}h` : hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
-}
-
-function csrfToken(): string {
-    return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-}
-
-/** Same-origin JSON request (session auth + CSRF). Throws with the server's message on non-2xx. */
-export async function requestJson<T>(url: string, init: { method?: 'GET' | 'POST'; signal?: AbortSignal } = {}): Promise<T> {
-    const response = await fetch(url, {
-        method: init.method ?? 'GET',
-        credentials: 'same-origin',
-        signal: init.signal,
-        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrfToken() },
-    });
-    const body = (await response.json().catch(() => ({}))) as T & { message?: string };
-
-    if (!response.ok) {
-        throw Object.assign(new Error(body.message ?? `HTTP ${response.status}`), { status: response.status });
-    }
-
-    return body;
 }
 
 /** "v1.2.0" plus whether the control plane ships a newer build, and the state of an upgrade in progress or failed. */

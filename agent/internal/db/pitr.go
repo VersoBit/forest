@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -201,16 +202,9 @@ func (s *Shipper) instance(ctx context.Context, id string, cfg pitrConfig) {
 func (s *Shipper) fail(st *shipState, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st.lastErr = trimErr(err.Error())
+	st.lastErr = clip(err.Error(), 500)
 	st.retryAt = s.Now().Add(st.backoff.Next())
 	s.db.d.Logger.Warn("pitr shipping", "err", err)
-}
-
-func trimErr(s string) string {
-	if len(s) > 500 {
-		return s[:500]
-	}
-	return s
 }
 
 // rotate runs `forest-db binlog-rotate` unless the binlog being written did not grow since the last one (an idle
@@ -290,7 +284,7 @@ func (s *Shipper) reportGaps(ctx context.Context, id string, cfg pitrConfig, gap
 		if g.Kind == "reset" {
 			state.RestartAfterBase = true
 		}
-		if !contains(state.Reported, g.key()) {
+		if !slices.Contains(state.Reported, g.key()) {
 			fresh = append(fresh, g)
 		}
 	}
@@ -307,15 +301,6 @@ func (s *Shipper) reportGaps(ctx context.Context, id string, cfg pitrConfig, gap
 		}
 	}
 	return s.db.savePITRState(id, state)
-}
-
-func contains(list []string, s string) bool {
-	for _, v := range list {
-		if v == s {
-			return true
-		}
-	}
-	return false
 }
 
 // spoolFile is a completed file in an instance's spool.
@@ -347,7 +332,9 @@ func (db *DB) pending(cfg pitrConfig) ([]spoolFile, error) {
 		// end is when the server last wrote it, which its original in the data directory still tells.
 		if cfg.Engine != "postgres" {
 			if orig, ok := db.dataFileInfo(cfg.VolumeID, out[i].Name); ok {
-				out[i].Modified = modTimeBefore(out[i].Modified, orig.ModTime().UTC())
+				if mod := orig.ModTime().UTC(); mod.Before(out[i].Modified) {
+					out[i].Modified = mod
+				}
 			}
 		}
 	}

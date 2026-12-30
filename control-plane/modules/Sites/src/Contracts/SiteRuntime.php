@@ -60,12 +60,6 @@ enum SiteRuntime: string
         return $this->isContainer() || $this === self::Function;
     }
 
-    /** Whether the edge serves files from a document root. */
-    public function servesFiles(): bool
-    {
-        return $this->isPhp() || $this === self::Static;
-    }
-
     /**
      * @return list<BuildMode>
      */

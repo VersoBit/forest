@@ -1,19 +1,14 @@
 <?php
 
 use Forest\Builds\Application\Actions\InstallServerBuilder;
-use Forest\Builds\Application\Artifacts\ArtifactStorage;
 use Forest\Builds\Contracts\BuildService;
 use Forest\Builds\Contracts\BuildStatus;
-use Forest\Builds\Contracts\Data\BuildRequest;
 use Forest\Builds\Domain\Models\Build;
 use Forest\Builds\Domain\Models\Builder;
 use Forest\Builds\Infrastructure\EloquentBuildService;
 use Forest\Deployments\Application\Actions\TriggerDeployment;
 use Forest\Deployments\Domain\Enums\DeploymentStatus;
 use Forest\Deployments\Domain\Enums\Trigger;
-use Forest\Fleet\Contracts\AgentDirectory;
-use Forest\Fleet\Contracts\AgentStatus;
-use Forest\Fleet\Contracts\Data\AgentInfo;
 use Forest\Fleet\Events\AgentFactsReported;
 use Forest\Servers\Contracts\ServerDirectory;
 use Forest\Servers\Contracts\ServerType;
@@ -26,20 +21,11 @@ use Illuminate\Events\CallQueuedListener;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Str;
+use Tests\Support\FakeAgentDirectory;
 
-require_once __DIR__.'/../../../Deployments/tests/Support/helpers.php';
+require_once __DIR__.'/../Support/helpers.php';
 
-beforeEach(function () {
-    $this->artifacts = sys_get_temp_dir().'/forest-artifacts-'.Str::random(8);
-    config([
-        'builds.artifacts.driver' => 'local',
-        'builds.artifacts.local.root' => $this->artifacts,
-        'builds.artifacts.local.url' => 'http://forest.test',
-        'builds.local_builder.token' => 'local-builder-token-123',
-    ]);
-    app()->forgetInstance(ArtifactStorage::class);
-});
+beforeEach(fn () => builds_local_artifacts($this));
 
 afterEach(fn () => File::deleteDirectory($this->artifacts));
 
@@ -50,46 +36,16 @@ afterEach(fn () => File::deleteDirectory($this->artifacts));
  */
 function on_server_facts(array $facts): void
 {
-    app()->instance(AgentDirectory::class, new class($facts) implements AgentDirectory
-    {
-        public function __construct(private array $facts) {}
-
-        public function forServer(string $serverId): ?AgentInfo
-        {
-            return isset($this->facts[$serverId])
-                ? new AgentInfo('agent', $serverId, AgentStatus::Online, '1.0.0', 'host', 'amd64', $this->facts[$serverId], [], new DateTimeImmutable, null, null)
-                : null;
-        }
-
-        public function forServers(array $serverIds): array
-        {
-            return array_filter(array_combine($serverIds, array_map(fn ($id) => $this->forServer($id), $serverIds)));
-        }
-
-        public function metrics(string $serverId, DateTimeInterface $since): array
-        {
-            return [];
-        }
-    });
+    FakeAgentDirectory::install($facts);
 }
 
 function on_server_world(string $buildMode = 'on-server', int $servers = 1): DeployWorld
 {
-    $world = deploy_world(servers: $servers, site: ['build_mode' => $buildMode]);
-    on_server_facts([$world->servers[0]->id => ['memory_bytes' => 8 * 1024 ** 3, 'cpus' => 4]]);
-    app()->instance(BuildService::class, app(EloquentBuildService::class));
-
-    return $world;
-}
-
-function on_server_request(DeployWorld $world): Build
-{
-    return Build::query()->findOrFail(app(BuildService::class)->request(new BuildRequest($world->site->id, str_repeat('a', 40), 'main'))->id);
-}
-
-function on_server_poll(string $token)
-{
-    return test()->withToken($token)->getJson('/api/internal/builds/next?wait=0&builder=b');
+    return builds_world(
+        site: ['build_mode' => $buildMode],
+        servers: $servers,
+        agents: fn (DeployWorld $world) => on_server_facts([$world->servers[0]->id => ['memory_bytes' => 8 * 1024 ** 3, 'cpus' => 4]]),
+    );
 }
 
 /** The plaintext token of the builder installed on $serverId (from the env file the agent was asked to write). */
@@ -105,7 +61,7 @@ function on_server_token(DeployWorld $world, string $serverId): string
 it('pins on-server builds to a capped builder installed on demand on the leader server', function () {
     $world = on_server_world(servers: 2);
     $leader = $world->servers[0]->id;
-    $build = on_server_request($world);
+    $build = request_build($world);
 
     $builder = Builder::query()->where('server_id', $leader)->sole();
     $files = collect($world->agents->dispatched('system.write_file', $leader))->keyBy(fn ($c) => $c['payload']['path']);
@@ -122,28 +78,28 @@ it('pins on-server builds to a capped builder installed on demand on the leader 
         ->and(Builder::query()->where('server_id', $world->servers[1]->id)->exists())->toBeFalse();
 
     // The pool (control-plane) builder never gets it; the site server's builder does.
-    on_server_poll('local-builder-token-123')->assertNoContent();
-    expect(on_server_poll(on_server_token($world, $leader))->assertOk()->json('id'))->toBe($build->id);
+    next_job('local-builder-token-123', 'b')->assertNoContent();
+    expect(next_job(on_server_token($world, $leader), 'b')->assertOk()->json('id'))->toBe($build->id);
 
     // A second build reuses the server's builder: one builder (one process, one build at a time) per server.
-    on_server_request($world);
+    request_build($world);
     expect(Builder::query()->where('server_id', $leader)->count())->toBe(1)
         ->and($world->agents->dispatched('system.exec'))->toHaveCount(1);
 });
 
 it('keeps unpinned builds on pool builders: a site server builder never takes them', function () {
     $pinned = on_server_world();
-    on_server_request($pinned);
+    request_build($pinned);
     $siteToken = on_server_token($pinned, $pinned->servers[0]->id);
-    on_server_poll($siteToken)->assertOk();
+    next_job($siteToken, 'b')->assertOk();
 
     $world = deploy_world(site: ['build_mode' => 'native']);
     app()->instance(BuildService::class, app(EloquentBuildService::class));
-    $build = on_server_request($world);
+    $build = request_build($world);
 
     expect($build->builder_server_id)->toBeNull();
-    on_server_poll($siteToken)->assertNoContent();
-    expect(on_server_poll('local-builder-token-123')->assertOk()->json('id'))->toBe($build->id);
+    next_job($siteToken, 'b')->assertNoContent();
+    expect(next_job('local-builder-token-123', 'b')->assertOk()->json('id'))->toBe($build->id);
 });
 
 it('lets a builder server (pool) take pinned builds of its own server and every unpinned build', function () {
@@ -160,8 +116,8 @@ it('lets a builder server (pool) take pinned builds of its own server and every 
         ->and($slice['payload']['content'])->toContain('MemoryMax=3481M', 'CPUQuota=100%')
         ->and($builder->caps)->toMatchArray(['memory_max_bytes' => 3481 * 1024 ** 2, 'cpus' => 1]);
 
-    $build = on_server_request($world);
-    expect(on_server_poll(on_server_token($world, $server->id))->assertOk()->json('id'))->toBe($build->id);
+    $build = request_build($world);
+    expect(next_job(on_server_token($world, $server->id), 'b')->assertOk()->json('id'))->toBe($build->id);
 });
 
 it('renders caps from the facts, leaving out unknown ones, with the disk guard only when configured', function () {
@@ -181,7 +137,7 @@ it('renders caps from the facts, leaving out unknown ones, with the disk guard o
 it('re-renders the caps when the server reports new memory or cores, without rotating the token', function () {
     $world = on_server_world();
     $leader = $world->servers[0]->id;
-    on_server_request($world);
+    request_build($world);
     $token = Builder::query()->where('server_id', $leader)->value('token_hash');
     $writes = count($world->agents->dispatched('system.write_file'));
 
@@ -203,10 +159,10 @@ it('re-renders the caps when the server reports new memory or cores, without rot
 
 it('fails the request early when the server builder is disabled', function () {
     $world = on_server_world();
-    on_server_request($world);
+    request_build($world);
     Builder::query()->update(['enabled' => false]);
 
-    expect(fn () => on_server_request($world))->toThrow(InvalidArgumentException::class, 'is disabled');
+    expect(fn () => request_build($world))->toThrow(InvalidArgumentException::class, 'is disabled');
 });
 
 it('deploys on-server sites (the orchestrator no longer refuses them)', function () {
@@ -223,7 +179,7 @@ it('deploys on-server sites (the orchestrator no longer refuses them)', function
 it('pins on-server builds on the control-plane machine to the control plane builder', function () {
     $world = on_server_world();
     $world->servers[0]->forceFill(['control_plane_host' => true])->save();
-    $build = on_server_request($world);
+    $build = request_build($world);
 
     $local = Builder::query()->where('kind', 'local')->sole();
     expect($build->builder_server_id)->toBe($world->servers[0]->id)
@@ -231,23 +187,23 @@ it('pins on-server builds on the control-plane machine to the control plane buil
         ->and(Builder::query()->count())->toBe(1)
         ->and($world->agents->dispatched('system.exec'))->toBe([]);
 
-    expect(on_server_poll('local-builder-token-123')->assertOk()->json('id'))->toBe($build->id);
+    expect(next_job('local-builder-token-123', 'b')->assertOk()->json('id'))->toBe($build->id);
 });
 
 it('refuses the control plane builder when it is disabled', function () {
     $world = on_server_world();
     $world->servers[0]->forceFill(['control_plane_host' => true])->save();
-    on_server_request($world);
+    request_build($world);
     Builder::query()->where('kind', 'local')->update(['enabled' => false]);
 
-    expect(fn () => on_server_request($world))->toThrow(InvalidArgumentException::class, "The control plane's builder is disabled.");
+    expect(fn () => request_build($world))->toThrow(InvalidArgumentException::class, "The control plane's builder is disabled.");
 });
 
 it('never turns the control plane builder into a server builder, and keeps it when its server is deleted', function () {
     $world = on_server_world();
     $server = $world->servers[0];
     $server->forceFill(['control_plane_host' => true])->save();
-    on_server_request($world);
+    request_build($world);
     $local = Builder::query()->where('kind', 'local')->sole();
 
     expect(app(InstallServerBuilder::class)(app(ServerDirectory::class)->find($server->id))->id)->toBe($local->id)
@@ -259,7 +215,7 @@ it('never turns the control plane builder into a server builder, and keeps it wh
     // Still a working (pool) builder; the deleted server's queued pinned build fails at once.
     expect($local->refresh()->server_id)->toBeNull()
         ->and(Build::query()->sole()->status)->toBe(BuildStatus::Failed);
-    on_server_poll('local-builder-token-123')->assertNoContent();
+    next_job('local-builder-token-123', 'b')->assertNoContent();
 });
 
 it('installs a site server builder under a per-server lock', function () {
@@ -278,8 +234,8 @@ it('installs a site server builder under a per-server lock', function () {
     };
     Cache::swap($cache);
 
-    on_server_request($world);
-    on_server_request($world);
+    request_build($world);
+    request_build($world);
 
     // Every lookup-or-install holds the server's lock, and releases it.
     expect($cache->locks)->toBe(["builds:server-builder:{$leader}", "builds:server-builder:{$leader}"])
@@ -290,7 +246,7 @@ it('installs a site server builder under a per-server lock', function () {
 it('brings builders installed before the caps up to date without a token rotation or a restart', function () {
     $world = on_server_world();
     $leader = $world->servers[0]->id;
-    on_server_request($world);
+    request_build($world);
     $builder = Builder::query()->where('server_id', $leader)->sole();
     $builder->forceFill(['caps' => null])->save(); // a pre-v0.23 install: old unit, no slice
     $token = $builder->token_hash;
@@ -316,7 +272,7 @@ it('brings builders installed before the caps up to date without a token rotatio
 it('keeps the caps stale when the agent is away, so a later report retries', function () {
     $world = on_server_world();
     $leader = $world->servers[0]->id;
-    on_server_request($world);
+    request_build($world);
     $world->agents->unavailable($leader);
 
     AgentFactsReported::dispatch('agent', $world->organization->id, $leader, ['memory_bytes' => 16 * 1024 ** 3, 'cpus' => 8]);
@@ -327,7 +283,7 @@ it('keeps the caps stale when the agent is away, so a later report retries', fun
 it('only queues facts reports that change a server builder caps', function () {
     $world = on_server_world();
     $leader = $world->servers[0]->id;
-    on_server_request($world);
+    request_build($world);
     Queue::fake();
 
     AgentFactsReported::dispatch('agent', $world->organization->id, $leader, ['memory_bytes' => 8 * 1024 ** 3, 'cpus' => 4, 'hostname' => 'renamed']);

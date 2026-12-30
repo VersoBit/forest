@@ -42,7 +42,7 @@ final class ScheduleController extends Controller
         return response()->json(['data' => [
             'schedules' => $schedules->map(fn (FunctionSchedule $s) => [...$s->present($data->slug), 'managed' => app(ManagedResources::class)->managed('function_schedule', $s->id)->toArray()])->values(),
             'timezones' => \DateTimeZone::listIdentifiers(),
-            'can' => ['manage' => $this->canDeploy($request, $data)],
+            'can' => ['manage' => $this->access->can($request->user(), $data->organizationId, Permissions::DEPLOY)],
         ]]);
     }
 
@@ -137,11 +137,6 @@ final class ScheduleController extends Controller
     private function schedule(CloudFunction $function, string $id): FunctionSchedule
     {
         return FunctionSchedule::query()->where('function_id', $function->id)->findOrFail(strtolower($id));
-    }
-
-    private function canDeploy(Request $request, SiteData $site): bool
-    {
-        return $this->access->can($request->user(), $site->organizationId, Permissions::DEPLOY);
     }
 
     /**

@@ -1,16 +1,15 @@
-import { IconButton } from '@/components/forest/button';
 import { EmptyState } from '@/components/forest/empty-state';
-import { MetricChart, type MetricSeries } from '@/components/forest/metric-chart';
-import { Segmented } from '@/components/forest/segmented';
-import { Select } from '@/components/forest/select';
+import { chartTimeFormat, MetricChart, type MetricSeries } from '@/components/forest/metric-chart';
 import { Skeleton } from '@/components/forest/skeleton';
 import { Tag } from '@/components/forest/tag';
-import { format } from 'date-fns';
-import { RotateCw, TriangleAlert } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { RANGES, RangeToolbar, type Range } from '@/components/range-toolbar';
+import { useJson } from '@/hooks/use-json';
+import { formatBytes, formatRate } from '@/lib/utils';
+import { TriangleAlert } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { BackendError, NotConfigured } from '../components/backend-state';
 import { useSiteTelemetryContext } from '../components/site-context';
-import { formatBytes, formatDuration, getJson, queryString } from '../lib';
+import { formatDuration, queryString } from '../lib';
 import {
     CAPACITY,
     combine,
@@ -75,12 +74,9 @@ interface SiteMetricsResponse {
     errors: Record<string, string>;
 }
 
-const RANGES = ['1h', '6h', '24h', '7d'] as const;
-type Range = (typeof RANGES)[number];
 const REFRESH_MS = 30_000;
 const ALL_SERVERS = 'all';
 
-const rate = (value: number) => (value >= 100 ? value.toFixed(0) : value >= 1 ? value.toFixed(1) : value.toFixed(2));
 const bytesPerSecond = (value: number) => `${formatBytes(value)}/s`;
 
 export interface SiteMetricsProps {
@@ -96,39 +92,19 @@ export default function SiteMetrics({ siteId }: SiteMetricsProps) {
     const [context, retryContext] = useSiteTelemetryContext(siteId);
     const [range, setRange] = useState<Range>('1h');
     const [server, setServer] = useState<string>(ALL_SERVERS);
-    const [data, setData] = useState<SiteMetricsResponse | null>(null);
-    const [error, setError] = useState<unknown>(null);
-    const [loading, setLoading] = useState(true);
     const configured = context.status === 'ready' && context.data.configured.metrics;
-
-    const load = useCallback(
-        async (signal?: AbortSignal) => {
-            setLoading(true);
-            try {
-                const query = queryString({ range, server: server === ALL_SERVERS ? null : server });
-                const body = await getJson<SiteMetricsResponse>(`/telemetry/sites/${encodeURIComponent(siteId)}/metrics/data${query}`, signal);
-                setData(body);
-                setError(null);
-            } catch (caught) {
-                if (!signal?.aborted) setError(caught);
-            } finally {
-                if (!signal?.aborted) setLoading(false);
-            }
-        },
-        [siteId, range, server],
-    );
-
-    useEffect(() => {
-        if (!configured) return;
-        const controller = new AbortController();
-        void load(controller.signal);
-        const timer = window.setInterval(() => void load(), REFRESH_MS);
-
-        return () => {
-            controller.abort();
-            window.clearInterval(timer);
-        };
-    }, [configured, load]);
+    const query = useMemo(() => queryString({ range, server: server === ALL_SERVERS ? null : server }), [range, server]);
+    const {
+        data,
+        rawError: error,
+        loading,
+        reload,
+    } = useJson<SiteMetricsResponse>(`/telemetry/sites/${encodeURIComponent(siteId)}/metrics/data${query}`, {
+        interval: REFRESH_MS,
+        unwrap: false,
+        cache: false,
+        enabled: configured,
+    });
 
     const servers = useMemo(() => data?.servers ?? (context.status === 'ready' ? context.data.servers : []), [data, context]);
     const serverNames = useMemo(() => new Map(servers.map((item) => [item.id.toLowerCase(), item.name])), [servers]);
@@ -200,8 +176,7 @@ export default function SiteMetrics({ siteId }: SiteMetricsProps) {
     if (!configured) return <NotConfigured size="sm" backend="metrics backend" />;
 
     const initial = loading && data === null;
-    const timeFormat = (value: number | string) =>
-        format(new Date(typeof value === 'number' ? value * 1000 : value), range === '7d' ? 'MMM d' : 'HH:mm');
+    const timeFormat = chartTimeFormat(range);
     const empty = (...keys: string[]) => {
         const message = keys.map((key) => data?.errors[key]).find(Boolean);
 
@@ -246,26 +221,26 @@ export default function SiteMetrics({ siteId }: SiteMetricsProps) {
                 <p className="text-fg-muted text-xs">
                     {servers.length === 0 ? 'No servers' : `${servers.length} server${servers.length === 1 ? '' : 's'}`} · refreshes every 30s
                 </p>
-                <div className="flex flex-wrap items-center gap-1">
-                    {servers.length > 1 && (
-                        <Select
-                            size="sm"
-                            aria-label="Server"
-                            className="w-40"
-                            value={server}
-                            onValueChange={setServer}
-                            options={[
-                                { value: ALL_SERVERS, label: 'All servers' },
-                                ...servers.map((item) => ({ value: item.id.toLowerCase(), label: item.name })),
-                            ]}
-                        />
-                    )}
-                    <Segmented label="Time range" value={range} onValueChange={setRange} options={RANGES.map((value) => ({ value, label: value }))} />
-                    <IconButton size="sm" label="Refresh" icon={<RotateCw />} onClick={() => void load()} loading={loading && data !== null} />
-                </div>
+                <RangeToolbar<Range>
+                    ranges={RANGES}
+                    range={range}
+                    onRangeChange={setRange}
+                    servers={
+                        servers.length > 1
+                            ? [
+                                  { value: ALL_SERVERS, label: 'All servers' },
+                                  ...servers.map((item) => ({ value: item.id.toLowerCase(), label: item.name })),
+                              ]
+                            : undefined
+                    }
+                    server={server}
+                    onServerChange={setServer}
+                    onRefresh={() => reload()}
+                    refreshing={loading && data !== null}
+                />
             </div>
             {error !== null && data === null ? (
-                <BackendError size="sm" backend="metrics backend" error={error} onRetry={() => void load()} />
+                <BackendError size="sm" backend="metrics backend" error={error} onRetry={() => reload()} />
             ) : (
                 <>
                     <div className="grid gap-3 lg:grid-cols-2">
@@ -274,9 +249,9 @@ export default function SiteMetrics({ siteId }: SiteMetricsProps) {
                             type="area"
                             data={requests}
                             series={[{ key: 'value', label: 'Requests / s' }]}
-                            value={latest(requests) !== null ? rate(latest(requests)!) : undefined}
+                            value={latest(requests) !== null ? formatRate(latest(requests)!, false) : undefined}
                             actions={sourceTag}
-                            format={rate}
+                            format={(value) => formatRate(value, false)}
                             loading={initial}
                             timeFormat={timeFormat}
                             emptyText={empty('requests')}
@@ -296,8 +271,8 @@ export default function SiteMetrics({ siteId }: SiteMetricsProps) {
                             type="bar"
                             data={errors}
                             series={[{ key: 'value', label: '5xx / s' }]}
-                            value={latest(errors) !== null ? rate(latest(errors)!) : undefined}
-                            format={rate}
+                            value={latest(errors) !== null ? formatRate(latest(errors)!, false) : undefined}
+                            format={(value) => formatRate(value, false)}
                             loading={initial}
                             timeFormat={timeFormat}
                             emptyText={empty('errors')}

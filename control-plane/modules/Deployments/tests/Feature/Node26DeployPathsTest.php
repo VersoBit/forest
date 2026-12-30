@@ -31,9 +31,9 @@ it('gives Node 26 deploy hooks the isolated toolchain PATH and Corepack env', fu
     ]);
 });
 
-it('does not give non-Node runtimes the host Node 26 runtime env in deploy hooks', function () {
+it('does not give non-Node 26 runtimes the host Node 26 runtime env in deploy hooks', function (string $runtime, string $framework, string $nodeVersion) {
     $world = deploy_world(site: [
-        'runtime' => 'static', 'framework' => 'static', 'php_version' => null, 'node_version' => '26',
+        'runtime' => $runtime, 'framework' => $framework, 'php_version' => null, 'node_version' => $nodeVersion,
         'web_directory' => '', 'test_domain_enabled' => false, 'laravel' => [],
         'deploy_script' => "echo before fetch\n\$FOREST_FETCH\n\$FOREST_ACTIVATE\necho after activate\n",
     ]);
@@ -45,27 +45,11 @@ it('does not give non-Node runtimes the host Node 26 runtime env in deploy hooks
     $hook = collect($world->agents->dispatched('deploy.hook'))->first();
     expect($hook)->not->toBeNull();
     $env = $hook['payload']['env'];
-    expect($env['FOREST_NODE_VERSION'])->toBe('26')
+    expect($env['FOREST_NODE_VERSION'])->toBe($nodeVersion)
         ->and($env)->not->toHaveKey('PATH')
         ->and($env)->not->toHaveKey('COREPACK_ENABLE_DOWNLOAD_PROMPT')
         ->and(json_encode($env))->not->toContain(NodeRuntime::ROOT);
-});
-
-it('keeps Node 22 deploy hooks on the existing environment', function () {
-    $world = deploy_world(site: [
-        'runtime' => 'node', 'framework' => 'node', 'php_version' => null, 'node_version' => '22',
-        'web_directory' => '', 'test_domain_enabled' => false, 'laravel' => [],
-        'deploy_script' => "echo before fetch\n\$FOREST_FETCH\n\$FOREST_ACTIVATE\necho after activate\n",
-    ]);
-
-    app(TriggerDeployment::class)(app(SiteDirectory::class)->find($world->site->id), Trigger::Manual);
-    $world->builds->succeed();
-    deploy_run_all($world->agents);
-
-    $hook = collect($world->agents->dispatched('deploy.hook'))->first();
-    expect($hook)->not->toBeNull();
-    $env = $hook['payload']['env'];
-    expect($env['FOREST_NODE_VERSION'])->toBe('22')
-        ->and($env)->not->toHaveKey('PATH')
-        ->and($env)->not->toHaveKey('COREPACK_ENABLE_DOWNLOAD_PROMPT');
-});
+})->with([
+    'static runtime with node 26' => ['static', 'static', '26'],
+    'node runtime with node 22' => ['node', 'node', '22'],
+]);

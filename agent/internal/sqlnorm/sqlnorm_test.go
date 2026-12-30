@@ -78,13 +78,8 @@ func TestNoLiteralSurvives(t *testing.T) {
 
 func TestFingerprint(t *testing.T) {
 	a := Fingerprint(Normalize("SELECT * FROM t WHERE id = 1", Postgres))
-	b := Fingerprint(Normalize("select *  from t where id=2", Postgres))
 	if a == "" || len(a) != 16 {
 		t.Fatalf("fingerprint %q", a)
-	}
-	if a == b {
-		// "id = ?" and "id=?" differ in spacing: shapes are compared as written, which is fine for one app's queries.
-		t.Log("equal")
 	}
 	if Fingerprint("SELECT ?") != Fingerprint("select ?") {
 		t.Error("fingerprint is case sensitive")

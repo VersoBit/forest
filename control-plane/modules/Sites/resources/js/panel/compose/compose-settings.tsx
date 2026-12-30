@@ -24,7 +24,7 @@ import { ExternalLink, GitBranch, History, Plus, RotateCcw, ShieldAlert, ShieldC
 import { useEffect, useMemo, useState } from 'react';
 import { deployNow, lineDiff } from '../api';
 import { composeUrl, type ComposeSettingsData, type ComposeSummary } from './api';
-import { useInspection, useSiteCandidates } from './project-api';
+import { useCandidates, useInspection } from './project-api';
 import { AdjustmentsList, InspectionProblems, ProjectFiles, ServicesTable, VariablesList } from './project-parts';
 import { DiffView, YamlEditor } from './yaml-editor';
 
@@ -149,7 +149,7 @@ export function ComposeSettings({ ctx }: ServiceTabProps) {
         [data, source, files, profiles, decisionsBody, keepBinds, publicServices],
     );
     const { inspection, loading: inspecting } = useInspection(`${url}/inspect`, inspectBody);
-    const candidates = useSiteCandidates(`${url}/candidates`, !!data?.can.update && source === 'repo' && !!data?.repository);
+    const candidates = useCandidates(`${url}/candidates`, data?.can.update && source === 'repo' && data?.repository ? {} : null);
 
     const services = useMemo(
         () =>

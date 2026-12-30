@@ -48,9 +48,6 @@ func verifySuryKeyOutput(out string) error {
 	needFPR := false
 	for _, line := range strings.Split(out, "\n") {
 		f := strings.Split(line, ":")
-		if len(f) == 0 {
-			continue
-		}
 		switch f[0] {
 		case "pub":
 			pubCount++

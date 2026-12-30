@@ -58,7 +58,7 @@ it('creates a Laravel site on several servers with a leader, preset defaults and
         ->and($site->targets->firstWhere('server_id', $a->id)->role)->toBe(TargetRole::Member)
         // FrankenPHP + shared unix user: nothing to prepare on the servers (Processes then converges the scheduler).
         ->and($site->targets->every(fn ($t) => $t->status === TargetStatus::Ready))->toBeTrue()
-        ->and(array_values(array_filter($this->agents->dispatched, fn ($c) => ! in_array($c['type'], ['proc.apply', 'cron.apply'], true))))->toBe([]);
+        ->and(array_values(array_filter($this->agents->dispatched(), fn ($c) => ! in_array($c['handle']->type, ['proc.apply', 'cron.apply'], true))))->toBe([]);
 
     $env = app(SiteDirectory::class)->environment($site->id);
     expect($env->version)->toBe(1)
@@ -146,13 +146,13 @@ it('marks a target failed when a preparation command fails and retries it', func
 
     $this->post("/sites/{$site->id}/targets/{$target->id}/retry")->assertSessionHasNoErrors();
 
-    expect($this->agents->ofType('runtime.fpm.pool'))->toHaveCount(2)
+    expect($this->agents->dispatched('runtime.fpm.pool'))->toHaveCount(2)
         ->and($target->refresh()->status)->toBe(TargetStatus::Provisioning);
 });
 
 it('fails the target when the agent is offline', function () {
     $server = sites_server($this->organization->id, phpRuntime: 'fpm');
-    $this->agents->offline = [$server->id];
+    $this->agents->unavailable($server->id);
 
     $this->post('/sites', sites_input([$server->id], ['runtime' => 'php-fpm']))->assertSessionHasNoErrors();
 

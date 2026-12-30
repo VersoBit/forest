@@ -49,7 +49,7 @@ final class SchemaValidator
             }
 
             $seen[$pointer."\0".$message] = true;
-            $issue = ConfigIssue::error('schema', $pointer, self::humanize($message));
+            $issue = ConfigIssue::error('schema', $pointer, rtrim($message, '.').'.');
 
             if ($file !== null && ! $resolved) {
                 // Unknown properties: the position of the first offending key.
@@ -64,11 +64,6 @@ final class SchemaValidator
         usort($out, fn (ConfigIssue $a, ConfigIssue $b) => strcmp((string) $a->pointer, (string) $b->pointer));
 
         return $out;
-    }
-
-    private static function humanize(string $message): string
-    {
-        return rtrim($message, '.').'.';
     }
 
     private function validator(): Validator

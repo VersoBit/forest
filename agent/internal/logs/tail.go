@@ -182,9 +182,6 @@ func NewTailer(fs hostfs.FS, stateDir string, sink obs.Sink, log *slog.Logger) *
 	return t
 }
 
-// SetInterval changes the poll interval (tests).
-func (t *Tailer) SetInterval(d time.Duration) { t.interval = d }
-
 // Sources returns the configured sources.
 func (t *Tailer) Sources() []Source {
 	t.mu.Lock()

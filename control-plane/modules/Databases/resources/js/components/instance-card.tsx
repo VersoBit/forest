@@ -1,4 +1,4 @@
-import { ManagedBadge, managedCovers } from '@/components/forest';
+import { ManagedBadge, StatusBadge, managedCovers } from '@/components/forest';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,7 +12,7 @@ import { format } from 'date-fns';
 import { ArrowUpCircle, KeyRound, RotateCw, Settings2, Trash2 } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 import { type DatabaseInstance, type InstanceOptions } from '../types';
-import { StatusBadge } from './database-ui';
+import { databaseStatusLabel } from './database-ui';
 
 interface Props {
     instance: DatabaseInstance;
@@ -70,7 +70,7 @@ export function InstanceCard({ instance, options, canManage }: Props) {
             public_access: data.public_access,
             require_tls: data.require_tls || data.public_access,
             allowed_sources: data.allowed_sources
-                .split(/[s,]+/)
+                .split(/[\s,]+/)
                 .map((source) => source.trim())
                 .filter(Boolean),
         }));
@@ -107,7 +107,7 @@ export function InstanceCard({ instance, options, canManage }: Props) {
                 <CardTitle className="text-base">Container</CardTitle>
                 <div className="flex items-center gap-2">
                     <ManagedBadge config={instance.managed} />
-                    <StatusBadge status={instance.status} title={instance.status_message} />
+                    <StatusBadge status={instance.status} label={databaseStatusLabel(instance.status)} title={instance.status_message} />
                 </div>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">

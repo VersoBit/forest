@@ -14,9 +14,6 @@ use Forest\Sites\Contracts\TargetStatus;
 use Forest\Sites\Domain\Models\Site;
 use Forest\Sites\Domain\Models\SiteTarget;
 use Illuminate\Support\Str;
-use Tests\Support\FakeAgentGateway;
-
-require_once __DIR__.'/../../../../tests/Support/FakeAgentGateway.php';
 
 function processes_server(string $organizationId, string $name = 'web'): Server
 {
@@ -89,11 +86,6 @@ function processes_deploy(Site $site, array $servers, array $environment = []): 
     }
 
     return $release;
-}
-
-function processes_fake_agents(): FakeAgentGateway
-{
-    return FakeAgentGateway::install();
 }
 
 /**

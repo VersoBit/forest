@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"sort"
 )
 
@@ -49,18 +48,7 @@ func (s SecretStore) Save(secrets map[string]map[string]string) error {
 		}
 		return nil
 	}
-	b, err := json.Marshal(secrets)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(s.Path), 0o700); err != nil {
-		return err
-	}
-	tmp := s.Path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.Path)
+	return atomicWriteJSON(s.Path, secrets)
 }
 
 // Load returns the stored secrets (empty when the file is gone).

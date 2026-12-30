@@ -240,20 +240,12 @@ final class EvaluateHttpTraffic
     private function attempt(string $logql, CarbonImmutable $at): ?array
     {
         try {
-            return $this->instant($logql, $at);
+            return $this->logs->queryRange($logql, $at, $at, 60);
         } catch (TelemetryQueryFailed|TelemetryUnavailable $e) {
             Log::warning("HTTP analytics query failed: {$e->getMessage()}", ['query' => mb_substr($logql, 0, 300)]);
 
             return null;
         }
-    }
-
-    /**
-     * @return list<MetricSeries>
-     */
-    private function instant(string $logql, CarbonImmutable $at): array
-    {
-        return $this->logs->queryRange($logql, $at, $at, 60);
     }
 
     /**

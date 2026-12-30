@@ -6,12 +6,11 @@ use Forest\Identity\Contracts\OrganizationAccess;
 use Forest\Processes\Domain\Models\ServerState;
 use Forest\Servers\Contracts\ServerDirectory;
 use Forest\Sites\Contracts\Data\SiteData;
-use Forest\Sites\Contracts\SiteHeaders;
 use Forest\Telemetry\Contracts\TelemetryLinks;
 use Illuminate\Http\Request;
 
 /**
- * Props shared by the Queues, Daemons and Scheduler tabs: site header, per-server apply state and the
+ * Props shared by the Queues, Daemons and Scheduler tabs: per-server apply state and the
  * last known status of the site's programs.
  */
 trait PresentsProcesses
@@ -59,7 +58,6 @@ trait PresentsProcesses
         $canLogs = $access->can($request->user(), $site->organizationId, 'telemetry.view');
 
         return [
-            'site' => app(SiteHeaders::class)->for($site->id),
             'servers' => array_map(function ($target) use ($servers, $states, $canLogs, $site) {
                 /** @var ?ServerState $state */
                 $state = $states->get($target->serverId);

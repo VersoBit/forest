@@ -2,11 +2,11 @@ import { domainPayload, DomainPicker, type DomainChoice } from '@/components/dom
 import { Button, Callout, Checkbox, CodeBlock, Field, IconButton, Input, Select, Skeleton, Switch, Tag, Tooltip } from '@/components/forest';
 import { useJson } from '@/hooks/use-json';
 import { errorMessage, HttpError, requestJson } from '@/lib/http';
-import { cn } from '@/lib/utils';
+import { cn, slugify } from '@/lib/utils';
 import { Link } from '@inertiajs/react';
 import { BookOpen, Cpu, Eye, EyeOff, RefreshCw, Rocket, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { detailUrl, slugify, type DeployResult, type TemplateDetail, type TemplateInput, type TemplateSummary } from '../types';
+import { detailUrl, type DeployResult, type TemplateDetail, type TemplateInput, type TemplateSummary } from '../types';
 import { TemplateIconTile } from './template-icon';
 
 /** Sites' GET /sites/create JSON (servers the new site can target). */
@@ -171,7 +171,7 @@ export function ConfigureForm({ template, target, position = null, onDeployed, h
             .filter((server) => server.status === 'active')
             .slice(0, 1)
             .map((server) => server.id);
-    const slug = slugify(name || template.slug);
+    const slug = slugify(name || template.slug, { maxLength: 44, fallback: 'site' });
     const testDomain = (service: string, index: number) =>
         detail.data?.test_domain ? (index === 0 ? `${slug}.${detail.data.test_domain}` : `${service}-${slug}.${detail.data.test_domain}`) : null;
 

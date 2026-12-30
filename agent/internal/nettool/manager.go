@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	goruntime "runtime"
 	"slices"
 	"sort"
 	"strconv"
@@ -328,19 +329,31 @@ func (m *Manager) exec(ctx context.Context, h *helper, timeout time.Duration, w 
 	if err != nil {
 		return 0, "", fmt.Errorf("start the tool: %w", err)
 	}
+	f = pollablePTY(f)
 	defer f.Close()
 
+	// Signals go to the helper's process group only while it can't have been reaped: the waiter first waits for
+	// the exit without reaping (the zombie keeps the pid and the process group id from being reused), marks it
+	// gone under mu, and only then reaps. kill checks that mark under the same lock, so a delayed timeout or the
+	// output-cap callback can never signal a reused pid/pgid after cmd.Wait returned.
 	var (
 		once   sync.Once
 		mu     sync.Mutex
 		reason string
+		gone   bool
 	)
+	pid := cmd.Process.Pid
 	kill := func(why string) {
 		once.Do(func() {
 			mu.Lock()
-			reason = why
-			mu.Unlock()
-			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			defer mu.Unlock()
+			if why != "" && reason == "" {
+				reason = why
+			}
+			if gone {
+				return
+			}
+			_ = signalGroup(pid, syscall.SIGKILL)
 			_ = cmd.Process.Kill()
 		})
 	}
@@ -350,7 +363,22 @@ func (m *Manager) exec(ctx context.Context, h *helper, timeout time.Duration, w 
 		copyOutput(f, w, m.opts.MaxOutput, func() { kill(endOutput) })
 	}()
 	exited := make(chan struct{})
-	go func() { _ = cmd.Wait(); close(exited) }()
+	go func() {
+		if goruntime.GOOS == "linux" {
+			waitExitedNoReap(pid)
+			mu.Lock()
+			gone = true
+			mu.Unlock()
+			_ = cmd.Wait()
+		} else {
+			// No waitid(WNOWAIT) outside Linux; reap first as before (the agent only runs on Linux).
+			_ = cmd.Wait()
+			mu.Lock()
+			gone = true
+			mu.Unlock()
+		}
+		close(exited)
+	}()
 
 	timer := time.NewTimer(timeout + 5*time.Second)
 	defer timer.Stop()
@@ -371,7 +399,6 @@ func (m *Manager) exec(ctx context.Context, h *helper, timeout time.Duration, w 
 	select {
 	case <-readDone:
 	case <-time.After(time.Second):
-		kill("")
 		f.Close()
 		<-readDone
 	}

@@ -4,12 +4,10 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/countio"
 	"github.com/VersoBit/forest/agent/internal/docker"
 )
 
@@ -62,7 +60,7 @@ func (db *DB) DumpLogical(ctx context.Context, instance, engine, database string
 		if useUncompressed && engine == "postgres" {
 			args = append(args, "--uncompressed")
 		}
-		cw := &countingWriter{w: w}
+		cw := &countio.Writer{W: w}
 		var head headWriter
 		var out io.Writer = cw
 		if isKeyValue(engine) {
@@ -70,15 +68,15 @@ func (db *DB) DumpLogical(ctx context.Context, instance, engine, database string
 		}
 		_, stderr, err := db.exec(ctx, instance, nil, out, nil, args...)
 		if err != nil {
-			return "", stderr, cw.n, err
+			return "", stderr, cw.N, err
 		}
 		var r struct {
 			Format string `json:"format"`
 		}
 		if err := streamResult(stderr, &r); err != nil {
-			return "", stderr, cw.n, err
+			return "", stderr, cw.N, err
 		}
-		return r.Format, head.rdb(), cw.n, nil
+		return r.Format, head.rdb(), cw.N, nil
 	}
 
 	if isKeyValue(engine) {
@@ -86,31 +84,19 @@ func (db *DB) DumpLogical(ctx context.Context, instance, engine, database string
 		return format, rdb, err
 	}
 	useUncompressed := uncompressed && engine == "postgres"
-	var firstStderr string
 	var wrote int64
 	format, _, wrote, err = run(useUncompressed)
-	if err != nil {
-		firstStderr = err.Error()
-	}
-	if err != nil && useUncompressed && isUnknownUncompressedFlag(err, firstStderr) && wrote == 0 {
+	if err != nil && useUncompressed && wrote == 0 && strings.Contains(err.Error(), "exit 2:") && strings.Contains(err.Error(), "uncompressed") {
 		// Older DB images reject --uncompressed before writing any bytes to stdout.
-		var retryStderr string
 		format, _, _, err = run(false)
-		if err != nil {
-			retryStderr = err.Error()
-			return "", "", fmt.Errorf("dump %s: %w (%s)", database, err, lastLines(retryStderr, 3))
+		if err == nil {
+			return format, "", nil
 		}
-		return format, "", nil
 	}
 	if err != nil {
 		return "", "", fmt.Errorf("dump %s: %w", database, err)
 	}
 	return format, "", nil
-}
-
-func isUnknownUncompressedFlag(err error, stderr string) bool {
-	msg := err.Error() + "\n" + stderr
-	return strings.Contains(msg, "exit 2:") && strings.Contains(msg, "uncompressed")
 }
 
 // RestoreLogicalStream loads a plaintext dump stream from r directly into container (or the instance's container when
@@ -126,37 +112,16 @@ func (db *DB) RestoreLogicalStream(ctx context.Context, instance, engine, databa
 }
 
 func (db *DB) restoreStreamInto(ctx context.Context, container, engine, database, owner string, swap bool, r io.Reader, st commands.Stream) (int64, error) {
-	cw := &countingWriter{w: nil}
-	tr := io.TeeReader(r, countOnlyWriter{cw})
+	cw := &countio.Writer{W: io.Discard}
+	tr := io.TeeReader(r, cw)
 	if isKeyValue(engine) {
 		err := db.restoreKeyValue(ctx, container, tr, st)
-		return cw.n, err
+		return cw.N, err
 	}
-	args := []string{"restore", "logical", "--database", database, "--in", "-"}
-	if engine == "postgres" {
-		if swap {
-			args = append(args, "--swap")
-		}
-		if owner != "" {
-			args = append(args, "--owner", owner)
-		}
+	if err := db.restoreSQL(ctx, container, engine, database, owner, swap, tr, st); err != nil {
+		return cw.N, fmt.Errorf("restore into %s: %w", database, err)
 	}
-	if engine != "postgres" || !swap {
-		if _, _, err := db.execIn(ctx, container, nil, nil, nil, "database", "create", "--name", database); err != nil {
-			return cw.n, err
-		}
-	}
-	if _, _, err := db.execIn(ctx, container, tr, st.Stdout(), nil, args...); err != nil {
-		return cw.n, fmt.Errorf("restore into %s: %w", database, err)
-	}
-	return cw.n, nil
-}
-
-type countOnlyWriter struct{ c *countingWriter }
-
-func (w countOnlyWriter) Write(p []byte) (int, error) {
-	w.c.n += int64(len(p))
-	return len(p), nil
+	return cw.N, nil
 }
 
 // DrillSpec describes a throwaway restore drill container and its checks without assuming an FKB1 source.
@@ -171,38 +136,10 @@ type DrillSpec struct {
 
 // Validate checks a DrillSpec.
 func (p DrillSpec) Validate() error {
-	if err := checkID("drill", p.Drill); err != nil {
+	if err := validateDrill(p.Drill, p.Instance, p.Database, p.Checks); err != nil {
 		return err
 	}
-	if err := checkEngine(p.Instance.Engine); err != nil {
-		return err
-	}
-	if !versionRe.MatchString(p.Instance.Version) {
-		return payloadErr("invalid instance.version %q", p.Instance.Version)
-	}
-	if p.Instance.Image == "" || strings.ContainsAny(p.Instance.Image, " \t\n@") {
-		return payloadErr("invalid instance.image %q", p.Instance.Image)
-	}
-	if !digestRe.MatchString(p.Instance.Digest) {
-		return payloadErr("instance.digest: a pinned sha256 digest is required")
-	}
-	if p.Instance.MemoryBytes < 32<<20 {
-		return payloadErr("instance.memory_bytes must be at least 32 MiB")
-	}
-	if p.Instance.CPUs < 0 || p.Instance.CPUs > 64 {
-		return payloadErr("instance.cpus must be between 0 and 64")
-	}
-	if !isKeyValue(p.Instance.Engine) {
-		if err := checkIdent("database", p.Database); err != nil {
-			return err
-		}
-	} else if p.Checks.Query != "" {
-		return payloadErr("checks.query: Redis / Valkey have no check query")
-	}
-	if p.UncompressedBytes < 0 || p.Checks.TolerancePercent < 0 || p.Checks.TolerancePercent > 100 {
-		return payloadErr("sizes and the tolerance must be positive (tolerance at most 100)")
-	}
-	return nil
+	return validateDrillSizes(0, p.UncompressedBytes, p.Checks.TolerancePercent)
 }
 
 // RunDrillFromStream runs the standard throwaway container restore drill using a plaintext stream supplied by open.
@@ -214,122 +151,8 @@ func (db *DB) RunDrillFromStream(
 	open func(ctx context.Context) (io.ReadCloser, func() error, error),
 	st commands.Stream,
 ) (DrillResult, error) {
-	start := time.Now()
 	if err := p.Validate(); err != nil {
 		return DrillResult{}, err
 	}
-	res := DrillResult{Status: "passed", Checks: []DrillCheck{}}
-	dp := DrillPayload{
-		Drill:             p.Drill,
-		Instance:          p.Instance,
-		Database:          p.Database,
-		UncompressedBytes: p.UncompressedBytes,
-		Checks:            p.Checks,
-		RegistryAuth:      p.RegistryAuth,
-	}
-	if reason := db.drillRoom(dp); reason != "" {
-		res.Status, res.Reason = "skipped", reason
-		fmt.Fprintf(st.Stdout(), "drill skipped: %s\n", reason)
-		return res, nil
-	}
-	name := drillContainer(p.Drill)
-	spec := InstanceSpec{ID: p.Drill, Engine: p.Instance.Engine, Version: p.Instance.Version, Image: p.Instance.Image, Digest: p.Instance.Digest}
-	if _, err := db.ensureImage(ctx, spec, p.RegistryAuth, st); err != nil {
-		return DrillResult{}, err
-	}
-	dir := db.d.FS.P(filepath.Join(db.d.DrillRoot, p.Drill))
-	secrets := db.d.FS.P(filepath.Join(db.d.SecretsDir, name))
-	defer func() {
-		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
-		defer cancel()
-		if err := db.d.Docker.ContainerRemove(cctx, name); err != nil {
-			fmt.Fprintf(st.Stderr(), "removing %s: %v\n", name, err)
-		}
-		_ = os.Chmod(secrets, 0o700)
-		_ = os.RemoveAll(secrets)
-		if err := os.RemoveAll(dir); err != nil {
-			fmt.Fprintf(st.Stderr(), "removing %s: %v\n", dir, err)
-		}
-		fmt.Fprintf(st.Stdout(), "removed %s and its data\n", name)
-	}()
-	_ = db.d.Docker.ContainerRemove(ctx, name)
-	if err := db.prepareDrill(dir, secrets, p.Instance.Engine); err != nil {
-		return DrillResult{}, err
-	}
-	id, err := db.d.Docker.ContainerCreate(ctx, name, db.drillBody(dp, spec, dir, secrets))
-	if err != nil {
-		return DrillResult{}, err
-	}
-	if err := db.d.Docker.ContainerStart(ctx, id); err != nil {
-		return DrillResult{}, err
-	}
-	fmt.Fprintf(st.Stdout(), "started %s (%s %s, %d MiB)\n", name, p.Instance.Engine, p.Instance.Version, p.Instance.MemoryBytes>>20)
-	if _, err := db.awaitHealthy(ctx, name); err != nil {
-		return DrillResult{}, err
-	}
-
-	if verify != nil {
-		t := time.Now()
-		err := verify(ctx)
-		res.DownloadMS = time.Since(t).Milliseconds()
-		if err != nil {
-			res.add("download", false, "%v", err)
-			return db.drillDone(res, start, st), nil
-		}
-	}
-
-	t := time.Now()
-	rc, wait, err := open(ctx)
-	if err != nil {
-		res.add("restore", false, "%v", err)
-		return db.drillDone(res, start, st), nil
-	}
-	n, restoreErr := db.restoreStreamInto(ctx, name, p.Instance.Engine, p.Database, "", false, rc, st)
-	_ = rc.Close()
-	if wait != nil {
-		if werr := wait(); restoreErr == nil {
-			restoreErr = werr
-		}
-	}
-	res.RestoreMS = time.Since(t).Milliseconds()
-	if restoreErr != nil {
-		res.add("restore", false, "%v", restoreErr)
-		return db.drillDone(res, start, st), nil
-	}
-	res.add("restore", true, "%d bytes restored in %s", n, time.Duration(res.RestoreMS)*time.Millisecond)
-
-	counts, err := db.containerCounts(ctx, name, p.Instance.Engine, p.Database)
-	if err != nil {
-		res.add("tables", false, "counting rows: %v", err)
-		return db.drillDone(res, start, st), nil
-	}
-	tol := p.Checks.TolerancePercent
-	if tol == 0 {
-		tol = 10
-	}
-	if isKeyValue(p.Instance.Engine) {
-		got := sum(counts)
-		res.Tables = got
-		res.add("keys", got > 0, "%d keys", got)
-		if len(p.Checks.TableCounts) > 0 {
-			want := sum(p.Checks.TableCounts)
-			res.add("key_count", within(got, want, tol), "%d keys, %d when backed up (±%g%%)", got, want, tol)
-		}
-	} else {
-		res.Tables = int64(len(counts))
-		res.add("tables", len(counts) > 0, "%d tables", len(counts))
-		if len(p.Checks.TableCounts) > 0 {
-			ok, detail := compareLargest(counts, p.Checks.TableCounts, tol, 10)
-			res.add("row_counts", ok, "%s", detail)
-		}
-		if p.Checks.Query != "" {
-			rows, err := db.checkQuery(ctx, name, p.Database, p.Checks.Query)
-			if err != nil {
-				res.add("query", false, "%v", err)
-			} else {
-				res.add("query", rows > 0, "%d rows", rows)
-			}
-		}
-	}
-	return db.drillDone(res, start, st), nil
+	return db.runDrill(ctx, p, 0, drillSource{verify: verify, open: open}, st)
 }

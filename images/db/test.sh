@@ -283,7 +283,7 @@ step "create a database, logical backup + restore"
 case "$engine" in
 postgres)
 	sql "$c" postgres 'CREATE DATABASE app' >/dev/null
-	sql "$c" postgres 'CREATE DATABASE app_copy' >/dev/null
+	docker exec "$c" forest-db database create --name app_copy | jq -e .changed >/dev/null
 	sql "$c" app 'CREATE TABLE items (id int PRIMARY KEY, name text); INSERT INTO items SELECT g, md5(g::text) FROM generate_series(1, 1000) g' >/dev/null
 	;;
 *)

@@ -1,7 +1,9 @@
+import { StatusBadge, formatDuration } from '@/components/forest';
 import { toast } from '@/components/forest/toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
+import { formatBytes } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import { format } from 'date-fns';
@@ -9,7 +11,7 @@ import { SquareTerminal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { BackupsTable } from '../components/backups-table';
 import { ConnectionCard } from '../components/connection-card';
-import { StatusBadge, formatBytes, formatDuration } from '../components/database-ui';
+import { databaseStatusLabel } from '../components/database-ui';
 import { DatabasesCard } from '../components/databases-card';
 import { InstanceCard } from '../components/instance-card';
 import { PitrCard } from '../components/pitr-card';
@@ -114,7 +116,7 @@ export default function Show({
                     <div>
                         <h2 className="flex items-center gap-2 font-mono text-xl font-semibold tracking-tight">
                             {instance.name}
-                            <StatusBadge status={instance.status} title={instance.status_message} />
+                            <StatusBadge status={instance.status} label={databaseStatusLabel(instance.status)} title={instance.status_message} />
                         </h2>
                         <p className="text-muted-foreground text-sm">
                             {instanceSummary(instance)} · on {instance.server_name}
@@ -205,9 +207,9 @@ export default function Show({
                                         </span>
                                         <span className="flex items-center gap-3">
                                             <span className="text-muted-foreground tabular-nums">
-                                                {formatBytes(restore.bytes)} · {formatDuration(restore.duration_ms)}
+                                                {formatBytes(restore.bytes)} · {formatDuration(restore.duration_ms) || '—'}
                                             </span>
-                                            <StatusBadge status={restore.status} title={restore.error} />
+                                            <StatusBadge status={restore.status} label={databaseStatusLabel(restore.status)} title={restore.error} />
                                         </span>
                                         {restore.error && <p className="w-full text-xs text-red-600">{restore.error}</p>}
                                         {(restore.warnings ?? []).map((warning) => (

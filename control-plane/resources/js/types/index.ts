@@ -1,5 +1,3 @@
-import { LucideIcon } from 'lucide-react';
-
 export interface Auth {
     user: User;
 }
@@ -7,18 +5,6 @@ export interface Auth {
 export interface BreadcrumbItem {
     title: string;
     href: string;
-}
-
-export interface NavGroup {
-    title: string;
-    items: NavItem[];
-}
-
-export interface NavItem {
-    title: string;
-    url: string;
-    icon?: LucideIcon | null;
-    isActive?: boolean;
 }
 
 export type OrganizationRole = 'owner' | 'admin' | 'developer' | 'viewer';
@@ -74,7 +60,6 @@ export interface SharedData {
     name: string;
     forest?: ForestShared | null;
     flash?: FlashMessages;
-    quote: { message: string; author: string };
     /** Optional icon server base URL (FOREST_ICONS_URL); empty/null: server off, bundled icons only. */
     icons_url?: string | null;
     auth: Auth;

@@ -103,3 +103,20 @@ func TestRedaction(t *testing.T) {
 		t.Fatal("no cases")
 	}
 }
+
+func TestSafeURLIsIdempotent(t *testing.T) {
+	once := forestRedactText("https://user:pw@api.telegram.org/bot123456:FAKEtokenFAKEtokenFAKEtoken12/getMe?token=s3cret")
+	if want := "https://api.telegram.org/bot{redacted}/getMe"; once != want {
+		t.Fatalf("forestRedactText = %q, want %q", once, want)
+	}
+	if twice := forestRedactText(once); twice != once {
+		t.Fatalf("second pass changed %q to %q", once, twice)
+	}
+	u, err := url.Parse(once)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if twice := forestSafeURL(u); twice != once {
+		t.Fatalf("forestSafeURL changed %q to %q", once, twice)
+	}
+}

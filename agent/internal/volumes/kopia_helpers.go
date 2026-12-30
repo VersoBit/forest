@@ -14,11 +14,6 @@ func (s *Service) Check(r Ref) error {
 	return s.check(r)
 }
 
-// RealPath returns the filesystem path (mapped through hostfs.FS) for an unmapped host path.
-func (s *Service) RealPath(hostPath string) string {
-	return s.d.FS.P(hostPath)
-}
-
 // OpenForSnapshot opens a volume safely, quiesces running containers according to mode (none|pause|stop), and returns
 // the opened root, real filesystem path, an idempotent resume callback, and the touched container names.
 func (s *Service) OpenForSnapshot(ctx context.Context, r Ref, mode string, st commands.Stream) (*os.Root, string, func(), []string, error) {
@@ -82,15 +77,10 @@ func (s *Service) PrepareEmptyForRestore(ctx context.Context, r Ref, sizeBytes i
 // CheckDrillRoom verifies the volumes filesystem has room for needBytes and returns the scratch path for drillID.
 func (s *Service) CheckDrillRoom(drillID string, needBytes int64) (string, error) {
 	if !idRe.MatchString(drillID) {
-		return "", payloadErr("invalid drill id %q", drillID)
+		return "", commands.PayloadErrorf("invalid drill id %q", drillID)
 	}
 	if err := s.room(s.d.FS.P(s.d.Root), needBytes, "the drill's scratch directory"); err != nil {
 		return "", err
 	}
 	return s.d.FS.P(filepath.Join(s.d.Root, ".drills", drillID)), nil
-}
-
-// Within reports whether got is within tol percent of want (rounded up).
-func Within(got, want int64, tol float64) bool {
-	return within(got, want, tol)
 }

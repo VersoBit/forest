@@ -96,6 +96,10 @@ export default function Cloudflare({ connections, zones, servers, can }: Props) 
     const [tunnelConnection, setTunnelConnection] = useState<string>(connections[0]?.id ?? '');
     // Tunnel actions fail as `server` (e.g. a token without Account → Cloudflare Tunnel → Edit).
     const pageErrors = usePage().props.errors as Record<string, string | undefined>;
+    // The stored choice goes stale when connections are added or removed between Inertia visits.
+    const effectiveConnectionId = connections.some((connection) => connection.id === tunnelConnection)
+        ? tunnelConnection
+        : (connections[0]?.id ?? '');
 
     return (
         <SettingsLayout
@@ -339,6 +343,7 @@ export default function Cloudflare({ connections, zones, servers, can }: Props) 
                     description="Ingress per server. Through a Cloudflare Tunnel, cloudflared on the server connects out to Cloudflare, so the server needs no open inbound ports and works behind NAT; its names in your zones point at the tunnel."
                 >
                     {pageErrors.server && <Callout tone="danger">{pageErrors.server}</Callout>}
+                    {pageErrors.connection_id && <Callout tone="danger">{pageErrors.connection_id}</Callout>}
                     <ul className="divide-border grid divide-y">
                         {servers.map((server) => (
                             <li key={server.id} className="grid gap-1 py-2.5">
@@ -375,7 +380,7 @@ export default function Cloudflare({ connections, zones, servers, can }: Props) 
                                                 onClick={() =>
                                                     router.post(
                                                         '/settings/cloudflare/tunnels',
-                                                        { server_id: server.id, connection_id: tunnelConnection },
+                                                        { server_id: server.id, connection_id: effectiveConnectionId },
                                                         options,
                                                     )
                                                 }
@@ -427,7 +432,7 @@ export default function Cloudflare({ connections, zones, servers, can }: Props) 
                             New tunnels use
                             <select
                                 className="border-border bg-surface-2 text-fg rounded border px-2 py-1 text-xs"
-                                value={tunnelConnection}
+                                value={effectiveConnectionId}
                                 onChange={(event) => setTunnelConnection(event.target.value)}
                             >
                                 {connections.map((connection) => (

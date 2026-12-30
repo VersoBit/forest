@@ -1,10 +1,10 @@
 <?php
 
+use Forest\Kernel\Support\Aws\SigV4Signer;
 use Forest\Providers\Contracts\Data\Machine;
 use Forest\Providers\Contracts\Data\MachineSpec;
 use Forest\Providers\Contracts\Exceptions\ProviderException;
 use Forest\Providers\Infrastructure\Adapters\LightsailAdapter;
-use Forest\Providers\Infrastructure\Aws\SigV4Signer;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -38,10 +38,10 @@ it('signs every call with SigV4 for the lightsail service and region', function 
 
     Http::assertSent(function (Request $r) {
         $body = $r->body();
-        $expected = (new SigV4Signer('AKIAEXAMPLE', 'secret-key', 'us-east-1', 'lightsail'))->sign('POST', 'https://lightsail.us-east-1.amazonaws.com/', [
+        $expected = (new SigV4Signer('AKIAEXAMPLE', 'secret-key', 'us-east-1', 'lightsail', s3: false))->signHeaders('POST', 'https://lightsail.us-east-1.amazonaws.com/', [
             'Content-Type' => 'application/x-amz-json-1.1',
             'X-Amz-Target' => 'Lightsail_20161128.GetRegions',
-        ], $body, Carbon::now());
+        ], hash('sha256', $body), Carbon::now());
 
         return isLightsailOp($r, 'GetRegions')
             && $r->header('X-Amz-Date')[0] === '20260926T100000Z'

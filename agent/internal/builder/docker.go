@@ -1,17 +1,20 @@
 package builder
 
 import (
+	"cmp"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/VersoBit/forest/agent/internal/dockerutil"
 	"github.com/VersoBit/forest/agent/internal/runner"
 )
 
@@ -81,7 +84,7 @@ func (d dockerBuild) BuildxArgs() []string {
 		a = append(a, "--build-arg", "BUILDKIT_SYNTAX="+RailpackFrontend)
 	}
 	args := d.cacheNSArgs()
-	for _, k := range sortedKeys(args) {
+	for _, k := range slices.Sorted(maps.Keys(args)) {
 		a = append(a, "--build-arg", k+"="+args[k])
 	}
 	if d.CacheDir != "" {
@@ -115,7 +118,7 @@ func (d dockerBuild) BuildctlArgs() []string {
 		a = append(a, "--opt", "platform="+strings.Join(d.Spec.Platforms, ","))
 	}
 	args := d.cacheNSArgs()
-	for _, k := range sortedKeys(args) {
+	for _, k := range slices.Sorted(maps.Keys(args)) {
 		a = append(a, "--opt", "build-arg:"+k+"="+args[k])
 	}
 	out := fmt.Sprintf("type=image,%q,push=%t", "name="+strings.Join(d.images(), ","), d.push())
@@ -131,9 +134,14 @@ func (d dockerBuild) BuildctlArgs() []string {
 
 func (b *Builder) buildDocker(ctx context.Context, j *job) (*ImageResult, error) {
 	spec := *j.Docker
+	contextRel := cmp.Or(spec.Context, ".")
+	contextDir, err := checkoutPath(j.src, j.app, contextRel)
+	if err != nil {
+		return nil, fmt.Errorf("docker context %q: %w", contextRel, err)
+	}
 	d := dockerBuild{
 		Spec:         spec,
-		ContextDir:   filepath.Join(j.app, filepath.FromSlash(firstNonEmpty(spec.Context, "."))),
+		ContextDir:   contextDir,
 		CacheDir:     filepath.Join(b.CacheDir, "buildkit", cacheKey(j.OrganizationID, j.Repo.URL, j.Subdir)+suffix(j.cacheSuffix)),
 		MetadataFile: filepath.Join(j.ws, "metadata.json"),
 		CacheNS:      j.OrganizationID,
@@ -158,14 +166,22 @@ func (b *Builder) buildDocker(ctx context.Context, j *job) (*ImageResult, error)
 	}
 
 	// Dockerfile: explicit → repo Dockerfile → railpack plan → generated per detected stack.
+	var repoDF string
+	if spec.Dockerfile == "" {
+		if repoDF, err = repoDockerfile(j.src, j.app); err != nil {
+			return nil, fmt.Errorf("dockerfile %q: %w", "Dockerfile", err)
+		}
+	}
 	switch df := spec.Dockerfile; {
 	case df != "":
-		d.Dockerfile = filepath.Join(j.app, filepath.FromSlash(df))
+		if d.Dockerfile, err = checkoutPath(j.src, j.app, df); err != nil {
+			return nil, fmt.Errorf("dockerfile %q: %w", df, err)
+		}
 		if _, err := os.Stat(d.Dockerfile); err != nil {
 			return nil, fmt.Errorf("dockerfile %q: %w", df, err)
 		}
-	case fileExists(filepath.Join(j.app, "Dockerfile")):
-		d.Dockerfile = filepath.Join(j.app, "Dockerfile")
+	case repoDF != "":
+		d.Dockerfile = repoDF
 	case b.railpackEnabled(nil) && !explicitOptInNode(j):
 		j.logf("No Dockerfile; preparing a Railpack build plan")
 		plan := filepath.Join(j.ws, "railpack", "railpack-plan.json")
@@ -200,7 +216,7 @@ func (b *Builder) buildDocker(ctx context.Context, j *job) (*ImageResult, error)
 				return nil, err
 			}
 		}
-		fmt.Fprintf(j.out, "generated Dockerfile (%s):\n%s", firstNonEmpty(plan.Framework, plan.Provider), content)
+		fmt.Fprintf(j.out, "generated Dockerfile (%s):\n%s", cmp.Or(plan.Framework, plan.Provider), content)
 	}
 	j.st.Progress(0.2)
 
@@ -212,7 +228,7 @@ func (b *Builder) buildDocker(ctx context.Context, j *job) (*ImageResult, error)
 		}
 		env = append(env, "DOCKER_CONFIG="+d.DockerConfig)
 	}
-	for _, k := range sortedKeys(j.Env) {
+	for _, k := range slices.Sorted(maps.Keys(j.Env)) {
 		env = append(env, k+"="+j.Env[k])
 	}
 
@@ -277,7 +293,7 @@ func (b *Builder) buildDocker(ctx context.Context, j *job) (*ImageResult, error)
 		return nil, errors.New("image pushed but no digest in build metadata")
 	}
 	if img.Digest != "" {
-		img.Pinned = imageRepo(spec.Image) + "@" + img.Digest
+		img.Pinned = dockerutil.ImageRepo(spec.Image) + "@" + img.Digest
 		fmt.Fprintf(j.out, "image %s\n", img.Pinned)
 	}
 	return img, nil
@@ -340,18 +356,6 @@ func suffix(s string) string {
 	return "-" + s
 }
 
-// imageRepo strips a tag/digest from an image reference (keeping a registry port).
-func imageRepo(ref string) string {
-	if i := strings.Index(ref, "@"); i >= 0 {
-		ref = ref[:i]
-	}
-	slash := strings.LastIndex(ref, "/")
-	if i := strings.LastIndex(ref, ":"); i > slash {
-		ref = ref[:i]
-	}
-	return ref
-}
-
 // registryHost returns the registry of an image ref ("docker.io" for Docker Hub short names).
 func registryHost(ref string) string {
 	first, _, ok := strings.Cut(ref, "/")
@@ -369,14 +373,48 @@ func writeDockerConfig(dir, image string, a RegistryAuth) error {
 	if server == "docker.io" {
 		server = "https://index.docker.io/v1/"
 	}
-	cfg := map[string]any{"auths": map[string]any{server: map[string]string{
-		"auth": base64.StdEncoding.EncodeToString([]byte(a.Username + ":" + a.Password)),
-	}}}
-	b, _ := json.Marshal(cfg)
+	b := dockerutil.AuthConfig(server, a.Username, a.Password)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
 	return os.WriteFile(filepath.Join(dir, "config.json"), b, 0o600)
+}
+
+// checkoutPath joins rel (relative to the app root) to app and refuses absolute paths, paths that escape the
+// checkout and symlinks that resolve outside it.
+func checkoutPath(src, app, rel string) (string, error) {
+	p := filepath.FromSlash(rel)
+	if filepath.IsAbs(p) {
+		return "", errors.New("must be relative to the app root")
+	}
+	full := filepath.Join(app, p)
+	if relSrc, err := filepath.Rel(src, full); err != nil || filepath.IsAbs(relSrc) || relSrc == ".." || strings.HasPrefix(relSrc, ".."+string(filepath.Separator)) {
+		return "", errors.New("resolves outside the repository")
+	}
+	if err := insideCheckout(src, full); err != nil {
+		return "", err
+	}
+	return full, nil
+}
+
+// repoDockerfile returns <app>/Dockerfile when it is a file. A symlink (dangling ones included) is resolved and
+// must stay inside the checkout.
+func repoDockerfile(src, app string) (string, error) {
+	p := filepath.Join(app, "Dockerfile")
+	if _, err := os.Lstat(p); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", nil
+		}
+		return "", err
+	}
+	full, err := checkoutPath(src, app, "Dockerfile")
+	if err != nil {
+		return "", err
+	}
+	if !fileExists(full) {
+		return "", nil
+	}
+	return full, nil
 }
 
 func fileExists(p string) bool {

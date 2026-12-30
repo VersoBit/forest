@@ -9,8 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -20,6 +18,7 @@ import (
 	"github.com/VersoBit/forest/agent/internal/backupcrypt"
 	"github.com/VersoBit/forest/agent/internal/commands"
 	"github.com/VersoBit/forest/agent/internal/docker"
+	"github.com/VersoBit/forest/agent/internal/presign"
 	"github.com/VersoBit/forest/agent/internal/runner"
 	"github.com/VersoBit/forest/agent/internal/system"
 )
@@ -135,7 +134,7 @@ func (db *DB) Dump(ctx context.Context, instance, engine, database string, w io.
 		return err
 	}
 	if isKeyValue(engine) {
-		return payloadErr("engine %s has no database dump", engine)
+		return commands.PayloadErrorf("engine %s has no database dump", engine)
 	}
 	if err := checkIdent("database", database); err != nil {
 		return err
@@ -276,9 +275,7 @@ func (db *DB) ship(ctx context.Context, p BackupPayload, start time.Time, st com
 		if err := db.put(ctx, file, fi.Size(), p.Destination); err != nil {
 			return BackupResult{}, err
 		}
-		u, _ := url.Parse(p.Destination.URL)
-		u.RawQuery = "" // never echo the signature back
-		result.Location = u.String()
+		result.Location = presign.StripQuery(p.Destination.URL) // never echo the signature back
 	}
 	fmt.Fprintf(st.Stdout(), "backup of %s: %d bytes encrypted (%d before compression), sha256 %s\n", p.Database, result.SizeBytes, result.UncompressedBytes, result.SHA256)
 	result.DurationMS = time.Since(start).Milliseconds()
@@ -286,43 +283,13 @@ func (db *DB) ship(ctx context.Context, p BackupPayload, start time.Time, st com
 }
 
 func (db *DB) put(ctx context.Context, file string, size int64, d Location) error {
-	f, err := os.Open(file)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, d.URL, f)
-	if err != nil {
-		return err
-	}
-	req.ContentLength = size
-	req.Header.Set("Content-Type", "application/octet-stream")
-	for k, v := range d.Headers {
-		req.Header.Set(k, v)
-	}
-	resp, err := db.d.HTTP.Do(req)
-	if err != nil {
-		return fmt.Errorf("upload backup: %w", redact(err))
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode/100 != 2 {
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("upload backup: %s: %s", resp.Status, b)
+	if _, err := presign.Upload(ctx, db.d.HTTP, file, size, d.URL, d.Headers); err != nil {
+		return fmt.Errorf("upload backup: %w", err)
 	}
 	return nil
 }
 
-// redact strips the query string (signature) from url errors.
-func redact(err error) error {
-	var ue *url.Error
-	if errors.As(err, &ue) {
-		if u, perr := url.Parse(ue.URL); perr == nil {
-			u.RawQuery = ""
-			ue.URL = u.String()
-		}
-	}
-	return err
-}
+func redact(err error) error { return presign.Redact(err) }
 
 // RestorePayload is db.restore.
 type RestorePayload struct {
@@ -351,17 +318,6 @@ type RestoreResult struct {
 	Warnings   []string `json:"warnings,omitempty"`
 }
 
-type countingWriter struct {
-	w io.Writer
-	n int64
-}
-
-func (c *countingWriter) Write(p []byte) (int, error) {
-	n, err := c.w.Write(p)
-	c.n += int64(n)
-	return n, err
-}
-
 // Restore loads a backup into a database of the instance (created if missing; postgres objects are dropped first).
 // Redis / Valkey: the container is stopped, a one-off container of the same image replaces the data directory's
 // snapshot, and the instance starts again.
@@ -383,10 +339,10 @@ func (db *DB) Restore(ctx context.Context, p RestorePayload, st commands.Stream)
 		return nil, &commands.PayloadError{Err: err}
 	}
 	if !sha256Re.MatchString(p.SHA256) {
-		return nil, payloadErr("sha256 (of the stored file) is required")
+		return nil, commands.PayloadErrorf("sha256 (of the stored file) is required")
 	}
 	if p.ArchiveBytes < 0 {
-		return nil, payloadErr("archive_bytes must be positive")
+		return nil, commands.PayloadErrorf("archive_bytes must be positive")
 	}
 	if err := db.stagingRoom(p.ArchiveBytes); err != nil {
 		return nil, err
@@ -431,10 +387,19 @@ func (db *DB) restoreInto(ctx context.Context, container, engine, database, owne
 	if isKeyValue(engine) {
 		return in.n, in.check(db.restoreKeyValue(ctx, container, in, st))
 	}
+	err = db.restoreSQL(ctx, container, engine, database, owner, swap, in, st)
+	if err := in.check(err); err != nil {
+		return 0, fmt.Errorf("restore into %s: %w", database, err)
+	}
+	return in.n, nil
+}
+
+// restoreSQL loads a dump stream r into a SQL database in container: created first on MySQL / MariaDB, and on postgres
+// with swap into a scratch database renamed in on success.
+func (db *DB) restoreSQL(ctx context.Context, container, engine, database, owner string, swap bool, r io.Reader, st commands.Stream) error {
 	args := []string{"restore", "logical", "--database", database, "--in", "-"}
 	if engine == "postgres" {
 		if swap {
-			// Into a scratch database, swapped in only once complete: a failed restore leaves the database as it was.
 			args = append(args, "--swap")
 		}
 		if owner != "" {
@@ -443,14 +408,11 @@ func (db *DB) restoreInto(ctx context.Context, container, engine, database, owne
 	}
 	if engine != "postgres" || !swap {
 		if _, _, err := db.execIn(ctx, container, nil, nil, nil, "database", "create", "--name", database); err != nil {
-			return 0, err
+			return err
 		}
 	}
-	_, _, err = db.execIn(ctx, container, in, st.Stdout(), nil, args...)
-	if err := in.check(err); err != nil {
-		return 0, fmt.Errorf("restore into %s: %w", database, err)
-	}
-	return in.n, nil
+	_, _, err := db.execIn(ctx, container, r, st.Stdout(), nil, args...)
+	return err
 }
 
 // restoreKeyValue replaces a stopped Redis / Valkey container's snapshot through a one-off container with the same
@@ -487,14 +449,17 @@ func (db *DB) restoreKeyValue(ctx context.Context, name string, in io.Reader, st
 	if runErr == nil && res.ExitCode != 0 {
 		runErr = fmt.Errorf("forest-db restore logical: exit %d: %s", res.ExitCode, lastLines(errBuf.String(), 5))
 	}
-	// The instance runs again whatever happened (forest-db only replaces the snapshot once it is complete).
-	if err := db.d.Docker.ContainerStart(ctx, cur.ID); err != nil {
+	// The instance runs again whatever happened (forest-db only replaces the snapshot once it is complete). A
+	// dump read error cancelled ctx, so restart with an independent bounded context.
+	sctx, scancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+	defer scancel()
+	if err := db.d.Docker.ContainerStart(sctx, cur.ID); err != nil {
 		return errors.Join(runErr, fmt.Errorf("starting %s: %w", name, err))
 	}
 	if runErr != nil {
 		return runErr
 	}
-	_, err = db.awaitHealthy(ctx, name)
+	_, err = db.awaitHealthy(sctx, name)
 	return err
 }
 
@@ -607,10 +572,15 @@ func (d *dumpReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// check combines a consumer's error with the stream's: what failed to decrypt or verify always fails the restore.
+// check combines a consumer's error with the stream's: what failed to decrypt or verify always fails the restore,
+// and a distinct consumer error (e.g. restarting the instance) is preserved too instead of being discarded.
 func (d *dumpReader) check(err error) error {
 	if d.err != nil {
-		return fmt.Errorf("backup: %w", d.err)
+		backupErr := fmt.Errorf("backup: %w", d.err)
+		if err == nil || errors.Is(err, d.err) {
+			return backupErr
+		}
+		return errors.Join(backupErr, err)
 	}
 	return err
 }

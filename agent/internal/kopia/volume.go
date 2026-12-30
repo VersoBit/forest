@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/VersoBit/forest/agent/internal/commands"
+	"github.com/VersoBit/forest/agent/internal/drillutil"
 	"github.com/VersoBit/forest/agent/internal/volumes"
 )
 
@@ -69,7 +70,7 @@ type VolumeBackupResult struct {
 func (s *Service) VolumeBackup(ctx context.Context, p VolumeBackupPayload, st commands.Stream) (any, error) {
 	start := time.Now()
 	if !volSrcPathRe.MatchString(p.SourcePath) {
-		return nil, payloadErr("invalid source_path %q", p.SourcePath)
+		return nil, commands.PayloadErrorf("invalid source_path %q", p.SourcePath)
 	}
 	if err := s.d.Volumes.Check(p.Volume); err != nil {
 		return nil, err
@@ -146,7 +147,7 @@ type VolumeRestoreResult struct {
 func (s *Service) VolumeRestore(ctx context.Context, p VolumeRestorePayload, st commands.Stream) (any, error) {
 	start := time.Now()
 	if !kopiaRootIDRe.MatchString(p.RootID) {
-		return nil, payloadErr("invalid root_id %q", p.RootID)
+		return nil, commands.PayloadErrorf("invalid root_id %q", p.RootID)
 	}
 	if err := s.d.Volumes.Check(p.Volume); err != nil {
 		return nil, err
@@ -181,13 +182,13 @@ func (s *Service) VolumeRestore(ctx context.Context, p VolumeRestorePayload, st 
 
 	case "paths":
 		if len(p.Paths) == 0 || len(p.Paths) > 200 {
-			return nil, payloadErr("paths must contain 1..200 relative entries")
+			return nil, commands.PayloadErrorf("paths must contain 1..200 relative entries")
 		}
 		cleanPaths := make([]string, 0, len(p.Paths))
 		for _, raw := range p.Paths {
 			rel, err := cleanRelPath(raw)
 			if err != nil {
-				return nil, payloadErr("invalid path %q: %v", raw, err)
+				return nil, commands.PayloadErrorf("invalid path %q: %v", raw, err)
 			}
 			cleanPaths = append(cleanPaths, rel)
 		}
@@ -195,7 +196,7 @@ func (s *Service) VolumeRestore(ctx context.Context, p VolumeRestorePayload, st 
 		if strings.TrimSpace(p.TargetSubpath) != "" {
 			var err error
 			if targetSub, err = cleanRelPath(p.TargetSubpath); err != nil {
-				return nil, payloadErr("invalid target_subpath %q: %v", p.TargetSubpath, err)
+				return nil, commands.PayloadErrorf("invalid target_subpath %q: %v", p.TargetSubpath, err)
 			}
 		}
 
@@ -249,7 +250,7 @@ func (s *Service) VolumeRestore(ctx context.Context, p VolumeRestorePayload, st 
 		}, nil
 
 	default:
-		return nil, payloadErr("mode must be volume or paths")
+		return nil, commands.PayloadErrorf("mode must be volume or paths")
 	}
 }
 
@@ -269,32 +270,21 @@ func (p VolumeDrillPayload) Secrets() []string { return p.Kopia.Secrets() }
 func (s *Service) VolumeDrill(ctx context.Context, p VolumeDrillPayload, st commands.Stream) (any, error) {
 	start := time.Now()
 	if !idRe.MatchString(p.Drill) {
-		return nil, payloadErr("invalid drill id %q", p.Drill)
+		return nil, commands.PayloadErrorf("invalid drill id %q", p.Drill)
 	}
 	if !kopiaRootIDRe.MatchString(p.RootID) {
-		return nil, payloadErr("invalid root_id %q", p.RootID)
+		return nil, commands.PayloadErrorf("invalid root_id %q", p.RootID)
 	}
 	if p.UncompressedBytes < 0 || p.Checks.TolerancePercent < 0 || p.Checks.TolerancePercent > 100 {
-		return nil, payloadErr("sizes and the tolerance must be positive (tolerance at most 100)")
+		return nil, commands.PayloadErrorf("sizes and the tolerance must be positive (tolerance at most 100)")
 	}
 	res := volumes.DrillResult{Status: "passed", Checks: []volumes.DrillCheck{}}
 	done := func() (any, error) {
-		res.DurationMS = time.Since(start).Milliseconds()
-		for _, c := range res.Checks {
-			mark := "ok"
-			if !c.Passed {
-				mark = "FAILED"
-			}
-			fmt.Fprintf(st.Stdout(), "%s %s: %s\n", mark, c.Name, c.Detail)
-		}
-		fmt.Fprintf(st.Stdout(), "drill %s in %s\n", res.Status, time.Duration(res.DurationMS)*time.Millisecond)
+		drillutil.Done(res.Status, res.Checks, start, &res.DurationMS, st.Stdout())
 		return res, nil
 	}
 	add := func(name string, passed bool, format string, a ...any) {
-		res.Checks = append(res.Checks, volumes.DrillCheck{Name: name, Passed: passed, Detail: fmt.Sprintf(format, a...)})
-		if !passed {
-			res.Status = "failed"
-		}
+		drillutil.Add(&res.Checks, &res.Status, name, passed, format, a...)
 	}
 
 	scratch, err := s.d.Volumes.CheckDrillRoom(p.Drill, p.UncompressedBytes)
@@ -342,7 +332,7 @@ func (s *Service) VolumeDrill(ctx context.Context, p VolumeDrillPayload, st comm
 		tol = 10
 	}
 	if p.Checks.Files > 0 {
-		add("files", volumes.Within(files, p.Checks.Files, tol), "%d files, %d in the snapshot (±%g%%)", files, p.Checks.Files, tol)
+		add("files", drillutil.Within(files, p.Checks.Files, tol), "%d files, %d in the snapshot (±%g%%)", files, p.Checks.Files, tol)
 	}
 	return done()
 }

@@ -30,10 +30,6 @@ class Connection extends Model
 {
     use HasUlids;
 
-    public const AUTH_TYPES = ['oauth', 'app', 'token', 'basic', 'none'];
-
-    public const STATUSES = ['active', 'suspended', 'disconnected'];
-
     protected $table = 'source_control_connections';
 
     /** @var list<string> */

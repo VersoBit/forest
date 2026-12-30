@@ -27,11 +27,14 @@ type Outbox struct {
 	MaxBatch      int
 	MaxPending    int
 
-	mu      sync.Mutex
-	queues  map[string][]commands.Event
-	pending int
-	dropped int
-	kick    chan struct{}
+	mu       sync.Mutex
+	queues   map[string][]commands.Event
+	inflight map[string]int // per command: prefix length currently being posted (never overspent/dropped)
+	pending  int
+	dropped  int
+	kick     chan struct{}
+
+	flushMu sync.Mutex // serializes Flush calls; Emit stays lock-free of network I/O
 }
 
 // NewOutbox creates an outbox; call Run to start flushing.
@@ -41,7 +44,7 @@ func NewOutbox(p EventPoster, log *slog.Logger) *Outbox {
 	}
 	return &Outbox{
 		poster: p, log: log, FlushInterval: 250 * time.Millisecond, MaxBatch: 500, MaxPending: 20000,
-		queues: map[string][]commands.Event{}, kick: make(chan struct{}, 1),
+		queues: map[string][]commands.Event{}, inflight: map[string]int{}, kick: make(chan struct{}, 1),
 	}
 }
 
@@ -64,8 +67,12 @@ func (o *Outbox) Emit(ev commands.Event) {
 
 func (o *Outbox) dropOutputLocked() {
 	for id, q := range o.queues {
+		// Never drop the prefix Flush is posting right now: a success removes exactly that prefix, and losing
+		// entries inside it would shift unposted events and corrupt pending accounting.
+		skip := min(o.inflight[id], len(q))
 		kept := q[:0]
-		for _, e := range q {
+		kept = append(kept, q[:skip]...)
+		for _, e := range q[skip:] {
 			if e.Kind == commands.KindOutput && o.pending > o.MaxPending*9/10 {
 				o.pending--
 				o.dropped++
@@ -73,7 +80,11 @@ func (o *Outbox) dropOutputLocked() {
 			}
 			kept = append(kept, e)
 		}
-		o.queues[id] = kept
+		if len(kept) == 0 {
+			delete(o.queues, id)
+		} else {
+			o.queues[id] = kept
+		}
 	}
 	o.log.Warn("event outbox overflow; dropped output events", "dropped_total", o.dropped)
 }
@@ -121,6 +132,8 @@ func (o *Outbox) Run(ctx context.Context) {
 
 // Flush posts all queued events once; returns the first error (remaining events stay queued).
 func (o *Outbox) Flush(ctx context.Context) error {
+	o.flushMu.Lock()
+	defer o.flushMu.Unlock()
 	o.mu.Lock()
 	ids := make([]string, 0, len(o.queues))
 	for id, q := range o.queues {
@@ -135,40 +148,43 @@ func (o *Outbox) Flush(ctx context.Context) error {
 		for {
 			o.mu.Lock()
 			q := o.queues[id]
-			n := len(q)
-			if n > o.MaxBatch {
-				n = o.MaxBatch
-			}
-			batch := append([]commands.Event(nil), q[:n]...)
-			o.mu.Unlock()
-			if len(batch) == 0 {
+			n := min(len(q), o.MaxBatch)
+			if n == 0 {
+				o.mu.Unlock()
 				break
 			}
-			if err := o.poster.PostEvents(ctx, id, batch); err != nil {
+			batch := append([]commands.Event(nil), q[:n]...)
+			o.inflight[id] += n
+			o.mu.Unlock()
+			err := o.poster.PostEvents(ctx, id, batch)
+			o.mu.Lock()
+			o.inflight[id] -= n
+			if o.inflight[id] <= 0 {
+				delete(o.inflight, id)
+			}
+			if err != nil {
 				if !Retryable(err) {
 					// 4xx (e.g. unknown/cancelled command): drop this command's events.
 					o.log.Warn("events rejected; dropping", "command", id, "err", err)
-					o.mu.Lock()
 					o.pending -= len(o.queues[id])
 					delete(o.queues, id)
-					o.mu.Unlock()
-					break
-				}
-				if firstErr == nil {
+				} else if firstErr == nil {
 					firstErr = err
 				}
+				o.mu.Unlock()
 				break
 			}
-			o.mu.Lock()
-			// Remove exactly the posted prefix (new events may have been appended meanwhile).
+			// Remove exactly the posted prefix (new events may have been appended meanwhile, and the
+			// in-flight prefix was protected from overflow drops).
 			cur := o.queues[id]
-			if len(cur) >= len(batch) {
-				o.queues[id] = cur[len(batch):]
+			if len(cur) >= n {
+				cur = cur[n:]
 			} else {
-				o.queues[id] = nil
+				cur = nil
 			}
-			o.pending -= len(batch)
-			if len(o.queues[id]) == 0 {
+			o.queues[id] = cur
+			o.pending -= n
+			if len(cur) == 0 {
 				delete(o.queues, id)
 			}
 			o.mu.Unlock()

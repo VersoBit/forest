@@ -122,10 +122,7 @@ func TestStreamChunksValidUTF8(t *testing.T) {
 	b := []byte(big)
 	// Write in odd-sized pieces to split runes across writes.
 	for len(b) > 0 {
-		n := 7777
-		if n > len(b) {
-			n = len(b)
-		}
+		n := min(7777, len(b))
 		s.Stdout().Write(b[:n])
 		b = b[n:]
 	}

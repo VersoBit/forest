@@ -3,7 +3,7 @@ import { Button, Callout, Field, Input, Select, ServiceIcon, Skeleton, Tag, toas
 import { useJson } from '@/hooks/use-json';
 import { errorMessage, HttpError, requestJson } from '@/lib/http';
 import { type CreateOptionProps } from '@/lib/registry';
-import { cn } from '@/lib/utils';
+import { cn, slugify } from '@/lib/utils';
 import { type Canvas } from '@/types';
 import { Link } from '@inertiajs/react';
 import { CalendarClock, KeyRound, Plus } from 'lucide-react';
@@ -12,16 +12,6 @@ import { type StarterCatalog } from '../types';
 
 interface SiteOptions {
     options: { servers: { id: string; name: string; type_label: string; status: string; docker: boolean; functions?: boolean }[] };
-}
-
-function slugify(value: string): string {
-    return (
-        value
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/^-+|-+$/g, '')
-            .slice(0, 50) || 'function'
-    );
 }
 
 /**
@@ -187,7 +177,13 @@ export function FunctionStep({ projectId, environmentSlug, position, onCreated }
 
             {selected && (
                 <Field label="Domain" error={errors.domain}>
-                    <DomainPicker label={slugify(name)} serverIds={[selected]} value={domain} onChange={setDomain} ariaLabel="Domain" />
+                    <DomainPicker
+                        label={slugify(name, { maxLength: 50, fallback: 'function' })}
+                        serverIds={[selected]}
+                        value={domain}
+                        onChange={setDomain}
+                        ariaLabel="Domain"
+                    />
                 </Field>
             )}
 

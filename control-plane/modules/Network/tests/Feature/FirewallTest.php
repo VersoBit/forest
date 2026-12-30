@@ -10,6 +10,7 @@ use Forest\Network\Domain\Models\FirewallRule;
 use Forest\Network\Domain\Models\FirewallState;
 use Forest\Network\Events\FirewallApplied;
 use Forest\Network\Events\FirewallApplyFailed;
+use Forest\Servers\Contracts\ServerDirectory;
 use Forest\Servers\Contracts\ServerStatus;
 use Forest\Servers\Contracts\ServerType;
 use Forest\Servers\Events\ServerDeleted;
@@ -91,12 +92,51 @@ it('rejects invalid rules', function (array $input, string $field) {
     [['port' => '70000'], 'port'],
     [['port' => '90-80'], 'port'],
     [['port' => 'http'], 'port'],
+    [['port' => '0'], 'port'],
+    [['port' => ' 0 '], 'port'],
     [['source' => '10.0.0.0/40'], 'source'],
     [['source' => 'evil.example'], 'source'],
+    [['source' => '0'], 'source'],
+    [['source' => ' 0 '], 'source'],
     [['action' => 'reject'], 'action'],
     [['protocol' => 'icmp'], 'protocol'],
     [['name' => ''], 'name'],
 ]);
+
+it('rejects "0" port and source on update without changing the rule', function () {
+    $this->get("/servers/{$this->server->id}/firewall");
+    $rule = FirewallRule::query()->where('port', '443')->firstOrFail();
+    $dispatches = count($this->agents->dispatched('net.firewall.apply'));
+
+    $this->put("/network/servers/{$this->server->id}/firewall/rules/{$rule->id}", ['name' => 'HTTPS', 'action' => 'allow', 'protocol' => 'tcp', 'port' => '0'])
+        ->assertSessionHasErrors('port');
+    $this->put("/network/servers/{$this->server->id}/firewall/rules/{$rule->id}", ['name' => 'HTTPS', 'action' => 'allow', 'protocol' => 'tcp', 'port' => '443', 'source' => ' 0 '])
+        ->assertSessionHasErrors('source');
+
+    expect($rule->refresh()->port)->toBe('443')
+        ->and($rule->source)->toBeNull()
+        ->and($this->agents->dispatched('net.firewall.apply'))->toHaveCount($dispatches);
+});
+
+it('normalizes blank port and source to null without coercing "0"', function () {
+    $this->post("/network/servers/{$this->server->id}/firewall/rules", ['name' => 'Blank', 'action' => 'allow', 'protocol' => 'tcp', 'port' => '   ', 'source' => '   '])
+        ->assertSessionHasNoErrors();
+
+    $blank = FirewallRule::query()->where('name', 'Blank')->sole();
+    expect($blank->port)->toBeNull()->and($blank->source)->toBeNull();
+
+    $save = app(SaveFirewallRule::class);
+    $server = app(ServerDirectory::class)->find($this->server->id);
+
+    $zero = $save($server, ['name' => 'Port zero', 'action' => 'allow', 'protocol' => 'tcp', 'port' => '0', 'source' => ' 0 ']);
+    expect($zero->port)->toBe('0')->and($zero->source)->toBe('0');
+
+    $nulls = $save($server, ['name' => 'Null', 'action' => 'allow', 'protocol' => 'tcp', 'port' => '', 'source' => '   ']);
+    expect($nulls->port)->toBeNull()->and($nulls->source)->toBeNull();
+
+    $valid = $save($server, ['name' => 'Valid', 'action' => 'allow', 'protocol' => 'tcp', 'port' => ' 8080 ', 'source' => ' 203.0.113.0/24 ']);
+    expect($valid->port)->toBe('8080')->and($valid->source)->toBe('203.0.113.0/24');
+});
 
 it('does not re-dispatch an unchanged ruleset and uses a new key for A → B → A', function () {
     $apply = app(ApplyFirewall::class);
