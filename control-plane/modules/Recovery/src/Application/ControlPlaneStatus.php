@@ -115,6 +115,7 @@ final class ControlPlaneStatus
             'schedule_hours' => $this->scheduleHours(),
             'drill_schedule' => is_string($data['drill_schedule'] ?? null) ? $data['drill_schedule'] : null,
             'include_registry' => ($data['include_registry'] ?? false) === true,
+            'include_artifacts' => ($data['include_artifacts'] ?? false) === true,
             'last_backup' => $last === null ? null : [
                 'name' => (string) ($data['last_backup']['name'] ?? ''),
                 'at' => $last->toIso8601String(),

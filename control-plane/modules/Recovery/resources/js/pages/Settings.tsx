@@ -84,7 +84,7 @@ export default function Settings({ status, dismissed_until, commands }: Props) {
                         {
                             label: 'Schedule',
                             value: status.configured
-                                ? `Every ${status.schedule_hours} h${status.include_registry ? ', registry included' : ''}`
+                                ? `Every ${status.schedule_hours} h${status.include_registry ? ', registry included' : ''}${status.include_artifacts ? ', artifacts included' : ''}`
                                 : '—',
                         },
                         {

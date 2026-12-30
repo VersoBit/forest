@@ -6,12 +6,14 @@ use Forest\Alerting\Contracts\AlertTypes;
 use Forest\Alerting\Contracts\Severity;
 use Forest\Builds\Application\Actions\InstallServerBuilder;
 use Forest\Builds\Application\Artifacts\ArtifactStorage;
+use Forest\Builds\Application\Console\ArtifactsPruneCommand;
 use Forest\Builds\Application\Console\RegistryIdleCommand;
 use Forest\Builds\Application\Console\RegistryPruneCommand;
 use Forest\Builds\Application\Jobs\ExpireBuilds;
 use Forest\Builds\Application\Jobs\PruneArtifacts;
 use Forest\Builds\Application\Jobs\PruneRegistry;
 use Forest\Builds\Application\Listeners\ManageServerBuilders;
+use Forest\Builds\Application\Listeners\PruneSiteArtifacts;
 use Forest\Builds\Application\Registry;
 use Forest\Builds\Contracts\BuildService;
 use Forest\Builds\Contracts\ImageRegistry;
@@ -21,6 +23,7 @@ use Forest\Builds\Http\Channels\BuildChannel;
 use Forest\Builds\Infrastructure\Artifacts\LocalArtifactStorage;
 use Forest\Builds\Infrastructure\Artifacts\S3ArtifactStorage;
 use Forest\Builds\Infrastructure\EloquentBuildService;
+use Forest\Deployments\Events\DeploymentSucceeded;
 use Forest\Fleet\Events\AgentFactsReported;
 use Forest\Identity\Contracts\PermissionRegistry;
 use Forest\Identity\Contracts\Role;
@@ -87,6 +90,7 @@ class BuildsServiceProvider extends ModuleServiceProvider
         Event::listen(ServerDeleted::class, [ManageServerBuilders::class, 'serverDeleted']);
         Event::listen(OrganizationDeleted::class, [ManageServerBuilders::class, 'organizationDeleted']);
         Event::listen(SiteDeleted::class, [ManageServerBuilders::class, 'siteDeleted']);
+        Event::listen(DeploymentSucceeded::class, PruneSiteArtifacts::class);
 
         Broadcast::channel(BuildChannel::NAME, BuildChannel::class);
 
@@ -94,13 +98,13 @@ class BuildsServiceProvider extends ModuleServiceProvider
             // Server builders installed before the build caps get them (once; a no-op afterwards).
             $schedule->call(fn () => $this->app->make(InstallServerBuilder::class)->refreshPending())->everyTenMinutes()->name('builds:refresh-builder-caps')->withoutOverlapping();
             $schedule->job(new ExpireBuilds)->everyMinute()->name('builds:expire')->withoutOverlapping();
-            $schedule->job(new PruneArtifacts)->dailyAt('03:30')->name('builds:prune-artifacts')->withoutOverlapping();
+            $schedule->job(new PruneArtifacts)->hourlyAt(30)->name('builds:prune-artifacts')->withoutOverlapping();
             // After the artifacts prune: images of builds it pruned go too, unless a release may still run them.
             $schedule->job(new PruneRegistry)->dailyAt('03:45')->name('builds:prune-registry')->withoutOverlapping();
         });
 
         if ($this->app->runningInConsole()) {
-            $this->commands([RegistryPruneCommand::class, RegistryIdleCommand::class]);
+            $this->commands([ArtifactsPruneCommand::class, RegistryPruneCommand::class, RegistryIdleCommand::class]);
         }
     }
 }

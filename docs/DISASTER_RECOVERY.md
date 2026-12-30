@@ -61,14 +61,14 @@ other organizations never see the control plane's DR.
 ## 2. What is in a backup
 
 `forest-ctl backup` writes `/opt/forest/backups/forest-backup-<UTC time>[-label].fdr` (with the DR passphrase), or
-`….tar.gz` without one:
+`….tar` without one (older `….tar.gz` backups still restore locally):
 
 | Part | Why |
 | --- | --- |
 | `db.dump` | the database (`pg_dump -Fc`): servers, sites, users, the Fleet CA key, every secret (sealed under the KEK) |
 | `forest-ca` volume | the Fleet CA certificate and the agent API certificate: agents trust only this CA |
 | `edge-pki` volume | the edge's client certificate for the agent API |
-| `app-storage`, `caddy-data` volumes | build artifacts and app files; ACME account and certificates |
+| `app-storage`, `caddy-data` volumes | app files (rebuildable build artifacts in `forest/artifacts` are excluded unless `--include-artifacts` / `dr setup --include-artifacts` is set); ACME account and certificates |
 | `registry-data` volume | only with `--include-registry` / `dr setup --include-registry` (images can be rebuilt) |
 | `env`, `custom.env` | `APP_KEY`, database and Redis passwords, every setting |
 | `secrets/kek`, `secrets/kek.previous` | the key-encryption key, **only in an encrypted backup**: there it is wrapped by the DR passphrase |

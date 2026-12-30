@@ -25,6 +25,7 @@ export interface ControlPlaneStatus {
     schedule_hours: number;
     drill_schedule: string | null;
     include_registry: boolean;
+    include_artifacts: boolean;
     last_backup: { name: string; at: string; age_seconds: number; size_bytes: number | null; uploaded: boolean; encrypted: boolean } | null;
     backup_failing: boolean;
     backup_missing: boolean;

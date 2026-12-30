@@ -1,7 +1,6 @@
 <?php
 
 use Forest\Builds\Application\Actions\CreateExternalBuilder;
-use Forest\Builds\Application\Artifacts\ArtifactStorage;
 use Forest\Builds\Application\BuildConfiguration;
 use Forest\Builds\Application\BuildProgress;
 use Forest\Builds\Application\JobPayload;
@@ -359,13 +358,21 @@ it('reuses an identical successful build instead of rebuilding', function () {
     $world = builds_world();
     $first = request_build($world);
     $key = JobPayload::artifactKey($first);
-    $first->forceFill(['status' => BuildStatus::Succeeded, 'artifact_key' => $key, 'artifact_sha256' => str_repeat('a', 64), 'artifact_size' => 1])->save();
+    @mkdir(dirname("{$this->artifacts}/{$key}"), 0777, true);
+    file_put_contents("{$this->artifacts}/{$key}", 'artifact bytes');
+    $first->forceFill(['status' => BuildStatus::Succeeded, 'artifact_key' => $key, 'artifact_sha256' => str_repeat('a', 64), 'artifact_size' => 14])->save();
 
     $again = app(BuildService::class)->request(new BuildRequest($world->site->id, str_repeat('A', 40), 'main', 'dep-2'));
     $other = app(BuildService::class)->request(new BuildRequest($world->site->id, str_repeat('b', 40), 'main'));
 
     expect($again->status)->toBe(BuildStatus::Succeeded)->and($again->reused)->toBeTrue()
         ->and($other->status)->toBe(BuildStatus::Queued);
+
+    // After a DR restore without forest/artifacts, missing local tarballs are neither served nor reused.
+    @unlink("{$this->artifacts}/{$key}");
+    expect(app(BuildService::class)->artifactFor($first->id))->toBeNull();
+    $rebuilt = app(BuildService::class)->request(new BuildRequest($world->site->id, str_repeat('A', 40), 'main', 'dep-3'));
+    expect($rebuilt->status)->toBe(BuildStatus::Queued)->and($rebuilt->reused)->toBeFalse();
 });
 
 it('requeues builds whose builder died and expires stuck builds', function () {
@@ -420,7 +427,7 @@ it('prunes artifacts beyond the per-site retention', function () {
         $builds[] = $build;
     }
 
-    (new PruneArtifacts)->handle(app(ArtifactStorage::class));
+    dispatch_sync(new PruneArtifacts);
 
     expect($builds[0]->refresh()->artifact_pruned_at)->not->toBeNull()
         ->and(is_file("{$this->artifacts}/{$builds[0]->artifact_key}"))->toBeFalse()

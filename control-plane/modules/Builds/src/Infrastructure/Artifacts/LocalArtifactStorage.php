@@ -48,13 +48,36 @@ final class LocalArtifactStorage implements ArtifactStorage
         return is_file($path) ? (int) filesize($path) : null;
     }
 
-    public function delete(string $key): void
+    public function root(): string
+    {
+        return $this->root;
+    }
+
+    public function exists(string $key): bool
+    {
+        return is_file($this->path($key));
+    }
+
+    public function delete(string $key): bool
     {
         $path = $this->path($key);
 
-        if (is_file($path)) {
-            @unlink($path);
+        if (is_file($path) && ! @unlink($path) && is_file($path)) {
+            return false;
         }
+
+        $root = rtrim($this->root, '/');
+        $dir = dirname($path);
+
+        while ($dir !== $root && str_starts_with($dir, $root.'/')) {
+            if (! is_dir($dir) || ! @rmdir($dir)) {
+                break;
+            }
+
+            $dir = dirname($dir);
+        }
+
+        return true;
     }
 
     /** Absolute path of a key; rejects traversal. */
